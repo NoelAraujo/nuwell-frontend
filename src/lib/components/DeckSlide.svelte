@@ -5,6 +5,7 @@
 
 <script lang="ts">
   import { limitarConteudo } from '../actions/limitarConteudo';
+  import { limitarAoRodape } from '../actions/limitarAoRodape';
   import { contrasteLegenda } from '../actions/contrasteLegenda';
   import { ajustarLegenda } from '../actions/ajustarLegenda';
   import { contentScale } from '../zoom/contentScale.svelte';
@@ -1300,7 +1301,11 @@
             {/if}
           </section>
         {:else if block.type === 'codigo'}
-          <section {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
+          <section
+            {...blockAttributes(block)}
+            use:limitarConteudo={encaixeDoBloco(block)}
+            use:limitarAoRodape={rolagem}
+          >
             {#if blockEditing}
               <!-- Recria o campo quando o valor salvo muda: o navegador troca os nós de texto ao digitar, e atualizar o nó antigo deixaria o código em dobro. -->
               {#key block.data.codigo}<pre class="deck-code-renderer"><code
