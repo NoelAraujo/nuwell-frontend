@@ -38,6 +38,7 @@ import {
 } from './beamer-sintaxe.ts';
 import {
   COMANDOS_TEXTO_CONHECIDOS,
+  converterAcentosLatex,
   detectarLinguagemCodigo,
   desembrulharEnfaseComMatematica,
   protegerLiteraisEUrls,
@@ -75,6 +76,7 @@ let flutuantesDoDocumento = new Map<string, { rotulo: string; numero: number }>(
 function textoSimples(s: string): string {
   const stash: string[] = [];
   let out = protegerLiteraisEUrls(s, stash);
+  out = converterAcentosLatex(out);
   out = removerComandoBalanceado(out, /\\note(?:<[^>]*>)?/, 1).replace(
     /\\note(?:<[^>]*>)?(?:\[[^\]]*\])?(?!\s*\{)/g,
     '',

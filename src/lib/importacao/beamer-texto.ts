@@ -163,7 +163,76 @@ const COMANDOS_TEXTO_CONHECIDOS = new Set([
   'index',
   'item',
   'nocite',
+  // Acentos e letras especiais convertidos para Unicode por `converterAcentosLatex`.
+  'c',
+  'v',
+  'u',
+  'H',
+  'r',
+  'i',
+  'j',
+  'ss',
+  'o',
+  'O',
+  'ae',
+  'AE',
+  'oe',
+  'OE',
+  'l',
+  'L',
+  'aa',
+  'AA',
 ]);
+
+const MARCAS_ACENTO: Record<string, string> = {
+  "'": '\u0301',
+  '`': '\u0300',
+  '^': '\u0302',
+  '"': '\u0308',
+  '~': '\u0303',
+  c: '\u0327',
+  v: '\u030c',
+  u: '\u0306',
+  H: '\u030b',
+  r: '\u030a',
+  '.': '\u0307',
+  '=': '\u0304',
+};
+
+const LETRAS_ESPECIAIS: Record<string, string> = {
+  ss: 'ß',
+  o: 'ø',
+  O: 'Ø',
+  ae: 'æ',
+  AE: 'Æ',
+  oe: 'œ',
+  OE: 'Œ',
+  l: 'ł',
+  L: 'Ł',
+  aa: 'å',
+  AA: 'Å',
+};
+
+/**
+ * Converte comandos de acento e letras especiais do LaTeX para Unicode.
+ * Pura e sem contexto: recebe apenas prosa já separada de matemática e de
+ * ambientes de código, onde `\^` e `\"` têm outro significado.
+ */
+function converterAcentosLatex(s: string): string {
+  return s
+    .replace(
+      /\\(?:['`^"~.=]|[cvuHr](?![A-Za-z]))[ \t]*(?:\{([^{}]*)\}|(\\[ij](?![A-Za-z])|[^\\{}\s]))/g,
+      (todo: string, entreChaves: string | undefined, solto: string | undefined) => {
+        const marca = MARCAS_ACENTO[todo[1]!];
+        const bruto = (entreChaves ?? solto ?? '').trim();
+        const alvo = bruto === '\\i' ? 'i' : bruto === '\\j' ? 'j' : bruto;
+        if (!marca || [...alvo].length !== 1) return todo;
+        return (alvo + marca).normalize('NFC');
+      },
+    )
+    .replace(/\\(ss|aa|AA|ae|AE|oe|OE|o|O|l|L)(?![A-Za-z])/g, (todo, nome: string) => LETRAS_ESPECIAIS[nome] ?? todo)
+    .replace(/\\([ij])(?![A-Za-z])/g, '$1');
+}
 
 function removerComandoBalanceado(s: string, padraoPrefixo: RegExp, numGrupos: number): string {
   let out = '';
@@ -267,6 +336,7 @@ function detectarLinguagemCodigo(codigo: string): string {
 
 export {
   COMANDOS_TEXTO_CONHECIDOS,
+  converterAcentosLatex,
   removerComandoBalanceado,
   protegerLiteraisEUrls,
   restaurarLiterais,
