@@ -1,0 +1,75 @@
+.zoom-stepper {
+  display: inline-flex;
+  align-items: center;
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--line-mid) 70%, transparent);
+  border-radius: var(--radius-control);
+  padding: 4px;
+  gap: 2px;
+  height: 32px;
+  box-sizing: border-box;
+  box-shadow: var(--shadow-control);
+  user-select: none;
+  flex: none;
+}
+
+.zoom-stepper button {
+  height: 24px;
+  min-height: 24px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color var(--motion-base) var(--motion-ease),
+    color var(--motion-base) var(--motion-ease);
+  line-height: 1;
+}
+
+.zoom-stepper button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+.zoom-stepper button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.zoom-stepper-value {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+  padding: 0 4px;
+  min-width: 40px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.zoom-stepper .zoom-stepper-reset {
+  color: var(--muted);
+  padding: 0 4px;
+  min-width: 24px;
+}
+
+.zoom-stepper .zoom-stepper-reset svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+}
+
+.zoom-stepper .zoom-stepper-reset:hover:not(:disabled) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}

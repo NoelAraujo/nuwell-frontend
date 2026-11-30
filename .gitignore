@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.venv-assets/
+.nuwell/
+.servidor.*
+scripts/_tmp-*.mjs
+experimentos/nuwell-entropy/dados/corpus/
+experimentos/nuwell-entropy/dados/lexico/
+/mockups/
+/docs/evidencias/

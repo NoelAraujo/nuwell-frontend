@@ -1,0 +1,3 @@
+export { parseTikz } from "packages/core/src/parser/index.js";
+export { evaluateTikzFigure } from "packages/core/src/semantic/evaluate.js";
+export { setNuwellAxisProbe } from "packages/core/src/semantic/coords/axis-basis.js";

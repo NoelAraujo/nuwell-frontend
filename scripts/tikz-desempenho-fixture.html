@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Desempenho TikZ</title>
+  </head>
+  <body>
+    <main>
+      <h1>Desempenho TikZ</h1>
+      <output id="status">ready</output>
+    </main>
+    <script type="module">
+      // Nada de TikZ/three é importado estaticamente: a carga inicial mede só a página.
+      const media = () => performance.now();
+      window.carregarTikz = async () => {
+        const t0 = media();
+        const coordenador = await import('/src/lib/tikz/coordenador.ts');
+        const t1 = media();
+        const imagem = await import('/src/lib/tikz/proprio/imagem.ts');
+        const renderizador = await import('/src/lib/tikz/proprio/renderizador.ts');
+        const orbita = await import('/src/lib/tikz/proprio/orbita.ts');
+        const identidadeMod = await import('/src/lib/tikz/proprio/identidade.ts');
+        const identidade = identidadeMod.resolverIdentidadeFigura({
+          tinta: '#182923',
+          texto: '#182923',
+          secundaria: '#59645e',
+          acento: '#16785a',
+          familiaTexto: 'Arial, sans-serif',
+          tamanhoTextoPx: 18,
+        });
+        window.tk = { coordenador, imagem, renderizador, orbita, identidade };
+        return { importarCoordenadorMs: t1 - t0, importarRestoMs: media() - t1 };
+      };
+      window.compilar = async (source) => {
+        const t = media();
+        const r = await window.tk.coordenador.compilarFiguraTikz(source, { motor: 'proprio' });
+        return { ms: media() - t, motor: r.motor, figura: r.figura };
+      };
+      window.renderizar = async (figura, camera, resolucao) => {
+        const t = media();
+        const r = await window.tk.imagem.renderizarImagemFigura(figura, window.tk.identidade, { camera, resolucao });
+        return { ms: media() - t, bytes: r.png.length };
+      };
+      window.limparCaches = () => {
+        window.tk.coordenador.limparCacheFigurasTikz();
+        window.tk.imagem.limparCacheImagensTikz();
+      };
+      window.estado = () => window.tk.renderizador.estadoRenderizadorTikz();
+      window.orbitar = (camera, dx, dy) => window.tk.orbita.orbitarCamera(camera, dx, dy);
+    </script>
+  </body>
+</html>

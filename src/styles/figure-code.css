@@ -1,0 +1,92 @@
+/* Rendering helpers for Beamer figures and source blocks. Import from App.svelte. */
+.figure-media {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+.figure-media > img {
+  object-position: center;
+  object-fit: contain;
+}
+
+.d-code,
+.d-source {
+  min-width: 0;
+  min-height: 0;
+}
+.d-code .deck-code-renderer,
+.d-source > pre {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  padding: var(--blk-espaco, 1.1cqw 1.25cqw);
+  border-radius: var(--deck-radius);
+  background: var(--blk-fundo, #17212b);
+  color: var(--blk-cor, #e6edf3);
+  font-family: var(--font-mono);
+  font-size: var(--deck-font-corpo);
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+  scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) var(--blk-fundo, #17212b);
+}
+.deck-code-renderer code {
+  display: block;
+  min-width: max-content;
+  font: inherit;
+}
+.deck-code-renderer .hljs-keyword,
+.deck-code-renderer .hljs-selector-tag,
+.deck-code-renderer .hljs-title.function_ {
+  color: #ff9d76;
+  font-weight: 650;
+}
+.deck-code-renderer .hljs-string,
+.deck-code-renderer .hljs-attribute,
+.deck-code-renderer .hljs-regexp {
+  color: #b8e0a5;
+}
+.deck-code-renderer .hljs-comment,
+.deck-code-renderer .hljs-quote {
+  color: #9aa8b5;
+  font-style: italic;
+}
+.deck-code-renderer .hljs-number,
+.deck-code-renderer .hljs-literal,
+.deck-code-renderer .hljs-symbol {
+  color: #d9a8ff;
+}
+.deck-code-renderer .hljs-operator,
+.deck-code-renderer .hljs-built_in,
+.deck-code-renderer .hljs-type,
+.deck-code-renderer .hljs-title.class_ {
+  color: #79c0ff;
+}
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-keyword,
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-selector-tag,
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-title.function_ {
+  color: #b45309;
+}
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-string,
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-attribute,
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-regexp {
+  color: #15803d;
+}
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-comment,
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-quote {
+  color: #64748b;
+}
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-number,
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-literal,
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-symbol {
+  color: #7e22ce;
+}
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-operator,
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-built_in,
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-type,
+.deck-code-frame[data-code-tone='light'] .deck-code-renderer .hljs-title.class_ {
+  color: #0369a1;
+}

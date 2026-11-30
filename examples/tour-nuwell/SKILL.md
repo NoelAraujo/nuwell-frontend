@@ -1,0 +1,267 @@
+---
+name: editar-apresentacao-nuwell
+description: Editar o deck.ndjson desta apresentação Nuwell com a CLI Python local, preservando IDs, composição e revisões do editor.
+---
+
+Use [nuwell.py](nuwell.py) para gerar e editar esta apresentação — **nunca escreva `deck.ndjson` diretamente à mão sem passar pelo `nuwell.py`**. O script usa Python 3.9+ sem pacotes externos. `listar`, `ler`, `monitor` e a geração offline de `lista`/`timeline` (sem `--slide`) funcionam sem conexão; conferir e gravar usam o Nuwell local aberto em `http://127.0.0.1:5190`.
+
+**Padrão de resolução e layout:** antes de montar ou redimensionar slides, descubra a resolução do monitor atual com `python3 nuwell.py monitor` ou aplique direto com `python3 nuwell.py deck --monitor --base REVISAO`. Para slides em coluna única, prefira `"base": "coluna"` com `"rolagem": true` (em vez de `"stack"`).
+
+Leia [AGENTS.md](AGENTS.md) para o contrato do arquivo e
+[deck.schema.json](deck.schema.json) para os campos do cabeçalho, do slide e de cada tipo de bloco.
+
+## Localizar conteúdo e revisão
+
+Execute na pasta da apresentação; o script localiza o deck pela própria pasta:
+
+```bash
+python3 nuwell.py listar
+python3 nuwell.py ler --slide s0000001
+python3 nuwell.py ler --slide s0000001 --bloco intro
+```
+
+Guarde a `revisao` retornada. IDs de blocos são locais ao slide; sempre enderece
+slide e bloco juntos. Nunca deduza o ID pelo número visual do slide.
+
+## Alterar dados (`alterar` e `aplicar`)
+
+Grave os campos desejados em um arquivo JSON UTF-8, por exemplo
+`{"texto":"Novo parágrafo"}` em `dados.json`. `alterar` faz **merge recursivo** em
+`d` (e em `aparencia` / `g`), preservando campos irmãos de subobjetos; um valor
+`null` apaga a chave (e `--remover CAMPO ...` apaga chaves de primeiro nível de `d`):
+
+```bash
+python3 nuwell.py alterar --slide s0000001 --bloco intro --dados-arquivo dados.json --base REVISAO --simular
+python3 nuwell.py alterar --slide s0000001 --bloco intro --dados-arquivo dados.json --base REVISAO
+```
+
+Para criar blocos/slides ou mudar a composição, prepare um NDJSON completo a
+partir da revisão lida, incluindo bloco e grade na mesma alteração:
+
+```bash
+python3 nuwell.py conferir --arquivo proposta.ndjson
+python3 nuwell.py aplicar --arquivo proposta.ndjson --base REVISAO --simular
+python3 nuwell.py aplicar --arquivo proposta.ndjson --base REVISAO
+```
+
+Substitua `REVISAO` pelo SHA-256 recebido na leitura. Simular valida sem gravar.
+
+Valores padrão não são gravados: não escreva `"rodape":""`, `"cantosRetos":false`,
+`"legenda":""` e afins — campo ausente já vale o padrão (exceção: `latex` da
+equação). Um slide mínimo é `{"i":"s0000002","T":"slide","d":{"categoria":"Aula"},"g":{...}}`.
+
+## Tudo do slide e do deck é metadado
+
+O que se muda no editor, no slide ou no deck, também se muda no `deck.ndjson`. Ficam
+de fora apenas as janelas de apoio (calculadoras, resolução passo a passo, gráficos em
+janela auxiliar) e as preferências globais de quem usa o editor (configuração global de
+transição/animação, cronômetro global da apresentação, zoom, cor de destaque, unidade
+das dimensões). **Sobrescritas individuais de transição e animação por slide** pertencem
+ao deck (`d.transicao` e `d.animacao`), e o bloco persistente **`relogio`** (relógio ou
+cronômetro no slide) também pertence ao deck.
+
+### Cabeçalho do deck (`nuwell.py deck`)
+
+```bash
+python3 nuwell.py ler                      # o cabeçalho atual
+python3 nuwell.py deck --monitor --base REVISAO
+python3 nuwell.py deck --titulo 'Aula 3' --largura 1440 --altura 900 \
+  --raio 1.5 --espaco 0 --margem 1 --base REVISAO --simular
+python3 nuwell.py deck --metadados-arquivo meta.json --base REVISAO   # {"autor":"Ana","data":null}
+python3 nuwell.py deck --restaurar-aparencia --base REVISAO
+```
+
+| Opção | Campo | Valores (padrão em negrito) |
+| --- | --- | --- |
+| `--titulo` | `t` | texto |
+| `--monitor` | `sw` / `sh` | detecta automaticamente a resolução do monitor atual |
+| `--largura` / `--altura` | `sw` / `sh` | px, 1 a 100000; **1920×1080** |
+| `--raio` | `ap.raio` | curvatura dos cantos dos blocos, 0–3 (% da largura); **0** = retos |
+| `--espaco` | `ap.espaco` | espaço entre blocos, 0–4; **0.7** |
+| `--margem` | `ap.margem` | margem até a borda do slide, 0–6; **3** |
+| `--restaurar-aparencia` | `ap` | apaga `ap` (volta raio, espaço e margem ao padrão) |
+| `--metadados-arquivo` | `m` | `autor`, `instituicao`, `data`, `assunto`, `idioma`, `referencias` (objeto chave→texto); `null` apaga |
+
+Escolher o padrão apaga a chave (`ap` some quando tudo é padrão).
+
+### Slide (`nuwell.py slide` ou `alterar` sem `--bloco`)
+
+Use `nuwell.py slide` para editar opções com flags tipadas (ou `alterar --slide S --dados-arquivo slide.json`):
+
+```bash
+python3 nuwell.py slide --slide s0000002 --categoria 'Limites' --cantos-retos --escala-texto 1.2 \
+  --transicao morph --velocidade-transicao 1.25 --animacao-modo reveal --animacao-aparicao slide-up \
+  --base REVISAO --simular
+python3 nuwell.py slide --slide s0000002 --transicao global --animacao-modo global --base REVISAO
+```
+
+| Campo de `d` | Flag em `slide` | Valores |
+| --- | --- | --- |
+| `categoria` | `--categoria` | texto (`""` remove) |
+| `rodape` | `--rodape` | texto (`""` remove) |
+| `credito` | `--credito` | texto; ausente = marca padrão |
+| `espacamento` | `--espacamento` | `normal`, `compact` (0.6), `airy` (1.6); `padrao` volta ao `ap.espaco` |
+| `escalaTexto` | `--escala-texto` | 0.5–5 (`0` remove) |
+| `cantosRetos` | `--cantos-retos` / `--sem-cantos-retos` | `true` (zera curvatura dos blocos neste slide) |
+| `semRotulos` | `--sem-rotulos` / `--com-rotulos` | `true` (esconde categoria, número, rodapé e crédito) |
+| `fragmentacaoAutomatica` | `--fragmentacao-automatica` / `--sem-fragmentacao-automatica` | `false` desliga revelação automática |
+| `notes` | `--notes` | anotações do apresentador |
+| `hidden` | `--oculto` / `--visivel` | `true` oculta na apresentação |
+| `marked` | `--marcado` / `--desmarcado` | `true` marca na mesa de slides |
+| `subslide` | `--subslide` / `--sem-subslide` | `true` marca como subslide |
+| `secao` / `subsecao` | `--secao` / `--subsecao` | agrupamento na mesa |
+| `transicao` | `--transicao`, `--velocidade-transicao` | `{transition: none\|fade\|editorial\|morph\|proof-scroll\|parallax\|burn\|cube\|flip, speed: 0.5..2}`; `--transicao global` remove |
+| `animacao` | `--animacao-modo`, `--animacao-aparicao`, `--animacao-destaque`, `--animacao-velocidade`, `--animacao-morph`, `--animacao-morph-estilo`, `--animacao-morph-fim`, `--animacao-arquivo` | `{mode: static\|reveal\|spotlight, appearStyle, spotlightStyle, speed: 0.5..2, equationMorph, equationMorphStyle, equationMorphCompletionView: all\|last, granularity: {block, table, code, text, list}}`; `--animacao-modo global` remove |
+| `origem` | via `alterar` | `{"arquivo":"...","linha":12}` |
+| `referencias` | via `alterar` | `[{"chave","rotulo","texto","ausente"?}]` |
+
+### Grade (`g` do slide)
+
+Use `alterar --slide S --grade-arquivo grade.json` para mesclar `colunas`, `linhas`
+(pesos positivos), `areas` (matriz de IDs de bloco, `"."` = vazio), `base` (preset de
+layout), `rolagem` (`true`/`false`) e `vagas` (`[{"c0":1,"c1":2,"l0":0,"l1":1}]`, fim
+exclusivo sobre células `"."`); `null` apaga a chave. Cada ID em `areas` precisa existir
+no slide e formar um retângulo. Para criar blocos e grade juntos use `aplicar`.
+
+**26 presets de `g.base`:**
+- **Simples:** `coluna`, `stack`, `center`, `columns`, `three-columns`, `four-columns`, `two-bands`, `three-bands`, `four-bands`
+- **Grades equilibradas:** `grid-four`, `grid-six`, `three-steps`, `comparison-summary`
+- **Proporções e destaque:** `split`, `photo`, `focus-left`, `focus-right`, `editorial`, `editorial-margin`, `demonstration`, `panorama`
+- **Mosaicos:** `bento`, `bento-main`, `bento-center`, `bento-tower`, `bento-rhythm`
+
+### Aparência do bloco (`aparencia`)
+
+Use `alterar --slide S --bloco B --aparencia-arquivo visual.json` (`null` apaga a chave):
+
+| Campo de `aparencia` | Valores |
+| --- | --- |
+| `corTexto`, `corSecundaria`, `corFundo`, `borda` | cor CSS (`#rgb`, `#rrggbb`, `rgb()`, `hsl()`) ou token harmônico `var(--harmonia-{text,background,annotation}-{0..3})` |
+| `alinhamento` | `left`, `center`, `right`, `justify` |
+| `espaco` | 0–2 (em): espaço interno entre as partes do bloco |
+| `titulo` | só no bloco `titulo`: `titleColor`, `subtitleColor`, `background`, `bgAlpha` (0–100), `align`, `vertical` (`start`\|`center`\|`end`), `gap` (0–2), `padding` (0–80), `lineHeight` (1–1.6), `subtitleLineHeight` (1.1–2), `balanced` (bool), `opacity` (30–100), `radius` (0–32), `border`, `accentColor`, `highlightColor` |
+
+---
+
+## Blocos com subcomando dedicado
+
+### Bloco de lista (`nuwell.py lista`)
+
+`lista` monta os dados com as mesmas regras do estúdio: `itens` e `estrutura` saem
+coerentes, escolher o padrão apaga a chave e valores inválidos são recusados antes de
+gravar. Esboço (`--itens-arquivo`): um item por linha; recuo (2 espaços ou tab) vira
+subitem (até 3 níveis); `- `, `1.`, `a)` somem; `[Termo] texto` põe termo antes do item;
+`> resposta` logo abaixo é a solução do item. Aceita matemática (`$…$`, `\(…\)`, `$$…$$`,
+`\[…\]`) e `\textbf{…}`, `\emph{…}`, `\textit{…}`, `\underline{…}`.
+
+```bash
+python3 nuwell.py lista --slide s0000001 --bloco passos --itens-arquivo itens.txt \
+  --numeros --estilo-numero 'a)' --inicio 3 --subitens numeros \
+  --cor-marcador 'var(--harmonia-annotation-1)' --base REVISAO --simular
+# Offline (gera o registro JSON para colar numa proposta):
+python3 nuwell.py lista --bloco trig --titulo 'Funções' --itens-arquivo curta.txt \
+  --direcao horizontal --separador ponto --alinhamento center
+```
+
+| Opção | Campo | Valores (padrão em negrito) |
+| --- | --- | --- |
+| `--numeros` / `--pontos` | `d.ordenada` | `true` / **ausente** |
+| `--estilo-numero` | `d.estiloNumero` | **`1.`**, `1)`, `a)`, `A.`, `i.` (só com números) |
+| `--inicio` | `d.inicio` | inteiro 0–999, **1** |
+| `--marcador` | `d.marcador` | **`ponto`**, `traco`, `seta`, `check`, `nenhum` |
+| `--subitens` | `ordenadaFilhos` dos pais | `pontos`, `numeros` |
+| `--cor-marcador` | `d.corMarcador` | cor CSS ou `var(--harmonia-...)`; `""` volta ao padrão |
+| `--tamanho-titulo` | `d.tamanhoTitulo` | `menor`, `igual`, **`maior`** |
+| `--espaco-titulo` | `d.espacoTitulo` | 0–2 (em) |
+| `--colunas` | `d.colunas` | **1**, 2 |
+| `--direcao` | `d.disposicao` | **`vertical`**, `horizontal` (≥2 itens curtos ≤15 chars, sem subitens/soluções) |
+| `--separador` | `d.separador` | **`barra`**, `ponto`, `espaco` (horizontal) |
+| `--solucoes` | `d.solucoes` | **`cada`**, `fim`, `ocultas` |
+| `--espaco-itens` | `aparencia.espaco` | 0–2 (em), **0.3** |
+| `--alinhamento` | `aparencia.alinhamento` | **`left`**, `center`, `right`, `justify` |
+| `--cor-texto` / `--cor-titulo` | `aparencia.corTexto` / `corSecundaria` | cor CSS ou `var(--harmonia-...)`; `""` volta ao tema |
+
+Para sublistas heterogêneas ou mais de 3 níveis (até 16), edite `d.estrutura` (`{texto, rotulo?, solucao?, ordenadaFilhos?, filhos?}`) via `alterar --dados-arquivo`.
+
+### Bloco de linha do tempo (`nuwell.py timeline`)
+
+`eventos.json` é um array de `{quando (<=200), titulo (<=500), texto? (<=4000), imagem? (imagens/...), alt? (<=500), valor? (número finito)}`. `[]` esvazia o bloco.
+
+```bash
+python3 nuwell.py timeline --bloco cronologia --eventos-arquivo eventos.json \
+  --escala proporcional --estilo cartao --cor 'var(--harmonia-annotation-1)'
+python3 nuwell.py timeline --slide s0000001 --bloco cronologia --base REVISAO \
+  --linha historia --visao-linha inteira --transicao deslizar --simular
+```
+
+| Opção | Campo | Valores (padrão em negrito) |
+| --- | --- | --- |
+| `--orientacao` | `d.orientacao` | **`horizontal`**, `vertical` |
+| `--escala` | `d.escala` | **`uniforme`**, `proporcional` |
+| `--detalhe` / `--sem-detalhe` | `d.detalhe` | **`true`** / `false` |
+| `--marcador` | `d.marcador` | **`circulo`**, `losango` |
+| `--estilo` | `d.estilo` | **`classico`**, `cartao`, `trilho`, `capsula` |
+| `--cor` | `d.cor` | `#rgb`, `#rrggbb`, **`var(--deck-ink)`**, `var(--harmonia-...)` |
+| `--destaque` | `d.destaque` | índice inteiro a partir de **0** |
+| `--revelacao` | `d.revelacao` | **`foco`**, `um-a-um` |
+| `--linha` | `d.linha` | ID `[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}` ligando trechos em vários slides (`""` remove) |
+| `--visao-linha` | `d.visaoLinha` | **`trechos`**, `inteira` |
+| `--transicao` | `d.transicao` | **`deslizar`**, `corte` |
+
+---
+
+## Referência dos demais blocos (`alterar --dados-arquivo` / `aplicar`)
+
+### Texto, título, caixa, indicador, citação e fonte
+- **`titulo`**: `titulo` e `subtitulo` aceitam string ou array de rich runs `(string | {t, a: {bold?, color?, accent?, highlight?, font?, script?: "super"|"sub"}})[]` (`font`: `inter`, `roboto`, `open-sans`, `montserrat`, `lato`, `lora`, `merriweather`, `playfair-display`). **Nunca grave `d.formatacao` no NDJSON** (é recusado). Opcionais: `tipoVisual` (`"Título"`\|`"Texto"`\|`"Caixa"`), `semSubtitulo` (`boolean`), `descricao` (`string`). Estilo visual vai em `aparencia.titulo`.
+- **`texto`**: `texto` (string com markup `$...$` e `\textbf`, `\emph`, `\textit`, `\underline`).
+- **`caixa`**: `titulo`, `texto`, `estilo` (**`normal`**, `alerta`, `exemplo`), `visual` (**`moldura`**, `sublinhado`, `sombra`), `conteudo?` (array de `{tipo:"texto",texto}`, `{tipo:"equacao",latex}` ou `{tipo:"lista",estrutura,ordenada}`).
+- **`indicador`**: `valor` (string), `unidade` (string, ex. `" min"`), `legenda` (string).
+- **`citacao`**: `texto` (string), `fonte` (string).
+- **`fonte`**: `formato: "latex"` (padrão omitido), `codigo` (string), `motivo` (string).
+
+### Código (`codigo`)
+`d.codigo` (literal: preserve tabs, espaços finais e quebras) e `d.linguagem`. Opcionais (não grave padrões): `titulo` (`""`), `numeracao`, `quebraDeLinha`, `compacto` (`false`), `executar` (`true`), `linhasDestacadas` (inteiros únicos `1..N`), `atividades` (`{typing: true, reconstruction: true, durationSeconds: 30..7200 [600], maxStudents: 1..1000 [45]}`). Ao reduzir linhas, corrija `linhasDestacadas` na mesma alteração.
+
+### Equação (`equacao`)
+- **Fórmula e estilo**: `latex` (máx. 20.000 chars, nunca omitido), `legenda`, `modoEscrita` (**`math`**, `text`, `latex`), `tamanho` (18–64 px, padrão 32), `alinhamento` (`left`\|`center`\|`right`), `alinhamentoVertical` (`top`\|`center`\|`bottom`), `cor`, `numerada` (`boolean`), `label` (`string`), `linhasVisiveis` (int ≥ 1 em `aligned`).
+- **Gráfico 2D/3D (`d.grafico`)**: `{ativo, familia?, titulo?, paleta?, eixos?, legenda?, xMin?, xMax?, ajuste?: "contain"|"fill", zoom?: 50..200, opcoes?}`. Em `opcoes` (3D): `visualStyle` (`default`\|`editorial`\|`blueprint`\|`custom`), `customColors` (`{background, mesh, accent}` em `#rrggbb`), `autoRotate` (`boolean`), `autoRotateSpeed` (`slow`\|`normal`\|`fast`), `cameraView` (`isometric`\|`top`\|`front`\|`side`). Em `opcoes` (2D/Plotly): `showLegend`, `legendPosition`, `seriesStyles`, `axis{X,Y,Z}{Title,Unit,Scale}`, `hoverMode`, `hoverPrecision`, `dragMode`, `exportScale`, `exportBackground`, `description`.
+- **Heatmap de matriz (`d.heatmap`)**: `{ativo, palette?, showZero?, hideLabels?, titulo?, ajuste?: "contain"|"fill"}` (mutuamente exclusivo com `grafico.ativo`).
+- **Anotações**: `anotacoes` (string simples) e `anotacoesEquacao` (documento estrutural v3: `{estilo, alvos, comentarios, marcas?}` — contrato completo em [AGENTS.md](AGENTS.md)).
+
+### Tabela (`tabela`)
+- **Dados**: `cabecalhos: string[]`, `linhas: string[][]` (retangular), `destaques?: number[]` (índices de linha base 0).
+- **`estilo?`**: `{zebra?, bordas?, alinhamento?: "left"|"center"|"right", alinhamentoColunas?: Record<idx, align>, compacta?, resumo?: {ativo, operacao: "soma"|"media"|"min"|"max"}}`.
+- **`mapaCalor?`**: `{ativo, paleta?, cor?, intensidade?: 20..100 [85], escala?: "global"|"coluna"|"linha", colunas?: number[], legenda?, ocultarValores?}`.
+- **`grafico?`**: `{ativo?, visao?: "tabela"|"grafico"|"ambos", tipo: "barras"|"barras-horizontais"|"linhas"|"dispersao"|"pizza", colunaX?, series?: number[], paleta?, cor?, titulo?, fonte?, legenda?, eixos?, mostrarValores?, proporcaoPainel?: 30..70 [50]}`.
+
+### Atividade (`atividade`) e Relógio (`relogio`)
+- **`atividade`** (contrato fechado): `modalidade` (**obrigatório**: `quiz`\|`votacao`\|`resposta-aberta`), `titulo?` (≤200), `pergunta` (obrigatório, ≤4000, aceita `$...$`), `referencias?` (IDs de outros blocos do mesmo slide, sem autorreferência), `durationSeconds?` (30–7200), `maxStudents?` (1–1000).
+  - Em `quiz`/`votacao`: `opcoes` (2–10 strings ≤500; proibidas em `resposta-aberta`); `indiceCorreto` (obrigatório em `quiz`, proibido em `votacao`/`resposta-aberta`).
+  - Em `resposta-aberta`: `permiteTexto?` (padrão `true`), `permiteImagem?` (`false`; ao menos um `true`), `maxCaracteres?` (1–10000, padrão 500); todos proibidos em `quiz`/`votacao`.
+- **`relogio`**: `modo` (**obrigatório**: `relogio`\|`cronometro`), `titulo?`, `duracaoSegundos?` (1–86400, padrão 300, só `cronometro`), `mostrarSegundos?` (padrão `true`), `mostrarData?` (`false`, `relogio`), `formato12h?` (`false`, `relogio`).
+
+### Mídia e blocos visuais (`figura`, `comparacao`, `video`, `objeto3d`, `dinamico`, `dispositivo`, `vazado`)
+- **`figura`**: `imagem` (`imagens/...`), `alt`, `legenda`, `tipo: "imagem"` (padrão), `estiloLegenda` (`nenhuma`\|`sobreposta`\|`academica`\|`simples`), `fonte?`, `posicaoLegenda` (`faixa`\|`inferior-esquerda`\|`inferior-direita`\|`superior-esquerda`\|`superior-direita`), `fundoLegenda` (`padrao`\|`vidro`\|`solido`\|`sombra`), `contrasteAutomaticoLegenda` (`false` habilita `veuLegenda` 0–0.95), `rotuloLegenda` (`boolean`), `sangria`, `rotulosSangria`, `focoImagem` (`{x, y}` 0–1), `ampliacaoImagem` (1–3), `curvasExtraidas?`. Para TikZ: `tikz`, `tikzBibliotecas?`, `opcoesLatex?`, `tikzMotor?` (`auto`\|`proprio`\|`tex`), `imagem: ""` (não grave SVG/PNG gerado; detalhes em [AGENTS.md](AGENTS.md)).
+- **`comparacao`** (contrato fechado): `inicial` e `revelada` (`{imagem, nome, descricao, credito, transformacao: {encaixe: "conter"|"cobrir", ampliacao: 0.5..2.5, deslocamento: {x,y} -0.5..0.5}}`), `revelacao` (`{direcao: "vertical"|"horizontal", posicaoInicial: 0..100, modo: "manual"|"automatico", duracao: 1..30}`), `anotacoes` (até 50 de `{id, camada: "inicial"|"revelada", texto, ponto:{x,y}, caixa:{x,y}}`).
+- **`video`**: `url` (obrigatório: YouTube/Vimeo/Dailymotion ou `.mp4`/`.webm`), `legenda?`, `poster?`, `loop?`, `mudo?`.
+- **`objeto3d`** (contrato fechado): `modelo` (`{arquivo: "modelos/*.glb", nome, escala, orientacao:{x,y,z}, pivo:{x,y,z}}`), `camera` (`{azimute, elevacao, distancia, alvo, permitirGiro, zoomMin, zoomMax}` com `zoomMin <= distancia <= zoomMax`), `credito`, `luz` (`predefinicao: estudio|suave|contraste`, `intensidade`, `sombraContato`), `fundo` (`tipo: transparente|tema`, `cor`), `animacao` (`clipe`, `laco`, `velocidade`), `rotacao` (`eixo`, `velocidade`, `modo: desligada|automatica`, `pausarAoInteragir`), `rotulos` (até 32), `poster?`.
+- **`dinamico`** (contrato fechado): `estilo` (`malha`\|`aurora`\|`conico` ou um dos 55 estilos científicos — veja `deck.schema.json`), `paleta` (`aurora`\|`entardecer`\|`oceano`\|`papel`\|`grafite`\|`custom`), `cores` (`{fundo, manchas:[4x #rrggbb]}`, obrigatório só se `paleta:"custom"`), `titulo`, `subtitulo`, `alinhamento` (`esquerda`\|`centro`), `velocidade` (0.2–3), `suavidade` (2–18), `grao` (0–0.4), `animacao` (`boolean`, padrão `true`), `corTexto?` (`#rrggbb`), `tela` (`{modo: "grade"|"sangria", rotulos: boolean}`).
+- **`dispositivo`** (contrato fechado): `aparelho` (`celular`\|`tablet`\|`notebook`\|`conjunto`), `orientacao` (`retrato`\|`paisagem`), `cor` (`titanio`\|`preto`\|`branco`\|`azul`\|`dourado`), `telas` (`{principal, secundaria?}` — `secundaria` só em `conjunto`; cada tela `{imagem, alt, ajuste: "preencher"|"inteira"}`), `pose` (`{rotacao, inclinacao, abertura}`), `tamanho` (30–400), `deslocamento` (`{x,y}` -1..1), `reflexo` (0–0.2), `sombra`, `fundo` (`claro`\|`escuro`\|`degrade`\|`transparente`), `comportamento` (`{travar, inclinarComMouse, flutuar}`), `sangria`, `rotulosSangria`, `poster?`.
+- **`vazado`** (contrato fechado): `texto` (≤3 linhas), `fundo` (`{tipo: "imagem"|"cor"|"gradiente", imagem, alt, credito, foco, cor, gradiente: {inicio, fim, angulo}}`), `visual` (`familia: titulo|corpo|mono`, `peso: 100..900`, `italico`, `maiusculas`, `espacamento`, `alinhamento`, `tamanho`, `posicaoVertical`, `largura`), `veu` (`{cor, opacidade}`), `efeitos` (`{desfoque, saturacao, matiz, vinheta}`), `movimento` (`{kenBurns, parallax, entrada}`), `tela` (`{modo: "automatica"|"grade", rotulos}`).
+
+---
+
+## Validação, conflitos e preservação de arquivos
+
+A gravação passa pelo mesmo codec do editor, verifica revisão e cria
+`deck.ndjson.backup`. O editor observa a mudança. Após gravar, use a nova revisão
+retornada para a próxima operação.
+
+Se houver conflito, leia e reconcilie a alteração com o arquivo atual; não troque
+apenas a revisão para forçar uma proposta antiga. Erros retornam JSON com
+`ok: false` e código de saída diferente de zero.
+
+Em outra porta, coloque `--servidor http://127.0.0.1:PORTA` antes do comando,
+ou defina `NUWELL_URL`. Preserve `imagens/`, `modelos/`, `origem/`, campos não editados,
+diagnósticos e a origem de conteúdo convertido. As edições são no deck;
+não reescrevem automaticamente o Beamer importado.

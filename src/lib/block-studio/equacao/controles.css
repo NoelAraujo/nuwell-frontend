@@ -1,0 +1,258 @@
+/* Configurações de equação seguem a mesma superfície dos controles globais. */
+.studio-controls .studio-control-stack.eq-config {
+  gap: 0;
+}
+
+.eq-config > .eq-config-select:first-child {
+  margin-bottom: 8px;
+}
+
+:is(.eq-config, .eq-edit-controls) .eq-config-toggle,
+:is(.eq-config, .eq-edit-controls) .settings-row.eq-config-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:is(.eq-config, .eq-edit-controls) .eq-config-toggle > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:is(.eq-config, .eq-edit-controls) .eq-config-toggle b,
+.eq-config .settings-slider-row b {
+  color: var(--ink);
+  font-size: var(--font-size-md);
+  font-weight: 500;
+}
+
+:is(.eq-config, .eq-edit-controls) .eq-config-toggle p,
+.eq-config .settings-slider-row p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+.eq-config-select-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.studio-controls .eq-config .eq-config-select-wrap select.settings-choice {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 36px 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  appearance: none;
+  background: var(--panel, #fff);
+  color: var(--ink, #26383f);
+  -webkit-text-fill-color: currentColor;
+  opacity: 1;
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.eq-config .eq-config-select-wrap :is(option, optgroup) {
+  color: var(--ink, #26383f);
+  background: var(--panel, #fff);
+  -webkit-text-fill-color: currentColor;
+}
+
+.eq-config .eq-config-select-wrap option:checked {
+  color: var(--ink, #26383f);
+  background: var(--selected, #eef8fa);
+}
+
+.studio-controls .eq-config .eq-config-select-wrap select.settings-choice:disabled,
+.eq-config .eq-config-select-wrap option:disabled {
+  color: var(--muted, #5d6a71);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .studio-controls .eq-config .eq-config-select-wrap select.settings-choice,
+  .eq-config .eq-config-select-wrap :is(option, optgroup) {
+    color: CanvasText;
+    background: Canvas;
+  }
+  .eq-config .eq-config-select-wrap option:checked {
+    color: HighlightText;
+    background: Highlight;
+  }
+  .studio-controls .eq-config .eq-config-select-wrap select.settings-choice:disabled,
+  .eq-config .eq-config-select-wrap option:disabled {
+    color: GrayText;
+  }
+}
+
+.eq-config .eq-config-select-wrap > svg {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.eq-config .eq-config-select-wrap select.settings-choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.eq-config .settings-slider-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.eq-config .settings-slider-row > div:first-child {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.eq-config .settings-slider-row > div:first-child label {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.eq-config .settings-slider-value {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--ink);
+  font-size: var(--font-size-md);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.eq-config .settings-slider-row > input {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.eq-config .settings-slider-limits {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  margin-top: -8px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.eq-config .studio-control-field > small {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+/* Cada eixo mantém mínimo e máximo juntos, inclusive no painel estreito. */
+.eq-config .eq-axis-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+  margin-top: 0;
+  min-width: 0;
+}
+.eq-config .eq-axis-pair > .studio-control-field {
+  min-width: 0;
+  margin: 0;
+}
+.eq-config .eq-axis-help {
+  display: block;
+  margin-top: 8px;
+}
+.eq-axis-pair .number-value-input {
+  grid-template-columns: 24px 24px minmax(0, 1fr) 24px;
+  padding-inline: 4px;
+}
+.eq-axis-pair .number-value-input input::placeholder {
+  font-size: var(--font-size-xs);
+}
+.eq-axis-pair .number-value-reset:hover:not(:disabled),
+.eq-axis-pair .number-value-reset:focus-visible {
+  color: var(--warning);
+}
+.eq-axis-pair .number-value-reset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.eq-config .eq-graph-settings {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.eq-config .eq-graph-settings:disabled {
+  opacity: 0.55;
+}
+.eq-config .eq-graph-settings:disabled :is(input, select, button) {
+  cursor: not-allowed;
+}
+.eq-config .eq-graph-settings .studio-control-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.eq-config .eq-graph-settings .studio-control-choice button {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.eq-config .eq-graph-settings .studio-control-choice button[aria-pressed='true'] {
+  background: var(--selected);
+}
+.eq-config .eq-graph-settings .studio-control-choice button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.eq-config .eq-axis-group {
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+.eq-config .eq-axis-group > legend {
+  margin: 0 0 8px;
+  padding: 0;
+  color: var(--ink);
+  font-size: var(--font-size-md);
+  font-weight: 500;
+}
+
+.studio-controls .eq-config > .eq-visualization-title-field {
+  margin-top: 20px;
+}

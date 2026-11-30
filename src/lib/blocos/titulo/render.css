@@ -1,0 +1,18 @@
+.deck-slide .deck-content > .d-title.titulo-editado > h1 {
+  color: var(--titulo-cor);
+  line-height: var(--titulo-linha);
+  text-wrap: var(--titulo-wrap);
+  font-weight: var(--titulo-peso);
+  font-size: var(--titulo-tamanho);
+  margin: 0;
+}
+.deck-slide .deck-content > .d-title.titulo-editado > p {
+  display: block;
+  color: var(--titulo-secundaria);
+  line-height: var(--titulo-sub-linha);
+  margin: var(--titulo-gap) 0 0;
+  font-size: var(--deck-font-subtitulo);
+}
+.deck-slide .deck-content > .d-title.titulo-editado[data-sem-subtitulo] > p {
+  display: none;
+}

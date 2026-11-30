@@ -1,0 +1,1811 @@
+<script lang="ts" module>
+  export { BLOCK_CLASS } from './deckSlideClasses';
+  export { type SwapView } from './deckSlideTipos';
+</script>
+
+<script lang="ts">
+  import { limitarConteudo } from '../actions/limitarConteudo';
+  import { contrasteLegenda } from '../actions/contrasteLegenda';
+  import { ajustarLegenda } from '../actions/ajustarLegenda';
+  import { contentScale } from '../zoom/contentScale.svelte';
+  import { BLOCK_CLASS } from './deckSlideClasses';
+  import {
+    CodeBlockLoader,
+    RunCodeOverlayLoader,
+    TikzFigureLoader,
+    MermaidFigureLoader,
+    MorphEquationLoader,
+    EquacaoGraficoLoader,
+    EquacaoMapaCalorLoader,
+    EquacaoAnotadaLoader,
+    pedirComponente,
+  } from './deckSlideCarregamento';
+  import { swapLabel, temComentariosOuAnotacoes } from './deckSlideConsultas';
+  import type { Props } from './deckSlideTipos';
+  import { idioma } from '../state/idioma.svelte';
+  import MathEquationEditor from './MathEquationEditor.svelte';
+  import LatexMath from './LatexMath.svelte';
+  import BeamerList from './BeamerList.svelte';
+  import '../../styles/figure-code.css';
+  import '../../styles/sangria.css';
+  import './block-appearance.css';
+  import { classesDaLista, estiloDaLista, inicioDaLista } from '../blocos/lista/opcoes';
+  import './figure-caption.css';
+  import SlideImage from './SlideImage.svelte';
+  import MathText from './MathText.svelte';
+  import RenderTitulo from '../blocos/titulo/RenderTitulo.svelte';
+  import Objeto3d from '../blocos/objeto3d/Objeto3d.svelte';
+  import Dispositivo from '../blocos/dispositivo/Dispositivo.svelte';
+  import FundoDinamico from '../blocos/dinamico/FundoDinamico.svelte';
+  import Comparacao from '../blocos/comparacao/Comparacao.svelte';
+  import Timeline from '../blocos/timeline/Timeline.svelte';
+  import VideoBloco from '../blocos/video/VideoBloco.svelte';
+  import RelogioBloco from '../blocos/relogio/RelogioBloco.svelte';
+  import { accent } from '../state/accent.svelte';
+  import {
+    compositeOver,
+    contrastRatio,
+    INK_CLARO,
+    INK_ESCURO,
+    melhorTomContraste,
+    palette,
+  } from '../block-studio/cores';
+  import { lerCorHarmonica } from '../coresHarmonicas';
+  import { autoEmbed } from '../state/autoEmbed.svelte';
+  import { detectarUrlSolta } from '../blocos/urlStandalone';
+  import { recompoerFiguraHarmonica, temCorHarmonicaNaFigura } from '../blocos/figura/recompoerHarmonia';
+  import GraficoCurvasPlotly from '../blocos/figura/extratorCurvas/GraficoCurvasPlotly.svelte';
+  import AtividadeBloco from '../blocos/atividade/AtividadeBloco.svelte';
+  import TabelaBloco from '../blocos/tabela/TabelaBloco.svelte';
+  import { liveActivityStore } from '../backend/liveActivityStore.svelte';
+  import { agruparLinhasTimeline, localizarTrechoTimeline } from '../blocos/timeline/ligacao';
+  import Vazado from '../blocos/vazado/Vazado.svelte';
+  import { temEdicaoTitulo, estiloTitulo } from '../blocos/titulo/render';
+  import '../blocos/titulo/render.css';
+  import AlignedEquation from './AlignedEquation.svelte';
+  import { equationMorphRows } from '../slides/equationMorph/equationMorphUtils';
+  import { equationFormatting } from '../math/equationFormatting';
+  import { numerarEquacoes } from '../math/equationNumbering';
+  import { chaveFigura, estiloDaLegenda, numerarFiguras } from '../deck/figuras';
+  import { editor } from '../state/editor.svelte';
+  import { equationLatex, legacyLatex } from '../math/equationLatex';
+  import { loading } from '../actions/lazy';
+  import { registrarFigura } from '../block-studio/figura/registro';
+  import { skeleton as skeletonAction } from '../actions/skeleton';
+  import { cssDaGrade, mesmaArea, retangulos, type Retangulo } from '../deck/grade';
+  import { sangriaDoSlide } from '../deck/sangria';
+  import { figureGeometry } from '../deck/figureGeometry';
+  import { PRESETS, TIPO_DA_VAGA } from '../deck/presets';
+  import { BLOCK_NAMES } from '../data/layouts';
+  import { titleText } from '../data/slides';
+  import { DEFAULT_SLIDE_CREDIT, type Block, type BlockId } from '../types';
+  import { scheduleFragments } from '../slides/fragmentSchedule';
+  import { collectSlideFragments } from '../slides/slideFragments';
+  import { splitText } from '../slides/textFragments';
+  import { groupCodeLine, lerTextoDoCampo } from './deckSlideTexto';
+  import { textMorphSegments, groupTextMorphSegments } from '../slides/equationMorph/equationMorphUtils';
+
+  let {
+    slide,
+    slidesDaTimeline,
+    projeto = '',
+    previewBlockId,
+    blockPreview,
+    class: className = '',
+    ariaHidden = false,
+    unlabelled = false,
+    swap = null,
+    onvaga,
+    highlight = null,
+    selected = null,
+    onblockselect,
+    onblockedit,
+    onblockconfigure,
+    onstartcodeactivity,
+    onstartactivity,
+    onendactivity,
+    editMode = false,
+    animarBlocos = false,
+    inlineEditBlock = null,
+    oninlineedit,
+    dragging = null,
+    flashing = null,
+    skeleton = true,
+    imageLoading = 'eager',
+    alturaAcompanha = false,
+    showLabels = true,
+    equationNumbers,
+    figureNumbers,
+    presentation,
+  }: Props = $props();
+  let runOverlayBlock = $state<Extract<Block, { type: 'codigo' }> | null>(null);
+  function abrirExecucaoCodigo(bloco: Extract<Block, { type: 'codigo' }>) {
+    runOverlayBlock = bloco;
+    void RunCodeOverlayLoader.pedir();
+  }
+  let slideElement: HTMLDivElement;
+  const numeracao = $derived(equationNumbers ?? numerarEquacoes([slide]));
+  const numerosFiguras = $derived(figureNumbers ?? numerarFiguras(editor.slides, slide));
+  const editingBlock = (blockId: BlockId) => editMode || inlineEditBlock === blockId;
+
+  const areas = $derived(retangulos(slide.grid));
+  const temVisualizacao = $derived(
+    slide.blocks.some(
+      (block) =>
+        areas.has(block.id) &&
+        block.type === 'equacao' &&
+        (block.data.grafico?.ativo === true || block.data.heatmap?.ativo === true),
+    ),
+  );
+  const visualizacaoUnica = $derived(areas.size === 1 && temVisualizacao);
+  const linhasTimeline = $derived(
+    slide.blocks.some((bloco) => bloco.type === 'timeline' && bloco.data.linha)
+      ? agruparLinhasTimeline(slidesDaTimeline ?? editor.slides)
+      : undefined,
+  );
+
+  function trechoTimeline(bloco: Extract<Block, { type: 'timeline' }>) {
+    const linha = bloco.data.linha && linhasTimeline?.get(bloco.data.linha);
+    if (!linha || linha.trechos.length < 2) return null;
+    return localizarTrechoTimeline(linha, slide.id, bloco.id);
+  }
+
+  const sangria = $derived.by(() => {
+    const bloco = areas.size === 1 ? slide.blocks.find((item) => areas.has(item.id)) : undefined;
+    if (bloco?.type === 'timeline' && trechoTimeline(bloco)) return { id: bloco.id, rotulos: false };
+    return sangriaDoSlide(slide);
+  });
+
+  const rolagem = $derived(!sangria && !visualizacaoUnica && alturaAcompanha);
+  const rolagemDaGrade = $derived(slide.grid.rolagem ?? (slide.layout === 'coluna' && !slide.grid.vagas?.length));
+  const linhasAutomaticas = $derived(rolagem && rolagemDaGrade);
+  const grid = $derived(cssDaGrade({ ...slide.grid, rolagem: linhasAutomaticas }, rolagem));
+  const credit = $derived(slide.credit ?? DEFAULT_SLIDE_CREDIT);
+  const labelsVisible = $derived(showLabels && !slide.semRotulos && (!sangria || sangria.rotulos));
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cache local de deduplicação de logs, não reativo
+  const conflitosFiguraLogados = new Set<string>();
+  let figurasRecompostas = $state<Record<string, string>>({});
+
+  $effect(() => {
+    const chaveAcento = accent.value;
+    const candidatos = slide.blocks.filter(
+      (b): b is Extract<Block, { type: 'figura' }> =>
+        b.type === 'figura' && temCorHarmonicaNaFigura(b.data.edicaoFigura),
+    );
+    if (!candidatos.length) {
+      if (Object.keys(figurasRecompostas).length) figurasRecompostas = {};
+      return;
+    }
+    let ativo = true;
+    void Promise.all(
+      candidatos.map(async (bloco) => {
+        try {
+          const url = await recompoerFiguraHarmonica(bloco.data.edicaoFigura!, chaveAcento);
+          return url ? ([bloco.id, url] as const) : null;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((resultados) => {
+      if (!ativo) return;
+      const proximo: Record<string, string> = {};
+      for (const item of resultados) {
+        if (item) proximo[item[0]] = item[1];
+      }
+      figurasRecompostas = proximo;
+    });
+    return () => {
+      ativo = false;
+    };
+  });
+
+  const preset = $derived(retangulos(PRESETS[slide.layout]));
+  /** Nome do tipo que o layout pronto sugere para esta área reservada. */
+  function sugestaoDaVaga(vaga: Retangulo): string | undefined {
+    const nome = [...preset].find(([, caixa]) => mesmaArea(caixa, vaga))?.[0];
+    const tipo = nome ? TIPO_DA_VAGA[nome] : undefined;
+    return tipo ? BLOCK_NAMES[tipo] : undefined;
+  }
+  /**
+   * Áreas reservadas só existem no palco do editor: sem `onvaga` (miniatura,
+   * apresentação), na sangria ou com o layout rolando, elas não são desenhadas.
+   */
+  const vagasVisiveis = $derived(Boolean(onvaga) && !sangria && !(rolagem && slide.grid.rolagem));
+  /** As áreas reservadas, com o tipo que o layout pronto sugere para cada uma. */
+  const vagas = $derived(
+    vagasVisiveis ? (slide.grid.vagas ?? []).map((vaga) => ({ vaga, sugestao: sugestaoDaVaga(vaga) })) : [],
+  );
+  const fragments = $derived(
+    presentation
+      ? collectSlideFragments(
+          slide,
+          presentation.granularity,
+          Boolean(presentation.equationMorph && presentation.mode !== 'static'),
+        )
+      : [],
+  );
+  const fragmentIndexes = $derived(
+    new Map(scheduleFragments(fragments).map((fragment) => [`${fragment.blockId}:${fragment.part}`, fragment.step])),
+  );
+
+  function etapaTimeline(id: BlockId): number | undefined {
+    if (!presentation || presentation.mode === 'static' || presentation.timelineInitial) return;
+    const inicio = fragmentIndexes.get(`${id}:evento:0`);
+    return inicio === undefined ? undefined : Math.max(0, presentation.step - inicio);
+  }
+
+  /** Opções do encaixe de conteúdo (`limitarConteudo`) do bloco, no regime de altura do slide. */
+  function encaixeDoBloco(block: Block) {
+    return {
+      ativo: !rolagem,
+      escala: contentScale.value,
+      conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock]),
+    };
+  }
+
+  $effect(() => {
+    if (slide.blocks.some((block) => block.type === 'figura' && block.data.tikz !== undefined))
+      pedirComponente(TikzFigureLoader, 'TikzFigure');
+    if (slide.blocks.some((block) => block.type === 'figura' && block.data.figuraModelo !== undefined))
+      pedirComponente(TikzFigureLoader, 'TikzFigure');
+    if (slide.blocks.some((block) => block.type === 'figura' && block.data.mermaid !== undefined))
+      pedirComponente(MermaidFigureLoader, 'MermaidFigure');
+    for (const block of slide.blocks) {
+      if (block.type === 'figura' && block.data.edicaoFigura && block.data.figuraModelo) {
+        const chaveConflito = `${slide.id}:${block.id}`;
+        if (!conflitosFiguraLogados.has(chaveConflito)) {
+          conflitosFiguraLogados.add(chaveConflito);
+          registrarFigura('deck: edição raster tem prioridade sobre modelo TikZ', {
+            slideId: slide.id,
+            blockId: block.id,
+          });
+        }
+      }
+    }
+    if (slide.blocks.some((block) => block.type === 'codigo')) pedirComponente(CodeBlockLoader, 'CodeBlock');
+    if (
+      presentation?.equationMorph &&
+      presentation.mode !== 'static' &&
+      slide.blocks.some((block) => block.type === 'texto' || block.type === 'equacao')
+    )
+      pedirComponente(MorphEquationLoader, 'MorphEquation');
+    if (slide.blocks.some((block) => block.type === 'equacao' && block.data.grafico?.ativo === true))
+      pedirComponente(EquacaoGraficoLoader, 'EquacaoGrafico');
+    if (slide.blocks.some((block) => block.type === 'equacao' && block.data.heatmap?.ativo === true))
+      pedirComponente(EquacaoMapaCalorLoader, 'EquacaoMapaCalor');
+    if (slide.blocks.some(temComentariosOuAnotacoes)) pedirComponente(EquacaoAnotadaLoader, 'EquacaoAnotada');
+  });
+
+  function salvarCampoInline(element: HTMLElement) {
+    const blockId = element.dataset.inlineBlock;
+    const field = element.dataset.inlineField;
+    if (!blockId || !field) return;
+    let value = lerTextoDoCampo(element);
+    if (!value.trim()) {
+      value = '';
+      if (element.innerHTML !== '') element.innerHTML = '';
+    }
+    if (value !== (element.dataset.inlineOriginal ?? '')) {
+      // Perda de foco e conclusão pelo lápis podem acontecer no mesmo gesto.
+      element.dataset.inlineOriginal = value;
+      oninlineedit?.(slide.id, blockId, field, value);
+    }
+  }
+
+  /** Salva antes de desmontar os campos, mesmo sem um evento de perda de foco. */
+  export function salvarEdicaoInline() {
+    slideElement?.querySelectorAll<HTMLElement>('[data-inline-field]').forEach(salvarCampoInline);
+    slideElement?.querySelectorAll('math-field').forEach((field) => field.dispatchEvent(new Event('change')));
+  }
+
+  function fragmentAttributes(blockId: string, part: string): Record<string, string | number | boolean | undefined> {
+    if (!presentation) return {};
+    const index = fragmentIndexes.get(`${blockId}:${part}`);
+    if (index === undefined) return {};
+    // Transition pieces remain available even when progressive revelation is off.
+    if (presentation.mode === 'static') return { 'data-flow-fragment': '' };
+    const state = index < presentation.step ? 'past' : index === presentation.step ? 'current' : 'future';
+    return {
+      'data-flow-fragment': '',
+      'data-fragment': '',
+      'data-fragment-state': state,
+      'data-fragment-index': index,
+      'aria-hidden': state === 'future' ? true : undefined,
+    };
+  }
+
+  /** O bloco aparece neste passo da apresentação (fora dela, aparece sempre). */
+  function ativoNoPasso(block: Block): boolean {
+    return (
+      !presentation ||
+      (presentation.active !== false &&
+        (presentation.mode === 'static' || fragmentAttributes(block.id, '$block')['data-fragment-state'] !== 'future'))
+    );
+  }
+
+  function equationFragmentAttributes(
+    blockId: string,
+    fragmentKey: string,
+    rowCount: number,
+  ): Record<string, string | number | boolean | undefined> {
+    if (!presentation || presentation.mode === 'static') return { 'data-flow-fragment': '' };
+    const index = fragmentIndexes.get(`${blockId}:${fragmentKey}:0`);
+    if (index === undefined) return {};
+    const lastStep = Math.max(...equationStepPositions(blockId, fragmentKey, rowCount).filter(Number.isFinite));
+    const state = presentation.step < index ? 'future' : presentation.step <= lastStep ? 'current' : 'past';
+    return {
+      'data-flow-fragment': '',
+      'data-fragment': '',
+      'data-fragment-state': state,
+      'data-fragment-index': index,
+      'data-fragment-step-count': lastStep - index + 1,
+      'aria-hidden': state === 'future' ? true : undefined,
+    };
+  }
+
+  function equationStepPositions(blockId: string, key: string, count: number): number[] {
+    return Array.from({ length: count }, (_, index) => fragmentIndexes.get(`${blockId}:${key}:${index}`) ?? Infinity);
+  }
+
+  function textParts(text: string): string[] {
+    if (!presentation || presentation.granularity.text === 'block') return [text];
+    return splitText(text, presentation.granularity.text);
+  }
+
+  function handleInlineKeydown(event: KeyboardEvent) {
+    const field = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-inline-field]') : null;
+    if (!field) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      field.blur();
+      return;
+    }
+    const name = field.dataset.inlineField ?? '';
+    if (
+      event.key === 'Enter' &&
+      /^(titulo|subtitulo|valor|unidade|alt|imagem|fonte|cabecalhos\.\d+|linhas\.\d+\.\d+)$/.test(name)
+    ) {
+      event.preventDefault();
+      field.blur();
+    }
+  }
+
+  function resolverCor(valor?: string): string | undefined {
+    if (!valor) return undefined;
+    void accent.value;
+    const vinculo = lerCorHarmonica(valor);
+    if (vinculo) return palette(vinculo.tipo)[vinculo.indice]?.color ?? valor;
+    return valor;
+  }
+
+  const fundoSlide = $derived.by(() => {
+    void accent.value;
+    const f = slide.fundo;
+    if (!f) return null;
+    const cor = f.tipo === 'cor' ? resolverCor(f.cor) : undefined;
+    const imagem = f.tipo === 'imagem' && f.imagem?.trim() ? f.imagem.trim() : undefined;
+    if (!cor && !imagem) return null;
+    let tone: 'dark' | 'light' | undefined;
+    if (cor) {
+      const efetiva = compositeOver(cor, '#ffffff');
+      const autoTone = melhorTomContraste(cor, '#ffffff');
+      if (f.texto === 'claro' && contrastRatio(INK_CLARO, efetiva) >= 4.5) tone = 'dark';
+      else if (f.texto === 'escuro' && contrastRatio(INK_ESCURO, efetiva) >= 4.5) tone = 'light';
+      else tone = autoTone;
+    } else if (imagem) {
+      if (f.texto === 'claro') tone = 'dark';
+      else if (f.texto === 'escuro') tone = 'light';
+      else if (f.veu?.cor === 'claro' && f.veu.intensidade >= 0.35) tone = 'light';
+      else tone = 'dark';
+    }
+    const backdrop = cor ? compositeOver(cor, '#ffffff') : tone === 'light' ? '#ffffff' : '#0a1218';
+    const veuIntensidade = f.veu?.intensidade ?? 0;
+    const veuBg =
+      veuIntensidade > 0
+        ? f.veu?.cor === 'claro'
+          ? `rgba(255, 255, 255, ${veuIntensidade})`
+          : `rgba(10, 18, 24, ${veuIntensidade})`
+        : undefined;
+    return {
+      cor,
+      imagem,
+      ajuste: f.ajuste ?? 'cover',
+      focoX: (f.foco?.x ?? 0.5) * 100,
+      focoY: (f.foco?.y ?? 0.5) * 100,
+      opacidade: f.opacidade ?? 1,
+      desfoque: f.desfoque ?? 0,
+      veuBg,
+      tone,
+      backdrop,
+    };
+  });
+
+  function appearanceStyle(block: Block): string {
+    const aparencia = block.aparencia;
+    if (!aparencia) return '';
+    const corTexto = resolverCor(aparencia.corTexto);
+    const corSecundaria = resolverCor(aparencia.corSecundaria);
+    const corFundo = resolverCor(aparencia.corFundo);
+    const borda = resolverCor(aparencia.borda);
+    return [
+      corTexto !== undefined && `--blk-cor: ${corTexto}`,
+      corSecundaria !== undefined && `--blk-secundaria: ${corSecundaria}`,
+      corFundo !== undefined && `--blk-fundo: ${corFundo}`,
+      borda !== undefined && `--blk-borda: ${borda}`,
+      aparencia.alinhamento !== undefined && `--blk-align: ${aparencia.alinhamento}`,
+      aparencia.espaco !== undefined && `--blk-espaco: ${aparencia.espaco}em`,
+    ]
+      .filter(Boolean)
+      .join('; ');
+  }
+
+  /** Classes do bloco: as do layout pronto mais os estados de interação do slide. */
+  function classesDoBloco(block: Block, visivel: boolean): string[] {
+    const id = block.id;
+    const classes = [BLOCK_CLASS[block.type]];
+    if (temEdicaoTitulo(block)) classes.push('titulo-editado');
+    if (block.aparencia?.corTexto !== undefined) classes.push('blk-has-cor');
+    if (block.aparencia?.corSecundaria !== undefined) classes.push('blk-has-secundaria');
+    if (block.aparencia?.corFundo !== undefined) {
+      classes.push('blk-has-fundo');
+      if (block.aparencia.corTexto === undefined) {
+        const corResolvida = resolverCor(block.aparencia.corFundo);
+        if (corResolvida) {
+          const tom = melhorTomContraste(corResolvida, fundoSlide?.backdrop ?? '#ffffff');
+          classes.push(tom === 'dark' ? 'blk-bg-dark' : 'blk-bg-light');
+        }
+      }
+    }
+    if (block.aparencia?.borda !== undefined) classes.push('blk-has-borda');
+    if (block.aparencia?.alinhamento !== undefined) classes.push('blk-has-align');
+    if (block.aparencia?.alinhamento === 'center') classes.push('blk-align-center');
+    if (block.aparencia?.alinhamento === 'right') classes.push('blk-align-right');
+    if (block.type === 'lista') classes.push(...classesDaLista(block.data));
+    if (block.aparencia?.espaco !== undefined) classes.push('blk-has-espaco');
+    if (block.type === 'equacao' && (block.data.grafico?.ativo === true || block.data.heatmap?.ativo === true))
+      classes.push('has-equation-visualization');
+    if (block.type === 'equacao' && block.data.latex !== undefined) classes.push('latex-equation');
+    // Preserva a geometria de células fora da área original; a fonte vem do slide.
+    // Onde a linha acompanha o conteúdo não: medir a fonte pela célula (container de
+    // tamanho) faria a linha encolher a zero.
+    if (visivel && !sangria && !rolagem && !mesmaArea(areas.get(id), preset.get(id))) classes.push('swapped-position');
+    if (swap?.source === id) classes.push('swap-source');
+    if (swap?.target === id) classes.push('swap-target');
+    if (highlight === id) classes.push('is-highlighted');
+    if (selected === id) classes.push('is-selected');
+    if (onblockselect && !swap && !editingBlock(block.id)) classes.push('is-selectable');
+    if (dragging === id) classes.push('is-dragging');
+    if (flashing === id) classes.push('is-flashing');
+    return classes;
+  }
+
+  /** Estilo inline do bloco: área na grade, aparência, título e formatação da equação. */
+  function estiloDoBloco(block: Block): string {
+    const formatoEquacao = block.type === 'equacao' ? equationFormatting(block.data, block.aparencia) : null;
+    // O canvas de anotações também empilha a expressão e a legenda no eixo vertical.
+    const equacaoEmColuna =
+      slide.layout === 'coluna' || rolagem || editMode || inlineEditBlock !== null || temComentariosOuAnotacoes(block);
+    const equationAlignment =
+      formatoEquacao &&
+      block.type === 'equacao' &&
+      block.data.grafico?.ativo !== true &&
+      block.data.heatmap?.ativo !== true
+        ? `justify-content:${equacaoEmColuna ? formatoEquacao.posicaoVertical : formatoEquacao.posicao};align-items:${equacaoEmColuna ? 'stretch' : formatoEquacao.posicaoVertical};text-align:${formatoEquacao.alinhamento}`
+        : '';
+    return [
+      !sangria ? `grid-area: ${block.id}` : '',
+      appearanceStyle(block),
+      estiloTitulo(block),
+      equationAlignment,
+      block.type === 'lista' ? estiloDaLista(block.data) : '',
+    ]
+      .filter(Boolean)
+      .join('; ');
+  }
+
+  function blockAttributes(block: Block) {
+    const id = block.id;
+    const visible = sangria?.id === id || areas.has(id);
+    const classes = classesDoBloco(block, visible);
+    // Captura a troca deste render: um pointerout pode chegar depois que o modo desligou.
+    const view = visible ? swap : null;
+    const fragment = fragmentAttributes(id, '$block');
+    if (fragment['data-fragment'] !== undefined) classes.push('nuwell-fragment');
+    const tipoComGrupo =
+      block.type === 'comparacao' ||
+      block.type === 'dinamico' ||
+      block.type === 'dispositivo' ||
+      block.type === 'objeto3d';
+    return {
+      class: classes.join(' '),
+      style: estiloDoBloco(block),
+      hidden: !visible,
+      'data-block': id,
+      'data-block-type': block.type,
+      ...(block.type === 'titulo' && block.data.descricao && { 'aria-description': block.data.descricao }),
+      ...(block.aparencia && { 'data-aparencia': '' }),
+      ...(block.type === 'titulo' && block.data.semSubtitulo && { 'data-sem-subtitulo': '' }),
+      ...fragment,
+      ...(view && {
+        tabindex: 0,
+        role: 'button',
+        'aria-label': `Trocar posição: ${swapLabel(block)}`,
+        'aria-pressed': view.source === id,
+        onclick: (event: MouseEvent) => view.onchoose(id, event.currentTarget as HTMLElement),
+        onkeydown: (event: KeyboardEvent) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          view.onchoose(id, event.currentTarget as HTMLElement);
+        },
+        onpointerover: () => view.onindicate(id),
+        onfocusin: () => view.onindicate(id),
+        onpointerout: (event: PointerEvent) => {
+          const element = event.currentTarget as HTMLElement;
+          if (!element.contains(event.relatedTarget as Node | null) && !element.contains(document.activeElement))
+            view.onrelease(id);
+        },
+        onfocusout: (event: FocusEvent) => {
+          const element = event.currentTarget as HTMLElement;
+          if (!element.contains(event.relatedTarget as Node | null) && !element.matches(':hover')) view.onrelease(id);
+        },
+      }),
+      ...(!view &&
+        !editingBlock(block.id) &&
+        onblockselect && {
+          role: tipoComGrupo && selected === id ? 'group' : 'button',
+          tabindex: 0,
+          'aria-label': `Selecionar bloco: ${swapLabel(block)}`,
+          onclick: () => onblockselect(slide.id, id),
+          ...(onblockedit && {
+            ondblclick: (event: MouseEvent) => {
+              if (
+                (event.target as Element).closest('button, a, input, textarea, select, math-field, [contenteditable]')
+              )
+                return;
+              event.preventDefault();
+              onblockedit(slide.id, id);
+            },
+          }),
+          onkeydown: (event: KeyboardEvent) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            onblockselect(slide.id, id);
+          },
+        }),
+    };
+  }
+</script>
+
+{#snippet quadroSubstituirImagem()}
+  <!-- Quadro de wireframe: o estúdio da figura rasteriza este SVG como imagem de partida. -->
+  <svg
+    class="figure-placeholder-frame"
+    data-figure-placeholder
+    viewBox="0 0 160 100"
+    preserveAspectRatio="none"
+    aria-hidden="true"
+  >
+    <rect x="0.5" y="0.5" width="159" height="99" /><path d="M0 0 160 100M160 0 0 100" />
+  </svg>
+  <span class="figure-placeholder-badge">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path
+        d="m4 18 5-5 3 3 3-3 5 5"
+      />
+    </svg>{idioma.atual === 'pt-BR' ? 'Substituir imagem' : 'Replace image'}
+  </span>
+{/snippet}
+
+{#snippet textField(blockId: BlockId, field: string, value: string, hyphenate = true)}
+  {@const cleanValue = value.trim() ? value : ''}
+  {#if editingBlock(blockId)}{#key cleanValue}<span
+        class="inline-content-field"
+        contenteditable="true"
+        role="textbox"
+        tabindex="0"
+        aria-label={`Editar ${field}`}
+        data-inline-block={blockId}
+        data-inline-field={field}
+        data-inline-original={cleanValue}
+        spellcheck="false"
+        oninput={(event) => {
+          const el = event.currentTarget;
+          if ((el.textContent ?? '').trim() === '' && el.innerHTML !== '') el.innerHTML = '';
+        }}
+        onkeydown={handleInlineKeydown}
+      >
+        {cleanValue}
+      </span>{/key}
+  {:else}<span><MathText text={value} {hyphenate} /></span>{/if}
+{/snippet}
+
+{#snippet fragmentText(blockId: string, key: string, text: string)}{#each textParts(text) as part, index (index)}<span
+      class="nuwell-fragment-part"
+      {...fragmentAttributes(blockId, `${key}:${index}`)}
+    >
+      <MathText text={part} hyphenate />
+    </span>{/each}{/snippet}
+
+<div
+  bind:this={slideElement}
+  class="deck-slide slide-surface {className}"
+  class:square={slide.square}
+  class:swap-mode={Boolean(swap)}
+  class:content-edit-mode={editMode || inlineEditBlock !== null}
+  class:has-dragging={Boolean(dragging)}
+  data-sangria={sangria ? sangria.id : undefined}
+  data-has-references={Boolean(slide.referencias?.length) || undefined}
+  data-layout={slide.layout}
+  data-spacing={slide.spacing}
+  data-labels-hidden={!labelsVisible || undefined}
+  data-slide-bg-tone={fundoSlide?.tone}
+  style:background-color={fundoSlide?.cor}
+  style:--slide-bg-papel={fundoSlide?.cor}
+  style:--deck-slide-content-scale={slide.contentScale ?? 1}
+  style:--deck-radius-base={`${editor.raioBlocos}cqw`}
+  style:--deck-gap-base={`${editor.espacoBlocos}cqw`}
+  style:--deck-margin-base={`${editor.margemSlide}cqw`}
+  data-presentation-mode={presentation?.mode}
+  data-appear-style={presentation?.appearStyle}
+  data-spotlight-style={presentation?.spotlightStyle}
+  style:--fragment-duration={`${220 / (presentation?.speed ?? 1)}ms`}
+  style:--fragment-flash-duration={`${900 / (presentation?.speed ?? 1)}ms`}
+  aria-hidden={ariaHidden ? 'true' : undefined}
+  aria-label={unlabelled ? undefined : `Slide: ${titleText(slide)}`}
+>
+  {#if fundoSlide?.imagem}
+    <div class="deck-slide-bg" aria-hidden="true">
+      <img
+        src={fundoSlide.imagem}
+        alt=""
+        loading={imageLoading}
+        decoding="async"
+        style:object-fit={fundoSlide.ajuste}
+        style:object-position={`${fundoSlide.focoX}% ${fundoSlide.focoY}%`}
+        style:opacity={fundoSlide.opacidade}
+        style:filter={fundoSlide.desfoque > 0 ? `blur(${fundoSlide.desfoque}px)` : undefined}
+        style:transform={fundoSlide.desfoque > 0 ? 'scale(1.06)' : undefined}
+      />
+      {#if fundoSlide.veuBg}<div class="deck-slide-scrim" style:background={fundoSlide.veuBg}></div>{/if}
+    </div>
+  {/if}
+  <div class="deck-board">
+    {#if labelsVisible}<div class="deck-header" use:loading={{ wait: ['fonts'], mode: 'content', enabled: skeleton }}>
+        <span><MathText text={slide.category} hyphenate /></span><span>{slide.number}</span>
+      </div>{/if}
+    <div
+      class="deck-content"
+      data-linhas-automaticas={linhasAutomaticas || undefined}
+      data-rolagem={rolagem ? '' : undefined}
+      data-altura-fixa={!rolagem ? '' : undefined}
+      style:grid-template-columns={grid.columns}
+      style:grid-template-rows={grid.rows}
+      style:grid-template-areas={grid.areas}
+      onfocusout={(event) => {
+        const element =
+          event.target instanceof Element ? event.target.closest<HTMLElement>('[data-inline-field]') : null;
+        if (
+          !element ||
+          (!editMode && element.dataset.inlineBlock !== inlineEditBlock) ||
+          element.contains(event.relatedTarget as Node | null)
+        )
+          return;
+        const nextField =
+          event.relatedTarget instanceof Element
+            ? event.relatedTarget.closest<HTMLElement>('[data-inline-field]')
+            : null;
+        if (!editMode && nextField?.dataset.inlineBlock === inlineEditBlock) return;
+        salvarCampoInline(element);
+      }}
+      use:loading={{ wait: ['fonts'], mode: 'content', enabled: skeleton }}
+    >
+      {#each slide.blocks as block (block.id)}
+        {@const blockGranularity = presentation?.granularity}
+        {@const blockEditing = editingBlock(block.id)}
+        {#if blockPreview && block.id === previewBlockId}
+          <section
+            {...blockAttributes(block)}
+            use:limitarConteudo={{
+              ativo:
+                !rolagem &&
+                !sangria &&
+                block.type !== 'timeline' &&
+                block.type !== 'vazado' &&
+                block.type !== 'comparacao' &&
+                block.type !== 'dinamico' &&
+                block.type !== 'dispositivo' &&
+                block.type !== 'objeto3d',
+              escala: contentScale.value,
+              conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock]),
+            }}
+            class:has-studio-preview={true}
+          >
+            {@render blockPreview()}
+          </section>
+        {:else if block.type === 'titulo'}
+          <section {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
+            <h1 {...fragmentAttributes(block.id, 'title:0')}>
+              <RenderTitulo
+                text={block.data.titulo}
+                marks={block.data.formatacao?.titulo}
+                editable={blockEditing}
+                blockId={block.id}
+                field="titulo"
+              />
+            </h1>
+            <p {...fragmentAttributes(block.id, 'subtitle:0')}>
+              <RenderTitulo
+                text={block.data.subtitulo}
+                marks={block.data.formatacao?.subtitulo}
+                editable={blockEditing}
+                blockId={block.id}
+                field="subtitulo"
+              />
+            </p>
+          </section>
+        {:else if block.type === 'texto'}
+          {@const urlEmbutida = !blockEditing && autoEmbed.ativo ? detectarUrlSolta(block.data.texto) : null}
+          {@const morphSegments =
+            !urlEmbutida && presentation && presentation.mode !== 'static'
+              ? textMorphSegments(block.data.texto, presentation.granularity.text)
+              : []}
+          {@const hasMorphEquation = morphSegments.some((segment) => segment.type === 'equation')}
+          <section
+            {...blockAttributes(block)}
+            use:limitarConteudo={{
+              ativo: !rolagem && !urlEmbutida,
+              escala: contentScale.value,
+              conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock, Boolean(urlEmbutida)]),
+            }}
+            class:has-equation-morph={hasMorphEquation}
+            class:has-auto-embed={Boolean(urlEmbutida)}
+          >
+            {#if urlEmbutida?.tipo === 'imagem'}
+              <figure class="auto-embed-figura">
+                <img src={urlEmbutida.url} alt={urlEmbutida.alt} loading={imageLoading} decoding="async" />
+              </figure>
+            {:else if urlEmbutida?.tipo === 'video'}
+              <VideoBloco dados={{ url: urlEmbutida.url }} editavel={false} idioma={idioma.atual} />
+            {:else if presentation && hasMorphEquation}
+              {#each groupTextMorphSegments(morphSegments) as segment (segment.key)}
+                {#if segment.type === 'equation'}
+                  {#if presentation.equationMorph && fragmentIndexes.has(`${block.id}:${segment.key}:0`) && MorphEquationLoader.componente}{@const MorphEquation =
+                      MorphEquationLoader.componente}{@const startStep =
+                      fragmentIndexes.get(`${block.id}:${segment.key}:0`) ?? 0}
+                    <div
+                      class="math-display equation-morph-fragment"
+                      {...equationFragmentAttributes(block.id, segment.key, segment.rows.length)}
+                    >
+                      <MorphEquation
+                        rows={segment.rows}
+                        staticLatex={segment.latex}
+                        {startStep}
+                        stepPositions={equationStepPositions(block.id, segment.key, segment.rows.length)}
+                        currentStep={presentation.step}
+                        mode={presentation.mode}
+                        style={presentation.equationMorphStyle ?? 'fade'}
+                        completionView={presentation.equationMorphCompletionView ?? 'last'}
+                        speedFactor={1 / (presentation.speed ?? 1)}
+                      />
+                    </div>
+                  {:else}<AlignedEquation
+                      rows={segment.rows}
+                      attributes={(rowIndex) => fragmentAttributes(block.id, `${segment.key}:${rowIndex}`)}
+                    />{/if}
+                {:else}
+                  <p>
+                    {#each segment.segments as part (part.key)}<span
+                        class="nuwell-fragment-part"
+                        {...fragmentAttributes(block.id, part.key)}
+                      >
+                        <MathText text={part.text} hyphenate />
+                      </span>{/each}
+                  </p>
+                {/if}
+              {/each}
+            {:else}
+              <p>
+                {#if presentation && !blockEditing}{@render fragmentText(
+                    block.id,
+                    'text',
+                    block.data.texto,
+                  )}{:else}{@render textField(block.id, 'texto', block.data.texto)}{/if}
+              </p>
+            {/if}
+          </section>
+        {:else if block.type === 'indicador'}
+          <section {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
+            <strong {...fragmentAttributes(block.id, 'value:0')}>
+              <span class="metric-value">{@render textField(block.id, 'valor', block.data.valor)}</span><span
+                class="metric-unit"
+              >
+                {@render textField(block.id, 'unidade', block.data.unidade)}
+              </span>
+            </strong>
+            <p {...fragmentAttributes(block.id, 'legend:0')}>
+              {@render textField(block.id, 'legenda', block.data.legenda)}
+            </p>
+          </section>
+        {:else if block.type === 'timeline'}
+          {@const trecho = trechoTimeline(block)}
+          {@const etapa = etapaTimeline(block.id)}
+          {@const inteira = trecho && block.data.visaoLinha === 'inteira'}
+          <section {...blockAttributes(block)} data-timeline-grow={rolagem || undefined}>
+            {#if areas.has(block.id)}
+              <Timeline
+                dados={inteira
+                  ? {
+                      ...block.data,
+                      eventos: trecho.eventos,
+                      destaque: trecho.trecho.inicio + (block.data.destaque ?? 0),
+                      revelacao: 'foco',
+                    }
+                  : block.data}
+                {projeto}
+                etapa={inteira && etapa !== undefined
+                  ? trecho.trecho.inicio + Math.min(etapa, Math.max(0, block.data.eventos.length - 1))
+                  : etapa}
+                anterior={!inteira && trecho?.anterior
+                  ? { data: trecho.anterior.bloco.data.eventos.at(-1)?.quando }
+                  : undefined}
+                seguinte={!inteira && trecho?.seguinte
+                  ? { data: trecho.seguinte.bloco.data.eventos[0]?.quando }
+                  : undefined}
+                estatico={ariaHidden ||
+                  Boolean(swap) ||
+                  (presentation
+                    ? presentation.mode === 'static' || presentation.active === false
+                    : Boolean(onblockselect) && selected !== block.id)}
+                animar={Boolean(presentation && presentation.active !== false && presentation.mode !== 'static')}
+                idioma={idioma.atual}
+              />
+            {/if}
+          </section>
+        {:else if block.type === 'video'}
+          <section {...blockAttributes(block)}>
+            <VideoBloco
+              dados={block.data}
+              editavel={!presentation && !ariaHidden && !swap}
+              idioma={idioma.atual}
+              onatualizar={(proximo) => {
+                const alvo = slide.blocks.find((b) => b.id === block.id && b.type === 'video');
+                if (alvo && alvo.type === 'video') alvo.data = proximo;
+              }}
+            />
+          </section>
+        {:else if block.type === 'relogio'}
+          <section {...blockAttributes(block)}>
+            <RelogioBloco dados={block.data} interativo={!ariaHidden && !swap} idioma={idioma.atual} />
+          </section>
+        {:else if block.type === 'comparacao'}
+          <section {...blockAttributes(block)} data-comparison-grow={rolagem || undefined}>
+            {#if areas.has(block.id)}<Comparacao
+                dados={block.data}
+                {projeto}
+                {imageLoading}
+                idioma={idioma.atual}
+                chave={`${slide.id}:${block.id}`}
+                interativo={Boolean(presentation)}
+                ativo={ativoNoPasso(block)}
+                exploravel={!presentation &&
+                  !ariaHidden &&
+                  !swap &&
+                  !editMode &&
+                  (!onblockselect || selected === block.id)}
+              />{/if}
+          </section>
+        {:else if block.type === 'vazado'}
+          <section {...blockAttributes(block)}>
+            {#if areas.has(block.id)}<Vazado
+                dados={block.data}
+                {projeto}
+                {imageLoading}
+                apresentacaoAtiva={Boolean(
+                  presentation &&
+                  presentation.active !== false &&
+                  (presentation.mode === 'static' ||
+                    fragmentAttributes(block.id, '$block')['data-fragment-state'] !== 'future'),
+                )}
+              />{/if}
+          </section>
+        {:else if block.type === 'objeto3d'}
+          <section {...blockAttributes(block)} data-object3d-grow={rolagem || undefined}>
+            {#if areas.has(block.id)}<Objeto3d
+                dados={block.data}
+                {projeto}
+                estatico={ariaHidden ||
+                  Boolean(swap) ||
+                  (!presentation && Boolean(onblockselect) && selected !== block.id)}
+                apresentacao={Boolean(presentation)}
+                ativo={ativoNoPasso(block)}
+                onconfigurar={onblockconfigure ? () => onblockconfigure?.(slide.id, block.id) : undefined}
+                oncatalogos={onblockconfigure ? () => onblockconfigure?.(slide.id, block.id, true) : undefined}
+              />{/if}
+          </section>
+        {:else if block.type === 'dispositivo'}
+          <section {...blockAttributes(block)} data-device-grow={rolagem || undefined}>
+            {#if areas.has(block.id)}<Dispositivo
+                dados={block.data}
+                {projeto}
+                estatico={ariaHidden || Boolean(swap) || (!presentation && selected !== block.id)}
+                apresentacao={Boolean(presentation)}
+                ativo={ativoNoPasso(block)}
+              />{/if}
+          </section>
+        {:else if block.type === 'atividade'}
+          {@const progressoDaAtividade =
+            liveActivityStore.activeProgress?.activity.slideId === `${slide.id}:${block.id}`
+              ? liveActivityStore.activeProgress
+              : null}
+          <section
+            {...blockAttributes(block)}
+            use:limitarConteudo={{
+              ativo: !rolagem,
+              escala: contentScale.value,
+              conteudo: JSON.stringify([block, slide.contentScale, editMode, progressoDaAtividade?.summary]),
+            }}
+          >
+            {#if areas.has(block.id)}
+              <AtividadeBloco
+                dados={block.data}
+                progresso={progressoDaAtividade}
+                revelarCorreta={!presentation}
+                vinculados={block.data.referencias?.length ?? 0}
+                idioma={idioma.atual}
+                interativo={Boolean(onstartactivity) &&
+                  !ariaHidden &&
+                  !swap &&
+                  !editMode &&
+                  (!presentation || presentation.active !== false)}
+                oniniciar={() => onstartactivity?.(slide.id, block)}
+                onencerrar={() => onendactivity?.()}
+                onmonitor={() => liveActivityStore.alternarMonitor()}
+                monitorVisivel={!liveActivityStore.monitorOculto}
+              />
+            {/if}
+          </section>
+        {:else if block.type === 'dinamico'}
+          <section {...blockAttributes(block)}>
+            {#if areas.has(block.id)}{#snippet campoDinamico(
+                field: 'titulo' | 'subtitulo',
+                valor: string,
+              )}{@render textField(block.id, field, valor, false)}{/snippet}
+              <FundoDinamico
+                dados={block.data}
+                animar={presentation ? ativoNoPasso(block) : animarBlocos}
+                idioma={idioma.atual}
+                campo={blockEditing ? campoDinamico : undefined}
+              />{/if}
+          </section>
+        {:else if block.type === 'figura'}
+          {@const geometry = figureGeometry(block.data.opcoesLatex)}
+          {@const temFiguraTikz = block.data.tikz !== undefined || block.data.figuraModelo !== undefined}
+          {@const temFiguraMermaid =
+            block.data.mermaid !== undefined &&
+            block.data.figuraModelo === undefined &&
+            !(block.data.tikz ?? '').trim()}
+          {@const renderizarMermaid = temFiguraMermaid && !block.data.edicaoFigura}
+          {@const renderizarTikz = temFiguraTikz && !renderizarMermaid && !block.data.edicaoFigura}
+          {@const semImagem = !renderizarTikz && !renderizarMermaid && !block.data.imagem.trim()}
+          {@const fonte = block.data.fonte ?? ''}
+          {@const estiloLegenda = estiloDaLegenda(block.data)}
+          {@const legendaLigada = estiloLegenda !== 'nenhuma'}
+          {@const temLegenda = legendaLigada && Boolean(block.data.legenda.trim() || fonte.trim())}
+          {@const estiloDoQuadro = alturaAcompanha
+            ? geometry.wrapperStyle.replace('height:100%', 'height:auto')
+            : geometry.wrapperStyle}
+          <figure
+            {...blockAttributes(block)}
+            data-legenda={estiloLegenda}
+            data-posicao-legenda={block.data.posicaoLegenda}
+            data-fundo-legenda={block.data.fundoLegenda}
+            data-rotulo-legenda={block.data.rotuloLegenda || undefined}
+            use:limitarConteudo={{
+              ativo: !rolagem && !sangria,
+              escala: contentScale.value,
+              conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock]),
+            }}
+            style={[`grid-area:${block.id}`, appearanceStyle(block), geometry.angle ? 'overflow:visible' : '']
+              .filter(Boolean)
+              .join(';')}
+            data-media-grow={alturaAcompanha || undefined}
+            data-graphics-clip={geometry.clip || undefined}
+            use:loading={{ wait: ['images'], key: block.data.imagem, enabled: skeleton && !renderizarTikz }}
+          >
+            {#if renderizarMermaid}
+              <div
+                class="figure-media"
+                style={estiloDoQuadro}
+                data-mermaid-pendente="true"
+                {...fragmentAttributes(block.id, 'image:0')}
+                use:skeletonAction={skeleton && !MermaidFigureLoader.componente}
+              >
+                {#if MermaidFigureLoader.componente}{@const MermaidFigure = MermaidFigureLoader.componente}
+                  <MermaidFigure
+                    source={block.data.mermaid ?? ''}
+                    editable={false}
+                    compact
+                    allowGrow={alturaAcompanha}
+                    {skeleton}
+                    label={block.data.alt || 'Diagrama Mermaid'}
+                  />
+                {/if}
+              </div>
+            {:else if renderizarTikz}
+              <div
+                class="figure-media"
+                style={estiloDoQuadro}
+                data-tikz-pendente={renderizarTikz ? 'true' : undefined}
+                {...fragmentAttributes(block.id, 'image:0')}
+                use:skeletonAction={skeleton && !TikzFigureLoader.componente}
+              >
+                {#if TikzFigureLoader.componente}{@const TikzFigure = TikzFigureLoader.componente}
+                  <TikzFigure
+                    source={block.data.tikz ?? ''}
+                    modelo={block.data.figuraModelo}
+                    motor={block.data.tikzMotor ?? 'auto'}
+                    libraries={block.data.tikzBibliotecas ?? []}
+                    opcoesLatex={block.data.opcoesLatex}
+                    interactive={(Boolean(presentation) || (Boolean(onblockselect) && !swap)) && !editMode}
+                    editable={false}
+                    compact
+                    allowGrow={alturaAcompanha}
+                    {skeleton}
+                    label={block.data.alt || 'Diagrama TikZ'}
+                  />
+                {/if}
+              </div>
+            {:else if block.data.curvasExtraidas?.traces?.length}
+              <div class="figure-media" {...fragmentAttributes(block.id, 'image:0')}>
+                <GraficoCurvasPlotly
+                  dados={block.data.curvasExtraidas}
+                  interativo={Boolean(presentation) || !ariaHidden}
+                />
+              </div>
+            {:else if semImagem}
+              <div class="figure-media figure-media--vazia" {...fragmentAttributes(block.id, 'image:0')}>
+                {@render quadroSubstituirImagem()}
+              </div>
+            {:else if sangria?.id === block.id}<div class="figure-media figure-media--sangria">
+                <img
+                  class="coast-art"
+                  src={figurasRecompostas[block.id] ?? block.data.edicaoFigura?.pixels ?? block.data.imagem}
+                  alt={block.data.alt}
+                  loading={imageLoading}
+                  style:object-position={`${(block.data.focoImagem?.x ?? 0.5) * 100}% ${(block.data.focoImagem?.y ?? 0.5) * 100}%`}
+                  style:transform={`scale(${block.data.ampliacaoImagem ?? 1})`}
+                  style:transform-origin={`${(block.data.focoImagem?.x ?? 0.5) * 100}% ${(block.data.focoImagem?.y ?? 0.5) * 100}%`}
+                />
+              </div>
+            {:else}<div class="figure-media" style={estiloDoQuadro}>
+                <SlideImage
+                  attributes={{
+                    ...fragmentAttributes(block.id, 'image:0'),
+                    class: 'coast-art',
+                    style: [
+                      geometry.imageStyle,
+                      block.data.edicaoFigura?.modelo.fit === 'cover'
+                        ? 'object-fit:cover'
+                        : block.data.edicaoFigura?.modelo.fit === 'contain'
+                          ? 'object-fit:contain'
+                          : '',
+                    ]
+                      .filter(Boolean)
+                      .join(';'),
+                  }}
+                  src={figurasRecompostas[block.id] ?? block.data.imagem}
+                  alt={block.data.alt}
+                  loading={imageLoading}
+                  trim={geometry.trim}
+                  naturalScale={geometry.naturalScale}
+                  allowGrow={alturaAcompanha}
+                />
+              </div>{/if}
+            {#if blockEditing}<div class="figure-inline-editor">
+                {#if block.data.mermaid !== undefined}<span class="figure-editor-label">
+                    Código Mermaid
+                  </span>{@render textField(block.id, 'mermaid', block.data.mermaid, false)}
+                {:else if block.data.tikz !== undefined}<span class="figure-editor-label">
+                    Código TikZ
+                  </span>{@render textField(block.id, 'tikz', block.data.tikz, false)}
+                {:else}<span class="figure-editor-label">Imagem</span>{@render textField(
+                    block.id,
+                    'imagem',
+                    block.data.imagem,
+                    false,
+                  )}{/if}
+                <span class="figure-editor-label">Descrição</span>{@render textField(
+                  block.id,
+                  'alt',
+                  block.data.alt,
+                  false,
+                )}
+              </div>{/if}
+            <!-- A legenda existe sempre (oculta quando vazia): a prévia do estúdio troca o estilo e o texto sem remontar o bloco. -->
+            <figcaption
+              {...temLegenda ? fragmentAttributes(block.id, 'caption:0') : {}}
+              class:editing={blockEditing}
+              hidden={!temLegenda && !(blockEditing && legendaLigada)}
+              use:contrasteLegenda={{
+                fundo: block.data.fundoLegenda,
+                automatico: block.data.contrasteAutomaticoLegenda,
+                veu: block.data.veuLegenda,
+                chave: JSON.stringify([block.data, sangria]),
+              }}
+              use:ajustarLegenda={{
+                ativo: legendaLigada,
+                chave: JSON.stringify([
+                  block.data.legenda,
+                  fonte,
+                  estiloLegenda,
+                  slide.contentScale,
+                  contentScale.value,
+                  blockEditing,
+                  alturaAcompanha,
+                  block.data.posicaoLegenda,
+                  block.data.rotuloLegenda,
+                ]),
+              }}
+            >
+              <span class="figure-caption-label" data-legenda-rotulo>
+                {idioma.atual === 'pt-BR' ? 'Figura' : 'Figure'}
+                {numerosFiguras.get(chaveFigura(slide.id, block.id)) ?? 1}
+              </span>
+              <span class="figure-caption-text" data-legenda-texto hidden={!block.data.legenda.trim() && !blockEditing}>
+                {@render textField(block.id, 'legenda', block.data.legenda)}
+              </span>
+              <span class="figure-caption-source" data-legenda-fonte hidden={!fonte.trim() && !blockEditing}>
+                <strong>{idioma.atual === 'pt-BR' ? 'Fonte' : 'Source'}:</strong>
+                <span data-legenda-fonte-texto>{@render textField(block.id, 'fonte', fonte)}</span>
+              </span>
+            </figcaption>
+          </figure>
+        {:else if block.type === 'lista'}
+          <section {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
+            {#if block.data.titulo || blockEditing}<h2 {...fragmentAttributes(block.id, 'list-title:0')}>
+                {@render textField(block.id, 'titulo', block.data.titulo)}
+              </h2>{/if}
+            {#if blockEditing}
+              {#if block.data.ordenada}<ol start={inicioDaLista(block.data)}>
+                  {#each block.data.estrutura ?? block.data.itens.map( (texto) => ({ texto }) ) as item, index (index)}<li>
+                      {@render textField(
+                        block.id,
+                        block.data.estrutura ? `estrutura.${index}.texto` : `itens.${index}`,
+                        item.texto,
+                      )}
+                    </li>{/each}
+                </ol>
+              {:else}<ul>
+                  {#each block.data.estrutura ?? block.data.itens.map( (texto) => ({ texto }) ) as item, index (index)}<li>
+                      {@render textField(
+                        block.id,
+                        block.data.estrutura ? `estrutura.${index}.texto` : `itens.${index}`,
+                        item.texto,
+                      )}
+                    </li>{/each}
+                </ul>{/if}
+            {:else}<BeamerList
+                items={block.data.estrutura ?? block.data.itens.map((texto) => ({ texto }))}
+                ordered={block.data.ordenada}
+                start={inicioDaLista(block.data)}
+                attributes={(index) => fragmentAttributes(block.id, `item:${index}`)}
+                solutionAttributes={(index) => fragmentAttributes(block.id, `solution:${index}`)}
+                hideSolutions={block.data.solucoes === 'ocultas'}
+              />{/if}
+          </section>
+        {:else if block.type === 'equacao'}
+          {@const formato = equationFormatting(block.data, block.aparencia)}
+          {@const latex =
+            block.data.latex !== undefined
+              ? equationLatex(block.data)
+              : `\\frac{${legacyLatex(block.data.numerador ?? '')}}{${legacyLatex(block.data.denominador ?? '')}}`}
+          {@const rows = presentation && presentation.mode !== 'static' ? equationMorphRows(block) : []}
+          <section {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
+            {#if block.data.grafico?.ativo === true}
+              {#if EquacaoGraficoLoader.componente}{@const EquacaoGraficoC =
+                  EquacaoGraficoLoader.componente}<EquacaoGraficoC
+                  data={block.data}
+                  slideContentScale={slide.contentScale ?? 1}
+                />
+              {:else}<div class="equation-slide-visualization eq-plot" use:skeletonAction={skeleton}></div>{/if}
+            {:else if block.data.heatmap?.ativo === true}
+              {#if EquacaoMapaCalorLoader.componente}{@const EquacaoMapaCalorC =
+                  EquacaoMapaCalorLoader.componente}<EquacaoMapaCalorC
+                  data={block.data}
+                  slideContentScale={slide.contentScale ?? 1}
+                  isSlide
+                />
+              {:else}<div class="equation-slide-visualization eq-plot" use:skeletonAction={skeleton}></div>{/if}
+            {:else if temComentariosOuAnotacoes(block)}
+              {#if EquacaoAnotadaLoader.componente}{@const EquacaoAnotadaC =
+                  EquacaoAnotadaLoader.componente}<EquacaoAnotadaC
+                  {latex}
+                  documento={block.data.anotacoesEquacao}
+                  data={block.data}
+                  appearance={block.aparencia}
+                  remedirChave={presentation?.active}
+                />
+              {:else}<span style:font-size={`${formato.escala}em`} style:color={formato.cor}>
+                  <LatexMath {latex} />
+                </span>{/if}
+              {#if block.data.legenda.trim() || blockEditing}<p {...fragmentAttributes(block.id, 'caption:0')}>
+                  {@render textField(block.id, 'legenda', block.data.legenda)}
+                </p>{/if}
+            {:else if presentation && rows.length > 1 && presentation.equationMorph && fragmentIndexes.has(`${block.id}:equation:0`) && MorphEquationLoader.componente}{@const MorphEquation =
+                MorphEquationLoader.componente}{@const startStep = fragmentIndexes.get(`${block.id}:equation:0`) ?? 0}
+              <div
+                class="equation-morph-fragment"
+                style:color={formato.cor}
+                {...equationFragmentAttributes(block.id, 'equation', rows.length)}
+              >
+                <MorphEquation
+                  {rows}
+                  fontScale={formato.escala}
+                  alignment={formato.alinhamento}
+                  staticLatex={latex}
+                  {startStep}
+                  stepPositions={equationStepPositions(block.id, 'equation', rows.length)}
+                  currentStep={presentation.step}
+                  mode={presentation.mode}
+                  style={presentation.equationMorphStyle ?? 'fade'}
+                  completionView={presentation.equationMorphCompletionView ?? 'last'}
+                  speedFactor={1 / (presentation.speed ?? 1)}
+                />
+              </div>
+              <p {...fragmentAttributes(block.id, 'caption:0')}>
+                {@render textField(block.id, 'legenda', block.data.legenda)}
+              </p>
+            {:else if presentation && rows.length > 1}
+              <AlignedEquation
+                {rows}
+                fontScale={formato.escala}
+                color={formato.cor}
+                alignment={formato.alinhamento}
+                attributes={(index) => fragmentAttributes(block.id, `equation:${index}`)}
+              />
+              <p {...fragmentAttributes(block.id, 'caption:0')}>
+                {@render textField(block.id, 'legenda', block.data.legenda)}
+              </p>
+            {:else}
+              <div {...fragmentAttributes(block.id, 'fraction:0')} style:text-align={formato.alinhamento}>
+                {#if blockEditing}<MathEquationEditor
+                    color={formato.cor}
+                    alignment={formato.alinhamento === 'justify' ? 'left' : formato.alinhamento}
+                    size={`${formato.escala}em`}
+                    label={idioma.atual === 'pt-BR' ? 'Editar equação' : 'Edit equation'}
+                    value={equationLatex(block.data)}
+                    oncommit={(value) => oninlineedit?.(slide.id, block.id, 'latex', value)}
+                  />{:else}<span
+                    data-equacao-latex={latex}
+                    style:font-size={`${formato.escala}em`}
+                    style:color={formato.cor}
+                  >
+                    <LatexMath {latex} />
+                  </span>{/if}
+              </div>
+              {#if block.data.latex === undefined && !blockEditing}<b {...fragmentAttributes(block.id, 'result:0')}>
+                  <LatexMath latex={legacyLatex(block.data.resultado ?? '')} />
+                </b>{/if}
+              {#if block.data.legenda.trim() || blockEditing}<p {...fragmentAttributes(block.id, 'caption:0')}>
+                  {@render textField(block.id, 'legenda', block.data.legenda)}
+                </p>{/if}
+            {/if}
+            {#if block.data.numerada === true && block.data.grafico?.ativo !== true && block.data.heatmap?.ativo !== true && numeracao.has(block.id)}
+              <span class="eq-num" style:color={formato.cor}>({numeracao.get(block.id)})</span>
+            {/if}
+          </section>
+        {:else if block.type === 'codigo'}
+          <section {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
+            {#if blockEditing}
+              <!-- Recria o campo quando o valor salvo muda: o navegador troca os nós de texto ao digitar, e atualizar o nó antigo deixaria o código em dobro. -->
+              {#key block.data.codigo}<pre class="deck-code-renderer"><code
+                    class="inline-content-field"
+                    contenteditable="true"
+                    aria-label="Editar código"
+                    data-inline-block={block.id}
+                    data-inline-field="codigo"
+                    data-inline-original={block.data.codigo}
+                    spellcheck="false">{block.data.codigo}</code
+                  ></pre>{/key}
+            {:else if CodeBlockLoader.componente}{@const CodeBlock = CodeBlockLoader.componente}
+              <CodeBlock
+                code={block.data.codigo}
+                language={block.data.linguagem}
+                title={block.data.titulo}
+                lineNumbers={block.data.numeracao}
+                softWrap={block.data.quebraDeLinha}
+                highlightedLines={block.data.linhasDestacadas}
+                compact={block.data.compacto}
+                executar={block.data.executar}
+                backgroundColor={block.aparencia?.corFundo}
+                onrun={() => abrirExecucaoCodigo(block)}
+                onstartactivity={onstartcodeactivity ? (mode) => onstartcodeactivity(slide.id, block, mode) : undefined}
+                interactive={!ariaHidden && !swap && !editMode && (!presentation || presentation.active !== false)}
+                forceExpanded={Boolean(
+                  presentation && presentation.mode !== 'static' && blockGranularity?.code !== 'block',
+                )}
+                {skeleton}
+                granularity={blockGranularity?.code ?? 'line'}
+                attributes={(index, group) =>
+                  fragmentAttributes(
+                    block.id,
+                    blockGranularity?.code === 'group' ? `code-group:${group}` : `code-line:${index}`,
+                  )}
+              />
+            {:else}
+              <pre class="deck-code-renderer" use:skeletonAction={skeleton}><code
+                  data-language={block.data.linguagem || 'plaintext'}
+                  >{#each block.data.codigo.split('\n') as line, index (index)}{#if line.trim() && blockGranularity?.code !== 'block'}<span
+                        {...fragmentAttributes(
+                          block.id,
+                          blockGranularity?.code === 'group'
+                            ? `code-group:${groupCodeLine(block.data.codigo, index)}`
+                            : `code-line:${index}`,
+                        )}>{line}</span
+                      >{:else}{line}{/if}{#if index < block.data.codigo.split('\n').length - 1}<!-- eslint-disable svelte/no-at-html-tags -- quebra de linha constante -->{@html '\n'}<!-- eslint-enable svelte/no-at-html-tags -->{/if}{/each}</code
+                ></pre>
+            {/if}
+          </section>
+        {:else if block.type === 'tabela'}
+          <section {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
+            <TabelaBloco
+              dados={block.data}
+              slideId={slide.id}
+              blockId={block.id}
+              publicarEstadoVisual={!ariaHidden && !presentation}
+              {blockEditing}
+              interactive={!ariaHidden && !swap && !editMode}
+              {blockGranularity}
+              fragmentAttributes={(alvo) => fragmentAttributes(block.id, alvo)}
+              {textField}
+            />
+          </section>
+        {:else if block.type === 'caixa'}
+          <section
+            {...blockAttributes(block)}
+            use:limitarConteudo={encaixeDoBloco(block)}
+            data-box-style={block.data.estilo}
+            data-box-visual={block.data.visual ?? 'moldura'}
+          >
+            {#if block.data.titulo || blockEditing}<h2>
+                <span class="caixa-titulo-texto" {...fragmentAttributes(block.id, 'box-title:0')}>
+                  {@render textField(block.id, 'titulo', block.data.titulo, false)}
+                </span>
+              </h2>{/if}
+            <div class="caixa-corpo">
+              {#if block.data.conteudo?.length}
+                {#each block.data.conteudo as parte, index (index)}
+                  {#if parte.tipo === 'equacao'}<div
+                      class="box-equation"
+                      {...fragmentAttributes(block.id, `box-content:${index}`)}
+                    >
+                      {#if blockEditing}<MathEquationEditor
+                          label={idioma.atual === 'pt-BR' ? 'Editar equação da caixa' : 'Edit box equation'}
+                          value={parte.latex}
+                          oncommit={(value) => oninlineedit?.(slide.id, block.id, `conteudo.${index}.latex`, value)}
+                        />{:else}<LatexMath latex={parte.latex} />{/if}
+                    </div>
+                  {:else if parte.tipo === 'lista'}
+                    {#if blockEditing}<ul>
+                        {#each parte.estrutura as item, itemIndex (itemIndex)}<li>
+                            {@render textField(block.id, `conteudo.${index}.estrutura.${itemIndex}.texto`, item.texto)}
+                          </li>{/each}
+                      </ul>
+                    {:else}<BeamerList
+                        items={parte.estrutura}
+                        ordered={parte.ordenada}
+                        path={`box:${index}`}
+                        attributes={(path) => fragmentAttributes(block.id, `item:${path}`)}
+                        solutionAttributes={(path) => fragmentAttributes(block.id, `solution:${path}`)}
+                      />{/if}
+                  {:else}<p {...fragmentAttributes(block.id, `box-content:${index}`)}>
+                      {@render textField(block.id, `conteudo.${index}.texto`, parte.texto)}
+                    </p>{/if}
+                {/each}
+              {:else}<p {...fragmentAttributes(block.id, 'box-content:0')}>
+                  {@render textField(block.id, 'texto', block.data.texto)}
+                </p>{/if}
+            </div>
+          </section>
+        {:else if block.type === 'fonte'}
+          <section {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
+            <p class="source-reason" {...fragmentAttributes(block.id, 'reason:0')}>
+              {@render textField(block.id, 'motivo', block.data.motivo, false)}
+            </p>
+            <pre>{#if blockEditing}{#key block.data.codigo}<code
+                    class="inline-content-field"
+                    contenteditable="true"
+                    aria-label="Editar código-fonte"
+                    data-inline-block={block.id}
+                    data-inline-field="codigo"
+                    data-inline-original={block.data.codigo}
+                    spellcheck="false">{block.data.codigo}</code
+                  >{/key}{:else}<code
+                  >{#each block.data.codigo.split('\n') as line, index (index)}{#if line.trim()}<span
+                        {...fragmentAttributes(block.id, `source-line:${index}`)}>{line}</span
+                      >{:else}{line}{/if}{#if index < block.data.codigo.split('\n').length - 1}<!-- eslint-disable svelte/no-at-html-tags -- quebra de linha constante -->{@html '\n'}<!-- eslint-enable svelte/no-at-html-tags -->{/if}{/each}</code
+                >{/if}</pre>
+          </section>
+        {:else if block.type === 'citacao'}
+          <blockquote {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
+            <span {...fragmentAttributes(block.id, 'quote:0')}>
+              {@render textField(block.id, 'texto', block.data.texto)}
+            </span><cite {...fragmentAttributes(block.id, 'source:0')}>
+              {@render textField(block.id, 'fonte', block.data.fonte)}
+            </cite>
+          </blockquote>
+        {/if}
+      {/each}
+      {#each vagas as { vaga, sugestao }, indice (`${vaga.l0}:${vaga.c0}`)}
+        {@const destino = Boolean(swap?.source)}
+        <button
+          type="button"
+          class="deck-vaga"
+          class:is-destino={destino}
+          data-vaga={indice}
+          style:grid-column={`${vaga.c0 + 1} / ${vaga.c1 + 1}`}
+          style:grid-row={`${vaga.l0 + 1} / ${vaga.l1 + 1}`}
+          aria-label={destino
+            ? 'Mover o bloco para esta área vazia'
+            : `Área vazia${sugestao ? ` (${sugestao})` : ''}: inserir bloco`}
+          title={destino ? 'Mover o bloco para cá' : 'Inserir bloco nesta área'}
+          onclick={(event) => onvaga?.(indice, event.currentTarget)}
+        >
+          <span class="deck-vaga-mais" aria-hidden="true">+</span>
+          <span class="deck-vaga-nome">{destino ? 'Mover para cá' : (sugestao ?? 'Área vazia')}</span>
+        </button>
+      {/each}
+    </div>
+    {#if slide.referencias?.length}
+      <aside class="slide-ref-bar" aria-label="Referências deste slide">
+        {#each slide.referencias as ref (ref.chave)}<div class="ref-entry" class:ref-entry--missing={ref.ausente}>
+            <strong>
+              {ref.rotulo.startsWith('[') && ref.rotulo.endsWith(']') ? ref.rotulo : `[${ref.rotulo}]`}
+            </strong><span>{ref.texto}</span>
+          </div>{/each}
+      </aside>
+    {/if}
+    {#if labelsVisible}<div class="deck-footer" use:loading={{ wait: ['fonts'], mode: 'content', enabled: skeleton }}>
+        <span><MathText text={slide.footer} hyphenate /></span>{#if credit}<span>
+            <MathText text={credit} hyphenate />
+          </span>{/if}
+      </div>{/if}
+  </div>
+</div>
+{#if runOverlayBlock && RunCodeOverlayLoader.componente}
+  {@const RunCodeOverlay = RunCodeOverlayLoader.componente}
+  <RunCodeOverlay
+    open={true}
+    code={runOverlayBlock.data.codigo}
+    language={runOverlayBlock.data.linguagem}
+    title={runOverlayBlock.data.titulo}
+    onclose={() => {
+      runOverlayBlock = null;
+    }}
+  />
+{/if}
+
+<style>
+  .d-activity {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .d-timeline {
+    position: relative;
+    container-type: normal;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+  .d-timeline[data-timeline-grow] {
+    min-height: 32cqw;
+  }
+  .d-object3d {
+    position: relative;
+    container-type: normal;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+  .d-object3d[data-object3d-grow] {
+    aspect-ratio: 16/9;
+  }
+  .d-device {
+    position: relative;
+    container-type: normal;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+  .d-device[data-device-grow] {
+    aspect-ratio: 16/9;
+  }
+  .d-comparison {
+    position: relative;
+    container-type: normal;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .d-comparison[data-comparison-grow] {
+    aspect-ratio: 16/9;
+  }
+
+  .d-list,
+  .d-list ul,
+  .d-list ol {
+    font-size: var(--deck-font-corpo);
+    color: var(--deck-ink);
+  }
+  .d-list ul,
+  .d-list ol {
+    margin: 0;
+    padding-inline-start: 1.4em;
+    line-height: 1.45;
+  }
+  .d-list ul {
+    list-style: disc;
+  }
+  .d-list ol {
+    list-style: decimal;
+  }
+  .d-list li::before {
+    content: none;
+  }
+  .d-list li + li {
+    margin-top: var(--lista-espaco, 0.3em);
+  }
+  .box-equation {
+    font-size: var(--deck-font-destaque);
+    overflow: auto;
+    margin-block: 0.6em;
+  }
+  .d-box :global(.math-display) {
+    text-align: var(--blk-align, left);
+  }
+  .d-code,
+  .d-table,
+  .d-box,
+  .d-source {
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    font-size: var(--deck-font-corpo);
+  }
+  .d-code pre,
+  .d-source pre {
+    margin: 0;
+    padding: 1em;
+    white-space: pre;
+    font:
+      var(--deck-font-corpo)/1.55 ui-monospace,
+      monospace;
+  }
+  .d-code {
+    background: color-mix(in srgb, currentColor 5%, transparent);
+    border-radius: var(--radius-sm);
+  }
+  /* Caixa (destaque do Beamer): a cor vem da variação; o visual (moldura, sublinhado, sombra) vem de `data-box-visual`. */
+  .d-box {
+    --caixa-cor: var(--accent);
+    --caixa-papel: var(--blk-fundo, var(--slide-bg-papel, var(--panel)));
+  }
+  .d-box[data-box-style='alerta'] {
+    --caixa-cor: var(--danger);
+  }
+  .d-box[data-box-style='exemplo'] {
+    --caixa-cor: var(--success);
+  }
+  .d-box h2 {
+    margin: 0;
+    line-height: 1.25;
+    font-weight: 600;
+    color: var(--caixa-cor);
+  }
+  .d-box h2 > .caixa-titulo-texto {
+    display: inline-block;
+  }
+  .d-box p,
+  .d-box ul,
+  .d-box ol {
+    line-height: 1.45;
+  }
+
+  /* Moldura: o título "corta" o filete de cima. O filete é a borda do `.caixa-corpo`, um filho direto do bloco: assim ele recebe o
+     mesmo `zoom` do encaixe que o título e o texto (um pseudo-elemento do bloco não recebe e saía do lugar no zoom). */
+  .d-box[data-box-visual='moldura'] {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .d-box[data-box-visual='moldura'] > h2 {
+    flex: none;
+    position: relative;
+    z-index: var(--layer-slide-detail);
+    display: block;
+    width: fit-content;
+    max-width: calc(100% - 1.4em);
+    margin: 0 0 0 0.7em;
+    padding: 0 0.4em;
+    background: var(--caixa-papel);
+    font-size: var(--deck-font-subtitulo);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .d-box[data-box-visual='moldura'] > .caixa-corpo {
+    flex: 1 1 auto;
+    min-height: 0;
+    border: max(1px, 0.04em) solid var(--caixa-cor);
+    padding: calc(var(--deck-font-subtitulo) * 0.625 + 0.35em) 0.7em 0.55em;
+    margin-top: calc(var(--deck-font-subtitulo) * -0.625);
+  }
+  .d-box[data-box-visual='moldura'] > .caixa-corpo:first-child {
+    margin-top: 0;
+    padding-top: 0.65em;
+  }
+
+  /* Sublinhado tipográfico: sem caixa, só o traço sob o título. */
+  .d-box[data-box-visual='sublinhado'] {
+    padding: 0.05em 0 0.1em;
+  }
+  .d-box[data-box-visual='sublinhado'] > h2 {
+    display: block;
+    width: fit-content;
+    margin-bottom: 0.3em;
+    padding-bottom: 0.08em;
+    border-bottom: max(2px, 0.09em) solid var(--caixa-cor);
+    font-size: var(--deck-font-subtitulo);
+  }
+
+  /* Sombra dura: borda grossa, fundo tingido e sombra deslocada sem desfoque. */
+  /* O espaço interno mora nos filhos (que recebem o `zoom` do encaixe): padding no próprio bloco cresce com a escala do texto e, no zoom máximo, não deixa sobrar lugar para o conteúdo. A borda e a sombra têm largura limitada pelo mesmo motivo. */
+  .d-box[data-box-visual='sombra'] {
+    --sombra: clamp(3px, 0.3em, 8px);
+    margin: 0 var(--sombra) var(--sombra) 0;
+    padding: 0;
+    border: clamp(1.5px, 0.06em, 3px) solid var(--deck-ink);
+    background: color-mix(in srgb, var(--caixa-cor) 9%, var(--panel));
+    box-shadow: var(--sombra) var(--sombra) 0 var(--caixa-cor);
+  }
+  .d-box[data-box-visual='sombra'] > .caixa-corpo {
+    padding: 0.3em 0.7em 0.55em;
+  }
+  .d-box[data-box-visual='sombra'] > h2 {
+    display: block;
+    width: fit-content;
+    margin: 0.45em 0.7em 0;
+    padding: 0.03em 0.4em;
+    background: var(--caixa-cor);
+    color: var(--ink-inverse);
+    font-size: calc(var(--deck-font-subtitulo) * 0.72);
+    letter-spacing: 0;
+  }
+  .d-source pre {
+    font-size: var(--deck-font-secundario);
+    height: auto;
+    flex: 1;
+  }
+  .d-source {
+    display: flex;
+    flex-direction: column;
+    border: 1px dashed currentColor;
+  }
+  .source-reason {
+    padding: 0.6em 1em;
+    font-size: var(--deck-font-secundario);
+    font-weight: 600;
+  }
+  .slide-ref-bar {
+    position: absolute;
+    bottom: 3.4cqw;
+    inset-inline: 3cqw;
+    max-height: 5.5cqw;
+    overflow: auto;
+    border-top: 1px solid var(--deck-faint);
+    padding-top: 0.35cqw;
+    color: var(--deck-muted);
+    font-size: var(--deck-font-secundario);
+    line-height: 1.35;
+  }
+  .ref-entry {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.5em;
+  }
+  .ref-entry strong {
+    color: var(--deck-ink);
+  }
+  .ref-entry--missing {
+    font-style: normal;
+    color: var(--danger);
+  }
+  /* Áreas reservadas da composição: só existem no palco do editor. */
+  .deck-vaga {
+    all: unset;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3cqw;
+    overflow: hidden;
+    border: 1px dashed color-mix(in srgb, var(--deck-ink) 28%, transparent);
+    border-radius: var(--deck-radius);
+    background: color-mix(in srgb, var(--deck-ink) 3%, transparent);
+    color: var(--deck-faint);
+    font-family: var(--font-ui);
+    font-size: clamp(10px, 1cqw, 13px);
+    line-height: 1.2;
+    letter-spacing: 0;
+    cursor: pointer;
+    transition:
+      border-color var(--motion-fast) var(--motion-ease),
+      background-color var(--motion-fast) var(--motion-ease),
+      color var(--motion-fast) var(--motion-ease);
+  }
+  .deck-vaga-mais {
+    font-size: 1.7em;
+    line-height: 1;
+    font-weight: 300;
+  }
+  .deck-vaga-nome {
+    max-width: 100%;
+    padding-inline: 0.4cqw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .deck-vaga:hover,
+  .deck-vaga:focus-visible,
+  .deck-vaga.is-destino {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    color: var(--accent);
+  }
+  .deck-vaga:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .deck-vaga {
+      transition: none;
+    }
+  }
+  .deck-slide[data-has-references]:not([data-sangria]) .deck-content {
+    height: calc(43cqw * (1.7777778 / var(--slide-ratio, 1.7777778)) + var(--deck-margin-gain-top));
+  }
+  .has-auto-embed {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .auto-embed-figura {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: var(--deck-radius);
+  }
+  .auto-embed-figura img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    border-radius: var(--deck-radius);
+    display: block;
+  }
+</style>

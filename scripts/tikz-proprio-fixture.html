@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fixture isolada do compilador TikZ</title>
+  </head>
+  <body>
+    <main>
+      <h1>Fixture isolada do compilador TikZ</h1>
+      <output id="status">ready</output>
+    </main>
+    <script type="module">
+      window.importarCoordenadorTikz = async () => {
+        const modulo = await import('/src/lib/tikz/coordenador.ts');
+        window.coordenadorTikz = modulo;
+        return true;
+      };
+      window.compilarFiguraTikz = (source, options) => window.coordenadorTikz.compilarFiguraTikz(source, options);
+      window.testarTimeoutWorker = async () => {
+        const { criarExecutorCompilacao } = await import('/src/lib/tikz/proprio/execucao.ts');
+        let encerrado = false;
+        class WorkerFalso extends EventTarget {
+          postMessage() {}
+          terminate() {
+            encerrado = true;
+          }
+        }
+        const executor = criarExecutorCompilacao(() => new WorkerFalso(), 20);
+        try {
+          await executor.compilar({ source: '\\draw (0,0)--(1,1);', libraries: [], packages: [] });
+          throw new Error('O executor não aplicou o orçamento.');
+        } catch (error) {
+          if (!String(error?.message).includes('excedeu')) throw error;
+          return { encerrado };
+        }
+      };
+      window.testarTimeoutWorkerReal = async () => {
+        const { criarExecutorCompilacao } = await import('/src/lib/tikz/proprio/execucao.ts');
+        const executor = criarExecutorCompilacao(undefined, 200);
+        let batidas = 0;
+        const heartbeat = setInterval(() => {
+          batidas += 1;
+        }, 10);
+        const inicio = performance.now();
+        let mensagem = '';
+        try {
+          await executor.compilar({
+            source:
+              '\\begin{tikzpicture}\\foreach \\i in {1,...,1000000000} {\\draw (\\i,0)--(\\i,1);}\\end{tikzpicture}',
+            libraries: [],
+            packages: [],
+          });
+          throw new Error('A compilação maliciosa deveria exceder o orçamento.');
+        } catch (error) {
+          mensagem = String(error?.message ?? error);
+        } finally {
+          clearInterval(heartbeat);
+        }
+        return { ms: performance.now() - inicio, batidas, mensagem };
+      };
+    </script>
+  </body>
+</html>

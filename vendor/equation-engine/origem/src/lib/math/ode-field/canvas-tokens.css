@@ -1,0 +1,107 @@
+/**
+ * canvas-tokens.css — tinta do campo vetorial de EDO.
+ *
+ * O motor lê estas variáveis do PRÓPRIO host com getComputedStyle, então elas
+ * precisam existir no elemento onde ele desenha — sem elas ele cai nos padrões
+ * embutidos, que são escuros, e a figura sai preta sobre um slide claro.
+ *
+ * Vive num arquivo só porque as DUAS montagens precisam dela e carregam CSS por
+ * caminhos diferentes: o overlay React importa o seu próprio, e o runtime dos
+ * slides usa a folha global. Duplicar faria as duas divergirem.
+ */
+
+/* Presas aos tokens do projeto, para a figura seguir o tema e o acento. */
+.ode-field-root,
+.nmh-inline-ode-field-surface,
+.vector-field-root,
+.nmh-inline-vector-field-surface {
+  --canvas-bg: var(--color-surface, #ffffff);
+  --canvas-grid-line: rgba(15, 23, 42, 0.08);
+  --canvas-grid-line-strong: rgba(15, 23, 42, 0.22);
+  --canvas-axis-text: rgba(15, 23, 42, 0.55);
+  --canvas-flow-rgb: var(--color-primary-rgb, 37, 99, 235);
+  --canvas-flow-line: rgba(var(--color-primary-rgb, 37, 99, 235), 0.85);
+  --canvas-flow-line-dim: rgba(var(--color-primary-rgb, 37, 99, 235), 0.3);
+  --canvas-flow-shadow: rgba(0, 0, 0, 0);
+  --canvas-trajectory: var(--color-primary, #2563eb);
+  --canvas-trajectory-glow: rgba(var(--color-primary-rgb, 37, 99, 235), 0.45);
+  --canvas-pin-marker: #ea580c;
+  --canvas-inspector: #0f172a;
+  --canvas-inspector-glow: rgba(var(--color-primary-rgb, 37, 99, 235), 0.35);
+
+  /* readCanvasTheme() também lê estes três. */
+  --accent-blue: var(--color-primary, #2563eb);
+  --accent-pink: var(--color-error, #e11d48);
+  --text-main: var(--color-text, #1c2333);
+}
+
+/* O visualizador tem três estados de tema: escolha explícita em [data-theme] e
+   o padrão "sistema", que não carimba nada. Os dois precisam ser cobertos. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .ode-field-root,
+  :root:not([data-theme='light']) .nmh-inline-ode-field-surface,
+  :root:not([data-theme='light']) .vector-field-root,
+  :root:not([data-theme='light']) .nmh-inline-vector-field-surface {
+    --canvas-bg: #0c1018;
+    --canvas-grid-line: rgba(255, 255, 255, 0.08);
+    --canvas-grid-line-strong: rgba(255, 255, 255, 0.25);
+    --canvas-axis-text: rgba(255, 255, 255, 0.35);
+    --canvas-pin-marker: #ff007f;
+    --canvas-inspector: #ffffff;
+  }
+}
+
+:root[data-theme='dark'] .ode-field-root,
+:root[data-theme='dark'] .nmh-inline-ode-field-surface,
+:root[data-theme='dark'] .vector-field-root,
+:root[data-theme='dark'] .nmh-inline-vector-field-surface {
+  --canvas-bg: #0c1018;
+  --canvas-grid-line: rgba(255, 255, 255, 0.08);
+  --canvas-grid-line-strong: rgba(255, 255, 255, 0.25);
+  --canvas-axis-text: rgba(255, 255, 255, 0.35);
+  --canvas-pin-marker: #ff007f;
+  --canvas-inspector: #ffffff;
+}
+
+/* "Cor de Fluxo": o motor carimba data-flow-color no PRÓPRIO host, e o host não
+   é o mesmo elemento nas duas montagens — no runtime dos slides ele é a própria
+   .nmh-inline-ode-field-surface, mas no overlay React é a .ode-field-canvas-box,
+   um descendente da .ode-field-root (o motor mede o host, então precisa ser a
+   caixa das canvas). Casar só a raiz deixava o atributo sem regra nenhuma e a
+   opção não fazia efeito. A forma descendente cobre a caixa sem depender do
+   nome da classe dela. O padrão 'accent' não precisa de regra — os tokens acima
+   já apontam pro acento. */
+.ode-field-root[data-flow-color='white'],
+.ode-field-root [data-flow-color='white'],
+.nmh-inline-ode-field-surface[data-flow-color='white'] {
+  --canvas-flow-rgb: 255, 255, 255;
+  --canvas-flow-line: rgba(255, 255, 255, 0.85);
+  --canvas-flow-line-dim: rgba(255, 255, 255, 0.3);
+  /* Halo escuro para a linha branca continuar legível sobre região clara do
+     heatmap (uma paleta clara como 'pastel', ou o canvas do tema light). */
+  --canvas-flow-shadow: rgba(15, 23, 42, 0.45);
+  --canvas-trajectory: #ffffff;
+  --canvas-trajectory-glow: rgba(255, 255, 255, 0.45);
+}
+
+.ode-field-root[data-flow-color='gray'],
+.ode-field-root [data-flow-color='gray'],
+.nmh-inline-ode-field-surface[data-flow-color='gray'] {
+  --canvas-flow-rgb: 148, 163, 184;
+  --canvas-flow-line: rgba(148, 163, 184, 0.85);
+  --canvas-flow-line-dim: rgba(148, 163, 184, 0.3);
+  --canvas-flow-shadow: rgba(15, 23, 42, 0.3);
+  --canvas-trajectory: #94a3b8;
+  --canvas-trajectory-glow: rgba(148, 163, 184, 0.45);
+}
+
+.ode-field-root[data-flow-color='black'],
+.ode-field-root [data-flow-color='black'],
+.nmh-inline-ode-field-surface[data-flow-color='black'] {
+  --canvas-flow-rgb: 15, 23, 42;
+  --canvas-flow-line: rgba(15, 23, 42, 0.85);
+  --canvas-flow-line-dim: rgba(15, 23, 42, 0.3);
+  --canvas-flow-shadow: rgba(255, 255, 255, 0.5);
+  --canvas-trajectory: #0f172a;
+  --canvas-trajectory-glow: rgba(15, 23, 42, 0.45);
+}

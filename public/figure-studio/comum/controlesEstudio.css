@@ -1,0 +1,591 @@
+/* Contrato dos controles dos estúdios. Carregar depois dos estilos por bloco. */
+.studio-controls {
+  --studio-control-height: 36px;
+  --studio-control-gap: 12px;
+  --studio-swatch-size: 32px;
+  min-width: 0;
+  font: 13px/1.45 var(--font-ui);
+  color: var(--ink);
+}
+
+.studio-controls .studio-control-stack,
+.studio-controls.studio-control-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  align-content: start;
+}
+
+.studio-controls .studio-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--studio-control-gap);
+  min-width: 0;
+  margin: 0;
+}
+
+.studio-controls .studio-control-field,
+.studio-controls .studio-color-custom {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  font: 13px/1.45 var(--font-ui);
+  color: var(--ink);
+}
+
+.studio-controls .studio-control-field > :is(span, output) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-controls .studio-control-field output {
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-controls .studio-control-field :is(
+    input:not([type="range"]):not([type="color"]):not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea
+  ) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--studio-control-height);
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  caret-color: var(--accent);
+}
+
+.studio-controls .studio-control-field textarea {
+  min-height: 112px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+
+.studio-controls .studio-control-field textarea:is(
+    [data-k="code"],
+    [data-k="source"],
+    [data-eq-field="latex"],
+    [data-eq-field="matrix"]
+  ) {
+  font-family: var(--font-mono);
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.studio-controls .studio-control-field input[type="range"] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+}
+
+.studio-controls .studio-control-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--studio-control-height);
+  margin: 0;
+  font: 13px/1.45 var(--font-ui);
+  color: var(--ink);
+}
+
+.studio-controls .studio-control-check input:not(.switch) {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.studio-controls .studio-control-actions,
+.studio-controls .studio-control-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.studio-controls :is(.studio-control-actions, .studio-control-choice) > button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: var(--studio-control-height);
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font: 13px/1.35 var(--font-ui);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  cursor: pointer;
+}
+
+.studio-controls .studio-control-choice > button {
+  flex: 1 1 auto;
+}
+
+.studio-controls :is(.studio-control-actions, .studio-control-choice) > button:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+.studio-controls .studio-control-choice > button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.studio-controls .studio-control-actions > button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font-weight: 600;
+}
+
+.studio-controls .studio-control-actions > button.primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.studio-controls :is(.studio-control-actions, .studio-control-choice) > button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.studio-controls .studio-control-note {
+  margin: 0;
+  font: 12px/1.5 var(--font-ui);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.studio-controls .studio-color-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.studio-controls .studio-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px;
+}
+
+/* Fixar os dois eixos evita que o min-height dos botões ou o flex deformem a cor. */
+.studio-controls :is(.studio-swatches, .studio-color-line) .studio-swatch {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: 0 0 var(--studio-swatch-size);
+  width: var(--studio-swatch-size);
+  min-width: var(--studio-swatch-size);
+  max-width: var(--studio-swatch-size);
+  height: var(--studio-swatch-size);
+  min-height: var(--studio-swatch-size);
+  max-height: var(--studio-swatch-size);
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--studio-swatch-color);
+  color: var(--studio-swatch-ink, var(--ink));
+  box-shadow: none;
+  font: 600 13px/1 var(--font-ui);
+  cursor: pointer;
+}
+
+.studio-controls :is(.studio-swatches, .studio-color-line) .studio-swatch:hover:not(:disabled) {
+  background: var(--studio-swatch-color);
+  outline: 2px solid var(--line-strong);
+  outline-offset: 2px;
+}
+
+.studio-controls :is(.studio-swatches, .studio-color-line) .studio-swatch[aria-pressed="true"] {
+  background: var(--studio-swatch-color);
+  color: var(--studio-swatch-ink, var(--ink));
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.studio-controls :is(.studio-swatches, .studio-color-line) .studio-swatch > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.studio-controls .studio-color-custom {
+  flex: 0 1 auto;
+  justify-items: start;
+}
+
+.studio-controls :is(.studio-color-custom, .studio-control-field):not(.studio-color-custom--trigger) input[type="color"] {
+  display: block;
+  box-sizing: border-box;
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  height: var(--studio-control-height);
+  min-height: var(--studio-control-height);
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  cursor: pointer;
+}
+
+/* ── Linha única de cor: chip + presets + HEX ─────────────────────────
+   O chip (--trigger) é o único gatilho da roda; presets aplicam direto. */
+.studio-controls .studio-color-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 2px;
+  border-bottom: none;
+}
+
+.studio-controls .studio-color-line .studio-swatch,
+.studio-controls .studio-color-line .studio-swatch.ttl-swatch {
+  flex: 0 0 22px;
+  width: 22px;
+  min-width: 22px;
+  max-width: 22px;
+  height: 22px;
+  min-height: 22px;
+  max-height: 22px;
+  font-size: 11px;
+}
+
+.studio-controls .studio-color-divider {
+  width: 1px;
+  height: 18px;
+  flex: 0 0 1px;
+  margin-inline: 2px;
+  background: var(--line-soft);
+}
+
+.studio-controls .studio-color-hex {
+  margin-left: auto;
+  font: 600 11px/1 var(--font-ui);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* Chip: cor atual + marca de arco-íris (indica que abre a roda). */
+.studio-controls .studio-color-custom--trigger {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: 0 0 var(--studio-swatch-size);
+  width: var(--studio-swatch-size);
+  min-width: var(--studio-swatch-size);
+  height: var(--studio-swatch-size);
+  min-height: var(--studio-swatch-size);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--custom-color-preview, var(--panel));
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--panel);
+  transition: transform var(--motion-fast, 120ms) ease, box-shadow var(--motion-fast, 120ms) ease;
+}
+
+.studio-controls .studio-color-custom--trigger:hover {
+  transform: scale(1.06);
+  box-shadow: inset 0 0 0 2px var(--panel), 0 2px 8px rgb(15 23 29 / 14%);
+}
+
+.studio-controls .studio-color-custom--trigger:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.studio-controls .studio-color-custom--trigger::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    conic-gradient(#e66, #ed0, #6c6, #6cf, #c6c, #e66) border-box;
+  border: 1.5px solid transparent;
+  box-shadow: 0 0 0 1.5px var(--panel);
+  pointer-events: none;
+}
+
+.studio-controls .studio-color-custom--trigger input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.studio-controls :is(.studio-control-field, .studio-control-check, .studio-color-custom, .studio-control-actions, .studio-control-choice, .studio-swatches, .studio-color-line)
+  :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.studio-controls :is(input, select, textarea):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Seletor de Cor Nuwell (Roda de cores + Transparência + HEX + HSL) */
+.nuwell-color-popover {
+  position: absolute;
+  z-index: 60;
+  width: 308px;
+  padding: 12px;
+  border: 1px solid var(--line-strong, #cbd5da);
+  border-radius: var(--radius-md, 6px);
+  background: var(--panel, #fff);
+  color: var(--ink, #26383f);
+  box-shadow: var(--shadow-elevated, 0 16px 44px rgb(15 23 29 / 22%));
+  font: 12px/1.35 var(--font-ui, sans-serif);
+  display: grid;
+  gap: 10px;
+}
+.nuwell-color-popover * {
+  box-sizing: border-box;
+}
+.ncp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ncp-preview {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong, #cbd5da);
+  background: repeating-conic-gradient(#dce4e4 0% 25%, #fff 0% 50%) 0 0 / 8px 8px;
+  overflow: hidden;
+  display: block;
+}
+.ncp-preview > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ncp-title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink, #26383f);
+}
+.ncp-icon-btn {
+  width: 28px;
+  height: 28px;
+  min-height: 28px !important;
+  flex: 0 0 28px;
+  padding: 5px !important;
+  border: 1px solid var(--line, #d5dde1);
+  border-radius: var(--radius-sm, 4px);
+  background: var(--panel, #fff);
+  color: var(--ink, #26383f);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ncp-icon-btn:hover {
+  background: var(--surface-hover, #f4f6f7);
+}
+.ncp-icon-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ncp-wheel-wrap {
+  display: grid;
+  place-items: center;
+  padding: 2px 0;
+}
+.ncp-wheel {
+  width: 188px;
+  height: 188px;
+  cursor: crosshair;
+  touch-action: none;
+}
+.ncp-alpha-row {
+  display: grid;
+  gap: 5px;
+}
+.ncp-alpha-row > span {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted, #5d6a71);
+}
+.ncp-alpha-row output {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink, #26383f);
+}
+.ncp-alpha-track {
+  position: relative;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, #cbd5da);
+  background-image:
+    linear-gradient(90deg, rgba(var(--ncp-rgb, 37, 103, 121), 0), rgba(var(--ncp-rgb, 37, 103, 121), 1)),
+    repeating-conic-gradient(#dce4e4 0% 25%, #fff 0% 50%);
+  background-size: 100% 100%, 8px 8px;
+}
+.ncp-alpha-thumb {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgb(var(--ncp-rgb, 37, 103, 121));
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgb(15 23 29 / 28%), 0 0 0 1px var(--line-strong, #cbd5da);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+}
+.ncp-alpha-track:hover .ncp-alpha-thumb,
+.ncp-alpha-track:focus-within .ncp-alpha-thumb {
+  box-shadow: 0 2px 6px rgb(15 23 29 / 32%), 0 0 0 1px var(--accent, #256779);
+}
+.ncp-alpha-track input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+.ncp-fields {
+  display: grid;
+  grid-template-columns: 1.55fr repeat(4, 1fr);
+  gap: 6px;
+}
+.ncp-field {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.ncp-field > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted, #5d6a71);
+  letter-spacing: 0.02em;
+}
+.ncp-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 30px !important;
+  padding: 4px 6px !important;
+  border: 1px solid var(--line, #d5dde1);
+  border-radius: var(--radius-xs, 3px);
+  background: var(--panel, #fff);
+  color: var(--ink, #26383f);
+  font: 600 12px/1.2 var(--font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ncp-field input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.ncp-field input[type="number"]::-webkit-outer-spin-button,
+.ncp-field input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.ncp-field--hex input {
+  text-align: left;
+  padding-inline: 8px !important;
+}
+.ncp-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line-soft, #edf0f1);
+}
+.ncp-swatch {
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px !important;
+  min-height: 22px !important;
+  flex: 0 0 22px;
+  padding: 0 !important;
+  border: 1px solid var(--line-strong, #cbd5da);
+  border-radius: 50% !important;
+  background: var(--ncp-swatch) !important;
+  cursor: pointer;
+}
+.ncp-swatch:hover {
+  outline: 2px solid var(--accent, #256779);
+  outline-offset: 1px;
+}

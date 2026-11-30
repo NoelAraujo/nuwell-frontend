@@ -1,0 +1,245 @@
+/*
+ * Bloco de figura: quadro de "Substituir imagem" e os estilos de legenda.
+ * `sobreposta` (padrão) é a faixa sobre a imagem, desenhada em styles/base.css.
+ * `academica` e `simples` põem a legenda abaixo: a figura vira coluna e a mídia
+ * ocupa o que sobra (SlideImage mede `.figure-media` nesses estilos).
+ *
+ * Tamanhos em `em`, nunca em `cqw`: fora da posição do preset a figura é um
+ * container (`.swapped-position`) e `cqw` passaria a medir o bloco. O tamanho da
+ * letra da legenda vem das regras de `figcaption` em base.css e composition.css.
+ */
+
+/* — Quadro de wireframe da figura sem imagem — */
+.deck-slide .figure-media--vazia {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 3em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--deck-radius);
+  background: color-mix(in srgb, var(--deck-ink) 4%, transparent);
+  color: var(--deck-faint);
+}
+.deck-slide .d-photo[data-media-grow] .figure-media--vazia {
+  height: auto;
+  aspect-ratio: 16 / 10;
+}
+.figure-placeholder-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+}
+.figure-placeholder-frame rect {
+  stroke-width: 1.5;
+  stroke-dasharray: 7 5;
+  vector-effect: non-scaling-stroke;
+}
+.figure-placeholder-frame path {
+  stroke-width: 1;
+  opacity: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+.figure-placeholder-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  max-width: calc(100% - 1.5em);
+  padding: 0.4em 0.85em;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 0.72em;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.figure-placeholder-badge svg {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* — Partes da legenda — */
+/* "Sem legenda": o texto fica guardado no bloco, mas não aparece (também na prévia do estúdio). */
+.deck-slide .d-photo[data-legenda='nenhuma'] figcaption {
+  display: none;
+}
+/* Sobre a imagem: margens em `em`, para a faixa acompanhar a letra (ajustarLegenda
+   só reduz a letra quando a legenda não cabe). */
+.deck-slide .d-photo:not([data-legenda='academica'], [data-legenda='simples']) figcaption {
+  padding: 0.5em 0.8em;
+  line-height: 1.4;
+}
+/* Até o ajustarLegenda medir a primeira vez, a legenda não aparece com a letra errada. */
+.deck-slide .d-photo figcaption[data-legenda-medindo] {
+  visibility: hidden;
+}
+/* Palavra comprida demais quebra dentro da legenda em vez de passar da figura. */
+.deck-slide .d-photo figcaption {
+  overflow-wrap: anywhere;
+}
+/* Legenda que não coube nem na letra mínima (ajustarLegenda): corta o texto com reticências. */
+.deck-slide .d-photo figcaption[data-legenda-cortada] {
+  overflow: hidden;
+}
+.deck-slide .d-photo figcaption[data-legenda-cortada] .figure-caption-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--legenda-linhas, 2);
+  overflow: hidden;
+}
+.deck-slide .d-photo figcaption[hidden],
+.deck-slide .d-photo figcaption [hidden] {
+  display: none;
+}
+.deck-slide .d-photo .figure-caption-label {
+  display: none;
+}
+.deck-slide .d-photo .figure-caption-source {
+  display: block;
+  font-size: inherit;
+  opacity: 0.85;
+}
+.deck-slide .d-photo .figure-caption-source strong {
+  font-weight: 600;
+}
+
+/* — Legenda abaixo da imagem (acadêmica e simples) — */
+.deck-slide .d-photo:is([data-legenda='academica'], [data-legenda='simples']) {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.deck-slide .d-photo:is([data-legenda='academica'], [data-legenda='simples']) > .figure-media {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--deck-radius);
+  overflow: hidden;
+}
+.deck-slide .d-photo[data-media-grow]:is([data-legenda='academica'], [data-legenda='simples']) > .figure-media {
+  flex: none;
+}
+.deck-slide .d-photo:is([data-legenda='academica'], [data-legenda='simples']) figcaption {
+  position: static;
+  flex: none;
+  padding: 0.65em 0 0;
+  background: none;
+  color: var(--deck-muted);
+  line-height: 1.5;
+  text-align: left;
+}
+
+/* Acadêmica (como o AcademicFigure do nuwell-frontend): FIGURA N, linha, texto, fonte. */
+.deck-slide .d-photo[data-legenda='academica'] figcaption {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.deck-slide .d-photo[data-legenda='academica'] .figure-caption-label {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.45em;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid currentColor;
+  color: var(--deck-ink);
+  font-size: inherit;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.deck-slide .d-photo[data-legenda='academica'] .figure-caption-source {
+  margin-top: 0.2em;
+  color: var(--deck-faint);
+  font-style: italic;
+  opacity: 1;
+}
+.deck-slide .d-photo[data-legenda='academica'] .figure-caption-source strong {
+  font-style: normal;
+}
+.deck-slide .d-photo[data-legenda='simples'] .figure-caption-source {
+  color: var(--deck-faint);
+}
+
+/* A legenda usa o mesmo papel secundário em qualquer estilo e posição. */
+.deck-slide .d-photo figcaption {
+  font-size: var(--deck-font-secundario);
+}
+
+/* Novas opções sobrepostas são opt-in; sem atributos a faixa anterior é intacta. */
+.deck-slide
+  .d-photo:where([data-legenda='sobreposta'][data-posicao-legenda]:not([data-posicao-legenda='faixa']))
+  figcaption {
+  inset: auto;
+  max-width: 46%;
+  width: max-content;
+  margin: 0.8em;
+  border-radius: 0.35em;
+}
+.deck-slide .d-photo[data-legenda='sobreposta'][data-posicao-legenda^='inferior'] figcaption {
+  bottom: 0;
+}
+.deck-slide .d-photo[data-legenda='sobreposta'][data-posicao-legenda^='superior'] figcaption {
+  top: 0;
+  bottom: auto;
+}
+.deck-slide .d-photo[data-legenda='sobreposta'][data-posicao-legenda$='esquerda'] figcaption {
+  left: 0;
+  right: auto;
+}
+.deck-slide .d-photo[data-legenda='sobreposta'][data-posicao-legenda$='direita'] figcaption {
+  right: 0;
+  left: auto;
+}
+.deck-slide .d-photo[data-legenda='sobreposta'][data-fundo-legenda='vidro'] figcaption {
+  background: rgb(0 0 0 / var(--legenda-veu, 0.65));
+  backdrop-filter: blur(0.4em);
+  color: white;
+}
+.deck-slide .d-photo[data-legenda='sobreposta'][data-fundo-legenda='solido'] figcaption {
+  background: #17242e;
+  color: white;
+}
+.deck-slide .d-photo[data-legenda='sobreposta'][data-fundo-legenda='sombra'] figcaption {
+  background: transparent;
+  color: white;
+  text-shadow:
+    0 0.08em 0.2em #000,
+    0 0.12em 0.45em #000;
+}
+.deck-slide .d-photo[data-legenda='sobreposta'][data-rotulo-legenda] .figure-caption-label {
+  display: block;
+  font-weight: 700;
+}
+.deck-slide .figure-media--sangria {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.deck-slide .figure-media--sangria img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+.deck-slide[data-sangria]:not([data-labels-hidden]) .d-photo[data-posicao-legenda^='superior'] figcaption {
+  top: 3.5em;
+}

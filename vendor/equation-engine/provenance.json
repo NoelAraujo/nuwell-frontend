@@ -1,0 +1,431 @@
+{
+  "source": "nuwell-frontend",
+  "importedAt": "2026-10-26T09:19:43.882Z",
+  "autor": "Equipe Nuwell",
+  "licenca": "AGPL-3.0-or-later",
+  "origem_detalhe": "adaptado do nuwell-frontend legado, mesmo autor",
+  "files": [
+    {
+      "path": "src/lib/math/math-engine/ui/render-queue.js",
+      "sha256": "03b81f0c9487355c52287df754d68f48bb20efa2aa8f3a23aa164b6fed69f8be"
+    },
+    {
+      "path": "src/lib/browser/platform.ts",
+      "sha256": "4668d6298ea6c83146a8b8162c202eb306071675ad2e91fcfefcc06251db8cbf"
+    },
+    {
+      "path": "src/lib/math/math-engine/plot-engine-core.js",
+      "sha256": "796ec8b0895c1ab8d87ca5df40258e0f380368a485464d6f85d05233ea5f72e2"
+    },
+    {
+      "path": "src/lib/math/math-engine/solvers/ode-numerical-solver.js",
+      "sha256": "24639258f7eab7a1767c75e2cfc54bb4c1dcb4027ecff5012208290e6ceec7cc"
+    },
+    {
+      "path": "src/lib/math/math-engine/plots/scene-aspect.js",
+      "sha256": "33adfa60d1c9287c393656565212dc9278e7c5fe8296ff9c6ea656db29cb0399"
+    },
+    {
+      "path": "src/lib/math/math-engine/plots/polar-grid.js",
+      "sha256": "3171d8768f11e1682eb6094bde7ccd1217d7d333ca8ca908711c24a3210967cc"
+    },
+    {
+      "path": "src/lib/math/math-engine/plots/domain-range.js",
+      "sha256": "2b24271ca460dcc792adbac588da34ba15b4dec4e71f37479be2d5c1e5611f51"
+    },
+    {
+      "path": "src/lib/math/math-engine/plots/basic-plots.js",
+      "sha256": "8b982e208eb3ab4623af896b17b34822986c377fea5c413f5acecb5e6706faf7",
+      "modificado_nuwell": "motor-seg: teto de amostras em buildLinearSamples/buildSurfaceGrid/buildPolarSurfaceGrid"
+    },
+    {
+      "path": "src/lib/math/math-engine/plots/vector-plots.js",
+      "sha256": "71a002cb1fb17dd12b5bf52e8e71377c1ca5b9e527aa27ce6f98c3c08e8fc431",
+      "modificado_nuwell": "motor-seg: passo de grade limitado em campos vetoriais 2D/3D"
+    },
+    {
+      "path": "src/lib/math/math-engine/plots/pde-plots.js",
+      "sha256": "5dbfd4b668758006a2dfcd6577f7ac0280c0ac06aa087393eecc46f8ec9e52a1"
+    },
+    {
+      "path": "src/lib/math/math-modules/nerdamer-calculus-adapter.js",
+      "sha256": "3b867be761bc0f831bb2a2ca07e66445e101bc2cf4ca3b0769309328c2dacf0c",
+      "modificado_nuwell": "motor-seg: whitelist antes de interpolar diff/integrate/defint"
+    },
+    {
+      "path": "src/lib/math/math-engine/plots/integral-plots.js",
+      "sha256": "734853668b42cc1f0e2b2639bf2822c459e9cca5e27a03ba5fb2de2a96daa0b7"
+    },
+    {
+      "path": "src/lib/math/math-engine/plot-engine.js",
+      "sha256": "e4fa6597d8569eb7c09d3a9a4aef682c79f51bba4a243c51eddd14cd3ebc14f6"
+    },
+    {
+      "path": "src/lib/math/math-engine/expression-utils.ts",
+      "sha256": "f45ac637e2ad8a4e4eae6f96886dd6bb7b7813bdc2c0f77632bc5c73bd432fc7"
+    },
+    {
+      "path": "src/lib/math/math-engine/expression-utils.js",
+      "sha256": "068b4af83ba8b2126e4e071e5d54420d615d3ea44db83aaf1b9efc4ea3f4e7a6"
+    },
+    {
+      "path": "src/lib/math/math-engine/variable-analyzer.js",
+      "sha256": "e07b884db3791bc2bc829a5384171c6d619f21ca34df11fa62748cd0e9c4556d"
+    },
+    {
+      "path": "src/lib/math/math-engine/parsing.js",
+      "sha256": "88ad8a430f1e083efa72417d66657d780b8955e96dd634c70a37fe8c192dac2a"
+    },
+    {
+      "path": "src/lib/math/parse/errors.ts",
+      "sha256": "3b2166ce495b29c081cc09ea955aef0d37d52fcecba9c77e2ba9de61bc52b8b2"
+    },
+    {
+      "path": "src/lib/math/parse/ast.ts",
+      "sha256": "295ea9f6a597001a01d1beab0f376f16ffc847106d99dd0d9945556665051522"
+    },
+    {
+      "path": "src/lib/math/parse/mathjs-printer.ts",
+      "sha256": "de2cb3806f9069b37583c65b62d97f1ec72ec6921bc2c815573d1ed140f5205c"
+    },
+    {
+      "path": "src/lib/math/parse/tokens.ts",
+      "sha256": "82f7c7f9383d3abdce6d0ad8ebc9277dbdb0fdd0852920ac7af373a17a4afe09"
+    },
+    {
+      "path": "src/lib/math/parse/parser-syntax.ts",
+      "sha256": "2ab02b8ca1f91f3963b6c27187ae30ba8ebc1d51a081a9bd45e28be8a35e5974"
+    },
+    {
+      "path": "src/lib/math/parse/unicode-math.ts",
+      "sha256": "39c73f59ed79b2c0388f01c8d5f06de00ea00b0947af413a9da8ef1874782060"
+    },
+    {
+      "path": "src/lib/math/parse/tokenizer.ts",
+      "sha256": "de0822907cd86069f2be4512006e0248c7ce6384460e3cdb0ab4b16c434e9c54"
+    },
+    {
+      "path": "src/lib/math/parse/parser.ts",
+      "sha256": "3cbe37699c77399776d0ae81fa6d542d697e22cf7b1be83f2a7a5c3508a46deb"
+    },
+    {
+      "path": "src/lib/math/equationPipeline.ts",
+      "sha256": "6205810665c17e52fc201960a1fe828f0f2dafc163dd2ff43b5c4d8e81256ab3"
+    },
+    {
+      "path": "src/lib/math/parse/features.ts",
+      "sha256": "3a6231af32b196fc8d6fd08501cc37d4fffdf1cbd16b5f3c23b035dfd5193a1a"
+    },
+    {
+      "path": "src/lib/math/parse/patterns.ts",
+      "sha256": "80e13d4225aafdde2fa549119a0c8fcd497a1e71c37076cb36b8048e9297c62b"
+    },
+    {
+      "path": "src/lib/math/math-engine/domain-parser.js",
+      "sha256": "ebf572ea92e8f15805f33b0b21412a48c974c3c8bdf9c8057f8ddce3aa2bb281"
+    },
+    {
+      "path": "src/lib/math/math-engine/candidate-summary.js",
+      "sha256": "670dc4f54bcae3311cf281dcb56424da55943e250eaf594ebd6b5eb6d9bc99b7"
+    },
+    {
+      "path": "src/lib/math/math-engine/ode-pattern-matcher.js",
+      "sha256": "dfbebfbc0078bd24b4166a84fb4f946b02b241d5078bb411ac9cea59c8af6801"
+    },
+    {
+      "path": "src/lib/math/math-engine/implicit-quadric-solver.js",
+      "sha256": "9802d1c0175a9078a471f94f240f81cca27106b5d1f8c7bddec6df01e4dc2abb"
+    },
+    {
+      "path": "src/lib/math/math-engine/solvers/parametric-surface-solver.js",
+      "sha256": "77aa23daa1a80a6b9dedcfa3fcd4ba40fb2ed7fb99e8216fda342051370b8b96",
+      "modificado_nuwell": "item 3.3: Function() substituído por avaliador aritmético seguro"
+    },
+    {
+      "path": "src/lib/math/math-engine/solvers/parametric-line-solver.js",
+      "sha256": "6129e2fed4092afd38990ae87bf9ce326cd27c18870ba32473a0f341acbf65cb"
+    },
+    {
+      "path": "src/lib/math/math-engine/solvers/linear-constraint-solver.js",
+      "sha256": "aac822fe239cb7cd108b69698238d5835817d02a405d25971968c46e60f84445"
+    },
+    {
+      "path": "src/lib/math/parse/latex-format.ts",
+      "sha256": "a2205f9b2eb7a051714655bd3495bce1d4b307a27c752ee114bba55b5ad7999e"
+    },
+    {
+      "path": "src/lib/math/math-engine/equation-validator-core.js",
+      "sha256": "90021d37bd39a83afcd8fed38a5703840e02e74adeb5cfd90bfabb6995caa2aa"
+    },
+    {
+      "path": "src/lib/math/math-engine/equation-classifier.js",
+      "sha256": "0629f5a33c3350c8db12d227ba0e4a6dcfb1d112a4eec581ebfb775a7522f6d1"
+    },
+    {
+      "path": "src/lib/math/math-engine/expression-parser.js",
+      "sha256": "8691986f86c1fdbdec60aae8248b988752cf53c2c50b68f4e28fd78c4507c83a"
+    },
+    {
+      "path": "src/lib/math/math-engine/analysis.js",
+      "sha256": "44044f244581254a3affd8c54832719c48ec5adce049e0a6987d799e7e1fa454",
+      "modificado_nuwell": "motor-seg: limites de LaTeX (tamanho/profundidade) antes do parser; rejeição tipada"
+    },
+    {
+      "path": "src/lib/math/math-engine/deserializer.js",
+      "sha256": "92b9ffb4907fe9a05087671cfb6a28d3b56d8f45d2f4063226c8266bece492c0"
+    },
+    {
+      "path": "src/lib/monitoring/monitor.ts",
+      "sha256": "d62dc3de0712457cd745ef05d672332dd52f0f568155ae69b155af8371c924ce"
+    },
+    {
+      "path": "src/lib/math/math-engine/equation-type-registry.js",
+      "sha256": "069c8df16c62d469010cac8a47a75558ff526640c19da444a4dc17026c3bdcce",
+      "modificado_nuwell": "motor-seg: valida limites de LaTeX antes de classificar; math do registry em WeakMap (não exposto)"
+    },
+    {
+      "path": "src/lib/math/modules/limit-classifier.ts",
+      "sha256": "f251e79a6b1638d355092f332b8e6c8d9bd6d276614b73733cb06021f92eab4a"
+    },
+    {
+      "path": "src/lib/math/modules/nerdamer-limit-adapter.ts",
+      "sha256": "59c7bce831c9d60399637e8cd8647d1b032469b16092c458857f38fb6f4c25bf",
+      "modificado_nuwell": "motor-seg: whitelist antes de interpolar limit"
+    },
+    {
+      "path": "src/lib/math/modules/limit-engine.ts",
+      "sha256": "de45205da5a63a18bdd7d700a714c819bacf2c20fb9507ac8553d91471507e1a"
+    },
+    {
+      "path": "src/i18n/pt-BR.json",
+      "sha256": "ff580d6ad4e4ad9bcd5d393084b1267c08fb0ec78f09765a35f288738f7bb538"
+    },
+    {
+      "path": "src/i18n/en-US.json",
+      "sha256": "483d81efe7102a43d1f09958cf374c0e27fdfa4fbe3a249c1c6f6d73a9e5a976"
+    },
+    {
+      "path": "src/i18n/index.ts",
+      "sha256": "6e4bd23d2296e121f7e8c990c54a8ba0487b17f18fc5c378987810d74fafe809"
+    },
+    {
+      "path": "src/lib/math/runtimeI18n.ts",
+      "sha256": "eb5e8e586da6814ddfefc1b461b7b6935c19b2c0a32bb9dfa181505efa3ef7e7"
+    },
+    {
+      "path": "src/lib/math/shared/heatmap-accent-scale.js",
+      "sha256": "e67090016a4165c1656d48649f7c9367470862fee7969e4fd37ed7e14de8ce89"
+    },
+    {
+      "path": "src/lib/math/heatmapChromeSize.js",
+      "sha256": "dc980f96990e5bcbb6ed1b7a6ae488350e7dcc49d4e01b0c95cd7a31b41af7b3"
+    },
+    {
+      "path": "src/lib/math/math-modules/matrix-heatmap.js",
+      "sha256": "69398c536e874f8bf04f4902cb5536b7b52c40206a61bcda8f789781b7a66876"
+    },
+    {
+      "path": "src/lib/math/modules/matrix-parser.ts",
+      "sha256": "ff1873df2733dca5aa70dee9a78a24814b1f2875ea60ac87f24da4dd7b3ec7a7"
+    },
+    {
+      "path": "src/lib/math/math-engine/types/feature-types.js",
+      "sha256": "cd672e997821453e9abe793eec6eb02b28ce9e6333ab565772de793c63adba4e"
+    },
+    {
+      "path": "src/lib/math/math-engine/types/determinant-type.js",
+      "sha256": "d530b93d7b0f9cdb30950ffbe42bf089008ee39980d27b44c104e326d0038316"
+    },
+    {
+      "path": "src/lib/math/shared/format.ts",
+      "sha256": "b60e9509c6daf55bf97d0f14c174d8e199bf8adcc3522af1d87a534c7655ce35"
+    },
+    {
+      "path": "src/lib/math/modules/gaussian/gaussian-core.ts",
+      "sha256": "98b0755853fd3444633e0a68774ac4aeb03ced1945914488a742ce85333e3b3b"
+    },
+    {
+      "path": "src/lib/math/math-modules/gaussian/gaussian-detector.js",
+      "sha256": "40f80e23cabf81ac5eb9247d409d5b28872938ae81b64c4b66969e883ff536c3"
+    },
+    {
+      "path": "src/lib/math/math-engine/types/gaussian-type.js",
+      "sha256": "14ef75f297bc4112d940736c587db398752d4bb2e3509225ed5030cd349a040b"
+    },
+    {
+      "path": "src/lib/math/math-engine/types/matrix-product-type.js",
+      "sha256": "79124ab6477bb36af50931246320642cd382dbee7920e4ba5a6b2b208507a956"
+    },
+    {
+      "path": "src/lib/math/modules/newton-raphson/newton-raphson-engine.ts",
+      "sha256": "7c74222ff9979b29bb8cd6ad9efce8118c52fb6334a1a259b953041009e50bbc"
+    },
+    {
+      "path": "src/lib/math/math-engine/types/root-finding-type.js",
+      "sha256": "9d3f831c7d552f839dbee0438a527de5aad55081e9cd57cf83571e85cb2a9d0e"
+    },
+    {
+      "path": "src/lib/math/modules/simplex/poly-expression.ts",
+      "sha256": "a0f028237a7e76f776943bc19b45426965f777697dc99993dc1bd62d1d9a58cf"
+    },
+    {
+      "path": "src/lib/math/modules/simplex/simplex-ir.ts",
+      "sha256": "b39f62cdb36f37773f969081b0a85643adeeeb2e3d8464bbc152d3f205c65b76"
+    },
+    {
+      "path": "src/lib/math/modules/simplex/simplex-engine.ts",
+      "sha256": "8cc8bcfefb5c7b6fa8534d04e2d1a436fc0843ef591e4c0b009707c0e77701c3"
+    },
+    {
+      "path": "src/lib/math/math-engine/types/simplex-type.js",
+      "sha256": "3d88ec7ec181c92ea276b6443ab6da3b8d631d4e12fc3a032943fa5d1e941534"
+    },
+    {
+      "path": "src/lib/math/parse/latex-printer.ts",
+      "sha256": "e61752b9086151aebb639ec8599395e0a0d7538da341b8bdd3d1a8acfeb61c73"
+    },
+    {
+      "path": "src/lib/math/modules/summation-example.ts",
+      "sha256": "6f6b7210cd612e7a591168f0402a937c7879d00f238730160319427e9044cff8"
+    },
+    {
+      "path": "src/lib/math/modules/product-example.ts",
+      "sha256": "3097ecda6c7c6a87442761a65d821b8f92b4a3c61fafa5aae11cad20509ad197"
+    },
+    {
+      "path": "src/lib/math/math-engine/types/summation-type.js",
+      "sha256": "4ac7280d49ed6f9fc423fc03e3b56a6fccfad82244511e84f60b58a5ddc5dc00"
+    },
+    {
+      "path": "src/lib/math/math-engine/types/plot-types.js",
+      "sha256": "65fee9ffed1abcf22666664fb2030836cd835c9514e4ca5def12e98115d006a3"
+    },
+    {
+      "path": "src/lib/math/math-engine/types/default-registry.js",
+      "sha256": "5598ccdbc9e6dd2cb8113f3548a0ee8909253f2b8c05ac57430a86733988e865"
+    },
+    {
+      "path": "src/lib/math/math-engine/index.ts",
+      "sha256": "e2d32932fa0b2fc8c3b9c57d2d78c63f6d417aa310d02bff1f0a9dddc1949004"
+    },
+    {
+      "path": "src/lib/math/classifyEquation.ts",
+      "sha256": "e4f63098283a587991d1b22a4f508db0fcf430f6fe7c518340358f1f4f1bae0f"
+    },
+    {
+      "path": "src/lib/math/modules/determinant/symbolic-simplifier.ts",
+      "sha256": "b775779fe7f3f1f19749752f4fa12db2124cdd057145d82d0c8f2df22166df90"
+    },
+    {
+      "path": "src/lib/math/modules/determinant/determinant-engine.ts",
+      "sha256": "46baed991f5d769353f79c22628580eb011505e4c18f49a99f29f658c4698a89"
+    },
+    {
+      "path": "src/lib/math/modules/matrix-product/matrix-product-engine.ts",
+      "sha256": "660b6c06024c98c5ac3442ae5cec6f3db6675c07f58a1f1611699925a413dc33"
+    },
+    {
+      "path": "src/lib/math/shared/linear-notation.ts",
+      "sha256": "04d1c4752205de04f32842a1fdf7c1ba1c26024473980814dcb4fa8a0a6b7d7e"
+    },
+    {
+      "path": "src/lib/math/math-modules/simplex/feasible-region-engine.ts",
+      "sha256": "24ca50d81e42016722950a233e554ab7357ad5f81b1516ea7ed237b5d3d2eabe"
+    },
+    {
+      "path": "src/lib/math/ode-field/ode-math.js",
+      "sha256": "e996446af234495ebd92a3cadfa192fe4e6549207daf93d84fa05ddfe49143c0",
+      "modificado_nuwell": "motor-seg: parseMathFunction trocado por avaliador aritmético por whitelist (sem Function/eval)"
+    },
+    {
+      "path": "src/lib/math/ode-field/particle-engine.js",
+      "sha256": "531c522f31e042cdd20c1f4d5e16324724865b95147fcf29a3e01167fcb30e1e"
+    },
+    {
+      "path": "src/lib/math/ode-field/streamlines.js",
+      "sha256": "9448f3156f8dce32a6a366a9aba54d1aab929e8dd768a74552fa57f5eafe5cfa"
+    },
+    {
+      "path": "src/lib/math/shared/heatmap-palettes.ts",
+      "sha256": "2544aa7a99940b8e4ead2a74eef53deaf56fbf2ab138a7692f270a0787737fb1"
+    },
+    {
+      "path": "src/lib/math/ode-field/palette.js",
+      "sha256": "583851767b559d77def94c421489aa49ecb7830aa416225582d4c2516283dcc7"
+    },
+    {
+      "path": "src/lib/math/ode-field/solution-cache.js",
+      "sha256": "340a4c7f055c750b44b6bf5e70e39263eb5bee22f48c8b2af439040caedb18e3"
+    },
+    {
+      "path": "src/lib/math/ode-field/ode-field-engine.js",
+      "sha256": "6a2d6d6d57319cef2089cd0ec5ccef49e1e72123f252e7c50fa5aefe0dc5bf89"
+    },
+    {
+      "path": "src/lib/math/ode-field/ode-from-candidate.js",
+      "sha256": "51f5f0ed56f35960e3db005218282f40626fdd8d2213f5bbfd533a5a0326316d"
+    },
+    {
+      "path": "src/lib/math/vector-field/vector-field-engine.js",
+      "sha256": "1714edbe71c259af5ad46b3c17a616878fdddf5653b16ab7af54d2acf09bc73a"
+    },
+    {
+      "path": "src/lib/math/vector-field/field-expressions.js",
+      "sha256": "078155386f80809ec4751fdfd8254609556326cb4a86597a9a8ec1cca59883ac"
+    },
+    {
+      "path": "src/lib/math/vector-field/vector-field-from-candidate.js",
+      "sha256": "49c04be844a33bd4cbbececb0fec0c22e74994726171ba131a9a432ea0fd1814"
+    },
+    {
+      "path": "src/components/overlays/shared/figureConfig/figureConfigSchemas.ts",
+      "sha256": "dbbdc4d19826415ac45486a2534945d9dcf93a4ded6c59855dd6789a2617dccc"
+    },
+    {
+      "path": "src/lib/math/overlays/ode-field/odeFieldConfigApply.ts",
+      "sha256": "c1a741f8c764b33dbb4532bf772dc8c0aede85c2796eae4832f5cd4dc8e305c4"
+    },
+    {
+      "path": "src/lib/math/overlays/ode-field/OdeFieldView.props.ts",
+      "sha256": "5f3e562f01596df445d34ca0a96f5b5d2f9845828e65d5967c8356bea7a30509"
+    },
+    {
+      "path": "src/lib/math/overlays/vector-field/VectorFieldView.props.ts",
+      "sha256": "688bd5a0e7f957310ef7d1db8aa99d9af0872f57d0a4f5ee4c9c80c1b36424a1"
+    },
+    {
+      "path": "src/lib/math/shared/feasible-region-plotly.js",
+      "sha256": "8a883147dd3198652d4108b0d3d2ff32fb29f5e1815ebc876bb46379cd8565e8"
+    },
+    {
+      "path": "src/lib/math/overlays/plot/candidateAspect.ts",
+      "sha256": "3c83faf484f4a51dab98eac59622a9faed079ead409f50207bafa7a0521aec2c"
+    },
+    {
+      "path": "src/lib/math/ode-field/canvas-tokens.css",
+      "sha256": "ad03c5d0451c789db60a4013a375a22ac22a51270961ceadb499f997a6f4e0ea"
+    },
+    {
+      "path": "src/lib/math/seguranca/limites.js",
+      "sha256": "8640c556b16cdb429c5a0a4e0ef99c9074c20b2835f82e3325331c70d3408373",
+      "novo_nuwell": "motor-seg: limites centralizados e ErroSegurancaMotor"
+    },
+    {
+      "path": "src/lib/math/seguranca/avaliador-aritmetico.js",
+      "sha256": "313c5488b909744f3ec05ec58d5c3aa4d4dc11494e60b465b2a26d27c954070d",
+      "novo_nuwell": "motor-seg: avaliador aritmético por whitelist, sem eval/Function"
+    }
+  ],
+  "adaptadores_nuwell": [
+    {
+      "path": "engineMath.js",
+      "sha256": "c411e9fd54e95877f7d1d46e884df2958335775b491fc4ad52cebb7e2eaee897",
+      "modificado_nuwell": "motor-seg: instância mathjs embrulhada com validação de AST/limites; createUnit/import/simplify/etc. bloqueados; avaliarExpressao exportada; evaluate/parse/compile só aceitam texto"
+    },
+    {
+      "path": "entry.js",
+      "sha256": "d47fc49bff06567e7e924926eac4467e7c68626f8f461b5ff254bb8df6d4e1c4",
+      "modificado_nuwell": "motor-seg: não exporta mais math inteiro; exporta avaliarExpressao e os limites/erro tipado"
+    }
+  ]
+}

@@ -1,0 +1,699 @@
+<script lang="ts">
+  import { tick, untrack } from 'svelte';
+  import { skeleton as skeletonAction } from '../actions/skeleton';
+  import { escapeCodeHtml, getCachedHighlightedCode, highlightCodeToHtml } from '../deck/syntaxHighlighting';
+  import { groupCodeLinesIntoBlocks } from '../slides/codeBlockGrouping';
+  import { t } from '../block-studio/i18n';
+  import { contrastText, parseColor } from '../block-studio/cores';
+  import { normalizeRunLanguage } from '../blocos/codigo/execucao/runCodeLanguages';
+  import Icon from './Icon.svelte';
+
+  let {
+    code,
+    language = '',
+    title = '',
+    lineNumbers = false,
+    softWrap = false,
+    highlightedLines: pinnedLines = [],
+    compact = false,
+    interactive = true,
+    forceExpanded = false,
+    skeleton = true,
+    granularity = 'line',
+    executar = true,
+    backgroundColor,
+    onrun,
+    onstartactivity,
+    attributes = () => ({}),
+  }: {
+    code: string;
+    language?: string;
+    title?: string;
+    lineNumbers?: boolean;
+    softWrap?: boolean;
+    highlightedLines?: number[];
+    compact?: boolean;
+    interactive?: boolean;
+    forceExpanded?: boolean;
+    skeleton?: boolean;
+    granularity?: 'block' | 'line' | 'group';
+    executar?: boolean;
+    backgroundColor?: string;
+    onrun?: () => void;
+    onstartactivity?: (mode: 'typing' | 'reconstruction') => void;
+    attributes?: (line: number, group: number) => Record<string, string | number | boolean | undefined>;
+  } = $props();
+
+  const codeId = $props.id();
+  const menuId = `${codeId}-menu`;
+  let compactOverride = $state<boolean | null>(null);
+  let lineNumbersOverride = $state<boolean | null>(null);
+  let softWrapOverride = $state<boolean | null>(null);
+  let copyStatus = $state<'idle' | 'copied' | 'failed'>('idle');
+  let tempHighlighted = $state<Set<number>>(new Set());
+  let clickHighlightMode = $state(false);
+  let menuOpen = $state(false);
+  let menuPosition = $state<{ left: number; top: number } | null>(null);
+  let contextLine = $state<number | null>(null);
+  let menuButtonEl = $state<HTMLButtonElement | null>(null);
+  let menuEl = $state<HTMLDivElement | null>(null);
+
+  const isCompact = $derived(compactOverride ?? compact);
+  const collapsed = $derived(isCompact && !forceExpanded);
+  const showLineNumbers = $derived(lineNumbersOverride ?? lineNumbers);
+  const useSoftWrap = $derived(softWrapOverride ?? softWrap);
+  const highlightedLineNumbers = $derived(new Set(pinnedLines));
+  const canRun = $derived(
+    interactive && executar !== false && Boolean(onrun) && normalizeRunLanguage(language) !== null,
+  );
+  const codeTone = $derived(
+    backgroundColor && parseColor(backgroundColor) && contrastText(backgroundColor) === '#000000' ? 'light' : 'dark',
+  );
+
+  $effect(() => {
+    // A new source or persisted view preference starts from its saved view.
+    void code;
+    void compact;
+    void lineNumbers;
+    void softWrap;
+    compactOverride = null;
+    lineNumbersOverride = null;
+    softWrapOverride = null;
+    copyStatus = 'idle';
+    tempHighlighted = new Set();
+    clickHighlightMode = false;
+    menuOpen = false;
+  });
+
+  $effect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && (menuEl?.contains(target) || menuButtonEl?.contains(target))) return;
+      closeMenu(false);
+    };
+    const onWindowKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu(true);
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onWindowKeyDown, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onWindowKeyDown, true);
+    };
+  });
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(code);
+      copyStatus = 'copied';
+    } catch {
+      copyStatus = 'failed';
+    }
+  }
+
+  function toggleTempLine(lineNumber: number) {
+    if (!interactive) return;
+    const selection = typeof window !== 'undefined' ? window.getSelection()?.toString() : '';
+    if (selection && selection.length > 0) return;
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cópia local imutável antes de reatribuir o state
+    const next = new Set(tempHighlighted);
+    if (next.has(lineNumber)) next.delete(lineNumber);
+    else next.add(lineNumber);
+    tempHighlighted = next;
+  }
+
+  function clampMenuCoords(x: number, y: number): { left: number; top: number } {
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const menuWidth = 248;
+    const menuHeight = 410;
+    return {
+      left: Math.max(12, Math.min(x, vw - menuWidth - 12)),
+      top: Math.max(12, Math.min(y, vh - menuHeight - 12)),
+    };
+  }
+
+  /**
+   * A barra contextual do bloco é um `popover` (camada superior do navegador) e por isso
+   * pinta acima de qualquer `z-index`. O menu entra na mesma camada, depois dela, para
+   * nenhum item ficar escondido atrás da barra.
+   */
+  function abrirNaCamadaSuperior() {
+    if (menuEl && typeof menuEl.showPopover === 'function' && !menuEl.matches(':popover-open')) menuEl.showPopover();
+  }
+
+  async function openMenuAt(x: number, y: number, line: number | null) {
+    contextLine = line;
+    menuPosition = clampMenuCoords(x, y);
+    menuOpen = true;
+    await tick();
+    abrirNaCamadaSuperior();
+    menuEl?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+  }
+
+  async function toggleMenu() {
+    if (menuOpen) {
+      closeMenu(false);
+      return;
+    }
+    const btnRect = menuButtonEl?.getBoundingClientRect();
+    await openMenuAt(btnRect ? btnRect.right - 228 : 12, btnRect ? btnRect.bottom + 6 : 12, null);
+  }
+
+  async function openContextMenu(event: MouseEvent) {
+    if (!interactive) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const lineEl = (event.target as HTMLElement | null)?.closest<HTMLElement>('.deck-code-line');
+    const rawLine = lineEl?.dataset.lineIndex;
+    await openMenuAt(event.clientX, event.clientY, rawLine ? Number(rawLine) : null);
+  }
+
+  function closeMenu(returnFocus = true) {
+    menuOpen = false;
+    menuPosition = null;
+    contextLine = null;
+    if (returnFocus) menuButtonEl?.focus();
+  }
+
+  function onMenuKeyDown(event: KeyboardEvent) {
+    const items = Array.from(
+      menuEl?.querySelectorAll<HTMLButtonElement>('[role="menuitem"], [role="menuitemcheckbox"]') ?? [],
+    );
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu(true);
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      items[(current + 1) % items.length]?.focus();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      items[(current - 1 + items.length) % items.length]?.focus();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      items[0]?.focus();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      items[items.length - 1]?.focus();
+    } else if (event.key === 'Tab') {
+      menuOpen = false;
+    }
+  }
+
+  const initialCached = untrack(() => getCachedHighlightedCode(code, language));
+  let highlighted = $state(initialCached ?? untrack(() => escapeCodeHtml(code)));
+  let loading = $state(initialCached === null);
+
+  /** Quebra o HTML destacado em uma string por linha do código-fonte. */
+  function htmlLines(html: string): string[] {
+    const result: string[] = [];
+    const stack: string[] = [];
+    let current = '';
+    const tokens = html.match(/<[^>]*>|\n|[^<\n]+/g) ?? [html];
+    for (const token of tokens) {
+      if (token === '\n') {
+        current += [...stack]
+          .reverse()
+          .map(() => '</span>')
+          .join('');
+        result.push(current);
+        current = stack.join('');
+      } else {
+        current += token;
+        if (/^<span\b/i.test(token)) stack.push(token);
+        else if (/^<\/span/i.test(token)) stack.pop();
+      }
+    }
+    result.push(current);
+    return result;
+  }
+
+  const sourceLines = $derived(code.split('\n'));
+  const lineGroups = $derived(groupCodeLinesIntoBlocks(sourceLines.map((text) => ({ text }))));
+  const highlightedLineHtml = $derived(htmlLines(highlighted));
+
+  $effect(() => {
+    const source = code;
+    const selectedLanguage = language;
+    const cached = getCachedHighlightedCode(source, selectedLanguage);
+    if (cached !== null) {
+      highlighted = cached;
+      loading = false;
+      return;
+    }
+    let current = true;
+    loading = true;
+    highlighted = escapeCodeHtml(source);
+    void highlightCodeToHtml(source, selectedLanguage).then(
+      (html) => {
+        if (!current) return;
+        highlighted = html;
+        loading = false;
+      },
+      () => {
+        if (!current) return;
+        highlighted = escapeCodeHtml(source);
+        loading = false;
+      },
+    );
+    return () => {
+      current = false;
+    };
+  });
+</script>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="deck-code-frame" data-code-tone={codeTone} oncontextmenu={openContextMenu}>
+  <div class="deck-code-toolbar">
+    <span class="deck-code-title">{title}</span>
+    {#if language}<span class="deck-code-language">{language}</span>{/if}
+    {#if canRun}
+      <button type="button" class="deck-code-action" onclick={() => onrun?.()} aria-label={t('code.run')}>
+        <Icon name="play" /><span>{t('action.run')}</span>
+      </button>
+    {/if}
+    {#if interactive && !forceExpanded && (isCompact || compactOverride !== null)}
+      <button
+        type="button"
+        class="deck-code-action"
+        aria-expanded={!collapsed}
+        aria-controls={codeId}
+        onclick={() => (compactOverride = !isCompact)}
+      >
+        {collapsed ? t('code.expand') : t('code.collapse')}
+      </button>
+    {/if}
+    {#if interactive}
+      <button
+        bind:this={menuButtonEl}
+        type="button"
+        class="deck-code-action deck-code-menu-trigger"
+        aria-label={t('code.menu')}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        aria-controls={menuId}
+        onclick={toggleMenu}
+      >
+        ⋯
+      </button>
+    {/if}
+  </div>
+  {#if menuOpen}
+    <div
+      bind:this={menuEl}
+      id={menuId}
+      class="deck-code-menu"
+      popover="manual"
+      style:left={menuPosition ? `${menuPosition.left}px` : undefined}
+      style:top={menuPosition ? `${menuPosition.top}px` : undefined}
+      role="menu"
+      aria-label={t('code.menu')}
+      tabindex="-1"
+      onkeydown={onMenuKeyDown}
+    >
+      <div class="deck-code-menu-group" role="presentation">{t('code.groupCode')}</div>
+      <button
+        type="button"
+        role="menuitem"
+        onclick={() => {
+          void copyCode();
+          closeMenu();
+        }}
+      >
+        <Icon name="copy" /><span>{t('code.copy')}</span>
+      </button>
+      {#if canRun}
+        <button
+          type="button"
+          role="menuitem"
+          onclick={() => {
+            closeMenu(false);
+            onrun?.();
+          }}
+        >
+          <Icon name="play" /><span>{t('code.run')}</span>
+        </button>
+      {/if}
+
+      <div class="deck-code-menu-divider" role="separator"></div>
+      <div class="deck-code-menu-group" role="presentation">Visualização</div>
+      {#if !forceExpanded}
+        <button
+          type="button"
+          role="menuitem"
+          onclick={() => {
+            compactOverride = !isCompact;
+            closeMenu();
+          }}
+        >
+          <Icon name={collapsed ? 'eye' : 'eye-off'} /><span>{collapsed ? 'Mostrar código' : 'Compactar código'}</span>
+        </button>
+      {/if}
+      <button
+        type="button"
+        role="menuitem"
+        onclick={() => {
+          lineNumbersOverride = !showLineNumbers;
+          closeMenu();
+        }}
+      >
+        <Icon name="list" /><span>{showLineNumbers ? 'Ocultar numeração' : 'Mostrar numeração'}</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        onclick={() => {
+          softWrapOverride = !useSoftWrap;
+          closeMenu();
+        }}
+      >
+        <Icon name="wrap-text" /><span>{useSoftWrap ? 'Desativar quebra de linha' : 'Ativar quebra de linha'}</span>
+      </button>
+
+      <div class="deck-code-menu-divider" role="separator"></div>
+      <div class="deck-code-menu-group" role="presentation">Destaque</div>
+      {#if contextLine !== null}
+        <button
+          type="button"
+          role="menuitem"
+          onclick={() => {
+            toggleTempLine(contextLine!);
+            closeMenu();
+          }}
+        >
+          <Icon name="highlight" /><span>
+            {tempHighlighted.has(contextLine)
+              ? `Remover destaque da linha ${contextLine}`
+              : `Destacar linha ${contextLine}`}
+          </span>
+        </button>
+      {/if}
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={clickHighlightMode}
+        class="deck-code-menu-toggle"
+        onclick={() => {
+          clickHighlightMode = !clickHighlightMode;
+          closeMenu();
+        }}
+      >
+        <Icon name="highlight" />
+        <span>Destaque ao clicar</span>
+        <span class="deck-code-menu-pill" class:is-on={clickHighlightMode}>{clickHighlightMode ? 'ON' : 'OFF'}</span>
+      </button>
+      {#if tempHighlighted.size > 0}
+        <button
+          type="button"
+          role="menuitem"
+          onclick={() => {
+            tempHighlighted = new Set();
+            closeMenu();
+          }}
+        >
+          <Icon name="reset" /><span>Limpar destaque temporário</span>
+        </button>
+      {/if}
+      {#if interactive}
+        <div class="deck-code-menu-divider" role="separator"></div>
+        <div class="deck-code-menu-group" role="presentation">{t('code.groupActivities')}</div>
+        <button
+          type="button"
+          role="menuitem"
+          disabled={!onstartactivity}
+          title={!onstartactivity ? 'Disponível no modo Apresentar' : undefined}
+          onclick={() => {
+            closeMenu(false);
+            onstartactivity?.('typing');
+          }}
+        >
+          <Icon name="keyboard" /><span>{t('code.startTyping')}</span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          disabled={!onstartactivity}
+          title={!onstartactivity ? 'Disponível no modo Apresentar' : undefined}
+          onclick={() => {
+            closeMenu(false);
+            onstartactivity?.('reconstruction');
+          }}
+        >
+          <Icon name="arrow-up-down" /><span>{t('code.startReconstruction')}</span>
+        </button>
+      {/if}
+    </div>
+  {/if}
+  <span class="deck-code-copy-status" role="status">
+    {copyStatus === 'copied' ? t('code.copied') : copyStatus === 'failed' ? t('code.copyFailed') : ''}
+  </span>
+  {#if collapsed}<p class="deck-code-collapsed">{t('code.hiddenLines', { count: sourceLines.length })}</p>{/if}
+  <pre
+    id={codeId}
+    class="deck-code-renderer"
+    class:deck-code-wrap={useSoftWrap}
+    class:deck-code-numbered={showLineNumbers}
+    hidden={collapsed}
+    use:skeletonAction={skeleton && loading}><code
+      data-language={language || 'plaintext'}
+      style:--code-number-width={`${String(sourceLines.length).length}ch`}
+      >{#each sourceLines as line, index (index)}<span
+          class="deck-code-line"
+          class:deck-code-line-clickable={interactive && clickHighlightMode}
+          class:deck-code-highlighted={highlightedLineNumbers.has(index + 1)}
+          class:deck-code-temp-highlighted={tempHighlighted.has(index + 1)}
+          data-line-index={index + 1}
+          data-line-number={showLineNumbers ? index + 1 : undefined}
+          onclick={() => {
+            if (clickHighlightMode) toggleTempLine(index + 1);
+          }}
+          {...line.trim() && granularity !== 'block' ? attributes(index, lineGroups[index]) : {}}
+          ><!-- eslint-disable svelte/no-at-html-tags -- HTML do highlight.js; fallback escapado por escapeCodeHtml -->{@html highlightedLineHtml[
+            index
+          ] ?? escapeCodeHtml(line)}<!-- eslint-enable svelte/no-at-html-tags --></span
+        >{#if index < sourceLines.length - 1}<!-- eslint-disable svelte/no-at-html-tags -- quebra de linha constante -->{@html '\n'}<!-- eslint-enable svelte/no-at-html-tags -->{/if}{/each}</code
+    ></pre>
+</div>
+
+<style>
+  .deck-code-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    background: var(--blk-fundo, #17212b);
+    color: var(--blk-cor, #e6edf3);
+    border-radius: var(--deck-radius);
+    box-shadow: inset 0 0 0 1.5px var(--blk-borda, transparent);
+    overflow: hidden;
+  }
+  .deck-code-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55em;
+    padding: 0.5em 0.8em;
+    font: 0.7em/1.4 var(--font-ui, sans-serif);
+  }
+  .deck-code-title {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 650;
+  }
+  .deck-code-language {
+    color: color-mix(in srgb, currentColor 72%, transparent);
+    overflow-wrap: anywhere;
+  }
+  .deck-code-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: inherit;
+    padding: 0.25em 0.45em;
+    font: inherit;
+    cursor: pointer;
+  }
+  .deck-code-action :global(svg) {
+    width: 1.05em;
+    height: 1.05em;
+    flex: none;
+  }
+  .deck-code-action:hover {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+  }
+  .deck-code-action:focus-visible {
+    outline: 2px solid #79c0ff;
+    outline-offset: 2px;
+  }
+  .deck-code-menu {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    z-index: var(--layer-menu);
+    width: max-content;
+    min-width: 216px;
+    max-width: calc(100vw - 24px);
+    padding: 4px;
+    border-radius: var(--radius-md);
+    background: var(--panel);
+    color: var(--ink);
+    border: 1px solid var(--line, var(--border));
+    box-shadow:
+      0 4px 12px rgb(0 0 0 / 0.07),
+      0 12px 32px rgb(0 0 0 / 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    font: var(--font-size-md, 13px)/1.4 var(--font-ui, sans-serif);
+  }
+  .deck-code-menu-group {
+    padding: 5px 8px 3px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .deck-code-menu-divider {
+    height: 1px;
+    margin: 3px 4px;
+    background: var(--line, var(--border));
+  }
+  .deck-code-menu button[role='menuitem'],
+  .deck-code-menu button[role='menuitemcheckbox'] {
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink);
+    min-height: 32px;
+    padding: 6px 8px;
+    text-align: start;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .deck-code-menu button[role='menuitem'] :global(svg),
+  .deck-code-menu button[role='menuitemcheckbox'] :global(svg) {
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+  }
+  .deck-code-menu button[role='menuitem']:hover:not(:disabled),
+  .deck-code-menu button[role='menuitemcheckbox']:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+  .deck-code-menu button[role='menuitem']:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+  .deck-code-menu button[role='menuitem']:focus-visible,
+  .deck-code-menu button[role='menuitemcheckbox']:focus-visible {
+    background: var(--selected, var(--surface-hover));
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .deck-code-menu-pill {
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+    color: var(--muted);
+  }
+  .deck-code-menu-pill.is-on {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--accent);
+  }
+  .deck-code-copy-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .deck-code-collapsed {
+    margin: 0;
+    padding: 0.6em 0.8em 1em;
+    color: color-mix(in srgb, currentColor 72%, transparent);
+    font: 0.8em/1.5 var(--font-ui, sans-serif);
+  }
+  .deck-code-frame .deck-code-renderer {
+    flex: 1;
+    height: auto;
+    border-radius: 0;
+  }
+  .deck-code-renderer[hidden] {
+    display: none;
+  }
+  .deck-code-renderer code {
+    white-space: normal;
+  }
+  .deck-code-line {
+    position: relative;
+    display: block;
+    min-height: 1.5em;
+    white-space: pre;
+  }
+  .deck-code-line-clickable {
+    cursor: pointer;
+  }
+  .deck-code-wrap code {
+    min-width: 0;
+  }
+  .deck-code-wrap .deck-code-line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .deck-code-numbered .deck-code-line {
+    padding-inline-start: calc(var(--code-number-width) + 1.5em);
+  }
+  .deck-code-numbered .deck-code-line::before {
+    content: attr(data-line-number);
+    position: absolute;
+    inset-inline-start: 0;
+    width: var(--code-number-width);
+    color: color-mix(in srgb, currentColor 58%, transparent);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    pointer-events: none;
+  }
+  .deck-code-highlighted {
+    background: var(--blk-secundaria, #32445a);
+  }
+  .deck-code-temp-highlighted {
+    background: color-mix(in srgb, var(--blk-secundaria, #264863) 82%, var(--accent, #38bdf8) 18%);
+  }
+  .deck-code-renderer ::selection {
+    background: #365e81;
+    color: #fff;
+  }
+  @media print {
+    .deck-code-action,
+    .deck-code-collapsed,
+    .deck-code-menu {
+      display: none;
+    }
+    .deck-code-renderer[hidden] {
+      display: block;
+    }
+  }
+</style>

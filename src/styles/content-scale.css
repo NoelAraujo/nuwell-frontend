@@ -1,0 +1,85 @@
+/*
+ * Tamanho do conteúdo dos blocos (slider no palco e na apresentação).
+ * Porta do zoom do viewer do nuwell-frontend (--slides-zoom / applySlideMediaZoom):
+ * em células fixas o conteúdo cabe no bloco; em modo de altura livre as
+ * dimensões reais da mídia participam do fluxo e a área do slide rola.
+ * Regras em docs/TAMANHO-DO-CONTEUDO.md.
+ *
+ * Texto: todo font-size de bloco multiplica var(--deck-content-scale, 1)
+ * (o `npm run check` reprova font-size cq de bloco sem a variável).
+ * Imagem: tamanho base estável × zoom, limitado pela largura disponível.
+ * A altura acompanha a proporção no fluxo; não usa escala visual do viewer.
+ */
+.d-photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.d-photo img {
+  /* Actual dimensions are applied by SlideImage; graphicx transforms remain separate. */
+  flex: none;
+}
+
+/* Controle A− | slider | % | A+ (estilo do .slides-zoom-dock do nuwell-frontend). */
+.content-scale-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.content-scale-button {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.content-scale-button:hover:not(:disabled),
+.content-scale-button:focus-visible {
+  background: var(--selected);
+  color: var(--accent-hover);
+}
+.content-scale-button svg {
+  width: 15px;
+  height: 15px;
+  flex-basis: 15px;
+}
+.content-scale-slider {
+  width: 112px;
+  min-width: 64px;
+  flex: 0 1 112px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.content-scale-value {
+  min-width: 44px;
+  min-height: 28px;
+  padding: 2px 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.content-scale-value:hover:not(:disabled) {
+  background: var(--selected);
+  color: var(--ink);
+}
+/* Como no nuwell: em tela estreita sai o slider e ficam os botões e o valor. */
+@media (max-width: 720px) {
+  .content-scale-slider {
+    display: none;
+  }
+}
+
+/* Real media dimensions contribute directly to content-sized grid rows. */
+.deck-slide .deck-content > .d-photo[data-media-grow] {
+  display: block;
+  aspect-ratio: auto;
+  min-height: 0;
+  align-self: start;
+}

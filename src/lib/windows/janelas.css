@@ -1,0 +1,178 @@
+/*
+ * Casca das janelas flutuantes (`JanelaFlutuante.svelte`).
+ *
+ * A geometria (left/top/width/height) NÃO mora aqui: vem inline, das runas da
+ * memória (`lib/windows/janelas.svelte.ts`). Este arquivo só cuida da aparência e
+ * das três peças que o shell acrescenta a qualquer janela: a alça, o piso de
+ * conteúdo e o pino de redimensionar.
+ *
+ * Portado do `FloatingWindow.svelte` do teste-UI-slides; a profundidade é o
+ * token `--layer-window` (`docs/CAMADAS.md`), nunca um número.
+ */
+dialog.janela-flutuante {
+  position: fixed;
+  inset: auto;
+  z-index: var(--layer-window);
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+  resize: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-window);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-dialog);
+}
+
+dialog.janela-flutuante[open] {
+  animation: janela-entrando 180ms var(--motion-ease) both;
+}
+
+/* A alça é o cabeçalho inteiro, como em todo gerenciador de janelas. */
+.janela-alca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--line);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.janela-alca:active {
+  cursor: grabbing;
+}
+
+.janela-titulo {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.janela-acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.janela-conteudo {
+  height: calc(100% - 44px);
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* O pino de redimensionar é um botão de verdade: recebe foco e responde às setas. */
+.janela-redimensionar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0 0 var(--radius-window) 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--muted) 60%, transparent);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.janela-redimensionar::after {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 12px;
+  height: 12px;
+  content: '';
+  background:
+    linear-gradient(135deg, transparent 58%, currentColor 59% 64%, transparent 65%),
+    linear-gradient(135deg, transparent 38%, currentColor 39% 44%, transparent 45%);
+}
+
+.janela-redimensionar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+/* Alças extras ativadas pelo modal de configurações do slide. */
+.janela-redimensionar.borda-s {
+  left: 12px;
+  right: 12px;
+  width: auto;
+  height: 12px;
+}
+.janela-redimensionar.borda-s {
+  bottom: 0;
+  cursor: ns-resize;
+}
+.janela-redimensionar.borda-e,
+.janela-redimensionar.borda-w {
+  top: 12px;
+  bottom: 12px;
+  width: 12px;
+  height: auto;
+}
+.janela-redimensionar.borda-e {
+  right: 0;
+  cursor: ew-resize;
+}
+.janela-redimensionar.borda-w {
+  left: 0;
+  cursor: ew-resize;
+}
+.janela-redimensionar.borda-se,
+.janela-redimensionar.borda-sw {
+  width: 20px;
+  height: 20px;
+}
+.janela-redimensionar.borda-se {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}
+.janela-redimensionar.borda-sw {
+  left: 0;
+  bottom: 0;
+  cursor: nesw-resize;
+}
+.janela-redimensionar.borda-s::after,
+.janela-redimensionar.borda-e::after,
+.janela-redimensionar.borda-w::after,
+.janela-redimensionar.borda-se::after,
+.janela-redimensionar.borda-sw::after {
+  display: none;
+}
+
+/* As alças de borda são invisíveis: o canto SE mantém o grip desenhado para o
+   redimensionamento não depender de descobrir a hot-zone. */
+dialog.janela-flutuante.global-settings .janela-redimensionar.borda-se::after {
+  display: block;
+}
+
+@keyframes janela-entrando {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.janela-flutuante[open] {
+    animation: none;
+  }
+}

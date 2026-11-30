@@ -1,0 +1,16 @@
+.presentation-launch-error {
+  position: fixed;
+  z-index: var(--layer-notification);
+  inset-inline: 16px;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: fit-content;
+  max-width: min(36rem, calc(100vw - 32px));
+  margin-inline: auto;
+  padding: 11px 16px;
+  border: 1px solid var(--line-mid);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 4px 18px rgb(20 32 39 / 18%);
+  font-size: var(--font-size-md);
+}

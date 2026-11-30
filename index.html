@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/src/assets/marca/nuwell-favicon.svg" />
+    <!-- Detecta rota do dashboard antes da primeira pintura para mostrar o skeleton certo (sem pêndulo de slide). -->
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var p = window.location.pathname;
+        if (p === '/projetos' || p === '/projetos/' || params.get('tela') === 'projetos') {
+          var root = document.documentElement;
+          root.dataset.boot = 'dashboard';
+          try {
+            if (localStorage.getItem('nuwell-dashboard:theme') === 'dark') root.dataset.bootTheme = 'dark';
+          } catch {}
+        }
+      })();
+    </script>
+    <!-- Antes de tudo: a cor de destaque escolhida, que a abertura e o palco usam. -->
+    <script type="module" src="/src/lib/marca/coresDaAbertura.ts"></script>
+    <title>nuwell.app · Editor de slides</title>
+    <!-- Ordem de carregamento: CSS e esqueleto da página (no HTML) → fontes → app (JS) → conteúdo do slide.
+         As fontes começam a baixar já, em paralelo com o CSS. -->
+    <!-- Só a parte em latim: o resto dos glifos (fonts.css, unicode-range) baixa apenas se a página usar. -->
+    <link rel="preload" href="/src/assets/fonts/heros-regular-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/assets/fonts/heros-bold-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- CSS no <head>, não importado pelo JS: fundo e layout pintam junto com o HTML. -->
+    <link rel="stylesheet" href="/src/styles/fonts.css" />
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/layers.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/composition.css" />
+    <link rel="stylesheet" href="/src/styles/presentation-fragments.css" />
+    <link rel="stylesheet" href="/src/styles/content-scale.css" />
+    <link rel="stylesheet" href="/src/styles/skeleton.css" />
+    <style>
+      /* Só o esqueleto da página; sai quando o app monta (src/main.ts). */
+      .shell-estrutura{grid-row:1/3;grid-column:1;width:260px;display:grid;align-content:start;gap:12px;padding:18px 14px;background:var(--panel);border-inline-end:1px solid var(--line)}
+      .shell-estrutura>span{height:14px}
+      .shell-estrutura>span:first-child{width:45%;height:18px;margin-bottom:8px}
+      .shell-bar{display:inline-block;height:14px;border-radius:4px}
+      [data-shell] .filmstrip{height:min(184px,calc(100dvh / 3 - 22px));min-height:0}
+      [data-shell] .filmstrip-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:20px 28px;flex:1;overflow:hidden;padding:14px 30px}
+      [data-shell] .filmstrip-slide{width:100%;min-width:0}
+      [data-shell] .filmstrip-bar{height:45px;min-height:45px;grid-template-columns:1fr auto 1fr}
+      [data-shell] .filmstrip-number{display:none}
+      @media(max-width:800px){.shell-estrutura{width:44px;padding:0}.shell-estrutura>span{display:none}}
+      /* Abertura: o pêndulo do logo, só em contorno, sobre o fundo de planta do palco.
+         Balança só com CSS (uma ida em 0,35 s) para aparecer antes do JS; a saída
+         (o quadro cresce até virar o slide) fica em src/lib/marca/abertura.ts. */
+      /* O quadro do palco (.main-preview) é branco e tem sombra; na abertura ele some e o fundo de planta aparece. */
+      [data-shell] .main-preview:has(.abertura){background:transparent;box-shadow:none}
+      .deck-slide.abertura{display:grid;place-items:center;background:transparent;overflow:visible}
+      .abertura-pilha{display:grid;justify-items:center;gap:1.4cqw}
+      .abertura-pendulo{display:block;width:26cqw;height:auto;overflow:visible}
+      .abertura-braco{transform-box:view-box;transform-origin:32px 17px;transform:rotate(-20deg);animation:nuwell-pendulo-balanco .35s ease-in-out infinite alternate}
+      @keyframes nuwell-pendulo-balanco{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+      /* Cores a partir da cor de destaque (tokens.css): o fundo do palco já mistura o destaque;
+         o traço é um branco tingido por ele e o peso é o próprio destaque. */
+      .abertura-quadro,.abertura-traco{stroke:color-mix(in srgb,#fff 84%,var(--accent-300))}
+      .abertura-peso{fill:var(--accent-400)}
+      .abertura-nome{font:700 5.2cqw/1 var(--font-ui);letter-spacing:-.035em;color:color-mix(in srgb,#fff 90%,var(--accent-300))}
+      .abertura-legenda{font-size:1.5cqw;color:var(--accent-300)}
+      /* A cor de destaque escolhida é aplicada por src/lib/marca/coresDaAbertura.ts (no <head>);
+         até ele rodar, o palco da abertura fica oculto para não piscar no petróleo padrão.
+         Se o script falhar, o palco aparece sozinho em 2 s. */
+      html:not([data-cores-prontas]) [data-shell] .composition-stage{visibility:hidden;animation:nuwell-palco-aparece 0s 2s forwards}
+      @keyframes nuwell-palco-aparece{to{visibility:visible}}
+      @media(prefers-reduced-motion:reduce){.abertura-braco{animation:none}}
+      /* Alternância de esqueleto: editor (pêndulo) vs. dashboard (shimmer de cards). */
+      html[data-boot="dashboard"] [data-shell="editor"]{display:none !important}
+      html:not([data-boot="dashboard"]) [data-shell="dashboard"]{display:none !important}
+      .dash-boot-shell{--boot-panel:#fff;--boot-sidebar:#f8fafb;--boot-line-soft:#edf0f1;--boot-line-mid:#dfe5e8;--skeleton-base:#e5eaed;--skeleton-highlight:#f4f6f7;display:grid;grid-template-columns:268px minmax(0,1fr);width:100%;height:100vh;overflow:hidden;background:var(--boot-panel)}
+      html[data-boot-theme="dark"] .dash-boot-shell{--boot-panel:#171b20;--boot-sidebar:#121519;--boot-line-soft:rgba(255,255,255,.06);--boot-line-mid:rgba(255,255,255,.10);--skeleton-base:#1e232a;--skeleton-highlight:#282f39}
+      .dash-boot-bar{display:block;border-radius:6px}
+      .dash-boot-sidebar{display:flex;flex-direction:column;background:var(--boot-sidebar);border-right:1px solid var(--boot-line-mid);min-height:0}
+      .dash-boot-side-top{display:flex;align-items:center;justify-content:space-between;padding:16px;border-bottom:1px solid var(--boot-line-soft)}
+      .dash-boot-side-group{display:flex;flex-direction:column;gap:8px;padding:16px 14px 4px}
+      .dash-boot-side-foot{margin-top:auto;padding:14px;border-top:1px solid var(--boot-line-soft)}
+      .dash-boot-main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--boot-panel)}
+      .dash-boot-topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 24px;border-bottom:1px solid var(--boot-line-soft)}
+      .dash-boot-title-stack{display:flex;flex-direction:column;gap:8px}
+      .dash-boot-actions{display:flex;align-items:center;gap:8px}
+      .dash-boot-toolbar{display:flex;align-items:center;gap:10px;padding:14px 24px;border-bottom:1px solid var(--boot-line-soft)}
+      .dash-boot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:16px;padding:20px 24px;overflow:hidden}
+      .dash-boot-card{border:1px solid var(--boot-line-mid);border-radius:12px;overflow:hidden;background:var(--boot-panel)}
+      .dash-boot-thumb{width:100%;aspect-ratio:16/9}
+      .dash-boot-card-body{display:flex;flex-direction:column;gap:8px;padding:12px 14px}
+      @media(max-width:1080px){.dash-boot-shell{grid-template-columns:242px minmax(0,1fr)}}
+      @media(max-width:780px){.dash-boot-shell{grid-template-columns:minmax(0,1fr)}.dash-boot-sidebar{display:none}}
+    </style>
+  </head>
+  <body class="composition">
+    <!-- Esqueleto do dashboard: shimmer específico sem animação de pêndulo de slide. -->
+    <div class="dash-boot-shell" data-shell="dashboard" aria-busy="true" aria-label="Carregando projetos">
+      <aside class="dash-boot-sidebar" aria-hidden="true">
+        <div class="dash-boot-side-top"><span class="dash-boot-bar" data-skeleton="block" style="width:94px;height:22px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:68px;height:22px"></span></div>
+        <div class="dash-boot-side-group"><span class="dash-boot-bar" data-skeleton="block" style="width:76%;height:30px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:88%;height:30px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:68%;height:30px"></span></div>
+        <div class="dash-boot-side-group"><span class="dash-boot-bar" data-skeleton="block" style="width:42%;height:12px;margin-bottom:4px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:82%;height:28px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:72%;height:28px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:79%;height:28px"></span></div>
+        <div class="dash-boot-side-foot"><span class="dash-boot-bar" data-skeleton="block" style="width:100%;height:34px"></span></div>
+      </aside>
+      <main class="dash-boot-main" aria-hidden="true">
+        <header class="dash-boot-topbar"><div class="dash-boot-title-stack"><span class="dash-boot-bar" data-skeleton="block" style="width:190px;height:22px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:270px;height:13px"></span></div><div class="dash-boot-actions"><span class="dash-boot-bar" data-skeleton="block" style="width:104px;height:36px;border-radius:8px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:146px;height:36px;border-radius:8px"></span></div></header>
+        <div class="dash-boot-toolbar"><span class="dash-boot-bar" data-skeleton="block" style="width:260px;height:36px;border-radius:8px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:136px;height:36px;border-radius:8px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:116px;height:36px;border-radius:8px;margin-left:auto"></span></div>
+        <div class="dash-boot-grid">
+          <div class="dash-boot-card"><div class="dash-boot-thumb" data-skeleton="block"></div><div class="dash-boot-card-body"><span class="dash-boot-bar" data-skeleton="block" style="width:78%;height:14px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:52%;height:12px"></span></div></div>
+          <div class="dash-boot-card"><div class="dash-boot-thumb" data-skeleton="block"></div><div class="dash-boot-card-body"><span class="dash-boot-bar" data-skeleton="block" style="width:70%;height:14px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:48%;height:12px"></span></div></div>
+          <div class="dash-boot-card"><div class="dash-boot-thumb" data-skeleton="block"></div><div class="dash-boot-card-body"><span class="dash-boot-bar" data-skeleton="block" style="width:84%;height:14px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:56%;height:12px"></span></div></div>
+          <div class="dash-boot-card"><div class="dash-boot-thumb" data-skeleton="block"></div><div class="dash-boot-card-body"><span class="dash-boot-bar" data-skeleton="block" style="width:74%;height:14px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:50%;height:12px"></span></div></div>
+          <div class="dash-boot-card"><div class="dash-boot-thumb" data-skeleton="block"></div><div class="dash-boot-card-body"><span class="dash-boot-bar" data-skeleton="block" style="width:80%;height:14px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:46%;height:12px"></span></div></div>
+          <div class="dash-boot-card"><div class="dash-boot-thumb" data-skeleton="block"></div><div class="dash-boot-card-body"><span class="dash-boot-bar" data-skeleton="block" style="width:72%;height:14px"></span><span class="dash-boot-bar" data-skeleton="block" style="width:54%;height:12px"></span></div></div>
+        </div>
+      </main>
+    </div>
+    <!-- Esqueleto da página do editor: as mesmas classes do app, para nada pular quando ele montar. -->
+    <header class="editor-header" data-shell="editor" aria-hidden="true"><span class="brand"><img class="brand-logo" src="/src/assets/marca/nuwell-logo.svg" alt="" width="101" height="22"><img class="brand-simbolo" src="/src/assets/marca/nuwell-simbolo.svg" alt="" width="28" height="28"></span><span class="header-divider"></span><span class="shell-bar" data-skeleton="block" style="width:150px"></span><div class="header-actions"><span class="shell-bar" data-skeleton="block" style="width:110px;height:30px"></span><span class="shell-bar" data-skeleton="block" style="width:118px;height:32px"></span></div></header>
+    <div class="composition-body" data-shell="editor" aria-busy="true" aria-label="Carregando o editor">
+      <div class="shell-estrutura"><span data-skeleton="block"></span><span data-skeleton="block"></span><span data-skeleton="block"></span><span data-skeleton="block"></span><span data-skeleton="block"></span></div>
+      <main class="composition-stage"><div class="slide-frame"><div class="main-preview"><div class="deck-slide abertura" data-abertura aria-hidden="true"><div class="abertura-pilha"><svg class="abertura-pendulo" viewBox="0 0 64 64"><rect class="abertura-quadro" x="4.25" y="9.25" width="55.5" height="41.5" fill="none" stroke="#fff" stroke-width="3.5"/><path class="abertura-traco" d="M21 17 H43" stroke="#fff" stroke-width="4.2"/><g class="abertura-braco"><path class="abertura-traco" d="M32 17 V36" stroke="#fff" stroke-width="3.8"/><circle class="abertura-peso" cx="32" cy="41" r="6.5" fill="#7eb3ff"/></g></svg><span class="abertura-nome">nuwell</span><span class="abertura-legenda">Abrindo a aula…</span></div></div></div></div></main>
+      <section class="filmstrip" aria-hidden="true">
+        <div class="filmstrip-items"><div class="filmstrip-slide"><div class="thumb-preview"><div class="deck-slide" data-skeleton="block"></div></div></div><div class="filmstrip-slide"><div class="thumb-preview"><div class="deck-slide" data-skeleton="block"></div></div></div><div class="filmstrip-slide"><div class="thumb-preview"><div class="deck-slide" data-skeleton="block"></div></div></div><div class="filmstrip-slide"><div class="thumb-preview"><div class="deck-slide" data-skeleton="block"></div></div></div><div class="filmstrip-slide"><div class="thumb-preview"><div class="deck-slide" data-skeleton="block"></div></div></div><div class="filmstrip-slide"><div class="thumb-preview"><div class="deck-slide" data-skeleton="block"></div></div></div><div class="filmstrip-slide"><div class="thumb-preview"><div class="deck-slide" data-skeleton="block"></div></div></div><div class="filmstrip-slide"><div class="thumb-preview"><div class="deck-slide" data-skeleton="block"></div></div></div></div>
+        <div class="filmstrip-bar"><span class="shell-bar" data-skeleton="block" style="width:130px"></span><span class="shell-bar" data-skeleton="block" style="width:190px"></span><span class="shell-bar" data-skeleton="block" style="width:120px;justify-self:end"></span></div>
+      </section>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

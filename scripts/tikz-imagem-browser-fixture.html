@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Renderer de imagens TikZ</title>
+  </head>
+  <body>
+    <main id="out">
+      <h1>Renderer de imagens TikZ</h1>
+      <div id="imagens"></div>
+      <output id="status">ready</output>
+    </main>
+    <script type="module">
+      import { compilarFiguraTikz } from '/src/lib/tikz/coordenador.ts';
+      import { renderizarImagemFigura, limparCacheImagensTikz } from '/src/lib/tikz/proprio/imagem.ts';
+      import {
+        estadoRenderizadorTikz,
+        destruirRenderizadorTikz,
+        reiniciarRenderizadorTikz,
+      } from '/src/lib/tikz/proprio/renderizador.ts';
+      import { resolverIdentidadeFigura } from '/src/lib/tikz/proprio/identidade.ts';
+
+      const getContextOriginal = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (tipo, ...args) {
+        const contexto = getContextOriginal.call(this, tipo, ...args);
+        if (String(tipo).startsWith('webgl') && contexto) window.__tikzCanvas = this;
+        return contexto;
+      };
+
+      const identidade = resolverIdentidadeFigura({
+        tinta: '#182923',
+        texto: '#182923',
+        secundaria: '#59645e',
+        acento: '#16785a',
+        familiaTexto: 'Arial, sans-serif',
+        tamanhoTextoPx: 18,
+      });
+      const compilar = async (source) => (await compilarFiguraTikz(source, { motor: 'proprio' })).figura;
+      const identidadePorCor = (cor) =>
+        resolverIdentidadeFigura({
+          tinta: cor,
+          texto: cor,
+          secundaria: '#59645e',
+          acento: '#16785a',
+          familiaTexto: 'Arial, sans-serif',
+          tamanhoTextoPx: 18,
+        });
+      window.tikz = {
+        identidade,
+        compilar,
+        renderizarImagemFigura,
+        limparCacheImagensTikz,
+        estadoRenderizadorTikz,
+        destruirRenderizadorTikz,
+        reiniciarRenderizadorTikz,
+        identidadePorCor,
+      };
+    </script>
+  </body>
+</html>

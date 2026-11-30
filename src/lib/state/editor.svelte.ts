@@ -1,0 +1,1200 @@
+import { reconciliarLinhasDestacadasCodigo } from '../blocos/codigo/modelo';
+import { unirEquacoes } from '../deck/unirEquacoes';
+import { moverParaVaga, semVagas, trocar } from '../deck/grade';
+import { gradeDoLayout } from '../deck/presets';
+import type { ResultadoAplicacaoDivisao } from '../deck/dividir';
+import { apagarBloco, apagarSlide, criarBloco, duplicarBloco, duplicarSlide, renumerar } from '../deck/editar';
+import {
+  abrir as abrirNDJSONDoTexto,
+  paraNDJSON as paraNDJSONDoDeck,
+  idDeSlide,
+  ESPACO_PADRAO_DOS_BLOCOS,
+  MARGEM_PADRAO_DO_SLIDE,
+  RAIO_PADRAO_DOS_BLOCOS,
+  type Deck,
+} from '../deck/ndjson';
+import { transacao, type Operacao } from '../deck/operacoes';
+import { slugDoTitulo } from '../deck/projetos';
+import { initialSlides, padNumber, readingOrder, tituloInicial } from '../data/slides';
+import { CHAVE_I18N_DO_TIPO, NOME_DO_TIPO, type OpcoesDeBloco } from '../deck/catalogo';
+import type { BlockId, BlockType, LayoutKey, Slide, Spacing } from '../types';
+import {
+  duplicarSlidesSelecionados,
+  montarSlideEmBranco,
+  moverSelecaoParaSecao,
+  moverSelecaoUmaPosicao,
+  proximoIdLivreDeSlide,
+  slidesSemOsSelecionados,
+} from './operacoesDeSlides';
+import { editorViewPreferences } from './editorViewPreferences';
+import { armazenamentoLocal } from '../windows/armazenamento';
+import { idioma, t } from './idioma.svelte';
+import {
+  clampMotionSpeed,
+  normalizeAnimationSettings,
+  presentationMotion,
+  type FragmentGranularity,
+  type SlideAnimationSettings,
+  type SlideTransitionOverride,
+} from '../slides/presentationMotion.svelte';
+import { untrack } from 'svelte';
+import { presentationTimer } from './presentationTimer.svelte';
+import { DEFAULT_SLIDE_HEIGHT_PX, DEFAULT_SLIDE_WIDTH_PX, segundosAteHorario } from '../presentation/slideDimensions';
+
+/** Teto da pilha de desfazer: um deck inteiro por gesto não pode crescer sem fim. */
+const LIMITE_DO_HISTORICO = 40;
+const preferenciasIniciais = editorViewPreferences.ler();
+const ENTROPY_ENABLED_KEY = 'nuwell-novo-frontend:entropy-enabled';
+const armazenamentoEntropia = armazenamentoLocal();
+function lerEntropyEnabled(): boolean {
+  return armazenamentoEntropia.ler(ENTROPY_ENABLED_KEY) !== 'false';
+}
+const TITULO_INICIAL = tituloInicial();
+type SnapshotEditor = {
+  title: string;
+  metadados: Deck['metadados'];
+  width: number;
+  height: number;
+  raioBlocos: number;
+  espacoBlocos: number;
+  margemSlide: number;
+  slides: Slide[];
+  active: number;
+  selectedBlock: { slideId: number; blockId: BlockId } | null;
+};
+
+/**
+ * A posição salva como estava ao carregar a página. O projeto chega do disco DEPOIS
+ * (fetch assíncrono), e até lá o efeito do fim do arquivo já gravou o slide em que
+ * o deck de exemplo abriu — ler a preferência nessa hora devolveria o slide 0 e o
+ * F5 nunca voltaria ao lugar. A primeira abertura consome esta cópia; as seguintes
+ * (watcher, conflito 409) usam a preferência viva, que já é o slide atual.
+ */
+let ultimoSlideDoBoot = preferenciasIniciais.ultimoSlide;
+
+/**
+ * Onde a sessão anterior parou, quando o deck que abre é o mesmo projeto: o slide
+ * volta por id (reordenações não enganam) e o índice salvo é a reserva. Projeto
+ * diferente (outro slug de título) começa do primeiro slide, como sempre.
+ */
+function indiceDoUltimoSlide(
+  deck: { titulo: string; slides: Slide[] },
+  ultimo = editorViewPreferences.ler().ultimoSlide,
+): number {
+  if (!ultimo || ultimo.projeto !== slugDoTitulo(deck.titulo)) return 0;
+  const porId = deck.slides.findIndex((slide) => slide.id === ultimo.slideId);
+  if (porId >= 0) return porId;
+  return Math.max(0, Math.min(ultimo.indice, deck.slides.length - 1));
+}
+
+/** Estado do editor: slides, slide ativo, preferências de visualização e a troca de blocos. */
+class Editor {
+  slides = $state<Slide[]>(initialSlides());
+  // Sem projeto no disco (ou fora do dev), o deck de exemplo também volta ao lugar.
+  active = $state(indiceDoUltimoSlide({ titulo: TITULO_INICIAL, slides: this.slides }, ultimoSlideDoBoot));
+  title = $state(TITULO_INICIAL);
+  metadados = $state<Deck['metadados']>();
+  zoom = $state(preferenciasIniciais.zoom);
+  filmstripCollapsed = $state(preferenciasIniciais.filmstripCollapsed);
+  timerEnabled = $state(preferenciasIniciais.timerEnabled);
+  timerAutoAdvance = $state(preferenciasIniciais.timerEnabled && preferenciasIniciais.timerAutoAdvance);
+  showSlideCounter = $state(preferenciasIniciais.showSlideCounter);
+  showSlideLabels = $state(preferenciasIniciais.showSlideLabels);
+  entropyEnabled = $state(lerEntropyEnabled());
+  timerSeconds = $state(preferenciasIniciais.timerSeconds);
+  timerMode = $state(preferenciasIniciais.timerMode);
+  timerEndTime = $state(preferenciasIniciais.timerEndTime);
+  slideUnit = $state(preferenciasIniciais.slideUnit);
+  slideWidthPx = $state(DEFAULT_SLIDE_WIDTH_PX);
+  slideHeightPx = $state(DEFAULT_SLIDE_HEIGHT_PX);
+  /** Curvatura dos cantos dos blocos, em % da largura do slide. Padrão: sem curvatura. */
+  raioBlocos = $state(RAIO_PADRAO_DOS_BLOCOS);
+  /** Espaço entre os blocos (o padding da grade), em % da largura do slide. */
+  espacoBlocos = $state(ESPACO_PADRAO_DOS_BLOCOS);
+  /** Margem entre os blocos e as bordas do slide, em % da largura. */
+  margemSlide = $state(MARGEM_PADRAO_DO_SLIDE);
+
+  swapActive = $state(false);
+  swapSource = $state<BlockId | null>(null);
+  swapTarget = $state<BlockId | null>(null);
+  /** Mensagem lida pelo leitor de tela (`#swap-announcement`). */
+  announcement = $state('');
+  /** Bloco realçado no palco: a linha dele está sob o cursor no painel Estrutura. */
+  highlight = $state<BlockId | null>(null);
+  /** Bloco escolhido na árvore; permanece marcado depois que o cursor sai da linha. */
+  selectedBlock = $state<{ slideId: number; blockId: BlockId } | null>(null);
+  /** Liga/desliga a borda de seleção no palco sem perder qual bloco está selecionado. */
+  selectionHighlight = $state(preferenciasIniciais.selectionHighlight);
+  /** Bloco na mão durante um arrasto do painel Estrutura: contorno firme na posição proposta. */
+  dragBlock = $state<BlockId | null>(null);
+  /** Bloco que acabou de mudar de lugar: pisca no palco (o "olhe aqui" do meutemplate). */
+  flash = $state<{ slide: number; block: BlockId } | null>(null);
+
+  /** Quantos passos dá para desfazer/refazer. As interfaces leem isto; as pilhas não são reativas. */
+  passos = $state(0);
+  passosRefazer = $state(0);
+  /** Sinal de um gesto concluído, inclusive quando a pilha chega ao seu teto. */
+  actionRevision = $state(0);
+  /** O deck inteiro ANTES de cada gesto estrutural, do mais antigo ao mais recente. */
+  #historico: SnapshotEditor[] = [];
+  #refazer: SnapshotEditor[] = [];
+  #antesDeRemover = new Set<(ids: ReadonlySet<number>) => void>();
+  /** Origem da última alteração aplicada no deck (usada pelo painel Markdown). */
+  ultimaOrigemAlteracao = $state<'visual' | 'markdown' | 'externo'>('visual');
+  #ultimaEdicaoMarkdownEm = 0;
+
+  /**
+   * Permite a quem tem texto ainda não gravado (ex.: anotações em debounce) gravá-lo
+   * no slide ANTES de ele ser removido, para a fotografia do desfazer já conter o texto.
+   * O ouvinte roda de forma síncrona. Devolve a função que desregistra.
+   */
+  antesDeRemoverSlides(listener: (ids: ReadonlySet<number>) => void): () => void {
+    this.#antesDeRemover.add(listener);
+    return () => {
+      this.#antesDeRemover.delete(listener);
+    };
+  }
+
+  get slide(): Slide {
+    return this.slides[this.active]!;
+  }
+
+  get podeDesfazer(): boolean {
+    return this.passos > 0;
+  }
+
+  get podeRefazer(): boolean {
+    return this.passosRefazer > 0;
+  }
+
+  // --- Desfazer (F0c: cada gesto volta em UM passo) ---------------------------
+  //
+  // A fotografia é do deck inteiro, tirada antes do gesto. É simples de propósito:
+  // os gestos são poucos e o deck é pequeno; um log de operações daria o mesmo
+  // resultado com muito mais código para manter.
+
+  #registrar() {
+    this.ultimaOrigemAlteracao = 'visual';
+    this.#ultimaEdicaoMarkdownEm = 0;
+    this.actionRevision++;
+    this.announcement = '';
+    this.#historico.push(this.#fotografar());
+    if (this.#historico.length > LIMITE_DO_HISTORICO) this.#historico.shift();
+    this.#refazer = [];
+    this.passos = this.#historico.length;
+    this.passosRefazer = 0;
+  }
+
+  #fotografar(): SnapshotEditor {
+    return {
+      title: this.title,
+      metadados: $state.snapshot(this.metadados),
+      width: this.slideWidthPx,
+      height: this.slideHeightPx,
+      raioBlocos: this.raioBlocos,
+      espacoBlocos: this.espacoBlocos,
+      margemSlide: this.margemSlide,
+      slides: $state.snapshot(this.slides) as Slide[],
+      active: this.active,
+      selectedBlock: this.selectedBlock ? { ...this.selectedBlock } : null,
+    };
+  }
+
+  /** Solta a seleção quando o bloco selecionado não existe mais em nenhum slide. */
+  #descartarSelecaoOrfa() {
+    const selecionado = this.selectedBlock;
+    if (!selecionado) return;
+    const existe = this.slides.some(
+      (slide) => slide.id === selecionado.slideId && slide.blocks.some((block) => block.id === selecionado.blockId),
+    );
+    if (!existe) this.selectedBlock = null;
+  }
+
+  /**
+   * Depois de um documento remoto: solta só o que aponta para bloco que sumiu (troca em
+   * curso, realce, arrasto, piscada). Quem ainda existe segue como o usuário deixou.
+   */
+  #descartarTrocaERealcesOrfaos() {
+    const existe = (id: BlockId | null, slide: Slide | undefined = undefined) =>
+      id !== null && (slide ? [slide] : this.slides).some((item) => item.blocks.some((block) => block.id === id));
+    const ativo = this.slides[this.active];
+    if (!existe(this.swapSource, ativo)) this.swapSource = null;
+    if (!existe(this.swapTarget, ativo)) this.swapTarget = null;
+    if (!existe(this.highlight)) this.highlight = null;
+    if (!existe(this.dragBlock)) this.dragBlock = null;
+    if (
+      this.flash &&
+      !existe(
+        this.flash.block,
+        this.slides.find((item) => item.id === this.flash!.slide),
+      )
+    )
+      this.flash = null;
+  }
+
+  /** Apaga os realces transitórios do palco (cursor na Estrutura, arrasto, piscada). */
+  #limparRealces() {
+    this.highlight = null;
+    this.dragBlock = null;
+    this.flash = null;
+  }
+
+  /** Adota o tamanho de slide do deck lido, com o padrão quando o arquivo não declara. */
+  #adotarTamanhoDoDeck(deck: Deck) {
+    this.slideWidthPx = deck.slideSize?.widthPx ?? DEFAULT_SLIDE_WIDTH_PX;
+    this.slideHeightPx = deck.slideSize?.heightPx ?? DEFAULT_SLIDE_HEIGHT_PX;
+    this.raioBlocos = deck.aparencia?.raio ?? RAIO_PADRAO_DOS_BLOCOS;
+    this.espacoBlocos = deck.aparencia?.espaco ?? ESPACO_PADRAO_DOS_BLOCOS;
+    this.margemSlide = deck.aparencia?.margem ?? MARGEM_PADRAO_DO_SLIDE;
+  }
+
+  /**
+   * Termina de adotar um documento já validado: título, metadados, aparência e o
+   * slide ativo de volta por id (o índice 0 quando ele sumiu). As três portas de
+   * entrada do deck — arquivo, operações e Markdown — fazem esta mesma sequência,
+   * nesta mesma ordem; `slides` já vem atribuído por quem chama.
+   */
+  #adotarDocumento(deck: Deck, activeId: number) {
+    this.title = deck.titulo;
+    this.metadados = deck.metadados;
+    this.#adotarTamanhoDoDeck(deck);
+    this.active = Math.max(
+      0,
+      this.slides.findIndex((slide) => slide.id === activeId),
+    );
+  }
+
+  #restaurar(estado: SnapshotEditor) {
+    this.actionRevision++;
+    this.title = estado.title;
+    this.metadados = estado.metadados;
+    this.slideWidthPx = estado.width;
+    this.slideHeightPx = estado.height;
+    this.raioBlocos = estado.raioBlocos;
+    this.espacoBlocos = estado.espacoBlocos;
+    this.margemSlide = estado.margemSlide;
+    this.slides = estado.slides;
+    this.active = Math.max(0, Math.min(estado.active, this.slides.length - 1));
+    this.selectedBlock = estado.selectedBlock;
+    this.clearSwapSource();
+    this.#limparRealces();
+  }
+
+  /**
+   * A interface avisa ANTES de um gesto que ela mesma calcula (o arrasto do painel
+   * Estrutura, o Alt+↑/↓ num bloco): esses não passam por um método daqui, então
+   * sem o aviso não haveria o que desfazer.
+   */
+  registrarGesto() {
+    this.#registrar();
+  }
+
+  /** O gesto não mudou nada (arrasto devolvido ao lugar): descarta a fotografia. */
+  esquecerGesto() {
+    this.#historico.pop();
+    this.passos = this.#historico.length;
+  }
+
+  /** Desfaz o último gesto estrutural. Devolve `false` quando não havia o que desfazer. */
+  desfazer(): boolean {
+    const antes = this.#historico.pop();
+    this.passos = this.#historico.length;
+    if (!antes) {
+      this.announcement = idioma.atual === 'pt-BR' ? 'Não há nada para desfazer.' : t('editor.nothingUndo');
+      return false;
+    }
+    this.#refazer.push(this.#fotografar());
+    this.passosRefazer = this.#refazer.length;
+    this.#restaurar(antes);
+    this.announcement = idioma.atual === 'pt-BR' ? 'Desfeito.' : t('editor.undone');
+    return true;
+  }
+
+  /** Refaz o último gesto desfeito, mantendo o mesmo limite da pilha de histórico. */
+  refazer(): boolean {
+    const depois = this.#refazer.pop();
+    this.passosRefazer = this.#refazer.length;
+    if (!depois) {
+      this.announcement = idioma.atual === 'pt-BR' ? 'Não há nada para refazer.' : t('editor.nothingRedo');
+      return false;
+    }
+    this.#historico.push(this.#fotografar());
+    if (this.#historico.length > LIMITE_DO_HISTORICO) this.#historico.shift();
+    this.passos = this.#historico.length;
+    this.#restaurar(depois);
+    this.announcement = idioma.atual === 'pt-BR' ? 'Refeito.' : t('editor.redone');
+    return true;
+  }
+
+  // --- Criar, duplicar e apagar (F0c) ----------------------------------------
+
+  /**
+   * Bloco novo no slide ativo, DEPOIS do bloco `depois` (sem `depois`, no fim).
+   * Devolve o id criado: a interface pisca e foca a linha nova com ele.
+   */
+  addBlock(tipo: BlockType, depois: BlockId | null = null, opcoes: OpcoesDeBloco = {}, vaga?: number): BlockId {
+    this.#registrar();
+    const { slide, id } = criarBloco(this.slide, tipo, depois, opcoes, idioma.atual, vaga);
+    this.replaceSlides([slide]);
+    const tipoName = t(`structure.type.${CHAVE_I18N_DO_TIPO[tipo]}`);
+    this.announcement =
+      idioma.atual === 'pt-BR' ? `Bloco "${NOME_DO_TIPO[tipo]}" criado.` : t('editor.blockCreated', { name: tipoName });
+    return id;
+  }
+
+  /** Cópia do bloco logo depois dele, com id livre. `null` quando o bloco não existe. */
+  duplicateBlock(id: BlockId): BlockId | null {
+    const feito = duplicarBloco(this.slide, id);
+    if (!feito) return null;
+    this.#registrar();
+    this.replaceSlides([feito.slide]);
+    this.announcement = idioma.atual === 'pt-BR' ? 'Bloco duplicado.' : t('editor.blockDuplicated');
+    return feito.id;
+  }
+
+  /** Tira o bloco do slide. Apagar o ÚLTIMO é permitido — quem avisa é o painel. */
+  removeBlock(id: BlockId): boolean {
+    this.#registrar();
+    const { slide, ficouSemBlocos } = apagarBloco(this.slide, id);
+    this.replaceSlides([slide]);
+    if (this.selectedBlock?.slideId === slide.id && this.selectedBlock.blockId === id) this.selectedBlock = null;
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? ficouSemBlocos
+          ? 'Bloco apagado. O slide ficou sem blocos.'
+          : 'Bloco apagado.'
+        : ficouSemBlocos
+          ? t('editor.blockDeletedEmpty')
+          : t('editor.blockDeleted');
+    return ficouSemBlocos;
+  }
+
+  mergeEquations(id: BlockId, otherId: BlockId): boolean {
+    const slide = unirEquacoes(this.slide, id, otherId);
+    if (!slide) return false;
+    const resultado = this.aplicarOperacoes([{ op: 'replace-slide', s: idDeSlide(slide.id), slide }]);
+    if (!resultado.ok) {
+      this.announcement = resultado.erro;
+      return false;
+    }
+    this.selectedBlock = { slideId: slide.id, blockId: id };
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? 'Equações unidas. Desfazer restaura os dois blocos.'
+        : 'Equations merged. Undo restores both blocks.';
+    return true;
+  }
+
+  /** Cópia do slide `indice` logo depois dele. Devolve o índice novo, ou `null`. */
+  duplicateSlide(indice = this.active): number | null {
+    const feito = duplicarSlide(this.slides, indice);
+    if (!feito) return null;
+    this.#registrar();
+    this.slides = feito.slides;
+    this.active = feito.indice;
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? `Slide duplicado na posição ${feito.indice + 1}.`
+        : t('editor.slideDuplicated', { index: feito.indice + 1 });
+    return feito.indice;
+  }
+
+  /** Apaga o slide `indice`. O deck precisa de ao menos um: com um só, não apaga. */
+  removeSlide(indice = this.active): boolean {
+    const feito = apagarSlide(this.slides, indice);
+    if (!feito) {
+      this.announcement = idioma.atual === 'pt-BR' ? 'O deck precisa de ao menos um slide.' : t('editor.lastSlide');
+      return false;
+    }
+    this.#registrar();
+    this.slides = feito.slides;
+    this.active = feito.indice;
+    this.#descartarSelecaoOrfa();
+    this.announcement = idioma.atual === 'pt-BR' ? 'Slide apagado.' : t('editor.slideDeleted');
+    return true;
+  }
+
+  /** Insere um slide de fato vazio no índice zero-based e o torna ativo. Retorna o ID estável. */
+  insertBlankSlide(index: number): number | null {
+    if (!Number.isInteger(index) || index < 0 || index > this.slides.length) return null;
+    const id = proximoIdLivreDeSlide(this.slides);
+    if (id === null) return null;
+    const base = this.slides[index] ?? this.slides[index - 1] ?? this.slide;
+    const slide = montarSlideEmBranco(id, base);
+    this.#registrar();
+    this.clearSwapSource();
+    this.slides.splice(index, 0, slide);
+    this.slides = renumerar(this.slides);
+    this.active = index;
+    this.selectedBlock = null;
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? `Slide em branco inserido na posição ${index + 1}.`
+        : t('editor.blankSlideInserted', { index: index + 1 });
+    return id;
+  }
+
+  /** Duplica slides na ordem atual, inserindo cada cópia logo após a origem. Uma chamada é um gesto. */
+  duplicateSlides(ids: number[]): number[] {
+    const duplicado = duplicarSlidesSelecionados(this.slides, ids);
+    if (!duplicado) return [];
+    const { slides, novosIds } = duplicado;
+    this.#registrar();
+    this.slides = slides;
+    this.active = this.slides.findIndex((slide) => slide.id === novosIds[0]);
+    this.selectedBlock = null;
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? novosIds.length === 1
+          ? 'Slide duplicado.'
+          : `${novosIds.length} slides duplicados.`
+        : novosIds.length === 1
+          ? t('editor.slideDuplicatedOne')
+          : t('editor.slidesDuplicated', { count: novosIds.length });
+    return novosIds;
+  }
+
+  /** Remove a seleção como um gesto e nunca deixa a apresentação sem slides. */
+  removeSlides(ids: number[]): boolean {
+    const wanted = new Set(ids);
+    const removing = this.slides.filter((slide) => wanted.has(slide.id));
+    if (!removing.length) return false;
+    if (removing.length >= this.slides.length) {
+      this.announcement = idioma.atual === 'pt-BR' ? 'O deck precisa de ao menos um slide.' : t('editor.lastSlide');
+      return false;
+    }
+    const activeId = this.slide.id;
+    const oldIndex = this.active;
+    const removingIds = new Set(removing.map((slide) => slide.id));
+    for (const listener of [...this.#antesDeRemover]) {
+      try {
+        listener(removingIds);
+      } catch {
+        /* um ouvinte com defeito não pode impedir a remoção */
+      }
+    }
+    this.#registrar();
+    this.slides = slidesSemOsSelecionados(this.slides, wanted);
+    const activeIndex = this.slides.findIndex((slide) => slide.id === activeId);
+    this.active = activeIndex >= 0 ? activeIndex : Math.min(oldIndex, this.slides.length - 1);
+    this.#descartarSelecaoOrfa();
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? removing.length === 1
+          ? 'Slide excluído.'
+          : `${removing.length} slides excluídos.`
+        : removing.length === 1
+          ? t('editor.slideDeleted')
+          : t('editor.slidesDeleted', { count: removing.length });
+    return true;
+  }
+
+  /** Move a seleção uma posição, mantendo sua ordem e atualizando a seção ao cruzar uma fronteira. */
+  moveSlidesBy(ids: number[], offset: -1 | 1): boolean {
+    if (!this.slides.some((slide) => ids.includes(slide.id))) return false;
+    const next = moverSelecaoUmaPosicao(this.slides, ids, offset);
+    if (!next) return false;
+    const activeId = this.slide.id;
+    this.#registrar();
+    this.slides = next;
+    this.active = this.slides.findIndex((slide) => slide.id === activeId);
+    this.announcement =
+      idioma.atual === 'pt-BR' ? 'Ordem dos slides e seções atualizada.' : t('editor.slidesReordered');
+    return true;
+  }
+
+  /** Reagrupa os slides escolhidos no fim da seção de destino, preservando a ordem interna. */
+  moveSlidesToSection(ids: number[], section: string): boolean {
+    const next = moverSelecaoParaSecao(this.slides, ids, section);
+    if (!next) return false;
+    const activeId = this.slide.id;
+    this.#registrar();
+    this.slides = next;
+    this.active = this.slides.findIndex((slide) => slide.id === activeId);
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? `Slides movidos para a seção “${section}”.`
+        : t('editor.slidesMovedToSection', { section });
+    return true;
+  }
+
+  setSlidesHidden(ids: number[], hidden: boolean): void {
+    const wanted = new Set(ids);
+    const affected = this.slides.filter((slide) => wanted.has(slide.id) && slide.hidden !== hidden);
+    if (!affected.length) return;
+    this.#registrar();
+    affected.forEach((slide) => {
+      slide.hidden = hidden;
+    });
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? hidden
+          ? 'Slides ocultos na apresentação.'
+          : 'Slides exibidos na apresentação.'
+        : t(hidden ? 'editor.slidesHidden' : 'editor.slidesShown');
+  }
+
+  setSlidesMarked(ids: number[], marked: boolean): void {
+    const wanted = new Set(ids);
+    const affected = this.slides.filter((slide) => wanted.has(slide.id) && slide.marked !== marked);
+    if (!affected.length) return;
+    this.#registrar();
+    affected.forEach((slide) => {
+      slide.marked = marked;
+    });
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? marked
+          ? 'Slides marcados.'
+          : 'Marcações removidas.'
+        : t(marked ? 'editor.slidesMarked' : 'editor.marksRemoved');
+  }
+
+  setSlidesSubslide(ids: number[], subslide: boolean): void {
+    const wanted = new Set(ids);
+    const affected = this.slides.filter(
+      (slide, idx) => wanted.has(slide.id) && idx > 0 && Boolean(slide.subslide) !== subslide,
+    );
+    if (!affected.length) return;
+    this.#registrar();
+    affected.forEach((slide) => {
+      if (subslide) slide.subslide = true;
+      else delete slide.subslide;
+    });
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? subslide
+          ? 'Convertido em sub-slide vertical.'
+          : 'Promovido a slide principal.'
+        : subslide
+          ? 'Converted to vertical sub-slide.'
+          : 'Promoted to main slide.';
+  }
+
+  setSlideNotes(slideId: number, notes: string): void {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide || (slide.notes ?? '') === notes) return;
+    this.#registrar();
+    slide.notes = notes === '' ? undefined : notes;
+    this.announcement = idioma.atual === 'pt-BR' ? 'Anotações atualizadas no editor.' : t('editor.notesUpdated');
+  }
+
+  /**
+   * Aplica uma prévia de divisão como um único gesto desfazível. A prévia precisa
+   * começar pelo slide original; grades e blocos são validados antes de registrar
+   * histórico ou alterar qualquer estado do editor.
+   *
+   * `preparar` é o `prepararAplicacaoDivisao` (deck/dividir) já com a prévia: quem o
+   * traz é o assistente, para o código de divisão (~13 KB) viajar no chunk dele e
+   * não no bundle inicial. Ele roda AQUI, contra o deck de agora.
+   */
+  aplicarDivisao(preparar: (deck: readonly Slide[]) => ResultadoAplicacaoDivisao, quantos: number): boolean {
+    const preparado = preparar(this.slides);
+    if (!preparado.ok) {
+      if (preparado.stale)
+        this.announcement =
+          idioma.atual === 'pt-BR'
+            ? `${preparado.reason} Analise novamente antes de aplicar a divisão.`
+            : t('editor.splitStale');
+      return false;
+    }
+
+    this.#registrar();
+    this.slides = preparado.slides;
+    this.active = preparado.indice;
+    this.clearSwapSource();
+    this.swapActive = false;
+    this.selectedBlock = null;
+    this.#limparRealces();
+    this.announcement =
+      idioma.atual === 'pt-BR' ? `Slide dividido em ${quantos} slides.` : t('editor.deckSplit', { count: quantos });
+    return true;
+  }
+
+  // --- O arquivo (F1) --------------------------------------------------------
+
+  /** O deck no formato `deck.ndjson`: é o que o arquivo do projeto guarda. */
+  paraNDJSON(): string {
+    return paraNDJSONDoDeck({
+      titulo: this.title,
+      ...(this.metadados && { metadados: this.metadados }),
+      slides: this.slides,
+      slideSize: { widthPx: this.slideWidthPx, heightPx: this.slideHeightPx },
+      aparencia: { raio: this.raioBlocos, espaco: this.espacoBlocos, margem: this.margemSlide },
+    });
+  }
+
+  /**
+   * Abre um `deck.ndjson` por cima do editor. Estrito como o codec: se o arquivo
+   * não abrir INTEIRO, nada muda na tela. Desfazível num passo, como os outros
+   * gestos — abrir o arquivo errado não é uma porta de mão única.
+   */
+  abrirNDJSON(texto: string): { ok: true } | { ok: false; erro: string } {
+    const lido = abrirNDJSONDoTexto(texto);
+    if (!lido.ok) return lido;
+    this.#registrar();
+    this.title = lido.deck.titulo;
+    this.metadados = lido.deck.metadados;
+    this.slides = lido.deck.slides;
+    this.#adotarTamanhoDoDeck(lido.deck);
+    this.active = indiceDoUltimoSlide(lido.deck, ultimoSlideDoBoot ?? undefined);
+    ultimoSlideDoBoot = null;
+    this.clearSwapSource();
+    this.#limparRealces();
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? `Deck aberto: ${this.slides.length} slide(s).`
+        : t('editor.deckOpened', { count: this.slides.length });
+    return { ok: true };
+  }
+
+  /** Atualização externa preserva o slide ativo e reutiliza blocos sem mudança. */
+  aplicarDocumentoRemoto(texto: string): { ok: true } | { ok: false; erro: string } {
+    const read = abrirNDJSONDoTexto(texto);
+    if (!read.ok) return read;
+    const activeId = this.slide.id;
+    this.#registrar();
+    const existing = new Map(this.slides.map((slide) => [slide.id, slide]));
+    this.slides = read.deck.slides.map((next) => {
+      const old = existing.get(next.id);
+      if (!old) return next;
+      if (JSON.stringify(old) === JSON.stringify(next)) return old;
+      next.blocks = next.blocks.map((block) => {
+        const prev = old.blocks.find((b) => b.id === block.id);
+        return prev && JSON.stringify(prev) === JSON.stringify(block) ? prev : block;
+      });
+      return next;
+    });
+    this.#adotarDocumento(read.deck, activeId);
+    this.#descartarSelecaoOrfa();
+    this.#descartarTrocaERealcesOrfaos();
+    return { ok: true };
+  }
+
+  selectSlide(index: number) {
+    this.clearSwapSource();
+    this.active = index;
+  }
+
+  /** Slide novo: só um título, ocupando o slide inteiro; os blocos chegam pelo painel Estrutura. */
+  addSlide() {
+    this.#registrar();
+    this.clearSwapSource();
+    const base = this.slide;
+    this.slides.push({
+      id: Math.max(...this.slides.map((slide) => slide.id)) + 1,
+      layout: 'coluna',
+      square: base.square,
+      ...(base.spacing && { spacing: base.spacing }),
+      category: base.category,
+      number: padNumber(this.slides.length + 1),
+      footer: base.footer,
+      ...(base.credit !== undefined && { credit: base.credit }),
+      blocks: [{ id: 'title', type: 'titulo', data: { titulo: 'Uma nova ideia.', subtitulo: '' } }],
+      grid: { colunas: [1], linhas: [1], areas: [['title']], rolagem: true },
+    });
+    this.active = this.slides.length - 1;
+  }
+
+  /** Aplicar layout troca a grade pela do layout pronto, com cada bloco na vaga do mesmo tipo. */
+  applyLayout(layout: LayoutKey) {
+    this.#registrar();
+    this.clearSwapSource();
+    this.slide.grid = gradeDoLayout(
+      layout,
+      this.slide.blocks,
+      readingOrder(this.slide),
+      this.slide.grid.vagas !== undefined,
+    );
+    this.slide.layout = layout;
+  }
+
+  /**
+   * Manter a composição: as áreas sem bloco ficam reservadas (fantasmas no palco)
+   * e o próximo bloco entra nelas. Ligar reaplica a composição do slide com as
+   * áreas dela; desligar entrega as áreas vazias aos blocos vizinhos.
+   */
+  setKeepSlots(manter: boolean) {
+    if (manter === (this.slide.grid.vagas !== undefined)) return;
+    this.#registrar();
+    this.clearSwapSource();
+    this.slide.grid = manter
+      ? gradeDoLayout(this.slide.layout, this.slide.blocks, readingOrder(this.slide), true)
+      : semVagas(this.slide.grid);
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? manter
+          ? 'Áreas vazias da composição mantidas.'
+          : 'Áreas vazias removidas; os blocos ocupam o espaço.'
+        : manter
+          ? 'Empty layout areas kept.'
+          : 'Empty areas removed; blocks fill the space.';
+  }
+
+  /** Leva um bloco para uma área reservada; a área que ele deixa fica reservada. */
+  moveToSlot(id: BlockId, vaga: number) {
+    if (!this.slide.grid.vagas?.[vaga]) return;
+    this.#registrar();
+    this.slide.grid = moverParaVaga(this.slide.grid, id, vaga);
+    this.clearSwapSource();
+    this.announcement = idioma.atual === 'pt-BR' ? 'Bloco movido para a área vazia.' : 'Block moved to the empty area.';
+  }
+
+  setSpacing(spacing: Spacing) {
+    this.#registrar();
+    this.slide.spacing = spacing;
+  }
+
+  /** UI e agente usam a mesma aplicação atômica, validada antes do histórico. */
+  aplicarOperacoes(ops: readonly Operacao[]): { ok: true } | { ok: false; erro: string } {
+    const before = abrirNDJSONDoTexto(this.paraNDJSON());
+    if (!before.ok) return before;
+    const result = transacao(before.deck, ops);
+    if (!result.ok) return result;
+    const activeId = this.slide.id;
+    this.#registrar();
+    this.slides = result.deck.slides;
+    this.#adotarDocumento(result.deck, activeId);
+    return { ok: true };
+  }
+
+  /**
+   * Aplica um lote de `Operacao[]` vindo do painel Markdown ao vivo.
+   * Coalesce digitação contínua em uma janela curta (1,8 s) para que Ctrl+Z
+   * não desfaça letra por letra, e marca `ultimaOrigemAlteracao = 'markdown'`.
+   */
+  aplicarTransacaoMarkdown(ops: readonly Operacao[]): { ok: true } | { ok: false; erro: string } {
+    if (!ops.length) return { ok: true };
+    const before = abrirNDJSONDoTexto(this.paraNDJSON());
+    if (!before.ok) return before;
+    const result = transacao(before.deck, ops);
+    if (!result.ok) return result;
+    const activeId = this.slide.id;
+    const agora = Date.now();
+    const coalescer =
+      this.ultimaOrigemAlteracao === 'markdown' &&
+      agora - this.#ultimaEdicaoMarkdownEm < 1800 &&
+      this.#historico.length > 0 &&
+      this.#refazer.length === 0;
+    if (!coalescer) {
+      this.#registrar();
+    } else {
+      this.actionRevision++;
+    }
+    this.ultimaOrigemAlteracao = 'markdown';
+    this.#ultimaEdicaoMarkdownEm = agora;
+    this.slides = result.deck.slides;
+    this.#adotarDocumento(result.deck, activeId);
+    return { ok: true };
+  }
+
+  updateBlockContent(
+    slideId: number,
+    blockId: BlockId,
+    data: Record<string, unknown>,
+  ): { ok: true } | { ok: false; erro: string } {
+    const block = this.slides.find((slide) => slide.id === slideId)?.blocks.find((block) => block.id === blockId);
+    if (!block) return { ok: false, erro: 'O bloco não existe mais.' };
+    const reconciliado =
+      block.type === 'codigo'
+        ? reconciliarLinhasDestacadasCodigo(block.data as unknown as Record<string, unknown>, data)
+        : { dados: data, removidas: [] };
+    const result = this.aplicarOperacoes([
+      {
+        op: 'set',
+        s: idDeSlide(slideId),
+        i: blockId,
+        d: reconciliado.dados,
+        unset: Object.keys(block.data).filter((key) => !(key in reconciliado.dados)),
+      },
+    ]);
+    if (result.ok)
+      this.announcement = reconciliado.removidas.length
+        ? idioma.atual === 'pt-BR'
+          ? `Conteúdo atualizado. Destaques de linhas removidas da fonte foram retirados: ${reconciliado.removidas.join(', ')}.`
+          : `Content updated. Highlights for lines removed from the source were cleared: ${reconciliado.removidas.join(', ')}.`
+        : idioma.atual === 'pt-BR'
+          ? 'Conteúdo atualizado.'
+          : 'Content updated.';
+    return result;
+  }
+
+  /** Edita título e metadados globais como um único gesto validado. */
+  updateDeckMetadata(
+    titulo: string,
+    metadados: NonNullable<Deck['metadados']>,
+  ): { ok: true } | { ok: false; erro: string } {
+    const novoTitulo = titulo.trim();
+    if (!novoTitulo)
+      return {
+        ok: false,
+        erro: idioma.atual === 'pt-BR' ? 'Informe o título da apresentação.' : 'Enter a presentation title.',
+      };
+    const novosMetadados = JSON.parse(JSON.stringify(metadados)) as Deck['metadados'];
+    if (!novosMetadados)
+      return { ok: false, erro: idioma.atual === 'pt-BR' ? 'Os metadados são inválidos.' : 'The metadata is invalid.' };
+    for (const [key, value] of Object.entries(novosMetadados.referencias ?? {})) {
+      if (typeof value !== 'string' || !key.trim() || !value.trim())
+        return {
+          ok: false,
+          erro:
+            idioma.atual === 'pt-BR'
+              ? 'Cada referência precisa de chave e valor.'
+              : 'Each reference needs both a key and a value.',
+        };
+    }
+    if (novoTitulo === this.title && JSON.stringify(novosMetadados) === JSON.stringify(this.metadados ?? {}))
+      return { ok: true };
+    const result = this.aplicarOperacoes([{ op: 'set', d: { titulo: novoTitulo, metadados: novosMetadados } }]);
+    if (!result.ok) return result;
+    this.announcement = idioma.atual === 'pt-BR' ? 'Título e metadados atualizados.' : 'Title and metadata updated.';
+    return { ok: true };
+  }
+
+  setSlideLabel(slideId: number, field: 'category' | 'footer' | 'credit', value: string) {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide || slide[field] === value) return;
+    this.#registrar();
+    slide[field] = value;
+  }
+
+  setSlideFundo(slideId: number, fundo: Slide['fundo']) {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return;
+    const next = fundo ? structuredClone(fundo) : undefined;
+    if (JSON.stringify(slide.fundo ?? null) === JSON.stringify(next ?? null)) return;
+    this.#registrar();
+    if (next) slide.fundo = next;
+    else delete slide.fundo;
+  }
+
+  applySlideFundoToAll(fundo: Slide['fundo']) {
+    const next = fundo ? structuredClone(fundo) : undefined;
+    this.#registrar();
+    for (const slide of this.slides) {
+      if (next) slide.fundo = structuredClone(next);
+      else delete slide.fundo;
+    }
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? next
+          ? 'Fundo aplicado a todos os slides.'
+          : 'Fundo restaurado em todos os slides.'
+        : next
+          ? 'Background applied to all slides.'
+          : 'Background reset on all slides.';
+  }
+
+  setBlockAppearance(
+    slideId: number,
+    blockId: BlockId,
+    patch: Partial<Record<'corTexto' | 'corSecundaria' | 'corFundo' | 'borda', string | undefined>>,
+  ) {
+    const block = this.slides.find((item) => item.id === slideId)?.blocks.find((b) => b.id === blockId);
+    if (!block) return;
+    const atual = { ...(block.aparencia ?? {}) };
+    for (const [k, v] of Object.entries(patch) as [
+      'corTexto' | 'corSecundaria' | 'corFundo' | 'borda',
+      string | undefined,
+    ][]) {
+      if (v === undefined || v === '') delete atual[k];
+      else atual[k] = v;
+    }
+    const proximo = Object.keys(atual).length ? atual : undefined;
+    if (JSON.stringify(block.aparencia ?? null) === JSON.stringify(proximo ?? null)) return;
+    this.#registrar();
+    if (proximo) block.aparencia = proximo;
+    else delete block.aparencia;
+  }
+
+  setSlideTransition(slideId: number, patch: Partial<SlideTransitionOverride>) {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return;
+    const base: SlideTransitionOverride = slide.motion?.transition ?? {
+      transition: presentationMotion.transition,
+      speed: presentationMotion.transitionSpeed,
+    };
+    const next: SlideTransitionOverride = {
+      transition: patch.transition ?? base.transition,
+      speed: patch.speed !== undefined ? clampMotionSpeed(patch.speed) : base.speed,
+    };
+    this.#registrar();
+    slide.motion = { ...slide.motion, transition: next };
+  }
+
+  setSlideAnimation(slideId: number, patch: Partial<SlideAnimationSettings>) {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return;
+    const base = slide.motion?.animation ?? presentationMotion.animation;
+    const next = normalizeAnimationSettings({
+      ...base,
+      ...patch,
+      granularity: patch.granularity ? { ...base.granularity, ...patch.granularity } : { ...base.granularity },
+    });
+    this.#registrar();
+    slide.motion = { ...slide.motion, animation: next };
+  }
+
+  setSlideAnimationGranularity<K extends keyof FragmentGranularity>(
+    slideId: number,
+    key: K,
+    value: FragmentGranularity[K],
+  ) {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return;
+    const base = slide.motion?.animation ?? presentationMotion.animation;
+    this.setSlideAnimation(slideId, { granularity: { ...base.granularity, [key]: value } });
+  }
+
+  clearSlideMotion(slideId: number, kind?: 'transition' | 'animation') {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide?.motion) return;
+    const hadTransition = Boolean(slide.motion.transition);
+    const hadAnimation = Boolean(slide.motion.animation);
+    if (kind === 'transition' && !hadTransition) return;
+    if (kind === 'animation' && !hadAnimation) return;
+    this.#registrar();
+    if (!kind) {
+      delete slide.motion;
+      return;
+    }
+    const next = { ...slide.motion };
+    delete next[kind];
+    if (!next.transition && !next.animation) delete slide.motion;
+    else slide.motion = next;
+  }
+
+  clearAllSlidesMotion(kind?: 'transition' | 'animation') {
+    const temAlgum = this.slides.some((slide) =>
+      kind ? Boolean(slide.motion?.[kind]) : Boolean(slide.motion?.transition || slide.motion?.animation),
+    );
+    if (!temAlgum) return;
+    this.#registrar();
+    for (const slide of this.slides) {
+      if (!slide.motion) continue;
+      if (!kind) {
+        delete slide.motion;
+      } else {
+        const next = { ...slide.motion };
+        delete next[kind];
+        if (!next.transition && !next.animation) delete slide.motion;
+        else slide.motion = next;
+      }
+    }
+  }
+
+  toggleSemRotulos() {
+    this.#registrar();
+    this.slide.semRotulos = !this.slide.semRotulos;
+  }
+
+  toggleSquare() {
+    this.#registrar();
+    this.slide.square = !this.slide.square;
+  }
+
+  clearSwapSource() {
+    this.swapSource = null;
+    this.swapTarget = null;
+  }
+
+  setSwapMode(enabled: boolean) {
+    this.clearSwapSource();
+    this.swapActive = enabled;
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? enabled
+          ? 'Selecione dois blocos para trocar suas posições. Esc cancela a seleção.'
+          : 'Troca de posições encerrada.'
+        : t(enabled ? 'editor.swapModeOn' : 'editor.swapModeOff');
+  }
+
+  chooseSwapSource(block: BlockId) {
+    this.swapSource = block;
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? 'Primeiro bloco selecionado. Selecione o segundo bloco.'
+        : t('editor.firstBlockSelected');
+  }
+
+  /** Cada bloco passa a ocupar a área do outro (troca os nomes na grade). */
+  swapPositions(source: BlockId, target: BlockId) {
+    this.#registrar();
+    this.slide.grid = trocar(this.slide.grid, source, target);
+    this.clearSwapSource();
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? 'Posições trocadas. Selecione outros dois blocos ou desative o ícone para concluir.'
+        : t('editor.positionsSwapped');
+  }
+
+  /** Leva o slide de `from` para `to`; o número no canto de cada slide acompanha a ordem nova. */
+  moveSlide(from: number, to: number) {
+    if (
+      !Number.isInteger(from) ||
+      !Number.isInteger(to) ||
+      from < 0 ||
+      from >= this.slides.length ||
+      this.slides.length < 2
+    )
+      return;
+    const destination = Math.max(0, Math.min(to, this.slides.length - 1));
+    if (from === destination) return;
+    const activeId = this.slide.id;
+    const targetSection = this.slides[destination]!.secao;
+    this.#registrar();
+    const [slide] = this.slides.splice(from, 1);
+    slide!.secao = targetSection;
+    this.slides.splice(destination, 0, slide!);
+    this.slides = renumerar(this.slides);
+    this.active = this.slides.findIndex((item) => item.id === activeId);
+  }
+
+  /**
+   * Troca slides inteiros pelos calculados fora (o painel Estrutura calcula a
+   * partir da fotografia do começo do arrasto). O slide ativo continua o mesmo.
+   */
+  replaceSlides(updated: readonly Slide[]) {
+    const activeId = this.slide.id;
+    for (const slide of updated) {
+      const index = this.slides.findIndex((item) => item.id === slide.id);
+      if (index >= 0) this.slides[index] = slide;
+    }
+    this.active = Math.max(
+      0,
+      this.slides.findIndex((item) => item.id === activeId),
+    );
+  }
+
+  /** Limpa os slides da apresentação atual deixando apenas 1 slide limpo (desfazível com Ctrl+Z). */
+  clearSlides() {
+    this.#registrar();
+    const base = this.slide;
+    this.slides = [
+      {
+        id: 1,
+        layout: 'coluna',
+        square: base?.square ?? false,
+        category: 'SLIDE 1',
+        number: '01',
+        footer: base?.footer ?? '',
+        ...(base?.credit !== undefined && { credit: base.credit }),
+        blocks: [{ id: 'title', type: 'titulo', data: { titulo: this.title || 'Nova apresentação', subtitulo: '' } }],
+        grid: { colunas: [1], linhas: [1], areas: [['title']], rolagem: true },
+      },
+    ];
+    this.active = 0;
+    this.clearSwapSource();
+    this.swapActive = false;
+    this.selectedBlock = null;
+    this.#limparRealces();
+    this.announcement = idioma.atual === 'pt-BR' ? 'Slides limpos.' : 'Slides cleared.';
+  }
+
+  /** Restaura a apresentação de exemplo padrão (desfazível com Ctrl+Z). */
+  resetToExample() {
+    this.#registrar();
+    this.title = TITULO_INICIAL;
+    this.metadados = undefined;
+    this.slides = initialSlides();
+    this.slideWidthPx = DEFAULT_SLIDE_WIDTH_PX;
+    this.slideHeightPx = DEFAULT_SLIDE_HEIGHT_PX;
+    this.raioBlocos = RAIO_PADRAO_DOS_BLOCOS;
+    this.espacoBlocos = ESPACO_PADRAO_DOS_BLOCOS;
+    this.margemSlide = MARGEM_PADRAO_DO_SLIDE;
+    this.active = 0;
+    this.clearSwapSource();
+    this.swapActive = false;
+    this.selectedBlock = null;
+    this.#limparRealces();
+    this.announcement =
+      idioma.atual === 'pt-BR' ? 'Apresentação de exemplo restaurada.' : 'Example presentation restored.';
+  }
+
+  /** Prepara um documento em branco com o título informado. */
+  newBlankDeck(titulo: string) {
+    this.#registrar();
+    const cleanTitle = titulo.trim() || (idioma.atual === 'pt-BR' ? 'Nova apresentação' : 'New presentation');
+    this.title = cleanTitle;
+    this.metadados = undefined;
+    this.slides = [
+      {
+        id: 1,
+        layout: 'coluna',
+        square: false,
+        category: 'SLIDE 1',
+        number: '01',
+        footer: '',
+        blocks: [{ id: 'title', type: 'titulo', data: { titulo: cleanTitle, subtitulo: '' } }],
+        grid: { colunas: [1], linhas: [1], areas: [['title']], rolagem: true },
+      },
+    ];
+    this.active = 0;
+    this.clearSwapSource();
+    this.swapActive = false;
+    this.selectedBlock = null;
+    this.#limparRealces();
+  }
+}
+
+export const editor = new Editor();
+
+// A preferência vem pronta do storage antes do primeiro estado reativo. Este root
+// effect só grava alterações posteriores (e regrava defaults normalizados ao iniciar).
+$effect.root(() => {
+  $effect(() => {
+    editorViewPreferences.atualizar({
+      zoom: editor.zoom,
+      filmstripCollapsed: editor.filmstripCollapsed,
+      selectionHighlight: editor.selectionHighlight,
+      timerEnabled: editor.timerEnabled,
+      timerAutoAdvance: editor.timerAutoAdvance,
+      showSlideCounter: editor.showSlideCounter,
+      showSlideLabels: editor.showSlideLabels,
+      timerSeconds: editor.timerSeconds,
+      timerMode: editor.timerMode,
+      timerEndTime: editor.timerEndTime,
+      slideUnit: editor.slideUnit,
+    });
+  });
+});
+
+// Mantém o motor desacoplado da interface: mudar a duração reinicia a contagem.
+// O autoavanço só funciona com o cronômetro habilitado.
+$effect.root(() => {
+  $effect(() => {
+    const seconds = editor.timerMode === 'end-time' ? segundosAteHorario(editor.timerEndTime) : editor.timerSeconds;
+    presentationTimer.setSeconds(seconds);
+    if (untrack(() => editor.timerEnabled)) presentationTimer.start();
+  });
+  $effect(() => {
+    const enabled = editor.timerEnabled;
+    if (!enabled) editor.timerAutoAdvance = false;
+    if (enabled) {
+      if (untrack(() => editor.timerMode) === 'end-time') {
+        presentationTimer.setSeconds(segundosAteHorario(untrack(() => editor.timerEndTime)));
+      }
+      presentationTimer.start();
+    } else presentationTimer.pause();
+  });
+});
+
+// O último slide visitado também é preferência: reabrir o projeto volta a ele.
+$effect.root(() => {
+  $effect(() => {
+    const slide = editor.slide;
+    editorViewPreferences.atualizar({
+      ultimoSlide: slide ? { projeto: slugDoTitulo(editor.title), slideId: slide.id, indice: editor.active } : null,
+    });
+  });
+});
+
+$effect.root(() => {
+  $effect(() => {
+    armazenamentoEntropia.gravar(ENTROPY_ENABLED_KEY, String(editor.entropyEnabled));
+  });
+});
+
+// Alterar qualquer configuração global de transição ou animação limpa as sobrescritas
+// individuais correspondentes em todos os slides, fazendo o global prevalecer.
+presentationMotion.onGlobalChange((kind) => editor.clearAllSlidesMotion(kind));

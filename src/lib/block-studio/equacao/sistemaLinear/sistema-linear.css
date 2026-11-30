@@ -1,0 +1,945 @@
+/*
+ * Calculadora de sistemas lineares (Gauss · Cramer · gráfico). Classes `sl-*` (interface) e `slg-*` (SVG
+ * do gráfico, que chega como texto e por isso não pode ser escopado pelo Svelte).
+ * Cores e raios saem dos tokens do projeto; o responsivo é por container query (a largura da JANELA).
+ */
+.sl {
+  --sl-pivo: var(--warning);
+  --sl-linha-pivo: var(--success);
+  --sl-alvo: var(--danger);
+  --sl-troca: var(--accent-500);
+  --sl-resolvida: var(--accent);
+  --sl-pivo-texto: color-mix(in srgb, var(--sl-pivo) 70%, var(--ink));
+  --sl-troca-texto: color-mix(in srgb, var(--sl-troca) 60%, var(--ink));
+  --sl-eq0: #2563eb;
+  --sl-eq1: #d97706;
+  --sl-eq2: #dc2626;
+  --sl-eq3: #16a34a;
+  --sl-eq4: #7c3aed;
+  --sl-eq5: #0891b2;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.sl-aviso-geral {
+  margin: 0;
+  padding: 18px;
+  color: var(--muted);
+}
+.sl-janela {
+  container: sl / inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--surface-sunken), var(--panel));
+}
+
+/* ── barra de passos e alternadores ── */
+.sl-barra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+.sl-grupo {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px 3px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+.sl-alternar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.sl-alternar:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+.sl-alternar.ativo {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: 0 1px 3px #0000000f;
+}
+.sl-curto {
+  display: none;
+}
+.sl-passos {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 2px 4px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+.sl-passos button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+}
+.sl-passos button:hover:not(:disabled) {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--accent);
+}
+.sl-passos button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.sl-passos .sl-proximo {
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.sl-passos input {
+  width: 30px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font: 800 var(--font-size-md) var(--font-mono);
+  text-align: center;
+}
+.sl-passos input:focus {
+  outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  outline-offset: 0;
+}
+.sl-total {
+  color: var(--muted);
+  font: 700 var(--font-size-sm) var(--font-mono);
+  white-space: nowrap;
+}
+
+/* ── abas de método ── */
+.sl-metodos {
+  display: flex;
+  gap: 4px;
+  padding: 6px 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: color-mix(in srgb, var(--panel) 94%, var(--surface-sunken));
+}
+.sl-metodo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-size-md);
+  font-weight: 750;
+  cursor: pointer;
+}
+.sl-metodo:hover {
+  color: var(--ink);
+}
+.sl-metodo--ativo {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.sl-metodo-curto {
+  display: none;
+}
+
+/* ── área com zoom (a barra e as abas não escalam) ── */
+.sl-area {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px 22px;
+}
+.sl-pilha {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+.sl-cartao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(100%, 880px);
+  padding: 22px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: var(--shadow-tile);
+}
+.sl-formula {
+  width: min(100%, 720px);
+  padding: 14px 20px;
+  overflow-x: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  text-align: center;
+  box-sizing: border-box;
+}
+.sl-selo {
+  display: inline-block;
+  max-width: 100%;
+  margin-bottom: 8px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+}
+.sl-latex {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.sl-texto {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-md);
+  line-height: 1.45;
+}
+.sl-texto b {
+  color: var(--ink);
+}
+.sl-texto--centro {
+  text-align: center;
+  margin: 0;
+}
+.sl-texto-forte {
+  font-weight: 700;
+}
+.sl-aviso {
+  padding: 1.2rem;
+  max-width: 46ch;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.5;
+}
+
+/* ── matriz como tabela HTML (vocabulário do tableau do Simplex) ── */
+.sl-bloco-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.sl-rotulo {
+  color: var(--muted);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  text-align: center;
+}
+.sl-moldura {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  box-shadow: var(--shadow-preview);
+}
+.sl-tab {
+  border-collapse: separate;
+  border-spacing: 0;
+  font: 0.95rem var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.sl-tab th,
+.sl-tab td {
+  min-width: 3.4rem;
+  padding: 0.62rem 0.84rem;
+  border-right: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+  text-align: right;
+  white-space: nowrap;
+}
+.sl-tab th:last-child,
+.sl-tab td:last-child {
+  border-right: 0;
+}
+.sl-tab tr:last-child th,
+.sl-tab tr:last-child td {
+  border-bottom: 0;
+}
+/* rótulos (x1…, L1…): apagados, o conteúdo é que tem destaque */
+.sl-tab th {
+  min-width: 0;
+  background: var(--surface-sunken);
+  color: color-mix(in srgb, var(--muted) 55%, transparent);
+  font: 600 0.78rem var(--font-ui);
+  text-align: center;
+}
+.sl-tab td {
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 1.12em;
+  font-weight: 800;
+}
+.sl-tab .sl-rhs {
+  border-left: 1px solid var(--line-strong);
+}
+.sl-tab td.sl-rhs {
+  font-weight: 900;
+}
+.sl-tab .sl-canto {
+  min-width: 0;
+}
+.sl-sem-rotulos .sl-tab thead,
+.sl-sem-rotulos .sl-tab tbody th {
+  display: none;
+}
+/* estados das células (prioridade do app: pivô > alvo > linha pivô > resolvida > zerada) */
+.sl-tab td.sl-c-pivo {
+  background: color-mix(in srgb, var(--sl-pivo) 22%, var(--panel));
+  color: var(--sl-pivo-texto);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--sl-pivo) 46%, transparent);
+  font-weight: 900;
+}
+.sl-tab td.sl-c-alvo {
+  background: color-mix(in srgb, var(--sl-alvo) 10%, var(--panel));
+  color: color-mix(in srgb, var(--sl-alvo) 75%, var(--ink));
+}
+.sl-tab td.sl-c-linha-pivo {
+  background: color-mix(in srgb, var(--sl-linha-pivo) 14%, var(--panel));
+  color: color-mix(in srgb, var(--sl-linha-pivo) 55%, var(--ink));
+}
+.sl-tab td.sl-c-resolvida {
+  background: color-mix(in srgb, var(--sl-resolvida) 10%, var(--panel));
+  color: var(--sl-resolvida);
+}
+.sl-tab td.sl-c-zerada {
+  color: var(--muted);
+  opacity: 0.5;
+}
+.sl-tab td.sl-c-troca {
+  background: color-mix(in srgb, var(--sl-troca) 14%, var(--panel));
+  color: var(--sl-troca-texto);
+}
+.sl-tab th.sl-th-pivo {
+  background: color-mix(in srgb, var(--sl-linha-pivo) 14%, var(--panel));
+  color: color-mix(in srgb, var(--sl-linha-pivo) 75%, transparent);
+}
+.sl-tab th.sl-th-alvo {
+  background: color-mix(in srgb, var(--sl-alvo) 10%, var(--panel));
+  color: color-mix(in srgb, var(--sl-alvo) 75%, transparent);
+}
+.sl-tab th.sl-th-troca {
+  background: color-mix(in srgb, var(--sl-troca) 14%, var(--panel));
+  color: color-mix(in srgb, var(--sl-troca) 75%, transparent);
+}
+.sl-tab th.sl-th-coluna {
+  background: color-mix(in srgb, var(--sl-pivo) 14%, var(--panel));
+  color: color-mix(in srgb, var(--sl-pivo) 80%, transparent);
+}
+/* troca de linhas: as duas linhas deslizam de verdade, uma para o lugar da outra */
+.sl-tab tr.sl-mover > th,
+.sl-tab tr.sl-mover > td {
+  position: relative;
+  animation: sl-troca 0.74s cubic-bezier(0.18, 0.84, 0.28, 1) both;
+}
+@keyframes sl-troca {
+  0% {
+    opacity: 0.82;
+    transform: translateY(var(--sl-troca-d));
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(0) scale(1.018);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-tab tr.sl-mover > * {
+    animation: none;
+  }
+}
+
+/* ── chips (soluções, verificação), fator e resultado ── */
+.sl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 10px;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  border-top: 1px solid var(--line-soft);
+  background: color-mix(in srgb, var(--sl-resolvida) 5%, var(--panel));
+}
+.sl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  font-size: var(--font-size-md);
+  font-weight: 700;
+}
+.sl-chip--ok {
+  border-color: color-mix(in srgb, var(--sl-resolvida) 46%, var(--line-soft));
+  background: color-mix(in srgb, var(--sl-resolvida) 8%, var(--panel));
+}
+.sl-chip--atual {
+  border-color: var(--sl-pivo);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sl-pivo) 25%, transparent);
+}
+.sl-chip-nome {
+  color: var(--muted);
+}
+.sl-chip-valor {
+  color: color-mix(in srgb, var(--sl-resolvida) 74%, var(--ink));
+}
+.sl-fator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 11px;
+  border: 1px solid color-mix(in srgb, var(--sl-pivo) 24%, var(--line-soft));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--sl-pivo) 8%, var(--panel));
+  font-size: var(--font-size-md);
+  line-height: 1.35;
+}
+.sl-fator-termo,
+.sl-fator-resultado {
+  color: var(--sl-troca-texto);
+  font-weight: 850;
+}
+.sl-fator-num {
+  color: color-mix(in srgb, var(--sl-alvo) 75%, var(--ink));
+  font-weight: 800;
+}
+.sl-fator-den {
+  color: var(--sl-pivo-texto);
+  font-weight: 800;
+}
+.sl-resultado {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 7px 11px;
+  border: 1px solid color-mix(in srgb, var(--sl-resolvida) 28%, var(--line-soft));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--sl-resolvida) 9%, var(--panel));
+  color: color-mix(in srgb, var(--sl-resolvida) 74%, var(--ink));
+  font-size: var(--font-size-md);
+  font-weight: 750;
+}
+.sl-resultado--confere {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+/* ── Cramer: determinantes (só o valor) e a divisão em destaque ── */
+.sl-mini {
+  border-collapse: collapse;
+  border-left: 2px solid var(--muted);
+  border-right: 2px solid var(--muted);
+  font: 800 0.9rem var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.sl-mini td {
+  padding: 0.18rem 0.55rem;
+  text-align: right;
+  color: var(--ink);
+}
+.sl-mini td.sl-mini-troca {
+  color: var(--sl-troca-texto);
+  background: color-mix(in srgb, var(--sl-troca) 14%, var(--panel));
+}
+.sl-dets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+}
+.sl-det {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+.sl-det-nome {
+  font: 800 var(--font-size-md) var(--font-mono);
+}
+.sl-det--a .sl-det-nome {
+  color: var(--sl-pivo-texto);
+}
+.sl-det--i .sl-det-nome {
+  color: var(--sl-troca-texto);
+}
+.sl-det-valor {
+  color: var(--sl-resolvida);
+  font: 900 20px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.sl-det-igual {
+  margin-right: 2px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.sl-divisao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px 16px;
+  width: 100%;
+}
+.sl-div-x {
+  color: var(--ink);
+  font: 900 28px var(--font-mono);
+}
+.sl-div-eq {
+  color: var(--muted);
+  font-size: 26px;
+  font-weight: 300;
+}
+.sl-fracao {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  text-align: center;
+}
+.sl-fracao-barra {
+  height: 3px;
+  border-radius: var(--radius-2xs);
+  background: var(--ink);
+}
+.sl-fracao-num,
+.sl-fracao-den {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 3.2rem;
+}
+.sl-fracao-rot {
+  font: 800 0.72rem var(--font-mono);
+}
+.sl-fracao--matrizes .sl-fracao-num .sl-fracao-rot,
+.sl-fracao--valores .sl-fracao-num {
+  color: var(--sl-troca-texto);
+}
+.sl-fracao--matrizes .sl-fracao-den .sl-fracao-rot,
+.sl-fracao--valores .sl-fracao-den {
+  color: var(--sl-pivo-texto);
+}
+.sl-fracao--valores .sl-fracao-num,
+.sl-fracao--valores .sl-fracao-den {
+  font: 900 32px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.sl-div-res {
+  padding: 0.15rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--sl-resolvida) 30%, var(--line-soft));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--sl-resolvida) 10%, var(--panel));
+  color: var(--sl-resolvida);
+  font: 900 36px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── método gráfico ── */
+.sl-eqs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+.sl-eq {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px 3px 4px;
+  border: 1px solid color-mix(in srgb, var(--c) 45%, var(--line-soft));
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--c) 7%, var(--panel));
+  color: var(--ink);
+  font: 700 var(--font-size-md) var(--font-mono);
+  white-space: nowrap;
+}
+.sl-eq-n {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font: 800 0.7rem var(--font-ui);
+}
+.sl-eq--oculta {
+  opacity: 0.4;
+  border-style: dashed;
+}
+.sl-eq--ativa {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 35%, transparent);
+}
+.sl-grafico-wrap {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+.sl-grafico {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+}
+.sl-grafico[data-dim='3'] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.sl-grafico--girando {
+  cursor: grabbing !important;
+}
+.sl-vista {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.sl-vista:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sl-dica {
+  margin: -2px 0 0;
+  color: var(--muted);
+  font-size: var(--font-size-md);
+  text-align: center;
+}
+.sl-chave {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  width: 100%;
+  color: var(--muted);
+  font-size: var(--font-size-md);
+}
+.sl-chave-i {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sl-gk {
+  display: inline-block;
+  flex: none;
+}
+.sl-gk--eixo {
+  width: 11px;
+  height: 11px;
+  border: 2.5px solid var(--muted);
+  border-radius: 50%;
+  background: var(--panel);
+}
+.sl-gk--reta {
+  width: 22px;
+  border-top: 3px dashed var(--ink);
+}
+.sl-gk--sol {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--sl-resolvida);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--sl-resolvida) 24%, transparent);
+}
+.sl-gk--cam,
+.sl-gk--guia {
+  width: 22px;
+  border-top: 3px dotted var(--sl-resolvida);
+}
+
+/* o SVG do gráfico (marcação injetada: classes globais) */
+/* o tamanho vai inline no <svg>: o projeto tem uma regra global que dimensiona todo svg como ícone */
+.slg {
+  display: block;
+  max-width: 100%;
+}
+.slg-fundo {
+  fill: color-mix(in srgb, var(--surface-sunken) 60%, var(--panel));
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.slg-grade {
+  stroke: var(--line-soft);
+  stroke-width: 1;
+}
+.slg-eixo {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.slg-eixo-nome {
+  fill: var(--ink);
+  font: 800 13px var(--font-ui);
+}
+.slg-tick,
+.slg-rot {
+  fill: var(--muted);
+  font: 600 10px var(--font-mono);
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.slg-rot {
+  fill: var(--ink);
+  font-size: 11px;
+}
+.slg-rot--forte {
+  fill: var(--sl-resolvida);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.slg-rot--caminho {
+  fill: var(--sl-resolvida);
+  font-size: 11px;
+  font-weight: 800;
+}
+.slg-rot--canto {
+  font-size: 14px;
+}
+.slg-reta {
+  fill: none;
+  stroke-linecap: round;
+}
+.slg-plano {
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.slg-plano--atual {
+  stroke-width: 2.4;
+}
+.slg-cubo {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+.slg-reta-int {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3.2;
+  stroke-dasharray: 8 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.slg-caminho {
+  fill: none;
+  stroke: var(--sl-resolvida);
+  stroke-width: 2.2;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.slg-caminho-no {
+  fill: var(--panel);
+  stroke: var(--sl-resolvida);
+  stroke-width: 2;
+}
+.slg-guia {
+  stroke: var(--sl-resolvida);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 4;
+}
+.slg-halo {
+  fill: color-mix(in srgb, var(--sl-resolvida) 24%, transparent);
+}
+.slg-ponto {
+  fill: var(--sl-resolvida);
+  stroke: var(--panel);
+  stroke-width: 2.5;
+}
+.slg-eixo-ponto {
+  fill: var(--panel);
+  stroke-width: 2.5;
+}
+.slg-num circle {
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.slg-num text {
+  fill: #fff;
+  font: 800 11px var(--font-ui);
+}
+
+/* ── responsividade pela largura da janela (mesmos pontos do mockup) ── */
+@container sl (max-width: 620px) {
+  .sl-area {
+    padding: 12px;
+  }
+  .sl-cartao {
+    padding: 16px 12px;
+    gap: 12px;
+  }
+  .sl-formula {
+    padding: 10px;
+  }
+  .sl-tab {
+    font-size: 0.85rem;
+  }
+  .sl-tab th,
+  .sl-tab td {
+    min-width: 2.4rem;
+    padding: 0.46rem 0.58rem;
+  }
+}
+@container sl (max-width: 500px) {
+  .sl-area {
+    padding: 8px;
+  }
+  .sl-cartao {
+    width: 100%;
+    padding: 12px 8px;
+    gap: 8px;
+  }
+  .sl-formula {
+    width: 100%;
+    padding: 8px;
+  }
+  .sl-tab {
+    font-size: 0.78rem;
+  }
+  .sl-tab th,
+  .sl-tab td {
+    min-width: 1.9rem;
+    padding: 0.36rem 0.44rem;
+  }
+  .sl-longo {
+    display: none;
+  }
+  .sl-curto {
+    display: inline;
+  }
+  .sl-metodo-longo {
+    display: none;
+  }
+  .sl-metodo-curto {
+    display: inline;
+  }
+  .sl-metodo {
+    flex: 1;
+    justify-content: center;
+    padding: 0 8px;
+  }
+  .sl-eq {
+    font-size: 0.7rem;
+  }
+  .sl-mini {
+    font-size: 0.78rem;
+  }
+  .sl-div-x {
+    font-size: 22px;
+  }
+  .sl-div-eq {
+    font-size: 20px;
+  }
+  .sl-fracao--valores .sl-fracao-num,
+  .sl-fracao--valores .sl-fracao-den {
+    font-size: 24px;
+  }
+  .sl-div-res {
+    font-size: 28px;
+  }
+  .sl-det {
+    padding: 8px 10px;
+  }
+  .sl-latex .ML__latex {
+    font-size: 0.9em;
+  }
+}
+@container sl (max-width: 380px) {
+  .sl-barra {
+    gap: 4px;
+    padding: 6px;
+  }
+  .sl-extremo {
+    display: none !important;
+  }
+  .sl-passos input {
+    width: 26px;
+  }
+  .sl-tab {
+    font-size: 0.7rem;
+  }
+  .sl-tab th,
+  .sl-tab td {
+    min-width: 1.5rem;
+    padding: 0.28rem 0.34rem;
+  }
+  .sl-latex .ML__latex {
+    font-size: 0.78em;
+  }
+}
+@container sl (min-width: 920px) {
+  .sl-area {
+    padding: 32px 28px;
+  }
+  .sl-tab {
+    font-size: 1rem;
+  }
+  .sl-tab th,
+  .sl-tab td {
+    min-width: 3.8rem;
+    padding: 0.74rem 1rem;
+  }
+}

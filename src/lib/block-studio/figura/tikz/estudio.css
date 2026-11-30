@@ -1,0 +1,464 @@
+/* Estúdio de figura TikZ. A casca (cabeçalho, corpo, painel, rodapé) é a mesma dos
+   outros estúdios — `titulo.css` + `modal-referencia.css` — e os campos seguem o
+   contrato de `controles.css`. Aqui fica só o que é próprio da figura. */
+.tikz-studio {
+  display: block;
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+}
+.tikz-studio:not([open]) {
+  display: none;
+}
+.tikz-studio .q-studio {
+  position: relative;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Área de edição: a figura sobre o papel, como as prévias dos outros estúdios. */
+.tikz-studio .tikz-workspace {
+  position: relative;
+}
+.tikz-studio .preview-toolbar {
+  height: auto;
+  flex-basis: auto;
+  min-height: 58px;
+  padding: 10px 20px;
+  gap: 14px;
+}
+.tikz-studio .preview-canvas {
+  display: block;
+  padding: 0 20px 20px;
+  overflow: hidden;
+}
+.tikz-studio .preview-canvas .tikz-editor-viewport {
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-thumb);
+}
+.tikz-engine {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tikz-studio .tikz-engine select {
+  min-height: 30px;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.tikz-studio .tikz-engine select:disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: var(--surface-sunken);
+}
+.tikz-canvas-hint {
+  margin-left: auto;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Papel da prévia quando não há figura editável: resultado TeX, espera e avisos. */
+.tikz-paper {
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: var(--shadow-thumb);
+  overflow: auto;
+}
+.tikz-tex-result {
+  display: flex;
+  flex-direction: column;
+}
+.tikz-tex-svg {
+  flex: 1;
+  min-height: 0;
+  padding: 24px;
+  overflow: hidden;
+}
+/* O SVG do TeX vem no tamanho de impressão (poucos centímetros): ocupa o papel inteiro. */
+.tikz-tex-svg > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tikz-notice {
+  flex: none;
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tikz-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.tikz-empty p {
+  max-width: 46ch;
+}
+
+/* Aba Código: o código ocupa a altura livre do painel; o resto fica embaixo. */
+.tikz-studio .panel-top {
+  padding-top: 4px;
+}
+.tikz-studio .panel-tabs button {
+  gap: 7px;
+}
+.tikz-studio .panel-tabs .studio-pin-count {
+  padding-inline: 5px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.tikz-dirty {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+.tikz-source-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.tikz-studio .studio-control-field > label {
+  font-size: 12px;
+  font-weight: 700;
+}
+.tikz-studio .tikz-source-editor .studio-control-field {
+  flex: 0 0 auto;
+}
+.tikz-studio .tikz-source-editor .tikz-code-field {
+  flex: 1 1 auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 200px;
+}
+/* Por id: o contrato dos campos fixa `font: inherit` com especificidade alta. */
+#tikz-source {
+  height: 100%;
+  min-height: 160px;
+  resize: none;
+  font: 12.5px/1.55 var(--font-mono, monospace);
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+}
+.tikz-studio .studio-control-row {
+  align-items: start;
+}
+.tikz-studio .studio-control-field :is(select, input:not([type='color']):not([type='checkbox'])) {
+  height: 36px;
+}
+.tikz-studio .studio-controls .tikz-form-actions > button {
+  flex: 1 1 auto;
+}
+
+/* Painel: a lista de elementos rola sozinha; a seleção fica presa embaixo dela. */
+.tikz-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px 8px;
+}
+.tikz-panel-head h3 {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tikz-elements {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 132px;
+}
+.tikz-elements ul {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 12px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.tikz-elements li + li {
+  margin-top: 2px;
+}
+.tikz-studio .tikz-elements li button {
+  width: 100%;
+  min-height: 34px;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 6px 8px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 13px;
+  text-align: left;
+}
+.tikz-studio .tikz-elements li button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.tikz-studio .tikz-elements li button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+.tikz-studio .tikz-elements li button:focus-visible {
+  outline-offset: -2px;
+}
+.tikz-elements li svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--muted);
+}
+.tikz-elements li button[aria-pressed='true'] svg {
+  color: currentColor;
+}
+.tikz-elements li span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tikz-elements li small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.tikz-elements li button.is-hidden span {
+  color: var(--muted);
+}
+.tikz-studio .studio-empty {
+  padding: 4px 20px 18px;
+}
+.tikz-studio .tikz-selection-hint {
+  flex: none;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--line-mid);
+}
+.tikz-selection {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 60%;
+  border-top: 1px solid var(--line-mid);
+}
+.tikz-selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 14px;
+}
+.tikz-studio .tikz-selection-actions button {
+  flex: 1 1 auto;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tikz-studio button.tikz-danger {
+  color: var(--danger);
+}
+.tikz-studio button.tikz-danger:hover:not(:disabled) {
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+}
+.tikz-properties {
+  min-height: 0;
+  padding: 14px 20px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line-soft);
+}
+.tikz-studio .tikz-properties .studio-control-field {
+  flex-basis: 130px;
+}
+#tikz-text {
+  min-height: 72px;
+  font: 13px/1.5 var(--font-mono, monospace);
+}
+.tikz-color-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tikz-studio .tikz-color-control input[type='color'] {
+  width: 40px;
+  height: 36px;
+  padding: 3px;
+}
+.tikz-studio .tikz-color-control button {
+  flex: 1;
+  min-height: 36px;
+  padding-inline: 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tikz-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0 12px;
+}
+
+/* Rodapé: histórico à esquerda, estado no meio, decisão à direita. */
+.tikz-studio .studio-footer > .tikz-actions-left {
+  margin-left: 0;
+}
+.tikz-studio .studio-footer .tikz-actions-left svg {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
+}
+.tikz-studio .studio-footer .block-studio-state {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* O aviso de erro fica sobre a prévia, sem cobrir os controles do painel. */
+.tikz-error {
+  position: absolute;
+  inset: auto 432px 76px 22px;
+  z-index: var(--layer-slide-detail);
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13px;
+  box-shadow: var(--shadow-thumb);
+}
+
+@media (max-width: 900px) {
+  .tikz-studio .studio-body {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  .tikz-error {
+    right: 342px;
+  }
+  .tikz-canvas-hint {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .tikz-studio .studio-body {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .tikz-studio .tikz-workspace {
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+  .tikz-studio .preview-toolbar {
+    min-height: 0;
+    padding: 8px 12px;
+  }
+  .tikz-studio .preview-canvas {
+    height: 46dvh;
+    min-height: 240px;
+    padding: 0 12px 12px;
+  }
+  .tikz-source-editor {
+    flex: none;
+    padding: 12px;
+    overflow: visible;
+  }
+  #tikz-source {
+    min-height: 240px;
+  }
+  .tikz-studio .settings-panel {
+    flex: 0 0 auto;
+    min-height: 0;
+    border-left: 0;
+    border-top: 1px solid var(--line-mid);
+  }
+  .tikz-elements {
+    flex: none;
+    min-height: 0;
+  }
+  .tikz-elements ul {
+    display: flex;
+    gap: 6px;
+    flex: none;
+    padding: 10px 12px 12px;
+    overflow-x: auto;
+  }
+  .tikz-elements li {
+    flex: 0 0 auto;
+  }
+  .tikz-elements li + li {
+    margin-top: 0;
+  }
+  .tikz-studio .tikz-elements li button {
+    width: auto;
+    max-width: 180px;
+    min-height: 40px;
+    border-color: var(--line);
+  }
+  .tikz-panel-head {
+    padding-inline: 12px;
+  }
+  .tikz-selection {
+    max-height: none;
+  }
+  .tikz-selection-actions,
+  .tikz-properties {
+    padding-inline: 12px;
+  }
+  .tikz-studio .tikz-selection-actions button {
+    min-height: 40px;
+  }
+  .tikz-studio .studio-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tikz-studio .studio-footer > div {
+    width: auto;
+    flex: 1 1 100%;
+  }
+  .tikz-studio .studio-footer > div button {
+    flex: 1;
+    min-height: 40px;
+  }
+  .tikz-studio .studio-footer .tikz-actions-left button {
+    padding-inline: 6px;
+  }
+  .tikz-error {
+    position: static;
+    margin: 0 12px 10px;
+    order: -1;
+  }
+}

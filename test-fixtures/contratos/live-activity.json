@@ -1,0 +1,22 @@
+{
+  "versao": "ver cabeçalho sha256 de src/lib/backend/contratos/liveActivity.contract.ts",
+  "AuthRequestSchema": {
+    "aceitas": [
+      { "role": "teacher", "sessionId": "abc" },
+      { "role": "student", "sessionId": "2f1c9a40-1111-4222-8333-444455556666", "scope": "session" }
+    ],
+    "rejeitadas": [
+      { "role": "admin", "sessionId": "abc" },
+      { "role": "teacher", "sessionId": "ab" },
+      { "role": "teacher", "sessionId": "abc", "ownerSecret": "curto" }
+    ]
+  },
+  "JoinSessionSchema": {
+    "aceitas": [{ "name": "Ana", "sessionId": "abc" }],
+    "rejeitadas": [{ "name": "", "sessionId": "abc" }, { "name": "Ana" }]
+  },
+  "NextSlideSchema": {
+    "aceitas": [{ "slideIndex": 0 }, { "slideIndex": 3, "fragmentIndex": 1 }],
+    "rejeitadas": [{ "slideIndex": -1 }, { "slideIndex": 1.5 }, { "slideIndex": 0, "fragmentIndex": -2 }]
+  }
+}

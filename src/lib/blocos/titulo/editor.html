@@ -1,0 +1,170 @@
+<div open data-open="true" class="q-studio" aria-label="Ferramentas do título">
+  <header class="studio-header">
+    <div class="identity">
+      <span class="type-symbol">Tt</span>
+      <div>
+        <h2 id="block-context"></h2>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button data-action="undo" aria-label="Desfazer" title="Desfazer · Ctrl Z" class="icon-button"></button
+      ><button data-action="redo" aria-label="Refazer" title="Refazer · Ctrl Shift Z" class="icon-button"></button
+      ><span class="divider"></span><button data-action="compare" aria-pressed="false">Ver original</button>
+    </div>
+  </header>
+  <div class="studio-body">
+    <section class="preview" aria-label="Prévia editável">
+      <header class="preview-toolbar">
+        <div class="segments view-switch" role="group" aria-label="Enquadramento">
+          <button data-view="block" aria-pressed="true">Bloco</button
+          ><button data-view="slide" aria-pressed="false">No slide</button>
+        </div>
+        <label class="slide-picker"
+          >Título
+          <select id="current-block" aria-label="Título em edição"></select
+        ></label>
+        <div class="zoom">
+          <button class="icon-button" data-action="zoom-out" aria-label="Diminuir zoom"></button
+          ><button data-action="zoom-reset" aria-label="Redefinir zoom">100%</button
+          ><button class="icon-button" data-action="zoom-in" aria-label="Aumentar zoom"></button>
+        </div>
+      </header>
+      <div class="preview-canvas">
+        <div class="scale-wrap">
+          <div class="sheet">
+            <div class="block-region">
+              <div class="block-content">
+                <h3
+                  class="editable"
+                  data-text="title"
+                  contenteditable="plaintext-only"
+                  role="textbox"
+                  aria-label="Texto do título"
+                  aria-multiline="true"
+                  spellcheck="true"
+                ></h3>
+                <p
+                  class="editable"
+                  data-text="subtitle"
+                  contenteditable="plaintext-only"
+                  role="textbox"
+                  aria-label="Texto do subtítulo"
+                  aria-multiline="true"
+                  spellcheck="true"
+                ></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="selection-bar" role="toolbar" aria-label="Formatar texto selecionado" hidden>
+        <span id="selection-description"></span>
+        <div role="group" aria-label="Formatar trecho selecionado">
+          <label class="selection-font">
+            <select data-selection-font aria-label="Fonte do trecho selecionado"></select>
+          </label>
+          <span class="font-loading" role="status" aria-live="polite" hidden>Carregando fonte…</span>
+          <button data-mark="bold" class="icon-button" aria-label="Negrito no trecho" title="Negrito">
+            <b>N</b></button
+          ><button
+            data-mark="superscript"
+            class="icon-button script-button"
+            aria-label="Sobrescrito"
+            title="Sobrescrito"
+            aria-pressed="false"
+          >
+            <span aria-hidden="true">x<sup>2</sup></span></button
+          ><button
+            data-mark="subscript"
+            class="icon-button script-button"
+            aria-label="Subscrito"
+            title="Subscrito"
+            aria-pressed="false"
+          >
+            <span aria-hidden="true">x<sub>2</sub></span></button
+          ><span class="font-color-control" role="group" aria-label="Cor do texto"
+            ><button
+              data-mark="accent"
+              class="icon-button font-color-action"
+              aria-label="Aplicar cor de destaque padrão ao trecho"
+              title="Aplicar cor padrão"
+            >
+              <b aria-hidden="true">A</b><i data-selection-color-swatch aria-hidden="true"></i></button
+            ><label class="selection-color" title="Escolher outra cor"
+              ><input
+                type="color"
+                data-selection-color
+                aria-label="Escolher uma cor para o trecho selecionado"
+                value="#256779" /><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m8 5 6 7-6 7" /></svg></label></span
+          ><span class="font-color-control" role="group" aria-label="Marca-texto"
+            ><button
+              data-mark="highlight"
+              class="icon-button"
+              aria-label="Marca-texto no trecho"
+              title="Marca-texto"
+            ></button
+            ><label class="selection-color" title="Escolher cor do marca-texto para este trecho"
+              ><input
+                type="color"
+                data-selection-highlight
+                aria-label="Cor do marca-texto do trecho selecionado"
+                value="#eee5d2" /><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m8 5 6 7-6 7" /></svg></label></span
+          ><button
+            data-action="clear-marks"
+            class="icon-button"
+            aria-label="Remover destaque do trecho"
+            title="Remover destaque"
+          ></button>
+        </div>
+      </div>
+      <div class="preview-feedback">
+        <div id="overflow-feedback"></div>
+      </div>
+    </section>
+    <aside class="settings-panel" aria-label="Ferramentas do título">
+      <div class="panel-top">
+        <label class="search-field"
+          ><span id="search-icon"></span
+          ><input
+            type="search"
+            id="search"
+            placeholder="Buscar opção ou descrever um problema…"
+            aria-label="Buscar opção"
+          /><kbd>/</kbd></label
+        >
+        <nav class="panel-tabs" aria-label="Opções do painel">
+          <button data-mode="quick" aria-pressed="true">Ajustes rápidos <span id="pin-count">4</span></button
+          ><button data-mode="all" aria-pressed="false">Todas as opções</button>
+        </nav>
+      </div>
+      <div class="panel-content" id="panel-content"></div>
+    </aside>
+  </div>
+  <footer class="studio-footer">
+    <span id="edit-status" role="status" aria-live="polite"><span id="audit-summary"></span></span>
+    <div>
+      <button data-action="reset">Restaurar original</button><button data-action="cancel">Cancelar</button
+      ><button class="primary" data-action="apply">Aplicar alterações</button>
+    </div>
+  </footer>
+</div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<span class="sr-only" id="search-status" role="status" aria-live="polite"></span>

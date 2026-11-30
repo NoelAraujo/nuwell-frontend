@@ -1,0 +1,524 @@
+// Aviso de memória: este teste respeita o teto de 4 GiB via exigir-limite-memoria.mjs.
+import './exigir-limite-memoria.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { converterMarkdown } from '../src/lib/importacao/markdown.ts';
+import {
+  analisarPixelsRgba,
+  avaliarEntropiaSlide,
+  calcularEntropiaTextoBloco,
+  calcularEntropiaVisualBloco,
+  calcularGeometriaGrade,
+  classificarArquetipoSlide,
+  entropiaShannon,
+  fatorCompressibilidadeLz,
+  limparFormatacaoInline,
+} from '../src/lib/deck/entropia/index.ts';
+
+function criarSolida(w, h) {
+  const buf = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    buf[i * 4] = 30;
+    buf[i * 4 + 1] = 80;
+    buf[i * 4 + 2] = 140;
+    buf[i * 4 + 3] = 255;
+  }
+  return buf;
+}
+
+function criarDegrade(w, h) {
+  const buf = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const t = x / Math.max(1, w - 1);
+      const i = (y * w + x) * 4;
+      buf[i] = Math.round(10 + 230 * t);
+      buf[i + 1] = Math.round(30 + 200 * t);
+      buf[i + 2] = Math.round(120 + 110 * (1 - t));
+      buf[i + 3] = 255;
+    }
+  }
+  return buf;
+}
+
+function criarXadrezRuidoso(w, h) {
+  const buf = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const claro = (x + y) % 2 === 0;
+      buf[i] = claro ? 245 : 15;
+      buf[i + 1] = claro ? 240 : 20;
+      buf[i + 2] = claro ? 250 : 30;
+      buf[i + 3] = 255;
+    }
+  }
+  return buf;
+}
+
+test('entropiaShannon retorna 0 para distribuição concentrada e log2(N) para uniforme', () => {
+  assert.equal(entropiaShannon([100]), 0);
+  assert.equal(entropiaShannon([100, 0, 0]), 0);
+  assert.ok(Math.abs(entropiaShannon([50, 50]) - 1) < 1e-9);
+  assert.ok(Math.abs(entropiaShannon([25, 25, 25, 25]) - 2) < 1e-9);
+});
+
+test('analisarPixelsRgba resolve o paradoxo do degradê: degradê suave < ruído/xadrez', () => {
+  const solida = analisarPixelsRgba(criarSolida(80, 45), 80, 45);
+  const degrade = analisarPixelsRgba(criarDegrade(80, 45), 80, 45);
+  const ruido = analisarPixelsRgba(criarXadrezRuidoso(80, 45), 80, 45);
+
+  assert.equal(solida.entropiaLuminancia, 0);
+  assert.equal(solida.densidadeBordas, 0);
+  assert.ok(solida.cargaVisual < 0.05);
+
+  // Degradê tem alta entropia de luminância, mas baixíssima densidade de bordas → carga baixa!
+  assert.ok(degrade.entropiaLuminancia > 4.0, 'degradê tem alta entropia de histograma');
+  assert.ok(degrade.densidadeBordas < 0.02, 'degradê quase não tem bordas');
+  assert.ok(degrade.cargaVisual < 0.25, `cargaVisual do degradê deve ser baixa, veio ${degrade.cargaVisual}`);
+
+  // Padrão de alta frequência tem alta densidade de bordas → carga visual bem maior
+  assert.ok(ruido.densidadeBordas > 0.8);
+  assert.ok(ruido.cargaVisual > degrade.cargaVisual * 2.5);
+});
+
+test('avaliarEntropiaSlide distingue slides limpos de slides sobrecarregados e aponta top contribuinte', () => {
+  const capa = converterMarkdown('# Título\n\n:::dinamico\ntitulo: Capa\nsubtitulo: Sub\n:::').deck.slides[0];
+  assert.equal(classificarArquetipoSlide(capa), 'capa');
+  const resCapa = avaliarEntropiaSlide(capa);
+  assert.equal(resCapa.nivel, 'ok');
+
+  const equilibrado = converterMarkdown('## Ideia Central\n\n- Ponto curto um\n- Ponto curto dois\n- Ponto curto três')
+    .deck.slides[0];
+  const resEq = avaliarEntropiaSlide(equilibrado);
+  assert.equal(resEq.nivel, 'ok');
+
+  const parede = converterMarkdown(
+    `## Excesso\n\n${'Este parágrafo contém excesso de informação textual simultânea para testar o detector de sobrecarga visual em projeções acadêmicas. '.repeat(9)}`,
+  ).deck.slides[0];
+  const resParede = avaliarEntropiaSlide(parede);
+  assert.equal(resParede.nivel, 'red-flag');
+  assert.equal(resParede.contribuintes[0].tipo, 'texto');
+  assert.ok(resParede.sugestoes.some((s) => s.codigo === 'dividir-slide'));
+
+  const frankenstein = converterMarkdown(
+    `## Tudo Junto\n\nTexto introdutório longo com vários conceitos diferentes misturados no mesmo quadro.\n\n| A | B | C | D |\n| --- | --- | --- | --- |\n| 1 | 2 | 3 | 4 |\n| 5 | 6 | 7 | 8 |\n| 9 | 10 | 11 | 12 |\n| 13 | 14 | 15 | 16 |\n\n$$\\frac{d^2x}{dt^2} + 2\\gamma\\frac{dx}{dt} + \\omega_0^2 x = F_0\\cos(\\omega t)$$\n\n- Item um longo\n- Item dois longo\n- Item três longo\n- Item quatro longo\n- Item cinco longo\n\n:::alerta Cuidado\nMais texto competindo pela atenção do público.\n:::`,
+  ).deck.slides[0];
+  const resFrank = avaliarEntropiaSlide(frankenstein);
+  assert.equal(resFrank.nivel, 'red-flag');
+  assert.ok(resFrank.componentes.conflito > 0);
+  assert.ok(resFrank.sugestoes.length >= 1);
+});
+
+test('revelação progressiva (autoFragment) reduz a carga instantânea do slide', () => {
+  const base = converterMarkdown('## Passos\n\n- Um\n- Dois\n- Três\n- Quatro\n- Cinco\n- Seis').deck.slides[0];
+  const semFrag = avaliarEntropiaSlide({ ...base, autoFragment: false });
+  const comFrag = avaliarEntropiaSlide({ ...base, autoFragment: true });
+  assert.ok(comFrag.bitsInstantaneos < semFrag.bitsInstantaneos);
+  assert.ok(comFrag.score < semFrag.score);
+});
+
+test('converter tabela densa em gráfico exclusivo reavalia pela carga visual do gráfico (não pelas células ocultas)', () => {
+  const mdTabela = `
+## Calibração
+
+| Bancada | Massa | Rigidez | Período | Freq | Q | Amp | Erro |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| B1 | 0.25 | 12.4 | 0.89 | 1.12 | 42 | 0.08 | 0.8 |
+| B2 | 0.35 | 15.8 | 0.93 | 1.07 | 38 | 0.09 | 1.1 |
+| B3 | 0.50 | 20.1 | 0.99 | 1.01 | 51 | 0.10 | 0.6 |
+| B4 | 0.65 | 24.5 | 1.02 | 0.98 | 47 | 0.11 | 0.9 |
+| B5 | 0.80 | 28.9 | 1.04 | 0.95 | 39 | 0.12 | 1.4 |
+| B6 | 0.95 | 31.2 | 1.09 | 0.91 | 44 | 0.10 | 1.0 |
+| B7 | 1.10 | 35.0 | 1.11 | 0.89 | 49 | 0.09 | 0.7 |
+`.trim();
+
+  const slideTabela = converterMarkdown(mdTabela).deck.slides[0];
+  const resTabela = avaliarEntropiaSlide(slideTabela);
+  assert.equal(resTabela.nivel, 'red-flag');
+
+  // Converte a tabela para exibição exclusiva de gráfico (1 série)
+  const slideGrafico = {
+    ...slideTabela,
+    blocks: slideTabela.blocks.map((b) =>
+      b.type === 'tabela'
+        ? {
+            ...b,
+            data: { ...b.data, grafico: { ativo: true, visao: 'grafico', tipo: 'barras', colunaX: 0, series: [4] } },
+          }
+        : b,
+    ),
+  };
+  const resGrafico = avaliarEntropiaSlide(slideGrafico);
+  assert.equal(resGrafico.nivel, 'ok');
+  assert.ok(
+    resGrafico.score < resTabela.score * 0.4,
+    `esperado queda forte, veio ${resGrafico.score} vs ${resTabela.score}`,
+  );
+  assert.equal(resGrafico.contribuintes[0].dimensao, 'imagem');
+});
+
+test('heatmap não faz dupla contagem e alivia custo tabular (mais ainda quando ocultarValores=true)', () => {
+  const mdTabela = `
+## Matriz de Correlação
+
+| Var | A | B | C | D | E |
+| --- | --- | --- | --- | --- | --- |
+| A | 1.00 | 0.82 | 0.41 | 0.12 | 0.05 |
+| B | 0.82 | 1.00 | 0.65 | 0.28 | 0.19 |
+| C | 0.41 | 0.65 | 1.00 | 0.74 | 0.33 |
+| D | 0.12 | 0.28 | 0.74 | 1.00 | 0.88 |
+| E | 0.05 | 0.19 | 0.33 | 0.88 | 1.00 |
+`.trim();
+
+  const slideBase = converterMarkdown(mdTabela).deck.slides[0];
+  const slideCalorVisivel = {
+    ...slideBase,
+    blocks: slideBase.blocks.map((b) =>
+      b.type === 'tabela' ? { ...b, data: { ...b.data, mapaCalor: { ativo: true, ocultarValores: false } } } : b,
+    ),
+  };
+  const slideCalorOculto = {
+    ...slideBase,
+    blocks: slideBase.blocks.map((b) =>
+      b.type === 'tabela' ? { ...b, data: { ...b.data, mapaCalor: { ativo: true, ocultarValores: true } } } : b,
+    ),
+  };
+
+  const rBase = avaliarEntropiaSlide(slideBase);
+  const rVisivel = avaliarEntropiaSlide(slideCalorVisivel);
+  const rOculto = avaliarEntropiaSlide(slideCalorOculto);
+
+  assert.equal(rVisivel.componentes.imagem, 0, 'heatmap com valores visíveis não deve somar imagem duplicada');
+  assert.ok(
+    rVisivel.componentes.texto < rBase.componentes.texto * 0.85,
+    'heatmap visível deve aliviar custo tabular (~20-25%)',
+  );
+  assert.ok(rVisivel.score < rBase.score, `ativar heatmap não pode piorar score (${rVisivel.score} vs ${rBase.score})`);
+  assert.ok(
+    rOculto.score < rVisivel.score,
+    `ocultarValores deve aliviar ainda mais (${rOculto.score} vs ${rVisivel.score})`,
+  );
+});
+
+test('atribuição fecha ~100% com estrutura/conflito, escala aberta > 120 e sem circularidade de arquétipo', () => {
+  const textoMedio =
+    'Conceito fundamental de sistemas dinâmicos aplicados à engenharia mecânica e análise espectral moderna. '.repeat(
+      12,
+    );
+  const textoExtremo = `${textoMedio} `.repeat(2);
+
+  const slideMedio = converterMarkdown(`## Densidade 1\n\n${textoMedio}`).deck.slides[0];
+  const slideExtremo = converterMarkdown(`## Densidade 2\n\n${textoExtremo}`).deck.slides[0];
+
+  const rMedio = avaliarEntropiaSlide(slideMedio);
+  const rExtremo = avaliarEntropiaSlide(slideExtremo);
+
+  // Escala aberta sem truncamento rígido em 120
+  assert.ok(rExtremo.score > 120, `esperado score > 120, veio ${rExtremo.score}`);
+  assert.ok(rExtremo.score > rMedio.score, 'ordenação nos extremos deve ser preservada');
+
+  // Soma dos percentuais dos contribuintes fecha ~100% (incluindo estrutura)
+  const somaPct = rMedio.contribuintes.reduce((acc, c) => acc + c.percentual, 0);
+  assert.ok(somaPct >= 97 && somaPct <= 103, `soma dos percentuais deve ser ~100%, veio ${somaPct}%`);
+  assert.ok(rMedio.contribuintes.some((c) => c.dimensao === 'estrutura'));
+
+  // Anti-circularidade: adicionar equação ou tabela a um slide de conteúdo nunca pode baixar o score
+  const slideConteudo = converterMarkdown(
+    '## Conceito\n\n- Ponto A explicando o mecanismo físico\n- Ponto B detalhando a conservação de energia\n- Ponto C resumindo o comportamento assintótico\n- Ponto D com observação experimental',
+  ).deck.slides[0];
+  const rConteudo = avaliarEntropiaSlide(slideConteudo);
+  assert.equal(rConteudo.arquetipo, 'conteudo');
+
+  const slideComEq = {
+    ...slideConteudo,
+    blocks: [...slideConteudo.blocks, { id: 'eq-extra', type: 'equacao', data: { latex: 'E = mc^2', legenda: '' } }],
+  };
+  const rComEq = avaliarEntropiaSlide(slideComEq);
+  assert.equal(rComEq.arquetipo, 'tecnico');
+  assert.ok(
+    rComEq.score >= rConteudo.score,
+    `adicionar equação não pode reduzir score (${rComEq.score} < ${rConteudo.score})`,
+  );
+});
+
+test('geometria real da grade penaliza blocos densos espremidos em área < 0.35 e mede respiro', () => {
+  const base = converterMarkdown(
+    `## Comparativo\n\n${'Texto denso que precisa de largura adequada para leitura confortável em sala de aula. '.repeat(5)}\n\n- Curto`,
+  ).deck.slides[0];
+  const blocoTexto = base.blocks.find((b) => b.type === 'texto');
+  const blocoLista = base.blocks.find((b) => b.type === 'lista');
+  const blocoTitulo = base.blocks.find((b) => b.type === 'titulo');
+
+  const gradeAmpla = {
+    colunas: [3, 1],
+    linhas: [1, 4],
+    areas: [
+      [blocoTitulo.id, blocoTitulo.id],
+      [blocoTexto.id, blocoLista.id],
+    ],
+  };
+  const gradeEspremida = {
+    colunas: [1, 4],
+    linhas: [1, 4],
+    areas: [
+      [blocoTitulo.id, blocoTitulo.id],
+      [blocoTexto.id, blocoLista.id],
+    ],
+  };
+  const gradeComRespiro = {
+    colunas: [3, 1],
+    linhas: [1, 4],
+    areas: [
+      [blocoTitulo.id, '.'],
+      [blocoTexto.id, '.'],
+    ],
+  };
+
+  const geoEsp = calcularGeometriaGrade({ ...base, grid: gradeEspremida });
+  assert.ok((geoEsp.areaPorBloco.get(blocoTexto.id) ?? 1) < 0.35);
+
+  const geoResp = calcularGeometriaGrade({ ...base, grid: gradeComRespiro });
+  assert.ok(geoResp.respiroGrade >= 0.24, `esperado respiro >= 0.24, veio ${geoResp.respiroGrade}`);
+
+  const rAmpla = avaliarEntropiaSlide({ ...base, grid: gradeAmpla });
+  const rEspremida = avaliarEntropiaSlide({ ...base, grid: gradeEspremida });
+  assert.ok(
+    rEspremida.componentes.estrutura > rAmpla.componentes.estrutura,
+    'bloco denso espremido deve aumentar entropia estrutural',
+  );
+  assert.ok(rEspremida.score > rAmpla.score);
+});
+
+test('refinamentos textuais: formatação inline, bullets longos, código e compressibilidade LZ', () => {
+  // 1. Desembrulhar formatação LaTeX/Markdown
+  assert.equal(limparFormatacaoInline('\\textbf{energia} e \\emph{força}'), 'energia e força');
+  const bLimpo = { id: 't1', type: 'texto', data: { texto: 'energia potencial e força restauradora' } };
+  const bFormatado = {
+    id: 't2',
+    type: 'texto',
+    data: { texto: '**energia** \\textbf{potencial} e \\emph{força} *restauradora*' },
+  };
+  const rLimpo = calcularEntropiaTextoBloco(bLimpo);
+  const rFormatado = calcularEntropiaTextoBloco(bFormatado);
+  assert.equal(rFormatado.tokens, rLimpo.tokens);
+  assert.equal(rFormatado.bits, rLimpo.bits);
+
+  // 2. Bullets longos (média > 18 palavras/item)
+  const itensCurtos = ['Ponto curto um', 'Ponto curto dois', 'Ponto curto três', 'Ponto curto quatro'];
+  const frase24 =
+    'Este item descreve detalhadamente um experimento complexo com medições contínuas de deslocamento velocidade aceleração frequência natural amortecimento crítico e análise de incerteza estatística completa no laboratório';
+  const itensLongos = [frase24, frase24, frase24];
+  const rCurtos = calcularEntropiaTextoBloco({ id: 'l1', type: 'lista', data: { titulo: '', itens: itensCurtos } });
+  const rLongos = calcularEntropiaTextoBloco({ id: 'l2', type: 'lista', data: { titulo: '', itens: itensLongos } });
+  assert.ok(rLongos.bits > rCurtos.bits * 2.5);
+  assert.match(rLongos.detalhe, /pal\/item/);
+
+  // 3. Código: linhas > 65 chars penalizadas e linhasDestacadas dão crédito leve
+  const codCurto = Array.from({ length: 12 }, (_, i) => `const x${i} = calcular(${i});`).join('\n');
+  const codLongo = Array.from(
+    { length: 12 },
+    (_, i) =>
+      `const resultadoMuitoExtensoParaProjecao_${i} = calcularIntegracaoNumericaCompleta(valorA, valorB, ${i});`,
+  ).join('\n');
+  const rCodCurto = calcularEntropiaTextoBloco({
+    id: 'c1',
+    type: 'codigo',
+    data: { codigo: codCurto, linguagem: 'ts' },
+  });
+  const rCodLongo = calcularEntropiaTextoBloco({
+    id: 'c2',
+    type: 'codigo',
+    data: { codigo: codLongo, linguagem: 'ts' },
+  });
+  const rCodDestaque = calcularEntropiaTextoBloco({
+    id: 'c3',
+    type: 'codigo',
+    data: { codigo: codLongo, linguagem: 'ts', linhasDestacadas: [3, 4] },
+  });
+  assert.ok(rCodLongo.bits > rCodCurto.bits, 'linhas > 65 chars devem aumentar carga do código');
+  assert.ok(rCodDestaque.bits < rCodLongo.bits, 'linhas destacadas seletivamente devem dar crédito leve');
+
+  // 4. Compressibilidade LZ: texto repetitivo pesa menos que novidade densa
+  const repetitivo = Array.from({ length: 40 }, (_, i) => ['alpha', 'beta', 'gamma', 'delta'][i % 4]);
+  const inedito = Array.from({ length: 40 }, (_, i) => `termo_${i}`);
+  assert.ok(fatorCompressibilidadeLz(repetitivo) < fatorCompressibilidadeLz(inedito));
+});
+
+test('refinamentos visuais: ocupacaoQuadrantes, ponderação por área e comparação real', () => {
+  // Ruído apenas no quadrante superior esquerdo vs tela inteira
+  const w = 80;
+  const h = 44;
+  const umQuad = criarSolida(w, h);
+  for (let y = 2; y < h / 2 - 2; y++) {
+    for (let x = 2; x < w / 2 - 2; x++) {
+      const i = (y * w + x) * 4;
+      const claro = (x + y) % 2 === 0;
+      umQuad[i] = claro ? 245 : 15;
+      umQuad[i + 1] = claro ? 245 : 15;
+      umQuad[i + 2] = claro ? 245 : 15;
+    }
+  }
+  const mSolida = analisarPixelsRgba(criarSolida(w, h), w, h);
+  const mUmQuad = analisarPixelsRgba(umQuad, w, h);
+  const mQuatroQuads = analisarPixelsRgba(criarXadrezRuidoso(w, h), w, h);
+
+  assert.equal(mSolida.ocupacaoQuadrantes, 0);
+  assert.ok(
+    mUmQuad.ocupacaoQuadrantes > 0.2 && mUmQuad.ocupacaoQuadrantes < 0.4,
+    `esperado ~0.25, veio ${mUmQuad.ocupacaoQuadrantes}`,
+  );
+  assert.ok(mQuatroQuads.ocupacaoQuadrantes > 0.9);
+  assert.ok(mQuatroQuads.cargaVisual > mUmQuad.cargaVisual);
+
+  // Ponderação por área relativa
+  const fig = { id: 'f1', type: 'figura', data: { tipo: 'imagem', imagem: 'a.png', alt: '', legenda: '' } };
+  const bitsPeq = calcularEntropiaVisualBloco(fig, mQuatroQuads, { areaRelativa: 0.15 }).bits;
+  const bitsGra = calcularEntropiaVisualBloco(fig, mQuatroQuads, { areaRelativa: 0.7 }).bits;
+  assert.ok(bitsGra > bitsPeq, `área maior deve pesar mais (${bitsGra} vs ${bitsPeq})`);
+
+  // Bloco comparação com métricas reais (`:antes` / `:depois`)
+  const slideComp = {
+    id: 99,
+    layout: 'split',
+    square: false,
+    category: '',
+    number: '01',
+    footer: '',
+    blocks: [
+      { id: 't', type: 'titulo', data: { titulo: 'Antes e Depois', subtitulo: '' } },
+      {
+        id: 'cmp1',
+        type: 'comparacao',
+        data: {
+          inicial: {
+            imagem: 'a.png',
+            nome: 'A',
+            descricao: '',
+            credito: '',
+            transformacao: { encaixe: 'conter', ampliacao: 1, deslocamento: { x: 0, y: 0 } },
+          },
+          revelada: {
+            imagem: 'b.png',
+            nome: 'B',
+            descricao: '',
+            credito: '',
+            transformacao: { encaixe: 'conter', ampliacao: 1, deslocamento: { x: 0, y: 0 } },
+          },
+          anotacoes: [],
+          revelacao: { direcao: 'vertical', posicaoInicial: 50, modo: 'manual', duracao: 5 },
+        },
+      },
+    ],
+    grid: { colunas: [1], linhas: [1, 4], areas: [['t'], ['cmp1']] },
+  };
+  const rCompLimpa = avaliarEntropiaSlide(slideComp, {
+    metricasImagem: new Map([
+      ['cmp1:antes', mSolida],
+      ['cmp1:depois', mSolida],
+    ]),
+  });
+  const rCompRuidosa = avaliarEntropiaSlide(slideComp, {
+    metricasImagem: new Map([
+      ['cmp1:antes', mQuatroQuads],
+      ['cmp1:depois', mQuatroQuads],
+    ]),
+  });
+  assert.ok(rCompRuidosa.componentes.imagem > rCompLimpa.componentes.imagem * 2.5);
+});
+
+test('fragmentação por estados S_1..S_k não dá desconto indevido a um único bloco gigante', () => {
+  const parede = converterMarkdown(
+    `## Bloco Único Gigante\n\n${'Texto longo sem nenhum outro bloco ou lista fragmentável no mesmo slide de apresentação acadêmica. '.repeat(10)}`,
+  ).deck.slides[0];
+  const semFrag = avaliarEntropiaSlide({ ...parede, autoFragment: false });
+  const comFrag = avaliarEntropiaSlide({ ...parede, autoFragment: true });
+
+  assert.equal(comFrag.etapasFragmentacao, 1);
+  assert.equal(comFrag.bitsInstantaneos, semFrag.bitsInstantaneos);
+  assert.equal(comFrag.score, semFrag.score);
+
+  // Já uma lista com 6 itens possui 6 etapas e reduz o pico real
+  const lista = converterMarkdown('## Passos\n\n- Um\n- Dois\n- Três\n- Quatro\n- Cinco\n- Seis').deck.slides[0];
+  const listaSem = avaliarEntropiaSlide({ ...lista, autoFragment: false });
+  const listaCom = avaliarEntropiaSlide({ ...lista, autoFragment: true });
+  assert.equal(listaCom.etapasFragmentacao, 6);
+  assert.ok(listaCom.bitsInstantaneos < listaSem.bitsInstantaneos);
+});
+
+test('sugestoes.ts adapta orientações para Modo Fonte ao Vivo (somenteLeitura) e idiomas', () => {
+  const parede = converterMarkdown(
+    `## Excesso\n\n${'Conteúdo textual muito extenso para caber em um único quadro de projeção em sala de aula. '.repeat(10)}`,
+  ).deck.slides[0];
+  const resFonte = avaliarEntropiaSlide(parede, { somenteLeitura: true, idioma: 'pt-BR' });
+  const sugDividir = resFonte.sugestoes.find((s) => s.codigo === 'dividir-slide');
+  assert.ok(sugDividir, 'deve sugerir dividir-slide');
+  assert.match(sugDividir.descricao, /---/, 'em somenteLeitura deve orientar a dividir com ---');
+
+  const mdTabela = `
+## Tabela Grande
+
+| A | B | C | D | E | F |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2 | 3 | 4 | 5 | 6 |
+| 7 | 8 | 9 | 10 | 11 | 12 |
+| 13 | 14 | 15 | 16 | 17 | 18 |
+| 19 | 20 | 21 | 22 | 23 | 24 |
+| 25 | 26 | 27 | 28 | 29 | 30 |
+`.trim();
+  const slideTab = converterMarkdown(mdTabela).deck.slides[0];
+  const resTabFonte = avaliarEntropiaSlide(slideTab, { somenteLeitura: true, idioma: 'pt-BR' });
+  const sugGraf = resTabFonte.sugestoes.find((s) => s.codigo === 'converter-tabela-grafico');
+  assert.ok(sugGraf, 'deve sugerir converter-tabela-grafico');
+  assert.match(sugGraf.descricao, /grafico: barras/);
+
+  const resEn = avaliarEntropiaSlide(parede, { somenteLeitura: true, idioma: 'en-US' });
+  assert.match(resEn.sugestoes[0].titulo, /Split/i);
+});
+
+test('escala tipográfica (global × slide.contentScale) segue curva em U penalizando extremos', () => {
+  const slide = converterMarkdown(
+    `## Escala\n\n${'Texto de exemplo com densidade moderada para testar escala tipográfica em projeção. '.repeat(5)}`,
+  ).deck.slides[0];
+  const rNormal = avaliarEntropiaSlide(slide, { escalaConteudo: 1.0 });
+  const rGrande = avaliarEntropiaSlide(slide, { escalaConteudo: 1.5 });
+  const rPequeno = avaliarEntropiaSlide(slide, { escalaConteudo: 0.7 });
+  const rLocalGrande = avaliarEntropiaSlide({ ...slide, contentScale: 1.4 }, { escalaConteudo: 1.0 });
+
+  assert.ok(rGrande.bitsInstantaneos > rNormal.bitsInstantaneos * 1.2, 'zoom 150% deve aumentar carga em > 20%');
+  assert.ok(
+    rPequeno.bitsInstantaneos > rNormal.bitsInstantaneos * 1.15,
+    'fonte reduzida 70% deve penalizar legibilidade',
+  );
+  assert.ok(
+    rLocalGrande.bitsInstantaneos > rNormal.bitsInstantaneos * 1.15,
+    'slide.contentScale local deve impactar a entropia',
+  );
+});
+
+test('cauda baixa: texto curto sem âncora visual vira "simples", mas com fundo animado vira "ok"', () => {
+  const plano = {
+    id: 501,
+    layout: 'single',
+    square: false,
+    category: '',
+    number: '1',
+    footer: '',
+    blocks: [
+      { id: 't1', type: 'titulo', data: { titulo: 'Resumo', subtitulo: '', semSubtitulo: true } },
+      { id: 'p1', type: 'texto', data: { texto: 'Um ponto curto em fundo branco.' } },
+    ],
+  };
+  const rPlano = avaliarEntropiaSlide(plano);
+  assert.equal(rPlano.temAncoraVisual, false);
+  assert.equal(rPlano.nivel, 'simples');
+  assert.equal(rPlano.sugestoes[0]?.codigo, 'adicionar-ancora-visual');
+
+  const comFundoAnimado = {
+    ...plano,
+    blocks: [...plano.blocks, { id: 'bg1', type: 'dinamico', data: { efeito: 'ondas' } }],
+  };
+  const rAnimado = avaliarEntropiaSlide(comFundoAnimado);
+  assert.equal(rAnimado.temAncoraVisual, true);
+  assert.equal(rAnimado.nivel, 'ok');
+});

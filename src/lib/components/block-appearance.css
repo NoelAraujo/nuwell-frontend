@@ -1,0 +1,282 @@
+/* ── Camada de imagem de fundo do slide e contraste automático ─────────── */
+.deck-slide-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.deck-slide-bg img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.deck-slide-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.deck-slide[data-slide-bg-tone='dark'] {
+  --deck-ink: #ffffff;
+  --deck-text: #f1f6f9;
+  --deck-muted: #dce7ee;
+  --deck-faint: #d0dfe8;
+  --deck-chrome: #cadbe5;
+  color: var(--deck-ink);
+}
+.deck-slide[data-slide-bg-tone='light'] {
+  --deck-ink: #111c22;
+  --deck-text: #22343d;
+  --deck-muted: #354852;
+  --deck-faint: #425660;
+  --deck-chrome: #4a5e68;
+  color: var(--deck-ink);
+}
+
+.deck-slide [data-aparencia].blk-has-cor {
+  --deck-ink: var(--blk-cor);
+  --deck-text: var(--blk-cor);
+  color: var(--blk-cor);
+}
+
+.deck-slide [data-aparencia].blk-has-fundo {
+  background: var(--blk-fundo);
+  border-radius: var(--deck-radius);
+}
+.deck-slide
+  [data-aparencia]:is(.blk-has-fundo, .blk-has-borda):not(.d-photo):not(.d-comparison):not(.d-dynamic):not(
+    .d-object3d
+  ):not(.d-cutout-text):not(.d-video) {
+  padding: 1.4cqw 1.8cqw;
+}
+.deck-slide [data-aparencia].blk-bg-dark:not(.blk-has-cor) {
+  --deck-ink: #ffffff;
+  --deck-text: #f1f6f9;
+  --deck-muted: #dce7ee;
+  --deck-faint: #d0dfe8;
+  color: #ffffff;
+}
+.deck-slide [data-aparencia].blk-bg-light:not(.blk-has-cor) {
+  --deck-ink: #111c22;
+  --deck-text: #22343d;
+  --deck-muted: #354852;
+  --deck-faint: #425660;
+  color: #111c22;
+}
+
+.deck-slide [data-aparencia].blk-has-borda {
+  box-shadow: inset 0 0 0 1.5px var(--blk-borda);
+  border-radius: var(--deck-radius);
+}
+
+.deck-slide [data-aparencia].blk-has-align {
+  text-align: var(--blk-align);
+}
+
+/* Lista centralizada (ou à direita): o ponto/número entra na linha e acompanha o texto
+   (marcador "outside" ficaria preso na margem esquerda). */
+.deck-slide .d-list:is(.blk-align-center, .blk-align-right) :is(ul, ol) {
+  list-style-position: inside;
+  padding-inline-start: 0;
+}
+
+.deck-slide .d-list:is(.blk-align-center, .blk-align-right) li {
+  padding-inline-start: 0;
+}
+
+.deck-slide .d-list:is(.blk-align-center, .blk-align-right) .item-label {
+  margin-inline-start: 0;
+}
+
+/* ——— Opções da lista (src/lib/blocos/lista/opcoes.ts) ——— */
+
+/* Título relativo aos itens, com a mesma regra em qualquer posição. */
+.deck-slide .d-list.lista-titulo-igual > h2 {
+  font-size: var(--deck-font-corpo);
+}
+
+.deck-slide .d-list.lista-titulo-menor > h2 {
+  font-size: var(--deck-font-secundario);
+}
+
+.deck-slide .d-list.lista-tem-espaco-titulo > h2 {
+  margin-bottom: var(--lista-espaco-titulo);
+}
+
+/* Numeração de primeiro nível. Os sufixos ")" precisam de @counter-style. */
+@counter-style nuwell-lista-paren {
+  system: extends decimal;
+  suffix: ') ';
+}
+
+@counter-style nuwell-lista-alfa-paren {
+  system: extends lower-alpha;
+  suffix: ') ';
+}
+
+.deck-slide .d-list.lista-numero-paren > ol {
+  list-style-type: nuwell-lista-paren;
+}
+
+.deck-slide .d-list.lista-numero-alfa > ol {
+  list-style-type: nuwell-lista-alfa-paren;
+}
+
+.deck-slide .d-list.lista-numero-alfa-maiuscula > ol {
+  list-style-type: upper-alpha;
+}
+
+.deck-slide .d-list.lista-numero-romano > ol {
+  list-style-type: lower-roman;
+}
+
+/* Símbolo dos itens com marcador (todos os níveis não numerados). */
+.deck-slide .d-list.lista-marcador-traco ul {
+  list-style-type: '–  ';
+}
+
+.deck-slide .d-list.lista-marcador-seta ul {
+  list-style-type: '→  ';
+}
+
+.deck-slide .d-list.lista-marcador-check ul {
+  list-style-type: '✓  ';
+}
+
+.deck-slide .d-list.lista-marcador-nenhum ul {
+  list-style: none;
+}
+
+.deck-slide .d-list.lista-marcador-nenhum > ul {
+  padding-inline-start: 0;
+}
+
+.deck-slide .d-list.lista-tem-cor-marcador li::marker {
+  color: var(--lista-cor-marcador);
+}
+
+/* Lista horizontal: itens lado a lado, sem ponto; o número (se houver) fica na linha.
+   Só chega aqui quando cabe (`listaHorizontal` em opcoes.ts). */
+.deck-slide .d-list.lista-horizontal > :is(ul, ol) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: var(--lista-espaco, 0.3em);
+  padding-inline-start: 0;
+  list-style-position: inside;
+}
+
+.deck-slide .d-list.lista-horizontal > ul {
+  list-style: none;
+}
+
+.deck-slide .d-list.lista-horizontal > :is(ul, ol) > li {
+  margin: 0;
+  padding: 0;
+}
+
+.deck-slide .d-list.lista-horizontal.blk-align-center > :is(ul, ol) {
+  justify-content: center;
+}
+
+.deck-slide .d-list.lista-horizontal.blk-align-right > :is(ul, ol) {
+  justify-content: flex-end;
+}
+
+/* O separador vem depois de cada item (antes do número do próximo). */
+.deck-slide .d-list.lista-horizontal > :is(ul, ol) > li:not(:last-child)::after {
+  margin-inline: calc(0.4em + var(--lista-espaco, 0.3em));
+  color: var(--lista-cor-marcador, currentColor);
+  opacity: 0.55;
+}
+
+.deck-slide .d-list.lista-separador-barra > :is(ul, ol) > li:not(:last-child)::after {
+  content: '|';
+}
+
+.deck-slide .d-list.lista-separador-ponto > :is(ul, ol) > li:not(:last-child)::after {
+  content: '·';
+  font-weight: 700;
+}
+
+.deck-slide .d-list.lista-separador-espaco > :is(ul, ol) > li:not(:last-child)::after {
+  content: '';
+  margin-inline-end: calc(0.8em + var(--lista-espaco, 0.3em));
+}
+
+/* Exercícios com solução: a lista usa a largura do conteúdo, e cada resposta
+   começa logo depois do seu enunciado. */
+.deck-slide .d-list.lista-tem-solucoes > :is(ul, ol) {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.deck-slide .d-list.lista-tem-solucoes.blk-align-center > :is(ul, ol) {
+  margin-inline: auto;
+}
+
+/* Duas colunas: o item não se parte entre elas. */
+.deck-slide .d-list.lista-colunas-2 > :is(ul, ol) {
+  columns: 2;
+  column-gap: 2em;
+}
+
+.deck-slide .d-list.lista-colunas-2 > :is(ul, ol) > li {
+  break-inside: avoid;
+  /* Espaço embaixo, não em cima: o primeiro item da 2ª coluna fica alinhado ao topo. */
+  margin-top: 0;
+  margin-bottom: var(--lista-espaco, 0.3em);
+}
+
+.deck-slide .deck-content > .d-title[data-sem-subtitulo] p {
+  display: none;
+}
+
+.deck-slide .deck-content > .d-title.blk-has-secundaria p {
+  color: var(--blk-secundaria);
+}
+
+.deck-slide .d-metric.blk-has-secundaria > p,
+.deck-slide .d-photo.blk-has-secundaria figcaption,
+.deck-slide .d-list.blk-has-secundaria > h2,
+.deck-slide .d-quote.blk-has-secundaria cite,
+.deck-slide .d-box.blk-has-secundaria > h2 {
+  color: var(--blk-secundaria);
+}
+
+/* A lista Beamer define a própria cor (muted), impedindo que herde a cor do bloco. */
+.deck-slide .d-list.blk-has-cor ul,
+.deck-slide .d-list.blk-has-cor ol {
+  color: var(--blk-cor);
+}
+
+.deck-slide .d-list.blk-has-fundo {
+  background-color: var(--blk-fundo);
+}
+
+/* Espaço entre itens: lido por BeamerList e pela lista em edição (padrão .3em). */
+.deck-slide .d-list.blk-has-espaco {
+  --lista-espaco: var(--blk-espaco);
+}
+
+.deck-slide .d-equation.blk-has-align {
+  justify-content: var(--blk-align);
+}
+
+.deck-slide .deck-content > .d-title.blk-has-espaco p {
+  margin-top: var(--blk-espaco);
+}
+
+/* Caixa: a aparência personalizada recolore o visual escolhido (moldura, sublinhado ou sombra dura). */
+.deck-slide .d-box.blk-has-cor > h2 {
+  color: var(--blk-cor);
+}
+.deck-slide .d-box[data-box-visual='sombra'].blk-has-cor > h2 {
+  color: var(--ink-inverse);
+}
+.deck-slide .d-box.blk-has-borda {
+  --caixa-cor: var(--blk-borda);
+  box-shadow: none;
+}
+.deck-slide .d-box[data-box-visual='sombra'].blk-has-borda {
+  box-shadow: var(--sombra) var(--sombra) 0 var(--blk-borda);
+}

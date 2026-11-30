@@ -1,0 +1,199 @@
+/* Paleta unificada de syntax highlighting + faixas suaves por tipo de bloco
+   para Beamer (LaTeX/BibTeX) e Markdown nuwell.
+   Usa peso regular idêntico ao <textarea> para manter alinhamento exato do cursor. */
+
+:root {
+  --syn-blk-titulo: #334e80;
+  --syn-blk-texto: #52627a;
+  --syn-blk-timeline: #1d7a74;
+  --syn-blk-caixa: #6b50a8;
+  --syn-blk-equacao: #a86418;
+  --syn-blk-indicador: #256f96;
+  --syn-blk-figura: #a6466b;
+  --syn-blk-lista: #2d7a56;
+  --syn-blk-codigo: #4d58a8;
+  --syn-blk-citacao: #7c528f;
+  --syn-blk-comparacao: #b04a5a;
+  --syn-blk-tabela: #2b6cb0;
+  --syn-blk-colunas: #356fd1;
+  --syn-blk-slide: #356fd1;
+}
+
+.syn-line-dim {
+  opacity: 0.44;
+  transition: opacity 160ms ease;
+}
+
+.syn-blk-band[data-blk-tipo='titulo'] {
+  --syn-blk-c: var(--syn-blk-titulo);
+}
+.syn-blk-band[data-blk-tipo='texto'] {
+  --syn-blk-c: var(--syn-blk-texto);
+}
+.syn-blk-band[data-blk-tipo='timeline'] {
+  --syn-blk-c: var(--syn-blk-timeline);
+}
+.syn-blk-band[data-blk-tipo='caixa'] {
+  --syn-blk-c: var(--syn-blk-caixa);
+}
+.syn-blk-band[data-blk-tipo='equacao'] {
+  --syn-blk-c: var(--syn-blk-equacao);
+}
+.syn-blk-band[data-blk-tipo='indicador'] {
+  --syn-blk-c: var(--syn-blk-indicador);
+}
+.syn-blk-band[data-blk-tipo='figura'] {
+  --syn-blk-c: var(--syn-blk-figura);
+}
+.syn-blk-band[data-blk-tipo='lista'] {
+  --syn-blk-c: var(--syn-blk-lista);
+}
+.syn-blk-band[data-blk-tipo='codigo'] {
+  --syn-blk-c: var(--syn-blk-codigo);
+}
+.syn-blk-band[data-blk-tipo='citacao'] {
+  --syn-blk-c: var(--syn-blk-citacao);
+}
+.syn-blk-band[data-blk-tipo='comparacao'] {
+  --syn-blk-c: var(--syn-blk-comparacao);
+}
+.syn-blk-band[data-blk-tipo='tabela'] {
+  --syn-blk-c: var(--syn-blk-tabela);
+}
+.syn-blk-band[data-blk-tipo='colunas'] {
+  --syn-blk-c: var(--syn-blk-colunas);
+}
+.syn-blk-band[data-blk-tipo='slide'] {
+  --syn-blk-c: var(--syn-blk-slide);
+}
+
+.syn-blk-band[data-blk-tipo] {
+  background: color-mix(in srgb, var(--syn-blk-c) 5.5%, transparent);
+}
+.syn-blk-band[data-blk-tipo].is-dimmed {
+  background: color-mix(in srgb, var(--syn-blk-c) 2.5%, transparent);
+}
+.syn-blk-band[data-blk-tipo].is-blk-start {
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+}
+.syn-blk-band[data-blk-tipo].is-blk-end {
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+
+.syn-blk-label {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  height: 17px;
+  line-height: 17px;
+  border-radius: 5px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.syn-blk-label i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--syn-blk-c, var(--accent));
+  flex: none;
+}
+
+.syn-comment {
+  color: color-mix(in srgb, var(--muted) 78%, transparent);
+  font-style: italic;
+}
+
+.syn-keyword {
+  color: var(--accent);
+}
+
+.syn-cmd {
+  color: #2563eb;
+}
+
+.syn-directive {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-radius: 3px;
+}
+
+.syn-id {
+  color: #7c3aed;
+}
+
+.syn-env {
+  color: #0d7a5f;
+}
+
+.syn-key {
+  color: #9a5b13;
+}
+
+.syn-str {
+  color: #166534;
+}
+
+.syn-math {
+  color: #b45309;
+  background: color-mix(in srgb, #f59e0b 10%, transparent);
+  border-radius: 2px;
+}
+
+.syn-heading {
+  color: var(--deep-ink, var(--ink));
+}
+
+.syn-quote {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.syn-code {
+  color: #6d28d9;
+  background: color-mix(in srgb, #7c3aed 8%, transparent);
+  border-radius: 2px;
+}
+
+.syn-fence {
+  color: #6d28d9;
+}
+
+.syn-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.syn-strong {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+
+.syn-em {
+  font-style: italic;
+}
+
+.syn-punct {
+  color: var(--muted);
+}
+
+.syn-sep {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent);
+  border-radius: 3px;
+}

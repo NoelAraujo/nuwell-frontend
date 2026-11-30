@@ -1,0 +1,17 @@
+dist
+node_modules
+projetos
+public
+vendor
+experimentos
+mockups
+assets-originais
+homepage
+agent
+test-fixtures
+package-lock.json
+*.ndjson
+src/lib/block-studio/equacao/graficos/engine.bundle.js
+src/lib/block-studio/equacao/graficos/plotly.min.js
+src/lib/blocos/codigo/execucao/vendor
+vite/templates

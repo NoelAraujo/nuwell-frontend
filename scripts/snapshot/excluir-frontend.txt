@@ -1,0 +1,19 @@
+# Prefixos/arquivos que ficam LOCAIS (docs/AUDITORIA-CONTEUDO.md, item 2.1). Um por linha.
+docs/monografia-s-score.zip
+docs/slides-aulas-colecao.zip
+projetos/
+experimentos/
+.playwright-cli/
+.claude/
+.agents/
+agent/
+assets-originais/img/
+skills-lock.json
+PLANO-PUBLICACAO.md
+# notas internas do processo de publicação (com caminhos da máquina local)
+docs/ACOPLAMENTOS-WORKSPACE.md
+docs/AUDITORIA-CONTEUDO.md
+docs/BASELINE-1.1.md
+docs/REQUISITOS-VERIFICACAO.md
+docs/VALIDACAO-CLONES-INDEPENDENTES.md
+docs/PARIDADE-LEGADO.md

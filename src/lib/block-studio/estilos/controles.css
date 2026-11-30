@@ -1,0 +1,554 @@
+/* Contrato dos controles dos estúdios. Carregar depois dos estilos por bloco. */
+.studio-controls {
+  --studio-control-height: 36px;
+  --studio-control-gap: 12px;
+  --studio-swatch-size: 32px;
+  min-width: 0;
+  font: 13px/1.45 var(--font-ui);
+  color: var(--ink);
+}
+
+.studio-controls .studio-control-stack,
+.studio-controls.studio-control-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  align-content: start;
+}
+
+.studio-controls .studio-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--studio-control-gap);
+  min-width: 0;
+  margin: 0;
+}
+
+.studio-controls .studio-control-field,
+.studio-controls .studio-color-custom {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  font: 13px/1.45 var(--font-ui);
+  color: var(--ink);
+}
+
+.studio-controls .studio-control-field > :is(span, output) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-controls .studio-control-field output {
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-controls
+  .studio-control-field
+  :is(input:not([type='range']):not([type='color']):not([type='checkbox']):not([type='radio']), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--studio-control-height);
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  caret-color: var(--accent);
+}
+
+.studio-controls .studio-control-field textarea {
+  min-height: 112px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+
+.studio-controls
+  .studio-control-field
+  textarea:is([data-k='code'], [data-k='source'], [data-eq-field='latex'], [data-eq-field='matrix']) {
+  font-family: var(--font-mono);
+  line-height: 1.5;
+  tab-size: 2;
+}
+
+.studio-controls .studio-control-field input[type='range'] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+}
+
+.studio-controls .studio-control-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--studio-control-height);
+  margin: 0;
+  font: 13px/1.45 var(--font-ui);
+  color: var(--ink);
+}
+
+.studio-controls .studio-control-check input:not(.switch) {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.studio-controls .studio-control-actions,
+.studio-controls .studio-control-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.studio-controls :is(.studio-control-actions, .studio-control-choice) > button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  min-height: var(--studio-control-height);
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font: 13px/1.35 var(--font-ui);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  cursor: pointer;
+}
+
+.studio-controls .studio-control-choice > button {
+  flex: 1 1 auto;
+}
+
+.studio-controls :is(.studio-control-actions, .studio-control-choice) > button:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+.studio-controls .studio-control-choice > button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.studio-controls .studio-control-actions > button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font-weight: 600;
+}
+
+.studio-controls .studio-control-actions > button.primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.studio-controls :is(.studio-control-actions, .studio-control-choice) > button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.studio-controls .studio-control-note {
+  margin: 0;
+  font: 12px/1.5 var(--font-ui);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.studio-controls .studio-color-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.studio-controls .studio-color-reset {
+  justify-self: start;
+  min-height: 0;
+  font-size: 12px;
+}
+
+.studio-controls .studio-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px;
+}
+
+/* Fixar os dois eixos evita que o min-height dos botões ou o flex deformem a cor. */
+.studio-controls :is(.studio-swatches, .studio-color-line) .studio-swatch {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: 0 0 var(--studio-swatch-size);
+  width: var(--studio-swatch-size);
+  min-width: var(--studio-swatch-size);
+  max-width: var(--studio-swatch-size);
+  height: var(--studio-swatch-size);
+  min-height: var(--studio-swatch-size);
+  max-height: var(--studio-swatch-size);
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--studio-swatch-color);
+  color: var(--studio-swatch-ink, var(--ink));
+  box-shadow: none;
+  font: 600 13px/1 var(--font-ui);
+  cursor: pointer;
+}
+
+.studio-controls :is(.studio-swatches, .studio-color-line) .studio-swatch:hover:not(:disabled) {
+  background: var(--studio-swatch-color);
+  outline: 2px solid var(--line-strong);
+  outline-offset: 2px;
+}
+
+.studio-controls :is(.studio-swatches, .studio-color-line) .studio-swatch[aria-pressed='true'] {
+  background: var(--studio-swatch-color);
+  color: var(--studio-swatch-ink, var(--ink));
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.studio-controls :is(.studio-swatches, .studio-color-line) .studio-swatch > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.studio-controls .studio-color-custom {
+  flex: 0 1 auto;
+  justify-items: start;
+}
+
+.studio-controls
+  :is(.studio-color-custom, .studio-control-field):not(.studio-color-custom--trigger)
+  input[type='color'] {
+  display: block;
+  box-sizing: border-box;
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  height: var(--studio-control-height);
+  min-height: var(--studio-control-height);
+  margin: 0;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  cursor: pointer;
+}
+
+/* ── Linha única de cor: chip + presets + HEX ─────────────────────────
+   O chip (--trigger) é o único gatilho da roda; presets aplicam direto. */
+.studio-controls .studio-color-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  border-bottom: none;
+}
+
+.studio-controls .studio-color-line .studio-swatch,
+.studio-controls .studio-color-line .studio-swatch.ttl-swatch {
+  flex: 0 0 24px;
+  width: 24px;
+  min-width: 24px;
+  max-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  max-height: 24px;
+  font-size: 11px;
+}
+
+.studio-controls .studio-color-divider {
+  width: 1px;
+  height: 18px;
+  flex: 0 0 1px;
+  margin-inline: 2px;
+  background: var(--line-soft);
+}
+
+.studio-controls .studio-color-hex {
+  margin-left: auto;
+  font: 400 12px/1 var(--font-mono);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+/* Chip: cor atual + marca de arco-íris (indica que abre a roda). */
+.studio-controls .studio-color-custom--trigger {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: 0 0 var(--studio-swatch-size);
+  width: var(--studio-swatch-size);
+  min-width: var(--studio-swatch-size);
+  height: var(--studio-swatch-size);
+  min-height: var(--studio-swatch-size);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--custom-color-preview, var(--panel));
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--panel);
+  transition: outline-color var(--motion-fast, 120ms) var(--motion-ease);
+}
+
+.studio-controls .studio-color-custom--trigger:hover {
+  outline: 2px solid var(--line-strong);
+  outline-offset: 2px;
+}
+
+.studio-controls .studio-color-custom--trigger:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.studio-controls .studio-color-custom--trigger::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--panel), var(--panel)) padding-box,
+    conic-gradient(#e66, #ed0, #6c6, #6cf, #c6c, #e66) border-box;
+  border: 1.5px solid transparent;
+  box-shadow: 0 0 0 1.5px var(--panel);
+  pointer-events: none;
+}
+
+.studio-controls .studio-color-custom--trigger input[type='color'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.studio-controls
+  :is(
+    .studio-control-field,
+    .studio-control-check,
+    .studio-color-custom,
+    .studio-control-actions,
+    .studio-control-choice,
+    .studio-swatches
+  )
+  :is(input, select, textarea, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.studio-controls :is(input, select, textarea):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* SettingsSlider conserva a mesma geometria nas configurações globais e nos estúdios. */
+.studio-controls .settings-row.settings-slider-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 12px 0;
+  margin: 0;
+}
+.studio-controls .settings-slider-row > div:first-child {
+  grid-column: 1;
+  grid-row: 1;
+}
+.studio-controls .settings-slider-row label {
+  font-weight: 500;
+}
+.studio-controls .settings-slider-value {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.studio-controls .settings-slider-row > input {
+  grid-column: 1/-1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+.studio-controls .settings-slider-limits {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: space-between;
+  margin-top: -8px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Interruptor compartilhado pelos painéis do estúdio. */
+.studio-controls .settings-switch.studio-settings-switch {
+  position: relative;
+  box-sizing: border-box;
+  width: 32px;
+  min-width: 32px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--accent);
+  line-height: 0;
+  gap: 0;
+  flex: 0 0 32px;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  cursor: pointer;
+  transition: background-color 140ms var(--motion-ease);
+}
+
+/* A área de toque cresce sem mudar a geometria visual do switch compartilhado. */
+.settings-switch.studio-settings-switch::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.settings-switch.studio-settings-switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--panel);
+  transform: translateX(12px);
+  transition: transform 140ms var(--motion-ease);
+}
+
+.settings-switch.studio-settings-switch[aria-checked='false'] {
+  background: var(--n-400);
+}
+
+.settings-switch.studio-settings-switch[aria-checked='false'] span {
+  transform: translateX(0);
+}
+
+.settings-switch.studio-settings-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.settings-switch.studio-settings-switch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .settings-switch.studio-settings-switch[aria-checked='true']:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .settings-switch.studio-settings-switch[aria-checked='false']:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent) 24%, var(--n-400));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-switch.studio-settings-switch,
+  .settings-switch.studio-settings-switch span {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .settings-switch.studio-settings-switch {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+    background: Highlight;
+  }
+
+  .settings-switch.studio-settings-switch[aria-checked='false'] {
+    background: ButtonFace;
+  }
+
+  .settings-switch.studio-settings-switch span {
+    background: HighlightText;
+  }
+
+  .settings-switch.studio-settings-switch[aria-checked='false'] span {
+    background: ButtonText;
+  }
+}
+
+.studio-controls .settings-row.studio-switch-row {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}

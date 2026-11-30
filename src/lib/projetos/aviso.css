@@ -1,0 +1,21 @@
+/* O AVISO DO ARQUIVO (F5). Quando o `deck.ndjson` muda POR FORA, a TELA muda — e este
+   aviso diz por que mudou (ou por que NÃO mudou, quando o arquivo não abre). Fica no
+   canto inferior direito, na camada de notificação, como os avisos do projeto.
+   As cores de alerta são as do `.layout-notice` (`styles/composition.css`), que é o
+   alerta que já existia aqui — não inventei um vermelho novo. */
+.aviso-do-arquivo{position:fixed;right:16px;bottom:16px;z-index:var(--layer-notification);display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px;max-width:min(520px,calc(100vw - 32px));padding:9px 8px 9px 11px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--radius-sm);background:var(--panel);box-shadow:var(--shadow-float);font-size:var(--font-size-md);color:var(--ink)}
+.aviso-do-arquivo.erro{border-color:var(--danger-line);border-left-color:var(--danger-strong);background:var(--danger-soft);color:var(--danger-strong)}
+.aviso-do-arquivo>svg{width:15px;height:15px;flex:0 0 15px;margin-top:1px;color:var(--accent)}
+.aviso-do-arquivo.erro>svg{color:var(--danger-strong)}
+.aviso-do-arquivo p{margin:0;line-height:1.5;overflow-wrap:anywhere}
+.aviso-do-arquivo button{margin-inline-start:auto;width:22px;height:22px;min-height:22px;padding:3px;color:inherit;opacity:.65}
+.aviso-do-arquivo button:hover:not(:disabled){opacity:1;background:transparent}
+.aviso-do-arquivo button svg{width:12px;height:12px;flex-basis:12px}
+.aviso-acoes{display:flex;gap:6px;flex-wrap:wrap;width:100%;padding-inline-start:23px}
+.aviso-acoes button{width:auto;height:auto;min-height:28px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel);color:var(--ink);opacity:1;font:inherit}
+.aviso-acoes button:last-child{border-color:var(--accent);background:var(--accent);color:var(--panel)}
+
+@media(prefers-reduced-motion:no-preference){
+  .aviso-do-arquivo{animation:aviso-do-arquivo-entra .18s ease-out}
+}
+@keyframes aviso-do-arquivo-entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}

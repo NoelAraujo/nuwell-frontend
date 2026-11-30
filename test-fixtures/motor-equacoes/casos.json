@@ -1,0 +1,2097 @@
+{
+  "classificacao": [
+    {
+      "id": "explicit-2d-parabola",
+      "latex": "y=x^2",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "explicit_2d",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "line_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 38
+      }
+    },
+    {
+      "id": "explicit-2d-seno",
+      "latex": "y=\\sin(x)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "explicit_2d",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "line_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 2
+      }
+    },
+    {
+      "id": "explicit-2d-cubica",
+      "latex": "f(x)=x^3-3x",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "explicit_2d",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "line_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 2
+      }
+    },
+    {
+      "id": "explicit-2d-reta",
+      "latex": "y=2x+1",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "explicit_2d",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "line_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "explicit-2d-sqrt",
+      "latex": "y=\\sqrt{x}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "explicit_2d",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "line_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "explicit-2d-exp",
+      "latex": "y=e^x",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "explicit_2d",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "line_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "explicit-2d-constante",
+      "latex": "y=1",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "O lado direito <b>1</b> nao parece uma expressao matematica interessante para plot."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "polar-cardioide",
+      "latex": "r=1+\\cos(\\theta)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "polar",
+            "familia": "visualization",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "polar"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "polar-rosa",
+      "latex": "r(\\theta)=2\\sin(3\\theta)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "polar",
+            "familia": "visualization",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "polar"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "surface-paraboloide",
+      "latex": "z=x^2+y^2",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "surface_3d",
+            "familia": "visualization",
+            "confianca": 0.8
+          },
+          {
+            "id": "contour_map",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "surface_3d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "surface-seno",
+      "latex": "z=\\sin(x)\\cos(y)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "surface_3d",
+            "familia": "visualization",
+            "confianca": 0.8
+          },
+          {
+            "id": "contour_map",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "surface_3d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "surface-exp",
+      "latex": "z=e^{-(x^2+y^2)}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "surface_3d",
+            "familia": "visualization",
+            "confianca": 0.8
+          },
+          {
+            "id": "contour_map",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "surface_3d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "surface-pm",
+      "latex": "z=\\pm\\sqrt{x^2+y^2}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "surface_3d_pm",
+            "familia": "visualization",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "surface_3d_pm"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "contour-map-sela",
+      "latex": "z=x^2-y^2",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "surface_3d",
+            "familia": "visualization",
+            "confianca": 0.8
+          },
+          {
+            "id": "contour_map",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "surface_3d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "parametric-2d",
+      "latex": "x=\\cos(t), y=\\sin(t)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "parametric_2d",
+            "familia": "visualization",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "parametric_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "parametric-2d-assinatura",
+      "latex": "x(t)=\\cos(t), y(t)=\\sin(t)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "parametric_2d",
+            "familia": "visualization",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "parametric_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "parametric-3d",
+      "latex": "x=\\cos(t), y=\\sin(t), z=t",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "parametric_3d",
+            "familia": "visualization",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "parametric_3d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "parametric-3d-helice",
+      "latex": "r(t)=(\\cos t,\\sin t,t)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "parametric_3d",
+            "familia": "visualization",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "parametric_3d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "parametric-surface",
+      "latex": "r(u,v)=(u,v,u^2+v^2)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "parametric_surface_3d",
+            "familia": "visualization",
+            "confianca": 0.95
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "parametric_surface_3d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "linear-constraint",
+      "latex": "x+y\\leq 4",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "linear_constraint",
+            "familia": "visualization",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "linear_constraint"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "linear-constraint-2",
+      "latex": "2x+3y\\le 6",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "linear_constraint",
+            "familia": "visualization",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "linear_constraint"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "vector-2d",
+      "latex": "F(x,y)=(-y,x)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "vector_field_2d",
+            "familia": "visualization",
+            "confianca": 0.85
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "vector_field_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "vector-2d-nomeado",
+      "latex": "\\vec{F}(x,y)=(x^2-y, x+y^2)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "vector_field_2d",
+            "familia": "visualization",
+            "confianca": 0.85
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "vector_field_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "vector-3d",
+      "latex": "F(x,y,z)=(y,-x,z)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "vector_field_3d",
+            "familia": "visualization",
+            "confianca": 0.85
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "vector_field_3d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "ode1",
+      "latex": "y'=y",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "ode_1st",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "ode_1st_order"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "ode1-fracao",
+      "latex": "\\frac{dy}{dx}=x-y",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "ode_1st",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "ode_1st_order"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "ode1-logistica",
+      "latex": "y'=y(1-y)",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "ode_1st",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "ode_1st_order"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "ode2",
+      "latex": "y''+y=0",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "ode_2nd",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "ode_2nd_order"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "ode2-d2",
+      "latex": "\\frac{d^2y}{dx^2}+y=0",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "ode_2nd",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "ode_2nd_order"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "ode2-pendulo",
+      "latex": "y''+\\sin(y)=0",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "ode_2nd",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "ode_2nd_order"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "pde-heat",
+      "latex": "u_t=u_{xx}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "pde_heat",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "pde_heat"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "pde-heat-alpha",
+      "latex": "u_t=\\alpha u_{xx}",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "O coeficiente de difusao <b>alpha</b> usa variaveis nao suportadas: <b>alpha</b>."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "pde-heat-var",
+      "latex": "u_t=(1+x)u_{xx}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "pde_heat",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "pde_heat",
+            "line_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "definite-integral",
+      "latex": "\\int_0^1 x^2\\,dx",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "definite_integral",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "definite_integral"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "definite-integral-trig",
+      "latex": "\\int_0^{\\pi} \\sin(x)\\,dx",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "definite_integral",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "definite_integral"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "definite-integral-impar",
+      "latex": "\\int_{-1}^{1} x^3\\,dx",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "definite_integral",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "definite_integral"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "indefinite-integral",
+      "latex": "\\int x^2\\,dx",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "indefinite_integral",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "indefinite_integral"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "indefinite-integral-cos",
+      "latex": "\\int \\cos(x)\\,dx",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "indefinite_integral",
+            "familia": "visualization",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "indefinite_integral"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "limit-sin",
+      "latex": "\\lim_{x\\to0} \\frac{\\sin x}{x}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "limit",
+            "familia": "algebra",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Entrada <b>lim_{x to 0} ((sin(x))/(x))</b> nao forma uma expressao matematica plotavel."
+        }
+      },
+      "observacao": {
+        "tempoMs": 6
+      }
+    },
+    {
+      "id": "limit-inf",
+      "latex": "\\lim_{x\\to\\infty} \\frac{1}{x}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "limit",
+            "familia": "algebra",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Entrada <b>lim_{x to Infinity} ((1)/(x))</b> nao forma uma expressao matematica plotavel."
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "limit-lhopital",
+      "latex": "\\lim_{x\\to 0}\\frac{1-\\cos x}{x^2}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "limit",
+            "familia": "algebra",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Entrada <b>lim_{x to 0} ((1-cos(x))/(x^2))</b> nao forma uma expressao matematica plotavel."
+        }
+      },
+      "observacao": {
+        "tempoMs": 4
+      }
+    },
+    {
+      "id": "determinant-2",
+      "latex": "\\begin{vmatrix}1&2\\\\3&4\\end{vmatrix}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "determinant",
+            "familia": "matrix",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Expressao matricial detectada. Use Heatmap da matriz em vez de Plot 2D."
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "determinant-3",
+      "latex": "\\begin{vmatrix}1&2&3\\\\4&5&6\\\\7&8&10\\end{vmatrix}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "determinant",
+            "familia": "matrix",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Expressao matricial detectada. Use Heatmap da matriz em vez de Plot 2D."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "determinant-4",
+      "latex": "\\begin{vmatrix}1&0&0&0\\\\0&1&0&0\\\\0&0&1&0\\\\0&0&0&1\\end{vmatrix}",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Expressao matricial detectada. Use Heatmap da matriz em vez de Plot 2D."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "determinant-bmatrix",
+      "latex": "\\det\\begin{bmatrix}2&1\\\\1&2\\end{bmatrix}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "determinant",
+            "familia": "matrix",
+            "confianca": 0.98
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Expressao matricial detectada. Use Heatmap da matriz em vez de Plot 2D."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "matrix-heatmap",
+      "latex": "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "matrix_heatmap",
+            "familia": "matrix",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Expressao matricial detectada. Use Heatmap da matriz em vez de Plot 2D."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "matrix-heatmap-3",
+      "latex": "\\begin{bmatrix}1&2&3\\\\4&5&6\\\\7&8&9\\end{bmatrix}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "matrix_heatmap",
+            "familia": "matrix",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Expressao matricial detectada. Use Heatmap da matriz em vez de Plot 2D."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "matrix-heatmap-pmatrix",
+      "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "matrix_heatmap",
+            "familia": "matrix",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Expressao matricial detectada. Use Heatmap da matriz em vez de Plot 2D."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "matrix-product-linha-coluna",
+      "latex": "\\begin{bmatrix}1&2\\end{bmatrix}\\cdot\\begin{bmatrix}3\\\\4\\end{bmatrix}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "matrix_product",
+            "familia": "matrix",
+            "confianca": 0.98
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Expressao matricial detectada. Use Heatmap da matriz em vez de Plot 2D."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "matrix-product-2x2-com-cdot",
+      "latex": "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}\\cdot\\begin{bmatrix}5&6\\\\7&8\\end{bmatrix}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "matrix_product",
+            "familia": "matrix",
+            "confianca": 0.98
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Expressao matricial detectada. Use Heatmap da matriz em vez de Plot 2D."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "matrix-product-justaposto",
+      "latex": "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}\\begin{bmatrix}5&6\\\\7&8\\end{bmatrix}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "matrix_heatmap",
+            "familia": "matrix",
+            "confianca": 1
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Expressao matricial detectada. Use Heatmap da matriz em vez de Plot 2D."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "gaussian-cases",
+      "latex": "\\begin{cases}x+y=2\\\\x-y=0\\end{cases}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "gaussian",
+            "familia": "algebra",
+            "confianca": 0.95
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "line_2d",
+            "line_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 2
+      }
+    },
+    {
+      "id": "gaussian-3x3",
+      "latex": "\\begin{cases}x+y+z=6\\\\2x-y+z=3\\\\x+2y-z=2\\end{cases}",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "gaussian",
+            "familia": "algebra",
+            "confianca": 0.95
+          },
+          {
+            "id": "contour_map",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "surface_3d",
+            "surface_3d",
+            "surface_3d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "simplex-max",
+      "latex": "\\max Z = 3x + 2y\\\\x + y \\leq 4\\\\x \\leq 2\\\\y \\leq 3\\\\x,y \\geq 0",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "simplex",
+            "familia": "algebra",
+            "confianca": 0.97
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 2
+      }
+    },
+    {
+      "id": "summation-quadrados",
+      "latex": "\\sum_{k=1}^{4} k^2",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "summation",
+            "familia": "algebra",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Equacao implicita — <b>sum_{k</b> = <b>1}^(4)*k^2</b> tem variaveis em ambos os lados. O engine precisa saber explicitamente qual e a variavel dependente."
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "summation-linear",
+      "latex": "\\sum_{k=1}^{10} k",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "summation",
+            "familia": "algebra",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Equacao implicita — <b>sum_{k</b> = <b>1}^(10)*k</b> tem variaveis em ambos os lados. O engine precisa saber explicitamente qual e a variavel dependente."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "summation-geometrica",
+      "latex": "\\sum_{k=1}^{5} 2^k",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "summation",
+            "familia": "algebra",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Equacao implicita — <b>sum_{k</b> = <b>1}^(5)*2^k</b> tem variaveis em ambos os lados. O engine precisa saber explicitamente qual e a variavel dependente."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "produtorio",
+      "latex": "\\prod_{k=1}^{4} k",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "summation",
+            "familia": "algebra",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Equacao implicita — <b>prod_{k</b> = <b>1}^(4)*k</b> tem variaveis em ambos os lados. O engine precisa saber explicitamente qual e a variavel dependente."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "root-x2-2",
+      "latex": "x^2-2=0",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "root_finding",
+            "familia": "algebra",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "O lado direito <b>0</b> nao parece uma expressao matematica interessante para plot."
+        }
+      },
+      "observacao": {
+        "tempoMs": 8
+      }
+    },
+    {
+      "id": "root-x3-8",
+      "latex": "x^3-8=0",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "root_finding",
+            "familia": "algebra",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "O lado direito <b>0</b> nao parece uma expressao matematica interessante para plot."
+        }
+      },
+      "observacao": {
+        "tempoMs": 2
+      }
+    },
+    {
+      "id": "root-cos",
+      "latex": "\\cos(x)=0",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "root_finding",
+            "familia": "algebra",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "line_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 3
+      }
+    },
+    {
+      "id": "root-exp",
+      "latex": "x^2-e=0",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "root_finding",
+            "familia": "algebra",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "O lado direito <b>0</b> nao parece uma expressao matematica interessante para plot."
+        }
+      },
+      "observacao": {
+        "tempoMs": 2
+      }
+    },
+    {
+      "id": "conica-circulo",
+      "latex": "x^2+y^2=4",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "explicit_2d",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "line_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "quadrica-esfera",
+      "latex": "x^2+y^2+z^2=1",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "surface_3d_pm",
+            "familia": "visualization",
+            "confianca": 0.9
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "surface_3d_pm"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "rejeicao-texto-livre",
+      "latex": "Olá, como vai?",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Entrada <b>Olá, como vai?</b> nao forma uma expressao matematica plotavel."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-latex-invalido",
+      "latex": "y = (",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Lado direito invalido em <b>y = (</b>."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-fracao-incompleta",
+      "latex": "\\frac{1}{",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Entrada <b>\\frac{1}{</b> nao forma uma expressao matematica plotavel."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-vazio",
+      "latex": "   ",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-so-numero",
+      "latex": "42",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Entrada <b>42</b> e ambigua para plot automatico."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-identidade-numerica",
+      "latex": "1+2=3",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Identidade numerica: <b>1+2 = 3</b> e sempre verdadeira. Nao ha funcao para plotar."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-contradicao-numerica",
+      "latex": "1+1=3",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Contradicao: <b>1+1 ≠ 3</b> (2.0000 ≠ 3.0000)."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-operador-orfao",
+      "latex": "y = \\cdot x",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Lado direito invalido em <b>y = \\cdot x</b>."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-edp-onda",
+      "latex": "u_{tt}=u_{xx}",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Equacao de onda <b>u_tt=u_xx</b> — derivada temporal de 2a ordem (<code>_tt</code>) nao suportada. O engine suporta apenas EDPs do tipo difusao (<code>u_t = α·u_xx</code>)."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-laplace",
+      "latex": "u_{xx}+u_{yy}=0",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Equacao de Laplace/Poisson <b>u_xx+u_yy=0</b> — solver 2D em malha espacial nao suportado."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-superficie-3-variaveis",
+      "latex": "z=x+y+z",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Superficie <b>z=x+y+z</b> usa 3 variaveis independentes (x, y, z). O engine suporta no maximo 2 para z = f(x,y)."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-ambiente-align",
+      "latex": "\\begin{align}y&=x^2\\\\z&=x+y\\end{align}",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicao": "Ambiente multi-linha (align, gather, etc.) não é plottável diretamente."
+        }
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "rejeicao-gigante-20000",
+      "latex": "y=x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4+x^0+x^1+x^2+x^3+x^4",
+      "esperado": {
+        "deteccoes": [
+          {
+            "id": "explicit_2d",
+            "familia": "visualization",
+            "confianca": 0.7
+          }
+        ],
+        "plot": {
+          "plotavel": true,
+          "candidatos": [
+            "line_2d"
+          ],
+          "rejeicao": null
+        }
+      },
+      "observacao": {
+        "tempoMs": 170
+      }
+    },
+    {
+      "id": "rejeicao-aninhamento-profundo",
+      "latex": "y=((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((x))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicaoContem": "Lado direito invalido em <b>y=((((((((((((((((((((((((((((((((((((((((((((((((((",
+          "rejeicaoTamanho": 6036
+        }
+      },
+      "observacao": {
+        "tempoMs": 16
+      }
+    },
+    {
+      "id": "rejeicao-aninhamento-12000",
+      "latex": "y=((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((x))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))",
+      "esperado": {
+        "deteccoes": [],
+        "plot": {
+          "plotavel": false,
+          "candidatos": [],
+          "rejeicaoContem": "Lado direito invalido em <b>y=((((((((((((((((((((((((((((((((((((((((((((((((((",
+          "rejeicaoTamanho": 24036
+        }
+      },
+      "observacao": {
+        "tempoMs": 71
+      }
+    }
+  ],
+  "numericos": [
+    {
+      "id": "limite-sin-x-sobre-x",
+      "entrada": {
+        "tipo": "limit",
+        "latex": "\\lim_{x\\to0} \\frac{\\sin x}{x}"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "kind": "finite",
+        "latex": "1",
+        "text": "1",
+        "numeric": 0.9999999998345933
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "limite-1-sobre-x-infinito",
+      "entrada": {
+        "tipo": "limit",
+        "latex": "\\lim_{x\\to\\infty} \\frac{1}{x}"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "kind": "finite",
+        "latex": "0",
+        "text": "0",
+        "numeric": 0
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "limite-1-menos-cos",
+      "entrada": {
+        "tipo": "limit",
+        "latex": "\\lim_{x\\to 0}\\frac{1-\\cos x}{x^2}"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "kind": "finite",
+        "latex": "\\frac{1}{2}",
+        "text": "1/2",
+        "numeric": 0.5
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "limite-1-sobre-x-zero",
+      "entrada": {
+        "tipo": "limit",
+        "latex": "\\lim_{x\\to 0} \\frac{1}{x}"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "kind": "does-not-exist",
+        "latex": "\\text{nao existe}",
+        "text": "nao existe"
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "determinante-2x2",
+      "entrada": {
+        "tipo": "determinant",
+        "latex": "\\begin{vmatrix}1&2\\\\3&4\\end{vmatrix}"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "numericValue": -2,
+        "size": 2
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "determinante-3x3",
+      "entrada": {
+        "tipo": "determinant",
+        "latex": "\\begin{vmatrix}1&2&3\\\\4&5&6\\\\7&8&10\\end{vmatrix}"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "numericValue": -3,
+        "size": 3
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "produto-linha-coluna",
+      "entrada": {
+        "tipo": "matrix_product",
+        "latex": "\\begin{bmatrix}1&2\\end{bmatrix}\\cdot\\begin{bmatrix}3\\\\4\\end{bmatrix}"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "result": [
+          [
+            11
+          ]
+        ]
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "produto-2x2",
+      "entrada": {
+        "tipo": "matrix_product",
+        "latex": "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}\\cdot\\begin{bmatrix}5&6\\\\7&8\\end{bmatrix}"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "result": [
+          [
+            19,
+            22
+          ],
+          [
+            43,
+            50
+          ]
+        ]
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "gauss-2x2-unico",
+      "entrada": {
+        "tipo": "gaussian",
+        "latex": "\\begin{cases}x+y=2\\\\x-y=0\\end{cases}"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "solution": [
+          1,
+          1
+        ],
+        "hasUniqueSolution": true
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "gauss-3x3-unico",
+      "entrada": {
+        "tipo": "gaussian",
+        "latex": "\\begin{cases}x+y+z=6\\\\2x-y+z=3\\\\x+2y-z=2\\end{cases}"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "solution": [
+          0.9999999999999998,
+          2.0000000000000004,
+          3.0000000000000004
+        ],
+        "hasUniqueSolution": true
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "gauss-inconsistente",
+      "entrada": {
+        "tipo": "gaussian",
+        "latex": "\\begin{cases}x+y=2\\\\x+y=3\\end{cases}"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "solution": null,
+        "hasUniqueSolution": false
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "newton-raiz-2",
+      "entrada": {
+        "tipo": "root_finding",
+        "latex": "x^2-2=0",
+        "settings": {
+          "x0": 1,
+          "maxIterations": 20
+        }
+      },
+      "tolerancia": 0.000002,
+      "esperado": {
+        "mode": "multi",
+        "raizes": [
+          -1.4142150878906254,
+          1.414215087890625
+        ],
+        "convergiu": true
+      },
+      "observacao": {
+        "tempoMs": 34
+      }
+    },
+    {
+      "id": "newton-raiz-cubica-8",
+      "entrada": {
+        "tipo": "root_finding",
+        "latex": "x^3-8=0",
+        "settings": {
+          "x0": 1,
+          "maxIterations": 20
+        }
+      },
+      "tolerancia": 0.000002,
+      "esperado": {
+        "mode": "multi",
+        "raizes": [
+          1.9999987792968745
+        ],
+        "convergiu": true
+      },
+      "observacao": {
+        "tempoMs": 5
+      }
+    },
+    {
+      "id": "newton-cos",
+      "entrada": {
+        "tipo": "root_finding",
+        "latex": "\\cos(x)=0",
+        "settings": {
+          "x0": 1,
+          "maxIterations": 20
+        }
+      },
+      "tolerancia": 0.000002,
+      "esperado": {
+        "mode": "multi",
+        "raizes": [
+          -4.712391357421874,
+          -1.5707995605468754,
+          1.5707995605468745,
+          4.712391357421874
+        ],
+        "convergiu": true
+      },
+      "observacao": {
+        "tempoMs": 5
+      }
+    },
+    {
+      "id": "somatorio-quadrados-1-4",
+      "entrada": {
+        "tipo": "summation",
+        "latex": "\\sum_{k=1}^{4} k^2"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "operator": "sum",
+        "total": "30",
+        "totalTerms": 4,
+        "isSymbolic": false
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "somatorio-k-1-10",
+      "entrada": {
+        "tipo": "summation",
+        "latex": "\\sum_{k=1}^{10} k"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "operator": "sum",
+        "total": "55",
+        "totalTerms": 10,
+        "isSymbolic": false
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "produtorio-1-4",
+      "entrada": {
+        "tipo": "summation",
+        "latex": "\\prod_{k=1}^{4} k"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "operator": "prod",
+        "total": "24",
+        "totalTerms": 4,
+        "isSymbolic": false
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "simplex-max",
+      "entrada": {
+        "tipo": "simplex",
+        "latex": "\\max Z = 3x + 2y\\\\x + y \\leq 4\\\\x \\leq 2\\\\y \\leq 3\\\\x,y \\geq 0"
+      },
+      "tolerancia": 1e-9,
+      "esperado": {
+        "status": "optimal",
+        "steps": 10,
+        "basicVars": [
+          "y",
+          "x",
+          "s3",
+          "Z"
+        ]
+      },
+      "observacao": {
+        "tempoMs": 1
+      }
+    },
+    {
+      "id": "avaliar-sin-pi-2",
+      "entrada": {
+        "tipo": "avaliar",
+        "expressao": "sin(pi/2)",
+        "escopo": {}
+      },
+      "tolerancia": 1e-12,
+      "esperado": {
+        "valor": 1
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "avaliar-polinomio",
+      "entrada": {
+        "tipo": "avaliar",
+        "expressao": "x^3 - 2x + 1",
+        "escopo": {
+          "x": 2
+        }
+      },
+      "tolerancia": 1e-12,
+      "esperado": {
+        "valor": 5
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "avaliar-sqrt-16",
+      "entrada": {
+        "tipo": "avaliar",
+        "expressao": "sqrt(16)",
+        "escopo": {}
+      },
+      "tolerancia": 1e-12,
+      "esperado": {
+        "valor": 4
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "avaliar-exp-0",
+      "entrada": {
+        "tipo": "avaliar",
+        "expressao": "exp(0) + log(e)",
+        "escopo": {}
+      },
+      "tolerancia": 1e-12,
+      "esperado": {
+        "valor": 2
+      },
+      "observacao": {
+        "tempoMs": 0
+      }
+    },
+    {
+      "id": "produto-incompativel",
+      "entrada": {
+        "tipo": "matrix_product",
+        "params": {
+          "leftMatrix": [
+            [
+              1,
+              2
+            ]
+          ],
+          "rightMatrix": [
+            [
+              1,
+              2
+            ]
+          ]
+        }
+      },
+      "tolerancia": 1e-9,
+      "esperadoErro": "Error: As dimensoes internas das matrizes nao sao compativeis.",
+      "observacao": {
+        "tempoMs": 0
+      }
+    }
+  ]
+}

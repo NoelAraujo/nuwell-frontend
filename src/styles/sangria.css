@@ -1,0 +1,63 @@
+/* A capacidade é derivada; inserir um segundo bloco devolve a grade original. */
+.deck-slide[data-sangria] {
+  border-radius: 0;
+}
+.deck-slide[data-sangria] > .deck-board {
+  padding: 0;
+}
+.deck-slide[data-sangria] > .deck-board > .deck-content {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.deck-slide[data-sangria] > .deck-board > .deck-content > [data-block]:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+}
+.deck-slide[data-sangria] .deck-header,
+.deck-slide[data-sangria] .deck-footer {
+  z-index: var(--layer-slide-chrome);
+  color: white;
+  text-shadow: 0 1px 4px #000;
+  /* Base opaca o bastante para manter contraste mesmo sobre imagem branca. */
+  background: #000b;
+  padding: 0.35cqw 0.6cqw;
+}
+.deck-slide[data-sangria] .deck-header {
+  position: absolute;
+  top: 2cqw;
+  left: var(--deck-margin);
+  right: var(--deck-margin);
+}
+.deck-slide[data-sangria]:not([data-labels-hidden]) .d-photo figcaption {
+  bottom: 3.5em;
+}
+@media print {
+  .deck-slide[data-sangria] {
+    break-inside: avoid;
+  }
+}
+
+.deck-slide .d-dynamic {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  container-type: normal;
+}
+
+/* O quadro pertence ao slide; uma célula não cria nova referência para cqw. */
+.deck-slide .d-cutout-text {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  container-type: normal;
+}

@@ -1,0 +1,40 @@
+/*
+ * Escala semântica dos planos visuais do editor.
+ * Cópia da escala do teste-UI-slides (src/lib/styles/layers.css): mesmos tokens e valores.
+ *
+ * Intervalos reservados:
+ *   0–99       conteúdo, chrome e menus de baixa prioridade do editor
+ *   100–999    modais customizados do editor
+ *   10000–10999 prévias de arraste que precisam cruzar os contextos do editor
+ *   11000–11999 janelas globais do aplicativo
+ *   12000+     notificações globais
+ *
+ * Os slides deste editor (`.deck-slide`) ainda não têm frames sobrepostos. Se
+ * passarem a ter, o z dinâmico entre 1 e 20 pertence ao contexto isolado do
+ * slide e não deve virar token global; o chrome do slide fica em 30, acima deles.
+ *
+ * Janelas `<dialog>` abertas com `showModal()` ficam na camada superior nativa e
+ * não entram nesta escala.
+ */
+:root {
+  /* Locais ao palco/dock: mantêm a ordem existente do relógio sobre o conteúdo. */
+  --layer-stage-timer: 2;
+  --layer-timer-foreground: 1;
+  --layer-slide-background: 0;
+  --layer-presentation-surround-image: 1;
+  --layer-slide-detail: 5;
+  --layer-editor: 5;
+  --layer-editor-mobile: 20;
+  --layer-slide-chrome: 30;
+  --layer-preview-transition-outgoing: 1;
+  --layer-preview-transition-incoming: 2;
+  --layer-preview-transition-under: 0;
+  --layer-preview-transition-effect: 3;
+  --layer-connector: 40;
+  --layer-menu-inline: 12;
+  --layer-menu: 60;
+  --layer-notification: 12000;
+  --layer-layout-picker: 200;
+  --layer-drag-preview: 10000;
+  --layer-window: 11000;
+}

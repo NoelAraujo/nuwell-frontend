@@ -1,0 +1,152 @@
+<script lang="ts">
+  import { tick } from 'svelte';
+  import { autossave } from '../projetos/autossave.svelte';
+  import { numerarEquacoes } from '../math/equationNumbering';
+  import { editor } from '../state/editor.svelte';
+  import { t } from '../state/idioma.svelte';
+  import { PIXELS_PER_CENTIMETER } from '../presentation/slideDimensions';
+  import { prepararFigurasParaExportacao } from '../tikz/exportacao';
+  import { pdfPreferencias } from '../state/pdfPreferencias.svelte';
+  import { contentScale } from '../zoom/contentScale.svelte';
+  import { baixarPdf } from '../presentation/pdfDownload';
+  import DeckSlide from './DeckSlide.svelte';
+  import '../../styles/pdf-export.css';
+
+  const MIN_PDF_PAGE_PX = PIXELS_PER_CENTIMETER;
+  const MAX_PDF_PAGE_PX = 200 * 96;
+  const MM_PER_PX = 25.4 / 96;
+
+  let exporting = $state(false);
+  let exportRoot = $state<HTMLDivElement>();
+  let canvasSnapshots: HTMLImageElement[] = [];
+
+  const visibleSlides = $derived(editor.slides.filter((slide) => !slide.hidden));
+  const equationNumbers = $derived(numerarEquacoes(editor.slides));
+  const slideRatio = $derived(editor.slideWidthPx / editor.slideHeightPx);
+  const escalaPdf = $derived(pdfPreferencias.normalizarZoom ? '1' : contentScale.css);
+  const alturaAcompanhaPdf = $derived(pdfPreferencias.normalizarZoom ? true : contentScale.alturaAcompanha);
+
+  /** Move `#pdf-export-root` para filho direto de `document.body` (evita herdar overflow/altura do editor). */
+  function portalBody(node: HTMLElement) {
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        if (node.parentNode === document.body) node.remove();
+      },
+    };
+  }
+
+  function limparSnapshotsCanvas() {
+    for (const img of canvasSnapshots) img.remove();
+    canvasSnapshots = [];
+    if (exportRoot) {
+      for (const canvas of exportRoot.querySelectorAll<HTMLCanvasElement>('canvas[data-pdf-snapshotted]')) {
+        delete canvas.dataset.pdfSnapshotted;
+      }
+    }
+  }
+
+  function capturarCanvasesParaImpressao(raiz: HTMLElement) {
+    limparSnapshotsCanvas();
+    for (const canvas of raiz.querySelectorAll<HTMLCanvasElement>('canvas')) {
+      if (canvas.width === 0 || canvas.height === 0) continue;
+      try {
+        const dataUrl = canvas.toDataURL('image/png');
+        if (!dataUrl || dataUrl === 'data:,') continue;
+        const img = document.createElement('img');
+        img.className = 'pdf-canvas-snapshot';
+        img.src = dataUrl;
+        img.alt = '';
+        img.setAttribute('aria-hidden', 'true');
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          img.style.width = `${rect.width}px`;
+          img.style.height = `${rect.height}px`;
+        }
+        canvas.dataset.pdfSnapshotted = '1';
+        canvas.insertAdjacentElement('afterend', img);
+        canvasSnapshots.push(img);
+      } catch {
+        // Canvas com origem cruzada (tainted) continua sendo impresso diretamente.
+      }
+    }
+  }
+
+  async function waitForAssets() {
+    if (!exportRoot) throw new Error(t('export.pdfFailed'));
+    await document.fonts.ready;
+    try {
+      await prepararFigurasParaExportacao(exportRoot, 30_000);
+    } catch (erro) {
+      // Se alguma figura TikZ/imagem remota falhar, ainda permitimos imprimir os demais slides.
+      console.warn('[nuwell:pdf] Aviso ao preparar figuras para PDF:', erro);
+    }
+    await Promise.all(
+      Array.from(exportRoot.querySelectorAll('img'))
+        .filter((image) => image.getAttribute('src'))
+        .map((image) => image.decode().catch(() => {})),
+    );
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    capturarCanvasesParaImpressao(exportRoot);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
+  export async function open() {
+    const width = editor.slideWidthPx;
+    const height = editor.slideHeightPx;
+    if (width < MIN_PDF_PAGE_PX || height < MIN_PDF_PAGE_PX || width > MAX_PDF_PAGE_PX || height > MAX_PDF_PAGE_PX) {
+      editor.announcement = t('export.pdfDimensionsUnsupported');
+      return;
+    }
+    if (!visibleSlides.length) {
+      editor.announcement = t('export.pdfNoSlides');
+      return;
+    }
+    if (exporting) return;
+
+    exporting = true;
+    await tick();
+    try {
+      await waitForAssets();
+      const widthMm = (width * MM_PER_PX).toFixed(2);
+      const heightMm = (height * MM_PER_PX).toFixed(2);
+      if (!exportRoot) throw new Error(t('export.pdfFailed'));
+      await baixarPdf(exportRoot, `@page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }`, editor.title);
+    } catch (error) {
+      console.warn('[nuwell:pdf] Falha ao baixar o arquivo:', error);
+      editor.announcement = t('export.pdfFailed');
+      editor.actionRevision++;
+    } finally {
+      limparSnapshotsCanvas();
+      exporting = false;
+    }
+  }
+</script>
+
+{#if exporting}
+  <div
+    use:portalBody
+    bind:this={exportRoot}
+    id="pdf-export-root"
+    style:--slide-ratio={slideRatio}
+    style:--deck-content-scale={escalaPdf}
+    style:--pdf-page-width={`${editor.slideWidthPx}px`}
+    style:--pdf-page-height={`${editor.slideHeightPx}px`}
+  >
+    {#each visibleSlides as slide (slide.id)}
+      <div class="pdf-export-page" data-pdf-page={slide.id}>
+        <DeckSlide
+          projeto={autossave.nome || ''}
+          {slide}
+          {equationNumbers}
+          class="pdf-export-slide"
+          ariaHidden
+          skeleton={false}
+          imageLoading="eager"
+          alturaAcompanha={alturaAcompanhaPdf}
+          showLabels={editor.showSlideLabels}
+        />
+      </div>
+    {/each}
+  </div>
+{/if}

@@ -1,0 +1,140 @@
+/*
+ * Exportação para PDF (impressão nativa do navegador).
+ *
+ * Soluções incorporadas a partir da experiência de impressão em produção:
+ * - `#pdf-export-root` é portado diretamente para `document.body`, permitindo
+ *   `body > :not(#pdf-export-root) { display: none }` em `@media print` sem
+ *   deixar altura residual do editor (evita páginas em branco ao final).
+ * - `print-color-adjust: exact` aplicado em `.pdf-export-page` e em todos os
+ *   descendentes para preservar fundos, gradientes, selos e cartões de código.
+ * - `#pdf-export-root` entra como `position: static` na impressão para que a
+ *   paginação multi-slide (`break-after: page`) funcione sem recortes.
+ * - Quebra de linha forçada em blocos de código (`pre`/`code`) para evitar
+ *   cortes horizontais no papel.
+ */
+
+#pdf-export-root {
+  position: fixed;
+  top: 0;
+  left: -200vw;
+  visibility: hidden;
+  pointer-events: none;
+  width: var(--pdf-page-width);
+}
+
+.pdf-export-page {
+  width: var(--pdf-page-width);
+  height: var(--pdf-page-height);
+  overflow: hidden;
+  break-after: page;
+  page-break-after: always;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  box-sizing: border-box;
+}
+
+.pdf-export-page,
+.pdf-export-page * {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.pdf-export-page:last-child {
+  break-after: auto;
+  page-break-after: auto;
+}
+
+.pdf-export-slide {
+  width: 100% !important;
+  height: 100% !important;
+  aspect-ratio: auto !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+
+.pdf-canvas-snapshot {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: transparent !important;
+  }
+
+  body > :not(#pdf-export-root) {
+    display: none !important;
+  }
+
+  #pdf-export-root {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    visibility: visible !important;
+    display: block !important;
+    width: var(--pdf-page-width) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    pointer-events: auto !important;
+  }
+
+  #pdf-export-root * {
+    visibility: visible !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .pdf-export-page {
+    margin: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  /* Código: mantém `code { white-space: normal }` no CodeBlock (evita linhas em branco
+     e recuos fantasmas do template) e aplica quebra apenas dentro de cada linha de código. */
+  #pdf-export-root .deck-code-line {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  #pdf-export-root pre:not(.deck-code-renderer) {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    overflow: visible !important;
+  }
+
+  #pdf-export-root * {
+    scrollbar-width: none !important;
+  }
+
+  #pdf-export-root *::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  /* Controles interativos do editor/blocos não vão para o papel. */
+  #pdf-export-root [data-pdf-hide],
+  #pdf-export-root .relogio-bloco__acoes,
+  #pdf-export-root .video-bloco__editar {
+    display: none !important;
+  }
+
+  /* Canvases WebGL/2D fotografados antes do print trocam pela cópia estática. */
+  #pdf-export-root canvas[data-pdf-snapshotted='1'] {
+    display: none !important;
+  }
+
+  #pdf-export-root .pdf-canvas-snapshot {
+    display: block !important;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}

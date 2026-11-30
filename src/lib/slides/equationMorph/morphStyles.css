@@ -1,0 +1,210 @@
+/*
+ * morphStyles.css
+ *
+ * Animações e estados visuais do MorphEngine. O engine só LÊ
+ * `current.dataset.style` e adiciona as classes certas — toda a aparência
+ * vive aqui. "fade" é o comportamento default ([data-tok].tm-entering/
+ * .tm-exiting), então não precisa de regra própria.
+ *
+ * Portado de `mockup/slides_transitions/src/morph/morphStyles.css`.
+ */
+
+/*
+ * Durações-base. Moram no MESMO elemento que recebe o override inline do
+ * MorphEquationBlock (`.nuwell-morph-equation`), nunca num descendente:
+ * declarar `--tm-*-duration` no `.morph-stage` faria a regra local vencer
+ * o valor herdado do wrapper e o controle de velocidade não sairia do
+ * lugar — o morph rodava sempre em 620/1100ms, em qualquer velocidade.
+ *
+ * O override inline é `base * fator de velocidade` em ms concretos porque
+ * a temporização JS do engine lê o computed value com parseFloat, e
+ * `calc()` não resolveria ali.
+ */
+.nuwell-morph-equation {
+  --tm-morph-duration: 620ms;
+  --tm-flip-duration: 1100ms;
+}
+
+.morph-stage {
+  --tm-morph-ease: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Positioning context pros ghosts (tokens saindo) — sem isso eles se
+     posicionariam relativos ao .katex-display, não ao rect medido em JS. */
+  position: relative;
+}
+
+.morph-current {
+  font-size: inherit;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: var(--equation-morph-justify, center);
+  width: 100%;
+  position: relative;
+}
+
+.morph-current .katex-display {
+  margin: 0;
+}
+
+.morph-hidden {
+  /* Mesmo formatação visual, mas fora do viewport — usado pra medir
+     bounding boxes reais em ambas as frames. */
+  position: absolute;
+  top: 0;
+  left: -10000px;
+  width: 100%;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.morph-ghost {
+  pointer-events: none;
+}
+
+/* Tokens durante a animação ====================================== */
+.morph-current [data-tok] {
+  display: inline-block;
+  transform-origin: center;
+  transition: opacity var(--tm-morph-duration) var(--tm-morph-ease);
+  will-change: transform, opacity;
+}
+
+.morph-current [data-tok].tm-exiting {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.morph-current [data-tok].tm-entering {
+  opacity: 0;
+}
+
+.morph-current [data-tok].tm-flying {
+  /* O transform inline é definido pelo FLIP animator; aqui só garantimos
+     que a transição é animada. */
+  transition:
+    transform var(--tm-flip-duration) var(--tm-morph-ease),
+    opacity var(--tm-flip-duration) var(--tm-morph-ease);
+  /* ...e que o símbolo em trânsito NÃO seja lido como parte da equação.
+     Um átomo voando em opacidade cheia atravessa posições que formam uma
+     equação plausível porém errada — um `T` passando por baixo de um `\int`
+     vira "integral sobre T", um `Q` cruzando a barra de fração vira outro
+     quociente. Com a queda de opacidade no meio do voo, esses quadros
+     intermediários leem como "em movimento" em vez de como resultado. */
+  animation: tm-flight-dim var(--tm-flip-duration) var(--tm-morph-ease);
+}
+
+@keyframes tm-flight-dim {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.3;
+  }
+}
+
+/*
+ * Estrutura (barras de fração, radicais, delimitadores esticados) não é
+ * token e por isso não voa: sem tratamento ela aparece instantaneamente na
+ * posição final, em opacidade cheia, enquanto os átomos ainda estão a
+ * caminho — é o que faz o quadro intermediário parecer uma equação pronta.
+ * Fazê-la surgir junto com os que entram mantém o quadro coerente.
+ */
+.morph-current .tm-chrome-in {
+  animation: tm-chrome-in var(--tm-morph-duration) var(--tm-morph-ease);
+}
+
+@keyframes tm-chrome-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* === Estilos de entrada/saída (escolhidos no data-style) ========
+   "fade" = comportamento padrão já definido acima. As outras variantes
+   abaixo adicionam efeitos visuais extras. */
+
+/*
+ * O realce segue a cor de destaque do usuário (`html[data-accent]`), como
+ * o resto das animações de conteúdo em `slide-animations.css`: fundo no
+ * tom 300, anel no 500. O indigo fixo que morava aqui veio do port do
+ * mockup e nem sequer é uma das oito opções de acento — trocar a cor no
+ * menu deixava o realce do morph desalinhado de todo o resto do deck.
+ */
+@keyframes tm-flash-box {
+  0% {
+    background: color-mix(in oklab, var(--accent-300) 35%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent-500) 20%, transparent);
+    border-radius: var(--radius-sm);
+  }
+  100% {
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+  }
+}
+
+.morph-current [data-tok].tm-enter-box,
+.morph-current [data-tok].tm-exit-box {
+  animation: tm-flash-box var(--tm-morph-duration) var(--tm-morph-ease);
+  padding: 0 2px;
+  margin: 0 -2px;
+}
+
+.morph-current [data-tok].tm-enter-slide {
+  animation: tm-slide-in var(--tm-morph-duration) var(--tm-morph-ease);
+}
+.morph-current [data-tok].tm-exit-slide {
+  animation: tm-slide-out var(--tm-morph-duration) var(--tm-morph-ease);
+}
+@keyframes tm-slide-in {
+  0% {
+    transform: translateX(12px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+@keyframes tm-slide-out {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-12px);
+    opacity: 0;
+  }
+}
+
+.morph-current [data-tok].tm-enter-zoom {
+  animation: tm-zoom-in var(--tm-morph-duration) var(--tm-morph-ease);
+}
+.morph-current [data-tok].tm-exit-zoom {
+  animation: tm-zoom-out var(--tm-morph-duration) var(--tm-morph-ease);
+}
+@keyframes tm-zoom-in {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes tm-zoom-out {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}

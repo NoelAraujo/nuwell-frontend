@@ -1,0 +1,97 @@
+diff --git a/packages/core/src/semantic/coords/axis-basis.ts b/packages/core/src/semantic/coords/axis-basis.ts
+index 87a8aa3..827b122 100644
+--- a/packages/core/src/semantic/coords/axis-basis.ts
++++ b/packages/core/src/semantic/coords/axis-basis.ts
+@@ -13,7 +13,26 @@ const DEFAULT_BASIS: AxisBasis = Object.freeze({
+   x: Object.freeze(worldVector(pt(PT_PER_CM), pt(0))),
+   y: Object.freeze(worldVector(pt(0), pt(PT_PER_CM)))
+ });
+-export function defaultAxisBasis(): AxisBasis { return DEFAULT_BASIS; }
++// --- Nuwell: sonda de eixos -------------------------------------------------
++// O núcleo original só conhece x/y. Para recuperar a 3ª dimensão, a figura é
++// avaliada mais de uma vez com vetores de base escolhidos por quem chama
++// ("sonda"); enquanto a sonda está ativa, `x=`/`y=`/`z=` do fonte são ignorados.
++export type NuwellAxisProbe = { x: [number, number]; y: [number, number]; z: [number, number] };
++let nuwellProbe: { basis: AxisBasis; z: WorldVector } | null = null;
++// Vetor z padrão do TikZ: (-3.85mm, -3.85mm).
++const DEFAULT_Z: WorldVector = Object.freeze(worldVector(pt(-0.385 * PT_PER_CM), pt(-0.385 * PT_PER_CM)));
++export function setNuwellAxisProbe(probe: NuwellAxisProbe | null): void {
++  nuwellProbe = probe === null ? null : {
++    basis: Object.freeze({
++      x: Object.freeze(worldVector(pt(probe.x[0] * PT_PER_CM), pt(probe.x[1] * PT_PER_CM))),
++      y: Object.freeze(worldVector(pt(probe.y[0] * PT_PER_CM), pt(probe.y[1] * PT_PER_CM)))
++    }),
++    z: Object.freeze(worldVector(pt(probe.z[0] * PT_PER_CM), pt(probe.z[1] * PT_PER_CM)))
++  };
++}
++export function nuwellAxisProbeActive(): boolean { return nuwellProbe !== null; }
++export function currentZVector(): WorldVector { return nuwellProbe?.z ?? DEFAULT_Z; }
++export function defaultAxisBasis(): AxisBasis { return nuwellProbe?.basis ?? DEFAULT_BASIS; }
+ 
+ /** Source coordinates remain cm-equivalent pt; dimensional components skip the basis. */
+ export function coordinateTransform(
+diff --git a/packages/core/src/semantic/coords/evaluate.ts b/packages/core/src/semantic/coords/evaluate.ts
+index 39fbe1d..99534e6 100644
+--- a/packages/core/src/semantic/coords/evaluate.ts
++++ b/packages/core/src/semantic/coords/evaluate.ts
+@@ -1,5 +1,5 @@
+ import { requireArrayValue } from "../../utils/collections.js";
+-import { coordinateTransform, type AxisBasis } from "./axis-basis.js";
++import { coordinateTransform, currentZVector, type AxisBasis } from "./axis-basis.js";
+ import type { CoordinateSpelling } from "../site-context.js";
+ import type { CoordinateForm, CoordinateItem } from "../../ast/types.js";
+ import { pt } from "../../coords/scalars.js";
+@@ -200,16 +200,22 @@ export function evaluateCoordinate(item: CoordinateItem, context: SemanticContex
+       return invalidCoordinate("xyz", diagnostics, item.relativePrefix === "++");
+     }
+ 
+-    if (Math.abs(z) > 1e-9) {
+-      diagnostics.push("unsupported-coordinate-z-component");
+-    }
+-
+     const localPt = frameLocalPoint(pt(x), pt(y));
+     const frameMatrix = asFrameTransform(coordinateTransform(frame.transform, frame.axisBasis));
++    // Nuwell: a componente z desloca o ponto ao longo do vetor z (ver axis-basis.ts).
++    const xyWorld = applyFrameTransform(frameMatrix, localPt);
++    const zVector = currentZVector();
++    const zUnits = z / 28.4527559055;
++    const zdx = zVector.x * zUnits;
++    const zdy = zVector.y * zUnits;
++    const xyzWorld = worldPoint(
++      pt(xyWorld.x + frame.transform.a * zdx + frame.transform.c * zdy),
++      pt(xyWorld.y + frame.transform.b * zdx + frame.transform.d * zdy)
++    );
+     return transformedCoordinate(
+       "xyz",
+       localPt,
+-      applyFrameTransform(frameMatrix, localPt),
++      xyzWorld,
+       frameMatrix,
+       UNITLESS_SPELLING,
+       diagnostics,
+diff --git a/packages/core/src/semantic/style/apply-kv.ts b/packages/core/src/semantic/style/apply-kv.ts
+index 39a7ec6..2477620 100644
+--- a/packages/core/src/semantic/style/apply-kv.ts
++++ b/packages/core/src/semantic/style/apply-kv.ts
+@@ -1,4 +1,4 @@
+-import { defaultAxisBasis, type AxisBasisState } from "../coords/axis-basis.js";
++import { defaultAxisBasis, nuwellAxisProbeActive, type AxisBasisState } from "../coords/axis-basis.js";
+ import type { OptionEntry } from "../../options/types.js";
+ import { parseCoordinate } from "../../domains/coordinates/parse.js";
+ import { parseCoordinateLike, parseLength, parseLengthWithInfo } from "../coords/parse-length.js";
+@@ -912,6 +912,7 @@ const EXACT_KV_HANDLERS = createKvHandlerMap([
+   {
+     keys: ["x"],
+     handle: ({ valueRaw, style, transform, axisState, resolveCoordinate }) => {
++      if (nuwellAxisProbeActive()) return { style, transform, diagnostics: [] };
+       const parsed = parseAxisVector(valueRaw, "x", resolveCoordinate ? (raw) => resolveTransformCoordinate(raw, transform, resolveCoordinate) : undefined);
+       if (!parsed) {
+         return { style, transform, diagnostics: [`invalid-x-axis:${valueRaw}`] };
+@@ -923,6 +924,7 @@ const EXACT_KV_HANDLERS = createKvHandlerMap([
+   {
+     keys: ["y"],
+     handle: ({ valueRaw, style, transform, axisState, resolveCoordinate }) => {
++      if (nuwellAxisProbeActive()) return { style, transform, diagnostics: [] };
+       const parsed = parseAxisVector(valueRaw, "y", resolveCoordinate ? (raw) => resolveTransformCoordinate(raw, transform, resolveCoordinate) : undefined);
+       if (!parsed) {
+         return { style, transform, diagnostics: [`invalid-y-axis:${valueRaw}`] };

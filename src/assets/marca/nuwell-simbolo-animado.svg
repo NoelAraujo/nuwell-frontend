@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="nuwell">
+  <title>nuwell</title>
+  <style>
+    .braco { transform-box: view-box; transform-origin: 32px 17px; transform: rotate(-20deg); animation: balanco .85s ease-in-out infinite alternate; }
+    @keyframes balanco { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+    @media (prefers-reduced-motion: reduce) { .braco { animation: none; } }
+  </style>
+  <rect x="2.5" y="7.5" width="59" height="45" fill="#26383f"/><path d="M21 17 H43" stroke="#ffffff" stroke-width="4.2"/><g class="braco"><path d="M32 17 V36" stroke="#ffffff" stroke-width="3.8"/><circle cx="32" cy="41" r="6.5" fill="#7eb3ff"/></g>
+</svg>

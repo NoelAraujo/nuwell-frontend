@@ -1,0 +1,268 @@
+/* A prévia usa a altura disponível para refletir a posição vertical do bloco. */
+.block-studio-reference .generic-preview-content:has(> .eq-preview) {
+  display: flex;
+  flex-direction: column;
+}
+.block-studio-reference .generic-preview-content > .eq-preview {
+  flex: 1;
+  height: auto;
+}
+
+.eq-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+/* Numeração sequencial da equação, no canto direito como no ambiente `equation`. */
+.eq-preview .eq-num {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font: var(--font-size-sm) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.eq-live {
+  font-size: var(--equation-size, 32px);
+  color: var(--equation-color, var(--ink));
+  text-align: var(--equation-align, center);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  min-height: 0;
+}
+.eq-preview .eq-live .math-equation-editor math-field,
+.eq-live .eq-expression-surface {
+  box-sizing: border-box;
+  width: 100%;
+  text-align: var(--equation-align, center);
+  font-size: var(--equation-size, 32px);
+  min-height: 2.4em;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 8px);
+  padding: 12px 16px;
+  background: var(--panel);
+  color: var(--equation-color, var(--ink));
+}
+.eq-live .eq-expression-surface > .latex-math {
+  font-size: inherit;
+  vertical-align: middle;
+}
+.eq-annotations.eq-live {
+  gap: 12px;
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+}
+.eq-live .eq-caption {
+  text-align: var(--equation-align, center);
+}
+.eq-annotations.eq-live .eq-annotations-head {
+  color: var(--ink);
+}
+.eq-annotations.eq-live > .eq-expression-surface {
+  min-height: 2.4em;
+  padding: 12px 16px;
+  border-color: var(--line);
+}
+.eq-caption {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.eq-step-view > .latex-math {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 8px 0;
+}
+.eq-step-progress {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+.eq-step-view code {
+  color: var(--ink);
+  font-family: var(--font-mono, monospace);
+}
+.eq-plot-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  min-height: 0;
+  flex: 1;
+}
+.eq-plot-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.eq-plot-head span {
+  color: var(--muted);
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+}
+.eq-plot {
+  flex: 1;
+  min-height: 280px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md, 8px);
+  background: var(--panel);
+  overflow: hidden;
+}
+.eq-plot[data-plot-style='editorial'] {
+  background: var(--eq-plot-bg, #ffffff);
+  border-color: var(--line-soft);
+}
+.eq-plot[data-plot-style='blueprint'],
+.eq-plot[data-plot-style='custom'] {
+  background:
+    radial-gradient(
+      circle at 52% 48%,
+      color-mix(in srgb, var(--eq-plot-mesh, #7eb3ff) 14%, transparent),
+      transparent 66%
+    ),
+    var(--eq-plot-bg, #0b1824);
+  border-color: color-mix(in srgb, var(--eq-plot-mesh, #7eb3ff) 24%, var(--eq-plot-bg, #0b1824));
+}
+.eq-help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.eq-validation {
+  margin: 0;
+  font-size: 12px;
+}
+.eq-validation.is-invalid {
+  color: var(--danger, #b42318);
+}
+
+/* O SVG do Plotly é uma superfície de desenho, não um ícone do estúdio. */
+.eq-plot .svg-container > svg.main-svg {
+  width: 100%;
+  height: 100%;
+  flex: none;
+}
+
+@media (max-width: 700px) {
+  .block-studio-reference .preview-canvas:has(.eq-preview:not(.is-embedded) .eq-plot) {
+    height: auto;
+    min-height: 420px;
+  }
+}
+
+/* A visualização usa a célula real do bloco e uma tela lógica estável. */
+.real-slide-preview .deck-content > .has-studio-preview {
+  display: block;
+  padding: 0;
+  min-height: 0;
+}
+.eq-preview.is-embedded {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--panel);
+}
+.eq-preview.is-embedded .eq-plot-wrap {
+  position: relative;
+  height: 100%;
+  padding: 0;
+  gap: 0;
+}
+.eq-preview.is-embedded .eq-plot {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+.eq-preview.is-embedded :is(.eq-help, .eq-validation) {
+  position: relative;
+  margin: auto;
+  padding: 8px;
+}
+
+.eq-tool-result {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow: auto;
+}
+.eq-tool-result h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.eq-tool-step {
+  overflow: auto;
+}
+.eq-tool-step > p {
+  margin: 0 0 12px;
+  font-size: 13px;
+}
+.eq-tool-result .studio-control-actions {
+  align-items: center;
+}
+.eq-preview.is-embedded .eq-tool-result {
+  height: 100%;
+}
+.eq-detected-controls {
+  margin-bottom: 16px;
+}
+.eq-plot .svg-container > svg.main-svg,
+.eq-plot .plot-container .svg-container > svg.main-svg {
+  flex: none;
+}
+.equation-slide-visualization {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+}
+.equation-visualization-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 640px;
+  height: 400px;
+  transform-origin: center;
+}
+.deck-content > .d-equation.has-equation-visualization {
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+/* Linhas de altura automática precisam de conteúdo no fluxo: o canvas é absoluto. */
+.deck-content[data-linhas-automaticas] > .d-equation.has-equation-visualization > .equation-slide-visualization {
+  height: auto;
+  aspect-ratio: 8 / 5;
+}
+/* Reserva espaço para os outros blocos em apresentações em telas largas. */
+.present-rendered-slide
+  .deck-content[data-linhas-automaticas]
+  > .d-equation.has-equation-visualization
+  > .equation-slide-visualization {
+  max-height: calc(75cqw / var(--slide-ratio, 1.7777778));
+}
+.equation-visualization-error {
+  padding: 8px;
+  font-size: 12px;
+  color: var(--danger, var(--warning));
+}
+
+.eq-plot {
+  position: relative;
+}

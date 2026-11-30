@@ -1,0 +1,876 @@
+#!/usr/bin/env python3
+"""Edite o deck desta pasta usando a validação e as revisões do Nuwell local."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+
+PASTA = Path(__file__).resolve().parent
+DECK = PASTA / "deck.ndjson"
+MAX_BYTES = 8 * 1024 * 1024
+FORMATO = "nuwell/deck/1"
+VERSAO = 3
+
+
+def falhar(mensagem):
+    raise ValueError(mensagem)
+
+
+def ler_texto(arquivo):
+    dados = Path(arquivo).read_bytes()
+    if len(dados) > MAX_BYTES:
+        falhar("O arquivo excede 8 MB.")
+    return dados.decode("utf-8")
+
+
+def ler_json(texto):
+    return json.loads(texto, parse_constant=lambda valor: falhar("Número JSON inválido: " + valor))
+
+
+def revisao(texto):
+    return hashlib.sha256(texto.encode("utf-8")).hexdigest()
+
+
+def registros(texto):
+    linhas = texto.splitlines(keepends=True)
+    itens = []
+    for indice, linha in enumerate(linhas):
+        if not linha.strip():
+            if any(resto.strip() for resto in linhas[indice + 1:]):
+                falhar("Linha em branco no meio do deck.")
+            continue
+        item = ler_json(linha)
+        if not isinstance(item, dict):
+            falhar("Cada linha deve ser um objeto JSON.")
+        itens.append((indice, item))
+    if not itens or itens[0][1].get("f") != FORMATO:
+        falhar("Cabeçalho Nuwell ausente ou inválido.")
+    versao = itens[0][1].get("v")
+    if type(versao) is not int or versao != VERSAO:
+        falhar(f"Cabeçalho exige v{VERSAO}; o deck declara {json.dumps(versao)}. "
+               f"Migre o deck para v{VERSAO} no editor antes de usar este script.")
+    return linhas, itens
+
+
+def selecionar(itens, slide_id, bloco_id=None):
+    atual = None
+    for indice, item in itens[1:]:
+        if item.get("T") == "slide":
+            atual = item.get("i")
+            if atual == slide_id and bloco_id is None:
+                return indice, item
+        elif atual == slide_id and item.get("i") == bloco_id:
+            return indice, item
+    falhar("Slide ou bloco não encontrado. Use listar para conferir os IDs.")
+
+
+def pedido(servidor, caminho, dados=None, metodo=None):
+    corpo = None if dados is None else json.dumps(dados, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    req = Request(servidor.rstrip("/") + caminho, data=corpo, method=metodo,
+                  headers={"Content-Type": "application/json"})
+    try:
+        with urlopen(req, timeout=20) as resposta:
+            return ler_json(resposta.read().decode("utf-8"))
+    except HTTPError as erro:
+        try:
+            detalhe = ler_json(erro.read().decode("utf-8")).get("erro", str(erro))
+        except (ValueError, UnicodeError):
+            detalhe = str(erro)
+        falhar("HTTP %s: %s" % (erro.code, detalhe))
+    except URLError as erro:
+        falhar("Abra o Nuwell local ou informe --servidor URL. %s" % erro.reason)
+
+
+def backup(texto):
+    temporario = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="",
+                                         dir=PASTA, prefix=".deck-backup-", delete=False) as arquivo:
+            temporario = arquivo.name
+            arquivo.write(texto)
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
+        os.replace(temporario, str(DECK) + ".backup")
+    finally:
+        if temporario and os.path.exists(temporario):
+            os.unlink(temporario)
+
+
+# --- Bloco de lista ---------------------------------------------------------
+# Espelha src/lib/blocos/lista/opcoes.ts e src/lib/block-studio/lista/modelo.ts.
+
+# Quando a lista pode ficar na horizontal. Mantenha igual a LIMITES_LISTA_HORIZONTAL
+# em src/lib/blocos/lista/opcoes.ts (um teste do editor confere os dois).
+LIMITES_LISTA_HORIZONTAL = {"caracteres_por_item": 15, "itens_minimos": 2}
+NIVEL_MAXIMO_LISTA = 2
+ESPACO_ITENS_PADRAO = 0.3
+OPCOES_LISTA = {
+    "estiloNumero": ("1.", "1)", "a)", "A.", "i."),
+    "marcador": ("ponto", "traco", "seta", "check", "nenhum"),
+    "tamanhoTitulo": ("menor", "igual", "maior"),
+    "disposicao": ("vertical", "horizontal"),
+    "separador": ("barra", "ponto", "espaco"),
+    "solucoes": ("cada", "fim", "ocultas"),
+}
+# Valor padrão de cada opção: escolher o padrão apaga a chave, como faz o estúdio.
+PADROES_LISTA = {"estiloNumero": "1.", "inicio": 1, "marcador": "ponto", "tamanhoTitulo": "maior",
+                 "disposicao": "vertical", "separador": "barra", "colunas": 1, "solucoes": "cada"}
+COR_CSS = re.compile(r"^(?:#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%]+\))$", re.I)
+COR_HARMONIA = re.compile(r"^var\(--harmonia-(?:text|background|annotation)-[0-3]\)$")
+MARCADOR_COLADO = re.compile(r"^(?:[-*+•–→✓▪◦]|\d{1,3}[.)]|[a-zA-Z][.)]|[ivxlcdmIVXLCDM]{1,6}[.)])\s+")
+TERMO = re.compile(r"^\[([^\]]*)\]\s*")
+SOLUCAO = re.compile(r"^>\s?")
+
+
+def cor_css_ou_harmonia(valor):
+    return isinstance(valor, str) and bool(COR_CSS.match(valor) or COR_HARMONIA.match(valor))
+
+
+def esboco_para_linhas(texto):
+    r"""Um item por linha; o recuo (tab = 4 espaços) vira nível; "- ", "1." e afins somem;
+    "[Termo] texto" põe o termo antes do item (como \item[Termo] no LaTeX); uma linha
+    "> resposta" (com qualquer recuo) é a solução do item de cima."""
+    brutas = [linha for linha in texto.replace("\r\n", "\n").replace("\r", "\n").split("\n") if linha.strip()]
+    larguras = [len(re.match(r"^[ \t]*", linha).group(0).replace("\t", "    ")) for linha in brutas]
+    # Linha de solução não é item: o recuo dela não cria nível.
+    degraus = sorted(set(largura for linha, largura in zip(brutas, larguras) if not SOLUCAO.match(linha.strip())))
+    linhas, anterior = [], -1
+    for linha, largura in zip(brutas, larguras):
+        if SOLUCAO.match(linha.strip()):
+            if not linhas:
+                falhar("A solução \"%s\" vem antes de qualquer item; ponha-a logo abaixo do item." % linha.strip())
+            if "solucao" in linhas[-1]:
+                falhar("O item \"%s\" tem duas linhas de solução; use uma só." % linhas[-1]["texto"])
+            linhas[-1]["solucao"] = SOLUCAO.sub("", linha.strip(), count=1).strip()
+            continue
+        nivel = max(0, min(degraus.index(largura), anterior + 1, NIVEL_MAXIMO_LISTA))
+        anterior = nivel
+        conteudo = MARCADOR_COLADO.sub("", linha.strip(), count=1).strip()
+        item = {"nivel": nivel}
+        termo = TERMO.match(conteudo)
+        if termo:
+            item["rotulo"] = termo.group(1).strip()
+            conteudo = conteudo[termo.end():]
+        item["texto"] = conteudo.strip()
+        linhas.append(item)
+    return linhas
+
+
+def linhas_para_arvore(linhas, subitens_numerados=False):
+    raiz, pilha = [], [(-1, None)]
+    for linha in linhas:
+        while pilha[-1][0] >= linha["nivel"]:
+            pilha.pop()
+        item = {"texto": linha["texto"]}
+        if "rotulo" in linha:
+            item["rotulo"] = linha["rotulo"]
+        if "solucao" in linha:
+            item["solucao"] = linha["solucao"]
+        pai = pilha[-1][1]
+        if pai is None:
+            raiz.append(item)
+        else:
+            pai.setdefault("filhos", []).append(item)
+            if subitens_numerados:
+                pai["ordenadaFilhos"] = True
+        pilha.append((linha["nivel"], item))
+    return raiz
+
+
+def tamanho_visivel(texto):
+    """Como opcoes.ts: sem $, chaves, ^ e _; cada comando LaTeX conta como um caractere."""
+    texto = re.sub(r"\\(?:textbf|emph|textit|underline)\s*\{", "{", texto)
+    texto = re.sub(r"\\[a-zA-Z]+", "x", texto)
+    texto = re.sub(r"[${}^_]", "", texto)
+    return len(re.sub(r"\s+", " ", texto).strip())
+
+
+def tem_solucoes(itens):
+    return any((item.get("solucao") or "").strip() or tem_solucoes(item.get("filhos")) for item in itens or [])
+
+
+def motivo_sem_horizontal(dados, limites=None):
+    limites = limites or LIMITES_LISTA_HORIZONTAL
+    itens = dados.get("estrutura") or [{"texto": texto} for texto in dados.get("itens", [])]
+    if len(itens) < limites["itens_minimos"]:
+        return "a horizontal precisa de pelo menos %d itens" % limites["itens_minimos"]
+    if any(item.get("filhos") for item in itens):
+        return "a horizontal não tem subitens"
+    if dados.get("solucoes") != "ocultas" and tem_solucoes(dados.get("estrutura")):
+        return "a caixa da solução fica ao lado do item; com soluções a lista fica na vertical"
+    for indice, item in enumerate(itens, 1):
+        texto = ((item.get("rotulo") or "") + " " + item["texto"]).strip() if item.get("rotulo") else item["texto"]
+        tamanho = tamanho_visivel(texto)
+        if tamanho > limites["caracteres_por_item"]:
+            return "o item %d tem %d caracteres; o limite é %d" % (indice, tamanho, limites["caracteres_por_item"])
+    return None
+
+
+def numero_ou_falha(valor, nome, minimo, maximo, inteiro=False):
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or (inteiro and not isinstance(valor, int)) \
+            or not minimo <= valor <= maximo:
+        falhar("%s precisa ser %s de %s a %s." % (nome, "um inteiro" if inteiro else "um número", minimo, maximo))
+
+
+def validar_lista(dados, aparencia):
+    """Erros recusam (o editor recusaria também); avisos explicam o que o slide vai mostrar."""
+    for campo, valores in OPCOES_LISTA.items():
+        if campo in dados and dados[campo] not in valores:
+            falhar("%s precisa ser um de: %s." % (campo, ", ".join(valores)))
+    if "inicio" in dados:
+        numero_ou_falha(dados["inicio"], "inicio", 0, 999, inteiro=True)
+    if "espacoTitulo" in dados:
+        numero_ou_falha(dados["espacoTitulo"], "espacoTitulo", 0, 2)
+    if "colunas" in dados and dados["colunas"] not in (1, 2):
+        falhar("colunas precisa ser 1 ou 2.")
+    for campo in ("corMarcador",):
+        if campo in dados and not cor_css_ou_harmonia(dados[campo]):
+            falhar("%s precisa ser uma cor CSS (#rrggbb, rgb(), hsl()) ou token var(--harmonia-...)." % campo)
+    for campo in ("corTexto", "corSecundaria"):
+        if campo in aparencia and not cor_css_ou_harmonia(aparencia[campo]):
+            falhar("%s precisa ser uma cor CSS ou token var(--harmonia-...)." % campo)
+    if "espaco" in aparencia:
+        numero_ou_falha(aparencia["espaco"], "espaco", 0, 2)
+    if aparencia.get("alinhamento") not in (None, "left", "center", "right", "justify"):
+        falhar("alinhamento da lista precisa ser left, center, right ou justify.")
+    itens = dados.get("itens", [])
+    if not isinstance(itens, list) or not all(isinstance(item, str) for item in itens):
+        falhar("itens precisa ser uma lista de textos.")
+    if "estrutura" in dados and [item.get("texto") for item in dados["estrutura"]] != itens:
+        falhar("itens precisa repetir os textos de primeiro nível de estrutura.")
+    avisos = []
+    horizontal = dados.get("disposicao") == "horizontal"
+    motivo = motivo_sem_horizontal(dados) if horizontal else None
+    if motivo:
+        avisos.append("Lista marcada como horizontal, mas o slide mostra na vertical: " + motivo + ".")
+    if aparencia.get("alinhamento") == "right" and not (horizontal and not motivo) \
+            and (dados.get("ordenada") or dados.get("marcador", "ponto") != "nenhum"):
+        avisos.append("À direita com pontos ou números um embaixo do outro deixa os marcadores desencontrados; "
+                      "o estúdio só oferece isso na horizontal ou com marcador nenhum.")
+    return avisos
+
+
+def montar_lista(args, dados=None, aparencia=None):
+    """Aplica as opções da linha de comando sobre dados/aparência existentes (ou novos)."""
+    dados = dict(dados or {"titulo": "", "itens": []})
+    aparencia = dict(aparencia or {})
+
+    def opcao(campo, valor):
+        if valor is None:
+            return
+        if PADROES_LISTA.get(campo) == valor:
+            dados.pop(campo, None)
+        else:
+            dados[campo] = valor
+
+    if args.titulo is not None:
+        dados["titulo"] = args.titulo
+    if args.itens_arquivo is not None:
+        linhas = esboco_para_linhas(ler_texto(args.itens_arquivo))
+        arvore = linhas_para_arvore(linhas, args.subitens == "numeros")
+        dados["itens"] = [item["texto"] for item in arvore]
+        precisa = "estrutura" in dados or any(linha["nivel"] or "rotulo" in linha or "solucao" in linha for linha in linhas)
+        if precisa:
+            dados["estrutura"] = arvore
+        else:
+            dados.pop("estrutura", None)
+    elif args.subitens is not None and "estrutura" in dados:
+        def marcar(itens):
+            for item in itens:
+                if item.get("filhos"):
+                    if args.subitens == "numeros":
+                        item["ordenadaFilhos"] = True
+                    else:
+                        item.pop("ordenadaFilhos", None)
+                    marcar(item["filhos"])
+        marcar(dados["estrutura"])
+    if args.numeros:
+        dados["ordenada"] = True
+    if args.pontos:
+        dados.pop("ordenada", None)
+    opcao("estiloNumero", args.estilo_numero)
+    opcao("inicio", args.inicio)
+    opcao("marcador", args.marcador)
+    opcao("tamanhoTitulo", args.tamanho_titulo)
+    opcao("colunas", args.colunas)
+    opcao("disposicao", args.direcao)
+    opcao("separador", args.separador)
+    opcao("solucoes", args.solucoes)
+    if args.espaco_titulo is not None:
+        dados["espacoTitulo"] = args.espaco_titulo
+    if args.cor_marcador is not None:
+        if args.cor_marcador == "":
+            dados.pop("corMarcador", None)
+        else:
+            dados["corMarcador"] = args.cor_marcador
+    for campo, valor in (("corTexto", args.cor_texto), ("corSecundaria", args.cor_titulo)):
+        if valor == "":
+            aparencia.pop(campo, None)
+        elif valor is not None:
+            aparencia[campo] = valor
+    if args.espaco_itens is not None:
+        if abs(args.espaco_itens - ESPACO_ITENS_PADRAO) < 1e-9:
+            aparencia.pop("espaco", None)
+        else:
+            aparencia["espaco"] = args.espaco_itens
+    if args.alinhamento is not None:
+        if args.alinhamento == "left":
+            aparencia.pop("alinhamento", None)
+        else:
+            aparencia["alinhamento"] = args.alinhamento
+    # Como o editor: valor padrão não vai para o arquivo (título vazio, lista vazia).
+    if dados.get("titulo") == "":
+        dados.pop("titulo")
+    if dados.get("itens") == []:
+        dados.pop("itens")
+    avisos = validar_lista(dados, aparencia)
+    if dados.get("solucoes") in ("fim", "ocultas") and not tem_solucoes(dados.get("estrutura")):
+        avisos.append("--solucoes não muda nada: nenhum item tem solução (linha \"> resposta\" no esboço).")
+    return dados, aparencia, avisos
+
+
+def opcoes_de_lista(parser):
+    parser.add_argument("--bloco", required=True, help="ID do bloco de lista ([a-z][a-z0-9-]*).")
+    parser.add_argument("--slide", help="Slide do bloco. Sem ele, só imprime o registro (para montar uma proposta).")
+    parser.add_argument("--titulo", help="Título da lista (\"\" deixa sem título).")
+    parser.add_argument("--itens-arquivo", type=Path,
+                        help="Esboço: um item por linha; recuo vira subitem; \"[Termo] texto\" põe um termo antes do item; "
+                             "\"> resposta\" logo abaixo é a solução do item.")
+    tipo = parser.add_mutually_exclusive_group()
+    tipo.add_argument("--numeros", action="store_true", help="Itens numerados.")
+    tipo.add_argument("--pontos", action="store_true", help="Itens com marcador (padrão).")
+    parser.add_argument("--estilo-numero", choices=OPCOES_LISTA["estiloNumero"])
+    parser.add_argument("--inicio", type=int, help="Primeiro número (padrão 1).")
+    parser.add_argument("--marcador", choices=OPCOES_LISTA["marcador"], help="Símbolo dos itens com pontos.")
+    parser.add_argument("--subitens", choices=("pontos", "numeros"), help="Marcador de todos os subitens.")
+    parser.add_argument("--cor-marcador", help="Cor do ponto/número (\"\" volta ao padrão).")
+    parser.add_argument("--tamanho-titulo", choices=OPCOES_LISTA["tamanhoTitulo"], help="Comparado ao texto dos itens.")
+    parser.add_argument("--espaco-titulo", type=float, help="Espaço abaixo do título, em em (0 a 2).")
+    parser.add_argument("--colunas", type=int, choices=(1, 2))
+    parser.add_argument("--direcao", choices=OPCOES_LISTA["disposicao"], help="horizontal: itens lado a lado.")
+    parser.add_argument("--separador", choices=OPCOES_LISTA["separador"], help="Entre os itens na horizontal.")
+    parser.add_argument("--solucoes", choices=OPCOES_LISTA["solucoes"],
+                        help="Quando as soluções aparecem: cada (logo depois do item, padrão), fim (depois de todos), ocultas.")
+    parser.add_argument("--espaco-itens", type=float, help="Espaço entre itens, em em (0 a 2; padrão 0.3).")
+    parser.add_argument("--alinhamento", choices=("left", "center", "right", "justify"))
+    parser.add_argument("--cor-texto", help="Cor dos itens (\"\" volta ao tema).")
+    parser.add_argument("--cor-titulo", help="Cor do título (\"\" volta ao tema).")
+
+
+# --- Bloco de linha do tempo -----------------------------------------------
+# Espelha src/lib/blocos/timeline/modelo.ts; estado temporário nunca é gravado.
+PADROES_TIMELINE = {
+    "orientacao": "horizontal", "escala": "uniforme", "detalhe": True,
+    "marcador": "circulo", "estilo": "classico", "cor": "var(--deck-ink)",
+    "destaque": 0, "revelacao": "foco", "visaoLinha": "trechos", "transicao": "deslizar",
+}
+LIMITES_TIMELINE = {"quando": 200, "titulo": 500, "texto": 4000, "alt": 500}
+PADRAO_LINHA_TIMELINE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$")
+PADRAO_IMAGEM_PROJETO = re.compile(r"^(?:imagens/[^/\\]+|/api/projetos/[^/\\]+/imagens/[^/\\]+)$")
+
+
+def montar_timeline(args, dados=None):
+    dados = dict(dados or {})
+    if args.eventos_arquivo:
+        dados["eventos"] = ler_json(ler_texto(args.eventos_arquivo))
+    if getattr(args, "linha", None) is not None:
+        if args.linha == "":
+            dados.pop("linha", None)
+        else:
+            dados["linha"] = args.linha
+    mapa_args = {
+        "orientacao": "orientacao", "escala": "escala", "detalhe": "detalhe",
+        "marcador": "marcador", "estilo": "estilo", "cor": "cor",
+        "destaque": "destaque", "revelacao": "revelacao",
+        "visaoLinha": "visao_linha", "transicao": "transicao",
+    }
+    for campo, attr in mapa_args.items():
+        valor = getattr(args, attr, None)
+        if valor is not None:
+            dados[campo] = valor
+    desconhecidos = set(dados) - {"eventos", "linha", *PADROES_TIMELINE}
+    if desconhecidos:
+        falhar("timeline: campos desconhecidos: " + ", ".join(sorted(desconhecidos)))
+    if "linha" in dados and (not isinstance(dados["linha"], str) or not PADRAO_LINHA_TIMELINE.fullmatch(dados["linha"])):
+        falhar("timeline.linha precisa ser um identificador de 1 a 64 caracteres ([a-zA-Z0-9][a-zA-Z0-9_-]*).")
+    eventos = dados.get("eventos", [])
+    if not isinstance(eventos, list):
+        falhar("timeline.eventos precisa ser lista; use [] para estado vazio.")
+    limpos = []
+    for indice, evento in enumerate(eventos):
+        caminho = "timeline.eventos[%d]" % indice
+        if not isinstance(evento, dict) or set(evento) - {"quando", "titulo", "texto", "imagem", "alt", "valor"}:
+            falhar(caminho + " precisa ser objeto com quando, titulo, texto?, imagem?, alt? e valor?.")
+        for campo, limite in LIMITES_TIMELINE.items():
+            opcional = campo in ("texto", "alt")
+            if opcional and campo not in evento:
+                continue
+            valor = evento.get(campo)
+            if not isinstance(valor, str) or len(valor) > limite or (not opcional and not valor.strip()):
+                falhar("%s.%s precisa ser texto%s de até %d caracteres." %
+                       (caminho, campo, " não vazio" if not opcional else "", limite))
+        if "imagem" in evento:
+            img = evento["imagem"]
+            if not isinstance(img, str) or (img != "" and not PADRAO_IMAGEM_PROJETO.fullmatch(img)):
+                falhar(caminho + ".imagem precisa apontar para uma imagem válida do projeto (imagens/...).")
+        if "valor" in evento:
+            numero_finito(evento["valor"], caminho + ".valor")
+        limpos.append({chave: valor for chave, valor in evento.items() if not (chave in ("texto", "imagem", "alt") and valor == "")})
+    for campo, aceitos in {
+        "orientacao": ("horizontal", "vertical"),
+        "escala": ("uniforme", "proporcional"),
+        "marcador": ("circulo", "losango"),
+        "estilo": ("classico", "cartao", "trilho", "capsula"),
+        "revelacao": ("foco", "um-a-um"),
+        "visaoLinha": ("trechos", "inteira"),
+        "transicao": ("deslizar", "corte"),
+    }.items():
+        if campo in dados and dados[campo] not in aceitos:
+            falhar("timeline.%s inválido." % campo)
+    if "detalhe" in dados and type(dados["detalhe"]) is not bool:
+        falhar("timeline.detalhe precisa ser booleano.")
+    if "cor" in dados and (not isinstance(dados["cor"], str) or not re.fullmatch(
+            r"(?:#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?|var\(--deck-ink\)|var\(--harmonia-(?:text|background|annotation)-[0-3]\))", dados["cor"])):
+        falhar("timeline.cor precisa ser hexadecimal ou token de destaque do tema/harmonia.")
+    destaque = dados.get("destaque", 0)
+    if type(destaque) is not int or not 0 <= destaque <= max(0, len(eventos) - 1):
+        falhar("timeline.destaque precisa ser índice inteiro entre 0 e %d." % max(0, len(eventos) - 1))
+    dados["eventos"] = limpos
+    for campo, padrao in PADROES_TIMELINE.items():
+        if dados.get(campo) == padrao:
+            dados.pop(campo, None)
+    if not limpos:
+        dados.pop("eventos", None)
+    avisos = []
+    if dados.get("escala") == "proporcional" and not any(
+            "valor" in evento or re.search(r"[0-9]{4}", evento["quando"]) for evento in eventos):
+        avisos.append("Nenhum evento tem valor numérico; a escala usa espaçamento igual.")
+    return dados, avisos
+
+
+def opcoes_de_timeline(parser):
+    parser.add_argument("--bloco", required=True, help="ID do bloco ([a-z][a-z0-9-]*).")
+    parser.add_argument("--slide", help="Slide do bloco existente; sem ele, imprime um registro para proposta.")
+    parser.add_argument("--eventos-arquivo", type=Path, help="Array JSON de {quando,titulo,texto?,imagem?,alt?,valor?}; substitui todos os eventos. [] esvazia.")
+    parser.add_argument("--orientacao", choices=("horizontal", "vertical"))
+    parser.add_argument("--escala", choices=("uniforme", "proporcional"))
+    detalhe = parser.add_mutually_exclusive_group()
+    detalhe.add_argument("--detalhe", dest="detalhe", action="store_true")
+    detalhe.add_argument("--sem-detalhe", dest="detalhe", action="store_false")
+    parser.set_defaults(detalhe=None)
+    parser.add_argument("--marcador", choices=("circulo", "losango"))
+    parser.add_argument("--estilo", choices=("classico", "cartao", "trilho", "capsula"))
+    parser.add_argument("--cor", help="Hexadecimal #rgb/#rrggbb ou token var(--deck-ink)/var(--harmonia-annotation-1).")
+    parser.add_argument("--destaque", type=int, help="Índice inicial do evento, a partir de zero.")
+    parser.add_argument("--revelacao", choices=("foco", "um-a-um"))
+    parser.add_argument("--linha", help="Identificador de linha repartida entre slides (\"\" remove o vínculo).")
+    parser.add_argument("--visao-linha", choices=("trechos", "inteira"))
+    parser.add_argument("--transicao", choices=("deslizar", "corte"))
+
+
+# --- Cabeçalho do deck e campos do slide ------------------------------------
+# Espelham AparenciaDoDeck e as dimensões em src/lib/deck/ndjson.ts. Mantenha igual
+# (um teste do editor confere os dois).
+PADROES_APARENCIA = {"raio": 0, "espaco": 0.7, "margem": 3}
+LIMITES_APARENCIA = {"raio": 3, "espaco": 4, "margem": 6}
+TAMANHO_PADRAO = {"largura": 1920, "altura": 1080}
+DIMENSAO_MAXIMA = 100000
+
+
+def numero_finito(valor, nome):
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or valor != valor or valor in (float("inf"), float("-inf")):
+        falhar("%s precisa ser um número." % nome)
+    return valor
+
+
+def detectar_resolucao_monitor():
+    """Descobre a resolução do monitor atual (xrandr, wlr-randr ou /sys/class/drm/*/modes).
+    Se indisponível, retorna o padrão 1920x1080."""
+    import glob
+    import subprocess
+
+    for cmd in (["xrandr", "--current"], ["wlr-randr"]):
+        try:
+            out = subprocess.check_output(cmd, stderr=subprocess.DEVNULL, text=True, timeout=2)
+            m = re.search(r"(\d{3,5})x(\d{3,5})[^\n]*\*", out) or re.search(r"(\d{3,5})x(\d{3,5})\s+px[^\n]*current", out)
+            if m:
+                w, h = int(m.group(1)), int(m.group(2))
+                if 320 <= w <= DIMENSAO_MAXIMA and 240 <= h <= DIMENSAO_MAXIMA:
+                    return w, h, cmd[0]
+        except Exception:
+            pass
+    for caminho in sorted(glob.glob("/sys/class/drm/*/modes")):
+        try:
+            for linha in Path(caminho).read_text(encoding="utf-8", errors="ignore").splitlines():
+                m = re.fullmatch(r"(\d{3,5})x(\d{3,5})", linha.strip())
+                if m:
+                    w, h = int(m.group(1)), int(m.group(2))
+                    if 320 <= w <= DIMENSAO_MAXIMA and 240 <= h <= DIMENSAO_MAXIMA:
+                        return w, h, "drm"
+        except Exception:
+            pass
+    return TAMANHO_PADRAO["largura"], TAMANHO_PADRAO["altura"], "padrao"
+
+
+def montar_cabecalho(cabecalho, args):
+    """Aplica as opções de `deck` ao cabeçalho. Escolher o padrão apaga a chave, como o editor."""
+    novo = dict(cabecalho)
+    if args.titulo is not None:
+        novo["t"] = args.titulo
+    largura_arg = args.largura
+    altura_arg = args.altura
+    if getattr(args, "monitor", False) and largura_arg is None and altura_arg is None:
+        largura_arg, altura_arg, _ = detectar_resolucao_monitor()
+    if largura_arg is not None or altura_arg is not None:
+        largura = largura_arg if largura_arg is not None else novo.get("sw", TAMANHO_PADRAO["largura"])
+        altura = altura_arg if altura_arg is not None else novo.get("sh", TAMANHO_PADRAO["altura"])
+        for nome, valor in (("largura", largura), ("altura", altura)):
+            numero_finito(valor, nome)
+            if not 1 <= valor <= DIMENSAO_MAXIMA:
+                falhar("A %s do slide deve estar entre 1 e %d px." % (nome, DIMENSAO_MAXIMA))
+        if (largura, altura) == (TAMANHO_PADRAO["largura"], TAMANHO_PADRAO["altura"]):
+            novo.pop("sw", None)
+            novo.pop("sh", None)
+        else:
+            novo["sw"], novo["sh"] = largura, altura
+    aparencia = dict(novo.get("ap") or {})
+    if args.restaurar_aparencia:
+        aparencia = {}
+    for campo in ("raio", "espaco", "margem"):
+        valor = getattr(args, campo)
+        if valor is None:
+            continue
+        numero_ou_falha(numero_finito(valor, campo), campo, 0, LIMITES_APARENCIA[campo])
+        if valor == PADROES_APARENCIA[campo]:
+            aparencia.pop(campo, None)
+        else:
+            aparencia[campo] = valor
+    if aparencia:
+        novo["ap"] = aparencia
+    else:
+        novo.pop("ap", None)
+    if args.metadados_arquivo:
+        novo["m"] = mesclar(novo.get("m"), ler_json(ler_texto(args.metadados_arquivo)), "metadados")
+        if not novo["m"]:
+            del novo["m"]
+    return novo
+
+
+TRANSICOES_SLIDE = ("none", "fade", "editorial", "morph", "proof-scroll", "parallax", "burn", "cube", "flip")
+MODOS_ANIMACAO = ("static", "reveal", "spotlight")
+ESTILOS_APARICAO = ("fade", "blur-dim", "slide-up", "slide-left", "zoom", "box", "neon", "underline")
+ESTILOS_DESTAQUE = ("box", "neon-box", "dashed-box", "minimalist", "professional", "soft", "underline", "bold")
+ESTILOS_MORPH = ("fade", "box", "slide", "zoom")
+
+
+def mesclar(atual, mudanca, nome, profundo=True):
+    """Mescla objetos JSON recursivamente: um valor `null` apaga a chave; subobjeto vazio é podado."""
+    if not isinstance(mudanca, dict):
+        falhar("%s precisam ser um objeto JSON." % nome.capitalize())
+    resultado = dict(atual or {})
+    for chave, valor in mudanca.items():
+        if valor is None:
+            resultado.pop(chave, None)
+        elif profundo and isinstance(valor, dict) and isinstance(resultado.get(chave), dict):
+            sub = mesclar(resultado[chave], valor, "%s.%s" % (nome, chave), profundo=True)
+            if sub:
+                resultado[chave] = sub
+            else:
+                resultado.pop(chave, None)
+        else:
+            resultado[chave] = valor
+    return resultado
+
+
+def montar_slide(atual, args):
+    """Aplica opções tipadas do subcomando `slide` sobre `d` de um slide."""
+    dados = dict(atual or {})
+    for campo in ("categoria", "rodape", "credito", "notes", "secao", "subsecao"):
+        valor = getattr(args, campo, None)
+        if valor is None:
+            continue
+        if valor == "":
+            dados.pop(campo, None)
+        else:
+            dados[campo] = valor
+    if args.espacamento is not None:
+        if args.espacamento == "padrao":
+            dados.pop("espacamento", None)
+        else:
+            dados["espacamento"] = args.espacamento
+    if args.escala_texto is not None:
+        if args.escala_texto == 0:
+            dados.pop("escalaTexto", None)
+        else:
+            numero_ou_falha(numero_finito(args.escala_texto, "escalaTexto"), "escalaTexto", 0.5, 5)
+            dados["escalaTexto"] = args.escala_texto
+    for campo, attr, padrao in (
+        ("cantosRetos", "cantos_retos", False),
+        ("semRotulos", "sem_rotulos", False),
+        ("fragmentacaoAutomatica", "fragmentacao_automatica", True),
+        ("hidden", "oculto", False),
+        ("marked", "marcado", False),
+        ("subslide", "subslide", False),
+    ):
+        valor = getattr(args, attr, None)
+        if valor is None:
+            continue
+        if valor == padrao:
+            dados.pop(campo, None)
+        else:
+            dados[campo] = valor
+    if args.transicao == "global":
+        dados.pop("transicao", None)
+    elif args.transicao is not None or args.velocidade_transicao is not None:
+        trans = dict(dados.get("transicao") or {})
+        if args.transicao is not None:
+            trans["transition"] = args.transicao
+        elif "transition" not in trans:
+            trans["transition"] = "fade"
+        if args.velocidade_transicao is not None:
+            numero_ou_falha(numero_finito(args.velocidade_transicao, "velocidade-transicao"), "velocidade-transicao", 0.5, 2)
+            trans["speed"] = round(args.velocidade_transicao, 2)
+        elif "speed" not in trans:
+            trans["speed"] = 1
+        dados["transicao"] = trans
+    if args.animacao_modo == "global":
+        dados.pop("animacao", None)
+    else:
+        anim = dict(dados.get("animacao") or {})
+        alterou_anim = False
+        if args.animacao_arquivo:
+            anim = mesclar(anim, ler_json(ler_texto(args.animacao_arquivo)), "animacao")
+            alterou_anim = True
+        for chave, attr in (
+            ("mode", "animacao_modo"),
+            ("appearStyle", "animacao_aparicao"),
+            ("spotlightStyle", "animacao_destaque"),
+            ("equationMorph", "animacao_morph"),
+            ("equationMorphStyle", "animacao_morph_estilo"),
+            ("equationMorphCompletionView", "animacao_morph_fim"),
+        ):
+            valor = getattr(args, attr, None)
+            if valor is not None:
+                anim[chave] = valor
+                alterou_anim = True
+        if args.animacao_velocidade is not None:
+            numero_ou_falha(numero_finito(args.animacao_velocidade, "animacao-velocidade"), "animacao-velocidade", 0.5, 2)
+            anim["speed"] = round(args.animacao_velocidade, 2)
+            alterou_anim = True
+        if alterou_anim:
+            if anim:
+                dados["animacao"] = anim
+            else:
+                dados.pop("animacao", None)
+    return dados
+
+
+def opcoes_de_slide(parser):
+    parser.add_argument("--slide", required=True, help="ID do slide (ex.: s0000001).")
+    parser.add_argument("--categoria", help="Rótulo no alto do slide (\"\" remove).")
+    parser.add_argument("--rodape", help="Texto do rodapé (\"\" remove).")
+    parser.add_argument("--credito", help="Crédito no canto inferior direito (\"\" volta ao padrão).")
+    parser.add_argument("--notes", help="Anotações do apresentador (\"\" remove).")
+    parser.add_argument("--secao", help="Seção na mesa de slides (\"\" remove).")
+    parser.add_argument("--subsecao", help="Subseção na mesa de slides (\"\" remove).")
+    parser.add_argument("--espacamento", choices=("normal", "compact", "airy", "padrao"),
+                        help="Espaço entre blocos deste slide (padrao volta ao ap.espaco do deck).")
+    parser.add_argument("--escala-texto", type=float, help="Multiplicador do texto (0.5 a 5; 0 volta ao padrão).")
+    for pos, neg, dest, ajuda in (
+        ("--cantos-retos", "--sem-cantos-retos", "cantos_retos", "Zera a curvatura dos blocos neste slide."),
+        ("--sem-rotulos", "--com-rotulos", "sem_rotulos", "Esconde categoria, número, rodapé e crédito."),
+        ("--fragmentacao-automatica", "--sem-fragmentacao-automatica", "fragmentacao_automatica", "Liga/desliga revelação automática."),
+        ("--oculto", "--visivel", "oculto", "Oculta ou mostra o slide na apresentação."),
+        ("--marcado", "--desmarcado", "marcado", "Marca ou desmarca o slide na mesa."),
+        ("--subslide", "--sem-subslide", "subslide", "Marca ou desmarca como subslide."),
+    ):
+        g = parser.add_mutually_exclusive_group()
+        g.add_argument(pos, dest=dest, action="store_true", help=ajuda)
+        g.add_argument(neg, dest=dest, action="store_false")
+        parser.set_defaults(**{dest: None})
+    parser.add_argument("--transicao", choices=(*TRANSICOES_SLIDE, "global"),
+                        help="Sobrescreve a transição deste slide (global volta à configuração global).")
+    parser.add_argument("--velocidade-transicao", type=float, help="Velocidade da transição deste slide (0.5 a 2).")
+    parser.add_argument("--animacao-modo", choices=(*MODOS_ANIMACAO, "global"),
+                        help="Sobrescreve o modo de animação deste slide (global volta à configuração global).")
+    parser.add_argument("--animacao-aparicao", choices=ESTILOS_APARICAO)
+    parser.add_argument("--animacao-destaque", choices=ESTILOS_DESTAQUE)
+    parser.add_argument("--animacao-velocidade", type=float, help="Velocidade da animação deste slide (0.5 a 2).")
+    morph = parser.add_mutually_exclusive_group()
+    morph.add_argument("--animacao-morph", dest="animacao_morph", action="store_true")
+    morph.add_argument("--sem-animacao-morph", dest="animacao_morph", action="store_false")
+    parser.set_defaults(animacao_morph=None)
+    parser.add_argument("--animacao-morph-estilo", choices=ESTILOS_MORPH)
+    parser.add_argument("--animacao-morph-fim", choices=("all", "last"))
+    parser.add_argument("--animacao-arquivo", type=Path, help="JSON mesclado em d.animacao (ex.: granularity).")
+
+
+def linha_json(item, linha_original):
+    fim = "\r\n" if linha_original.endswith("\r\n") else "\n"
+    return json.dumps(item, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + fim
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--servidor", default=os.environ.get("NUWELL_URL", "http://127.0.0.1:5190"))
+    comandos = parser.add_subparsers(dest="comando", required=True)
+    comandos.add_parser("listar", help="Mostra slides, blocos e a revisão atual; funciona sem o editor.")
+    comandos.add_parser("monitor", help="Descobre a resolução do monitor atual para redimensionar os slides (sw/sh).")
+    ler = comandos.add_parser("ler", help="Lê o cabeçalho (sem --slide), um slide ou um bloco, sem modificar o arquivo.")
+    ler.add_argument("--slide")
+    ler.add_argument("--bloco")
+    conferir = comandos.add_parser("conferir", help="Valida o arquivo com o codec do editor local.")
+    conferir.add_argument("--arquivo", type=Path, default=DECK)
+    alterar = comandos.add_parser("alterar", help="Altera um slide (campos `d` e grade `g`) ou um bloco (dados `d` e `aparencia`).")
+    alterar.add_argument("--slide", required=True)
+    alterar.add_argument("--bloco")
+    alterar.add_argument("--dados-arquivo", type=Path, help="JSON mesclado em `d`; um valor null apaga o campo.")
+    alterar.add_argument("--remover", nargs="+", metavar="CAMPO", help="Apaga estes campos de `d` (volta ao padrão).")
+    alterar.add_argument("--aparencia-arquivo", type=Path, help="Só bloco: JSON mesclado em `aparencia`; null apaga a chave.")
+    alterar.add_argument("--grade-arquivo", type=Path, help="Só slide: JSON mesclado na grade `g` (colunas, linhas, areas, base, rolagem, vagas).")
+    deck = comandos.add_parser("deck", help="Altera o cabeçalho: título, metadados, tamanho do slide e aparência dos blocos.")
+    deck.add_argument("--titulo", help="Título da apresentação (`t`).")
+    deck.add_argument("--largura", type=int, help="Largura do slide em px (`sw`); informe com --altura.")
+    deck.add_argument("--altura", type=int, help="Altura do slide em px (`sh`).")
+    deck.add_argument("--monitor", action="store_true", help="Detecta a resolução do monitor atual e ajusta sw/sh automaticamente.")
+    deck.add_argument("--raio", type=float, help="Curvatura dos cantos dos blocos, 0 a 3 (padrão 0 = retos).")
+    deck.add_argument("--espaco", type=float, help="Espaço entre os blocos, 0 a 4 (padrão 0.7).")
+    deck.add_argument("--margem", type=float, help="Margem entre os blocos e a borda do slide, 0 a 6 (padrão 3).")
+    deck.add_argument("--restaurar-aparencia", action="store_true", help="Apaga `ap`: raio, espaço e margem voltam ao padrão.")
+    deck.add_argument("--metadados-arquivo", type=Path, help="JSON mesclado em `m` (autor, instituicao, data, assunto, idioma, referencias); null apaga.")
+    slide = comandos.add_parser("slide", help="Altera opções de um slide (categoria, rodapé, escala, subslide, transição e animação por slide).")
+    opcoes_de_slide(slide)
+    aplicar = comandos.add_parser("aplicar", help="Valida e aplica um arquivo NDJSON completo.")
+    aplicar.add_argument("--arquivo", type=Path, required=True)
+    lista = comandos.add_parser("lista", help="Gera ou altera um bloco de lista: itens, numeração, marcadores, "
+                                              "título, horizontal, cores e espaços. Ver SKILL.md.")
+    opcoes_de_lista(lista)
+    timeline = comandos.add_parser("timeline", help="Gera ou altera uma linha do tempo (compacta ou repartida entre slides).")
+    opcoes_de_timeline(timeline)
+    for comando in [alterar, aplicar, deck, slide]:
+        comando.add_argument("--base", required=True, help="SHA-256 recebido em listar ou ler.")
+        comando.add_argument("--simular", action="store_true", help="Valida sem gravar o deck ou criar backup.")
+    for comando in [lista, timeline]:
+        comando.add_argument("--base", help="SHA-256 recebido em listar ou ler (obrigatório com --slide).")
+        comando.add_argument("--simular", action="store_true", help="Valida sem gravar o deck ou criar backup.")
+    args = parser.parse_args()
+    if args.comando == "monitor":
+        largura, altura, fonte = detectar_resolucao_monitor()
+        return {"ok": True, "largura": largura, "altura": altura, "fonte": fonte}
+    if args.comando == "lista" and not args.slide:
+        if not re.match(r"^[a-z][a-z0-9-]*$", args.bloco):
+            falhar("ID de bloco inválido: use [a-z][a-z0-9-]*.")
+        dados, aparencia, avisos = montar_lista(args)
+        registro = {"i": args.bloco, "T": "lista", "d": dados, **({"aparencia": aparencia} if aparencia else {})}
+        return {"ok": True, "registro": registro, "avisos": avisos}
+    if args.comando == "timeline" and not args.slide:
+        if not re.fullmatch(r"[a-z][a-z0-9-]*", args.bloco):
+            falhar("ID de bloco inválido: use [a-z][a-z0-9-]*.")
+        dados, avisos = montar_timeline(args)
+        return {"ok": True, "registro": {"i": args.bloco, "T": "timeline", "d": dados}, "avisos": avisos}
+    texto = ler_texto(DECK)
+    linhas, itens = registros(texto)
+    base = revisao(texto)
+    resultado = {"ok": True, "projeto": PASTA.name, "revisao": base}
+    if args.comando == "listar":
+        slides = []
+        for _, item in itens[1:]:
+            if item.get("T") == "slide":
+                slides.append({"id": item["i"], "blocos": []})
+            elif slides:
+                slides[-1]["blocos"].append({"id": item.get("i"), "tipo": item.get("T")})
+        return {**resultado, "titulo": itens[0][1].get("t"), "cabecalho": itens[0][1], "slides": slides}
+    if args.comando == "ler":
+        if not args.slide:
+            return {**resultado, "registro": itens[0][1]}
+        _, item = selecionar(itens, args.slide, args.bloco)
+        return {**resultado, "registro": item}
+    if args.comando == "conferir":
+        validado = pedido(args.servidor, "/api/deck/validar", {"texto": ler_texto(args.arquivo)})
+        return {**resultado, "validacao": validado}
+    if args.comando in ("lista", "timeline") and not args.base:
+        falhar("Com --slide, informe --base (a revisão lida em listar ou ler).")
+    if args.base != base:
+        falhar("A revisão mudou. Leia o deck atual antes de preparar outra alteração.")
+    avisos = []
+    if args.comando == "timeline":
+        indice, item = selecionar(itens, args.slide, args.bloco)
+        if item.get("T") != "timeline":
+            falhar("O bloco %s é do tipo %s, não timeline." % (args.bloco, item.get("T")))
+        item["d"], avisos = montar_timeline(args, item.get("d"))
+        linhas[indice] = linha_json(item, linhas[indice])
+        proposto = "".join(linhas)
+    elif args.comando == "lista":
+        indice, item = selecionar(itens, args.slide, args.bloco)
+        if item.get("T") != "lista":
+            falhar("O bloco %s é do tipo %s, não lista." % (args.bloco, item.get("T")))
+        dados, aparencia, avisos = montar_lista(args, item.get("d"), item.get("aparencia"))
+        item["d"] = dados
+        if aparencia:
+            item["aparencia"] = aparencia
+        else:
+            item.pop("aparencia", None)
+        linhas[indice] = linha_json(item, linhas[indice])
+        proposto = "".join(linhas)
+    elif args.comando == "slide":
+        indice, item = selecionar(itens, args.slide)
+        item["d"] = montar_slide(item.get("d"), args)
+        linhas[indice] = linha_json(item, linhas[indice])
+        proposto = "".join(linhas)
+    elif args.comando == "alterar":
+        if not (args.dados_arquivo or args.remover or args.aparencia_arquivo or args.grade_arquivo):
+            falhar("Informe --dados-arquivo, --remover, --aparencia-arquivo ou --grade-arquivo.")
+        indice, item = selecionar(itens, args.slide, args.bloco)
+        if not isinstance(item.get("d"), dict):
+            falhar("O registro não contém dados editáveis.")
+        if args.dados_arquivo:
+            item["d"] = mesclar(item["d"], ler_json(ler_texto(args.dados_arquivo)), "dados")
+        for campo in args.remover or []:
+            item["d"].pop(campo, None)
+        if args.aparencia_arquivo:
+            if not args.bloco:
+                falhar("--aparencia-arquivo vale só para blocos; no slide use os campos de `d`.")
+            aparencia = mesclar(item.get("aparencia"), ler_json(ler_texto(args.aparencia_arquivo)), "aparência")
+            if aparencia:
+                item["aparencia"] = aparencia
+            else:
+                item.pop("aparencia", None)
+        if args.grade_arquivo:
+            if args.bloco:
+                falhar("--grade-arquivo vale só para o slide (omita --bloco).")
+            item["g"] = mesclar(item.get("g"), ler_json(ler_texto(args.grade_arquivo)), "grade")
+        linhas[indice] = linha_json(item, linhas[indice])
+        proposto = "".join(linhas)
+    elif args.comando == "deck":
+        linhas[0] = linha_json(montar_cabecalho(itens[0][1], args), linhas[0])
+        proposto = "".join(linhas)
+    else:
+        proposto = ler_texto(args.arquivo)
+    pedido(args.servidor, "/api/deck/validar", {"texto": proposto})
+    if avisos:
+        resultado["avisos"] = avisos
+    if args.simular:
+        return {**resultado, "simulacao": True, "revisaoProposta": revisao(proposto)}
+    caminho = "/api/projetos/" + quote(PASTA.name, safe="")
+    atual = pedido(args.servidor, caminho)
+    if atual.get("revisao") != base or revisao(ler_texto(DECK)) != base:
+        falhar("A revisão mudou no editor. Leia novamente antes de aplicar.")
+    backup(texto)
+    salvo = pedido(args.servidor, caminho, {"texto": proposto, "revisao": base}, "PUT")
+    return {**resultado, "revisao": salvo["revisao"], "backup": str(DECK) + ".backup"}
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(main(), ensure_ascii=False, allow_nan=False))
+    except (ValueError, OSError, KeyError) as erro:
+        print(json.dumps({"ok": False, "erro": str(erro)}, ensure_ascii=False))
+        sys.exit(1)

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="nuwell">
+  <title>nuwell</title>
+  <rect width="64" height="64" fill="#183f52"/><g transform="translate(5.6 6.8) scale(.825)"><defs><mask id="afinar-favicon" maskUnits="userSpaceOnUse" x="-10" y="-10" width="84" height="84"><rect x="2.5" y="7.5" width="59" height="45" fill="#fff" stroke="#000" stroke-width="0.6"/></mask></defs><rect x="2.5" y="7.5" width="59" height="45" fill="#ffffff" mask="url(#afinar-favicon)"/><path d="M21 17 H43" stroke="#183f52" stroke-width="4.2"/><g transform="rotate(-20 32 17)"><path d="M32 17 V36" stroke="#183f52" stroke-width="3.8"/><circle cx="32" cy="41" r="6.5" fill="#326fd2"/></g></g>
+</svg>

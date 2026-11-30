@@ -1,0 +1,960 @@
+/* PAINEL ESTRUTURA (PainelEstrutura.svelte). Desenho e estados seguem a lista de
+   blocos do meutemplate (frontend/css/ui.css), com os tokens deste editor. */
+
+/* A CASCA FLUTUANTE: o painel fixo de 260px vira uma janela ancorada ao slide,
+   aberta pelo botão à esquerda (espelho dos botões da direita). Passageira por
+   padrão — fecha no Esc e ao clicar fora —, com PINO para ficar aberta. A árvore
+   de dentro (linhas, arrasto, ações, piscada) não mudou. */
+.estrutura.estrutura-flutuante {
+  position: fixed;
+  z-index: var(--layer-menu);
+  width: 306px;
+  max-height: min(560px, calc(100dvh - 120px));
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-elevated);
+  overflow: hidden;
+  animation: estrutura-entra 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.estrutura-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-sunken);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.estrutura-cabecalho:active {
+  cursor: grabbing;
+}
+.estrutura-cabecalho h2 {
+  flex: 1;
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+}
+.estrutura-cabecalho h2,
+.estrutura-paleta-titulo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.estrutura-cabecalho h2 svg,
+.estrutura-paleta-titulo svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--accent);
+}
+.estrutura-cabecalho .icon-control {
+  color: var(--muted);
+}
+.estrutura-cabecalho .icon-control:hover:not(:disabled) {
+  background: var(--selected);
+  color: var(--accent);
+}
+.estrutura-cabecalho .icon-control svg {
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.estrutura-cabecalho .icon-control[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+.estrutura-cabecalho .icon-control[aria-pressed='true'] svg {
+  transform: rotate(-38deg);
+}
+.estrutura-corpo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.estrutura-dica {
+  margin: 8px 8px 4px;
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  line-height: 1.5;
+}
+.estrutura-dica kbd {
+  font: inherit;
+  font-size: var(--font-size-xs);
+  padding: 0 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--surface-hover);
+}
+
+/* O MENU FLUTUANTE do botão "Inserir bloco": mesma cara do menu inline da
+   árvore, mas solto. Abre à ESQUERDA (mesma coluna do painel); à direita quando
+   a estrutura está fixada, porque aí a esquerda já está ocupada. */
+.estrutura-paleta {
+  position: fixed;
+  z-index: var(--layer-menu);
+  width: 258px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--shadow-elevated);
+  animation: estrutura-entra 0.16s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.estrutura-paleta-titulo {
+  padding: 5px 8px 8px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.estrutura-conectores {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: var(--layer-connector);
+}
+.estrutura-conectores path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.estrutura-paleta ul {
+  list-style: none;
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+}
+.estrutura-paleta button {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: start;
+  border-radius: var(--radius-lg);
+  transition:
+    background 0.14s,
+    border-color 0.14s;
+}
+.estrutura-paleta button:hover:not(:disabled),
+.estrutura-paleta button:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+  background: var(--selected);
+}
+.estrutura-paleta button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.estrutura-paleta-icone {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--accent);
+}
+.estrutura-paleta-icone svg {
+  width: 17px;
+  height: 17px;
+}
+.estrutura-paleta-texto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.estrutura-paleta-texto b {
+  font-size: var(--font-size-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+.estrutura-paleta-texto small {
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.estrutura-paleta-pe {
+  margin-top: 4px;
+  padding: 6px 7px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+@keyframes estrutura-entra {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.estrutura-slides,
+.estrutura-blocos,
+.estrutura-ocultos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.estrutura-slides {
+  padding: 0 8px 16px;
+}
+
+/* A LINHA: número, rótulo (nome forte + resumo apagado). A mesma para slide e bloco. */
+.estrutura-linha {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: start;
+  font-size: 12.5px;
+  cursor: grab;
+  user-select: none;
+  justify-content: stretch;
+}
+.estrutura-linha:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.estrutura-linha:active {
+  cursor: grabbing;
+}
+.estrutura .ord {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.estrutura .rot {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.estrutura .rot b {
+  font-weight: 700;
+}
+.estrutura .rot span {
+  color: var(--muted);
+}
+
+/* O SLIDE: seta de abrir/fechar à esquerda e os blocos embaixo. */
+.estrutura-slide {
+  position: relative;
+  margin-bottom: 4px;
+  padding-left: 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+}
+.estrutura-slide.atual {
+  background: color-mix(in srgb, var(--selected) 70%, transparent);
+  border-color: var(--line);
+}
+.estrutura-slide > .estrutura-linha {
+  min-height: 34px;
+}
+.estrutura-slide > .estrutura-linha .rot b {
+  font-size: 12.5px;
+}
+.estrutura-slide.atual > .estrutura-linha .ord {
+  color: var(--accent);
+  font-weight: 700;
+}
+.estrutura .chev {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  width: 18px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-size-2xs);
+  line-height: 1;
+}
+.estrutura .chev::before {
+  content: '\25B6';
+  display: block;
+  transition: transform 0.2s cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+.estrutura .chev[aria-expanded='true']::before {
+  transform: rotate(90deg);
+}
+.estrutura .chev:hover:not(:disabled) {
+  color: var(--accent);
+  background: transparent;
+}
+
+/* A ABERTURA ANIMADA, sem medir em JS: grid-template-rows 0fr → 1fr. O
+   `visibility` com atraso tira o conteúdo fechado da ordem de foco. */
+.estrutura .filhos {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.26s cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+.estrutura .filhos > * {
+  overflow: hidden;
+  min-height: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.18s ease,
+    visibility 0s linear 0.26s;
+}
+.estrutura-slide.aberto > .filhos {
+  grid-template-rows: 1fr;
+}
+.estrutura-slide.aberto > .filhos > * {
+  visibility: visible;
+  opacity: 1;
+  transition:
+    opacity var(--motion-slow) ease 0.04s,
+    visibility 0s linear 0s;
+}
+/* A expansão do arrasto é instantânea de propósito: ela é medida e compensada
+   no mesmo quadro (ver `abrirTudoAte`). E o fecho do que o arrasto abriu é mais
+   lento que o normal. */
+.estrutura-slides.sem-animacao .filhos,
+.estrutura-slides.sem-animacao .filhos > * {
+  transition: none !important;
+}
+.estrutura-slides.assentando .filhos {
+  transition: grid-template-rows 0.5s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.estrutura-slides.assentando .filhos > * {
+  transition:
+    opacity 0.42s ease,
+    visibility 0s linear 0.5s;
+}
+/* Fixado pela seta: a única marcação de abertura que pinta. */
+.estrutura-slide.fixado > .chev {
+  color: var(--accent);
+}
+/* A seta fica SEMPRE: desde o F0c todo slide tem o rodapé de ações dentro do
+   `.filhos`, então até o slide vazio tem o que abrir — e é por ela (ou pelo hover)
+   que se chega ao "＋ Bloco". A regra antiga escondia a seta no slide sem bloco,
+   que era justamente o caminho de volta dele. */
+/* Num bloco pressionado (`.segurando`) a linha já mostra que é pegável. */
+.estrutura .segurando > .estrutura-linha {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+.estrutura .segurando > .estrutura-linha .ord {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Arrastando slides, os blocos fecham: a lista fica curta e o alvo, legível. */
+.estrutura-slides.arrastando-slides .filhos {
+  grid-template-rows: 0fr;
+}
+.estrutura-slides.arrastando-slides .filhos > * {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* `min-height`: o slide sem bloco visível ainda recebe a soltura. */
+.estrutura-blocos {
+  padding: 2px 0 6px;
+  min-height: 24px;
+}
+.estrutura-blocos .estrutura-linha {
+  min-height: 28px;
+}
+
+/* AS AÇÕES DA LINHA (F0c): "+", "⎘" e "✕" do bloco. Mesmo desenho do painel do
+   meutemplate (`css/ui.css`, `.lista-blocos .acoes`): faixa ABSOLUTA à direita,
+   por cima da linha, para não roubar largura do rótulo; invisível até o ponteiro
+   entrar na linha.
+   ⚠️ A faixa cresce para a ESQUERDA sobre a linha. Com três botões de 20px ela
+   ocupa os ~70px da direita e o MEIO da linha continua livre para selecionar; um
+   quarto botão exige conferir de novo (no meutemplate, com quatro, são ~90px de
+   219px). Só os BOTÕES recebem clique: a faixa fica `pointer-events:none` e o
+   `auto` volta em cada botão, senão o padding dela engolia o clique do meio.
+   ⚠️ Uma diferença de propósito em relação ao meutemplate: lá a faixa usa
+   `visibility:hidden`, e `visibility:hidden` TIRA o botão da ordem de tabulação —
+   com o teclado não havia como criar/duplicar/apagar. Aqui é `opacity` (que o
+   teclado alcança) com o clique desligado enquanto está escondida, e o
+   `:focus-within` da linha revela. */
+.estrutura-blocos > li {
+  position: relative;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+.estrutura-blocos > li:hover {
+  background: var(--selected);
+}
+.estrutura-blocos > li > .estrutura-linha {
+  padding: 0;
+}
+.estrutura-blocos > li > .estrutura-linha:hover:not(:disabled) {
+  background: transparent;
+}
+.estrutura-acoes {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 2px;
+  padding-left: 8px;
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast) ease;
+}
+.estrutura-blocos > li:hover > .estrutura-acoes,
+.estrutura-blocos > li:focus-within > .estrutura-acoes {
+  opacity: 1;
+}
+.estrutura-acoes button {
+  pointer-events: none;
+  width: 20px;
+  min-width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgb(15 23 29 / 14%);
+  color: var(--muted);
+}
+.estrutura-blocos > li:hover > .estrutura-acoes button,
+.estrutura-blocos > li:focus-within > .estrutura-acoes button {
+  pointer-events: auto;
+}
+.estrutura-acoes button:hover {
+  background: var(--selected);
+  border-color: var(--line);
+  color: var(--accent);
+}
+.estrutura-acoes svg {
+  width: 12px;
+  height: 12px;
+  flex-basis: 12px;
+}
+
+/* PAINEL ESTREITO: o vão à esquerda do slide é menor que a largura confortável,
+   então o painel encolheu (ver `posicionar` no componente). Como as ações já são
+   uma faixa absoluta, o que sai é o que viraria reticências: o resumo de cada
+   linha e a dica de arrasto. O nome do bloco fica com a largura inteira. */
+.estrutura.estreito .rot span {
+  display: none;
+}
+.estrutura.estreito .estrutura-dica {
+  display: none;
+}
+
+/* O RODAPÉ DO SLIDE: criar bloco no fim, duplicar e apagar o slide. */
+.estrutura-rodape {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 8px;
+}
+.estrutura-rodape .estrutura-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 9px;
+  font-size: var(--font-size-sm);
+  border-style: dashed;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+.estrutura-rodape .estrutura-add:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: transparent;
+}
+.estrutura-rodape .estrutura-add svg {
+  width: 12px;
+  height: 12px;
+  flex-basis: 12px;
+}
+.estrutura-rodape .icon-control {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 3px;
+  color: var(--muted);
+}
+.estrutura-rodape .icon-control:hover {
+  background: var(--selected);
+  border-color: var(--line);
+  color: var(--accent);
+}
+.estrutura-rodape .estrutura-add + .icon-control {
+  margin-inline-start: auto;
+}
+.estrutura-rodape .icon-control + .icon-control {
+  margin-inline-start: 0;
+}
+
+/* O MENU DE TIPOS e a CONFIRMAÇÃO nascem NO FLUXO, logo abaixo da linha: sem
+   camada nova e sem `z-index`, então nada é recortado pelo painel que rola. */
+.estrutura-menu {
+  grid-column: 1/-1;
+  list-style: none;
+  display: grid;
+  gap: 1px;
+  margin: 1px 0 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+.estrutura-menu button {
+  display: grid;
+  justify-content: stretch;
+  gap: 1px;
+  width: 100%;
+  min-height: 0;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: start;
+  border-radius: var(--radius-sm);
+}
+.estrutura-menu button:hover:not(:disabled) {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+.estrutura-menu b {
+  font-size: var(--font-size-md);
+  font-weight: 700;
+}
+.estrutura-menu span {
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+/* SUBMENU DA FIGURA (computador, endereço, TikZ): abre NO FLUXO, dentro do item,
+   no card do trilho e no menu da árvore — nada para recortar ou reposicionar. */
+.estrutura-paleta button.tem-submenu {
+  grid-template-columns: 32px minmax(0, 1fr) 14px;
+}
+.estrutura-menu button.tem-submenu {
+  grid-template-columns: minmax(0, 1fr) 14px;
+  column-gap: 6px;
+}
+.estrutura-menu button.tem-submenu > b,
+.estrutura-menu button.tem-submenu > span {
+  grid-column: 1;
+}
+.estrutura-menu button.tem-submenu > .estrutura-submenu-seta {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.estrutura-submenu-seta {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: transform 0.14s;
+}
+.estrutura-submenu-seta svg {
+  width: 14px;
+  height: 14px;
+}
+.estrutura-submenu-seta.aberto {
+  transform: rotate(90deg);
+}
+.estrutura-paleta .estrutura-submenu,
+.estrutura-menu .estrutura-submenu {
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 4px 14px;
+  padding: 0 0 0 8px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+.estrutura-paleta .estrutura-submenu button[role='menuitem'],
+.estrutura-menu .estrutura-submenu button[role='menuitem'] {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: start;
+  border-radius: var(--radius-md);
+}
+.estrutura-submenu button[role='menuitem'] > svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+.estrutura-menu .estrutura-submenu button[role='menuitem']:hover {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+.estrutura-submenu .estrutura-submenu-texto {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  font-size: inherit;
+  color: inherit;
+}
+.estrutura-submenu .estrutura-submenu-texto b {
+  font-size: var(--font-size-sm, 12px);
+  font-weight: 700;
+  color: var(--ink);
+}
+.estrutura-submenu .estrutura-submenu-texto small {
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.estrutura-submenu-url {
+  display: grid;
+  gap: 4px;
+  padding: 5px 7px;
+}
+.estrutura-submenu-url label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.estrutura-submenu-url > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+}
+.estrutura-submenu-url input {
+  min-width: 0;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--font-size-sm, 12px);
+}
+.estrutura-submenu-url input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.estrutura-submenu-url input[aria-invalid='true'] {
+  border-color: var(--danger, #c0392b);
+}
+.estrutura-paleta .estrutura-submenu-url button,
+.estrutura-menu .estrutura-submenu-url button {
+  display: block;
+  width: auto;
+  min-height: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font-size: var(--font-size-sm, 12px);
+  font-weight: 700;
+  text-align: center;
+}
+.estrutura-submenu-url button:disabled {
+  opacity: 0.55;
+}
+.estrutura-submenu-tikz textarea {
+  min-width: 0;
+  width: 100%;
+  min-height: 96px;
+  max-height: 40vh;
+  padding: 6px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--ink);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 11px;
+  line-height: 1.45;
+  resize: vertical;
+  white-space: pre;
+  overflow: auto;
+}
+.estrutura-submenu-tikz textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.estrutura-submenu-tikz textarea[aria-invalid='true'] {
+  border-color: var(--danger, #c0392b);
+}
+.estrutura-submenu-tikz small {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.estrutura-paleta .estrutura-submenu-tikz button,
+.estrutura-menu .estrutura-submenu-tikz button {
+  justify-self: end;
+}
+.estrutura-submenu-url p {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--danger, #c0392b);
+}
+.estrutura-confirmar {
+  grid-column: 1/-1;
+  margin: 1px 0 6px;
+  padding: 6px 7px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--selected);
+}
+.estrutura-confirmar p {
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  margin-bottom: 6px;
+}
+.estrutura-confirmar div {
+  display: flex;
+  gap: 4px;
+}
+.estrutura-confirmar button {
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: var(--font-size-sm);
+  background: var(--panel);
+}
+.estrutura-confirmar .estrutura-perigo {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* O que a grade não mostra: listado, mas não se arrasta. */
+.estrutura-ocultos-titulo {
+  margin: 2px 0 2px 26px;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.estrutura-oculto {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 6px;
+  font-size: var(--font-size-md);
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ESTADOS DO ARRASTO (SortableJS). */
+.estrutura .arrastando > .estrutura-linha,
+.estrutura .estrutura-linha:active {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+.estrutura .arrastando > .estrutura-linha .ord {
+  color: var(--accent);
+  font-weight: 700;
+}
+.estrutura .arrastando-fantasma {
+  opacity: 0.35;
+}
+.estrutura .arrastando-fantasma > .estrutura-linha {
+  background: var(--selected);
+}
+/* O clone que segue o ponteiro mora no <body> (`fallbackOnBody`), fora do painel:
+   sem regra própria ele sairia cru. */
+.sortable-fallback {
+  list-style: none;
+  z-index: var(--layer-drag-preview) !important;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-float);
+  font-size: 12.5px;
+  color: var(--ink);
+  overflow: hidden;
+}
+.sortable-fallback .estrutura-linha {
+  background: transparent;
+  border-color: transparent;
+}
+.sortable-fallback .ord {
+  color: var(--accent);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  text-align: right;
+}
+.sortable-fallback .rot {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sortable-fallback .rot span {
+  color: var(--muted);
+}
+.sortable-fallback .chev,
+.sortable-fallback .filhos,
+.sortable-fallback .estrutura-acoes {
+  display: none;
+}
+
+/* A linha que acabou de mudar de lugar PISCA: é o "olhe aqui" sem mover a tela. */
+@keyframes estrutura-destacado {
+  0%,
+  55% {
+    background: var(--selected);
+    border-color: var(--accent);
+  }
+  100% {
+    background: transparent;
+    border-color: transparent;
+  }
+}
+.estrutura .destacado > .estrutura-linha {
+  animation: estrutura-destacado 2.4s ease-out;
+}
+.estrutura .destacado > .estrutura-linha .ord {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* O slide onde o bloco vai cair, durante o arrasto (a "página-alvo" do meutemplate). */
+.estrutura-slide.alvo {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+.estrutura-slide.alvo > .estrutura-linha .ord {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* PALCO. Bloco na mão: realce estável na posição que a prévia está propondo.
+   Contorno e sombra não mexem na geometria da grade. */
+.composition-stage .deck-content > .is-dragging {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 3px;
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--accent) 14%, transparent),
+    inset 0 0 0 999px color-mix(in srgb, var(--accent) 8%, transparent);
+}
+/* Durante o gesto, o realce é exclusivo do bloco segurado. */
+.composition-stage .deck-slide.has-dragging .deck-content > :not(.is-dragging) {
+  outline: none !important;
+}
+
+/* Piscada da posição final, depois de soltar: só cor e sombra, nada que ocupe
+   espaço (a grade já foi desenhada). O `inset` tinge o bloco sem trocar o fundo dele. */
+@keyframes estrutura-piscar {
+  0% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent),
+      inset 0 0 0 999px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+  18% {
+    box-shadow:
+      0 0 0 4px color-mix(in srgb, var(--accent) 34%, transparent),
+      inset 0 0 0 999px color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+  55% {
+    box-shadow:
+      0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent),
+      inset 0 0 0 999px color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+  100% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent),
+      inset 0 0 0 999px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+}
+.composition-stage .deck-content > .is-flashing {
+  animation: estrutura-piscar 0.9s ease-in-out 2;
+}
+.composition-stage.is-transferindo-slide {
+  overflow: hidden;
+}
+
+/* O bloco da linha sob o cursor, realçado no palco. */
+/* Keep both hover and selection inside the scrollport, including its first row/column. */
+.composition-stage .deck-content > .is-highlighted {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.composition-stage .deck-content > .is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+/* Em tela estreita o painel flutuante continua flutuante: só encolhe para caber. */
+@media (max-width: 800px) {
+  .estrutura.estrutura-flutuante {
+    width: min(306px, calc(100vw - 24px));
+    max-height: min(460px, calc(100dvh - 108px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .estrutura.estrutura-flutuante,
+  .estrutura-paleta {
+    animation: none;
+  }
+  .estrutura-cabecalho .icon-control svg {
+    transition: none;
+  }
+  .estrutura .filhos,
+  .estrutura .filhos > *,
+  .estrutura .chev::before {
+    transition: none;
+  }
+  .estrutura .destacado > .estrutura-linha {
+    animation: none;
+    background: var(--selected);
+  }
+  .composition-stage .deck-content > .is-flashing {
+    animation: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+}
+
+.estrutura .estrutura-blocos .estrutura-linha[aria-pressed='true'] {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+.estrutura .estrutura-blocos .estrutura-linha[aria-pressed='true'] .ord {
+  color: var(--accent);
+  font-weight: 700;
+}

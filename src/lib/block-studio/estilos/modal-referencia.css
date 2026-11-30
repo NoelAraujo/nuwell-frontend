@@ -1,0 +1,485 @@
+/* A casca, as abas e as categorias usam titulo.css da produção diretamente.
+   Aqui ficam somente as adaptações dos outros conteúdos e do dialog estático. */
+dialog:is(.block-studio-reference, .ttl-real-dialog, .block-studio--figure) {
+  padding: 0;
+  width: min(1240px, calc(100vw - 32px));
+  height: min(820px, calc(100dvh - 32px));
+  max-width: none;
+  max-height: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-window);
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: var(--shadow-dialog);
+  overflow: hidden;
+}
+dialog:is(.block-studio-reference, .ttl-real-dialog, .block-studio--figure)::backdrop {
+  background: var(--overlay);
+  backdrop-filter: none;
+}
+.ttl-real-dialog .q-studio {
+  box-shadow: none;
+}
+.block-studio-reference > .titulo-editor {
+  width: 100%;
+  height: 100%;
+}
+.block-studio-reference .studio-header .identity {
+  flex: 1;
+}
+.block-studio-reference .studio-header h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.block-studio-reference .studio-language select {
+  max-width: 120px;
+  min-height: 34px;
+  font-size: 12px;
+}
+.block-studio-reference .preview-toolbar {
+  min-height: 56px;
+  gap: 8px;
+  padding: 12px 20px;
+}
+.block-studio-reference .preview-toolbar .zoom {
+  margin-left: auto;
+}
+/* Enquadramento Bloco / No slide */
+.block-studio-reference .view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  flex-shrink: 0;
+}
+.block-studio-reference .view-switch[hidden] {
+  display: none !important;
+}
+.block-studio-reference .view-switch button {
+  min-height: 28px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.block-studio-reference .view-switch button:hover:not([aria-pressed='true']) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.block-studio-reference .view-switch button[aria-pressed='true'] {
+  background: var(--selected, var(--accent-soft, #eef8fa));
+  color: var(--accent, #256779);
+  font-weight: 600;
+}
+.block-studio-reference .view-switch button:focus-visible {
+  outline: 2px solid var(--accent, #256779);
+  outline-offset: 1px;
+}
+/* Prévia no slide: bloco ativo em cores, vizinhos em cinza.
+   Neutraliza .titulo-editor .real-slide-preview do titulo.css de produção
+   (absolute/960×540), que vaza para este diálogo que reusa a classe. */
+.block-studio-reference .preview-canvas:has(.real-slide-preview:not([hidden])) {
+  display: block;
+}
+.block-studio-reference.titulo-editor .real-slide-preview,
+.block-studio-reference .titulo-editor .real-slide-preview,
+.block-studio-reference .real-slide-preview {
+  position: relative;
+  inset: auto;
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  transform-origin: top center;
+  box-shadow: var(--shadow-thumb, 0 4px 14px #0002);
+  border-radius: var(--radius-md, 6px);
+  overflow: hidden;
+  pointer-events: auto;
+}
+/* A grade interna mantém a altura e a largura do renderer do slide.
+   Seus blocos usam essa altura para calcular fontes com cqh. */
+.block-studio-reference .real-slide-preview .deck-slide {
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.block-studio-reference .real-slide-preview .deck-content > [data-block-preview-dim] {
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+.block-studio-reference .real-slide-preview [data-block-preview-active] {
+  filter: none;
+  opacity: 1;
+  outline: 2px solid var(--accent, #256779);
+  outline-offset: 2px;
+}
+/* Dentro do slide, o preview deixa a moldura sample-paper/stage e fala a língua do deck */
+.block-studio-reference .real-slide-preview [data-block-preview-active] :is(.sample-paper, .sample-stage) {
+  width: auto;
+  max-width: none;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  display: block;
+  place-items: initial;
+}
+.block-studio-reference .real-slide-preview [data-block-preview-active] .sample-status {
+  display: none;
+}
+.block-studio-reference .preview-canvas {
+  display: block;
+  padding: 24px;
+  min-height: 0;
+  overflow: auto;
+}
+/* Mede a área sem zoom para a largura responsiva não compensar a escala. */
+.block-studio-reference .studio-preview-frame {
+  width: 100%;
+  min-height: 100%;
+}
+.block-studio-reference .generic-preview-content {
+  min-height: 100%;
+  padding: 0;
+  transform-origin: center;
+  margin-inline: auto;
+}
+.block-studio-reference .timeline-estudio-preview {
+  width: min(100%, 960px);
+  max-width: 100%;
+  margin-inline: auto;
+  overflow: visible;
+}
+.block-studio-reference .timeline-estudio-preview > .deck-slide {
+  width: 100%;
+  height: auto;
+}
+.block-studio-reference .sample-paper {
+  width: 100%;
+  min-height: 320px;
+  padding: 36px;
+}
+.block-studio-reference .sample-status,
+.block-studio-reference .sample-toolbar-note {
+  display: none;
+}
+.block-studio-reference .studio-original {
+  display: grid;
+  align-content: center;
+  min-height: 100%;
+  padding: 36px;
+  background: var(--panel);
+  box-shadow: var(--shadow-thumb);
+  pointer-events: none;
+  transform-origin: center;
+}
+.block-studio-reference .studio-original > * {
+  margin: 0;
+  min-width: 0;
+}
+.block-studio-reference .studio-original table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.block-studio-reference .studio-original :is(td, th) {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.block-studio-reference .studio-original :is(pre, code) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.block-studio-reference .studio-pin-count {
+  align-self: center;
+  min-width: 18px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  background: var(--surface-hover);
+  color: var(--muted);
+  border-radius: 4px;
+}
+.block-studio-reference .panel-content {
+  padding-top: 12px;
+}
+.block-studio-reference .eq-visualization-active-note {
+  padding: 0 20px 12px;
+}
+.block-studio-reference .studio-tool {
+  padding: 0;
+}
+.block-studio-reference .studio-tool > header {
+  gap: 8px;
+  margin: 0;
+  padding: 8px 16px 8px 20px;
+}
+.block-studio-reference .studio-tool-toggle {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  justify-content: flex-start;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+}
+.block-studio-reference .studio-tool-toggle > svg:first-child {
+  color: var(--muted);
+}
+.block-studio-reference .studio-tool-toggle[aria-expanded='true'] > svg:first-child,
+.block-studio-reference .studio-tool-toggle:hover > svg:first-child {
+  color: var(--accent);
+}
+.block-studio-reference .studio-tool-toggle > svg:last-child {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform 160ms var(--motion-ease);
+}
+.block-studio-reference .studio-tool-toggle[aria-expanded='true'] > svg:last-child {
+  transform: rotate(90deg);
+}
+.block-studio-reference .studio-tool > .tool-content {
+  padding: 0 20px 16px;
+}
+.block-studio-reference .tool-group[open] > .studio-tool {
+  padding: 0;
+}
+.block-studio-reference .tool-group .studio-tool > header {
+  padding-inline: 16px 12px;
+}
+.block-studio-reference .tool-group .studio-tool > .tool-content {
+  padding-inline: 16px;
+}
+.block-studio-reference .tool-group > summary {
+  user-select: none;
+}
+.block-studio-reference .studio-tool-toggle:hover {
+  color: var(--accent);
+  background: transparent;
+}
+.block-studio-reference .studio-empty {
+  padding: 16px 20px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.block-studio-reference .block-studio-controls {
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: 13px/1.45 var(--font-ui);
+}
+.block-studio-reference .tbl-tool-title {
+  display: none;
+}
+.block-studio-reference .block-studio-state {
+  color: var(--muted);
+  font-size: 12px;
+}
+.block-studio-reference .generic-toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.block-studio-reference .generic-toolbar:empty {
+  display: none;
+}
+.block-studio-reference .generic-toolbar button {
+  font-size: 12px;
+}
+.block-studio-reference .tbl-table :is(th, td) input {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+}
+@media (max-width: 700px) {
+  dialog:is(.block-studio-reference, .ttl-real-dialog, .block-studio--figure) {
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 12px);
+    max-width: none;
+    max-height: none;
+    border-radius: var(--radius-window);
+  }
+  .block-studio-reference .studio-header {
+    gap: 8px;
+    padding: 12px;
+  }
+  .block-studio-reference .studio-header .identity {
+    flex: 1;
+  }
+  .block-studio-reference .header-actions {
+    width: auto;
+    margin-left: auto;
+  }
+  .block-studio-reference .header-actions [data-host-compare] {
+    font-size: 12px;
+  }
+  .block-studio-reference .studio-language select {
+    max-width: 100px;
+  }
+  .block-studio-reference .preview {
+    min-height: 250px;
+  }
+  .block-studio-reference .preview-canvas {
+    height: 220px;
+    min-height: 220px;
+    padding: 12px;
+  }
+  .block-studio-reference .sample-paper {
+    min-height: 210px;
+    padding: 24px;
+  }
+  .block-studio-reference .settings-panel {
+    min-height: 300px;
+  }
+  .block-studio-reference .block-studio-state {
+    display: none;
+  }
+  .block-studio-reference .studio-footer {
+    padding: 12px;
+  }
+  .block-studio-reference .studio-footer > div {
+    width: 100%;
+    margin-left: 0;
+  }
+  .block-studio-reference .studio-footer > div button {
+    flex: 1;
+    font-size: 12px;
+  }
+}
+
+/* ——— Prévia "No slide": bloco em edição destaca-se, vizinhos atenuam ——— */
+.block-studio-reference .real-slide-preview .deck-slide [data-block] {
+  transition: opacity 160ms var(--motion-ease);
+}
+.block-studio-reference .real-slide-preview .deck-slide [data-block][data-block-preview-dim],
+.block-studio-reference .real-slide-preview .deck-slide [data-block]:not([data-block-preview-active]) {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.block-studio-reference .real-slide-preview .deck-slide [data-block][data-block-preview-active] {
+  opacity: 1;
+  filter: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Variação com as classes reais do DeckSlide (highlight/selected) */
+.block-studio-reference .real-slide-preview .deck-slide [data-block].is-selected,
+.block-studio-reference .real-slide-preview .deck-slide [data-block].is-highlighted {
+  opacity: 1;
+  filter: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.block-studio-reference .real-slide-preview .deck-slide [data-block]:not(.is-selected):not(.is-highlighted) {
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+
+/* O shell de produção usa `open` no `<details>`; aqui o contêiner é `<div data-open>`. */
+.block-studio-reference .titulo-editor .q-studio[data-open='true'] {
+  display: flex;
+  flex-direction: column;
+}
+.block-studio-reference .titulo-editor .q-studio:not([open]) {
+  display: flex;
+  flex-direction: column;
+}
+
+/* O estúdio genérico é uma janela: posição e tamanho vêm de `criarJanelaMonitor` (inline); aqui só o que o dialog nativo centraliza sozinho. */
+dialog.block-studio-reference.is-flutuante {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100dvh - 8px);
+}
+.block-studio-reference.is-flutuante .studio-header {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.block-studio-reference.is-flutuante .studio-header:active {
+  cursor: grabbing;
+}
+.block-studio-reference.is-flutuante .studio-header :is(button, input, select) {
+  cursor: pointer;
+}
+.studio-resize {
+  position: absolute;
+  z-index: var(--layer-editor);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  touch-action: none;
+}
+.studio-resize:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.studio-resize.borda-s {
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 8px;
+  cursor: ns-resize;
+}
+.studio-resize.borda-e,
+.studio-resize.borda-w {
+  top: 56px;
+  bottom: 14px;
+  width: 6px;
+}
+.studio-resize.borda-e {
+  right: 0;
+  cursor: ew-resize;
+}
+.studio-resize.borda-w {
+  left: 0;
+  cursor: ew-resize;
+}
+.studio-resize.borda-se,
+.studio-resize.borda-sw {
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+}
+.studio-resize.borda-se {
+  right: 0;
+  cursor: nwse-resize;
+}
+.studio-resize.borda-sw {
+  left: 0;
+  cursor: nesw-resize;
+}

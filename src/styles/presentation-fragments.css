@@ -1,0 +1,544 @@
+/*
+ * Fragmentos do palco, portados de `nuwell-frontend/src/styles/slide-animations.css`.
+ * Aqui cada parte do conteúdo recebe `data-fragment` e `data-fragment-state`.
+ */
+
+/* filter: blur usa desvio padrão; text-shadow usa um raio de desfoque
+   equivalente a duas vezes esse valor. Um único controle mantém a mesma
+   dispersão entre blocos, prosa inline, fórmulas e a prévia. */
+.deck-slide,
+.preview-animation-stage {
+  --fragment-blur-radius: 12px;
+  --fragment-blur-shadow-radius: calc(2 * var(--fragment-blur-radius));
+}
+
+/* O player enquadra as etapas; a ancoragem nativa não deve disputar a rolagem
+   quando a altura de uma equação muda durante o morph. */
+.deck-slide[data-presentation-mode] .deck-content {
+  overflow-anchor: none;
+}
+
+/* Durante a medição de encaixe (`limitarConteudo`), neutraliza deslocamentos de
+   animação de entrada (`slide-left`, `slide-up`, `fade`, `zoom`, `.piece`) para que um
+   fragmento deslocado para fora da borda não encolha o bloco a ~2%. */
+.deck-slide[data-presentation-mode] [data-encaixe-medindo][data-fragment],
+.deck-slide[data-presentation-mode] [data-encaixe-medindo] [data-fragment],
+.deck-slide[data-presentation-mode] [data-encaixe-medindo].piece,
+.deck-slide[data-presentation-mode] [data-encaixe-medindo] .piece {
+  transform: none !important;
+  top: 0 !important;
+  left: 0 !important;
+  transition: none !important;
+}
+
+/* Sentenças continuam no mesmo fluxo de texto do palco. Uma caixa por sentença
+   muda a quebra de linhas, descarta espaços nas bordas e desloca parágrafos. */
+.deck-slide[data-presentation-mode] .nuwell-fragment-part[data-fragment] {
+  display: inline;
+  position: relative;
+  top: 0;
+  left: 0;
+}
+
+.deck-slide[data-presentation-mode] pre code > span[data-fragment] {
+  display: inline-block;
+}
+
+/* Revelar: todos começam ocultos e entram com a transição escolhida. */
+.deck-slide[data-presentation-mode='reveal'] [data-fragment] {
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(10px);
+  transition-property: opacity, transform, filter, clip-path, box-shadow, background-color, color;
+  transition-duration: var(--fragment-duration, var(--motion-slow));
+  transition-timing-function: var(--motion-ease-standard, ease);
+}
+
+.deck-slide[data-presentation-mode='reveal'] [data-fragment-state='past'],
+.deck-slide[data-presentation-mode='reveal'] [data-fragment-state='current'] {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+.deck-slide[data-presentation-mode='reveal'] [data-fragment-state='future'] {
+  pointer-events: none;
+}
+
+/* Blocos revelados por partes (caixas Beamer com moldura/sombra, blocos com
+   fundo/borda, tabelas, código): enquanto todas as partes internas ainda são
+   futuras, oculta o invólucro inteiro para não mostrar bordas ou cartões vazios. */
+.deck-slide[data-presentation-mode='reveal'] .deck-content > [data-block]:not([data-fragment]):has([data-fragment]) {
+  transition-property: opacity, filter;
+  transition-duration: var(--fragment-duration, var(--motion-slow));
+  transition-timing-function: var(--motion-ease-standard, ease);
+}
+
+.deck-slide[data-presentation-mode='reveal']:not([data-appear-style='blur-dim'])
+  .deck-content
+  > [data-block]:not([data-fragment]):has([data-fragment-state='future']):not(
+    :has([data-fragment-state='current'], [data-fragment-state='past'])
+  ) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* O título pode entrar antes do corpo. A moldura do corpo acompanha a
+   primeira parte revelada, sem alterar a altura reservada na grade. */
+.deck-slide[data-presentation-mode='reveal']:not([data-appear-style='blur-dim'])
+  .d-box
+  > .caixa-corpo:has([data-fragment-state='future']):not(
+    :has([data-fragment-state='current'], [data-fragment-state='past'])
+  ) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* O título do alerta só aparece no próprio passo, inclusive em efeitos que mostram uma prévia borrada. */
+.deck-slide[data-presentation-mode='reveal']
+  .d-box[data-box-style='alerta']
+  > h2:has(> [data-fragment-state='future']) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Em blur-dim, borra e esmaece o bloco inteiro (incluindo bordas/moldura) enquanto
+   todas as partes internas ainda são futuras, evitando borda nítida ao redor do
+   conteúdo borrado e sem duplicar o blur nos filhos. */
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim']
+  .deck-content
+  > [data-block]:not([data-fragment]):has([data-fragment-state='future']):not(
+    :has([data-fragment-state='current'], [data-fragment-state='past'])
+  ) {
+  opacity: 0.7;
+  filter: blur(var(--fragment-blur-radius));
+  pointer-events: none;
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim']
+  .deck-content
+  > [data-block]:not([data-fragment]):has([data-fragment-state='future']):not(
+    :has([data-fragment-state='current'], [data-fragment-state='past'])
+  )
+  [data-fragment-state='future'] {
+  opacity: 1;
+  filter: none;
+  color: inherit;
+  text-shadow: none;
+}
+
+/* Blur + Dim mantém o que vem pela frente visível, borrado e mais discreto. */
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim'] [data-fragment-state='future'] {
+  opacity: 0.7;
+  filter: blur(var(--fragment-blur-radius));
+  transform: none;
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim'] [data-fragment-state='past'],
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim'] [data-fragment-state='current'] {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+/* filter não desfoca texto em elementos inline não substituídos. A sombra
+   reproduz o desfoque dos glifos sem criar caixas que mudem as linhas. */
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim'] span[data-fragment] {
+  transition-property: opacity, color, text-shadow;
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim'] span[data-fragment-state='future'] {
+  filter: none;
+  color: transparent;
+  text-shadow: 0 0 var(--fragment-blur-shadow-radius) var(--deck-ink, var(--ink));
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim'] span[data-fragment-state='future'] * {
+  color: inherit;
+  text-shadow: inherit;
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim'] span[data-fragment-state='future'] svg {
+  color: var(--deck-ink, var(--ink));
+  filter: blur(var(--fragment-blur-radius));
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='slide-up'] [data-fragment-state='future'] {
+  transform: translateY(28px);
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='slide-left'] [data-fragment-state='future'] {
+  transform: translateX(-32px);
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='zoom'] [data-fragment-state='future'] {
+  transform: scale(0.82);
+}
+
+/* Desloca a pintura de trechos inline sem transformá-los em caixas indivisíveis.
+   O espaço reservado e as linhas permanecem iguais antes e depois da revelação. */
+.deck-slide[data-presentation-mode='reveal'] .nuwell-fragment-part[data-fragment] {
+  transition-property: opacity, top, left, filter, text-shadow, box-shadow, background-color, color;
+}
+
+.deck-slide[data-presentation-mode='reveal'] .nuwell-fragment-part[data-fragment-state='future'] {
+  top: 10px;
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='slide-up']
+  .nuwell-fragment-part[data-fragment-state='future'] {
+  top: 28px;
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='slide-left']
+  .nuwell-fragment-part[data-fragment-state='future'] {
+  top: 0;
+  left: -32px;
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim']
+  .nuwell-fragment-part[data-fragment-state='future'],
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='zoom']
+  .nuwell-fragment-part[data-fragment-state='future'] {
+  top: 0;
+}
+
+/* Caixa, Neon e Sublinhado dão um sinal breve quando cada fragmento entra. */
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='box'] [data-fragment],
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='neon'] [data-fragment],
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='underline'] [data-fragment],
+.deck-slide[data-presentation-mode='spotlight'][data-appear-style='box'] [data-fragment-state='current'],
+.deck-slide[data-presentation-mode='spotlight'][data-appear-style='neon'] [data-fragment-state='current'],
+.deck-slide[data-presentation-mode='spotlight'][data-appear-style='underline'] [data-fragment-state='current'] {
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  border-radius: var(--radius-lg);
+  /* O destaque não altera a geometria das células da grade. */
+}
+
+/* Fragmentos de texto são spans dentro de uma linha: o foco não pode fazê-los
+   quebrar de linha nem alterar o espaçamento do parágrafo. */
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='box'] span[data-fragment],
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='neon'] span[data-fragment],
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='underline'] span[data-fragment],
+.deck-slide[data-presentation-mode='spotlight'][data-appear-style='box'] span[data-fragment-state='current'],
+.deck-slide[data-presentation-mode='spotlight'][data-appear-style='neon'] span[data-fragment-state='current'],
+.deck-slide[data-presentation-mode='spotlight'][data-appear-style='underline'] span[data-fragment-state='current'] {
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+
+  border-radius: var(--radius-sm);
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='box'] [data-fragment-state='future'],
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='neon'] [data-fragment-state='future'],
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='underline'] [data-fragment-state='future'] {
+  transform: translateY(8px);
+}
+
+@keyframes fragment-box-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    background-color: transparent;
+  }
+  35% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-500) 35%, transparent);
+    background-color: color-mix(in srgb, var(--accent-300) 35%, transparent);
+  }
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='box']
+  [data-fragment-state]:not([data-fragment-state='future']) {
+  animation: fragment-box-flash var(--fragment-flash-duration, 900ms) ease-out;
+}
+
+.deck-slide[data-presentation-mode='spotlight'][data-appear-style='box'] [data-fragment-state='current'] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-500) 35%, transparent);
+  background-color: color-mix(in srgb, var(--accent-300) 30%, transparent);
+}
+
+@keyframes fragment-neon-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 transparent;
+  }
+  35% {
+    box-shadow:
+      0 0 12px color-mix(in srgb, var(--accent-500) 60%, transparent),
+      0 0 24px color-mix(in srgb, var(--accent-500) 35%, transparent);
+  }
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='neon']
+  [data-fragment-state]:not([data-fragment-state='future']) {
+  animation: fragment-neon-flash var(--fragment-flash-duration, 900ms) ease-out;
+}
+
+.deck-slide[data-presentation-mode='spotlight'][data-appear-style='neon'] [data-fragment-state='current'] {
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--accent-500) 55%, transparent),
+    0 0 22px color-mix(in srgb, var(--accent-500) 30%, transparent);
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='underline'] [data-fragment],
+.deck-slide[data-presentation-mode='spotlight'][data-appear-style='underline'] [data-fragment-state='current'] {
+  box-shadow: inset 0 -3px 0 transparent;
+  transition-property: opacity, transform, filter, box-shadow;
+}
+
+@keyframes fragment-underline-flash {
+  0%,
+  100% {
+    box-shadow: inset 0 -3px 0 transparent;
+  }
+  35% {
+    box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--accent-500) 90%, transparent);
+  }
+}
+
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='underline']
+  [data-fragment-state]:not([data-fragment-state='future']) {
+  animation: fragment-underline-flash var(--fragment-flash-duration, 900ms) ease-out;
+}
+
+.deck-slide[data-presentation-mode='spotlight'][data-appear-style='underline'] [data-fragment-state='current'] {
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--accent-500) 90%, transparent);
+}
+
+/* Spotlight: passado e futuro ficam legíveis; a etapa corrente recebe o estilo. */
+.deck-slide[data-presentation-mode='spotlight'] [data-fragment] {
+  opacity: 1;
+  filter: none;
+  transform: none;
+  transition-property: opacity, transform, filter, box-shadow, background-color, color;
+  transition-duration: var(--fragment-duration, var(--motion-slow));
+  transition-timing-function: var(--motion-ease-standard, ease);
+}
+
+.deck-slide[data-presentation-mode='spotlight'] [data-fragment-state='past'] {
+  opacity: 0.35;
+}
+.deck-slide[data-presentation-mode='spotlight'] [data-fragment-state='future'] {
+  opacity: 0.55;
+}
+.deck-slide[data-presentation-mode='spotlight'] [data-fragment-state='current'] {
+  opacity: 1;
+}
+
+.deck-slide[data-presentation-mode='spotlight'][data-spotlight-style='box'] [data-fragment-state='current'] {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-500) 50%, transparent);
+  border-radius: var(--radius-md);
+}
+
+.deck-slide[data-presentation-mode='spotlight'][data-spotlight-style='neon-box'] [data-fragment-state='current'] {
+  box-shadow:
+    0 0 0 3px var(--accent-500),
+    0 0 24px color-mix(in srgb, var(--accent-500) 60%, transparent);
+  border-radius: var(--radius-lg);
+}
+
+.deck-slide[data-presentation-mode='spotlight'][data-spotlight-style='dashed-box'] [data-fragment-state='current'] {
+  box-shadow: 0 0 0 2px var(--accent-500) inset;
+  outline: 2px dashed var(--accent-500);
+  outline-offset: -2px;
+  border-radius: var(--radius-md);
+}
+
+.deck-slide[data-presentation-mode='spotlight'][data-spotlight-style='minimalist'] [data-fragment-state='current'] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+.deck-slide[data-presentation-mode='spotlight'][data-spotlight-style='professional'] [data-fragment-state='current'] {
+  box-shadow:
+    0 1px 0 var(--accent-500),
+    0 -1px 0 var(--accent-500);
+}
+
+.deck-slide[data-presentation-mode='spotlight'][data-spotlight-style='soft'] [data-fragment-state='current'] {
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent-300) 18%, transparent);
+  border-radius: var(--radius-lg);
+}
+
+.deck-slide[data-presentation-mode='spotlight'][data-spotlight-style='underline'] [data-fragment-state='current'] {
+  box-shadow: inset 0 -3px 0 var(--accent-500);
+}
+
+.deck-slide[data-presentation-mode='spotlight'][data-spotlight-style='bold'] [data-fragment-state='current'] {
+  color: var(--accent-500);
+  -webkit-text-stroke: 0.35px currentColor;
+  text-shadow: 0 0 0.3px currentColor;
+}
+
+/* Prévia das configurações: o passo atual avança sozinho para demonstrar os estados. */
+.preview-animation-fragment {
+  opacity: 1;
+  filter: none;
+  transform: none;
+  transition-property: opacity, transform, filter, clip-path, box-shadow, background-color, color;
+  transition-duration: var(--preview-fragment-duration, var(--motion-slow));
+  transition-timing-function: var(--motion-ease-standard, ease);
+}
+
+.preview-animation-stage[data-mode='reveal'] [data-fragment-state='future'] {
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(10px);
+}
+
+.preview-animation-stage[data-mode='reveal'] [data-fragment-state='past'],
+.preview-animation-stage[data-mode='reveal'] [data-fragment-state='current'] {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+.preview-animation-stage[data-mode='reveal'][data-appear='blur-dim'] [data-fragment-state='future'] {
+  opacity: 0.7;
+  filter: blur(var(--fragment-blur-radius));
+  transform: none;
+}
+
+.preview-animation-stage[data-mode='reveal'][data-appear='slide-up'] [data-fragment-state='future'] {
+  transform: translateY(28px);
+}
+.preview-animation-stage[data-mode='reveal'][data-appear='slide-left'] [data-fragment-state='future'] {
+  transform: translateX(-32px);
+}
+.preview-animation-stage[data-mode='reveal'][data-appear='zoom'] [data-fragment-state='future'] {
+  transform: scale(0.82);
+}
+
+.preview-animation-stage[data-mode='spotlight'] .preview-animation-fragment[data-fragment-state='past'] {
+  opacity: 0.35;
+}
+.preview-animation-stage[data-mode='spotlight'] .preview-animation-fragment[data-fragment-state='future'] {
+  opacity: 0.55;
+}
+.preview-animation-stage[data-mode='spotlight'] .preview-animation-fragment[data-fragment-state='current'] {
+  opacity: 1;
+}
+
+@keyframes preview-box-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    background-color: transparent;
+  }
+  35% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-500) 35%, transparent);
+    background-color: color-mix(in srgb, var(--accent-300) 35%, transparent);
+  }
+}
+
+.preview-animation-stage[data-mode='reveal'][data-appear='box'] [data-fragment-state='current'] {
+  animation: preview-box-flash var(--preview-flash-duration, 900ms) ease-out;
+}
+
+@keyframes preview-neon-flash {
+  0%,
+  100% {
+    box-shadow: 0 0 0 transparent;
+  }
+  35% {
+    box-shadow:
+      0 0 12px color-mix(in srgb, var(--accent-500) 60%, transparent),
+      0 0 24px color-mix(in srgb, var(--accent-500) 35%, transparent);
+  }
+}
+
+.preview-animation-stage[data-mode='reveal'][data-appear='neon'] [data-fragment-state='current'] {
+  animation: preview-neon-flash var(--preview-flash-duration, 900ms) ease-out;
+}
+
+@keyframes preview-underline-flash {
+  0%,
+  100% {
+    box-shadow: inset 0 -3px 0 transparent;
+  }
+  35% {
+    box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--accent-500) 90%, transparent);
+  }
+}
+
+.preview-animation-stage[data-mode='reveal'][data-appear='underline'] [data-fragment-state='current'] {
+  animation: preview-underline-flash var(--preview-flash-duration, 900ms) ease-out;
+}
+
+.preview-animation-stage[data-mode='spotlight'][data-appear='box'] [data-fragment-state='current'] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-500) 35%, transparent);
+  background-color: color-mix(in srgb, var(--accent-300) 30%, transparent);
+}
+
+.preview-animation-stage[data-mode='spotlight'][data-appear='neon'] [data-fragment-state='current'] {
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--accent-500) 55%, transparent),
+    0 0 22px color-mix(in srgb, var(--accent-500) 30%, transparent);
+}
+
+.preview-animation-stage[data-mode='spotlight'][data-appear='underline'] [data-fragment-state='current'] {
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--accent-500) 90%, transparent);
+}
+
+.preview-animation-stage[data-mode='spotlight'][data-spotlight='box'] [data-fragment-state='current'] {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-500) 50%, transparent);
+  border-radius: var(--radius-md);
+}
+.preview-animation-stage[data-mode='spotlight'][data-spotlight='neon-box'] [data-fragment-state='current'] {
+  box-shadow:
+    0 0 0 3px var(--accent-500),
+    0 0 24px color-mix(in srgb, var(--accent-500) 60%, transparent);
+  border-radius: var(--radius-lg);
+}
+.preview-animation-stage[data-mode='spotlight'][data-spotlight='dashed-box'] [data-fragment-state='current'] {
+  box-shadow: 0 0 0 2px var(--accent-500) inset;
+  outline: 2px dashed var(--accent-500);
+  outline-offset: -2px;
+  border-radius: var(--radius-md);
+}
+.preview-animation-stage[data-mode='spotlight'][data-spotlight='minimalist'] [data-fragment-state='current'] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: var(--radius-sm);
+}
+.preview-animation-stage[data-mode='spotlight'][data-spotlight='professional'] [data-fragment-state='current'] {
+  box-shadow:
+    0 1px 0 var(--accent-500),
+    0 -1px 0 var(--accent-500);
+}
+.preview-animation-stage[data-mode='spotlight'][data-spotlight='soft'] [data-fragment-state='current'] {
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent-300) 18%, transparent);
+  border-radius: var(--radius-lg);
+}
+.preview-animation-stage[data-mode='spotlight'][data-spotlight='underline'] [data-fragment-state='current'] {
+  box-shadow: inset 0 -3px 0 var(--accent-500);
+}
+.preview-animation-stage[data-mode='spotlight'][data-spotlight='bold'] [data-fragment-state='current'] {
+  color: var(--accent-500);
+  -webkit-text-stroke: 0.35px currentColor;
+  text-shadow: 0 0 0.3px currentColor;
+}
+
+.preview-animation-stage[data-mode='static'] .preview-animation-fragment {
+  opacity: 1;
+  filter: none;
+  transform: none;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-slide[data-presentation-mode] .nuwell-fragment-part[data-fragment] {
+    top: 0 !important;
+    left: 0 !important;
+  }
+  .deck-slide[data-presentation-mode] [data-fragment],
+  .preview-animation-fragment {
+    transition-property: opacity;
+    transition-duration: var(--motion-instant);
+    transition-timing-function: linear;
+    filter: none !important;
+    transform: none !important;
+    clip-path: none !important;
+    animation: none !important;
+  }
+}

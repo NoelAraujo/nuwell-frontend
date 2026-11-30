@@ -1,0 +1,664 @@
+.eq-annotations {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  width: 100%;
+  color: var(--ink);
+}
+.eq-annotations-stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 16/9;
+  min-height: 190px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md, 8px);
+  background: var(--panel);
+  overflow: hidden;
+}
+.eq-annotations-stage > .eq-annotations-equation {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 6%;
+  box-sizing: border-box;
+  text-align: center;
+}
+.eq-annotations .eq-annotations-stage > svg.eq-leaders,
+.eq-annotations-readonly > svg.eq-leaders.eq-readonly-leaders {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-slide-detail);
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.eq-annotations-stage [data-annotation-node] {
+  cursor: pointer;
+  outline-offset: 2px;
+}
+.eq-annotations-stage [data-annotation-node]:focus-visible {
+  outline: 2px solid var(--accent);
+  border-radius: 3px;
+}
+.eq-annotations-stage [data-annotation-node].eq-node-selected {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+.eq-annotations-stage [data-annotation-target] {
+  position: relative;
+  border-radius: 3px;
+  box-shadow: inset 0 -0.12em 0 color-mix(in srgb, var(--annotation-mark-color, var(--accent)) 55%, transparent);
+}
+.eq-annotations-stage [data-annotation-mark='cor'] {
+  background: color-mix(in srgb, var(--annotation-mark-color) 15%, transparent);
+}
+.eq-annotations-stage [data-annotation-mark='seta'] {
+  box-shadow: inset 0 -0.1em 0 var(--annotation-mark-color);
+}
+.eq-annotations-stage [data-annotation-mark='chave'] {
+  border-bottom: 1px solid var(--annotation-mark-color);
+}
+.eq-annotations-equation {
+  min-width: 0;
+  color: var(--ink);
+}
+.eq-annotations-head h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.eq-annotations-head p,
+.eq-annotations-help {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.eq-annotations-source,
+.eq-annotation-form label,
+.eq-selection-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.eq-annotations-source textarea,
+.eq-annotation-form input:not([type='color']),
+.eq-annotation-form select,
+.eq-selection-scope select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  padding: 9px 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 12px/1.5 var(--font-mono, monospace);
+}
+.eq-annotations-source textarea {
+  resize: vertical;
+  min-height: 64px;
+  user-select: text;
+  cursor: text;
+}
+.eq-annotation-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.eq-annotation-form button,
+.eq-annotations button {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 6px);
+  padding: 7px 11px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.eq-annotations button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.eq-annotations button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.eq-annotations [data-annotation-node]:focus-visible,
+.eq-annotations button:focus-visible,
+.eq-annotations input:focus-visible,
+.eq-annotations select:focus-visible,
+.eq-annotations textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.eq-note,
+.eq-annotations button.eq-note {
+  box-sizing: border-box;
+  position: absolute;
+  z-index: var(--layer-slide-detail);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: min(32%, 14em);
+  max-width: none;
+  transform: none;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--note-color) 65%, var(--line));
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 3px 12px #0002;
+  color: var(--ink);
+  text-align: left;
+  font: 12px/1.35 var(--font-ui, sans-serif);
+  touch-action: none;
+  cursor: grab;
+}
+.eq-note:active {
+  cursor: grabbing;
+}
+.eq-note b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  width: 100%;
+  color: var(--note-color);
+  font-weight: 700;
+}
+.eq-note span {
+  overflow-wrap: anywhere;
+}
+.eq-note small {
+  color: var(--danger, var(--accent-hover));
+  font-size: 10px;
+}
+.eq-note-pending {
+  border-style: dashed;
+}
+.eq-annotations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.eq-annotations-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: 13px;
+}
+.eq-annotations-remove {
+  color: var(--muted) !important;
+}
+.eq-structure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 120px;
+  overflow: auto;
+  padding: 3px;
+}
+.eq-structure button {
+  min-height: 28px;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+.eq-comment-edit {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 5px;
+  align-items: center;
+}
+.eq-reassign {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.eq-structure-range {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.eq-layout-status {
+  position: absolute;
+  z-index: var(--layer-slide-detail);
+  left: 8px;
+  bottom: 8px;
+  max-width: 70%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 11px;
+  box-shadow: 0 1px 5px #0002;
+}
+.eq-annotations-readonly {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  width: min(100%, var(--eq-largura-base, 1280px));
+  height: var(--eq-altura-base, auto);
+  aspect-ratio: 16/9;
+  min-height: 0;
+  overflow: hidden;
+}
+.eq-annotations-readonly > .eq-annotations-equation {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 6%;
+  text-align: center;
+}
+.eq-readonly-leaders {
+  z-index: var(--layer-slide-detail);
+}
+.eq-annotations-readonly .eq-note {
+  font-size: min(0.3em, calc(var(--eq-largura-base, 1280px) / 45), calc(var(--eq-altura-base, 720px) / 24));
+  max-width: 30%;
+  padding: 0.4em 0.65em;
+  box-shadow: 0 2px 6px #0002;
+}
+.eq-annotations-readonly .eq-note span {
+  font-size: 0.85em;
+}
+@media (max-width: 520px) {
+  .eq-annotation-form {
+    grid-template-columns: 1fr;
+  }
+  .eq-annotations button.eq-note {
+    max-width: 45%;
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq-annotations * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .eq-note,
+  .eq-annotations-stage,
+  .eq-annotations button {
+    border: 1px solid ButtonText;
+  }
+}
+
+.eq-layout-status:empty {
+  padding: 0;
+  box-shadow: none;
+}
+
+.latex-equation:has(> .eq-annotations-readonly) {
+  flex-direction: column;
+}
+.eq-annotations-readonly > .eq-annotations-equation {
+  padding: min(6%, 24px);
+}
+.eq-annotations .eq-layout-status {
+  position: static;
+  max-width: none;
+  padding: 0;
+  box-shadow: none;
+  font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  .eq-annotations-stage {
+    min-height: 360px;
+  }
+}
+.eq-note small {
+  flex-shrink: 0;
+  line-height: 1.3;
+}
+.eq-annotations-readonly .eq-note small {
+  font-size: 0.8em;
+}
+@media (max-width: 520px) {
+  .block-studio-reference .preview-canvas:has(.eq-annotations) {
+    height: 420px;
+    min-height: 420px;
+  }
+}
+
+.eq-mark-label {
+  position: absolute;
+  z-index: var(--layer-slide-detail);
+  width: max-content;
+  max-width: 40%;
+  transform: translateX(-50%);
+  overflow-wrap: anywhere;
+  text-align: center;
+  font: 600 12px/1.3 var(--font-ui, sans-serif);
+  pointer-events: none;
+}
+.eq-annotations-readonly .eq-mark-label {
+  font-size: min(0.3em, calc(var(--eq-largura-base, 1280px) / 45), calc(var(--eq-altura-base, 720px) / 20));
+}
+
+.eq-formula-fit {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+}
+.eq-formula-fit > .katex-display {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+  margin: 0;
+  transform-origin: top left;
+}
+
+.eq-annotation-color {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.eq-annotation-color .shared-color-control {
+  font-weight: 400;
+}
+
+/* Seleção à esquerda e edição no painel já existente do modal. */
+[data-annotation-controls]:has(> .eq-annotation-controls) > .eq-annotation-panel-empty {
+  display: none;
+}
+.eq-annotation-controls {
+  gap: 16px;
+  font: 13px/1.45 var(--font-ui, sans-serif);
+}
+.eq-selection-context {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+}
+.eq-selection-context.has-selection {
+  background: var(--selected);
+}
+.eq-selection-context > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 1px;
+}
+.eq-selection-context > div {
+  flex: 1;
+  min-width: 0;
+}
+.eq-selection-context strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+}
+.eq-selection-context span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.eq-annotations button.eq-selection-clear {
+  display: grid;
+  place-items: center;
+  min-height: 28px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+}
+.eq-annotations button > svg,
+.eq-annotation-tools svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.eq-annotation-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.eq-annotations .eq-annotation-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 7px 5px;
+  font-size: 12px;
+}
+.eq-annotations .eq-annotation-tools button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--selected);
+  font-weight: 650;
+}
+.eq-annotation-controls .eq-annotation-form {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.eq-annotation-form textarea,
+.eq-comment-edit textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 72px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+}
+.eq-annotation-controls .eq-annotation-form input:not([type='color']) {
+  font: inherit;
+}
+.eq-annotation-submit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.eq-annotations button.eq-annotation-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink-inverse);
+  font-weight: 650;
+  flex: 1;
+}
+.eq-annotations button.eq-annotation-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.eq-selection-options,
+.eq-composition-row {
+  display: grid;
+  gap: 10px;
+}
+.eq-selection-options button,
+.eq-expand-selection,
+.eq-composition-row button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.eq-annotation-controls .eq-annotations-list li {
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px;
+  padding-block: 12px;
+}
+.eq-annotation-controls .eq-annotations-list li > span {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+}
+.eq-annotation-controls .eq-reassign {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.eq-annotation-controls .eq-comment-edit {
+  width: 100%;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: start;
+}
+.eq-comment-edit > input,
+.eq-comment-edit > textarea {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.eq-comment-edit > input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+.eq-note-position {
+  font-size: 12px;
+}
+.eq-note-position summary,
+.eq-selection-advanced summary {
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.eq-note-position summary {
+  padding: 9px 8px;
+}
+.eq-note-position > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 6px;
+}
+.eq-selection-advanced {
+  font-size: 12px;
+}
+.eq-selection-advanced summary {
+  padding-block: 10px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.eq-selection-advanced[open] summary {
+  margin-bottom: 10px;
+}
+.eq-selection-advanced summary:focus-visible,
+.eq-note-position summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.eq-annotations button.eq-note {
+  padding-right: 24px;
+}
+.eq-note-grip {
+  position: absolute;
+  top: 8px;
+  right: 5px;
+  width: 12px;
+  height: 16px;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.eq-note-grip svg {
+  width: 12px;
+  height: 16px;
+}
+@media (max-width: 520px) {
+  .block-studio-reference .preview-canvas:has(.eq-annotations) {
+    height: auto;
+    min-height: 420px;
+  }
+  .eq-annotation-tools button {
+    min-height: 44px;
+  }
+}
+
+.block-studio-reference .panel-content:has([data-annotation-controls]) {
+  scroll-padding-top: 64px;
+}
+.eq-annotation-controls {
+  scroll-margin-top: 64px;
+}
+.eq-comment-edit > label {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.eq-comment-edit label input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+.eq-annotation-form :is(input, textarea),
+.eq-comment-edit :is(input, textarea) {
+  font-weight: 400;
+}
+.eq-annotation-controls .eq-annotations-list li.is-editing > span {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.eq-annotation-controls .eq-annotation-form input:not([type='color']),
+.eq-annotation-form textarea,
+.eq-comment-edit label :is(input, textarea) {
+  font-weight: 400;
+}
+
+.eq-composition-tools {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.eq-term-marks {
+  font-size: 12px;
+}
+.eq-term-marks > summary {
+  cursor: pointer;
+  padding-block: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.eq-term-marks[open] > summary {
+  margin-bottom: 8px;
+}
+.eq-term-marks > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

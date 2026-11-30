@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+  </head>
+  <body>
+    <canvas id="out"></canvas>
+    <script type="module">
+      import { prepararRotulosCanvas, rasterizarRotulosPreparados } from '/src/lib/tikz/proprio/rotulos-canvas.ts';
+      import { resolverIdentidadeFigura } from '/src/lib/tikz/proprio/identidade.ts';
+      const identidade = resolverIdentidadeFigura({
+        tinta: '#17251f',
+        texto: '#17251f',
+        secundaria: '#555',
+        acento: '#16785a',
+        familiaTexto: 'Heros, sans-serif',
+        tamanhoTextoPx: 20,
+      });
+      const canvas = document.querySelector('#out');
+      canvas.width = 1400;
+      canvas.height = 240;
+      const ctx = canvas.getContext('2d');
+      const preparado = await prepararRotulosCanvas(
+        [
+          { id: 'math', tex: '$\\frac{a}{b}+\\sqrt{x}$', x: 120, y: 55, escala: 1, cor: '#17251f' },
+          { id: 'text', tex: 'Texto comum <seguro> e $x^2$', x: 520, y: 55, escala: 1, cor: '#c21f40' },
+        ],
+        identidade,
+        2,
+      );
+      const resultado = await rasterizarRotulosPreparados(ctx, preparado, { resolucao: 2 });
+      window.svg = preparado.svg;
+      window.resultado = resultado;
+      window.png = canvas.toDataURL('image/png');
+    </script>
+  </body>
+</html>

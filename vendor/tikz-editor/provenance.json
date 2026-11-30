@@ -1,0 +1,688 @@
+{
+  "upstream": "https://github.com/DominikPeters/tikz-editor",
+  "commit": "22d0a4d92593f49db0c1840714b285671b852bf1",
+  "files": [
+    {
+      "path": "packages/core/src/ast/features.ts",
+      "sha256": "06748867e709d680874ca271b073013160747f524c909a9ad9e90862d14eb1d4"
+    },
+    {
+      "path": "packages/core/src/ast/ids.ts",
+      "sha256": "5a377780ce5093a45944ca5a162f199ee57a2b982b4e518b8659b86998543b01"
+    },
+    {
+      "path": "packages/core/src/ast/walk.ts",
+      "sha256": "d0d3428505c11a9320a73dc34f2bc39922695c125cebedd316a427e83970de73"
+    },
+    {
+      "path": "packages/core/src/capabilities/feature-ids.ts",
+      "sha256": "b44b79a979d4f076b05b1c36b8df6bd2535d5e3934f8a3d43f3f720f1556473e"
+    },
+    {
+      "path": "packages/core/src/conditionals/expand.ts",
+      "sha256": "b1457282b05b999c8c65ef69072a94d0eaf0b850407736bec11c68d74f63e106"
+    },
+    {
+      "path": "packages/core/src/coords/frame.ts",
+      "sha256": "b252dbab7d10b67dac033ffc58391fc332e257f2f95f04f6e61b08b71c103819"
+    },
+    {
+      "path": "packages/core/src/coords/points.ts",
+      "sha256": "711f7ee7e7eae1958493395d96874bb3d8a205a19600a1cbf285d017307a216e"
+    },
+    {
+      "path": "packages/core/src/coords/scalars.ts",
+      "sha256": "c0349dcedd0199b8fba75090f96b3cd5e5f21aae432e33bfe3ca87240bd2237f"
+    },
+    {
+      "path": "packages/core/src/coords/source.ts",
+      "sha256": "819f091956c01694ae36dbede488583438e4954fb88b0ce461419021e60a181a"
+    },
+    {
+      "path": "packages/core/src/coords/transforms.ts",
+      "sha256": "b30019efe650981fa1d88ad0b949cbef38753422ee3be9641fac49aba55b55b9"
+    },
+    {
+      "path": "packages/core/src/diagnostics/collect.ts",
+      "sha256": "7c2c1ff799d2140800d9efb6e364bdf50b35d78cbc84516bec3c370a6bf566a3"
+    },
+    {
+      "path": "packages/core/src/document/root-id.ts",
+      "sha256": "bfdcd88e92e5956a12aa58f793ef00b38fffe401024a3ffd45896857a55b69b0"
+    },
+    {
+      "path": "packages/core/src/domains/coordinates/diagnostics.ts",
+      "sha256": "26c4388093e40823ae48bc55dc0b664ce4c21258de373536e8018d0a1a9beb6c"
+    },
+    {
+      "path": "packages/core/src/domains/coordinates/parse.ts",
+      "sha256": "071446df12ce33ac5e107398c4857bf740f795c27f4d939f276f1c207a320c09"
+    },
+    {
+      "path": "packages/core/src/domains/nodes/parse.ts",
+      "sha256": "27b9565d2f84d31a87b218ac1fb36a7d35afe3f55ae246dfb5ddee8a8d3ef389"
+    },
+    {
+      "path": "packages/core/src/domains/options/parse.ts",
+      "sha256": "a467137bf9fb429f45cc74c4919eaef4c42a21abfeae33a2cf6094f66deb4a9e"
+    },
+    {
+      "path": "packages/core/src/domains/paths/graph-spec.ts",
+      "sha256": "85ecba678c8554d973a2a23da0ba34b3f7ada18e751016f03ea2dd20dff57913"
+    },
+    {
+      "path": "packages/core/src/domains/paths/keywords.ts",
+      "sha256": "7aa35d53cbea652f75852cd893ff4688839e317b71c9a9f5741c349c320a9a69"
+    },
+    {
+      "path": "packages/core/src/domains/paths/operations.ts",
+      "sha256": "a93f6c384c9a270fec59b550d810845acd7872e64681a343757f3200df84faee"
+    },
+    {
+      "path": "packages/core/src/domains/paths/parse.ts",
+      "sha256": "78ccb3b006aa1225bcaa3f320ca1056eefb529d2f19171f6f0c9abdb629f6b05"
+    },
+    {
+      "path": "packages/core/src/domains/statements/parse.ts",
+      "sha256": "0bc115edacbb23d3f963f08c55383df14ef78db68cdb10c31ff947c24a6f743d"
+    },
+    {
+      "path": "packages/core/src/edit/format.ts",
+      "sha256": "8b8a0a983ed7a626d597c4f3cabdbc021a3138bf85df7dbc8eac1b1cd4023d32"
+    },
+    {
+      "path": "packages/core/src/edit/fragment.ts",
+      "sha256": "4a1f76a8780b413dfa6bbd663362ba0de052db9c55c43e1fa8eadc660e9f6040"
+    },
+    {
+      "path": "packages/core/src/foreach/expand.ts",
+      "sha256": "d794317ffe9a95c94c55ed3f79c501bf7ee1ccb180ba9b798224f2a89c7a14aa"
+    },
+    {
+      "path": "packages/core/src/foreach/flatten.ts",
+      "sha256": "7e5014a651ee275e2ad530fc2bb0b47138f8559eb7290206b2324fa51c47f0c5"
+    },
+    {
+      "path": "packages/core/src/foreach/header.ts",
+      "sha256": "d3e11d24c295f20c7c18c63deb67bece56aebfb8fae52232cdbbc88de221e4f0"
+    },
+    {
+      "path": "packages/core/src/foreach/index.ts",
+      "sha256": "d1bcc4e033d3483c93d10f9b24bf0bc1280000c353836364963e33ac14edd524"
+    },
+    {
+      "path": "packages/core/src/foreach/list.ts",
+      "sha256": "11dde6b1ae54f1c8a58074a5c527e03cd280265d883d3f8548140e2b0603043d"
+    },
+    {
+      "path": "packages/core/src/foreach/options.ts",
+      "sha256": "71934d2d66ba14642889f1ffa60c8324fb21c9ae4d79fef65ec8f9d7a65c048c"
+    },
+    {
+      "path": "packages/core/src/foreach/snippet-parse-cache.ts",
+      "sha256": "f9b6d918a8fff6fbe45eb71c6c55e671a1f8637af10168088857406e820a6f1e"
+    },
+    {
+      "path": "packages/core/src/foreach/snippet-parse.ts",
+      "sha256": "366e5f4ce4a9723042bdf465b58f06c8392df213013a4975a9e46b0b9793387c"
+    },
+    {
+      "path": "packages/core/src/foreach/substitute.ts",
+      "sha256": "05675a7eecacd60dde3b92746704dfb69ccdfe3a3c1701a8f0ed5b0fa53b78c0"
+    },
+    {
+      "path": "packages/core/src/geometry/path-sampler.ts",
+      "sha256": "950e257ac3a4bbba9a8af0e0f16b9d70d4e5c67daf0ed9f862a9c61657a4a931"
+    },
+    {
+      "path": "packages/core/src/graphics/diagnostics.ts",
+      "sha256": "30022b1fbecd91e62f3d48d2d15c22b3a345da18dd95174a41e125659621840a"
+    },
+    {
+      "path": "packages/core/src/macros/bindings.ts",
+      "sha256": "e5403a18d332786f1481120e395dbae46d67864d83c1361a8e48f0884cd94b11"
+    },
+    {
+      "path": "packages/core/src/macros/expand.ts",
+      "sha256": "6f45913bfaa226d05dd9a320594d468bc4be84673fedffcec77f1b7ea6f4a7cd"
+    },
+    {
+      "path": "packages/core/src/macros/index.ts",
+      "sha256": "0371db03738ab5cab27a60a46a4a367b16aae528062e8874b0b865da27003edb"
+    },
+    {
+      "path": "packages/core/src/options/parse.ts",
+      "sha256": "018b0e0763efb5ff14aef59fd90dce91de62b2fb89019bfbfbd85b846c402362"
+    },
+    {
+      "path": "packages/core/src/parser/figure-scan.ts",
+      "sha256": "5e4153751fc4139deff2ae4efe1bd38cbf166c5920cbb14265a2d3cea50997e6"
+    },
+    {
+      "path": "packages/core/src/parser/incremental.ts",
+      "sha256": "934e95896365cba83a41871d3540e87d31ad722baeb4a9176fcde3578d3910ae"
+    },
+    {
+      "path": "packages/core/src/parser/index.ts",
+      "sha256": "7d070d12cdc39702c10105dae3bf8fbb6417124268efb579bb42e995025b0318"
+    },
+    {
+      "path": "packages/core/src/parser/node-text-validation.ts",
+      "sha256": "b9465ae4387822a51ab0481b04febde20d2fd568d2eaa99ad73e28e9b0ccf560"
+    },
+    {
+      "path": "packages/core/src/parser/shared.ts",
+      "sha256": "8b6ab2088bce27643817cddd2ca5226b94a86c65fe57dba00ccf4ed93fce36ff"
+    },
+    {
+      "path": "packages/core/src/parser/tex-lexical.ts",
+      "sha256": "19e90036d31e76ef91a8df1ac0f99364a8cd05694c594bd25a77fcc92cf45476"
+    },
+    {
+      "path": "packages/core/src/profiling.ts",
+      "sha256": "6d3932c2f180444e862ce2c242867865e42190a029bfe9436894d608928fa6d8"
+    },
+    {
+      "path": "packages/core/src/semantic/attribution.ts",
+      "sha256": "9d5da13d8d234060aee4476cbc8b2c598674301c8b4a5b75d9c75bb948eb037f"
+    },
+    {
+      "path": "packages/core/src/semantic/backgrounds.ts",
+      "sha256": "dd50912abbf647a323f9bcdfa731050b68c94789d6214812f880baa5d5961b4a"
+    },
+    {
+      "path": "packages/core/src/semantic/context.ts",
+      "sha256": "b59bc2b9bf0ee27b57dfd5da16aca80ba54f902bdef189706b665ac1eb2cdae0"
+    },
+    {
+      "path": "packages/core/src/semantic/cooperative-work.ts",
+      "sha256": "4489e9b54124e024c80189a472ac4bc95aebcd57e21fcf40bed47d481de4890f"
+    },
+    {
+      "path": "packages/core/src/semantic/coords/axis-basis.ts",
+      "sha256": "2e7cfeccabeb01f523bcb449f814644147a9773c42e48859ee07ddd7437b01c4",
+      "upstream_sha256": "04682175cfdfe71223fcf0c7c51aa6f62a28b469ffcf42506e0104eef74b57a5"
+    },
+    {
+      "path": "packages/core/src/semantic/coords/evaluate.ts",
+      "sha256": "ad7057becade28589dd949e5763bf86bd47fc2b42f729f807134685bc52227f2",
+      "upstream_sha256": "dbe907d79a0cd3affc142179e1d0ee5cafa80ef19bbc9adc524ec5c9157f8a68"
+    },
+    {
+      "path": "packages/core/src/semantic/coords/parse-length.ts",
+      "sha256": "88f8675fd69f3c12c156883ee82670c62a7ab7d3e7a00cbeba6e592adf88c6c2"
+    },
+    {
+      "path": "packages/core/src/semantic/decorations/engine.ts",
+      "sha256": "8225f856dfcae5912a74786acdf64c944f530d5d907516a8ebefab6ffbe35e73"
+    },
+    {
+      "path": "packages/core/src/semantic/decorations/index.ts",
+      "sha256": "f91d73e58c0865c5d62b0a621f2437ea43f1076c69695b55697e066540912dbe"
+    },
+    {
+      "path": "packages/core/src/semantic/dependencies.ts",
+      "sha256": "82d451f73301d2217d7aad09ac38c2e9ff0387d8cd6f36e3681dac32e530d7ae"
+    },
+    {
+      "path": "packages/core/src/semantic/edit-handles.ts",
+      "sha256": "12ebcf1f8a8d78c01683ac5b76183a086c61888d4baa1840063f019185e5db1e"
+    },
+    {
+      "path": "packages/core/src/semantic/evaluate.ts",
+      "sha256": "d59099710a30ec3bfeb2b10e67b1a8e1ac3825f59000d091ac0a927c7f9cfa46"
+    },
+    {
+      "path": "packages/core/src/semantic/feature-usage.ts",
+      "sha256": "6cde1ee14dd65026f9339932b553c03190f5822f66e5a297047ae24fae23451b"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/anchors.ts",
+      "sha256": "98f765281668287f1deca51b572f60d06bb8b38fa468385cabfbcfb824aacea5"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/elements.ts",
+      "sha256": "5c93fc642f491fa9a6545e61c58f90af2d74406665af4d5423aab4efefd9eca1"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/evaluate.ts",
+      "sha256": "5f44fffaa8a120ad1b02cbe71b4f474233c8c0e96877c66102d57f8ed744cf54"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/fit.ts",
+      "sha256": "01415234f80388c3d0d75d08251536eb39ddb458d5639cb3b2b3ca542f9a1d7e"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/layout.ts",
+      "sha256": "2ce9fb1f254f9f481f00bc7908a86a8eedd8cbd984c823c34ae741797c1fc8d7"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/matrix.ts",
+      "sha256": "b804d6ebd791ec618da4099f998715fa1731a404bf163b593e152570d6ed9d2d"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/multipart-layout.ts",
+      "sha256": "61da767b1c2abd0d83bed4b7699ca7fc60b9688259ccbb38547d27eb17136e38"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/multipart.ts",
+      "sha256": "8dd0664f1828c55f5b76de2baf2c176c044a02428011e0a9474a71271f72f073"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/named-coordinates.ts",
+      "sha256": "ad072f4581124234508e18495b0b9fac3451c87483d1075a4abc029495ef58dd"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/node-decorations.ts",
+      "sha256": "173a23b1884276aa6c0177b258fee9fa3f1393a72f67053e3624743abd7407de"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/normalize-text.ts",
+      "sha256": "6098002de9cb4e8018c14fe1ffe2101e57e13b0e3f6f6f461990b39e51ef6bfd"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/options.ts",
+      "sha256": "ac94cbb6d0987effc6358d537a6f1af70580973c659ab5c92e2a5587ce5b4f11"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/placement.ts",
+      "sha256": "995d5f71ad0304aeb891f701d9b5d4ed4f34e7293e94c39c58f0308d79fe95f9"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/raw-list.ts",
+      "sha256": "437a149d8a74af159d67cddc0b8c1df1ce9f22012659396a6982d566057350ce"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/shape-emission.ts",
+      "sha256": "cc84b6a5bc631ce10f56f85adfc432cfd7923eee7855bdaa534fa4736d9b2cfd"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/shape-geometry.ts",
+      "sha256": "5e3a898d2dd30fab583278fd2276e9c9b8ae5b721030da27342f4eb957e6f7af"
+    },
+    {
+      "path": "packages/core/src/semantic/nodes/utils.ts",
+      "sha256": "0126827e64d4bac2e2b66731c57ad8c3f72bebd8e7943e452fb987cb9a2c6cc7"
+    },
+    {
+      "path": "packages/core/src/semantic/path/arc.ts",
+      "sha256": "04f7aa8bfac326699f0cb18dd49e2828804256ad0e072a1bc707a86346696c6e"
+    },
+    {
+      "path": "packages/core/src/semantic/path/constants.ts",
+      "sha256": "232720999e5622436fdb6674b7c060d8e46c347b9a0d0505cc0c1967260033b7"
+    },
+    {
+      "path": "packages/core/src/semantic/path/curves.ts",
+      "sha256": "b8b36f7483f6bfc5f3953bc035e0ececb8545e1d67674fbc27fb9564c5854465"
+    },
+    {
+      "path": "packages/core/src/semantic/path/decorate.ts",
+      "sha256": "a42b754df5abdc800505cd2facc0e212440e3f010ef6e9e11458f2add5cc1eee"
+    },
+    {
+      "path": "packages/core/src/semantic/path/elements.ts",
+      "sha256": "41eb8cf67ec2ef67bd6667f830688a5c00860d5575e48907531cad790323f8c8"
+    },
+    {
+      "path": "packages/core/src/semantic/path/evaluate-coordinate-helpers.ts",
+      "sha256": "c8c345ff4aebf606bcf8c0ec2a11078bec4ba7b68b875375f838f7bfdb54efda"
+    },
+    {
+      "path": "packages/core/src/semantic/path/evaluate-plot.ts",
+      "sha256": "a0d93711100819e93a15519f0d57d3e1def9da295f7f572de9c8f7f08d0f4ede"
+    },
+    {
+      "path": "packages/core/src/semantic/path/evaluate-shapes.ts",
+      "sha256": "bf282578fd2c1574d1b0152c76f9748f273db26ddb0cc97b498eb8e06a905903"
+    },
+    {
+      "path": "packages/core/src/semantic/path/evaluate-tree.ts",
+      "sha256": "580b8748f25d7113bece9c4caff81e12c77a9cf440ff5a0801969cbf33c3d890"
+    },
+    {
+      "path": "packages/core/src/semantic/path/evaluate.ts",
+      "sha256": "677c80e9acff1e1b781fc9fc200522704f99d6a0d038cea85b9971b584b40f63"
+    },
+    {
+      "path": "packages/core/src/semantic/path/graph-parse-utils.ts",
+      "sha256": "7a8965c513d8d85e188de19a35c66c4f6bd93296663202e6fd3ae4678fa0541c"
+    },
+    {
+      "path": "packages/core/src/semantic/path/graph-size-aware-placement.ts",
+      "sha256": "142468d46442dd3f1e9d161238b3f4bbd7768b0e57b39ce28fd86b2f268c53c4"
+    },
+    {
+      "path": "packages/core/src/semantic/path/graph.ts",
+      "sha256": "c39a27c31776b7c067bde29521a794f7ae5065ccfc2b5d5efed26e47bf84cec4"
+    },
+    {
+      "path": "packages/core/src/semantic/path/grid.ts",
+      "sha256": "782c8d3581e2729f7ab97c39fe23a34bcb2d7d605daa8792821222b53deaec9b"
+    },
+    {
+      "path": "packages/core/src/semantic/path/intersections.ts",
+      "sha256": "4a8198b8bfd1607625df0c8180fcf7f1a4548a30b6dd4ec5a0585ce3cb62d1eb"
+    },
+    {
+      "path": "packages/core/src/semantic/path/label-quotes.ts",
+      "sha256": "e73e2a0e9fab262c52aed17f312f703b5a00a6c87d3faf73a6a5b915ef5bc6a8"
+    },
+    {
+      "path": "packages/core/src/semantic/path/macro-expansion.ts",
+      "sha256": "5e6ffa71d58ade4ad29b2ed69b203570578746aeaed9e07abdcad4d6577da88a"
+    },
+    {
+      "path": "packages/core/src/semantic/path/node-positioning.ts",
+      "sha256": "b8619e3c3e87ff638987e2408db9a1dcf06f7f2e5a5a631d9ebb7688243caa35"
+    },
+    {
+      "path": "packages/core/src/semantic/path/parabola.ts",
+      "sha256": "79e2f2bc3c67484c07599f6addc46ca62cad2f4d01d642675455339fd58c0346"
+    },
+    {
+      "path": "packages/core/src/semantic/path/parsers.ts",
+      "sha256": "7d445813b7886dee725e0bf7599a7ae1f340f9179c4d864e2af21f4bfe34714d"
+    },
+    {
+      "path": "packages/core/src/semantic/path/path-attached.ts",
+      "sha256": "dfc31b3966d901cd58d227428b239741af9d8aca0df58c1a8eb0f55c163c2346"
+    },
+    {
+      "path": "packages/core/src/semantic/path/picture-bounds.ts",
+      "sha256": "5c56118eea7188a113182e6332accfbcf9d10c49a5bfd9fc94aa72cdcacece8d"
+    },
+    {
+      "path": "packages/core/src/semantic/path/plot.ts",
+      "sha256": "b921d29a1c7f79c0cae6d7cf513fa12b7d98e1c9cd6bd2050ac87ae1fc0bf629"
+    },
+    {
+      "path": "packages/core/src/semantic/path/segments.ts",
+      "sha256": "f0997a43ebf8178fda4038be4ab668617458ab4feaf8029b725e8d5d8c068e49"
+    },
+    {
+      "path": "packages/core/src/semantic/path/shape-options.ts",
+      "sha256": "c4a704cd1d3065fd5a00267819d9e71770870aa6cdccb93225e6998c0195f6a0"
+    },
+    {
+      "path": "packages/core/src/semantic/path/shared.ts",
+      "sha256": "23af06f0d85cabc8aea0a9b86cd1ed76dcc0072fd40e46c0d79c54fd0bdd678c"
+    },
+    {
+      "path": "packages/core/src/semantic/path/svg.ts",
+      "sha256": "c49a65a2ea8c27fb2eed189b69d1a61a147a8eabf2e08e5372abe8e54ac42737"
+    },
+    {
+      "path": "packages/core/src/semantic/path/to-operation.ts",
+      "sha256": "0bf505c7f590268cf6e52c8a1c514816c980ddd397da7e773c2d90b1505badbd"
+    },
+    {
+      "path": "packages/core/src/semantic/path/tree-child.ts",
+      "sha256": "400fae0f56f4b259e15000fa0d2c6c63b09f84e6af8941f88fa46ebfeb6fe723"
+    },
+    {
+      "path": "packages/core/src/semantic/path/tree.ts",
+      "sha256": "2e664eba51da29e16f25ea257e0c53dcc3092c90878c721e9e05383f6c964445"
+    },
+    {
+      "path": "packages/core/src/semantic/persistent-map.ts",
+      "sha256": "7dd9f3230cd70ef7a559e0cd94209f8914ee8dc32febcfb5a651d5737e8bbb69"
+    },
+    {
+      "path": "packages/core/src/semantic/pgfmath/evaluator.ts",
+      "sha256": "55e47b78275a6315e90afa4c4c5eaa79a62cf83cae99d57f8f6fbd5e5a9531c5"
+    },
+    {
+      "path": "packages/core/src/semantic/pgfmath/rng.ts",
+      "sha256": "20b31ba2e8265f17b04e5c1a1f09db4bdf76abaeeb8d6c7f87127e8f27dd2e84"
+    },
+    {
+      "path": "packages/core/src/semantic/pgfmath/runtime.ts",
+      "sha256": "21dd006b5416c18cd67989d56955d6e06ade165f72f512b0276d74f071e58e7a"
+    },
+    {
+      "path": "packages/core/src/semantic/pics/registry.ts",
+      "sha256": "b23691ca7a7424916fa3565db1495ab198087e7bf99fdabb6b5bd1226d1512cf"
+    },
+    {
+      "path": "packages/core/src/semantic/required-tikz-libraries.ts",
+      "sha256": "43f7d340d6070bf3497b29c490ce9f6ecfcd65c08baf5368e225ed2f0f0694e9"
+    },
+    {
+      "path": "packages/core/src/semantic/shared/option-value.ts",
+      "sha256": "fb8175d2d622da070235db25282cf6f3061ecd1fdf7f811e7b027e6b5e16cd8c"
+    },
+    {
+      "path": "packages/core/src/semantic/site-context.ts",
+      "sha256": "bb2bbfbad2e8b1f2a7bb71952806eb5cf5b0452cccbbc830453e7c73a19b3d87"
+    },
+    {
+      "path": "packages/core/src/semantic/style-chain.ts",
+      "sha256": "2847cfabf0994e90a56d5324a1c74507c74619bc570623904e13af9d2c6024ae"
+    },
+    {
+      "path": "packages/core/src/semantic/style/apply-flag.ts",
+      "sha256": "287301132088bc3edef809780278e8db0800bfa55a5a3abd79d6c49d83a57afe"
+    },
+    {
+      "path": "packages/core/src/semantic/style/apply-kv.ts",
+      "sha256": "05adc6f503605067a31d689f55574e7c23acf9eeb701c9afdb01c09bd69fd5da",
+      "upstream_sha256": "8d65b30c2f3a1f7209bb8ac340b59f84832fee7c374ad28bf99ba97d1819cbea"
+    },
+    {
+      "path": "packages/core/src/semantic/style/arrows.ts",
+      "sha256": "c6eb18a27d9c09032678ebde32422311a7c5c1279cb7eea3086abf7c0fcdb54d"
+    },
+    {
+      "path": "packages/core/src/semantic/style/colors.ts",
+      "sha256": "31d8e5c8b3c8dfc4cd9dfb05b1b5372e0c3aeffc776570c2cd851fe811600eba"
+    },
+    {
+      "path": "packages/core/src/semantic/style/constants.ts",
+      "sha256": "491995aeb8a167a182d7b8c6af6163e115fa9197c7a70e171379317a6f9e919c"
+    },
+    {
+      "path": "packages/core/src/semantic/style/custom-styles.ts",
+      "sha256": "4a208652cae1d60d765fdbc8ae19941627e6e6072a3ff519ba4e347b4e517ef1"
+    },
+    {
+      "path": "packages/core/src/semantic/style/dash.ts",
+      "sha256": "10ad96d3adf7f5538b57d717c2d5ca68907c03335c69cf315c56126c855d37f0"
+    },
+    {
+      "path": "packages/core/src/semantic/style/defaults.ts",
+      "sha256": "327d4c8d77399d065950a366c8276d1862a94324ce54d4cc5a0dc24778b0ef0b"
+    },
+    {
+      "path": "packages/core/src/semantic/style/diagnostics.ts",
+      "sha256": "f5f7711db5e8c9019ffba5b5d3c13f32946225ed2394f2b5673fa6300442233e"
+    },
+    {
+      "path": "packages/core/src/semantic/style/extract-circle-radius.ts",
+      "sha256": "da47ce7f599e1769b6626e72f24d8de9232986924cf702f61bd9ec2b0570f635"
+    },
+    {
+      "path": "packages/core/src/semantic/style/macro-options.ts",
+      "sha256": "795134d5c7f49a38859fb0ea6c827aca069ec9258abd11c25733c5d55716106a"
+    },
+    {
+      "path": "packages/core/src/semantic/style/option-utils.ts",
+      "sha256": "b24c309f211f498ed03216b15ce28bbd18e8c6b313524f7387a9b4d6a67d880c"
+    },
+    {
+      "path": "packages/core/src/semantic/style/patterns.ts",
+      "sha256": "2e093c2e9e4b2ac9a1aafc4bb7607cb28210c8b62d2c9848ffc2368c78912d43"
+    },
+    {
+      "path": "packages/core/src/semantic/style/resolve.ts",
+      "sha256": "174c65fcab9b72d707255b6193a19e20f013b02b406ddc587967c190dfafe8d3"
+    },
+    {
+      "path": "packages/core/src/semantic/symbol-resolver.ts",
+      "sha256": "235b59664117ff2d71f437e741fa9ac91abc7c15e539e619c288856f21ace254"
+    },
+    {
+      "path": "packages/core/src/semantic/transform.ts",
+      "sha256": "d9b1ed2afaf045292d3747604167c898ba639c468682ee917cebf7f4eb35a88b"
+    },
+    {
+      "path": "packages/core/src/semantic/types.ts",
+      "sha256": "3a67a83c953238657207071cabc91cd47bf458ac8c056aacbc15d331a73d8dae"
+    },
+    {
+      "path": "packages/core/src/syntax/cursor.ts",
+      "sha256": "e347f0aa948bb0a836cfc9a43ae806f3916dbf3f87200cd66cafff122f8aa3b2"
+    },
+    {
+      "path": "packages/core/src/syntax/tokens.ts",
+      "sha256": "b3a686bcab6e0d4cd4b30a1b9d4cc275b7a05712b56a8be5e39eb17de709ff54"
+    },
+    {
+      "path": "packages/core/src/text/line-map.ts",
+      "sha256": "e36b776cbc081171ebf54a60f95f15b8c3fb46d5d701b44513229df43da90456"
+    },
+    {
+      "path": "packages/core/src/text/source-map.ts",
+      "sha256": "523c3ef6023220ca521e0d1d8b3aa31cbccb82276cda203678e363ffa1f9704f"
+    },
+    {
+      "path": "packages/core/src/text/tex/cache.ts",
+      "sha256": "e88a68eb9818dff83910530b628d0eeacec4f2618e5c336233c978b68e7a219e"
+    },
+    {
+      "path": "packages/core/src/text/tex/coordinates.ts",
+      "sha256": "db31bc9ad93a23b8b1ef4e9498526de928604c2ed5b4c1da870b7b5f8369eccf"
+    },
+    {
+      "path": "packages/core/src/text/tex/dimensions.ts",
+      "sha256": "dac7fa6154e9a1a629c92bc28d90238740c6eb9b9b5c5525fd10b2b483e5969f"
+    },
+    {
+      "path": "packages/core/src/text/tex/enumerate-template.ts",
+      "sha256": "d792fa5182d1baf49f0c1b8acde14020481ebd78b538c3a27de420e60f01b7bf"
+    },
+    {
+      "path": "packages/core/src/text/tex/ir.ts",
+      "sha256": "aef79a0be665fb631aa15738b04d4a1baae01d2f9997b1fce8f03556d24ae5db"
+    },
+    {
+      "path": "packages/core/src/text/tex/recovery.ts",
+      "sha256": "21e2443f5cd82bb3b80ed0779cd14c02e91f01f96a844cc7ab4677a6b1879aca"
+    },
+    {
+      "path": "packages/core/src/text/tex/syntax-index.ts",
+      "sha256": "f04eec5579385fe56ea394dbfdf06491192b0fda1305f4b69faef22b81f9c63b"
+    },
+    {
+      "path": "packages/core/src/text/tex/tabular/parser.ts",
+      "sha256": "0383be1c0d4df332b335648af0736f67d3cefd1bf31dbd0b9493382d82be0cf4"
+    },
+    {
+      "path": "packages/core/src/transform/cst-to-ast.ts",
+      "sha256": "d5304dc28cb96d51ec20c1715833d0fbf6dc622f86ec2d229c016f83fc58c00d"
+    },
+    {
+      "path": "packages/core/src/transform/unknown.ts",
+      "sha256": "7e147c16ca3451f0cc17fe26202b20224bd86f2144eb639e48ee021506d14c60"
+    },
+    {
+      "path": "packages/core/src/utils/booleanish.ts",
+      "sha256": "c49ddaab37e48695075c9a303f094ceb1e3dbc7dca080788b3fd4d75723094be"
+    },
+    {
+      "path": "packages/core/src/utils/braces.ts",
+      "sha256": "f31bc7702a6169db92117ec23c8c66fe624c592f7af1ced8538e014fc7b8efd6"
+    },
+    {
+      "path": "packages/core/src/utils/collections.ts",
+      "sha256": "7f1946a520f5e684aaf76d170cec5719ff76dc2eaaf164772af9863ee7b7f9ab"
+    },
+    {
+      "path": "packages/core/src/utils/color-convert.ts",
+      "sha256": "d82d6d3749614f5752507d2361750395ee4c6cc89c7d0c1eba6fda2e94e2a02c"
+    },
+    {
+      "path": "packages/core/src/utils/invariants.ts",
+      "sha256": "00a7ce4bf37f9d64f9a0907d0730cc7d9632e0e26a1cb8bd28dd8f402939b495"
+    },
+    {
+      "path": "packages/core/src/utils/math.ts",
+      "sha256": "bb07c9e9d96bbc63c543b402058e0ca9cf163d0cc84b9bac352e4bd37988fbfe"
+    },
+    {
+      "path": "packages/core/src/utils/records.ts",
+      "sha256": "0936ebb69dacff101fa136b7a355387cacdbeb5c2c485acc44185e53659f204e"
+    },
+    {
+      "path": "packages/core/src/utils/source-fingerprint.ts",
+      "sha256": "e1d7c7daf1959c611d6fcbf439e9925bc319bc9c44a9c37e6b2bc6bf0c40da40"
+    },
+    {
+      "path": "packages/lezer-tex/src/grammar/definition-commands.ts",
+      "sha256": "44ca63fc2c098387c81a60b444e748f0585d10b072c50aff088b64c5fa1dc7a8"
+    },
+    {
+      "path": "packages/lezer-tex/src/grammar/math-delimiter-tokens.ts",
+      "sha256": "94c71d023016953822c2bc7302479f86b2e914b8e41985be766e5cc6b100096d"
+    },
+    {
+      "path": "packages/lezer-tex/src/grammar/math-environment-names.ts",
+      "sha256": "11521d6a05f269fccd7991c77ede3b18866e59df368ff3a7dd979cb20eb6deb5"
+    },
+    {
+      "path": "packages/lezer-tex/src/grammar/opaque-tokens.ts",
+      "sha256": "e302221d8864b612c3874d7b80b27733f36c647d84c60dccccb4542d6b43def2"
+    },
+    {
+      "path": "packages/lezer-tex/src/grammar/overlay-tokens.ts",
+      "sha256": "f0e3a9ea82b5b76821fad93a0fc7dfecd2795c9b0fe372627818f94f5445af87"
+    },
+    {
+      "path": "packages/lezer-tex/src/grammar/tex-parser.terms.ts",
+      "sha256": "37448050e446ea773069c0c29bfe15716faeae62079fc7f9bf11c6a3b2c6cbbd"
+    },
+    {
+      "path": "packages/lezer-tex/src/grammar/tex-parser.ts",
+      "sha256": "b58277bfe4537d4e97ae4d24a08e6393a16e564ed99b05522024f055a5365448"
+    },
+    {
+      "path": "packages/lezer-tex/src/index.ts",
+      "sha256": "fd61922e1a980b2fbf03b5d4c23db9d3e41ae882d57ba5b8c5251c498abf82d8"
+    },
+    {
+      "path": "packages/lezer-tikz/src/grammar/tikz-parser.ts",
+      "sha256": "e415dd490b7c3abd837e29ef9b652edc2cce35b8c2e9cfbbebf3fcc5178c780d"
+    },
+    {
+      "path": "packages/lezer-tikz/src/index.ts",
+      "sha256": "4545822a172586611cf30e86039961eae588f1a0ebb11b336909dc3c50977c95"
+    }
+  ],
+  "local_files": [
+    "tikz-core.entry.ts.txt",
+    "nuwell-eixo-z.patch",
+    "origem/stubs/tex-index.ts"
+  ],
+  "adaptations": [
+    {
+      "file": "origem/packages/core/src/semantic/coords/axis-basis.ts",
+      "patch": "nuwell-eixo-z.patch",
+      "reason": "sonda local para bases x/y/z"
+    },
+    {
+      "file": "origem/packages/core/src/semantic/coords/evaluate.ts",
+      "patch": "nuwell-eixo-z.patch",
+      "reason": "aplica a componente z às coordenadas"
+    },
+    {
+      "file": "origem/packages/core/src/semantic/style/apply-kv.ts",
+      "patch": "nuwell-eixo-z.patch",
+      "reason": "ignora os eixos do fonte durante a avaliação sondada"
+    },
+    {
+      "file": "origem/stubs/tex-index.ts",
+      "reason": "stub da entrada TeX, preserva analyzeSimpleTexResources e exclui o motor de fontes não alcançado"
+    }
+  ],
+  "hash_note": "Cada sha256 em files confere com a cópia vendorizada usada no build. Para os três arquivos modificados pelo patch, upstream_sha256 confere com o blob original no commit fixado."
+}

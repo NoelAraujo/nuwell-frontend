@@ -1,0 +1,180 @@
+import { ordemDeLeitura } from '../deck/grade.ts';
+import type { Block, Slide } from '../types';
+import type { FragmentGranularity } from './presentationMotion.svelte';
+import { equationMorphRows, textMorphSegments } from './equationMorph/equationMorphUtils.ts';
+import { splitText } from './textFragments.ts';
+import { groupCodeLinesIntoBlocks, NOT_A_STEP } from './codeBlockGrouping.ts';
+export { splitText } from './textFragments.ts';
+
+export interface SlideFragment {
+  blockId: string;
+  part: string;
+}
+
+function textParts(text: string, granularity: FragmentGranularity['text']): number {
+  return granularity === 'block' ? 1 : splitText(text, granularity).length;
+}
+
+function blockParts(block: Block, granularity: FragmentGranularity, _equationMorph: boolean): string[] {
+  if (block.type === 'titulo') return [];
+  // Os eventos são a granularidade semântica da apresentação da timeline,
+  // independente da granularidade genérica de blocos/texto. `d.animacao` não
+  // é um override por bloco: a animação é global e `d.revelacao` define como
+  // o componente apresenta os marcos. A divisão estrutural continua atômica:
+  // dividir.ts move o bloco inteiro; isto só cria etapas de apresentação.
+  if (block.type === 'timeline') return block.data.eventos.map((_, indice) => `evento:${indice}`);
+  if (block.type === 'video') return [];
+  if (block.type === 'relogio') return [];
+  // O gráfico ou mapa de calor ocupa o lugar da fórmula e entra como uma única figura.
+  if (block.type === 'equacao' && (block.data.grafico?.ativo === true || block.data.heatmap?.ativo === true))
+    return ['$block'];
+  // Os outros blocos com interação própria são atômicos para a fragmentação de texto.
+  if (
+    block.type === 'atividade' ||
+    block.type === 'objeto3d' ||
+    block.type === 'vazado' ||
+    block.type === 'comparacao' ||
+    block.type === 'dinamico' ||
+    block.type === 'dispositivo'
+  )
+    return ['$block'];
+  if (block.type === 'lista') {
+    const modo = block.data.solucoes ?? 'cada';
+    // A lista inteira num passo só: as soluções vêm depois, uma por clique.
+    if (granularity.list === 'block') return ['$block', ...solutionParts(block.data.estrutura ?? [], modo)];
+    return [
+      ...(block.data.titulo.trim() ? ['list-title:0'] : []),
+      ...listParts(block.data.estrutura ?? block.data.itens, '', modo),
+    ];
+  }
+  const morphRows = block.type === 'equacao' ? equationMorphRows(block) : [];
+  const textMorph = block.type === 'texto' ? textMorphSegments(block.data.texto, granularity.text) : [];
+  const hasTextMorph = textMorph.some((segment) => segment.type === 'equation');
+  if (
+    granularity.block !== 'parts' &&
+    morphRows.length === 0 &&
+    !hasTextMorph &&
+    !(block.type === 'texto' && granularity.text !== 'block') &&
+    block.type !== 'codigo' &&
+    block.type !== 'tabela'
+  )
+    return ['$block'];
+  switch (block.type) {
+    case 'texto': {
+      if (hasTextMorph) {
+        return textMorph.flatMap((segment) =>
+          segment.type === 'equation' ? segment.rows.map((_, index) => `${segment.key}:${index}`) : [segment.key],
+        );
+      }
+      return Array.from({ length: textParts(block.data.texto, granularity.text) }, (_, i) => `text:${i}`);
+    }
+    case 'indicador':
+      return ['value:0', ...(block.data.legenda.trim() ? ['legend:0'] : [])];
+    case 'figura':
+      return ['image:0', ...(block.data.legenda.trim() || block.data.fonte?.trim() ? ['caption:0'] : [])];
+    case 'equacao': {
+      const caption = block.data.legenda.trim() ? ['caption:0'] : [];
+      if (morphRows.length) return [...morphRows.map((_, index) => `equation:${index}`), ...caption];
+      return block.data.latex !== undefined
+        ? ['fraction:0', ...caption]
+        : ['fraction:0', ...(block.data.resultado?.trim() ? ['result:0'] : []), ...caption];
+    }
+    case 'citacao':
+      return ['quote:0', ...(block.data.fonte.trim() ? ['source:0'] : [])];
+    case 'codigo': {
+      if (granularity.code === 'block') return ['$block'];
+      const lines = block.data.codigo.split('\n');
+      if (granularity.code === 'line') return lines.flatMap((line, i) => (line.trim() ? [`code-line:${i}`] : []));
+      const groups = groupCodeLinesIntoBlocks(lines.map((text) => ({ text })));
+      return [
+        ...new Set(
+          lines.flatMap((line, i) => (line.trim() && groups[i] !== NOT_A_STEP ? [`code-group:${groups[i]}`] : [])),
+        ),
+      ];
+    }
+    case 'tabela': {
+      if (granularity.table === 'table') return ['$block'];
+      if (granularity.table === 'row')
+        return [
+          ...(block.data.cabecalhos.some((cell) => cell.trim()) ? ['table-row:header'] : []),
+          ...block.data.linhas.flatMap((row, index) => (row.some((cell) => cell.trim()) ? [`table-row:${index}`] : [])),
+        ];
+      return [
+        ...block.data.cabecalhos.flatMap((cell, i) => (cell.trim() ? [`header:${i}`] : [])),
+        ...block.data.linhas.flatMap((row, r) => row.flatMap((cell, c) => (cell.trim() ? [`cell:${r}:${c}`] : []))),
+      ];
+    }
+    case 'caixa': {
+      const parts = block.data.titulo.trim() ? ['box-title:0'] : [];
+      if (block.data.conteudo?.length)
+        block.data.conteudo.forEach((item, i) => {
+          if (item.tipo === 'lista') parts.push(...listParts(item.estrutura, `box:${i}`));
+          else if ((item.tipo === 'texto' && item.texto.trim()) || (item.tipo === 'equacao' && item.latex.trim()))
+            parts.push(`box-content:${i}`);
+        });
+      else if (block.data.texto.trim()) parts.push('box-content:0');
+      return parts;
+    }
+    case 'fonte':
+      return [
+        ...(block.data.motivo.trim() ? ['reason:0'] : []),
+        ...block.data.codigo.split('\n').flatMap((line, i) => (line.trim() ? [`source-line:${i}`] : [])),
+      ];
+  }
+}
+
+type ListItem = import('../importacao/beamer-estrutura').ListItem;
+type ModoSolucoes = NonNullable<Extract<Block, { type: 'lista' }>['data']['solucoes']>;
+
+/**
+ * Itens na ordem de leitura. A solução de um item é um passo próprio: logo depois
+ * dele (`cada`), depois do último item (`fim`) ou nenhum (`ocultas`).
+ */
+function listParts(items: (ListItem | string)[], prefix = '', modo: ModoSolucoes = 'cada'): string[] {
+  const itens = (path: string, lista: (ListItem | string)[]): string[] =>
+    lista.flatMap((item, index) => {
+      const caminho = path ? `${path}.${index}` : `${index}`;
+      if (typeof item === 'string') return item.trim() ? [`item:${caminho}`] : [];
+      return [
+        ...(item.texto.trim() || item.rotulo?.trim() ? [`item:${caminho}`] : []),
+        ...(modo === 'cada' && item.solucao?.trim() ? [`solution:${caminho}`] : []),
+        ...(item.filhos?.length ? itens(caminho, item.filhos) : []),
+      ];
+    });
+  return [...itens(prefix, items), ...(modo === 'fim' ? solutionParts(items, modo, prefix) : [])];
+}
+
+/** Só as soluções, na ordem dos itens (`ocultas` não tem nenhuma). */
+function solutionParts(items: readonly (ListItem | string)[], modo: ModoSolucoes, prefix = ''): string[] {
+  if (modo === 'ocultas') return [];
+  return items.flatMap((item, index) => {
+    if (typeof item === 'string') return [];
+    const caminho = prefix ? `${prefix}.${index}` : `${index}`;
+    return [
+      ...(item.solucao?.trim() ? [`solution:${caminho}`] : []),
+      ...solutionParts(item.filhos ?? [], modo, caminho),
+    ];
+  });
+}
+
+/** Sequência de revelação na ordem visual da grade, ignorando blocos ocultos. */
+export function collectSlideFragments(
+  slide: Slide,
+  granularity: FragmentGranularity,
+  equationMorph = false,
+): SlideFragment[] {
+  const blocks = new Map(slide.blocks.map((block) => [block.id, block]));
+  return ordemDeLeitura(slide.grid).flatMap((id) => {
+    const block = blocks.get(id);
+    if (!block) return [];
+    // Sem revelação automática o slide aparece inteiro, menos as soluções:
+    // resposta de exercício nunca aparece antes do clique. A lista é o passo da
+    // chegada (o primeiro passo já vem mostrado); as soluções, os seguintes.
+    if (slide.autoFragment === false) {
+      const solucoes =
+        block.type === 'lista' ? solutionParts(block.data.estrutura ?? [], block.data.solucoes ?? 'cada') : [];
+      return solucoes.length ? ['$block', ...solucoes].map((part) => ({ blockId: id, part })) : [];
+    }
+    return blockParts(block, granularity, equationMorph).map((part) => ({ blockId: id, part }));
+  });
+}

@@ -1,0 +1,951 @@
+<script lang="ts">
+  import { autossave } from '../projetos/autossave.svelte';
+  import { tick, untrack } from 'svelte';
+  import { titleText } from '../data/slides';
+  import { editor } from '../state/editor.svelte';
+  import { construirMapa2D, posicao2D } from '../presentation/navegacao2d';
+  import ContentScaleDock from './ContentScaleDock.svelte';
+  import LazySlide from './LazySlide.svelte';
+  import Icon from './Icon.svelte';
+  import SlideContextMenu from './SlideContextMenu.svelte';
+  import { t, idioma } from '../state/idioma.svelte';
+  import { filmstripCollapsedInitially, filmstripPreferences as prefs } from '../state/filmstripPreferences.svelte';
+  import { slideNotes } from '../state/slideNotes.svelte';
+  import { contentScale } from '../zoom/contentScale.svelte';
+  import { avaliarEntropiaSlide, type NivelAlertaEntropia } from '../deck/entropia/index';
+  import './mesa-slides.css';
+  import type Sortable from 'sortablejs';
+  import { carregarSortable } from '../estrutura/sortable';
+  import type { Slide } from '../types';
+
+  type Filtro = 'all' | 'marked' | 'hidden' | 'notes';
+
+  interface Props {
+    onselectslide: (index: number) => void;
+    somenteLeitura?: boolean;
+  }
+  let { onselectslide, somenteLeitura = false }: Props = $props();
+
+  const api = editor;
+
+  /** Altura mínima (px) da mesa ao redimensionar. */
+  const RESIZE_MIN_HEIGHT = 112;
+  /** Deslocamento (px) do ponteiro a partir do qual o gesto vira arrasto, não clique. */
+  const DRAG_THRESHOLD = 4;
+  const KEYBOARD_STEP = 16;
+  const KEYBOARD_STEP_SHIFT = 48;
+
+  /** Cada filtro da mesa: o slide passa quando o predicado devolve verdadeiro. */
+  const FILTROS_DA_MESA: Readonly<Record<Filtro, (slide: Slide) => boolean>> = {
+    all: () => true,
+    marked: (slide) => Boolean(slide.marked),
+    hidden: (slide) => Boolean(slide.hidden),
+    notes: (slide) => Boolean(slide.notes?.trim()),
+  };
+
+  /** Texto de busca sem acentos e em minúsculas: "secao" acha "Seção". */
+  function normalizarBusca(texto: string): string {
+    return texto
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLocaleLowerCase();
+  }
+
+  let items = $state<HTMLDivElement>();
+  let section = $state<HTMLElement>();
+  let body = $state<HTMLDivElement>();
+  let resizeHandle = $state<HTMLDivElement>();
+  let dragging = $state(false);
+  let toolsOpen = $state(false);
+  let selecting = $state(false);
+  let query = $state('');
+  let filter = $state<Filtro>('all');
+  let selected = $state<number[]>([]);
+  let anchorId = $state<number | null>(editor.slide.id);
+  let context = $state({ open: false, x: 0, y: 0, index: 0 });
+  let jumpValue = $state(String(editor.active + 1));
+  let height = $state(prefs.height);
+  let viewportHeight = $state(typeof window === 'undefined' ? 720 : window.innerHeight);
+  let pointerStart = $state<{ id: number; y: number; height: number; collapsed: boolean; maximized: boolean } | null>(
+    null,
+  );
+  let sortableList = $state.raw<Sortable | null>(null);
+  let movedPointer = false;
+  let suppressHandleClick = false;
+  let lastActionRevision = untrack(() => editor.actionRevision);
+  let restored = false;
+  const english = $derived(idioma.atual !== 'pt-BR');
+  const label = (pt: string, en: string) => (english ? en : pt);
+  const slides = $derived(editor.slides.map((slide, index) => ({ slide, index })));
+  const entropiaPorSlide = $derived.by(() => {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map local dentro de $derived.by; o derived já é reativo
+    const mapa = new Map<number, NivelAlertaEntropia>();
+    if (!editor.entropyEnabled) return mapa;
+    const lang = idioma.atual;
+    const escala = contentScale.value;
+    for (const slide of editor.slides) {
+      const nivel = avaliarEntropiaSlide(slide, { idioma: lang, escalaConteudo: escala }).nivel;
+      if (nivel !== 'ok') mapa.set(slide.id, nivel);
+    }
+    return mapa;
+  });
+  const visibleSlides = $derived.by(() => {
+    const termo = normalizarBusca(query.trim());
+    return slides.filter(({ slide }) => {
+      const textoDoSlide = normalizarBusca(`${titleText(slide)} ${slide.notes ?? ''}`);
+      return (!termo || textoDoSlide.includes(termo)) && FILTROS_DA_MESA[filter](slide);
+    });
+  });
+  const sections = $derived([
+    ...new Set(editor.slides.map((slide) => slide.secao?.trim()).filter((value): value is string => Boolean(value))),
+  ]);
+  const mapa2d = $derived(construirMapa2D(editor.slides));
+  const activeSlide = $derived(editor.slides[context.index]);
+  const maxHeight = $derived(Math.max(1, Math.floor(viewportHeight / 3) - 22));
+  const resizeMin = $derived(Math.min(RESIZE_MIN_HEIGHT, maxHeight));
+  const effectiveHeight = $derived(prefs.maximized ? maxHeight : Math.min(height, maxHeight));
+  // Para onde o duplo clique (ou Enter) leva a mesa: de 50% da altura máxima para cima expande a 100%; abaixo disso recolhe.
+  // Recolhida expande; já em 100% não há para onde expandir, então recolhe. A seta da aba mostra esse destino.
+  const proximaAcao = $derived<'expandir' | 'recolher'>(
+    editor.filmstripCollapsed
+      ? 'expandir'
+      : prefs.maximized || effectiveHeight >= maxHeight - 1
+        ? 'recolher'
+        : effectiveHeight >= maxHeight / 2
+          ? 'expandir'
+          : 'recolher',
+  );
+  /** Reordenar por arrasto fica desligado na leitura, na busca e fora do filtro "Todos". */
+  const reordenacaoDesabilitada = $derived(Boolean(somenteLeitura || query || filter !== 'all'));
+  function persist() {
+    prefs.height = height;
+    prefs.gravar(editor.filmstripCollapsed);
+  }
+
+  $effect(() => {
+    if (restored) return;
+    editor.filmstripCollapsed = filmstripCollapsedInitially ?? editor.filmstripCollapsed;
+    restored = true;
+  });
+  $effect(() => {
+    const size = prefs.thumbnailSize;
+    const showTitles = prefs.showTitles;
+    section?.style.setProperty('--mesa-thumb-width', `${size}px`);
+    section?.classList.toggle('show-titles', showTitles);
+    if (!pointerStart) prefs.gravar(editor.filmstripCollapsed);
+  });
+  $effect(() => {
+    const active = editor.active;
+    jumpValue = String(active + 1);
+    if (editor.filmstripCollapsed || dragging) return;
+    void tick().then(() =>
+      items
+        ?.querySelector<HTMLElement>(`.filmstrip-slide[data-index="${active}"]`)
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
+    );
+  });
+  $effect(() => {
+    const revision = editor.actionRevision;
+    if (revision !== lastActionRevision) {
+      lastActionRevision = revision;
+      context.open = false;
+    }
+  });
+  $effect(() => sortableList?.option('disabled', reordenacaoDesabilitada));
+  $effect(() => {
+    const valid = selected.filter((id) => editor.slides.some((slide) => slide.id === id));
+    if (valid.length !== selected.length) selected = valid;
+  });
+
+  function focusThumbnail(id: number) {
+    void tick().then(() =>
+      items?.querySelector<HTMLElement>(`.mesa-thumb-button[data-slide-id="${id}"]`)?.focus({ preventScroll: true }),
+    );
+  }
+
+  function reordered(slideId: number, from: number, to: number) {
+    editor.moveSlide(from, to);
+    editor.announcement = label(`Slide movido para a posição ${to + 1}.`, `Slide moved to position ${to + 1}.`);
+    void tick().then(() => focusThumbnail(slideId));
+  }
+
+  function reorderSlides(element: HTMLDivElement) {
+    let disposed = false;
+    let originalOrder: number[] = [];
+    // Nó (elemento OU marcador de texto/comentário do Svelte) que vinha logo depois do
+    // item arrastado. Devolver o item antes DELE desfaz exatamente o que o Sortable fez.
+    let restoreBefore: Node | null = null;
+    void carregarSortable().then(
+      (SortableJS) => {
+        if (disposed) return;
+        sortableList = SortableJS.create(element, {
+          draggable: '.mesa-item-wrap',
+          disabled: reordenacaoDesabilitada,
+          direction: (_event, target, dragEl) => {
+            const targetRect =
+              target instanceof HTMLElement ? target.closest('.mesa-item-wrap')?.getBoundingClientRect() : undefined;
+            if (!targetRect) return 'horizontal';
+            const sourceRect = dragEl.getBoundingClientRect();
+            return Math.abs(targetRect.top - sourceRect.top) > Math.abs(targetRect.left - sourceRect.left)
+              ? 'vertical'
+              : 'horizontal';
+          },
+          animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160,
+          delay: 180,
+          delayOnTouchOnly: true,
+          touchStartThreshold: 5,
+          fallbackTolerance: 5,
+          scroll: true,
+          scrollSensitivity: 50,
+          scrollSpeed: 12,
+          bubbleScroll: false,
+          ghostClass: 'filmstrip-drop-slot',
+          chosenClass: 'filmstrip-dragging',
+          onStart: (event) => {
+            if (reordenacaoDesabilitada) return;
+            dragging = true;
+            originalOrder = editor.slides.map((slide) => slide.id);
+            restoreBefore = event.item.nextSibling;
+          },
+          onEnd: (event) => {
+            const slideId = Number(event.item.dataset.slideId);
+            const from = originalOrder.indexOf(slideId);
+            const targetVisibleIndex = event.newDraggableIndex;
+            // Quem reordena é o Svelte: o DOM volta ao estado de antes do arraste. Para o
+            // último slide, o vizinho é o marcador de fim do {#each}, que fica ANTES do botão
+            // "Novo slide"; recolocar o item depois desse marcador o tirava da lista que o
+            // Svelte controla, e a mesa passava a mostrar uma ordem diferente da do deck.
+            if (restoreBefore === null || restoreBefore.parentNode === element)
+              element.insertBefore(event.item, restoreBefore);
+            restoreBefore = null;
+            dragging = false;
+            sortableList?.option('disabled', reordenacaoDesabilitada);
+            if (
+              from < 0 ||
+              targetVisibleIndex === undefined ||
+              from === targetVisibleIndex ||
+              originalOrder.length !== editor.slides.length ||
+              originalOrder.some((id, index) => editor.slides[index]?.id !== id)
+            )
+              return;
+            reordered(slideId, from, Math.min(targetVisibleIndex, originalOrder.length - 1));
+          },
+        });
+      },
+      () => {
+        /* Alt+setas continua disponível sem SortableJS. */
+      },
+    );
+    return {
+      destroy() {
+        disposed = true;
+        dragging = false;
+        sortableList?.destroy();
+        sortableList = null;
+      },
+    };
+  }
+
+  function toggleCollapsed() {
+    if (editor.filmstripCollapsed) {
+      editor.filmstripCollapsed = false;
+      height = maxHeight;
+      prefs.maximized = true;
+    } else {
+      editor.filmstripCollapsed = true;
+      prefs.maximized = false;
+    }
+    persist();
+  }
+  function resizeKeyboard(event: KeyboardEvent) {
+    if (event.key === 'Escape' && pointerStart) {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelResize();
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      followHandleAction();
+      return;
+    }
+    let next = height;
+    if (event.key === 'ArrowUp' || event.key === 'ArrowRight')
+      next += event.shiftKey ? KEYBOARD_STEP_SHIFT : KEYBOARD_STEP;
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft')
+      next -= event.shiftKey ? KEYBOARD_STEP_SHIFT : KEYBOARD_STEP;
+    else if (event.key === 'Home') next = RESIZE_MIN_HEIGHT;
+    else if (event.key === 'End') next = maxHeight;
+    else return;
+    event.preventDefault();
+    editor.filmstripCollapsed = false;
+    height = Math.max(resizeMin, Math.min(maxHeight, next));
+    prefs.maximized = height >= maxHeight - 2;
+    persist();
+  }
+  function beginResize(event: PointerEvent) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    pointerStart = {
+      id: event.pointerId,
+      y: event.clientY,
+      height: effectiveHeight,
+      collapsed: editor.filmstripCollapsed,
+      maximized: prefs.maximized,
+    };
+    suppressHandleClick = false;
+    movedPointer = false;
+    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+  function resizePointer(event: PointerEvent) {
+    if (!pointerStart || pointerStart.id !== event.pointerId) return;
+    const delta = pointerStart.y - event.clientY;
+    if (Math.abs(delta) > DRAG_THRESHOLD) movedPointer = true;
+    if (movedPointer) {
+      editor.filmstripCollapsed = false;
+      prefs.maximized = false;
+      height = Math.max(resizeMin, Math.min(maxHeight, pointerStart.height + delta));
+    }
+  }
+  function finishResize(event: PointerEvent) {
+    if (!pointerStart || pointerStart.id !== event.pointerId) return;
+    pointerStart = null;
+    if (resizeHandle?.hasPointerCapture(event.pointerId)) resizeHandle.releasePointerCapture(event.pointerId);
+    suppressHandleClick = movedPointer;
+    if (movedPointer) {
+      prefs.maximized = height >= maxHeight - 1;
+      persist();
+    }
+  }
+  function cancelResize() {
+    if (!pointerStart) return;
+    const before = pointerStart;
+    pointerStart = null;
+    height = before.height;
+    editor.filmstripCollapsed = before.collapsed;
+    prefs.maximized = before.maximized;
+    suppressHandleClick = true;
+    if (resizeHandle?.hasPointerCapture(before.id)) resizeHandle.releasePointerCapture(before.id);
+  }
+  function maximize() {
+    height = maxHeight;
+    editor.filmstripCollapsed = false;
+    prefs.maximized = true;
+    persist();
+  }
+  function collapse() {
+    editor.filmstripCollapsed = true;
+    prefs.maximized = false;
+    persist();
+  }
+  function followHandleAction() {
+    if (proximaAcao === 'expandir') maximize();
+    else collapse();
+  }
+  function handleDoubleClick(event: MouseEvent) {
+    event.preventDefault();
+    if (suppressHandleClick) return;
+    followHandleAction();
+  }
+  function toggleTools() {
+    toolsOpen = !toolsOpen;
+    if (toolsOpen) {
+      editor.filmstripCollapsed = false;
+      void tick().then(() => {
+        if (body) body.scrollTop = 0;
+      });
+    }
+    persist();
+  }
+  function duplicateSelection(ids: number[]) {
+    const result = api.duplicateSlides(ids);
+    if (!result.length) return;
+    const primeiro = result[0];
+    selected = result;
+    selecting = true;
+    anchorId = primeiro;
+    onselectslide(editor.slides.findIndex((slide) => slide.id === primeiro));
+    focusThumbnail(primeiro);
+  }
+
+  function insertBlank(index: number) {
+    const insertedId = api.insertBlankSlide(index);
+    if (insertedId === null) return;
+    const inserted = editor.slides.findIndex((slide) => slide.id === insertedId);
+    if (inserted >= 0) {
+      onselectslide(inserted);
+      void tick().then(() => {
+        items
+          ?.querySelector<HTMLElement>(`.filmstrip-slide[data-index="${inserted}"]`)
+          ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        focusThumbnail(insertedId);
+      });
+    }
+  }
+  function toggleSelectionMode() {
+    selecting = !selecting;
+    if (!selecting) {
+      selected = [];
+      anchorId = null;
+    }
+  }
+  function setSelected(index: number, event: MouseEvent | KeyboardEvent) {
+    const slide = editor.slides[index];
+    if (!slide) return;
+    const anchor = editor.slides.findIndex((item) => item.id === anchorId);
+    if (event.shiftKey && anchor >= 0) {
+      const start = Math.min(anchor, index),
+        end = Math.max(anchor, index);
+      selected = [...new Set([...selected, ...slides.slice(start, end + 1).map(({ slide }) => slide.id)])];
+      selecting = true;
+    } else if (event.ctrlKey || event.metaKey || selecting) {
+      selected = selected.includes(slide.id) ? selected.filter((id) => id !== slide.id) : [...selected, slide.id];
+      anchorId = slide.id;
+      selecting = true;
+    } else {
+      selected = [];
+      anchorId = slide.id;
+    }
+    onselectslide(index);
+  }
+  /** Todos os slides da lista têm o sinal ligado? É o que o menu usa para alternar o estado. */
+  function todosComSinal(ids: readonly (number | undefined)[], sinal: 'hidden' | 'marked' | 'subslide'): boolean {
+    return ids.every((id) => editor.slides.find((slide) => slide.id === id)?.[sinal]);
+  }
+  function openContext(event: MouseEvent, index: number) {
+    event.preventDefault();
+    context = { open: true, x: event.clientX, y: event.clientY, index };
+  }
+  function actionContext(action: string, index: number, targetSection?: string) {
+    const slide = editor.slides[index];
+    const ids = selected.includes(slide?.id ?? -1) ? selected : slide ? [slide.id] : [];
+    context.open = false;
+    const indexes = ids.map((id) => editor.slides.findIndex((item) => item.id === id));
+    if (action === 'insert-before') insertBlank(Math.min(...indexes));
+    else if (action === 'insert-after') insertBlank(Math.max(...indexes) + 1);
+    else if (action === 'duplicate') {
+      duplicateSelection(ids);
+    } else if (action === 'delete') {
+      const ok = api.removeSlides(ids);
+      if (ok) selected = [];
+    } else if (action === 'back' || action === 'forward') {
+      const offset = action === 'back' ? -1 : 1;
+      api.moveSlidesBy(ids, offset);
+    } else if (action === 'section' && targetSection) api.moveSlidesToSection(ids, targetSection);
+    else if (action === 'hidden') api.setSlidesHidden(ids, !todosComSinal(ids, 'hidden'));
+    else if (action === 'marked') api.setSlidesMarked(ids, !todosComSinal(ids, 'marked'));
+    else if (action === 'subslide') api.setSlidesSubslide(ids, !todosComSinal(ids, 'subslide'));
+    else if (action === 'notes' && slide) {
+      onselectslide(index);
+      slideNotes.open();
+    }
+    if (action !== 'notes' && editor.slides.length) focusThumbnail(editor.slide.id);
+  }
+  function openKeyboardMenu(event: KeyboardEvent, index: number) {
+    if (!(event.shiftKey && event.key === 'F10') && event.key !== 'ContextMenu') return;
+    event.preventDefault();
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    context = { open: true, x: rect.left + Math.min(rect.width / 2, 100), y: rect.bottom, index };
+  }
+  function jump() {
+    const index = Math.max(1, Math.min(editor.slides.length, Number(jumpValue) || 1)) - 1;
+    onselectslide(index);
+    const alvo = editor.slides[index];
+    if (alvo) focusThumbnail(alvo.id);
+  }
+  function clearFilters() {
+    query = '';
+    filter = 'all';
+  }
+  function normalizeTarget(target: EventTarget | null) {
+    return target instanceof Element
+      ? target.closest(
+          'input,textarea,select,[contenteditable]:not([contenteditable="false"]),math-field,[role="textbox"],[role="menu"],.estrutura-flutuante,[role="tree"],dialog',
+        )
+      : null;
+  }
+  /** Alvo dos atalhos globais: a seleção, ou o slide ativo quando não há seleção. */
+  const selectedOrActiveIds = () => (selected.length ? selected : [editor.slide.id]);
+  function globalKeys(event: KeyboardEvent) {
+    if (event.defaultPrevented || normalizeTarget(event.target) || document.querySelector('dialog[open]')) return;
+    if (!somenteLeitura && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'd') {
+      event.preventDefault();
+      duplicateSelection(selectedOrActiveIds());
+    } else if (
+      !somenteLeitura &&
+      (event.key === 'Delete' || event.key === 'Backspace') &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      event.preventDefault();
+      if (api.removeSlides(selectedOrActiveIds())) selected = [];
+    } else if (!somenteLeitura && event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault();
+      api.moveSlidesBy(selectedOrActiveIds(), event.key === 'ArrowLeft' ? -1 : 1);
+    } else if (event.key === 'Escape') {
+      if (context.open) {
+        event.preventDefault();
+        context.open = false;
+        return;
+      }
+      if (pointerStart) {
+        event.preventDefault();
+        cancelResize();
+        return;
+      }
+      if (selecting) {
+        event.preventDefault();
+        toggleSelectionMode();
+        return;
+      }
+    }
+  }
+</script>
+
+<svelte:window
+  onkeydown={globalKeys}
+  onresize={() => {
+    viewportHeight = window.innerHeight;
+  }}
+/>
+<section
+  bind:this={section}
+  class="filmstrip mesa-slides"
+  class:is-collapsed={editor.filmstripCollapsed}
+  class:is-resizing={pointerStart !== null}
+  aria-label={label('Mesa de slides', 'Slide desk')}
+  style={`--mesa-total-height:${effectiveHeight}px; --mesa-thumb-width:${prefs.thumbnailSize}px`}
+>
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (WAI window splitter: separador ajustável por teclado e ponteiro com aria-valuenow.) -->
+  <div
+    bind:this={resizeHandle}
+    class="mesa-resize"
+    data-acao={proximaAcao}
+    role="separator"
+    tabindex="0"
+    aria-orientation="horizontal"
+    aria-label={label('Redimensionar mesa de slides', 'Resize slide desk')}
+    aria-controls="filmstrip-items"
+    aria-valuemin="0"
+    aria-valuemax={maxHeight}
+    aria-valuenow={editor.filmstripCollapsed ? 0 : effectiveHeight}
+    aria-valuetext={editor.filmstripCollapsed
+      ? label('Mesa recolhida', 'Slide desk collapsed')
+      : `${Math.round(effectiveHeight)} px`}
+    title={proximaAcao === 'expandir'
+      ? label(
+          'Arraste para ajustar · duplo clique expande a mesa · Enter expande',
+          'Drag to resize · double click expands the desk · Enter expands',
+        )
+      : label(
+          'Arraste para ajustar · duplo clique recolhe a mesa · Enter recolhe',
+          'Drag to resize · double click collapses the desk · Enter collapses',
+        )}
+    onpointerdown={beginResize}
+    onpointermove={resizePointer}
+    onpointerup={finishResize}
+    onpointercancel={cancelResize}
+    onlostpointercapture={finishResize}
+    ondblclick={handleDoubleClick}
+    onkeydown={resizeKeyboard}
+  >
+    <svg class="mesa-resize-tab" viewBox="0 0 64 22" aria-hidden="true">
+      <path
+        class="mesa-tab-surface"
+        d="M0 22C8 22 8 16 8 12V8C8 3.6 11.6 0 16 0H48C52.4 0 56 3.6 56 8V12C56 16 56 22 64 22Z"
+      /><path class="mesa-tab-chevron" d="m28 13 4-4 4 4" />
+    </svg>
+  </div>
+  <div class="filmstrip-body" id="mesa-body" data-lazy-root bind:this={body}>
+    {#if toolsOpen}
+      <div
+        class="mesa-tools-panel"
+        id="mesa-tools-panel"
+        role="region"
+        aria-label={label('Ferramentas da mesa', 'Slide desk tools')}
+      >
+        <div class="mesa-tools-find">
+          <strong>{label('Encontrar slides', 'Find slides')}</strong>
+          <div class="mesa-tool-row">
+            <label class="mesa-search">
+              <Icon name="search" /><input
+                type="search"
+                bind:value={query}
+                placeholder={label('Buscar slides', 'Search slides')}
+                aria-label={label('Buscar slide por título ou anotações', 'Search slides by title or notes')}
+              />
+            </label>
+            <select bind:value={filter} aria-label={label('Filtrar slides', 'Filter slides')}>
+              <option value="all">{label('Todos os slides', 'All slides')}</option><option value="marked">
+                {label('Marcados', 'Marked')}
+              </option><option value="hidden">{label('Ocultos', 'Hidden')}</option><option value="notes">
+                {label('Com anotações', 'With notes')}
+              </option>
+            </select>
+            {#if query || filter !== 'all'}<button type="button" class="mesa-quiet-button" onclick={clearFilters}>
+                {label('Limpar', 'Clear')}
+              </button>{/if}
+          </div>
+          <span class="mesa-search-status" role="status">
+            {visibleSlides.length}
+            {label('resultados', 'results')} · {editor.slides.filter((slide) => !slide.hidden).length}
+            {label('visíveis', 'visible')} · {editor.slides.filter((slide) => slide.hidden).length}
+            {label('ocultos', 'hidden')}
+          </span>
+        </div>
+        <div class="mesa-tools-group">
+          <strong>{label('Visualização', 'View')}</strong>
+          <div class="mesa-tool-row">
+            <label class="mesa-size">
+              <span>{label('Miniaturas', 'Thumbnails')}</span><input
+                type="range"
+                min="100"
+                max="220"
+                step="4"
+                bind:value={prefs.thumbnailSize}
+                aria-label={label('Tamanho das miniaturas', 'Thumbnail size')}
+              /><output>{prefs.thumbnailSize} px</output>
+            </label>
+            <label class="mesa-check">
+              <input type="checkbox" bind:checked={prefs.showTitles} />{label('Mostrar títulos', 'Show titles')}
+            </label>
+          </div>
+        </div>
+        <div class="mesa-tools-group">
+          <strong>{label('Navegação e atalhos', 'Navigation & shortcuts')}</strong>
+          <div class="mesa-tool-row">
+            <form
+              class="mesa-jump"
+              onsubmit={(event) => {
+                event.preventDefault();
+                jump();
+              }}
+            >
+              <label for="mesa-jump">{label('Ir para slide', 'Go to slide')}</label><input
+                id="mesa-jump"
+                type="number"
+                min="1"
+                max={editor.slides.length}
+                value={jumpValue}
+                oninput={(event) => (jumpValue = event.currentTarget.value)}
+              /><button type="submit">{label('Ir', 'Go')}</button>
+            </form>
+            <details class="mesa-shortcuts">
+              <summary>{label('Atalhos', 'Shortcuts')}</summary>
+              <div>
+                <kbd>Ctrl/Cmd + Z</kbd><span>{label('Desfazer', 'Undo')}</span><kbd>Ctrl/Cmd + Shift + Z</kbd><span>
+                  {label('Refazer', 'Redo')}
+                </span><kbd>Ctrl/Cmd + D</kbd><span>{label('Duplicar seleção', 'Duplicate selection')}</span><kbd>
+                  Delete
+                </kbd><span>{label('Excluir seleção', 'Delete selection')}</span><kbd>Alt + ← / →</kbd><span>
+                  {label('Mover seleção', 'Move selection')}
+                </span>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+    {/if}
+    {#if selecting || selected.length > 0}
+      <div class="mesa-selection-tools" role="toolbar" aria-label={label('Ações da seleção', 'Selection actions')}>
+        <span>{selected.length} {label('selecionados', 'selected')}</span><button
+          type="button"
+          disabled={!selected.length}
+          onclick={() => api.setSlidesMarked(selected, !todosComSinal(selected, 'marked'))}
+        >
+          {label('Marcar / desmarcar', 'Mark / unmark')}
+        </button><button
+          type="button"
+          disabled={!selected.length}
+          onclick={() => {
+            const hide = selected.some((id) => !editor.slides.find((slide) => slide.id === id)?.hidden);
+            api.setSlidesHidden(selected, hide);
+          }}
+        >
+          {label('Ocultar / exibir', 'Hide / show')}
+        </button><button
+          type="button"
+          disabled={!selected.length || selected.length >= editor.slides.length}
+          onclick={() => {
+            if (api.removeSlides(selected)) selected = [];
+          }}
+        >
+          {label('Excluir', 'Delete')}
+        </button><button
+          type="button"
+          disabled={!selected.length}
+          onclick={() => {
+            duplicateSelection(selected);
+          }}
+        >
+          {label('Duplicar', 'Duplicate')}
+        </button><button type="button" disabled={!selected.length} onclick={() => api.moveSlidesBy(selected, -1)}>
+          {label('Mover para trás', 'Move backward')}
+        </button><button type="button" disabled={!selected.length} onclick={() => api.moveSlidesBy(selected, 1)}>
+          {label('Mover para frente', 'Move forward')}
+        </button><label class="mesa-batch-section">
+          <span>{label('Seção', 'Section')}</span><select
+            disabled={!selected.length || !sections.length}
+            onchange={(event) => {
+              if (event.currentTarget.value) api.moveSlidesToSection(selected, event.currentTarget.value);
+            }}
+          >
+            <option value="">
+              {label('Mover para seção…', 'Move to section…')}
+            </option>{#each sections as sectionName (sectionName)}<option value={sectionName}>
+                {sectionName}
+              </option>{/each}
+          </select>
+        </label><button
+          type="button"
+          disabled={!selected.length}
+          onclick={() => {
+            selected = [];
+            anchorId = null;
+          }}
+        >
+          {label('Desmarcar todos', 'Clear selection')}
+        </button>
+      </div>
+    {/if}
+    {#if visibleSlides.length === 0}
+      <div class="mesa-empty">
+        <strong>{label('Nenhum slide encontrado', 'No slides found')}</strong><span>
+          {label('Tente outra busca ou limpe os filtros', 'Try another search or clear the filters')}
+        </span><button type="button" onclick={clearFilters}>
+          {label('Limpar busca e filtros', 'Clear search and filters')}
+        </button>
+      </div>
+    {:else}
+      <div class="filmstrip-items mesa-items" id="filmstrip-items" bind:this={items} use:reorderSlides>
+        <span class="visually-hidden" id="filmstrip-reorder-help">{t('filmstrip.reorderHelp')}</span>
+        {#each visibleSlides as entry, visibleIndex (entry.slide.id)}
+          {@const slide = entry.slide}
+          {@const index = entry.index}
+          {@const current = index === editor.active}
+          {@const nivelEntropia = entropiaPorSlide.get(slide.id)}
+          {@const pos2d = posicao2D(mapa2d, index)}
+          {@const titulo = titleText(slide)}
+          {@const ehSubslide = Boolean(slide.subslide) && index > 0}
+          <div class="mesa-item-wrap" class:is-subslide-wrap={ehSubslide} data-slide-id={slide.id}>
+            {#if !somenteLeitura && filter === 'all' && !query}
+              {#if visibleIndex === 0}<button
+                  type="button"
+                  class="mesa-insert-between mesa-insert-before"
+                  aria-label={label('Inserir slide antes do primeiro', 'Insert slide before the first')}
+                  onclick={() => insertBlank(0)}
+                >
+                  <Icon name="plus" />
+                </button>{/if}
+              {#if index < editor.slides.length - 1}<button
+                  type="button"
+                  class="mesa-insert-between"
+                  aria-label={label(
+                    `Inserir slide em branco na posição ${index + 2}`,
+                    `Insert blank slide at position ${index + 2}`,
+                  )}
+                  title={label('Inserir slide aqui', 'Insert a slide here')}
+                  onclick={() => insertBlank(index + 1)}
+                >
+                  <Icon name="plus" />
+                </button>{/if}
+            {/if}
+            <div
+              class="filmstrip-slide mesa-slide"
+              class:is-current={current}
+              class:is-marked={slide.marked}
+              class:is-hidden={slide.hidden}
+              class:is-subslide={ehSubslide}
+              class:is-selected={selected.includes(slide.id)}
+              data-index={index}
+              data-visible-index={visibleIndex}
+            >
+              <button
+                type="button"
+                class="mesa-thumb-button"
+                aria-describedby={somenteLeitura ? undefined : 'filmstrip-reorder-help'}
+                aria-keyshortcuts={somenteLeitura ? undefined : 'Alt+ArrowLeft Alt+ArrowRight Shift+F10'}
+                aria-current={current ? 'page' : 'false'}
+                aria-label={`${label('Slide', 'Slide')} ${mapa2d.temSubslides ? pos2d.rotulo : index + 1}: ${titulo}${ehSubslide ? label(' (sub-slide vertical)', ' (vertical sub-slide)') : ''}${slide.hidden ? label(' (oculto)', ' (hidden)') : ''}${slide.marked ? label(' (marcado)', ' (marked)') : ''}`}
+                data-slide-id={slide.id}
+                onclick={(event) => (somenteLeitura ? onselectslide(index) : setSelected(index, event))}
+                onkeydown={(event) => {
+                  if (somenteLeitura) return;
+                  openKeyboardMenu(event, index);
+                  if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    api.moveSlidesBy([slide.id], event.key === 'ArrowLeft' ? -1 : 1);
+                  }
+                }}
+                oncontextmenu={(event) => {
+                  if (!somenteLeitura) openContext(event, index);
+                }}
+              >
+                <span class="filmstrip-number">{mapa2d.temSubslides ? pos2d.rotulo : String(index + 1)}</span>
+                <span class="thumb-preview" style:--deck-content-scale={contentScale.css}>
+                  <LazySlide
+                    projeto={autossave.nome || ''}
+                    {slide}
+                    ariaHidden
+                    showLabels={editor.showSlideLabels}
+                    alturaAcompanha={contentScale.alturaAcompanha}
+                  />
+                </span>
+                {#if nivelEntropia}<span
+                    class="mesa-entropy-dot"
+                    data-nivel={nivelEntropia}
+                    role="img"
+                    aria-label={nivelEntropia === 'red-flag'
+                      ? label('Alerta · slide sobrecarregado', 'Red flag · overloaded slide')
+                      : label('Atenção · densidade alta', 'Watch · high density')}
+                    title={nivelEntropia === 'red-flag'
+                      ? label('Alerta · slide sobrecarregado', 'Red flag · overloaded slide')
+                      : label('Atenção · densidade alta', 'Watch · high density')}
+                  ></span>{/if}
+                {#if slide.hidden}<span
+                    class="mesa-badge hidden-badge"
+                    role="img"
+                    aria-label={label('Slide oculto', 'Hidden slide')}
+                    title={label('Oculto na apresentação', 'Hidden in presentation')}
+                  >
+                    <Icon name="eye-off" />
+                  </span>{/if}
+                {#if slide.marked}<span
+                    class="mesa-badge marked-badge"
+                    role="img"
+                    aria-label={label('Slide marcado', 'Marked slide')}
+                    title={label('Slide marcado', 'Marked slide')}
+                  >
+                    <Icon name="bookmark" />
+                  </span>{/if}
+              </button>
+              {#if !somenteLeitura && selecting}<button
+                  type="button"
+                  class="mesa-select-toggle"
+                  aria-pressed={selected.includes(slide.id)}
+                  aria-label={selected.includes(slide.id)
+                    ? label(`Desmarcar slide ${index + 1}`, `Deselect slide ${index + 1}`)
+                    : label(`Selecionar slide ${index + 1}`, `Select slide ${index + 1}`)}
+                  onclick={(event) => {
+                    event.stopPropagation();
+                    setSelected(index, event);
+                  }}
+                >
+                  <Icon name="check" />
+                </button>{/if}
+              {#if prefs.showTitles}<span class="mesa-caption" title={titulo}>{titulo}</span>{/if}
+            </div>
+          </div>
+        {/each}
+        {#if !somenteLeitura && filter === 'all' && !query}<button
+            type="button"
+            class="add-slide mesa-add-slide"
+            onclick={() => insertBlank(editor.slides.length)}
+          >
+            <Icon name="plus" /><span>{label('Novo slide', 'New slide')}</span>
+          </button>{/if}
+      </div>
+    {/if}
+  </div>
+  <footer class="filmstrip-bar mesa-bar">
+    <button
+      type="button"
+      class="filmstrip-toggle mesa-title"
+      aria-expanded={!editor.filmstripCollapsed}
+      aria-controls="filmstrip-items"
+      onclick={toggleCollapsed}
+    >
+      <Icon name="down" /><span>{label('Mesa de slides', 'Slide desk')}</span><span
+        class="mesa-count-separator"
+        aria-hidden="true"
+      >
+        —
+      </span><span class="mesa-count">{editor.active + 1} / {editor.slides.length}</span>
+    </button>
+    <ContentScaleDock />
+    <div class="mesa-actions">
+      {#if !somenteLeitura}
+        <button
+          type="button"
+          class="mesa-action"
+          aria-label={selecting
+            ? label('Desativar seleção múltipla', 'Turn off multiple selection')
+            : label('Ativar seleção múltipla', 'Turn on multiple selection')}
+          aria-pressed={selecting}
+          title={label('Selecionar vários slides', 'Select multiple slides')}
+          onclick={toggleSelectionMode}
+        >
+          <Icon name="select" />
+        </button>
+      {/if}
+      <button
+        type="button"
+        class="mesa-tools-toggle"
+        aria-expanded={toolsOpen}
+        aria-controls="mesa-tools-panel"
+        aria-label={label('Ferramentas da mesa', 'Slide desk tools')}
+        title={label('Ferramentas da mesa', 'Slide desk tools')}
+        onclick={toggleTools}
+      >
+        <Icon name="sliders" /><span>{label('Ferramentas', 'Tools')}</span>
+      </button>
+      {#if !somenteLeitura}
+        <button
+          type="button"
+          class="mesa-action"
+          aria-label={label('Adicionar slide em branco depois do atual', 'Add blank slide after current')}
+          title={label('Novo slide', 'New slide')}
+          onclick={() => insertBlank(editor.active + 1)}
+        >
+          <Icon name="plus" />
+        </button>
+      {/if}
+    </div>
+  </footer>
+</section>
+{#if !somenteLeitura}
+  {@const idsDoMenu = selected.includes(activeSlide?.id ?? -1) ? selected : [activeSlide?.id]}
+  <SlideContextMenu
+    open={context.open}
+    x={context.x}
+    y={context.y}
+    slideIndex={context.index}
+    selectedIndexes={selected
+      .map((id) => editor.slides.findIndex((slide) => slide.id === id))
+      .filter((index) => index >= 0)}
+    total={editor.slides.length}
+    {sections}
+    title={activeSlide ? titleText(activeSlide) : ''}
+    hidden={todosComSinal(idsDoMenu, 'hidden')}
+    marked={todosComSinal(idsDoMenu, 'marked')}
+    subslide={todosComSinal(idsDoMenu, 'subslide')}
+    onaction={actionContext}
+    onclose={() => (context.open = false)}
+  />
+{/if}
+
+<style>
+  .mesa-entropy-dot {
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline-end: 6px;
+    z-index: var(--layer-slide-detail);
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--warning);
+    box-shadow: 0 0 0 1.5px var(--panel);
+  }
+
+  .mesa-entropy-dot[data-nivel='red-flag'] {
+    background: var(--danger);
+  }
+
+  .mesa-slide.is-subslide {
+    transform: translateY(4px);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+</style>

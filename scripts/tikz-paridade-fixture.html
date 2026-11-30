@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Paridade TikZ — próprio × TeX</title>
+    <style>
+      body {
+        margin: 0;
+        background: #fff;
+        font-family: Arial, sans-serif;
+      }
+      #palco {
+        display: flex;
+        gap: 0;
+        align-items: flex-start;
+      }
+      .lado {
+        background: #fff;
+        padding: 8px;
+        display: inline-block;
+        min-width: 40px;
+        min-height: 40px;
+      }
+      .lado img,
+      .lado svg {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="palco">
+      <div class="lado" id="own"></div>
+      <div class="lado" id="tex"></div>
+    </div>
+    <script type="module">
+      import { compilarFiguraTikz, limparCacheFigurasTikz } from '/src/lib/tikz/coordenador.ts';
+      import { renderizarImagemFigura, limparCacheImagensTikz } from '/src/lib/tikz/proprio/imagem.ts';
+      import { resolverIdentidadeFigura } from '/src/lib/tikz/proprio/identidade.ts';
+
+      const identidade = resolverIdentidadeFigura({
+        tinta: '#000000',
+        texto: '#000000',
+        secundaria: '#59645e',
+        acento: '#16785a',
+        familiaTexto: 'Arial, sans-serif',
+        tamanhoTextoPx: 13.33,
+      });
+      const guardados = new Map();
+
+      function erroInfo(e) {
+        return {
+          nome: e?.name,
+          mensagem: String(e?.message ?? e).slice(0, 400),
+          motor: e?.motor,
+          motivo: e?.motivo,
+          tentativaAnterior: e?.tentativaAnterior,
+        };
+      }
+      function resumoFigura(f) {
+        const tipos = {};
+        for (const el of f.elementos) tipos[el.tipo ?? el.type ?? '?'] = (tipos[el.tipo ?? el.type ?? '?'] ?? 0) + 1;
+        return { elementos: f.elementos.length, tipos, dimensao: f.dimensao ?? null, camera: f.camera ?? null };
+      }
+
+      window.paridade = {
+        async compilar(id, source, motor) {
+          const t0 = performance.now();
+          try {
+            const r = await compilarFiguraTikz(source, { motor });
+            const ms = Math.round(performance.now() - t0);
+            guardados.set(`${id}:${motor}`, r);
+            if (r.motor === 'tex') return { ok: true, motor: r.motor, ms, motivo: r.motivo, svgBytes: r.svg.length };
+            return { ok: true, motor: r.motor, ms, avisos: r.avisos, figura: resumoFigura(r.figura) };
+          } catch (e) {
+            return { ok: false, ms: Math.round(performance.now() - t0), erro: erroInfo(e) };
+          }
+        },
+        /** Coloca o lado próprio (PNG real do pipeline) no palco. */
+        async montarProprio(id) {
+          const r = guardados.get(`${id}:proprio`) ?? guardados.get(`${id}:auto`);
+          const alvo = document.getElementById('own');
+          alvo.replaceChildren();
+          if (!r || r.motor !== 'proprio') return null;
+          const img = await renderizarImagemFigura(r.figura, identidade, { resolucao: 2 });
+          const el = new Image();
+          el.src = img.png;
+          await el.decode();
+          el.style.width = img.largura + 'px';
+          el.style.height = img.altura + 'px';
+          alvo.append(el);
+          return { largura: img.largura, altura: img.altura, rotulos: img.rotulos.length, camera: img.camera };
+        },
+        async montarTex(id) {
+          const r = guardados.get(`${id}:tex`);
+          const alvo = document.getElementById('tex');
+          alvo.replaceChildren();
+          if (!r || r.motor !== 'tex') return null;
+          alvo.innerHTML = r.svg;
+          const svg = alvo.querySelector('svg');
+          const box = svg?.getBoundingClientRect();
+          return {
+            largura: box?.width ?? 0,
+            altura: box?.height ?? 0,
+            textos: alvo.querySelectorAll('text, tspan').length,
+            caminhos: alvo.querySelectorAll('path').length,
+          };
+        },
+        limpar() {
+          document.getElementById('own').replaceChildren();
+          document.getElementById('tex').replaceChildren();
+        },
+        limparCaches() {
+          guardados.clear();
+          limparCacheFigurasTikz();
+          limparCacheImagensTikz();
+        },
+      };
+      window.paridadePronto = true;
+    </script>
+  </body>
+</html>

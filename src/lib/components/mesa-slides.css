@@ -1,0 +1,915 @@
+.filmstrip.mesa-slides {
+  --mesa-toolbar-height: 40px;
+  --mesa-handle-height: 20px;
+  --mesa-animacao: var(--motion-slow) var(--motion-ease);
+  position: relative;
+  box-sizing: border-box;
+  height: min(var(--mesa-total-height), calc(100dvh / 3 - var(--mesa-handle-height)));
+  min-height: 0;
+  border-top: 1px solid var(--line);
+  overflow: visible;
+  isolation: isolate;
+  /* Abrir e recolher a mesa anima a altura (sem isso ela pulava para o estado final). */
+  transition: height var(--mesa-animacao);
+}
+.filmstrip.mesa-slides.is-resizing {
+  transition: none; /* durante o arrasto a altura acompanha o ponteiro sem atraso */
+}
+
+.mesa-resize {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--mesa-handle-height));
+  inset-inline-start: 50%;
+  z-index: var(--layer-editor);
+  display: grid;
+  place-items: start center;
+  width: 64px;
+  height: var(--mesa-handle-height);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: ns-resize;
+  touch-action: none;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.mesa-resize-tab {
+  width: 64px;
+  height: var(--mesa-handle-height);
+  overflow: visible;
+  filter: drop-shadow(0 -1px 2px color-mix(in srgb, var(--ink) 14%, transparent));
+}
+.mesa-tab-surface {
+  fill: var(--surface-sunken);
+  pointer-events: auto;
+  transition: fill var(--motion-base) var(--motion-ease);
+}
+.mesa-tab-chevron {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform var(--mesa-animacao);
+}
+.mesa-resize:hover .mesa-tab-surface,
+.mesa-resize:focus-visible .mesa-tab-surface {
+  fill: var(--panel);
+}
+.mesa-resize:hover .mesa-tab-chevron,
+.mesa-resize:focus-visible .mesa-tab-chevron {
+  stroke: var(--accent);
+}
+.mesa-resize svg {
+  transition: transform var(--motion-base) var(--motion-ease);
+}
+.mesa-resize:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.mesa-resize:active {
+  cursor: grabbing;
+}
+/* A seta mostra para onde o duplo clique leva a mesa: para cima expande, para baixo recolhe. */
+.mesa-resize[data-acao='recolher'] .mesa-tab-chevron {
+  transform: rotate(180deg);
+}
+
+.filmstrip.mesa-slides .filmstrip-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.filmstrip.mesa-slides.is-collapsed {
+  height: min(var(--mesa-toolbar-height), calc(100dvh / 3 - var(--mesa-handle-height)));
+}
+.filmstrip.mesa-slides.is-collapsed .filmstrip-body {
+  visibility: hidden;
+}
+
+.mesa-tools-panel {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: flex-start;
+  gap: 24px;
+  max-height: none;
+  overflow: auto;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  overscroll-behavior: contain;
+}
+.mesa-tools-find {
+  flex: 1 1 310px;
+  min-width: 180px;
+}
+.mesa-tools-group {
+  flex: 0 1 auto;
+  min-width: 150px;
+}
+.mesa-tools-panel strong {
+  display: block;
+  margin-block-end: 8px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+.mesa-tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.mesa-search {
+  display: flex;
+  flex: 1 1 210px;
+  align-items: center;
+  gap: 8px;
+  min-width: 120px;
+  height: 32px;
+  padding-inline: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--muted);
+}
+.mesa-search svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+.mesa-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--font-size-sm);
+}
+.mesa-tools-panel select,
+.mesa-jump input {
+  height: 32px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--font-size-sm);
+}
+.mesa-quiet-button,
+.mesa-jump button,
+.mesa-empty button,
+.mesa-selection-tools button,
+.mesa-tools-panel summary {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--font-size-sm);
+}
+.mesa-search-status {
+  display: block;
+  margin-block-start: 4px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+.mesa-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+.mesa-size input {
+  width: 92px;
+  accent-color: var(--accent);
+}
+.mesa-size output {
+  min-width: 44px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+.mesa-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+.mesa-check input {
+  width: 14px;
+  height: 14px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.mesa-jump {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+.mesa-jump input {
+  width: 56px;
+}
+.mesa-shortcuts {
+  position: relative;
+}
+.mesa-shortcuts summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+.mesa-shortcuts summary::-webkit-details-marker {
+  display: none;
+}
+.mesa-shortcuts > div {
+  position: static;
+  margin-block-start: 8px;
+  z-index: var(--layer-menu-inline);
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 230px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
+  font-size: var(--font-size-xs);
+}
+.mesa-shortcuts kbd {
+  justify-self: start;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mesa-selection-tools {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  overflow: auto;
+  padding: 8px 16px;
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--panel));
+}
+.mesa-batch-section {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+.mesa-batch-section select {
+  min-height: 32px;
+  max-width: 180px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--font-size-xs);
+}
+.mesa-selection-tools > span {
+  margin-inline-end: 4px;
+  color: var(--accent);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mesa-selection-tools button:disabled {
+  opacity: 0.5;
+}
+.mesa-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 76px;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+.mesa-empty strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.filmstrip.mesa-slides .filmstrip-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--mesa-thumb-width), 100%), 1fr));
+  flex: 0 0 auto;
+  align-content: start;
+  align-items: start;
+  justify-content: start;
+  gap: 20px 28px;
+  min-height: 0;
+  padding: 12px 36px 16px;
+  overflow: visible;
+  background: var(--surface-sunken);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.mesa-item-wrap {
+  position: relative;
+  display: block;
+  min-width: 0;
+  padding: 0 2px 4px;
+}
+.mesa-insert-between {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: -26px;
+  translate: 0 -50%;
+  z-index: var(--layer-editor);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--muted);
+  opacity: 0;
+}
+.mesa-insert-between svg {
+  width: 14px;
+  height: 14px;
+}
+.mesa-insert-between:hover,
+.mesa-insert-between:focus-visible {
+  border-color: var(--accent);
+  background: var(--panel);
+  color: var(--accent);
+  opacity: 1;
+}
+.filmstrip.mesa-slides .filmstrip-slide {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+.mesa-thumb-button {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  text-align: start;
+}
+.mesa-thumb-button .thumb-preview {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  aspect-ratio: var(--slide-ratio, 1.7777778);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+.mesa-thumb-button .filmstrip-number {
+  width: auto;
+  text-align: center;
+  line-height: 1;
+}
+.mesa-thumb-button .thumb-preview .deck-slide {
+  width: 100%;
+  height: 100%;
+}
+.mesa-thumb-button .filmstrip-number {
+  position: absolute;
+  inset-block-end: 4px;
+  inset-inline-start: 4px;
+  z-index: var(--layer-slide-detail);
+  display: grid;
+  place-items: center;
+  width: auto;
+  min-width: 16px;
+  height: 16px;
+  padding-inline: 4px;
+  border: 1px solid color-mix(in srgb, var(--panel) 50%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--n-900) 82%, transparent);
+  color: var(--n-0);
+  font-size: var(--font-size-2xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mesa-slide.is-current .mesa-thumb-button {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.mesa-slide.is-marked {
+  isolation: isolate;
+  padding: 4px;
+  border-color: var(--marked-line);
+  background: var(--marked-bg);
+}
+.mesa-slide.is-marked .mesa-thumb-button {
+  border-color: var(--marked-line-strong);
+  box-shadow: var(--marked-shadow);
+}
+.mesa-slide.is-hidden .mesa-thumb-button {
+  opacity: 0.62;
+}
+.mesa-slide.is-selected .mesa-thumb-button {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.mesa-slide.is-current.is-selected .mesa-thumb-button {
+  box-shadow: 0 0 0 2px var(--selected);
+}
+.mesa-badge {
+  position: absolute;
+  inset-block-end: 4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-sm);
+}
+.mesa-badge svg {
+  width: 14px;
+  height: 14px;
+}
+.hidden-badge {
+  inset-inline-end: 4px;
+  background: color-mix(in srgb, var(--n-900) 82%, transparent);
+  color: var(--n-0);
+}
+.marked-badge {
+  inset-inline-end: 26px;
+  background: var(--marked-bg);
+  color: var(--marked-ink);
+}
+.mesa-select-toggle {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  z-index: var(--layer-slide-detail);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--muted);
+}
+.mesa-select-toggle svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+}
+.mesa-select-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+.mesa-select-toggle[aria-pressed='true'] svg {
+  opacity: 1;
+}
+.mesa-caption {
+  display: none;
+  overflow: hidden;
+  margin-block-start: 4px;
+  padding-inline: 2px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.filmstrip.mesa-slides.show-titles .mesa-caption {
+  display: block;
+}
+.mesa-slide.is-current .mesa-caption {
+  color: var(--accent);
+  font-weight: 600;
+}
+.filmstrip.mesa-slides .mesa-add-slide {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  gap: 6px;
+  aspect-ratio: var(--slide-ratio, 1.7777778);
+  min-height: 0;
+  padding: 8px;
+  border: 1px dashed var(--n-400);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--panel) 65%, transparent);
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+}
+.mesa-add-slide svg {
+  width: 16px;
+  height: 16px;
+}
+.mesa-add-slide:hover {
+  border-color: var(--accent);
+  background: var(--panel);
+  color: var(--accent);
+}
+.mesa-item-wrap.filmstrip-drop-slot .mesa-thumb-button {
+  opacity: 0.35;
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+.mesa-item-wrap.filmstrip-dragging .mesa-thumb-button {
+  border-color: var(--accent);
+}
+
+.filmstrip.mesa-slides .mesa-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  flex: 0 0 var(--mesa-toolbar-height);
+  height: var(--mesa-toolbar-height);
+  min-height: var(--mesa-toolbar-height);
+  gap: 8px;
+  padding-inline: 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.mesa-title {
+  display: inline-flex;
+  justify-self: start;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.mesa-title svg {
+  width: 16px;
+  height: 16px;
+  transition: transform var(--motion-base) var(--motion-ease);
+}
+.filmstrip.is-collapsed .mesa-title svg {
+  transform: rotate(180deg);
+}
+.mesa-count-separator {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+}
+.mesa-count {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.filmstrip.mesa-slides .mesa-bar .content-scale-dock {
+  justify-self: center;
+  margin: 0;
+  transform: none;
+}
+.filmstrip.mesa-slides .mesa-bar .content-scale-slider {
+  display: block;
+  width: 112px;
+  min-width: 64px;
+  flex: 0 1 112px;
+}
+.mesa-actions {
+  display: flex;
+  justify-self: end;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.mesa-action {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+}
+.mesa-action svg {
+  width: 16px;
+  height: 16px;
+}
+.mesa-action:hover:not(:disabled),
+.mesa-action[aria-pressed='true'] {
+  border-color: var(--line);
+  background: var(--surface-hover);
+  color: var(--accent);
+}
+.mesa-action:disabled {
+  opacity: 0.38;
+}
+.mesa-tools-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+.mesa-tools-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+.mesa-tools-toggle[aria-expanded='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.slide-context-menu {
+  position: fixed;
+  inset: auto;
+  z-index: var(--layer-menu);
+  display: flex;
+  flex-direction: column;
+  width: min(244px, calc(100vw - 16px));
+  max-height: min(70dvh, 520px);
+  margin: 0;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-window);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  overscroll-behavior: contain;
+}
+.slide-context-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--font-size-sm);
+  text-align: left;
+}
+.slide-context-menu button > span {
+  flex: 1;
+  text-align: left;
+}
+.slide-context-menu button:hover:not(:disabled),
+.slide-context-menu button:focus-visible {
+  background: var(--surface-hover);
+}
+.slide-context-menu button:focus-visible {
+  outline-offset: -2px;
+}
+.slide-context-menu button:disabled {
+  opacity: 0.42;
+}
+.slide-context-menu button svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--muted);
+}
+.slide-context-menu .is-danger {
+  color: var(--danger);
+}
+.slide-context-menu .is-danger svg {
+  color: var(--danger);
+}
+
+@media (max-width: 760px) {
+  .mesa-tools-panel {
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    max-height: none;
+    padding: 8px 12px;
+  }
+  .mesa-tools-find {
+    flex: 1 1 100%;
+  }
+  .mesa-tools-group {
+    flex: 1 1 180px;
+  }
+  .filmstrip.mesa-slides .filmstrip-items {
+    gap: 16px 28px;
+    padding-inline: 32px;
+  }
+  .mesa-insert-between {
+    width: 24px;
+    height: 24px;
+    min-height: 24px;
+  }
+  .filmstrip.mesa-slides {
+    --mesa-toolbar-height: 72px;
+  }
+  .filmstrip.mesa-slides .mesa-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 32px 32px;
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .filmstrip.mesa-slides .mesa-bar .content-scale-dock {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+  }
+  .mesa-title {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+  .mesa-actions {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    gap: 4px;
+  }
+  .mesa-tools-toggle span {
+    display: none;
+  }
+  .mesa-tools-toggle {
+    width: 32px;
+    justify-content: center;
+    padding-inline: 4px;
+  }
+}
+
+@media (max-width: 480px) {
+  .filmstrip.mesa-slides .mesa-bar .content-scale-dock {
+    transform: none;
+    transform-origin: center;
+  }
+  .filmstrip.mesa-slides .mesa-bar .content-scale-slider {
+    display: block;
+    width: 76px;
+    min-width: 70px;
+    flex-basis: 76px;
+  }
+  .mesa-title {
+    gap: 4px;
+    font-size: var(--font-size-xs);
+  }
+  .mesa-action,
+  .mesa-tools-toggle {
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 4px;
+  }
+  .mesa-actions {
+    gap: 4px;
+  }
+  .mesa-tools-panel {
+    max-height: none;
+  }
+}
+
+@media (hover: hover) {
+  .mesa-item-wrap:hover .mesa-insert-between,
+  .mesa-insert-between:focus-visible {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filmstrip.mesa-slides,
+  .mesa-resize svg,
+  .mesa-title svg,
+  .mesa-tab-surface,
+  .mesa-tab-chevron {
+    transition: none;
+  }
+}
+.mesa-insert-before {
+  inset-inline-start: -26px;
+  inset-inline-end: auto;
+}
+.mesa-select-toggle {
+  inset-inline-start: 4px;
+  inset-inline-end: auto;
+}
+.filmstrip.mesa-slides .filmstrip-slide.is-current .thumb-preview {
+  outline: 0;
+}
+
+@media (hover: none) {
+  .mesa-insert-between {
+    opacity: 1;
+  }
+}
+.mesa-search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.mesa-selection-tools {
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 8px;
+}
+.mesa-selection-tools button {
+  white-space: nowrap;
+}
+.mesa-shortcuts > div {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.mesa-tools-panel,
+.mesa-tools-group,
+.mesa-tools-find {
+  min-width: 0;
+}
+
+.slide-context-heading {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.slide-context-heading strong {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.slide-context-heading span {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-xs);
+  color: var(--muted);
+}
+.mesa-action,
+.mesa-tools-toggle,
+.mesa-tools-panel select,
+.mesa-jump input,
+.mesa-search,
+.mesa-quiet-button,
+.mesa-jump button,
+.mesa-empty button,
+.mesa-selection-tools button,
+.mesa-tools-panel summary {
+  border-radius: var(--radius-sm);
+}
+.mesa-actions > .mesa-action:last-child {
+  border-color: var(--line);
+  background: var(--surface-hover);
+}

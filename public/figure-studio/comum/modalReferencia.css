@@ -1,0 +1,355 @@
+/* A casca, as abas e as categorias usam titulo.css da produção diretamente.
+   Aqui ficam somente as adaptações dos outros conteúdos e do dialog estático. */
+dialog:is(.block-studio-reference, .ttl-real-dialog, .block-studio--figure) {
+  padding: 0;
+  width: min(1240px, calc(100vw - 32px));
+  height: min(820px, calc(100dvh - 32px));
+  max-width: none;
+  max-height: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: 0 16px 60px var(--overlay);
+  overflow: hidden;
+}
+dialog:is(
+    .block-studio-reference,
+    .ttl-real-dialog,
+    .block-studio--figure
+  )::backdrop {
+  background: var(--overlay);
+  backdrop-filter: none;
+}
+.ttl-real-dialog .q-studio {
+  box-shadow: none;
+}
+.block-studio-reference > .titulo-editor {
+  width: 100%;
+  height: 100%;
+}
+.block-studio-reference .studio-header .identity {
+  flex: 1;
+}
+.block-studio-reference .studio-header h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.block-studio-reference .studio-language select {
+  max-width: 120px;
+  min-height: 34px;
+  font-size: 12px;
+}
+.block-studio-reference .preview-toolbar {
+  min-height: 58px;
+  gap: 8px;
+  padding: 10px 20px;
+}
+.block-studio-reference .preview-toolbar .zoom {
+  margin-left: auto;
+}
+/* Enquadramento Bloco / No slide */
+.block-studio-reference .view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 5px);
+  background: var(--panel);
+  flex-shrink: 0;
+}
+.block-studio-reference .view-switch[hidden] {
+  display: none !important;
+}
+.block-studio-reference .view-switch button {
+  min-height: 30px;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 0;
+  border-radius: var(--radius-xs, 3px);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.block-studio-reference .view-switch button[aria-pressed="true"] {
+  background: var(--selected, var(--accent-soft, #eef8fa));
+  color: var(--accent, #256779);
+  font-weight: 700;
+}
+.block-studio-reference .view-switch button:focus-visible {
+  outline: 2px solid var(--accent, #256779);
+  outline-offset: 1px;
+}
+/* Prévia no slide: bloco ativo em cores, vizinhos em cinza.
+   Neutraliza .titulo-editor .real-slide-preview do titulo.css de produção
+   (absolute/960×540), que vaza para este diálogo que reusa a classe. */
+.block-studio-reference .preview-canvas:has(.real-slide-preview:not([hidden])) {
+  display: block;
+}
+.block-studio-reference.titulo-editor .real-slide-preview,
+.block-studio-reference .titulo-editor .real-slide-preview,
+.block-studio-reference .real-slide-preview {
+  position: relative;
+  inset: auto;
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  transform-origin: top center;
+  box-shadow: var(--shadow-thumb, 0 4px 14px #0002);
+  border-radius: var(--radius-md, 6px);
+  overflow: hidden;
+  pointer-events: auto;
+}
+.block-studio-reference .real-slide-preview .deck-slide,
+.block-studio-reference .real-slide-preview .deck-content {
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.block-studio-reference .real-slide-preview .deck-content > [data-block-preview-dim] {
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+.block-studio-reference .real-slide-preview [data-block-preview-active] {
+  filter: none;
+  opacity: 1;
+  outline: 2px solid var(--accent, #256779);
+  outline-offset: 2px;
+}
+/* Dentro do slide, o preview deixa a moldura sample-paper/stage e fala a língua do deck */
+.block-studio-reference
+  .real-slide-preview
+  [data-block-preview-active]
+  :is(.sample-paper, .sample-stage) {
+  width: auto;
+  max-width: none;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  display: block;
+  place-items: initial;
+}
+.block-studio-reference .real-slide-preview [data-block-preview-active] .sample-status {
+  display: none;
+}
+.block-studio-reference .preview-canvas {
+  display: block;
+  padding: 24px;
+  min-height: 0;
+  overflow: auto;
+}
+.block-studio-reference .generic-preview-content {
+  min-height: 100%;
+  padding: 0;
+  transform-origin: center;
+}
+.block-studio-reference .sample-paper {
+  width: 100%;
+  min-height: 320px;
+  padding: 36px;
+}
+.block-studio-reference .sample-status,
+.block-studio-reference .sample-toolbar-note {
+  display: none;
+}
+.block-studio-reference .studio-original {
+  display: grid;
+  align-content: center;
+  min-height: 100%;
+  padding: 36px;
+  background: var(--panel);
+  box-shadow: var(--shadow-thumb);
+  pointer-events: none;
+  transform-origin: center;
+}
+.block-studio-reference .studio-original > * {
+  margin: 0;
+  min-width: 0;
+}
+.block-studio-reference .studio-original table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.block-studio-reference .studio-original :is(td, th) {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.block-studio-reference .studio-original :is(pre, code) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.block-studio-reference .studio-pin-count {
+  align-self: center;
+  min-width: 18px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  background: var(--surface-hover);
+  color: var(--muted);
+  border-radius: 4px;
+}
+.block-studio-reference .panel-content {
+  padding-top: 14px;
+}
+.block-studio-reference .studio-tool {
+  padding: 0;
+}
+.block-studio-reference .studio-tool > header {
+  gap: 6px;
+  margin: 0;
+  padding: 9px 15px 9px 20px;
+}
+.block-studio-reference .studio-tool-toggle {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  justify-content: flex-start;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 700;
+}
+.block-studio-reference .studio-tool-toggle > svg:first-child {
+  color: var(--accent);
+}
+.block-studio-reference .studio-tool-toggle > svg:last-child {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  color: var(--muted);
+}
+.block-studio-reference
+  .studio-tool-toggle[aria-expanded="true"]
+  > svg:last-child {
+  transform: rotate(90deg);
+}
+.block-studio-reference .studio-tool > .tool-content {
+  padding: 0 20px 18px;
+}
+.block-studio-reference .tool-group[open] > .studio-tool {
+  padding: 0;
+}
+.block-studio-reference .tool-group .studio-tool > header {
+  padding-inline: 14px 10px;
+}
+.block-studio-reference .tool-group .studio-tool > .tool-content {
+  padding-inline: 14px;
+}
+.block-studio-reference .tool-group > summary {
+  user-select: none;
+}
+.block-studio-reference .studio-tool-toggle:hover {
+  color: var(--accent);
+  background: transparent;
+}
+.block-studio-reference .studio-empty {
+  padding: 18px 20px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.block-studio-reference .block-studio-controls {
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: 13px/1.45 var(--font-ui);
+}
+.block-studio-reference .tbl-tool-title {
+  display: none;
+}
+.block-studio-reference .block-studio-state {
+  color: var(--muted);
+  font-size: 12px;
+}
+.block-studio-reference .generic-toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.block-studio-reference .generic-toolbar:empty {
+  display: none;
+}
+.block-studio-reference .generic-toolbar button {
+  font-size: 12px;
+}
+.block-studio-reference .tbl-table :is(th, td) input {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+}
+@media (max-width: 700px) {
+  dialog:is(.block-studio-reference, .ttl-real-dialog, .block-studio--figure) {
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 12px);
+    max-width: none;
+    max-height: none;
+    border-radius: 6px;
+  }
+  .block-studio-reference .studio-header {
+    gap: 10px;
+    padding: 12px;
+  }
+  .block-studio-reference .studio-header .identity {
+    flex: 1;
+  }
+  .block-studio-reference .header-actions {
+    width: auto;
+    margin-left: auto;
+  }
+  .block-studio-reference .header-actions [data-host-compare] {
+    font-size: 12px;
+  }
+  .block-studio-reference .studio-language select {
+    max-width: 100px;
+  }
+  .block-studio-reference .preview {
+    min-height: 250px;
+  }
+  .block-studio-reference .preview-canvas {
+    height: 220px;
+    min-height: 220px;
+    padding: 12px;
+  }
+  .block-studio-reference .sample-paper {
+    min-height: 210px;
+    padding: 24px;
+  }
+  .block-studio-reference .settings-panel {
+    min-height: 300px;
+  }
+  .block-studio-reference .block-studio-state {
+    display: none;
+  }
+  .block-studio-reference .studio-footer {
+    padding: 10px 12px;
+  }
+  .block-studio-reference .studio-footer > div {
+    width: 100%;
+    margin-left: 0;
+  }
+  .block-studio-reference .studio-footer > div button {
+    flex: 1;
+    font-size: 12px;
+  }
+}

@@ -1,0 +1,40 @@
+/* Shared catalogue navigation: one list, one focused adjustment, a clear way back. */
+.studio-options-browser { color: var(--ink); padding-bottom: 16px; }
+.studio-options-filter { position: sticky; top: 0; z-index: 2; display: flex; align-items: end; gap: 12px; padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--line-soft); }
+.studio-options-filter label { display: grid; gap: 6px; min-width: 0; flex: 1; font-size: 12px; color: var(--muted); }
+.studio-options-filter select { width: 100%; min-height: 36px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 8px 10px; font: 13px/1.35 var(--font-ui); }
+.studio-options-count { padding-bottom: 9px; white-space: nowrap; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.studio-options-group > header { display: flex; align-items: center; gap: 8px; padding: 20px 20px 7px; color: var(--muted); }
+.studio-options-group > header h3 { margin: 0; font-size: 12px; font-weight: 700; }
+.studio-options-group > header > span { font-size: 12px; font-variant-numeric: tabular-nums; }
+.studio-options-browser .studio-options-row { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 66px; margin: 0; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: var(--panel); color: var(--ink); text-align: left; cursor: pointer; }
+.studio-options-browser .studio-options-row:hover { background: var(--surface-hover); }
+.studio-options-icon { color: var(--accent); flex: 0 0 20px; align-self: start; padding-top: 2px; }
+.studio-options-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.studio-options-copy { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.studio-options-name { font-size: 13px; line-height: 1.35; font-weight: 700; }
+.studio-options-description { font-size: 12px; line-height: 1.45; color: var(--muted); font-weight: 400; white-space: normal; }
+.studio-options-arrow { flex: 0 0 16px; color: var(--muted); }
+.studio-options-arrow svg { width: 16px; height: 16px; }
+.studio-options-backbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; padding: 9px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.studio-options-browser .studio-options-backbar button { display: flex; align-items: center; gap: 5px; padding: 6px 0; min-height: 32px; border: 0; background: transparent; color: var(--accent); font: 600 13px/1.35 var(--font-ui); cursor: pointer; }
+.studio-options-backbar button > svg { width: 15px; height: 15px; transform: rotate(180deg); }
+.studio-options-context { margin-left: auto; font-size: 12px; color: var(--muted); }
+.studio-options-browser .studio-options-detail > .tool { padding: 0; margin: 0; border: 0; border-radius: 0; background: var(--panel); }
+.studio-options-browser .studio-options-detail > .tool > header { margin: 0; padding: 18px 20px 8px; background: var(--panel); border: 0; }
+.studio-options-browser .studio-options-detail > .tool > header h3 { margin: 0; font-size: 15px; line-height: 1.4; font-weight: 700; }
+.studio-options-detail > .tool > header .studio-tool-toggle { display: none; }
+.studio-options-browser .studio-options-detail > .tool > .tool-content,
+.studio-options-browser .studio-options-detail .block-studio-active-slot { padding: 6px 20px 24px; }
+.studio-options-browser .studio-options-detail .tool-content { max-height: none; }
+.studio-options-empty { padding: 24px 20px; font-size: 13px; color: var(--muted); }
+.studio-options-empty p { margin-bottom: 12px; }
+.studio-options-browser :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.studio-options-browser [hidden] { display: none !important; }
+@media (max-width: 650px) {
+  .studio-options-filter { padding: 10px 14px; }
+  .studio-options-browser .studio-options-row { padding-inline: 15px; }
+  .studio-options-group > header { padding-inline: 15px; }
+  .studio-options-backbar { padding-inline: 14px; }
+  .studio-options-context { margin-left: 0; }
+}

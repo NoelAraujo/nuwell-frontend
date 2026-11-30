@@ -1,0 +1,5 @@
+# Backend: ficam LOCAIS. O conteúdo de terceiros de aula-exemplo/ já foi substituído (tema astronomia,
+# imagens NASA de domínio público); resta excluir notas internas de agente/fluxo.
+SKILL.md
+STUDENT_NAME_FLOW.md
+docs/AUDITORIA-CONTEUDO.md

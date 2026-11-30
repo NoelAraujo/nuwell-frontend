@@ -1,0 +1,102 @@
+/*
+ * Skeleton: o próprio elemento vira o placeholder. Regras em docs/SKELETON.md.
+ *
+ * Nada é sobreposto (sem z-index, sem elemento extra). O conteúdo continua no
+ * DOM com `visibility:hidden`, então o placeholder tem exatamente o tamanho e a
+ * posição do conteúdo real, e nada salta quando o skeleton sai.
+ *
+ *   data-skeleton="block"    o elemento inteiro é um bloco animado
+ *   data-skeleton="content"  o elemento fica; cada filho direto vira um bloco
+ *
+ * Ligue pelo código (`skeleton`, `setSkeleton`, `withSkeleton` em
+ * src/lib/actions/skeleton.ts), que também cuida de aria-busy e do sincronismo.
+ */
+:root {
+  --skeleton-base: var(--n-200);
+  --skeleton-highlight: var(--n-100);
+  --skeleton-duration: 1.4s;
+  /* Raio dos filhos no modo content; no modo block vale o raio do próprio elemento. */
+  --skeleton-radius: 4px;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* Quem vira placeholder. */
+[data-skeleton]:not([data-skeleton='content']),
+[data-skeleton='content'] > * {
+  color: transparent !important;
+  text-shadow: none !important;
+  /* Sem `!important` na posição: uma declaração !important vence a animação e o brilho
+     ficaria parado. A animação (que vence as declarações normais) move a posição. */
+  background-color: var(--skeleton-base) !important;
+  background-image: linear-gradient(
+    90deg,
+    var(--skeleton-base) 30%,
+    var(--skeleton-highlight) 50%,
+    var(--skeleton-base) 70%
+  ) !important;
+  background-size: 300% 100% !important;
+  background-repeat: no-repeat !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  /* Fase comum: setSkeleton alinha o início de todas as animações (Web Animations). */
+  animation: skeleton-shimmer var(--skeleton-duration) linear infinite !important;
+}
+
+[data-skeleton='content'] > * {
+  border-radius: var(--skeleton-radius) !important;
+}
+
+/* No modo content, o texto solto no próprio elemento também some. */
+[data-skeleton='content'] {
+  color: transparent !important;
+}
+
+/* O conteúdo some sem sair do layout. */
+[data-skeleton]:not([data-skeleton='content']) *,
+[data-skeleton]:not([data-skeleton='content'])::before,
+[data-skeleton]:not([data-skeleton='content'])::after,
+[data-skeleton='content'] > * *,
+[data-skeleton='content'] > *::before,
+[data-skeleton='content'] > *::after {
+  visibility: hidden !important;
+}
+
+/* Elementos substituídos não têm filhos nem pseudo-elementos: a imagem sai do quadro e o fundo animado fica. */
+:is(img, video)[data-skeleton]:not([data-skeleton='content']),
+[data-skeleton='content'] > :is(img, video) {
+  object-position: -100000px 0 !important;
+}
+
+:is(input, textarea)[data-skeleton]::placeholder,
+[data-skeleton='content'] > :is(input, textarea)::placeholder {
+  color: transparent !important;
+}
+
+/* Fora da tela (`data-skeleton-fora`, posto pelo skeleton.ts) o brilho para: ninguém vê,
+   e a animação de fundo recalcularia estilo a cada quadro com a página parada. */
+[data-skeleton][data-skeleton-fora]:not([data-skeleton='content']),
+[data-skeleton='content'][data-skeleton-fora] > * {
+  animation-play-state: paused !important;
+}
+
+/* Enquanto carrega, não se clica nem se seleciona o que não está lá. */
+[data-skeleton] {
+  pointer-events: none !important;
+  user-select: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-skeleton]:not([data-skeleton='content']),
+  [data-skeleton='content'] > * {
+    animation: none !important;
+    background: var(--skeleton-base) !important;
+  }
+}
