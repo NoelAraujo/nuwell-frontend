@@ -237,7 +237,11 @@
   /** Opções do encaixe de conteúdo (`limitarConteudo`) do bloco, no regime de altura do slide. */
   function encaixeDoBloco(block: Block) {
     return {
-      ativo: !rolagem,
+      ativo: true,
+      // A rolagem de slides (padrão) solta a ALTURA: o conteúdo cresce para baixo. Na
+      // largura o encaixe continua necessário — sem ele a equação longa transbordava a
+      // coluna em qualquer escala, porque o fator ficava preso em 1.
+      eixo: rolagem ? ('largura' as const) : ('ambos' as const),
       escala: contentScale.value,
       conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock]),
     };
@@ -1099,6 +1103,7 @@
                   trim={geometry.trim}
                   naturalScale={geometry.naturalScale}
                   allowGrow={alturaAcompanha}
+                  fitToFrame={!block.data.opcoesLatex?.trim()}
                 />
               </div>{/if}
             {#if blockEditing}<div class="figure-inline-editor">

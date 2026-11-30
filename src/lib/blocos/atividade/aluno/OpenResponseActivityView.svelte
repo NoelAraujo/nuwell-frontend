@@ -7,6 +7,8 @@
 
   interface Props {
     progresso: OpenResponseActivityProgress;
+    /** Texto já enviado, recuperado do servidor ao recarregar a página. */
+    textoInicial?: string;
     /** Já enviou ao menos uma vez nesta atividade. */
     enviado?: boolean;
     enviando?: boolean;
@@ -18,6 +20,7 @@
   }
   let {
     progresso,
+    textoInicial = '',
     enviado = false,
     enviando = false,
     erro = null,
@@ -29,7 +32,8 @@
   const payload = $derived(progresso.activity.payload);
   const maximo = $derived(payload.maxLength);
   const aceitaImagem = $derived(payload.allowImage);
-  let texto = $state('');
+  // Valor inicial vindo do servidor (ex.: depois de recarregar); o aluno pode digitar por cima.
+  let texto = $derived(textoInicial);
   let imagem = $state<File | null>(null);
   let previa = $state<string | null>(null);
   let erroImagem = $state<string | null>(null);

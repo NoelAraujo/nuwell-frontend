@@ -17,6 +17,7 @@
     trim = null,
     naturalScale = false,
     allowGrow = false,
+    fitToFrame = false,
   }: {
     src: string;
     alt: string;
@@ -25,6 +26,8 @@
     trim?: [string, string, string, string] | null;
     naturalScale?: boolean;
     allowGrow?: boolean;
+    /** A imagem não pede tamanho próprio (sem opções graphicx): o quadro define a escala base. */
+    fitToFrame?: boolean;
   } = $props();
   let failed = $state(false);
   let imageElement = $state<HTMLImageElement>();
@@ -33,6 +36,7 @@
     void trim;
     void naturalScale;
     void allowGrow;
+    void fitToFrame;
     const styles = String(attributes.style ?? '');
     const image = imageElement;
     failed = false;
@@ -75,10 +79,7 @@
     const frame = image.parentElement;
     if (!frame || !image.complete || !image.naturalWidth) return;
     const value = Number.parseFloat(getComputedStyle(image).getPropertyValue('--deck-content-scale')) || 1;
-    const figure = image.closest<HTMLElement>('.d-photo');
-    // Com a legenda abaixo da imagem, a área da mídia é o quadro, não a figura inteira.
-    const legendaAbaixo = figure?.dataset.legenda === 'academica' || figure?.dataset.legenda === 'simples';
-    const caixa = legendaAbaixo ? frame : figure;
+    const caixa = caixaDaImagem(image);
     const availableWidth = caixa?.clientWidth || frame.clientWidth || null;
     const availableHeight = allowGrow ? null : caixa?.clientHeight || frame.clientHeight || null;
     if (trim) {
@@ -112,6 +113,12 @@
     if (image.style.maxWidth !== maxWidth) image.style.maxWidth = maxWidth;
     if (image.style.maxHeight !== 'none') image.style.maxHeight = 'none';
   }
+  /** Com a legenda abaixo da imagem, a área da mídia é o quadro, não a figura inteira. */
+  function caixaDaImagem(image: HTMLImageElement) {
+    const figure = image.closest<HTMLElement>('.d-photo');
+    const legendaAbaixo = figure?.dataset.legenda === 'academica' || figure?.dataset.legenda === 'simples';
+    return (legendaAbaixo ? image.parentElement : figure) ?? image.parentElement;
+  }
   /** Zera a base medida quando a imagem, as opções ou o modo mudam (a chave identifica a medição). */
   function reiniciarBaseMedida(alvo: HTMLElement, chave: string) {
     if (alvo.dataset.mediaBaseKey === chave) return;
@@ -125,6 +132,26 @@
    * As dimensões `offset` excluem transform.
    */
   function baseDaImagem(image: HTMLImageElement) {
+    if (fitToFrame) {
+      // Sem opções graphicx a base é sempre "a imagem inteira dentro do quadro".
+      // Medir `offsetWidth` no primeiro quadro da apresentação pegava a imagem no
+      // tamanho natural (o quadro ainda não tinha largura) e congelava esse valor:
+      // a foto ficava menor na tela cheia do que no palco. O quadro é a fonte da verdade.
+      const caixa = caixaDaImagem(image);
+      const frame = image.parentElement;
+      const largura = caixa?.clientWidth || frame?.clientWidth || 0;
+      if (!(largura > 0)) return null;
+      if (allowGrow) return { width: largura, height: (largura * image.naturalHeight) / image.naturalWidth };
+      const altura = caixa?.clientHeight || frame?.clientHeight || 0;
+      if (!(altura > 0)) return null;
+      return fitIntrinsicMediaSize(
+        image.naturalWidth,
+        image.naturalHeight,
+        largura,
+        altura,
+        getComputedStyle(image).objectFit,
+      );
+    }
     reiniciarBaseMedida(image, `${src}\u0000${String(attributes.style ?? '')}\u0000${naturalScale}`);
     if (!image.dataset.mediaBaseWidth || !image.dataset.mediaBaseHeight) {
       const declaredWidth = Number(image.getAttribute('width')) || undefined;

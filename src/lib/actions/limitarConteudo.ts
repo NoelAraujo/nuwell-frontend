@@ -5,7 +5,10 @@ import { FLUTUANTES, medirTransbordo } from './encaixe/medidorDeTransbordo';
 const VARIAVEIS_ESCALA = ['--deck-content-scale', '--deck-slide-content-scale'];
 
 /** Limita a ampliação pela geometria real do bloco, sem cortar seu conteúdo. */
-export function limitarConteudo(root: HTMLElement, initial: { ativo: boolean; escala: number; conteudo: string }) {
+export function limitarConteudo(
+  root: HTMLElement,
+  initial: { ativo: boolean; escala: number; conteudo: string; eixo?: 'ambos' | 'largura' },
+) {
   let options = initial;
   let frame = 0;
   let disposed = false;
@@ -50,7 +53,7 @@ export function limitarConteudo(root: HTMLElement, initial: { ativo: boolean; es
     if (!options.ativo || !root.clientWidth || !root.clientHeight) return;
     root.setAttribute('data-encaixe-medindo', '');
     try {
-      const medidor = medirTransbordo(root);
+      const medidor = medirTransbordo(root, { vertical: options.eixo !== 'largura' });
       const { filhos } = medidor;
 
       const teto = oscilacao.teto();

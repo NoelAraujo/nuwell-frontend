@@ -18,7 +18,10 @@ export interface MedidorDeTransbordo {
  * cabe nele. O bloco não muda durante a busca do fator (só o `zoom` dos filhos), então a fotografia vale para todas as
  * tentativas de um mesmo encaixe.
  */
-export function medirTransbordo(raiz: HTMLElement): MedidorDeTransbordo {
+export function medirTransbordo(
+  raiz: HTMLElement,
+  { vertical = true }: { vertical?: boolean } = {},
+): MedidorDeTransbordo {
   const estilo = getComputedStyle(raiz);
   const caixa = raiz.getBoundingClientRect();
   const escalaX = caixa.width / raiz.offsetWidth || 1;
@@ -72,14 +75,11 @@ export function medirTransbordo(raiz: HTMLElement): MedidorDeTransbordo {
   };
   const dentro = (retangulo: DOMRect, absoluto = false) => {
     const limite = absoluto ? preenchimento : conteudo;
-    return (
-      !retangulo.width ||
-      !retangulo.height ||
-      (retangulo.left >= limite.esquerda - TOLERANCIA &&
-        retangulo.right <= limite.direita + TOLERANCIA &&
-        retangulo.top >= limite.topo - TOLERANCIA &&
-        retangulo.bottom <= limite.base + TOLERANCIA)
-    );
+    if (!retangulo.width || !retangulo.height) return true;
+    const cabeNaLargura =
+      retangulo.left >= limite.esquerda - TOLERANCIA && retangulo.right <= limite.direita + TOLERANCIA;
+    if (!cabeNaLargura || !vertical) return cabeNaLargura;
+    return retangulo.top >= limite.topo - TOLERANCIA && retangulo.bottom <= limite.base + TOLERANCIA;
   };
   const palavrasDentro = (texto: Text, absoluto: boolean) => {
     const bloco = blocoDoTexto(texto);
@@ -107,7 +107,8 @@ export function medirTransbordo(raiz: HTMLElement): MedidorDeTransbordo {
   return {
     filhos,
     cabe() {
-      if (raiz.scrollWidth > raiz.clientWidth + 1 || raiz.scrollHeight > raiz.clientHeight + 1) return false;
+      if (raiz.scrollWidth > raiz.clientWidth + 1) return false;
+      if (vertical && raiz.scrollHeight > raiz.clientHeight + 1) return false;
       if (filhos.some((filho) => !dentro(filho.getBoundingClientRect(), posicionado(filho)))) return false;
       return textos.every(textoCabe);
     },

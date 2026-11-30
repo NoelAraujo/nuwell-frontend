@@ -54,6 +54,8 @@
   let agoraInterno = $state(Date.now());
   let escolhida = $state<string | undefined>();
   let enviado = $state(false);
+  // Texto da própria resposta aberta, restaurado do GET após recarregar a página.
+  let textoInicial = $state('');
   let enviando = $state(false);
   let erro = $state<string | null>(null);
   let tipoConhecido: LiveActivityKind | null = null;
@@ -81,7 +83,20 @@
       atividadeLocal = proximo.activity.id;
       escolhida = undefined;
       enviado = false;
+      textoInicial = '';
       erro = null;
+      // O GET do aluno devolve só o próprio registro: usá-lo para recuperar a
+      // resposta já enviada depois de uma recarga da página.
+      if (isQuizProgress(proximo) || isPoolProgress(proximo)) {
+        const propria = proximo.students.find((item) => item.studentId === studentId);
+        if (propria?.optionId) escolhida = propria.optionId;
+      } else if (isOpenResponseProgress(proximo)) {
+        const propria = proximo.responses.find((item) => item.studentId === studentId);
+        if (propria) {
+          textoInicial = propria.text ?? '';
+          enviado = propria.status === 'submitted';
+        }
+      }
       void registrarPresenca(proximo);
     }
   }
@@ -292,6 +307,7 @@
     {:else if isOpenResponseProgress(progresso)}
       <OpenResponseActivityView
         {progresso}
+        {textoInicial}
         {enviado}
         {enviando}
         {erro}

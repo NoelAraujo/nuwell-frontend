@@ -869,10 +869,16 @@
       }
       event.preventDefault();
       forward();
-    } else if (event.key === 'ArrowRight' || event.key === 'PageDown') {
+    } else if (event.key === 'ArrowRight') {
       navegarComTecla(event, 1, navigateHorizontal);
-    } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+    } else if (event.key === 'PageDown') {
+      // PageDown é avanço linear (como Espaço), inclusive dentro de uma pilha de
+      // sub-slides: não pode saltar a coluna vertical inteira como o ArrowRight.
+      navegarComTecla(event, 1, forward);
+    } else if (event.key === 'ArrowLeft') {
       navegarComTecla(event, -1, navigateHorizontal);
+    } else if (event.key === 'PageUp') {
+      navegarComTecla(event, -1, backward);
     } else if (event.key === 'ArrowDown') {
       navegarComTecla(event, 1, navigateVertical);
     } else if (event.key === 'ArrowUp') {
