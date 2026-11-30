@@ -14,6 +14,17 @@ tem (PowerPoint, Beamer, Markdown, Jupyter); seguro por padrão; e honestidade s
 seguem a [política de marca](TRADEMARKS.md). Quer ajudar? Veja
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
+## O que é experimental e onde procuramos ajuda
+
+O Nuwell é um projeto jovem, e nem tudo nele tem o mesmo grau de maturidade. O núcleo do editor, que reúne os blocos, a grade, o formato NDJSON, as equações e as atividades ao vivo, é o que testamos com mais rigor. Outras partes são experimentos que funcionam em certos casos e falham em outros, e preferimos dizer isso aqui a deixar você descobrir sozinho.
+
+- O **S-score**, o indicador de carga visual de um slide (o `EntropyBadge`, que usa entropia de luminância, de cor e de bordas), é uma heurística em avaliação. Ele sugere se um slide está carregado demais, mas seus limiares ainda não foram calibrados com aulas reais, então trate o número como uma dica e não como uma nota.
+- A **extração de curvas de figuras**, que lê uma imagem de gráfico e tenta recuperar as séries de dados (`src/lib/blocos/figura/extratorCurvas/`, com modelos ONNX e OCR rodando no navegador), é experimental. Funciona melhor em gráficos limpos e perde precisão com curvas que se cruzam, tracejados, imagens em tons de cinza e pontos sem linha. Confira sempre o resultado contra o original.
+- As **importações** de PowerPoint, ODP, Beamer, Jupyter e Reveal cobrem os casos comuns, mas não prometem fidelidade visual total. Layouts complexos, tabelas de design e figuras vetoriais podem chegar simplificados.
+- As **cenas e os fundos dinâmicos** (cosmos, biologia, matemática, música e outras, em `src/lib/blocos/dinamico/`) são placeholders genéricos, feitos por quem desenvolve e não por quem desenha.
+
+**Procuramos designers.** A parte visual do site, em especial os fundos dinâmicos, precisa de gente que desenhe de verdade, porque o que existe hoje foi montado só para provar que a ideia funciona. Queremos estilos pensados e vistos por humanos, com critério de composição, cor e movimento que não distraiam professor ou aluno durante a aula, em linha com o que diz o [`docs/VISAO.md`](docs/VISAO.md). Se você desenha, anima ou projeta interfaces e quer propor estilos, temas ou cenas, abra uma issue ou um pull request com a sua proposta. Feedback humano sobre o que já existe também ajuda muito, mesmo que seja só "isto distrai" ou "isto ficou feio".
+
 ## Requisitos e instalação
 
 - **Node ≥ 24** (`.nvmrc`). Instale sempre pelo lockfile:
@@ -27,15 +38,15 @@ npm ci
 
 ## Comandos
 
-| Comando | O que faz |
-| --- | --- |
-| `npm run dev` | servidor de desenvolvimento em <http://127.0.0.1:5190> (porta: `PORT`) |
+| Comando                                              | O que faz                                                                                          |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `npm run dev`                                        | servidor de desenvolvimento em <http://127.0.0.1:5190> (porta: `PORT`)                             |
 | `./servidor.sh [start\|stop\|restart\|status\|logs]` | mesmo servidor em segundo plano (com Redis e backend opcionais; `NO_BACKEND=1` sobe só o frontend) |
-| `npm run check` | tipos (svelte-check) e regras do repositório (camadas, skeleton, escala de conteúdo, janelas) |
-| `npm run build` | build estático em `dist/` (com `.br` ao lado de cada JS/CSS/HTML) |
-| `npm run preview` | serve o `dist/` (Brotli/gzip) — só a versão estática |
-| `npm run serve:local` | serve o build com persistência em disco, WebSocket e PDF (uso **local**; veja abaixo) |
-| `npm test -- <arquivo>` | testes sob limite de memória |
+| `npm run check`                                      | tipos (svelte-check) e regras do repositório (camadas, skeleton, escala de conteúdo, janelas)      |
+| `npm run build`                                      | build estático em `dist/` (com `.br` ao lado de cada JS/CSS/HTML)                                  |
+| `npm run preview`                                    | serve o `dist/` (Brotli/gzip) — só a versão estática                                               |
+| `npm run serve:local`                                | serve o build com persistência em disco, WebSocket e PDF (uso **local**; veja abaixo)              |
+| `npm test -- <arquivo>`                              | testes sob limite de memória                                                                       |
 
 ## Demonstração
 
@@ -50,12 +61,12 @@ Decisão registrada em [ADR-001](docs/ADR-001-site-oficial-estatico.md):
 
 ### Variáveis de ambiente (sem segredos; modelo em `.env.example`)
 
-| Variável | Para quê |
-| --- | --- |
-| `VITE_BACKEND_ENABLED` | liga as atividades ao vivo (padrão `false`) |
-| `NUWELL_BACKEND_PROXY` | URL do backend para o proxy de dev/preview (`/api`, `/socket.io`) |
-| `VITE_API_URL` | vazio usa a mesma origem; defina só para acesso direto (exige CORS no backend) |
-| `NUWELL_PDF_CHROMIUM_CHANNEL` | `chromium` para usar o Chromium do Playwright no PDF |
+| Variável                      | Para quê                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------ |
+| `VITE_BACKEND_ENABLED`        | liga as atividades ao vivo (padrão `false`)                                    |
+| `NUWELL_BACKEND_PROXY`        | URL do backend para o proxy de dev/preview (`/api`, `/socket.io`)              |
+| `VITE_API_URL`                | vazio usa a mesma origem; defina só para acesso direto (exige CORS no backend) |
+| `NUWELL_PDF_CHROMIUM_CHANNEL` | `chromium` para usar o Chromium do Playwright no PDF                           |
 
 ### O que depende do backend
 
@@ -247,7 +258,7 @@ reserva e mantém o visual original, sem edição geométrica. `tikzMotor` escol
 Diagramas Mermaid são renderizados **no navegador** (sem Kroki ou backend) e
 moram no bloco `figura` pelo campo opcional `mermaid` com a fonte editável.
 O módulo `mermaid` só é baixado quando um slide tem diagrama; a fonte entra por
-cerca ```` ```mermaid ```` no Markdown/importadores, pelo estúdio da figura ou
+cerca ` ```mermaid ` no Markdown/importadores, pelo estúdio da figura ou
 por **Figura → Mermaid** no painel Estrutura.
 
 - **Segurança:** `securityLevel: 'strict'`, `startOnLoad: false`, fila serial,
@@ -265,4 +276,3 @@ Veja [docs/PROCEDENCIA-CODIGO-PORTADO.md](docs/PROCEDENCIA-CODIGO-PORTADO.md).
 ### Bloco de título
 
 O editor e o renderer do título ficam em `src/lib/blocos/titulo/`. O NDJSON v2 mantém texto simples para leitores antigos e oferece trechos rich e aparência de título opcionais. Ver [o contrato e os arquivos do bloco](src/lib/blocos/titulo/README.md). Rode `npm run test:titulo` para os testes específicos.
-
