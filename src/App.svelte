@@ -211,7 +211,7 @@
   $effect(() => {
     document.documentElement.lang = idioma.atual;
     document.documentElement.dataset.lang = idioma.atual;
-    document.title = isStudentJoinRoute ? 'nuwell.app · Entrar na sessão' : t('app.title');
+    document.title = isStudentJoinRoute ? 'nuwell.studio · Entrar na sessão' : t('app.title');
   });
 
   $effect(() => {

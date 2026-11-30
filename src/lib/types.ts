@@ -194,7 +194,7 @@ export type Block = {
   [T in BlockType]: { id: BlockId; type: T; data: BlockData[T]; aparencia?: BlockAppearance };
 }[BlockType];
 
-export const DEFAULT_SLIDE_CREDIT = 'nuwell.app / 2026';
+export const DEFAULT_SLIDE_CREDIT = 'nuwell.studio / 2026';
 
 export interface SlideReference {
   chave: string;

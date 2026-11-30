@@ -14,7 +14,7 @@
 
 <main class="gate-container">
   <section class="gate-card" aria-labelledby="join-heading">
-    <div class="gate-brand">nuwell.app · Sala do Aluno</div>
+    <div class="gate-brand">nuwell.studio · Sala do Aluno</div>
     <h1 id="join-heading" class="gate-title">Entrar na atividade</h1>
     <p class="gate-subtitle">Digite o código da sessão exibido pelo professor. Você não precisa informar seu nome.</p>
 

@@ -1586,7 +1586,7 @@
         {:else if section === 'dimensions'}
           <div class="preview-dimensions-stage">
             <div class="preview-dimensions-sheet" style:--preview-slide-ratio={slideRatio}>
-              <small>nuwell.app</small><strong>Aa</strong><i></i><i></i>
+              <small>nuwell.studio</small><strong>Aa</strong><i></i><i></i>
             </div>
           </div>
           <div class="preview-dimensions-summary">

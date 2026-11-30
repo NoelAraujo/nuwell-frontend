@@ -15,7 +15,7 @@ function idiomaSalvo(): Idioma {
 
 const strings = {
   'pt-BR': {
-    'app.title': 'nuwell.app · Editor de slides',
+    'app.title': 'nuwell.studio · Editor de slides',
     'language.label': 'Idioma',
     'language.portuguese': 'Português (Brasil)',
     'language.english': 'English',
@@ -376,7 +376,7 @@ const strings = {
     'markdown.panelLabel': 'Editor Markdown ao vivo',
   },
   'en-US': {
-    'app.title': 'nuwell.app · Slide editor',
+    'app.title': 'nuwell.studio · Slide editor',
     'language.label': 'Language',
     'language.portuguese': 'Português (Brasil)',
     'language.english': 'English',

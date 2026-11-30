@@ -14,6 +14,22 @@ tem (PowerPoint, Beamer, Markdown, Jupyter); seguro por padrão; e honestidade s
 seguem a [política de marca](TRADEMARKS.md). Quer ajudar? Veja
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
+## Como ele é
+
+O editor reúne a estrutura do deck (à esquerda), o slide no palco, a faixa de slides embaixo e as ferramentas de inserção, edição e destaque no alto. As telas abaixo vêm da demonstração pública, o Tour do Nuwell, e foram geradas por `scripts/capturar-readme.mjs`.
+
+![Capa do Tour do Nuwell com fundo dinâmico, no editor](docs/imagens/editor-capa.webp)
+
+_Capa com fundo dinâmico. Este fundo é um placeholder genérico, como explicado na seção seguinte._
+
+![Slide com equação, texto e citação no editor](docs/imagens/editor-movimento.webp)
+
+_Equações são blocos nativos, escritos em LaTeX e editáveis, e não imagens coladas._
+
+![Slide com equação implícita e caixa de destaque no editor](docs/imagens/editor-orbitas.webp)
+
+_Cada slide é uma grade de blocos. O painel Estrutura mostra e reordena os blocos de qualquer slide._
+
 ## O que é experimental e onde procuramos ajuda
 
 O Nuwell é um projeto jovem, e nem tudo nele tem o mesmo grau de maturidade. O núcleo do editor, que reúne os blocos, a grade, o formato NDJSON, as equações e as atividades ao vivo, é o que testamos com mais rigor. Outras partes são experimentos que funcionam em certos casos e falham em outros, e preferimos dizer isso aqui a deixar você descobrir sozinho.
