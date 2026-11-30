@@ -168,7 +168,7 @@ test('aluno entra por /join/<código> e renomeia pelo backend real', { timeout: 
     await monitor.waitFor();
     await monitor.locator('.lam-codigo').waitFor({ timeout: 15000 });
     const codigo = (await monitor.locator('.lam-codigo').innerText()).trim();
-    assert.match(codigo, /^[A-Z0-9]{6}$/);
+    assert.match(codigo, /^[A-Z0-9]{8}$/);
 
     // Entrada pelo CAMINHO `/join/<código>` (não pela query string): o código
     // deve vir preenchido do pathname e o aluno deve entrar na mesma sessão.

@@ -538,7 +538,7 @@
     display: block;
     max-width: 100%;
     font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-    font-size: min(calc(clamp(2.6rem, 13cqw, 4.5rem) * var(--cam-font-scale, 1)), 20cqw);
+    font-size: min(calc(clamp(2.6rem, 13cqw, 4.5rem) * var(--cam-font-scale, 1)), 15cqw);
     font-weight: 800;
     letter-spacing: 0.06em;
     line-height: 1.05;

@@ -513,7 +513,7 @@
   .lam-codigo {
     display: block;
     font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: min(calc(clamp(2.4rem, 12cqw, 4.2rem) * var(--lam-font-scale, 1)), 20cqw);
+    font-size: min(calc(clamp(2.4rem, 12cqw, 4.2rem) * var(--lam-font-scale, 1)), 15cqw);
     font-weight: 800;
     letter-spacing: 0.06em;
     line-height: 1.05;

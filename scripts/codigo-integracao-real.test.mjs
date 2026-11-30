@@ -199,7 +199,7 @@ test(
       const stageMonitor = teacherPage.locator('aside.code-activity-monitor');
       await stageMonitor.waitFor();
       const stageSessionCode = (await stageMonitor.locator('.cam-session-code').innerText()).trim();
-      assert.match(stageSessionCode, /^[A-Z0-9]{6}$/);
+      assert.match(stageSessionCode, /^[A-Z0-9]{8}$/);
 
       // Código da sessão deve ser gigante (>= 36px) e controles de fonte no header (A− / % / A+ / ↺) devem escalar as fontes sem vazar horizontalmente
       const codeFontSizePx = await stageMonitor
@@ -288,7 +288,7 @@ test(
       const monitor = presentDialog.locator('.code-activity-monitor');
       await monitor.waitFor();
       const sessionCode = (await monitor.locator('.cam-session-code').innerText()).trim();
-      assert.match(sessionCode, /^[A-Z0-9]{6}$/);
+      assert.match(sessionCode, /^[A-Z0-9]{8}$/);
 
       await verificarLateraisEArrasto(teacherPage, monitor);
       // Aluno entra pelo /join?code=...

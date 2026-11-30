@@ -198,7 +198,7 @@ test('atividades de código reais: digitação e reconstrução, professor × al
 
     // ---------- Digitação ----------
     const codigoDigitacao = await iniciar('Iniciar digitação');
-    assert.match(codigoDigitacao, /^[A-Z0-9]{6}$/);
+    assert.match(codigoDigitacao, /^[A-Z0-9]{8}$/);
     assert.match(
       await monitor
         .locator('.cam-title')

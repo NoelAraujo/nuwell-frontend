@@ -186,7 +186,7 @@ test(
       await monitor.waitFor();
       await monitor.locator('.lam-codigo').waitFor({ timeout: 15000 });
       const codigo = (await monitor.locator('.lam-codigo').innerText()).trim();
-      assert.match(codigo, /^[A-Z0-9]{6}$/);
+      assert.match(codigo, /^[A-Z0-9]{8}$/);
 
       await aluno.goto(`${base}/join/${codigo}`, { waitUntil: 'domcontentloaded' });
       await entrarComoAluno(aluno, 'Ana');

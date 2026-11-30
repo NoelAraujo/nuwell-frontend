@@ -112,7 +112,7 @@ async function iniciar(id) {
   await monitor.waitFor();
   await monitor.locator('.lam-codigo').waitFor({ timeout: 15000 });
   const valor = (await monitor.locator('.lam-codigo').innerText()).trim();
-  assert.match(valor, /^[A-Z0-9]{6}$/);
+  assert.match(valor, /^[A-Z0-9]{8}$/);
   return valor;
 }
 

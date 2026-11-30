@@ -1,17 +1,7 @@
 import { ApiError } from './http';
 import { temBackend } from './configuracao';
 
-const ACCESS_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const ACCESS_CODE_LENGTH = 6;
-
-export function gerarCodigoAcessoSessao(): string {
-  let code = '';
-  for (let i = 0; i < ACCESS_CODE_LENGTH; i += 1) {
-    const index = Math.floor(Math.random() * ACCESS_CODE_ALPHABET.length);
-    code += ACCESS_CODE_ALPHABET[index];
-  }
-  return code;
-}
+export { gerarCodigoAcessoSessao } from './codigoAcesso';
 
 /** Traduz falhas HTTP, de rede ou de configuração em mensagens amigáveis e seguras para o professor. */
 export function formatarErroAtividade(erro: unknown, padrao: string): string {
