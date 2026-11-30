@@ -222,6 +222,8 @@ o projeto fica — senão a IA que edita o arquivo perderia o projeto.
 **Compatibilidade de layout vem da grade.** O `LayoutMeasurer` calcula o diagrama e o
 aviso "ficaria fora do slide" a partir da grade que o slide receberia, sem desenhar.
 
+**Proporção da apresentação.** Em Configurações → Cor de destaque, o seletor "Proporção da apresentação" alterna entre **Preencher a tela** (padrão, usa a proporção da janela) e **Manter a proporção do slide** (letterbox/pillarbox com o fundo da apresentação ao redor); a escolha fica salva neste navegador.
+
 **Nada de `z-index` numérico.** As camadas globais usam os tokens de
 `src/styles/layers.css`, e o `npm run check` reprova número solto. Regras e escala em
 [`docs/CAMADAS.md`](./docs/CAMADAS.md).

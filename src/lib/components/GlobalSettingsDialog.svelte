@@ -6,6 +6,7 @@
   import { pdfPreferencias } from '../state/pdfPreferencias.svelte';
   import { ACENTO_OPCOES, MAX_TIMER_SECONDS } from '../state/editorViewPreferences';
   import { MAX_PRESENTATION_IMAGE_BYTES, presentationSurround } from '../state/presentationSurround.svelte';
+  import { presentationProportion } from '../state/presentationProportion.svelte';
   import { editor } from '../state/editor.svelte';
   import { autossave } from '../projetos/autossave.svelte';
   import { contentScale } from '../zoom/contentScale.svelte';
@@ -171,6 +172,7 @@
   );
   let presentationImageInput = $state<HTMLInputElement>();
   let presentationImageError = $state('');
+  let presentationProportionError = $state('');
   const previewTransition = $derived(
     idioma.atual === 'pt-BR'
       ? (TRANSITIONS.find((option) => option.id === presentationMotion.transition)?.label ?? 'Dissolver')
@@ -205,6 +207,15 @@
       update();
     } catch {
       presentationImageError = t('settings.surroundSaveFailed');
+    }
+  }
+
+  function updatePresentationProportion(update: () => void) {
+    presentationProportionError = '';
+    try {
+      update();
+    } catch {
+      presentationProportionError = t('settings.surroundSaveFailed');
     }
   }
 
@@ -1133,6 +1144,22 @@
               </button>
             {/each}
           </div>
+          <fieldset class="settings-subsection" id="global-presentation-proportion">
+            <legend>{t('settings.projection')}</legend>
+            {@render choiceMenu(
+              t('settings.proportion'),
+              [
+                { id: 'tela', label: t('settings.proportionTela'), labelEn: t('settings.proportionTela') },
+                { id: 'slide', label: t('settings.proportionSlide'), labelEn: t('settings.proportionSlide') },
+              ],
+              presentationProportion.mode,
+              (value) => updatePresentationProportion(() => presentationProportion.setMode(value)),
+              'presentation-proportion',
+            )}
+            {#if presentationProportionError}<p class="settings-surround-error" role="alert">
+                {presentationProportionError}
+              </p>{/if}
+          </fieldset>
           <fieldset class="settings-subsection" id="global-presentation-surround">
             <legend>{t('settings.surroundTitle')}</legend>
             <SettingsSlider

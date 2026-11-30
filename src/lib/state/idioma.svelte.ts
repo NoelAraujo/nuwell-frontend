@@ -124,6 +124,9 @@ const strings = {
     'settings.accentDescription':
       'A cor de ação, seleção e foco do editor; as cores harmônicas vinculadas nos slides também acompanham. Personalize o fundo e a marca da tela cheia.',
     'settings.surroundTitle': 'Fundo e marca na tela cheia',
+    'settings.proportion': 'Proporção da apresentação',
+    'settings.proportionTela': 'Preencher a tela',
+    'settings.proportionSlide': 'Manter a proporção do slide',
     'settings.surroundIntensity': 'Intensidade da cor',
     'settings.surroundIntensityHelp': '0% mantém o tom neutro; 100% usa toda a cor de destaque.',
     'settings.surroundImage': 'Imagem ou logo',
@@ -484,6 +487,9 @@ const strings = {
     'settings.accentDescription':
       'The editor-wide action, selection, and focus color; harmonized colors linked in slides follow it too. Customize the fullscreen backdrop and image mark.',
     'settings.surroundTitle': 'Fullscreen backdrop and image mark',
+    'settings.proportion': 'Presentation aspect ratio',
+    'settings.proportionTela': 'Fill the screen',
+    'settings.proportionSlide': 'Keep slide aspect ratio',
     'settings.surroundIntensity': 'Color intensity',
     'settings.surroundIntensityHelp': '0% keeps the neutral tone; 100% uses the full accent color.',
     'settings.surroundImage': 'Image or logo',

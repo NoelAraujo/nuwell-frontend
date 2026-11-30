@@ -6,6 +6,7 @@
   import 'swiper/css/effect-cube';
   import 'swiper/css/effect-flip';
   import { editor } from '../state/editor.svelte';
+  import { presentationProportion } from '../state/presentationProportion.svelte';
   import { presentationSurround } from '../state/presentationSurround.svelte';
   import { slideNotes } from '../state/slideNotes.svelte';
   import './presentation-launch-status.css';
@@ -104,8 +105,16 @@
   const autoAdvanceEnabled = $derived(editor.timerEnabled && editor.timerAutoAdvance);
   let larguraJanela = $state(0);
   let alturaJanela = $state(0);
+  /** Proporção do palco; nunca divide por zero se a altura ainda não chegou. */
+  const proporcaoDoSlide = $derived(
+    editor.slideWidthPx > 0 && editor.slideHeightPx > 0 ? editor.slideWidthPx / editor.slideHeightPx : 16 / 9,
+  );
   const proporcaoApresentada = $derived(
-    larguraJanela > 0 && alturaJanela > 0 ? larguraJanela / alturaJanela : editor.slideWidthPx / editor.slideHeightPx,
+    presentationProportion.mode === 'slide'
+      ? proporcaoDoSlide
+      : larguraJanela > 0 && alturaJanela > 0
+        ? larguraJanela / alturaJanela
+        : proporcaoDoSlide,
   );
   let openedAt = 0;
   let fullscreenPreexisting = false;

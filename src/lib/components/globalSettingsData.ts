@@ -437,6 +437,12 @@ export function buildSearchIndex({
     })),
     {
       section: 'accent',
+      label: t('settings.proportion'),
+      target: 'presentation-proportion',
+      terms: 'proporção proporcao proporcional aspecto aspect ratio tela cheia fullscreen preencher fill slide',
+    },
+    {
+      section: 'accent',
       label: t('settings.surroundIntensity'),
       target: 'presentation-surround-intensity',
       terms: 'intensidade saturação saturacao fundo background intensity saturation',
