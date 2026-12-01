@@ -354,7 +354,11 @@ test(
           const expected = (await button.getAttribute('id')).replace('global-accent-', '');
           await button.click();
           assert.equal((await state()).accent, expected);
-          assert.equal(await page.locator('html').getAttribute('data-accent'), expected);
+          // Petróleo é a escala base: o App remove o data-accent em vez de gravá-lo.
+          assert.equal(
+            await page.locator('html').getAttribute('data-accent'),
+            expected === 'petroleo' ? null : expected,
+          );
         }
       });
       await t.test('fundo e marca da apresentação são ajustáveis, pesquisáveis e persistem', async () => {

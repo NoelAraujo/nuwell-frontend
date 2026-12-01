@@ -1195,6 +1195,6 @@ $effect.root(() => {
   });
 });
 
-// Alterar qualquer configuração global de transição ou animação limpa as sobrescritas
-// individuais correspondentes em todos os slides, fazendo o global prevalecer.
-presentationMotion.onGlobalChange((kind) => editor.clearAllSlidesMotion(kind));
+// O global vale só para os slides que não têm ajuste próprio. Trocar a transição
+// ou a animação global NÃO pode apagar as sobrescritas feitas slide a slide.
+// `clearAllSlidesMotion` continua disponível para um comando explícito "aplicar a todos".

@@ -9,11 +9,13 @@ const VERSION = 1;
 
 /**
  * Cores selecionáveis de destaque — as mesmas opções do nuwell-frontend
- * (`src/theme/index.ts` → `html[data-accent]`). Petróleo continua como cor
- * nativa e padrão do editor, mas não é uma opção selecionável. `amostra` é o
- * `deep` de cada escala, usado no cabeçalho e nas ações.
+ * (`src/theme/index.ts` → `html[data-accent]`). `petroleo` é a cor nativa e o
+ * padrão do editor: fica na lista para a seção abrir com ele marcado e para
+ * poder voltar a ele. `amostra` é o `deep` de cada escala, usado no cabeçalho
+ * e nas ações; no padrão, a amostra é a própria escala base (`--accent`).
  */
 export const ACENTO_OPCOES = [
+  { value: 'petroleo', rotulo: 'Padrão', amostra: 'var(--accent)' },
   { value: 'blue', rotulo: 'Azul', amostra: '#326fd2' },
   { value: 'teal', rotulo: 'Turquesa', amostra: '#0e8073' },
   { value: 'green', rotulo: 'Verde', amostra: '#17833f' },

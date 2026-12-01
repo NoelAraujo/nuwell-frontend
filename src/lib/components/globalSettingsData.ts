@@ -189,6 +189,36 @@ export function buildSearchIndex({
       terms: 'idioma language português english interface',
     },
     {
+      section: 'accent',
+      label: t('settings.searchTheme'),
+      target: 'global-theme-light',
+      terms: 'tema theme claro escuro light dark aparência',
+    },
+    {
+      section: 'project',
+      label: t('settings.searchPdfNormalize'),
+      target: 'global-pdf-normalize',
+      terms: 'pdf normalizar zoom exportar export imprimir print',
+    },
+    {
+      section: 'project',
+      label: t('settings.searchAutoEmbed'),
+      target: 'global-auto-embed',
+      terms: 'embed auto-embed url link vídeo video imagem image mídia media',
+    },
+    {
+      section: 'project',
+      label: t('settings.searchUnkernel'),
+      target: 'global-unkernel-code',
+      terms: 'linux unkernel kernel shell erofs wasm execução local compilador compilers',
+    },
+    {
+      section: 'project',
+      label: t('settings.searchRemoteCode'),
+      target: 'global-remote-code',
+      terms: 'remoto remote judge0 wandbox execução compilador compilers',
+    },
+    {
       section: 'dimensions',
       label: t('settings.dimensionFormat'),
       target: 'global-slide-format',
@@ -445,11 +475,29 @@ export function buildSearchIndex({
       target: 'global-timer-reset',
       terms: 'reiniciar reset voltar começo',
     },
+    {
+      section: 'live',
+      label: t('settings.liveSessionPause'),
+      target: 'global-live-session-pause',
+      terms: 'pausar retomar pausa pause resume sessão ao vivo',
+    },
+    {
+      section: 'live',
+      label: t('settings.liveSessionRestart'),
+      target: 'global-live-session-restart',
+      terms: 'novo código gerar código restart new code sessão ao vivo',
+    },
+    {
+      section: 'live',
+      label: t('settings.liveSessionDisconnect'),
+      target: 'global-live-session-disconnect',
+      terms: 'desconectar alunos disconnect students sessão ao vivo',
+    },
     ...ACENTO_OPCOES.map((opcao) => ({
       section: 'accent' as Section,
       label: language === 'pt-BR' ? opcao.rotulo : t(`accent.${opcao.value}`),
       target: `global-accent-${opcao.value}`,
-      terms: `${opcao.value} cor destaque accent color`,
+      terms: `${opcao.value} cor destaque accent color padrão default`,
     })),
     {
       section: 'accent',
