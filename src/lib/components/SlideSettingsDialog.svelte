@@ -39,6 +39,7 @@
   import { idioma, t } from '../state/idioma.svelte';
 
   type Section = 'composition' | 'background' | 'motion' | 'labels';
+  const SECOES: readonly Section[] = ['composition', 'background', 'motion', 'labels'];
 
   interface Props {
     slide: Slide;
@@ -64,6 +65,7 @@
     altura: 720,
     minLargura: 320,
     minAltura: 480,
+    lembrarVisao: true,
   });
 
   // Só relê os rascunhos quando o VALOR do slide muda. Um objeto-slide novo com os mesmos
@@ -86,9 +88,11 @@
   }
 
   export function open() {
-    section = 'composition';
+    // Reabre na última aba usada; Composição continua sendo o padrão do primeiro uso.
+    const secaoLembrada = memoria.visao.secao;
+    section = secaoLembrada && SECOES.includes(secaoLembrada) ? secaoLembrada : 'composition';
     categoriesOpen = false;
-    memoria.abrir({ secao: 'composition' });
+    memoria.abrir({ secao: section });
   }
 
   export function close() {
@@ -189,8 +193,8 @@
                 : 'Set a harmonic color or background image with a readability scrim for this slide or the entire deck.'
               : section === 'motion'
                 ? pt
-                  ? 'Personalize a transição e a animação só deste slide. Alterar o padrão global redefine todos os slides.'
-                  : 'Customize transition and animation for this slide only. Changing global settings resets all slides.'
+                  ? 'Personalize a transição e a animação só deste slide. Mudar o padrão global não altera este slide.'
+                  : 'Customize transition and animation for this slide only. Changing global settings does not change this slide.'
                 : t('slideSettings.labelsHelp')}
         </p>
       </div>
