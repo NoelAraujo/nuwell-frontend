@@ -346,7 +346,9 @@
     const recusados = arr.filter((arquivo) => !aceitas.has(extensaoDe(arquivo.name)));
     const grandes = arr.filter((arquivo) => arquivo.size > LIMITE_IMPORTACAO);
     const total = arr.reduce((soma, arquivo) => soma + arquivo.size, 0);
-    if (recusados.length) {
+    // Arquivos de apoio (um .csv ao lado do .tex) seguem junto sem atrapalhar: só recusa quando
+    // NENHUM arquivo escolhido é de um formato que o importador lê.
+    if (recusados.length === arr.length) {
       const nomes = recusados.map((arquivo) => arquivo.name).join(', ');
       importErroArquivo = pt
         ? `${recusados.length === 1 ? 'Este arquivo não é aceito' : 'Estes arquivos não são aceitos'}: ${nomes}`
