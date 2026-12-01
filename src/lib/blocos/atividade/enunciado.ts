@@ -4,6 +4,7 @@ import { parseRichText, type RichTextPart } from '../../math/mathText.ts';
 import type { StartInteractiveActivityRequest } from '../../backend/liveActivity.ts';
 import { idDaAlternativa } from './formatacao.ts';
 import { LIMITES_ATIVIDADE, type DadosAtividade } from './modelo.ts';
+import { lerPreferenciasAtividade } from '../../state/preferenciasAtividade.ts';
 
 export { idDaAlternativa };
 
@@ -214,12 +215,16 @@ export async function montarPedidoAtividade(opcoes: OpcoesPedidoAtividade): Prom
   const dados: DadosAtividade = bloco.data;
   const enunciado = await serializarEnunciadoAtividade(opcoes);
   for (const aviso of enunciado.avisos) opcoes.aoAvisar?.(aviso);
+  // O bloco manda; sem campo no deck, vale a última escolha desta máquina.
+  const lembrado = lerPreferenciasAtividade();
+  const duracao = dados.durationSeconds ?? lembrado.durationSeconds;
+  const maximoDeAlunos = dados.maxStudents ?? lembrado.maxStudents;
   const base = {
     slideId: `${slide.id}:${bloco.id}`,
     slideTitle: (opcoes.tituloDoSlide ?? '').trim() || dados.titulo?.trim() || slide.category?.trim() || 'Atividade',
     activityKey: `${slide.id}:${bloco.id}`,
-    ...(dados.durationSeconds !== undefined ? { durationSeconds: dados.durationSeconds } : {}),
-    ...(dados.maxStudents !== undefined ? { maxStudents: dados.maxStudents } : {}),
+    ...(duracao !== undefined ? { durationSeconds: duracao } : {}),
+    ...(maximoDeAlunos !== undefined ? { maxStudents: maximoDeAlunos } : {}),
   };
   if (dados.modalidade === 'resposta-aberta') {
     return {

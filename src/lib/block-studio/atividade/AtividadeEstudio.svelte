@@ -20,6 +20,7 @@
   import { resumoDoBloco } from '../../estrutura/estrutura';
   import { idLivre } from '../../deck/editar';
   import { idioma } from '../../state/idioma.svelte';
+  import { lerPreferenciasAtividade, salvarPreferenciasAtividade } from '../../state/preferenciasAtividade';
   import type { Block, BlockAppearance, BlockType } from '../../types';
   import { colorsMatch, contrastText, palette } from '../cores';
   import { t } from '../i18n';
@@ -101,6 +102,7 @@
           alunos: 'Maximum students',
           alunosUn: (n: number) => `${n} students`,
           aoVivoDica: 'Applies when you start the activity during the presentation.',
+          ultimaEscolha: (duracao: string, alunos: string) => `Last choice: ${duracao} · ${alunos}.`,
           ...rotulosDeCor(),
         }
       : {
@@ -142,6 +144,7 @@
           alunos: 'Máximo de alunos',
           alunosUn: (n: number) => `${n} alunos`,
           aoVivoDica: 'Vale ao iniciar a atividade durante a apresentação.',
+          ultimaEscolha: (duracao: string, alunos: string) => `Última escolha: ${duracao} · ${alunos}.`,
           ...rotulosDeCor(),
         },
   );
@@ -246,8 +249,25 @@
     if (patch) atualizar(patch);
   }
 
-  const duracao = $derived(dados.durationSeconds ?? PADRAO_DURACAO);
-  const alunos = $derived(dados.maxStudents ?? PADRAO_ALUNOS);
+  let ultimaEscolha = $state(lerPreferenciasAtividade());
+  // O estúdio troca de bloco sem remontar: relê a preferência quando `dados` muda.
+  $effect(() => {
+    void dados;
+    ultimaEscolha = lerPreferenciasAtividade();
+  });
+  const duracao = $derived(dados.durationSeconds ?? ultimaEscolha.durationSeconds ?? PADRAO_DURACAO);
+  const alunos = $derived(dados.maxStudents ?? ultimaEscolha.maxStudents ?? PADRAO_ALUNOS);
+
+  function alterarDuracao(valor: number) {
+    salvarPreferenciasAtividade({ durationSeconds: valor });
+    if (valor === PADRAO_DURACAO) atualizar({}, ['durationSeconds']);
+    else atualizar({ durationSeconds: valor });
+  }
+  function alterarAlunos(valor: number) {
+    salvarPreferenciasAtividade({ maxStudents: valor });
+    if (valor === PADRAO_ALUNOS) atualizar({}, ['maxStudents']);
+    else atualizar({ maxStudents: valor });
+  }
   const CAMPOS_COR = $derived([
     { chave: 'corFundo', rotulo: palavras.corFundo, tipo: 'background', padrao: '#ffffff' },
     { chave: 'corTexto', rotulo: palavras.corTexto, tipo: 'text', padrao: '#111827' },
@@ -552,7 +572,7 @@ Qual é o valor da integral?
         step={30}
         value={duracao}
         format={formatarDuracaoConfiguracao}
-        oninput={(v) => (v === PADRAO_DURACAO ? atualizar({}, ['durationSeconds']) : atualizar({ durationSeconds: v }))}
+        oninput={alterarDuracao}
       />
       <SettingsSlider
         id="atv-alunos"
@@ -562,9 +582,17 @@ Qual é o valor da integral?
         step={1}
         value={alunos}
         format={palavras.alunosUn}
-        oninput={(v) => (v === PADRAO_ALUNOS ? atualizar({}, ['maxStudents']) : atualizar({ maxStudents: v }))}
+        oninput={alterarAlunos}
       />
       <p class="atv-dica">{palavras.aoVivoDica}</p>
+      {#if dados.durationSeconds === undefined && dados.maxStudents === undefined && (ultimaEscolha.durationSeconds !== undefined || ultimaEscolha.maxStudents !== undefined)}
+        <p class="atv-dica" data-ultima-escolha>
+          {palavras.ultimaEscolha(
+            formatarDuracaoConfiguracao(ultimaEscolha.durationSeconds ?? PADRAO_DURACAO),
+            palavras.alunosUn(ultimaEscolha.maxStudents ?? PADRAO_ALUNOS),
+          )}
+        </p>
+      {/if}
     </div>
   {:else if ferramenta === 'activityAppearance'}
     <div class="settings-subsection">

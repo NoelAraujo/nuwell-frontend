@@ -4,6 +4,7 @@
   import { sessionStore } from '../../backend/sessionStore.svelte';
   import { socketStore } from '../../backend/socketStore.svelte';
   import { registrarEvento } from '../../analytics/registrar';
+  import { idioma } from '../../state/idioma.svelte';
   import { ZOOM_DEFAULT, ZOOM_STEP } from '../../zoom/zoomLimits';
   import {
     atividadeExpirada,
@@ -16,11 +17,18 @@
   import MonitorListaAlunos from './monitor/MonitorListaAlunos.svelte';
   import { BORDAS_JANELA, NOME_BORDA_JANELA, criarJanelaMonitor } from './monitor/monitorJanela.svelte';
   import { formatarCodigoAcesso } from '../../backend/codigoAcesso';
+  import { ControlePausaSessao } from '../atividade/pausaSessao.svelte';
+
+  const en = $derived(idioma.atual === 'en-US');
+  const txt = (pt: string, inglês: string) => (en ? inglês : pt);
+  const pausa = new ControlePausaSessao();
 
   const janela = criarJanelaMonitor();
 
   let nowMs = $state(Date.now());
   let copiedJoin = $state(false);
+  let copiedCode = $state(false);
+  let copyError = $state<string | null>(null);
 
   onMount(() => {
     janela.sincronizarViewport();
@@ -39,9 +47,16 @@
   const isEnding = $derived(codeActivityStore.status === 'ending');
 
   const accessCode = $derived(activity?.sessionCode || sessionStore.accessCode || sessionStore.sessionId || '------');
+  const formattedAccessCode = $derived(formatarCodigoAcesso(accessCode));
 
   const joinPath = $derived(`/join?code=${encodeURIComponent(accessCode)}`);
   const joinUrl = $derived(typeof window !== 'undefined' ? `${window.location.origin}${joinPath}` : joinPath);
+  /** Em localhost/127.0.0.1 o link não abre no celular do aluno; só o código funciona. */
+  const localOrigin = $derived(
+    typeof window !== 'undefined' &&
+      (/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/.test(window.location.origin) ||
+        window.location.protocol === 'file:'),
+  );
 
   const modeLabel = $derived(rotuloModoAtividade(activity?.mode ?? 'typing'));
   const activityTitle = $derived(formatarTituloAtividade(activity));
@@ -71,17 +86,49 @@
     return () => clearInterval(pollId);
   });
 
+  $effect(() => {
+    const id = activity?.id;
+    if (id && activity?.status === 'active') void pausa.sincronizar();
+  });
+
+  async function copyCode() {
+    if (typeof navigator === 'undefined' || !navigator.clipboard) {
+      copyError = txt('Selecione o código e copie manualmente.', 'Select the code and copy it manually.');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(formattedAccessCode);
+      copiedCode = true;
+      copyError = null;
+      registrarEvento('invite_copied');
+      setTimeout(() => {
+        copiedCode = false;
+      }, 2000);
+    } catch {
+      copiedCode = false;
+      copyError = txt(
+        'Não foi possível copiar. Selecione o código e copie manualmente.',
+        'Could not copy. Select the code and copy it manually.',
+      );
+    }
+  }
+
   async function copyJoinInfo() {
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+    if (typeof navigator === 'undefined' || !navigator.clipboard) {
+      copyError = txt('Selecione o link e copie manualmente.', 'Select the link and copy it manually.');
+      return;
+    }
     try {
       await navigator.clipboard.writeText(joinUrl);
       copiedJoin = true;
+      copyError = null;
       registrarEvento('invite_copied');
       setTimeout(() => {
         copiedJoin = false;
       }, 2000);
     } catch {
       copiedJoin = false;
+      copyError = txt('Não foi possível copiar o link.', 'Could not copy the link.');
     }
   }
 </script>
@@ -207,16 +254,29 @@
 
       <section class="cam-session-hero" aria-label="Código de acesso da sessão">
         <div class="cam-session-code-card">
-          <span class="cam-session-hero-label">Código de acesso</span>
-          <strong class="cam-session-code">{formatarCodigoAcesso(accessCode)}</strong>
+          <span class="cam-session-hero-label">{txt('Código de acesso', 'Access code')}</span>
+          <strong class="cam-session-code">{formattedAccessCode}</strong>
           <div class="cam-join-row">
             <span class="cam-join-text">
-              Alunos: acesse <code>/join</code> com o código <strong>{formatarCodigoAcesso(accessCode)}</strong>
+              {txt('Alunos: acesse', 'Students: open')} <code>/join</code>
+              {txt('com o código', 'with the code')} <strong>{formattedAccessCode}</strong>
             </span>
-            <button type="button" class="cam-copy-btn" onclick={copyJoinInfo}>
-              {copiedJoin ? 'Link copiado' : 'Copiar link'}
-            </button>
+            <span class="cam-copy-actions">
+              <button type="button" class="cam-copy-btn cam-copy-code" onclick={copyCode}>
+                {copiedCode ? txt('Código copiado', 'Code copied') : txt('Copiar código', 'Copy code')}
+              </button>
+              {#if !localOrigin}<button type="button" class="cam-copy-btn" onclick={copyJoinInfo}>
+                  {copiedJoin ? txt('Link copiado', 'Link copied') : txt('Copiar link', 'Copy link')}
+                </button>{/if}
+            </span>
           </div>
+          {#if localOrigin}<p class="cam-local-note">
+              {txt(
+                'O link só funciona na máquina do professor; use o código.',
+                'The link only works on the teacher’s machine; use the code.',
+              )}
+            </p>{/if}
+          {#if copyError}<p class="cam-copy-error" role="alert">{copyError}</p>{/if}
         </div>
 
         {#if activity}
@@ -274,6 +334,22 @@
 
         <footer class="cam-footer">
           {#if activity.status === 'active'}
+            {#if pausa.erro}<span class="cam-pause-error" role="alert">{pausa.erro}</span>{/if}
+            <button
+              type="button"
+              class="cam-secondary-btn cam-pause-btn"
+              aria-pressed={pausa.pausada}
+              disabled={pausa.ocupado}
+              onclick={() => {
+                void pausa.alternar();
+              }}
+            >
+              {pausa.ocupado
+                ? txt('Aguarde…', 'Please wait…')
+                : pausa.pausada
+                  ? txt('Retomar', 'Resume')
+                  : txt('Pausar', 'Pause')}
+            </button>
             <button
               type="button"
               class="cam-end-btn"
@@ -578,6 +654,26 @@
     background: rgb(255 255 255 / 20%);
     border-color: #ffffff;
   }
+  .cam-copy-actions {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .cam-session-code-card .cam-copy-code {
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #0c1726;
+  }
+  .cam-local-note,
+  .cam-copy-error {
+    margin: 0;
+    font-size: 0.82em;
+    color: rgb(248 250 252 / 78%);
+  }
+  .cam-copy-error {
+    color: #fecaca;
+  }
 
   .cam-timer-panel {
     display: flex;
@@ -761,6 +857,15 @@
     margin-inline-end: auto;
     color: var(--muted);
     font-size: 0.9em;
+  }
+  .cam-pause-error {
+    margin-inline-end: auto;
+    color: var(--danger);
+    font-size: 0.85em;
+  }
+  .cam-pause-btn[aria-pressed='true'] {
+    border-color: var(--accent);
+    color: var(--accent);
   }
 
   .cam-end-btn {
