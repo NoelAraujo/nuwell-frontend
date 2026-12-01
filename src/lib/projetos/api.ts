@@ -2,6 +2,7 @@
 // NENHUMA regra de nome mora aqui — se morasse, o navegador e o servidor poderiam
 // divergir sobre o que é um projeto válido, e é justamente aí que se escapa da pasta.
 
+import { diagnostico } from '../diagnostico/diagnostico.svelte';
 import { urlDoAsset, type PastaAsset, urlDaImagem, urlDeImagemPorEndereco, urlDoProjeto, urlDosProjetos, type ProjetoNoDisco, type ResumoDeProjeto } from '../deck/projetos.ts';
 import { bancoNavegador } from './bancoNavegador';
 import { modoArmazenamento } from './modoArmazenamento.svelte';
@@ -56,9 +57,18 @@ const LIMITE_KEEPALIVE = 60_000;
 
 export async function salvarProjeto(nome: string, texto: string, revisao: string | null): Promise<ResultadoDoSalvamento> {
   if (modoArmazenamento.ehNavegador) {
-    const res = await bancoNavegador.salvarProjeto(nome, texto, revisao);
-    void modoArmazenamento.atualizarCota();
-    return res;
+    const inicio = performance.now();
+    try {
+      const res = await bancoNavegador.salvarProjeto(nome, texto, revisao);
+      void modoArmazenamento.atualizarCota();
+      const ms = Math.round(performance.now() - inicio);
+      if (!res.ok) diagnostico.registrar('error', 'armazenamento', `Falha ao gravar projeto (IndexedDB): ${res.erro}`, { bytes: texto.length, ms });
+      else if (ms > 500) diagnostico.registrar('warn', 'armazenamento', `Gravação lenta (IndexedDB): ${ms} ms`, { bytes: texto.length, ms });
+      return res;
+    } catch (erro) {
+      diagnostico.registrar('error', 'armazenamento', `Exceção ao gravar projeto (IndexedDB): ${erro instanceof Error ? `${erro.name}: ${erro.message}` : String(erro)}`, { bytes: texto.length });
+      throw erro;
+    }
   }
   const corpoDaRequisicao = JSON.stringify({ texto, revisao });
   const resposta = await fetch(urlDoProjeto(nome), {

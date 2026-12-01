@@ -2,6 +2,7 @@
   import { onMount, tick } from 'svelte';
   import { skeleton } from '../actions/skeleton';
   import { autossave } from '../projetos/autossave.svelte';
+  import { diagnostico } from '../diagnostico/diagnostico.svelte';
   import { modoArmazenamento } from '../projetos/modoArmazenamento.svelte';
   import { pastaLocal } from '../projetos/pastaLocal.svelte';
   import { idioma } from '../state/idioma.svelte';
@@ -103,8 +104,15 @@
     return '';
   });
 
+  const fracaoUso = $derived(
+    modoArmazenamento.usoBytes !== null && modoArmazenamento.cotaBytes
+      ? Math.min(1, modoArmazenamento.usoBytes / modoArmazenamento.cotaBytes)
+      : null,
+  );
+
   onMount(() => {
     void pastaLocal.restaurar();
+    void modoArmazenamento.atualizarCota();
     void workspaceState.carregar().then(async () => {
       if (!inlineNewProjFolder) inlineNewProjFolder = workspaceState.dados.pastaPadrao || pastas[0]?.id || '';
       const acao = navegacao.consumirAcaoInicial();
@@ -575,6 +583,87 @@
                 ? pastaLocal.nome
                 : 'projetos/'}
             </span>
+          {/if}
+        </div>
+        {#if modoArmazenamento.ehNavegador && fracaoUso !== null}
+          <div
+            class="dash-quota"
+            class:is-warn={fracaoUso >= 0.8}
+            class:is-danger={fracaoUso >= 0.95}
+            title={txt(
+              'Espaço do navegador usado por todos os sites e projetos deste endereço.',
+              'Browser space used by this site, including all its projects.',
+            )}
+          >
+            <div class="dash-quota-head">
+              <span>{txt('Espaço do navegador', 'Browser space')}</span>
+              <span>{Math.max(1, Math.round(fracaoUso * 100))}%</span>
+            </div>
+            <div
+              class="dash-quota-bar"
+              role="progressbar"
+              aria-label={txt('Espaço de armazenamento usado', 'Storage space used')}
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow={Math.round(fracaoUso * 100)}
+            >
+              <span style="width: {Math.max(2, fracaoUso * 100)}%"></span>
+            </div>
+            <div class="dash-quota-foot">
+              {formatarBytes(modoArmazenamento.usoBytes)}
+              {txt('de', 'of')}
+              {formatarBytes(modoArmazenamento.cotaBytes)}
+              {#if fracaoUso >= 0.8}
+                · {txt(
+                  'quase cheio: exporte backups e apague o que não usa',
+                  'almost full: export backups and delete unused items',
+                )}
+              {/if}
+            </div>
+          </div>
+        {/if}
+        <div class="dash-diag">
+          <div class="dash-diag-toggle">
+            <span id="dash-diag-rotulo">{txt('Registrar diagnóstico', 'Record diagnostics')}</span>
+            <button
+              type="button"
+              class="dash-switch"
+              role="switch"
+              aria-labelledby="dash-diag-rotulo"
+              aria-checked={diagnostico.ativo}
+              onclick={() => diagnostico.definirAtivo(!diagnostico.ativo)}
+            >
+              <span></span>
+            </button>
+          </div>
+          {#if diagnostico.ativo}
+            <p class="dash-diag-note">
+              {diagnostico.total}
+              {txt(
+                'eventos (erros, console, travamentos, memória e espaço). Fica só neste navegador.',
+                'events (errors, console, freezes, memory and space). Stays in this browser only.',
+              )}
+              {#if diagnostico.falhasDePersistencia}
+                <strong>
+                  {txt(
+                    'Não consegui gravar no disco: log só em memória.',
+                    'Could not persist to disk: log is in memory only.',
+                  )}
+                </strong>
+              {/if}
+            </p>
+            <div class="dash-diag-actions">
+              <button type="button" onclick={() => void diagnostico.baixar()}>
+                {txt('Baixar log', 'Download log')}
+              </button>
+              <button type="button" onclick={() => diagnostico.limpar()}>{txt('Limpar', 'Clear')}</button>
+            </div>
+            <p class="dash-diag-note">
+              {txt(
+                'Revise antes de enviar: mensagens de console podem citar trechos do seu conteúdo.',
+                'Review before sharing: console messages may quote parts of your content.',
+              )}
+            </p>
           {/if}
         </div>
         <button type="button" class="dash-back-editor-btn" onclick={() => void navegacao.abrirNoEditor()}>

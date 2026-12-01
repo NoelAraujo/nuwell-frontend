@@ -3,6 +3,7 @@ import { mount } from 'svelte';
 import App from './App.svelte';
 import { installSkeletonDevHook } from './lib/actions/skeleton';
 import { autossave, iniciarAutossave } from './lib/projetos/autossave.svelte';
+import { diagnostico } from './lib/diagnostico/diagnostico.svelte';
 import { modoArmazenamento } from './lib/projetos/modoArmazenamento.svelte';
 import { crescerAbertura, encerrarAbertura } from './lib/marca/abertura';
 // A cor de destaque já foi aplicada pelo coresDaAbertura.ts, carregado no <head>.
@@ -13,6 +14,9 @@ import './lib/marca/coresDaAbertura';
  * teto só impede que um servidor travado deixe a página presa no esqueleto.
  */
 const ESPERA_MAXIMA_DO_PROJETO = 2000;
+
+// Religa a coleta de diagnóstico (opt-in) antes de qualquer outra coisa, para pegar erros de boot.
+diagnostico.iniciar();
 
 const ehDashboardInicial = new URLSearchParams(window.location.search).get('tela') === 'projetos';
 
