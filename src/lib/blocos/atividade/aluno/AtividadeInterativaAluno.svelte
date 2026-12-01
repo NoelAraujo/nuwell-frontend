@@ -7,6 +7,8 @@
     reportLiveActivityProgress,
     uploadOpenResponseImage,
   } from '../../../backend/liveActivityApi';
+  import { fetchLiveSessionState } from '../../../backend/liveSessionApi';
+  import { idioma } from '../../../state/idioma.svelte';
   import {
     isInteractiveProgress,
     isOpenResponseProgress,
@@ -58,6 +60,7 @@
   let textoInicial = $state('');
   let enviando = $state(false);
   let erro = $state<string | null>(null);
+  let pausada = $state(false);
   let tipoConhecido: LiveActivityKind | null = null;
   let atividadeLocal = '';
   let ultimoDigitando = 0;
@@ -70,6 +73,9 @@
   const expirada = $derived(atividadeExpirada(atividade, agora));
   const finalizada = $derived(atividade?.status === 'ended' || expirada);
   const restante = $derived(calcularSegundosRestantes(atividade, agora));
+  const avisoPausa = $derived(
+    idioma.atual === 'en-US' ? 'Session paused by the teacher' : 'Sessão pausada pelo professor',
+  );
   $effect(() => {
     temAtividade = visivel;
   });
@@ -173,7 +179,7 @@
 
   async function escolher(optionId: string) {
     const p = progresso;
-    if (!p || finalizada || enviando || (!isQuizProgress(p) && !isPoolProgress(p))) return;
+    if (!p || finalizada || pausada || enviando || (!isQuizProgress(p) && !isPoolProgress(p))) return;
     const anterior = escolhida;
     escolhida = optionId;
     enviando = true;
@@ -217,7 +223,7 @@
 
   async function enviarAberta(texto: string, imagem: File | null) {
     const p = progresso;
-    if (!p || !isOpenResponseProgress(p) || finalizada || enviando) return;
+    if (!p || !isOpenResponseProgress(p) || finalizada || pausada || enviando) return;
     if (timerDigitando) {
       clearTimeout(timerDigitando);
       timerDigitando = null;
@@ -280,6 +286,43 @@
     }, intervalo);
     return () => clearInterval(id);
   });
+  // Enquanto há atividade ativa, consulta o estado de pausa da sessão. O aviso
+  // some sozinho quando o professor retoma; erros são silenciosos para não
+  // transformar uma falha de rede passageira em alerta na tela do aluno.
+  $effect(() => {
+    if (!visivel || finalizada || !sessionId || !token) {
+      pausada = false;
+      return;
+    }
+    let ativo = true;
+    const consultar = async () => {
+      try {
+        const estado = await fetchLiveSessionState(sessionId, token);
+        if (ativo) pausada = estado.paused;
+      } catch {
+        /* a próxima rodada tenta de novo */
+      }
+    };
+    void consultar();
+    const id = setInterval(() => void consultar(), 1500);
+    return () => {
+      ativo = false;
+      clearInterval(id);
+    };
+  });
+  // O backend avisa na hora; o polling acima cobre a retomada e reconexões.
+  $effect(() => {
+    const socket = socketStore.socket;
+    if (!socket) return;
+    const aoPausar = (mensagem: unknown) => {
+      const erro = (mensagem as { error?: { code?: string } } | null)?.error;
+      if (erro?.code === 'E_SESSION_PAUSED') pausada = true;
+    };
+    socket.on('session:paused', aoPausar);
+    return () => {
+      socket.off('session:paused', aoPausar);
+    };
+  });
   onDestroy(() => {
     desinscrever?.();
     if (timerDigitando) clearTimeout(timerDigitando);
@@ -300,10 +343,13 @@
         </span>
       {:else}<button type="button" class="atv-aluno-voltar" onclick={voltar}>Voltar à espera</button>{/if}
     </header>
+    {#if pausada && !finalizada}
+      <p class="atv-aluno-pausa" role="status" data-sessao-pausada>{avisoPausa}</p>
+    {/if}
     {#if isQuizProgress(progresso)}
-      <QuizActivityView {progresso} {escolhida} {enviando} {erro} {finalizada} onescolher={escolher} />
+      <QuizActivityView {progresso} {escolhida} {enviando} {erro} {finalizada} {pausada} onescolher={escolher} />
     {:else if isPoolProgress(progresso)}
-      <PollActivityView {progresso} {escolhida} {enviando} {erro} {finalizada} onescolher={escolher} />
+      <PollActivityView {progresso} {escolhida} {enviando} {erro} {finalizada} {pausada} onescolher={escolher} />
     {:else if isOpenResponseProgress(progresso)}
       <OpenResponseActivityView
         {progresso}
@@ -312,6 +358,7 @@
         {enviando}
         {erro}
         {finalizada}
+        {pausada}
         ondigitar={digitar}
         onenviar={enviarAberta}
       />
@@ -354,6 +401,18 @@
   .atv-aluno-tempo.is-baixo {
     background: var(--danger);
     color: #fff;
+  }
+  .atv-aluno-pausa {
+    width: min(100%, 640px);
+    margin: 12px auto 0;
+    padding: 12px 16px;
+    box-sizing: border-box;
+    border: 1px solid var(--danger-line);
+    border-radius: var(--radius-md);
+    background: var(--danger-soft);
+    color: var(--danger);
+    font-weight: 800;
+    text-align: center;
   }
   .atv-aluno-voltar {
     min-height: 40px;

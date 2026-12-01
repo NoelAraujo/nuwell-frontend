@@ -249,8 +249,10 @@ test(
     assert.equal(await alunoA.locator('.escolha-botao').count(), 3);
 
     await alunoA.locator('[data-opcao="b"]').click();
+    await alunoA.locator('[data-enviar]').click();
     await alunoA.locator('.escolha-resultado[data-resultado="enviada"]').waitFor({ timeout: 15000 });
     await alunoB.locator('[data-opcao="c"]').click();
+    await alunoB.locator('[data-enviar]').click();
     await alunoB.locator('.escolha-resultado[data-resultado="enviada"]').waitFor({ timeout: 15000 });
 
     await professor.waitForFunction(
@@ -305,6 +307,7 @@ test('recarregar durante o quiz recupera a resposta marcada', { timeout: 120000 
   codigo = await iniciar('q');
   await esperarAluno(alunoA, '.atv-aluno[data-modalidade="quiz"]');
   await alunoA.locator('[data-opcao="b"]').click();
+  await alunoA.locator('[data-enviar]').click();
   await alunoA.locator('.escolha-resultado[data-resultado="enviada"]').waitFor({ timeout: 15000 });
   const antes = await progressoDaAluna();
   assert.equal(antes.status, 200);
@@ -331,8 +334,10 @@ test('enquete real: os dois alunos votam e veem o resultado (360 px)', { timeout
   assert.equal(await alunoA.locator('.escolha-botao').count(), 2);
 
   await alunoA.locator('[data-opcao="a"]').click();
+  await alunoA.locator('[data-enviar]').click();
   await alunoA.locator('.escolha-resultado[data-resultado="enviada"]').waitFor({ timeout: 15000 });
   await alunoB.locator('[data-opcao="b"]').click();
+  await alunoB.locator('[data-enviar]').click();
   await alunoB.locator('.escolha-resultado[data-resultado="enviada"]').waitFor({ timeout: 15000 });
 
   await professor.waitForFunction(

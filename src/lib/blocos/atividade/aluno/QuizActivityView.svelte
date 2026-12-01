@@ -8,6 +8,7 @@
     enviando?: boolean;
     erro?: string | null;
     finalizada?: boolean;
+    pausada?: boolean;
     onescolher: (optionId: string) => void;
   } = $props();
 </script>

@@ -2,14 +2,21 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createServer as createNetServer } from 'node:net';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 
 // Em worktrees (ex.: .ws/t-real) o backend fica em ../../nuwell-backend; no
-// checkout principal, em ../nuwell-backend. Aceita os dois layouts.
-const BACKEND_DIR = [resolve(process.cwd(), '../../nuwell-backend'), resolve(process.cwd(), '../nuwell-backend')].find(
-  (caminho) => existsSync(caminho),
-);
-if (!BACKEND_DIR) throw new Error('Backend real não encontrado em ../../nuwell-backend nem ../nuwell-backend');
+// checkout principal, em ../nuwell-backend. Também aceita BACKEND_DIR e o
+// worktree irmão ../sessao-be (testes de integração desta sessão).
+const BACKEND_DIR = [
+  process.env.BACKEND_DIR ? resolve(process.env.BACKEND_DIR) : null,
+  resolve(process.cwd(), '../sessao-be'),
+  resolve(process.cwd(), '../../nuwell-backend'),
+  resolve(process.cwd(), '../nuwell-backend'),
+].find((caminho) => caminho && existsSync(join(caminho, 'src', 'index.js')));
+if (!BACKEND_DIR)
+  throw new Error(
+    'Backend real não encontrado (use BACKEND_DIR ou os layouts ../sessao-be, ../../nuwell-backend, ../nuwell-backend)',
+  );
 
 export function portaLivre() {
   return new Promise((resolver, rejeitar) => {
@@ -52,9 +59,9 @@ async function esperarRedis(porta, limiteMs = 10000) {
   throw new Error(`Timeout aguardando Redis na porta ${porta}`);
 }
 
-export async function subirPilhaBackend(corsOrigin) {
+export async function subirPilhaBackend(corsOrigin, { port } = {}) {
   const portaRedis = await portaLivre();
-  const portaBackend = await portaLivre();
+  const portaBackend = port ?? (await portaLivre());
   const redis = spawn('redis-server', ['--port', String(portaRedis), '--save', '', '--appendonly', 'no'], {
     stdio: 'ignore',
   });

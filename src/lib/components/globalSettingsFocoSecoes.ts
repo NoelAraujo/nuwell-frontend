@@ -11,6 +11,7 @@ export const FIRST_CONTROL_SELECTOR: Record<Section, string> = {
   transition: '#global-transition select',
   animation: '#global-animation select',
   timer: '#global-timer-enabled',
+  live: '#global-live-session-pause',
   workspace: '#zoom',
   accent: '#global-accent .settings-choice',
 };

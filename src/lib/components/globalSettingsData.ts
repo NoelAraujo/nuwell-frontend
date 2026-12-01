@@ -3,7 +3,16 @@ import { t, type Idioma } from '../state/idioma.svelte';
 import type { PresentationMode } from '../slides/presentationMotionConfig';
 
 /** A lista é a fonte da união: incluir uma seção aqui já a exige nos `Record<Section, …>` abaixo. */
-export const SECTIONS = ['project', 'dimensions', 'transition', 'animation', 'timer', 'workspace', 'accent'] as const;
+export const SECTIONS = [
+  'project',
+  'dimensions',
+  'transition',
+  'animation',
+  'timer',
+  'live',
+  'workspace',
+  'accent',
+] as const;
 export type Section = (typeof SECTIONS)[number];
 export const CATEGORY_LABEL_KEYS: Record<Section, string> = {
   project: 'settings.general',
@@ -11,6 +20,7 @@ export const CATEGORY_LABEL_KEYS: Record<Section, string> = {
   transition: 'settings.transition',
   animation: 'settings.animation',
   timer: 'settings.timer',
+  live: 'settings.liveSession',
   workspace: 'settings.view',
   accent: 'settings.accent',
 };
@@ -20,6 +30,7 @@ export const PREVIEW_TITLE_KEYS: Record<Section, string> = {
   transition: 'settings.previewTransition',
   animation: 'settings.previewAnimation',
   timer: 'settings.previewTimer',
+  live: 'settings.previewProjection',
   workspace: 'settings.previewWorkspace',
   accent: 'settings.previewAccent',
 };
@@ -147,6 +158,7 @@ export function buildSearchIndex({
         transition: 'transição transition',
         animation: 'animação animation motion',
         timer: 'cronômetro timer relógio autoavanço tempo',
+        live: 'sessão ao vivo live session pausar retomar código alunos',
         workspace: 'visualização view workspace appearance',
         accent:
           'cor de destaque accent highlight color fundo apresentação background saturação imagem logo marca capivara',

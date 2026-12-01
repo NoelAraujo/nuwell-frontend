@@ -665,6 +665,105 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
 .global-settings .settings-action:hover:not(:disabled) {
   background: var(--accent-hover);
 }
+.global-settings .settings-action.is-danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+}
+.global-settings .settings-action.is-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 82%, #000);
+}
+.global-settings .settings-action.is-secondary {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+.global-settings .settings-action.is-secondary:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.global-settings .live-session-unavailable {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+.global-settings .live-session-code {
+  display: inline-block;
+  margin-inline-start: 4px;
+  font-family: var(--font-mono);
+  font-size: 1.1em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.global-settings .live-session-state small {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+.global-settings .live-session-confirm {
+  display: flex;
+  flex: 1 0 100%;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+}
+.global-settings .live-session-confirm p {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+.global-settings .live-session-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.global-settings .live-session-feedback {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+.global-settings .live-session-feedback.is-error {
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.global-settings .preview-live-session {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+.global-settings .preview-live-session > small {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.global-settings .preview-live-session-code {
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  letter-spacing: 0.12em;
+}
+.global-settings .preview-live-session[data-state='paused'] .preview-live-session-code {
+  color: var(--danger);
+}
 .global-settings .project-settings-section {
   max-width: 620px;
 }

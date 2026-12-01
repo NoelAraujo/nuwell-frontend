@@ -13,6 +13,8 @@
     erro?: string | null;
     /** Encerrada pelo professor ou com o tempo esgotado. */
     finalizada?: boolean;
+    /** O professor pausou a sessão: nenhum envio é permitido. */
+    pausada?: boolean;
     onescolher: (optionId: string) => void;
   }
   let {
@@ -22,9 +24,14 @@
     enviando = false,
     erro = null,
     finalizada = false,
+    pausada = false,
     onescolher,
   }: Props = $props();
 
+  // Tocar numa alternativa só a MARCA; a resposta só conta (e trava) ao enviar.
+  let rascunho = $state<string | undefined>();
+  const jaEnviou = $derived(Boolean(escolhida));
+  const marcadaAgora = $derived(escolhida ?? rascunho);
   const payload = $derived(progresso.activity.payload);
   const opcoes = $derived(payload.options);
   const contagens = $derived(progresso.summary.optionCounts);
@@ -43,7 +50,7 @@
     aria-label={modalidade === 'quiz' ? 'Alternativas do quiz' : 'Opções da votação'}
   >
     {#each opcoes as opcao, indice (opcao.id)}
-      {@const marcada = escolhida === opcao.id}
+      {@const marcada = marcadaAgora === opcao.id}
       <li>
         <button
           type="button"
@@ -54,8 +61,8 @@
           class:is-marcada={marcada}
           class:is-correta={finalizada && idCorreta === opcao.id}
           class:is-errada={finalizada && marcada && idCorreta !== undefined && idCorreta !== opcao.id}
-          disabled={finalizada || enviando}
-          onclick={() => onescolher(opcao.id)}
+          disabled={finalizada || enviando || jaEnviou || pausada}
+          onclick={() => (rascunho = opcao.id)}
         >
           {#if finalizada && (modalidade === 'votacao' || idCorreta !== undefined)}<span
               class="escolha-barra"
@@ -72,6 +79,17 @@
     {/each}
   </ol>
 
+  {#if !finalizada && !jaEnviou}
+    <button
+      type="button"
+      class="escolha-enviar"
+      data-enviar
+      disabled={!rascunho || enviando || pausada}
+      onclick={() => rascunho && onescolher(rascunho)}
+    >
+      {enviando ? 'Enviando…' : 'Enviar resposta'}
+    </button>
+  {/if}
   {#if erro}<p class="escolha-erro" role="alert">{erro}</p>{/if}
   {#if finalizada}
     <p
@@ -92,9 +110,7 @@
       {/if}
     </p>
   {:else if escolhida}
-    <p class="escolha-resultado" data-resultado="enviada">
-      Resposta enviada. Você pode mudar até o professor encerrar.
-    </p>
+    <p class="escolha-resultado" data-resultado="enviada">Resposta enviada. Ela não pode ser alterada.</p>
   {/if}
 </section>
 
@@ -188,6 +204,20 @@
     flex: none;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
+  }
+  .escolha-enviar {
+    min-height: 52px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .escolha-enviar:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
   .escolha-erro {
     margin: 0;

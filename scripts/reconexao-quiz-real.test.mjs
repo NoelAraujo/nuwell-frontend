@@ -194,6 +194,7 @@ test(
       await aluno.locator('.conn-pill.conn-ok').waitFor({ timeout: 15000 });
 
       await aluno.locator('[data-opcao="b"]').click();
+      await aluno.locator('[data-enviar]').click();
       await aluno.locator('.escolha-resultado[data-resultado="enviada"]').waitFor({ timeout: 15000 });
       await professor.waitForFunction(
         () => /Ana[\s\S]*Rio de Janeiro/.test(document.querySelector('aside.lam .lam-alunos tbody')?.textContent ?? ''),

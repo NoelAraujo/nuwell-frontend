@@ -175,6 +175,7 @@ test(
         'o aluno não vê a correta antes de encerrar',
       );
       await celular.locator('[data-opcao="b"]').click();
+      await celular.locator('[data-enviar]').click();
       assert.equal(await celular.locator('[data-opcao="b"]').getAttribute('aria-checked'), 'true');
       await celular.locator('[data-previa-encerrar]').click();
       await celular.locator('.escolha-botao.is-correta').waitFor();

@@ -252,6 +252,7 @@ test(
       );
 
       await aluno.locator('[data-opcao="b"]').click();
+      await aluno.locator('[data-enviar]').click();
       await aluno.locator('.escolha-resultado[data-resultado="enviada"]').waitFor();
       // A tela do aluno marca "enviada" de forma otimista, antes do POST. O
       // monitor do professor só prova a resposta quando a linha traz o texto
@@ -280,6 +281,7 @@ test(
       await aguardarAluno('.atv-aluno[data-modalidade="votacao"]');
       assert.equal(await aluno.locator('.escolha-botao').count(), 2);
       await aluno.locator('[data-opcao="a"]').click();
+      await aluno.locator('[data-enviar]').click();
       await aluno.locator('.escolha-resultado[data-resultado="enviada"]').waitFor();
       // Mesmo motivo do quiz: só encerra quando o monitor comprova o voto.
       await professor.waitForFunction(

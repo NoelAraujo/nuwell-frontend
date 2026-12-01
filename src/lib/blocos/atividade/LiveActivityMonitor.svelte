@@ -57,7 +57,7 @@
   const encerrando = $derived(liveActivityStore.status === 'ending');
   const segundosRestantes = $derived(calcularSegundosRestantes(atividade, agora));
   const percentualRestante = $derived(calcularPercentualTempoRestante(atividade, segundosRestantes));
-  const codigo = $derived(atividade?.sessionCode || sessionStore.accessCode || sessionStore.sessionId || '------');
+  const codigo = $derived(sessionStore.accessCode || atividade?.sessionCode || sessionStore.sessionId || '------');
   const caminhoJoin = $derived(`/join?code=${encodeURIComponent(codigo)}`);
   const linkJoin = $derived(typeof window !== 'undefined' ? `${window.location.origin}${caminhoJoin}` : caminhoJoin);
   const rotuloModalidade = $derived(rotuloModalidadeAtividade(modalidadeDoProgresso(progresso)));

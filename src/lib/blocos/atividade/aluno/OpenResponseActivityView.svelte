@@ -14,6 +14,8 @@
     enviando?: boolean;
     erro?: string | null;
     finalizada?: boolean;
+    /** O professor pausou a sessão: o envio fica bloqueado. */
+    pausada?: boolean;
     /** O aluno está digitando (já limitado pelo contêiner). */
     ondigitar?: (texto: string) => void;
     onenviar: (texto: string, imagem: File | null) => void;
@@ -25,6 +27,7 @@
     enviando = false,
     erro = null,
     finalizada = false,
+    pausada = false,
     ondigitar,
     onenviar,
   }: Props = $props();
@@ -82,7 +85,7 @@
       class="aberta-form"
       onsubmit={(evento) => {
         evento.preventDefault();
-        if (!vazio && !enviando) onenviar(texto, imagem);
+        if (!vazio && !enviando && !pausada) onenviar(texto, imagem);
       }}
     >
       <label for="aberta-texto"><b>Sua resposta</b></label>
@@ -106,7 +109,7 @@
               <img src={previa} alt="Pré-visualização da foto anexada" /><button
                 type="button"
                 onclick={removerImagem}
-                disabled={enviando}
+                disabled={enviando || pausada}
               >
                 Remover foto
               </button>
@@ -118,7 +121,7 @@
                 accept={TIPOS_IMAGEM_RESPOSTA_ABERTA.join(',')}
                 capture="environment"
                 onchange={escolherImagem}
-                disabled={enviando}
+                disabled={enviando || pausada}
               />
               <span>📷 Anexar foto</span>
             </label>
@@ -128,7 +131,7 @@
       {/if}
 
       {#if erro}<p class="aberta-erro" role="alert">{erro}</p>{/if}
-      <button type="submit" class="aberta-enviar" disabled={vazio || enviando}>
+      <button type="submit" class="aberta-enviar" disabled={vazio || enviando || pausada}>
         {enviando ? 'Enviando…' : enviado ? 'Reenviar resposta' : 'Enviar resposta'}
       </button>
       {#if enviado && !enviando}<p class="aberta-resultado" data-resultado="enviada">
