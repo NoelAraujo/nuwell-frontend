@@ -3,10 +3,12 @@
  * `meutemplate/frontend/src/ui/pasta-local.mts`.
  *
  * Quando uma pasta local é escolhida em navegadores compatíveis (Chrome/Edge),
- * o editor espelha e sincroniza `<pasta>/<nome>/deck.ndjson` diretamente na
- * pasta escolhida do computador, além de permitir configurar o caminho da
- * pasta no servidor local.
+ * o editor espelha e sincroniza `<pasta>/<nome>/deck.ndjson` diretamente na pasta escolhida
+ * do computador, junto com o pacote do agente (AGENTS.md, SKILL.md, nuwell.py e
+ * deck.schema.json), além de permitir configurar o caminho da pasta no servidor local.
  */
+
+import { ARQUIVOS_DO_AGENTE, conteudoDoArquivoDoAgente } from './pacoteAgente';
 
 const BANCO = 'nuwell-pasta-local';
 const LOJA = 'handles';
@@ -162,8 +164,34 @@ class ControlePastaLocal {
     try {
       const projeto = await this.handle.getDirectoryHandle(nomeProjeto, { create: true });
       await this.#gravarArquivo(projeto, 'deck.ndjson', texto);
+      await this.#completarPacoteDoAgente(projeto, nomeProjeto);
     } catch (erro) {
       console.warn(`[nuwell:pasta-local] Falha ao espelhar "${nomeProjeto}/deck.ndjson":`, erro);
+    }
+  }
+
+  /** Projetos cujo pacote do agente já foi conferido nesta sessão (evita reler a pasta a cada autosave). */
+  #pacoteConferido = new Set<string>();
+
+  /**
+   * Cria `AGENTS.md`, `SKILL.md`, `nuwell.py` e `deck.schema.json` ao lado do deck. Só cria o
+   * que falta: arquivo que já existe (inclusive editado pelo usuário) nunca é sobrescrito.
+   * Uma falha aqui não pode impedir o espelho do deck, que já foi gravado.
+   */
+  async #completarPacoteDoAgente(projeto: HandlePastaLocal, nomeProjeto: string): Promise<void> {
+    if (this.#pacoteConferido.has(nomeProjeto)) return;
+    try {
+      for (const arquivo of ARQUIVOS_DO_AGENTE) {
+        try {
+          await projeto.getFileHandle(arquivo);
+        } catch (erro) {
+          if ((erro as DOMException)?.name !== 'NotFoundError') throw erro;
+          await this.#gravarArquivo(projeto, arquivo, await conteudoDoArquivoDoAgente(arquivo, nomeProjeto));
+        }
+      }
+      this.#pacoteConferido.add(nomeProjeto);
+    } catch (erro) {
+      console.warn(`[nuwell:pasta-local] Falha ao gravar o pacote do agente em "${nomeProjeto}":`, erro);
     }
   }
 
