@@ -178,6 +178,7 @@ test('blocos de texto, lista, tabela, código e estrutura do deck', { timeout: 1
     };
     const aplicar = async (dialog) => {
       await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await dialog.waitFor({ state: 'detached' });
     };
     const esperarCampo = (id, campo, valor) =>

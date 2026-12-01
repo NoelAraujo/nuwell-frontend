@@ -395,7 +395,9 @@
       <button bind:this={firstButton} type="button" class="block-tools-action" onclick={() => onedit(block.id)}>
         <Icon name="edit" />{block.type === 'codigo'
           ? label('Editar código', 'Edit code')
-          : label('Editar texto', 'Edit text')}
+          : block.type === 'atividade'
+            ? label('Editar pergunta', 'Edit question')
+            : label('Editar texto', 'Edit text')}
       </button>
       <button
         type="button"

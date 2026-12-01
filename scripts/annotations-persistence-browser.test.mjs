@@ -71,6 +71,7 @@ test(
       await page.getByLabel('Título', { exact: true }).fill('Segunda ocorrência');
       await page.getByRole('button', { name: 'Adicionar comentário', exact: true }).click();
       await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
+      await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await page.locator('dialog.block-studio-reference[open]').waitFor({ state: 'detached' });
       let persisted;
       for (let attempt = 0; attempt < 100; attempt++) {

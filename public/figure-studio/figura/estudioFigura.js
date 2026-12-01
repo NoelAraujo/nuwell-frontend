@@ -968,7 +968,7 @@
       active === key
         ? `<section class="tool block-studio-tool-row is-active" data-active-tool="${key}"><header class="block-studio-tool-head"><div><h3>${t(`figure.${key}`)}</h3><p class="block-studio-description">${t(`figure.${key}.help`)}</p></div><div class="block-studio-figure-history"><button data-figure-undo aria-label="${t("figure.undo")}" title="${t("figure.undo")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12"/></svg></button><button data-figure-redo aria-label="${t("figure.redo")}" title="${t("figure.redo")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4 5 5-5 5m5-5H10a6 6 0 0 0 0 12"/></svg></button></div></header><div class="block-studio-active-slot"></div></section>`
         : `<section class="tool block-studio-tool-row"><header><button data-figure-tool="${key}" class="block-studio-tool-option" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${t(`figure.${key}`)}</span><svg class="block-studio-tool-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></header></section>`;
-    const quickTools = ["crop", "background", "caption", "adjust"];
+    const quickTools = ["replace", "crop", "caption", "adjust"];
     if (panelMode === "quick" && !needle) {
       if (!quickTools.includes(active)) {
         active = "crop";
@@ -1535,6 +1535,9 @@
         // aplicar só leva a legenda (o quadro não vira imagem do projeto).
         model.placeholder = source.matches?.("[data-figure-placeholder]") === true;
       }
+      if (hostOptions.initialTool) active = hostOptions.initialTool;
+      else if (model.placeholder) active = "replace";
+      if (active === "replace") renderPanel();
       if (version !== openVersion || !dialog.open) {
         registrar("carregamento descartado (a janela fechou ou outra abertura começou)", { versao: version, atual: openVersion, janelaAberta: dialog.open });
         return;

@@ -581,7 +581,7 @@
   }
 </script>
 
-{#snippet quadroSubstituirImagem()}
+{#snippet quadroSubstituirImagem(block: Block)}
   <!-- Quadro de wireframe: o estúdio da figura rasteriza este SVG como imagem de partida. -->
   <svg
     class="figure-placeholder-frame"
@@ -592,13 +592,30 @@
   >
     <rect x="0.5" y="0.5" width="159" height="99" /><path d="M0 0 160 100M160 0 0 100" />
   </svg>
-  <span class="figure-placeholder-badge">
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path
-        d="m4 18 5-5 3 3 3-3 5 5"
-      />
-    </svg>{idioma.atual === 'pt-BR' ? 'Substituir imagem' : 'Replace image'}
-  </span>
+  {#if onblockconfigure}
+    <button
+      type="button"
+      class="figure-placeholder-badge"
+      onclick={(event) => {
+        event.stopPropagation();
+        onblockconfigure?.(slide.id, block.id);
+      }}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path
+          d="m4 18 5-5 3 3 3-3 5 5"
+        />
+      </svg>{idioma.atual === 'pt-BR' ? 'Substituir imagem' : 'Replace image'}
+    </button>
+  {:else}
+    <span class="figure-placeholder-badge">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path
+          d="m4 18 5-5 3 3 3-3 5 5"
+        />
+      </svg>{idioma.atual === 'pt-BR' ? 'Substituir imagem' : 'Replace image'}
+    </span>
+  {/if}
 {/snippet}
 
 {#snippet textField(blockId: BlockId, field: string, value: string, hyphenate = true)}
@@ -1069,7 +1086,7 @@
               </div>
             {:else if semImagem}
               <div class="figure-media figure-media--vazia" {...fragmentAttributes(block.id, 'image:0')}>
-                {@render quadroSubstituirImagem()}
+                {@render quadroSubstituirImagem(block)}
               </div>
             {:else if sangria?.id === block.id}<div class="figure-media figure-media--sangria">
                 <img

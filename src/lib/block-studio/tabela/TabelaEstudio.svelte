@@ -33,6 +33,7 @@
     limparColunaTabela,
     moverColunaTabela,
     moverLinhaTabela,
+    aplicarOrdenacaoTabela,
     removerColunaTabela,
     removerLinhaTabela,
     substituirDadosTabular,
@@ -404,6 +405,16 @@
   function alternarOrdenacaoColuna(col: number) {
     tabelaUi.ordenacao = proximoEstadoOrdenacao(tabelaUi.ordenacao, col);
   }
+
+  /** Grava a prévia de ordenação nas linhas; o menu do cabeçalho não promete o que não persiste. */
+  function aplicarOrdenacaoColuna(col: number) {
+    if (!dados) return;
+    const direcao = tabelaUi.ordenacao?.coluna === col ? tabelaUi.ordenacao.direcao : 1;
+    registrarDesfazer(`Coluna "${cabecalhos[col] || `#${col + 1}`}" reordenada.`);
+    sessaoEstudio.atualizarDados(aplicarOrdenacaoTabela(dados, col, direcao));
+    tabelaUi.ordenacao = null;
+    menuGrade = null;
+  }
 </script>
 
 {#snippet criadorRapido()}
@@ -762,6 +773,20 @@
             <path d="m7 15 5 5 5-5" /><path d="m7 9 5-5 5 5" />
           </svg>
           <span>Ordenar coluna</span>
+        </button>
+        <button type="button" role="menuitem" onclick={() => aplicarOrdenacaoColuna(c)}>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M5 12h14" /><path d="m13 6 6 6-6 6" />
+          </svg>
+          <span>Aplicar esta ordem aos dados</span>
         </button>
         <button type="button" role="menuitem" onclick={() => adicionarColunaEm(c)}>
           <svg

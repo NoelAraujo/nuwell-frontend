@@ -54,6 +54,8 @@
   border: 1px solid currentColor;
   border-radius: 999px;
   background: var(--panel);
+  min-height: 0;
+  cursor: pointer;
   font-size: 0.72em;
   font-weight: 600;
   line-height: 1.2;
