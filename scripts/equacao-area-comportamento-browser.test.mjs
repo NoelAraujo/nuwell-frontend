@@ -186,6 +186,7 @@ test(
       assert.deepEqual(erros, [], 'LaTeX inválido não pode gerar erro de página');
       await fonte.fill(String.raw`x^2+y^2=1`);
       await dialogo.getByRole('button', { name: 'Aplicar', exact: true }).click();
+      await dialogo.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await dialogo.waitFor({ state: 'detached' });
       const salvo = await page.evaluate(async (idBloco) => {
         const { editor } = await import('/src/lib/state/editor.svelte.ts');

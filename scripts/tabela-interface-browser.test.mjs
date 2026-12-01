@@ -98,6 +98,7 @@ test(
 
       // 3. Aplica alterações e verifica renderização no slide real
       await dialog.getByRole('button', { name: 'Aplicar' }).click();
+      await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await dialog.waitFor({ state: 'detached' });
 
       // No slide: modo dividido (tabela + gráfico), células com heatmap e novo bloco figura
@@ -128,6 +129,7 @@ test(
       await dialog2.getByRole('switch', { name: 'Exibir gráfico no bloco' }).click();
       await dialog2.locator('.tbl-table').waitFor();
       await dialog2.getByRole('button', { name: 'Aplicar' }).click();
+      await dialog2.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await dialog2.waitFor({ state: 'detached' });
       await bloco.locator('.tbl-slide-table').waitFor();
       assert.equal(await bloco.locator('.tbl-slide-chart').count(), 0);

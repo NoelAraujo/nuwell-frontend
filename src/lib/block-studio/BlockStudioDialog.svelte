@@ -103,6 +103,8 @@
   let graficoDisponivel = $state(false);
   let heatmapDisponivel = $state(false);
   let versaoAnaliseVisualizacoes = 0;
+  /** A última ação de Aplicar concluiu; o rodapé confirma sem fechar a janela. */
+  let aplicado = $state(false);
 
   // O estúdio de equação é o mais pesado: a árvore inteira dele só desce quando
   // o bloco aberto é uma equação, seguindo o padrão SobDemanda das janelas.
@@ -317,6 +319,7 @@
   }
 
   async function aplicar() {
+    estadoEstudio.mensagem = '';
     if (
       bloco?.type === 'codigo' &&
       controlsEl?.querySelector<HTMLInputElement>('input[data-k="linhasDestacadas"]:invalid')
@@ -454,7 +457,9 @@
       estadoEstudio.mensagem = resultado.erro;
       return;
     }
-    fechar();
+    // Aplicar grava e mantém a janela aberta: a sessão já renovou a base, então
+    // o próximo Aplicar parte deste estado. Fechar fica em Cancelar/X/Esc.
+    aplicado = true;
   }
 
   function fechar() {
@@ -495,6 +500,15 @@
       cancelar();
     }
   }
+
+  $effect(() => {
+    void sessaoEstudio.endereco?.blockId;
+    aplicado = false;
+  });
+
+  $effect(() => {
+    if (sessaoEstudio.sujo) aplicado = false;
+  });
 
   $effect(() => {
     const expressao = latexEquacao;
@@ -1311,7 +1325,9 @@
                 (sessaoEstudio.sujo ||
                 (bloco.type === 'comparacao' && Object.values(uiComparacao.pendentes).some(Boolean))
                   ? t('studio.dirty')
-                  : t('studio.local'))}
+                  : aplicado
+                    ? t('studio.applied')
+                    : t('studio.local'))}
             </span>
             <div class="studio-footer-actions">
               <button type="button" disabled={vazadoOcupado} onclick={cancelar}>{t('studio.cancel')}</button>

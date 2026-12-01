@@ -98,6 +98,7 @@ const mensagens: Catálogo = {
     'Editing a copy of the block. Apply to confirm.',
   ],
   'studio.dirty': ['Há alterações não aplicadas.', 'There are unapplied changes.'],
+  'studio.applied': ['Alterações aplicadas. Continue ajustando ou feche.', 'Changes applied. Keep adjusting or close.'],
   'studio.error': ['Não foi possível concluir a ação.', 'The action could not be completed.'],
   'studio.close': ['Fechar', 'Close'],
   'studio.editType': ['Editar {type}', 'Edit {type}'],

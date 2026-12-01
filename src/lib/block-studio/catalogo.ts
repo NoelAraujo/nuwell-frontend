@@ -389,7 +389,7 @@ const catalogos: Record<BlockType, StudioCatalogEntry> = {
     type: 'figura',
     label: 'type.figura',
     subtitle: 'tool.replace',
-    quickTools: ['crop', 'background', 'caption', 'adjust'],
+    quickTools: ['replace', 'crop', 'caption', 'adjust'],
     tools: [
       tool('replace', 'tool.replace', 'imagem', false, 'content', 'imagem trocar substituir upload replace image'),
       tool('crop', 'tool.crop', 'imagem', true, 'convert', 'recortar corte enquadrar zoom crop trim'),
@@ -538,7 +538,7 @@ const catalogos: Record<BlockType, StudioCatalogEntry> = {
     type: 'tabela',
     label: 'type.tabela',
     subtitle: 'tool.editTable',
-    quickTools: ['editTable', 'structure', 'heatmap', 'chart'],
+    quickTools: ['editTable', 'structure', 'sort', 'heatmap', 'chart'],
     tools: [
       tool('editTable', 'tool.editTable', 'dados', true, 'table', 'editar células valores cell edit'),
       tool('structure', 'tool.structure', 'estrutura', true, 'table', 'linhas colunas adicionar remover rows columns'),

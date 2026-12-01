@@ -64,6 +64,7 @@ test('Configurar bloco abre e reabre o estúdio de cada equação', { timeout: 9
       estadoEstudio.ferramentaAtiva = 'plot';
     });
     await initialDialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    await initialDialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await initialDialog.waitFor({ state: 'detached' });
     await page.locator('#main-preview [data-block="eq-a"] .js-plotly-plot').waitFor();
     for (let i = 0; i < 6; i++) {
