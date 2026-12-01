@@ -119,6 +119,8 @@ test('2D: domínio editado persiste e palco/tela cheia mantêm proporção', { t
     );
     const inicioAplicar = Date.now();
     await dialogo.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    // Aplicar não fecha mais o estúdio (ajustes em série): fechar por Cancelar, que não desfaz o aplicado.
+    await dialogo.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await dialogo.waitFor({ state: 'detached' });
     await page.waitForFunction(
       () =>

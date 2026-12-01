@@ -151,6 +151,9 @@ test(
         'não deve perder foco ao digitar no título',
       );
       await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+      // Aplicar não fecha mais o estúdio (ajustes em série): fechar por Cancelar, que não desfaz o aplicado.
+      await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+      await dialog.waitFor({ state: 'hidden' });
       const saved = await page.evaluate(async () => {
         const { editor } = await import('/src/lib/state/editor.svelte.ts');
         return JSON.parse(

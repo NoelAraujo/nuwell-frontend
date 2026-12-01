@@ -123,6 +123,8 @@ test(
       await dialog.locator('#dinamico-screen').selectOption('grade');
       await dialog.screenshot({ path: 'docs/evidencias/foto-legenda-e-dinamico/estudio-dinamico.png' });
       await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+      // Aplicar não fecha mais o estúdio (ajustes em série): fechar por Cancelar, que não desfaz o aplicado.
+      await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });
       const chosen = (await dados()).find((b) => b.id === dynamicId).data;
       assert.equal(chosen.titulo, 'Um novo começo');

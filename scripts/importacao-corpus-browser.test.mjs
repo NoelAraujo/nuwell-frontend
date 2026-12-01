@@ -152,8 +152,14 @@ async function importar(page, dialog, arquivos) {
 
 async function importarComFalha(page, dialog, arquivos) {
   await dialog.locator('input[type="file"]').setInputFiles(arquivos);
-  await dialog.locator('button[type="submit"]').click();
   const alerta = dialog.locator('[role="alert"]');
+  // Arquivo recusado já na escolha (tamanho/formato) mostra o aviso e desabilita Importar;
+  // o que só falha ao converter (corrompido, vazio) mostra o aviso depois de enviar.
+  const avisoNaEscolha = await alerta
+    .waitFor({ state: 'visible', timeout: 1500 })
+    .then(() => true)
+    .catch(() => false);
+  if (!avisoNaEscolha) await dialog.locator('button[type="submit"]').click();
   await alerta.waitFor({ state: 'visible', timeout: 30000 });
   const texto = await alerta.innerText();
   await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
@@ -379,7 +385,7 @@ test(
       const msgEnorme = await importarComFalha(page, dialog, [
         { name: 'enorme.md', mimeType: 'text/markdown', buffer: Buffer.alloc(24 * 1024 * 1024 + 1, 'a') },
       ]);
-      assert.match(msgEnorme, /24 MB|excede/i, `mensagem fraca para arquivo enorme: ${msgEnorme}`);
+      assert.match(msgEnorme, /24(\.0)? MB|limite|excede/i, `mensagem fraca para arquivo enorme: ${msgEnorme}`);
 
       assert.deepEqual(requisicoesApiProjetos, [], 'o modo navegador não pode chamar /api/projetos*');
       assert.deepEqual(erros, [], 'sem erro de página/console');

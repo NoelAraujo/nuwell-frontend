@@ -126,6 +126,8 @@ test('dinâmico: LaTeX, navegação única, cores compartilhadas e movimento per
     await page.setViewportSize({ width: 1000, height: 800 });
     assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'janela sem overflow horizontal');
     await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    // Aplicar não fecha mais o estúdio (ajustes em série): fechar por Cancelar, que não desfaz o aplicado.
+    await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await dialog.waitFor({ state: 'hidden' });
     await editor.locator('h1 .latex-math[data-latex="x^2+y^2"]').waitFor();
     const saved = await page.evaluate(async () => {

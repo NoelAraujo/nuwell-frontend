@@ -148,6 +148,8 @@ test(
       );
       await dialog.locator('button[data-choice=visual][data-v=sombra]').click();
       await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+      // Aplicar não fecha mais o estúdio (ajustes em série): fechar por Cancelar, que não desfaz o aplicado.
+      await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });
       assert.equal(await caixa('a').getAttribute('data-box-visual'), 'sombra');
       const ndjson = await page.evaluate(async () =>

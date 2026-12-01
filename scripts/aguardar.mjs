@@ -59,7 +59,10 @@ export async function aguardarAssentar(page, { alvo = '.main-preview', quadros =
         let estaveis = 0;
         const quadro = () => {
           const atual = medir();
-          const semAnimacao = document.getAnimations().length === 0;
+          // Animação com `fill: both` já terminada continua listada por getAnimations(): só conta a que ainda corre.
+          const semAnimacao = document
+            .getAnimations()
+            .every((a) => a.playState === 'finished' || a.playState === 'idle');
           estaveis = atual !== 'ausente' && atual === anterior && semAnimacao ? estaveis + 1 : 0;
           anterior = atual;
           if (estaveis >= quadros) return resolve(true);

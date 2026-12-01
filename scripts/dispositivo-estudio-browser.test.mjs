@@ -161,6 +161,8 @@ test(
       await mkdir('docs/evidencias/dispositivo', { recursive: true });
       await page.locator('dialog[open]').screenshot({ path: 'docs/evidencias/dispositivo/estudio.png' });
       await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
+      // Aplicar não fecha mais o estúdio (ajustes em série): fechar por Cancelar, que não desfaz o aplicado.
+      await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
       await page.locator('dialog[open]').waitFor({ state: 'hidden' });
       const salvo = await atual();
       assert.equal(salvo.aparelho, 'conjunto');

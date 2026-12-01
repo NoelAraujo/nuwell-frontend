@@ -153,6 +153,8 @@ test('aparência por bloco: o estúdio aplica, renderiza, desfaz, persiste e dup
     await ferramenta('spacing');
     await dialog.locator('[data-choice="alinhamento"][data-v="center"]').click();
     await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    // Aplicar não fecha mais o estúdio (ajustes em série): fechar por Cancelar, que não desfaz o aplicado.
+    await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await dialog.waitFor({ state: 'hidden' });
 
     const esperado = { corTexto: '#ff0000', corFundo: '#00ff00', alinhamento: 'center' };

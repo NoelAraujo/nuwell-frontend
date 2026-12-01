@@ -106,11 +106,11 @@ test('a busca das configurações encontra o tema nos dois idiomas (P6)', () => 
     });
     const achados = searchGlobalSettings(entradas, consulta);
     assert.ok(
-      achados.some((entrada) => entrada.target === 'global-theme'),
+      achados.some((entrada) => entrada.target === 'global-theme-light'),
       `${locale}: busca "${consulta}" não encontra o tema`,
     );
     assert.ok(
-      entradas.some((entrada) => entrada.target === 'global-theme' && entrada.label === rotulo),
+      entradas.some((entrada) => entrada.target === 'global-theme-light' && entrada.label === rotulo),
       `${locale}: rótulo do tema divergente (${rotulo})`,
     );
   }
