@@ -338,7 +338,7 @@ test('blocos de texto, lista, tabela, código e estrutura do deck', { timeout: 1
       await fecharDialogos();
       const inicial = await deck();
       assert.equal(inicial.slides.length, 4);
-      await page.locator('button[aria-label="Adicionar slide em branco depois do atual"]').click();
+      await page.locator('button[aria-label="Novo slide com título e texto depois do atual"]').click();
       await esperarSlides(5);
       await page.keyboard.press('Control+d');
       await esperarSlides(6);

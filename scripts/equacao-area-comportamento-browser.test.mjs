@@ -152,7 +152,7 @@ test(
       const paleta = page.locator('.estrutura-paleta');
       await paleta.waitFor({ state: 'visible' });
       await paleta.getByRole('menuitem', { name: /Dados e matemática/ }).click();
-      await paleta.getByRole('menuitem', { name: /^Equação/ }).click();
+      await paleta.locator('[data-atalho="equacao"]').click();
       await aguardarCondicao(
         page,
         async () => {

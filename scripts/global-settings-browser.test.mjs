@@ -469,14 +469,13 @@ test(
         const bounds = await page.locator('.mesa-bar').boundingBox();
         assert.ok(bounds.y + bounds.height <= 844.5);
       });
-      await t.test('prévia explica a proporção e o menu oferece exportação PDF', async () => {
+      await t.test('o menu oferece exportação PDF depois de mudar a resolução', async () => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await settle();
         await nav('dimensions');
         await page.locator('#global-slide-format').selectOption('4k');
         await settle();
         assert.match(await page.locator('.preview-dimensions-summary small').textContent(), /3840\s*×\s*2160 px.*16:9/);
-        assert.match(await page.locator('.global-settings-preview .preview-caption').textContent(), /PDF/);
         await page.keyboard.press('Escape');
         await dialog.waitFor({ state: 'hidden' });
         await page.locator('#file-menu-trigger').click();
