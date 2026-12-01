@@ -15,6 +15,7 @@
   } from './atividades/formatacao';
   import MonitorListaAlunos from './monitor/MonitorListaAlunos.svelte';
   import { BORDAS_JANELA, NOME_BORDA_JANELA, criarJanelaMonitor } from './monitor/monitorJanela.svelte';
+  import { formatarCodigoAcesso } from '../../backend/codigoAcesso';
 
   const janela = criarJanelaMonitor();
 
@@ -207,10 +208,10 @@
       <section class="cam-session-hero" aria-label="Código de acesso da sessão">
         <div class="cam-session-code-card">
           <span class="cam-session-hero-label">Código de acesso</span>
-          <strong class="cam-session-code">{accessCode}</strong>
+          <strong class="cam-session-code">{formatarCodigoAcesso(accessCode)}</strong>
           <div class="cam-join-row">
             <span class="cam-join-text">
-              Alunos: acesse <code>/join</code> com o código <strong>{accessCode}</strong>
+              Alunos: acesse <code>/join</code> com o código <strong>{formatarCodigoAcesso(accessCode)}</strong>
             </span>
             <button type="button" class="cam-copy-btn" onclick={copyJoinInfo}>
               {copiedJoin ? 'Link copiado' : 'Copiar link'}
@@ -538,7 +539,7 @@
     display: block;
     max-width: 100%;
     font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-    font-size: min(calc(clamp(2.6rem, 13cqw, 4.5rem) * var(--cam-font-scale, 1)), 15cqw);
+    font-size: min(calc(clamp(2.6rem, 13cqw, 4.5rem) * var(--cam-font-scale, 1)), 13cqw);
     font-weight: 800;
     letter-spacing: 0.06em;
     line-height: 1.05;

@@ -9,3 +9,14 @@ export function gerarCodigoAcessoSessao(): string {
   for (const byte of bytes) codigo += ALFABETO[byte % ALFABETO.length];
   return codigo;
 }
+
+/** `ABCD2345` → `ABCD-2345` para leitura em voz alta e projeção. Outros formatos passam sem mudança. */
+export function formatarCodigoAcesso(codigo: string): string {
+  return /^[A-Z0-9]{8}$/.test(codigo) ? `${codigo.slice(0, 4)}-${codigo.slice(4)}` : codigo;
+}
+
+/** O que o aluno digita (`abcd-2345`, `ABCD 2345`) vira o código da sessão (`ABCD2345`). */
+export function normalizarCodigoAcesso(texto: string): string {
+  const limpo = texto.trim().toUpperCase();
+  return /^[A-Z0-9]{4}[\s-][A-Z0-9]{4}$/.test(limpo) ? limpo.replace(/[\s-]/, '') : limpo;
+}

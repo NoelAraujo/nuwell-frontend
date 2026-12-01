@@ -170,7 +170,7 @@ test('atividades de código reais: digitação e reconstrução, professor × al
           { cause: erro },
         );
       }
-      return (await monitor.locator('.cam-session-code').innerText()).trim();
+      return (await monitor.locator('.cam-session-code').innerText()).trim().replace(/-/g, '');
     };
     const esperarPercentual = async () => {
       await professor.waitForFunction(

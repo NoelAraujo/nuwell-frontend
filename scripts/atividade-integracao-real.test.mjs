@@ -218,7 +218,7 @@ test(
         .evaluateAll((nos) => nos.map((no) => [...no.classList].find((c) => c.startsWith('borda-'))).sort());
       assert.deepEqual(alcas, ['borda-e', 'borda-s', 'borda-se', 'borda-sw', 'borda-w']);
       await verificarGestosDaJanela(professor, monitor);
-      const codigo = (await monitor.locator('.lam-codigo').innerText()).trim();
+      const codigo = (await monitor.locator('.lam-codigo').innerText()).trim().replace(/-/g, '');
       assert.match(codigo, /^[A-Z0-9]{8}$/);
       assert.match(await monitor.locator('.lam-badge').innerText(), /Quiz/i);
 

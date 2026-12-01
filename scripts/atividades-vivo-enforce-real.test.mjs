@@ -111,7 +111,9 @@ async function iniciar(id) {
   await bloco.getByRole('button', { name: 'Iniciar atividade' }).dispatchEvent('click');
   await monitor.waitFor();
   await monitor.locator('.lam-codigo').waitFor({ timeout: 15000 });
-  const valor = (await monitor.locator('.lam-codigo').innerText()).trim();
+  const exibido = (await monitor.locator('.lam-codigo').innerText()).trim();
+  assert.match(exibido, /^[A-Z0-9]{4}-[A-Z0-9]{4}$/, 'o monitor exibe o código como XXXX-XXXX');
+  const valor = exibido.replace('-', '');
   assert.match(valor, /^[A-Z0-9]{8}$/);
   return valor;
 }

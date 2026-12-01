@@ -25,6 +25,7 @@
   import StudentNameEditor from './StudentNameEditor.svelte';
   import StudentJoinForm from './StudentJoinForm.svelte';
   import AtividadeInterativaAluno from '../../atividade/aluno/AtividadeInterativaAluno.svelte';
+  import { formatarCodigoAcesso, normalizarCodigoAcesso } from '../../../backend/codigoAcesso';
   import {
     atividadeExpirada,
     calcularSegundosRestantes,
@@ -350,7 +351,7 @@
 
   async function joinSession(event?: SubmitEvent) {
     event?.preventDefault();
-    const code = accessCodeInput.trim().toUpperCase();
+    const code = normalizarCodigoAcesso(accessCodeInput);
     if (code.length < 3) {
       joinError = 'Informe o código da sessão (mínimo 3 caracteres).';
       return;
@@ -525,7 +526,7 @@
   {:else}
     <header class="student-header">
       <div class="header-left">
-        <span class="session-badge">Sessão {joinedSessionId}</span>
+        <span class="session-badge">Sessão {formatarCodigoAcesso(joinedSessionId)}</span>
         <StudentNameEditor name={joinedStudentName} onrename={trocarNome} />
       </div>
 

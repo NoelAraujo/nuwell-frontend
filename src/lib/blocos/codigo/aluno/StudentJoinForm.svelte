@@ -25,7 +25,7 @@
           type="text"
           class="field-input field-code"
           bind:value={accessCodeInput}
-          placeholder="Ex: ABC123"
+          placeholder="Ex: ABCD-2345"
           autocomplete="off"
           autocapitalize="characters"
           maxlength={64}

@@ -15,6 +15,7 @@
     calcularSegundosRestantes,
     formatarDuracao,
   } from '../codigo/atividades/formatacao';
+  import { formatarCodigoAcesso } from '../../backend/codigoAcesso';
   import { BORDAS_JANELA, NOME_BORDA_JANELA, criarJanelaMonitor } from '../codigo/monitor/monitorJanela.svelte';
   import {
     calcularPorcentagemOpcao,
@@ -217,12 +218,11 @@
 
       <section class="lam-hero" aria-label="Código de acesso da sessão">
         <span class="lam-hero-rotulo">Código de acesso</span>
-        <strong class="lam-codigo">{codigo}</strong>
+        <strong class="lam-codigo">{formatarCodigoAcesso(codigo)}</strong>
         <div class="lam-join">
-          <span>Alunos: acesse <code>/join</code> com o código <strong>{codigo}</strong></span><button
-            type="button"
-            onclick={copiarLink}
-          >
+          <span>
+            Alunos: acesse <code>/join</code> com o código <strong>{formatarCodigoAcesso(codigo)}</strong>
+          </span><button type="button" onclick={copiarLink}>
             {linkCopiado ? 'Link copiado' : 'Copiar link'}
           </button>
         </div>
@@ -513,7 +513,7 @@
   .lam-codigo {
     display: block;
     font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: min(calc(clamp(2.4rem, 12cqw, 4.2rem) * var(--lam-font-scale, 1)), 15cqw);
+    font-size: min(calc(clamp(2.4rem, 12cqw, 4.2rem) * var(--lam-font-scale, 1)), 13cqw);
     font-weight: 800;
     letter-spacing: 0.06em;
     line-height: 1.05;
