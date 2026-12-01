@@ -14,10 +14,13 @@
   import { importWorkspaceBeamer, type EstagioImportacao } from './import';
   import {
     ACCEPT_IMPORT_NAVEGADOR,
+    EXTENSOES_IMPORTACAO_NAVEGADOR,
     importarNoNavegador,
     type ProgressoImportacaoNavegador,
   } from '../importacao/clienteNavegador';
+  import { LIMITE_IMPORTACAO } from '../importacao/pacote';
   import { registrarEvento } from '../analytics/registrar';
+  import { armazenamentoLocal } from '../windows/armazenamento';
   import { ACCEPT_IMPORT, ehEntradaPrincipal, nomeRelativo } from './dashboardDialogsArquivos';
   import type { ModalKind, Props } from './dashboardDialogsTipos';
 
@@ -32,6 +35,8 @@
 
   let dialogEl = $state<HTMLDialogElement>();
   let importInputEl = $state<HTMLInputElement>();
+  const armazenamento = armazenamentoLocal();
+  const CHAVE_ULTIMO_PROJETO = 'nuwell-dashboard:ultimo-projeto';
 
   let modalKind = $state<ModalKind | null>(null);
   let busy = $state(false);
@@ -58,6 +63,7 @@
   let importStage = $state<EstagioImportacao | ''>('');
   let importProgresso = $state<ProgressoImportacaoNavegador | null>(null);
   let importDragOver = $state(false);
+  let importErroArquivo = $state('');
   let importAbort: AbortController | null = null;
 
   // --- Mover ---
@@ -149,8 +155,23 @@
       : [],
   );
 
+  function projetoDaVisao(): string {
+    const visao = workspaceState.visao;
+    if (!visao.startsWith('project:')) return '';
+    const id = visao.slice('project:'.length);
+    return projetoPorId(id) ? id : '';
+  }
+
+  function lembrarProjeto(id: string) {
+    if (projetoPorId(id)) armazenamento.gravar(CHAVE_ULTIMO_PROJETO, id);
+  }
+
   function projetoInicial(preferido?: string): string {
     if (preferido && projetoPorId(preferido)) return preferido;
+    const daVisao = projetoDaVisao();
+    if (daVisao) return daVisao;
+    const ultimo = armazenamento.ler(CHAVE_ULTIMO_PROJETO);
+    if (ultimo && projetoPorId(ultimo)) return ultimo;
     return listaProjetos[0]?.id ?? '';
   }
 
@@ -219,6 +240,7 @@
     novaTituloEditado = false;
     novaTitulo = origem ? (pt ? `${origem.titulo} (cópia)` : `${origem.titulo} (copy)`) : '';
     novaProjetoId = projetoInicial(opcoes?.projetoId ?? origem?.projetoId);
+    lembrarProjeto(novaProjetoId);
     novaAutor = '';
     novaInstituicao = '';
     novaAssunto = '';
@@ -226,17 +248,20 @@
     void mostrarModal('nova');
   }
 
-  export function abrirImportar(opcoes?: { substituirId?: string; projetoId?: string }) {
+  export function abrirImportar(opcoes?: { substituirId?: string; projetoId?: string; arquivos?: File[] }) {
     const alvo = opcoes?.substituirId ? apresentacaoPorId(opcoes.substituirId) : undefined;
     importFiles = [];
     importPrincipal = '';
     importTitulo = '';
     importSubstituirId = alvo?.id ?? '';
     importProjetoId = projetoInicial(opcoes?.projetoId ?? alvo?.projetoId);
+    lembrarProjeto(importProjetoId);
     importStage = '';
     importProgresso = null;
     importDragOver = false;
+    importErroArquivo = '';
     void mostrarModal('importar');
+    if (opcoes?.arquivos?.length) definirArquivosImport(opcoes.arquivos);
   }
 
   export function abrirMover(alvo: { kind: 'deck' | 'bulk' | 'project'; ids: string[] }) {
@@ -295,12 +320,50 @@
     }
   }
 
+  function formatarTamano(bytes: number): string {
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function extensaoDe(nome: string): string {
+    const minusculo = nome.toLowerCase();
+    const ponto = minusculo.lastIndexOf('.');
+    return ponto >= 0 ? minusculo.slice(ponto) : '';
+  }
+
   function definirArquivosImport(files: FileList | File[] | null) {
     if (!files) return;
     const arr = Array.from(files);
     if (!arr.length) return;
     importFiles = arr;
     erro = '';
+    const aceitas = new Set<string>([
+      ...EXTENSOES_IMPORTACAO_NAVEGADOR,
+      ...ACCEPT_IMPORT.split(',')
+        .map((ext) => ext.trim().toLowerCase())
+        .filter(Boolean),
+    ]);
+    const recusados = arr.filter((arquivo) => !aceitas.has(extensaoDe(arquivo.name)));
+    const grandes = arr.filter((arquivo) => arquivo.size > LIMITE_IMPORTACAO);
+    const total = arr.reduce((soma, arquivo) => soma + arquivo.size, 0);
+    if (recusados.length) {
+      const nomes = recusados.map((arquivo) => arquivo.name).join(', ');
+      importErroArquivo = pt
+        ? `${recusados.length === 1 ? 'Este arquivo não é aceito' : 'Estes arquivos não são aceitos'}: ${nomes}`
+        : `${recusados.length === 1 ? 'This file is not accepted' : 'These files are not accepted'}: ${nomes}`;
+    } else if (grandes.length) {
+      const nome = grandes[0]?.name ?? '';
+      const tamanho = formatarTamano(grandes[0]?.size ?? 0);
+      importErroArquivo = pt
+        ? `${nome} tem ${tamanho}; o limite é ${formatarTamano(LIMITE_IMPORTACAO)}.`
+        : `${nome} is ${tamanho}; the limit is ${formatarTamano(LIMITE_IMPORTACAO)}.`;
+    } else if (total > LIMITE_IMPORTACAO) {
+      importErroArquivo = pt
+        ? `Os arquivos somam ${formatarTamano(total)}; o limite é ${formatarTamano(LIMITE_IMPORTACAO)}.`
+        : `The files total ${formatarTamano(total)}; the limit is ${formatarTamano(LIMITE_IMPORTACAO)}.`;
+    } else {
+      importErroArquivo = '';
+    }
     const principais = arr.filter(ehEntradaPrincipal);
     if (principais.length > 0) {
       const nomes = principais.map(nomeRelativo);
@@ -395,6 +458,10 @@
     if (busy) return;
     if (!importFiles.length) {
       erro = pt ? 'Selecione ou arraste os arquivos para importar.' : 'Select or drop files to import.';
+      return;
+    }
+    if (importErroArquivo) {
+      erro = importErroArquivo;
       return;
     }
     if (!importProjetoId) {
@@ -885,6 +952,7 @@
             ariaLabel={pt ? 'Projeto de destino' : 'Destination project'}
             onchange={(val) => {
               novaProjetoId = val;
+              lembrarProjeto(val);
             }}
           />
           {#if pastaHerdadaNova}
@@ -935,11 +1003,11 @@
         <h2>
           {importSubstituirId
             ? pt
-              ? 'Substituir slides por Beamer / Markdown'
-              : 'Replace slides from Beamer / Markdown'
+              ? 'Substituir slides por arquivo'
+              : 'Replace slides from file'
             : pt
-              ? 'Importar Beamer / Markdown'
-              : 'Import Beamer / Markdown'}
+              ? 'Importar apresentação'
+              : 'Import presentation'}
         </h2>
         {@render botaoFechar(false)}
       </header>
@@ -1098,6 +1166,7 @@
             ariaLabel={pt ? 'Projeto de destino' : 'Destination project'}
             onchange={(val) => {
               importProjetoId = val;
+              lembrarProjeto(val);
             }}
           />
           {#if pastaHerdadaImport}
@@ -1108,10 +1177,30 @@
           {/if}
         </div>
 
+        {#if importErroArquivo}
+          <p class="dash-modal-error" role="alert">{importErroArquivo}</p>
+        {/if}
+
         {#if busy}
           <div class="dash-import-progress" role="status">
-            <div class="dash-import-bar" use:skeleton={true}></div>
-            <span title={importProgresso?.detalhe}>{textoProgressoImport(importStage)}</span>
+            {#if importProgresso?.porcentagem !== undefined && importStage === 'prepare'}
+              <div
+                class="dash-import-bar"
+                role="progressbar"
+                aria-label={pt ? 'Progresso da importação' : 'Import progress'}
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow={Math.round(importProgresso.porcentagem)}
+              >
+                <span style:width={`${Math.min(100, Math.max(0, importProgresso.porcentagem))}%`}></span>
+              </div>
+            {:else}
+              <div class="dash-import-bar indeterminate" use:skeleton={true}></div>
+            {/if}
+            <span>{textoProgressoImport(importStage)}</span>
+            {#if importProgresso?.detalhe}
+              <small class="dash-import-detail">{importProgresso.detalhe}</small>
+            {/if}
           </div>
         {/if}
 
@@ -1122,7 +1211,11 @@
         <button type="button" class="dash-btn" onclick={fechar}>
           {busy ? (pt ? 'Cancelar importação' : 'Cancel import') : pt ? 'Cancelar' : 'Cancel'}
         </button>
-        <button type="submit" class="dash-btn dash-btn-primary" disabled={busy || importFiles.length === 0}>
+        <button
+          type="submit"
+          class="dash-btn dash-btn-primary"
+          disabled={busy || importFiles.length === 0 || Boolean(importErroArquivo)}
+        >
           {busy ? (pt ? 'Importando…' : 'Importing…') : pt ? 'Importar' : 'Import'}
         </button>
       </footer>
@@ -1526,5 +1619,21 @@
     width: 100%;
     height: 8px;
     border-radius: 999px;
+    overflow: hidden;
+    background: var(--dash-n-150, #edf0f1);
+  }
+
+  .dash-import-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--dash-accent, #256779);
+    transition: width 150ms var(--dash-ease-out, ease-out);
+  }
+
+  .dash-import-detail {
+    font-size: 12px;
+    color: var(--dash-muted);
+    overflow-wrap: anywhere;
   }
 </style>
