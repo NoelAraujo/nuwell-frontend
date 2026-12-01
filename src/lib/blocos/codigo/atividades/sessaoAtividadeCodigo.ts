@@ -3,6 +3,7 @@ import { titleText } from '../../../data/slides';
 import { codeActivityStore, type CodeActivityStore } from '../../../backend/codeActivityStore.svelte';
 import { liveActivityStore } from '../../../backend/liveActivityStore.svelte';
 import { socketStore } from '../../../backend/socketStore.svelte';
+import { lerPreferenciasAtividade } from '../../../state/preferenciasAtividade';
 
 /** Inicia a atividade ao vivo de um bloco `codigo` no palco ou na apresentação. */
 export function iniciarAtividadeDoBloco({
@@ -21,6 +22,7 @@ export function iniciarAtividadeDoBloco({
   const targetSlide = slides.find((item) => item.id === slideId) ?? fallbackSlide;
   const slideTitle =
     block.data.titulo?.trim() || titleText(targetSlide)?.trim() || targetSlide.category?.trim() || undefined;
+  const lembrado = lerPreferenciasAtividade();
 
   void (async () => {
     if (liveActivityStore.activeProgress?.activity.status === 'active') {
@@ -33,8 +35,8 @@ export function iniciarAtividadeDoBloco({
       language: block.data.linguagem,
       sourceCode: block.data.codigo,
       mode,
-      durationSeconds: block.data.atividades?.durationSeconds,
-      maxStudents: block.data.atividades?.maxStudents,
+      durationSeconds: block.data.atividades?.durationSeconds ?? lembrado.durationSeconds,
+      maxStudents: block.data.atividades?.maxStudents ?? lembrado.maxStudents,
     });
   })();
 

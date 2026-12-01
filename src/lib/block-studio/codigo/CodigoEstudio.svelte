@@ -9,6 +9,7 @@
   import type { RunResult } from '../../blocos/codigo/execucao/outputBlocks';
   import { executarCodigoDoBloco } from '../executarCodigo';
   import { estadoEstudio } from '../../state/editorStudio.svelte';
+  import { lerPreferenciasAtividade, salvarPreferenciasAtividade } from '../../state/preferenciasAtividade';
   import type { BlockAppearance } from '../../types';
   import { colorsMatch, contrastText, palette } from '../cores';
   import { t } from '../i18n';
@@ -185,11 +186,17 @@
   const totalLines = $derived(Math.max(1, (codeDraft || '').split('\n').length));
   const highlightedSet = $derived(new Set(dados.linhasDestacadas ?? []));
 
+  let ultimaEscolha = $state(lerPreferenciasAtividade());
+  $effect(() => {
+    void dados;
+    ultimaEscolha = lerPreferenciasAtividade();
+  });
   const atividades = $derived({
     typing: dados.atividades?.typing ?? PADROES_ATIVIDADES_CODIGO.typing,
     reconstruction: dados.atividades?.reconstruction ?? PADROES_ATIVIDADES_CODIGO.reconstruction,
-    durationSeconds: dados.atividades?.durationSeconds ?? PADROES_ATIVIDADES_CODIGO.durationSeconds,
-    maxStudents: dados.atividades?.maxStudents ?? PADROES_ATIVIDADES_CODIGO.maxStudents,
+    durationSeconds:
+      dados.atividades?.durationSeconds ?? ultimaEscolha.durationSeconds ?? PADROES_ATIVIDADES_CODIGO.durationSeconds,
+    maxStudents: dados.atividades?.maxStudents ?? ultimaEscolha.maxStudents ?? PADROES_ATIVIDADES_CODIGO.maxStudents,
   });
 
   function onTitleInput(value: string) {
@@ -280,12 +287,15 @@
   }
 
   function updateAtividades(patch: Partial<typeof atividades>) {
-    atualizar({
-      atividades: {
-        ...atividades,
-        ...patch,
-      },
+    const proximas = {
+      ...atividades,
+      ...patch,
+    };
+    salvarPreferenciasAtividade({
+      durationSeconds: proximas.durationSeconds,
+      maxStudents: proximas.maxStudents,
     });
+    atualizar({ atividades: proximas });
   }
 
   async function runNow() {

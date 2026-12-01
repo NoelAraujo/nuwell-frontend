@@ -8,6 +8,7 @@
   import { sessionStore } from '../../backend/sessionStore.svelte';
   import { socketStore } from '../../backend/socketStore.svelte';
   import { registrarEvento } from '../../analytics/registrar';
+  import { idioma } from '../../state/idioma.svelte';
   import { ZOOM_DEFAULT, ZOOM_STEP } from '../../zoom/zoomLimits';
   import {
     atividadeExpirada,
@@ -23,6 +24,11 @@
     modalidadeDoProgresso,
     rotuloModalidadeAtividade,
   } from './formatacao';
+  import { ControlePausaSessao } from './pausaSessao.svelte';
+
+  const en = $derived(idioma.atual === 'en-US');
+  const txt = (pt: string, inglês: string) => (en ? inglês : pt);
+  const pausa = new ControlePausaSessao();
 
   const janela = criarJanelaMonitor({
     storageKey: 'nuwell:live-activity-monitor-bounds',
@@ -33,6 +39,8 @@
 
   let agora = $state(Date.now());
   let linkCopiado = $state(false);
+  let codigoCopiado = $state(false);
+  let erroCopia = $state<string | null>(null);
   let fotoAberta = $state<string | null>(null);
 
   /** Fotos dos alunos são protegidas por Bearer: viram object URL e são revogadas ao fechar o monitor. */
@@ -58,8 +66,15 @@
   const segundosRestantes = $derived(calcularSegundosRestantes(atividade, agora));
   const percentualRestante = $derived(calcularPercentualTempoRestante(atividade, segundosRestantes));
   const codigo = $derived(sessionStore.accessCode || atividade?.sessionCode || sessionStore.sessionId || '------');
+  const codigoFormatado = $derived(formatarCodigoAcesso(codigo));
   const caminhoJoin = $derived(`/join?code=${encodeURIComponent(codigo)}`);
   const linkJoin = $derived(typeof window !== 'undefined' ? `${window.location.origin}${caminhoJoin}` : caminhoJoin);
+  /** Em localhost/127.0.0.1 o link não abre no celular do aluno; só o código funciona. */
+  const origemLocal = $derived(
+    typeof window !== 'undefined' &&
+      (/^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/.test(window.location.origin) ||
+        window.location.protocol === 'file:'),
+  );
   const rotuloModalidade = $derived(rotuloModalidadeAtividade(modalidadeDoProgresso(progresso)));
   const titulo = $derived((atividade?.slideTitle || atividade?.title || '').trim() || 'Atividade ao vivo');
   const opcoes = $derived(
@@ -78,6 +93,12 @@
   );
   const alunosEscolha = $derived(isQuizProgress(progresso) || isPoolProgress(progresso) ? progresso.students : []);
   const respostas = $derived(isOpenResponseProgress(progresso) ? progresso.responses : []);
+  const acertos = $derived(idCorreta ? alunosEscolha.filter((aluno) => aluno.optionId === idCorreta).length : null);
+
+  $effect(() => {
+    const id = atividade?.id;
+    if (id && atividade?.status === 'active') void pausa.sincronizar();
+  });
 
   $effect(() => {
     if (atividade?.status !== 'active') return;
@@ -95,17 +116,44 @@
     return { destroy: () => anterior?.isConnected && anterior.focus() };
   }
 
+  async function copiarCodigo() {
+    if (typeof navigator === 'undefined' || !navigator.clipboard) {
+      erroCopia = txt('Selecione o código e copie manualmente.', 'Select the code and copy it manually.');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(codigoFormatado);
+      codigoCopiado = true;
+      erroCopia = null;
+      registrarEvento('invite_copied');
+      setTimeout(() => {
+        codigoCopiado = false;
+      }, 2000);
+    } catch {
+      codigoCopiado = false;
+      erroCopia = txt(
+        'Não foi possível copiar. Selecione o código e copie manualmente.',
+        'Could not copy. Select the code and copy it manually.',
+      );
+    }
+  }
+
   async function copiarLink() {
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+    if (typeof navigator === 'undefined' || !navigator.clipboard) {
+      erroCopia = txt('Selecione o link e copie manualmente.', 'Select the link and copy it manually.');
+      return;
+    }
     try {
       await navigator.clipboard.writeText(linkJoin);
       linkCopiado = true;
+      erroCopia = null;
       registrarEvento('invite_copied');
       setTimeout(() => {
         linkCopiado = false;
       }, 2000);
     } catch {
       linkCopiado = false;
+      erroCopia = txt('Não foi possível copiar o link.', 'Could not copy the link.');
     }
   }
   const nomeDaOpcao = (id: string) => opcoes.find((opcao) => opcao.id === id)?.text ?? id;
@@ -217,15 +265,29 @@
         </p>{/if}
 
       <section class="lam-hero" aria-label="Código de acesso da sessão">
-        <span class="lam-hero-rotulo">Código de acesso</span>
-        <strong class="lam-codigo">{formatarCodigoAcesso(codigo)}</strong>
+        <span class="lam-hero-rotulo">{txt('Código de acesso', 'Access code')}</span>
+        <strong class="lam-codigo">{codigoFormatado}</strong>
         <div class="lam-join">
           <span>
-            Alunos: acesse <code>/join</code> com o código <strong>{formatarCodigoAcesso(codigo)}</strong>
-          </span><button type="button" onclick={copiarLink}>
-            {linkCopiado ? 'Link copiado' : 'Copiar link'}
-          </button>
+            {txt('Alunos: acesse', 'Students: open')} <code>/join</code>
+            {txt('com o código', 'with the code')} <strong>{codigoFormatado}</strong>
+          </span>
+          <span class="lam-copiar-acoes">
+            <button type="button" class="lam-copiar-codigo" onclick={copiarCodigo}>
+              {codigoCopiado ? txt('Código copiado', 'Code copied') : txt('Copiar código', 'Copy code')}
+            </button>
+            {#if !origemLocal}<button type="button" onclick={copiarLink}>
+                {linkCopiado ? txt('Link copiado', 'Link copied') : txt('Copiar link', 'Copy link')}
+              </button>{/if}
+          </span>
         </div>
+        {#if origemLocal}<p class="lam-nota-hero">
+            {txt(
+              'O link só funciona na máquina do professor; use o código.',
+              'The link only works on the teacher’s machine; use the code.',
+            )}
+          </p>{/if}
+        {#if erroCopia}<p class="lam-erro-copia" role="alert">{erroCopia}</p>{/if}
         {#if atividade}
           <div class="lam-tempo">
             <span>Tempo restante</span>
@@ -287,7 +349,13 @@
                 {progresso.summary.totalAnswered}/{progresso.summary.totalStudents}
               </strong>
             </div>
-            <div><span>Alternativas</span><strong>{opcoes.length}</strong></div>
+            {#if idCorreta}
+              <div data-acertos>
+                <span>{txt('Acertaram', 'Correct')}</span><strong>{acertos}/{totalRespondido}</strong>
+              </div>
+            {:else}
+              <div><span>Alternativas</span><strong>{opcoes.length}</strong></div>
+            {/if}
           </div>
           <ol class="lam-barras" aria-label="Resultado por alternativa">
             {#each opcoes as opcao, indice (opcao.id)}
@@ -300,17 +368,43 @@
             {/each}
           </ol>
           <table class="lam-alunos" aria-label="Alunos">
-            <thead><tr><th>Aluno</th><th>Resposta</th></tr></thead>
+            <thead>
+              <tr>
+                <th>Aluno</th><th>Resposta</th>{#if idCorreta}<th>{txt('Acertou?', 'Correct?')}</th>{/if}
+              </tr>
+            </thead>
             <tbody>
               {#each alunosEscolha as aluno (aluno.studentId)}
-                <tr><td>{aluno.studentName}</td><td>{aluno.optionId ? nomeDaOpcao(aluno.optionId) : '—'}</td></tr>
-              {:else}<tr><td colspan="2" class="lam-vazio">Nenhum aluno conectado.</td></tr>{/each}
+                <tr>
+                  <td>{aluno.studentName}</td>
+                  <td>{aluno.optionId ? nomeDaOpcao(aluno.optionId) : '—'}</td>
+                  {#if idCorreta}<td class:is-acerto={aluno.optionId === idCorreta}>
+                      {aluno.optionId ? (aluno.optionId === idCorreta ? txt('Sim', 'Yes') : txt('Não', 'No')) : '—'}
+                    </td>{/if}
+                </tr>
+              {:else}<tr><td colspan={idCorreta ? 3 : 2} class="lam-vazio">Nenhum aluno conectado.</td></tr>{/each}
             </tbody>
           </table>
         {/if}
 
         <footer class="lam-rodape">
           {#if atividade.status === 'active'}
+            {#if pausa.erro}<span class="lam-erro-pausa" role="alert">{pausa.erro}</span>{/if}
+            <button
+              type="button"
+              class="lam-pausar"
+              aria-pressed={pausa.pausada}
+              disabled={pausa.ocupado}
+              onclick={() => {
+                void pausa.alternar();
+              }}
+            >
+              {pausa.ocupado
+                ? txt('Aguarde…', 'Please wait…')
+                : pausa.pausada
+                  ? txt('Retomar', 'Resume')
+                  : txt('Pausar', 'Pause')}
+            </button>
             <button
               type="button"
               class="lam-encerrar"
@@ -322,7 +416,11 @@
               {encerrando ? 'Encerrando…' : 'Encerrar atividade'}
             </button>
           {:else}
-            <span class="lam-nota">Atividade encerrada{idCorreta ? ` · correta: ${nomeDaOpcao(idCorreta)}` : ''}</span>
+            <span class="lam-nota">
+              Atividade encerrada{#if idCorreta}{` · ${acertos} de ${totalRespondido} acertaram`}{/if}{idCorreta
+                ? ` · correta: ${nomeDaOpcao(idCorreta)}`
+                : ''}
+            </span>
             <button type="button" onclick={() => liveActivityStore.dismissMonitor()}>Fechar</button>
           {/if}
         </footer>
@@ -538,6 +636,26 @@
     color: #fff;
     font-weight: 600;
   }
+  .lam-copiar-acoes {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .lam-hero .lam-join .lam-copiar-codigo {
+    background: #fff;
+    border-color: #fff;
+    color: #0c1726;
+  }
+  .lam-nota-hero,
+  .lam-erro-copia {
+    margin: 0;
+    font-size: 0.82em;
+    color: rgb(255 255 255 / 78%);
+  }
+  .lam-erro-copia {
+    color: #fecaca;
+  }
   .lam-tempo {
     display: flex;
     align-items: center;
@@ -697,6 +815,10 @@
     font-weight: 600;
     font-size: 0.85em;
   }
+  .lam-alunos td.is-acerto {
+    color: #16a34a;
+    font-weight: 700;
+  }
   .lam-vazio {
     color: var(--muted);
     font-style: italic;
@@ -732,6 +854,15 @@
   }
   .lam-rodape .lam-nota {
     margin-inline-end: auto;
+  }
+  .lam-erro-pausa {
+    margin-inline-end: auto;
+    color: var(--danger);
+    font-size: 0.85em;
+  }
+  .lam-body .lam-pausar {
+    padding: 6px 14px;
+    font-weight: 700;
   }
   .lam-body .lam-encerrar {
     border-color: color-mix(in srgb, var(--danger) 55%, transparent);
