@@ -405,6 +405,11 @@ const mensagens: Catálogo = {
     'Enter lines or ranges, such as 1, 3-5. The first line is 1.',
   ],
   'code.linesInvalid': ['Use apenas linhas existentes, como 1, 3-5.', 'Use existing lines only, such as 1, 3-5.'],
+  'code.file.button': ['Carregar arquivo', 'Load file'],
+  'code.file.loaded': ['Arquivo "{name}" carregado.', 'File "{name}" loaded.'],
+  'code.file.grande': ['O arquivo passa de 256 KB.', 'The file is larger than 256 KB.'],
+  'code.file.binario': ['Esse arquivo não é texto.', 'That file is not text.'],
+  'code.file.vazio': ['O arquivo está vazio.', 'The file is empty.'],
   'code.linesRemoved': [
     'Os destaques de linhas removidas foram retirados.',
     'Highlights for deleted lines were removed.',

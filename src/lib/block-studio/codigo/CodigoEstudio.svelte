@@ -3,6 +3,7 @@
   import { interpretarLinhasDestacadas } from '../../blocos/codigo/linhas';
   import { inserirTabNoTextarea } from '../../blocos/codigo/textareaTab';
   import { PADROES_ATIVIDADES_CODIGO, type DadosCodigo } from '../../blocos/codigo/modelo';
+  import { interpretarArquivoCodigo } from '../../blocos/codigo/arquivoCodigo';
   import { canRunLocally } from '../../blocos/codigo/execucao/runCodeRuntime';
   import { normalizeRunLanguage } from '../../blocos/codigo/execucao/runCodeLanguages';
   import type { RunResult } from '../../blocos/codigo/execucao/outputBlocks';
@@ -209,6 +210,37 @@
     }
   }
 
+  let arrastando = $state(false);
+  let entradaArquivo = $state<HTMLInputElement | null>(null);
+
+  async function carregarArquivo(arquivo: File | undefined) {
+    if (!arquivo) return;
+    const lido = interpretarArquivoCodigo(arquivo.name, new Uint8Array(await arquivo.arrayBuffer()));
+    if (!lido.ok) {
+      estadoEstudio.mensagem = t(`code.file.${lido.erro}`);
+      return;
+    }
+    const { codigo, linguagem, nome } = lido.arquivo;
+    onCodeInput(codigo);
+    const patch: Record<string, unknown> = {};
+    if (linguagem !== null) {
+      customLanguageMode = false;
+      patch.linguagem = linguagem;
+    }
+    if (!(dados.titulo ?? '').trim()) {
+      titleDraft = nome;
+      patch.titulo = nome;
+    }
+    if (Object.keys(patch).length) atualizar(patch);
+    estadoEstudio.mensagem = t('code.file.loaded', { name: nome });
+  }
+
+  function onSoltarArquivo(event: DragEvent) {
+    event.preventDefault();
+    arrastando = false;
+    void carregarArquivo(event.dataTransfer?.files?.[0]);
+  }
+
   function onCodeKeyDown(event: KeyboardEvent) {
     inserirTabNoTextarea(event, codeDraft, onCodeInput);
   }
@@ -290,19 +322,45 @@
       </div>
 
       <div class="codigo-field-row">
-        <label for="codigo-studio-source"><b>{t('field.code')}</b></label>
+        <div class="codigo-source-head">
+          <label for="codigo-studio-source"><b>{t('field.code')}</b></label>
+          <button type="button" class="codigo-carregar" data-carregar-arquivo onclick={() => entradaArquivo?.click()}>
+            {t('code.file.button')}
+          </button>
+          <input
+            bind:this={entradaArquivo}
+            type="file"
+            hidden
+            data-entrada-arquivo-codigo
+            onchange={(e) => {
+              void carregarArquivo(e.currentTarget.files?.[0]);
+              e.currentTarget.value = '';
+            }}
+          />
+        </div>
         <textarea
           id="codigo-studio-source"
           rows="10"
           data-k="codigo"
           class="codigo-textarea"
+          class:is-arrastando={arrastando}
+          ondragover={(e) => {
+            if (!e.dataTransfer?.types.includes('Files')) return;
+            e.preventDefault();
+            arrastando = true;
+          }}
+          ondragleave={() => (arrastando = false)}
+          ondrop={onSoltarArquivo}
           value={codeDraft}
           spellcheck={false}
           autocapitalize="off"
           autocomplete="off"
           oninput={(e) => onCodeInput(e.currentTarget.value)}
           onkeydown={onCodeKeyDown}></textarea>
-        <p class="codigo-help">Tab insere tabulação literal. Espaços, acentos e quebras são preservados.</p>
+        <p class="codigo-help">
+          Tab insere tabulação literal. Espaços, acentos e quebras são preservados. Arraste um arquivo de código aqui ou
+          use "{t('code.file.button')}".
+        </p>
       </div>
     </div>
   {:else if ferramenta === 'language'}
@@ -795,5 +853,27 @@
     font-family: var(--font-mono, monospace);
     font-size: 10px;
     font-weight: 700;
+  }
+  .codigo-source-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .codigo-carregar {
+    font: inherit;
+    padding: 4px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .codigo-carregar:hover {
+    border-color: var(--accent);
+  }
+  .codigo-textarea.is-arrastando {
+    outline: 2px dashed var(--accent);
+    outline-offset: -2px;
   }
 </style>
