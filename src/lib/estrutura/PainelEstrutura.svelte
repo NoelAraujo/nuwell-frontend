@@ -46,7 +46,14 @@
   import type { BlockId, BlockType, Slide } from '../types';
 
   import { mover, noDoSlide, teclaAltVertical, type NoDeSlide } from './estrutura';
-  import { CATEGORIAS_DE_INSERCAO, ENTRADAS_DE_INSERCAO, ICONE_DO_TIPO, type CategoriaDeInsercao } from './insercao';
+  import {
+    ATALHOS_DE_INSERCAO,
+    CATEGORIAS_DE_INSERCAO,
+    ENTRADAS_DE_INSERCAO,
+    ICONE_DO_TIPO,
+    type CategoriaDeInsercao,
+  } from './insercao';
+  import { armazenamentoLocal } from '../windows/armazenamento';
   import {
     ASSENTAR_MS,
     LARGURA_CONFORTAVEL,
@@ -195,6 +202,28 @@
   });
 
   let categoriaAberta = $state<CategoriaDeInsercao | null>(null);
+
+  // "Usados recentemente": os últimos tipos escolhidos no card, persistidos como
+  // as preferências da mesa. Os quatro atalhos fixos não se repetem na lista.
+  const RECENTES_KEY = 'nuwell:insert-recent-types';
+  const armazenamentoDaPaleta = armazenamentoLocal();
+  function lerRecentes(): BlockType[] {
+    try {
+      const bruto: unknown = JSON.parse(armazenamentoDaPaleta.ler(RECENTES_KEY) ?? '[]');
+      return Array.isArray(bruto)
+        ? bruto.filter((tipo): tipo is BlockType => TIPOS_INSERIVEIS.includes(tipo as BlockType)).slice(0, 3)
+        : [];
+    } catch {
+      return [];
+    }
+  }
+  let recentes = $state<BlockType[]>(lerRecentes());
+  const recentesVisiveis = $derived(recentes.filter((tipo) => !ATALHOS_DE_INSERCAO.includes(tipo)));
+  function registrarRecente(tipo: BlockType) {
+    recentes = [tipo, ...recentes.filter((outro) => outro !== tipo)].slice(0, 3);
+    armazenamentoDaPaleta.gravar(RECENTES_KEY, JSON.stringify(recentes));
+  }
+
   function alternarFigura() {
     categoriaAberta = null;
     figura = figura ? null : { passo: 'origens', endereco: '', codigo: '', ocupado: false, erro: '' };
@@ -661,7 +690,7 @@
       const alvo = event.target as Element | null;
       if (
         alvo?.closest(
-          '.estrutura-flutuante, .estrutura-paleta, #slide-estrutura-trigger, #slide-inserir-trigger, .filmstrip-slide, .filmstrip-nav, .composition-stage .deck-content > .is-selectable',
+          '.estrutura-flutuante, .estrutura-paleta, #slide-estrutura-trigger, #slide-inserir-trigger, .filmstrip, .composition-stage .deck-content > .is-selectable',
         )
       )
         return;
@@ -765,6 +794,7 @@
     const vaga = paleta?.vaga;
     const slideId = editor.slide.id;
     paleta = null;
+    registrarRecente(tipo);
     const id = editor.addBlock(tipo, depois, {}, vaga);
     fixados.add(slideId);
     aberta = true;
@@ -793,6 +823,7 @@
     fecharMenus();
     selecionarSlide(slide);
     fixados.add(slide.id);
+    registrarRecente(tipo);
     const id = editor.addBlock(tipo, depois);
     destacarBlocoNovo(slide.id, id);
   }
@@ -1633,6 +1664,25 @@
 {#if paleta}
   <div class="estrutura-paleta" bind:this={paletaElemento} role="menu" aria-label={t('structure.insert')}>
     <p class="estrutura-paleta-titulo"><Icon name="plus" />{t('structure.insert')}</p>
+    <div class="estrutura-paleta-atalhos" role="group" aria-label={pt('Inserção rápida', 'Quick insert')}>
+      {#each ATALHOS_DE_INSERCAO as tipo (tipo)}
+        <button type="button" role="menuitem" data-atalho={tipo} onclick={() => criarBlocoPelaPaleta(tipo)}>
+          <Icon name={ICONE_DO_TIPO[tipo]} /><span>{nomeDoTipo(tipo)}</span>
+        </button>
+      {/each}
+    </div>
+    {#if recentesVisiveis.length}
+      <div class="estrutura-paleta-recentes" role="group" aria-label={pt('Usados recentemente', 'Recently used')}>
+        <p>{pt('Usados recentemente', 'Recently used')}</p>
+        <div>
+          {#each recentesVisiveis as tipo (tipo)}
+            <button type="button" role="menuitem" data-recente={tipo} onclick={() => criarBlocoPelaPaleta(tipo)}>
+              <Icon name={ICONE_DO_TIPO[tipo]} /><span>{nomeDoTipo(tipo)}</span>
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
     <ul>
       {@render entradasDeInsercao('paleta', criarBlocoPelaPaleta, {
         slideId: editor.slide.id,

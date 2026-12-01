@@ -676,24 +676,45 @@ class Editor {
     this.active = index;
   }
 
-  /** Slide novo: só um título, ocupando o slide inteiro; os blocos chegam pelo painel Estrutura. */
-  addSlide() {
-    this.#registrar();
-    this.clearSwapSource();
+  /**
+   * Slide novo utilizável: título e texto, na composição do slide que serviu de base.
+   * Os campos nascem vazios — o primeiro texto é do professor, não um exemplo que
+   * poderia ir para a apresentação por descuido.
+   */
+  addSlide(index = this.slides.length): number | null {
+    if (!Number.isInteger(index) || index < 0 || index > this.slides.length) return null;
+    const id = proximoIdLivreDeSlide(this.slides);
+    if (id === null) return null;
     const base = this.slide;
-    this.slides.push({
-      id: Math.max(...this.slides.map((slide) => slide.id)) + 1,
-      layout: 'coluna',
+    const blocks = [
+      { id: 'title', type: 'titulo' as const, data: { titulo: '', subtitulo: '' } },
+      { id: 'text', type: 'texto' as const, data: { texto: '' } },
+    ];
+    const slide: Slide = {
+      id,
+      ...(base.secao !== undefined && { secao: base.secao }),
+      layout: base.layout,
       square: base.square,
       ...(base.spacing && { spacing: base.spacing }),
       category: base.category,
-      number: padNumber(this.slides.length + 1),
+      number: padNumber(index + 1),
       footer: base.footer,
       ...(base.credit !== undefined && { credit: base.credit }),
-      blocks: [{ id: 'title', type: 'titulo', data: { titulo: 'Uma nova ideia.', subtitulo: '' } }],
-      grid: { colunas: [1], linhas: [1], areas: [['title']], rolagem: true },
-    });
-    this.active = this.slides.length - 1;
+      blocks,
+      grid: gradeDoLayout(
+        base.layout,
+        blocks,
+        blocks.map((block) => block.id),
+      ),
+    };
+    this.#registrar();
+    this.clearSwapSource();
+    this.slides.splice(index, 0, slide);
+    this.slides = renumerar(this.slides);
+    this.active = index;
+    this.selectedBlock = null;
+    this.announcement = idioma.atual === 'pt-BR' ? 'Slide novo criado.' : t('editor.slideCreated');
+    return index;
   }
 
   /** Aplicar layout troca a grade pela do layout pronto, com cada bloco na vaga do mesmo tipo. */

@@ -358,12 +358,18 @@
     }
     persist();
   }
-  function duplicateSelection(ids: number[]) {
+  /**
+   * Duplica e deixa a mesa pronta para continuar trabalhando. A seleção só é
+   * preservada quando o gesto veio da barra de seleção múltipla: no menu e no
+   * Ctrl+D, manter `selecting` faria o próximo clique apenas marcar o slide em
+   * vez de navegar (bug do "duplicar deixou o modo de seleção ligado").
+   */
+  function duplicateSelection(ids: number[], manterSelecao = false) {
     const result = api.duplicateSlides(ids);
     if (!result.length) return;
     const primeiro = result[0];
-    selected = result;
-    selecting = true;
+    selected = manterSelecao ? result : [];
+    selecting = manterSelecao;
     anchorId = primeiro;
     onselectslide(editor.slides.findIndex((slide) => slide.id === primeiro));
     focusThumbnail(primeiro);
@@ -382,6 +388,19 @@
         focusThumbnail(insertedId);
       });
     }
+  }
+  /** "Novo slide" (não o "slide em branco"): título + texto na composição atual. */
+  function insertNewSlide(index: number) {
+    const inserted = api.addSlide(index);
+    if (inserted === null) return;
+    const id = editor.slides[inserted].id;
+    onselectslide(inserted);
+    void tick().then(() => {
+      items
+        ?.querySelector<HTMLElement>(`.filmstrip-slide[data-index="${inserted}"]`)
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      focusThumbnail(id);
+    });
   }
   function toggleSelectionMode() {
     selecting = !selecting;
@@ -458,6 +477,16 @@
     query = '';
     filter = 'all';
   }
+  const filtroAtivo = $derived(Boolean(query.trim() || filter !== 'all'));
+  const rotuloDoFiltro = $derived(
+    filter === 'all'
+      ? label('Busca', 'Search')
+      : filter === 'marked'
+        ? label('Marcados', 'Marked')
+        : filter === 'hidden'
+          ? label('Ocultos', 'Hidden')
+          : label('Com anotações', 'With notes'),
+  );
   function normalizeTarget(target: EventTarget | null) {
     return target instanceof Element
       ? target.closest(
@@ -467,11 +496,16 @@
   }
   /** Alvo dos atalhos globais: a seleção, ou o slide ativo quando não há seleção. */
   const selectedOrActiveIds = () => (selected.length ? selected : [editor.slide.id]);
+  /** O bloco só entra no caminho de atalho quando pertence ao slide aberto no palco. */
+  const blocoSelecionado = () =>
+    editor.selectedBlock?.slideId === editor.slide.id ? editor.selectedBlock.blockId : null;
   function globalKeys(event: KeyboardEvent) {
     if (event.defaultPrevented || normalizeTarget(event.target) || document.querySelector('dialog[open]')) return;
+    const bloco = somenteLeitura ? null : blocoSelecionado();
     if (!somenteLeitura && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'd') {
       event.preventDefault();
-      duplicateSelection(selectedOrActiveIds());
+      if (bloco) api.duplicateBlock(bloco);
+      else duplicateSelection(selectedOrActiveIds());
     } else if (
       !somenteLeitura &&
       (event.key === 'Delete' || event.key === 'Backspace') &&
@@ -480,7 +514,8 @@
       !event.altKey
     ) {
       event.preventDefault();
-      if (api.removeSlides(selectedOrActiveIds())) selected = [];
+      if (bloco) api.removeBlock(bloco);
+      else if (api.removeSlides(selectedOrActiveIds())) selected = [];
     } else if (!somenteLeitura && event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault();
       api.moveSlidesBy(selectedOrActiveIds(), event.key === 'ArrowLeft' ? -1 : 1);
@@ -677,7 +712,7 @@
           type="button"
           disabled={!selected.length}
           onclick={() => {
-            duplicateSelection(selected);
+            duplicateSelection(selected, true);
           }}
         >
           {label('Duplicar', 'Duplicate')}
@@ -843,7 +878,7 @@
         {#if !somenteLeitura && filter === 'all' && !query}<button
             type="button"
             class="add-slide mesa-add-slide"
-            onclick={() => insertBlank(editor.slides.length)}
+            onclick={() => insertNewSlide(editor.slides.length)}
           >
             <Icon name="plus" /><span>{label('Novo slide', 'New slide')}</span>
           </button>{/if}
@@ -867,7 +902,32 @@
     </button>
     <ContentScaleDock />
     <div class="mesa-actions">
+      {#if filtroAtivo}
+        <div class="mesa-filter-chip" role="status">
+          <span>
+            {label('Filtro', 'Filter')}: {rotuloDoFiltro} ({visibleSlides.length}/{editor.slides.length})
+          </span>
+          <button
+            type="button"
+            aria-label={label('Limpar filtro da mesa', 'Clear slide desk filter')}
+            title={label('Limpar filtro', 'Clear filter')}
+            onclick={clearFilters}
+          >
+            {label('Limpar', 'Clear')}
+          </button>
+        </div>
+      {/if}
       {#if !somenteLeitura}
+        <button
+          type="button"
+          class="mesa-action"
+          aria-label={label('Duplicar slide atual', 'Duplicate current slide')}
+          title={label('Duplicar slide atual (Ctrl+D)', 'Duplicate current slide (Ctrl+D)')}
+          aria-keyshortcuts="Control+D"
+          onclick={() => duplicateSelection([editor.slide.id])}
+        >
+          <Icon name="copy" />
+        </button>
         <button
           type="button"
           class="mesa-action"
@@ -896,9 +956,12 @@
         <button
           type="button"
           class="mesa-action"
-          aria-label={label('Adicionar slide em branco depois do atual', 'Add blank slide after current')}
+          aria-label={label(
+            'Novo slide com título e texto depois do atual',
+            'New slide with title and text after current',
+          )}
           title={label('Novo slide', 'New slide')}
-          onclick={() => insertBlank(editor.active + 1)}
+          onclick={() => insertNewSlide(editor.active + 1)}
         >
           <Icon name="plus" />
         </button>

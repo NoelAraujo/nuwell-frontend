@@ -935,6 +935,7 @@ const strings = {
     'editor.blockDeletedEmpty': 'Block deleted. The slide is now empty.',
     'editor.blockDeleted': 'Block deleted.',
     'editor.slideDuplicated': 'Slide duplicated at position {{index}}.',
+    'editor.slideCreated': 'New slide created.',
     'editor.lastSlide': 'The deck must have at least one slide.',
     'editor.slideDeleted': 'Slide deleted.',
     'editor.deckSplit': 'Slide split into {{count}} slides.',
