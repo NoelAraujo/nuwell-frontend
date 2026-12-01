@@ -1,0 +1,10 @@
+# O que é experimental no Nuwell
+
+O Nuwell é um projeto jovem, e nem tudo nele tem o mesmo grau de maturidade. O núcleo do editor, que reúne os blocos, a grade, o formato NDJSON, as equações e as atividades ao vivo, é o que testamos com mais rigor. Outras partes são experimentos que funcionam em certos casos e falham em outros, e preferimos dizer isso aqui a deixar você descobrir sozinho.
+
+- O **S-score**, o indicador de carga visual de um slide (o `EntropyBadge`, que usa entropia de luminância, de cor e de bordas), é uma heurística em avaliação. Ele sugere se um slide está carregado demais, mas seus limiares ainda não foram calibrados com aulas reais, então trate o número como uma dica e não como uma nota.
+- A **extração de curvas de figuras**, que lê uma imagem de gráfico e tenta recuperar as séries de dados (`src/lib/blocos/figura/extratorCurvas/`, com modelos ONNX e OCR rodando no navegador), é experimental. Funciona melhor em gráficos limpos e perde precisão com curvas que se cruzam, tracejados, imagens em tons de cinza e pontos sem linha. Confira sempre o resultado contra o original.
+- As **importações** de PowerPoint, ODP, Beamer, Jupyter e Reveal cobrem os casos comuns, mas não prometem fidelidade visual total. Layouts complexos, tabelas de design e figuras vetoriais podem chegar simplificados.
+- As **cenas e os fundos dinâmicos** (cosmos, biologia, matemática, música e outras, em `src/lib/blocos/dinamico/`) são placeholders genéricos, feitos por quem desenvolve e não por quem desenha.
+
+**Procuramos designers.** A parte visual do site, em especial os fundos dinâmicos, precisa de gente que desenhe de verdade, porque o que existe hoje foi montado só para provar que a ideia funciona. Queremos estilos pensados e vistos por humanos, com critério de composição, cor e movimento que não distraiam professor ou aluno durante a aula, em linha com o que diz o [`VISAO.md`](VISAO.md). Se você desenha, anima ou projeta interfaces e quer propor estilos, temas ou cenas, abra uma issue ou um pull request com a sua proposta. Feedback humano sobre o que já existe também ajuda muito, mesmo que seja só "isto distrai" ou "isto ficou feio".
