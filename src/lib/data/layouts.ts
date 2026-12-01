@@ -26,7 +26,7 @@ export const LAYOUTS: readonly LayoutDefinition[] = [
   },
   {
     key: 'columns',
-    name: '2 colunas',
+    name: 'Duas colunas',
     family: 'simples',
     detail: 'Duas metades equilibradas, lado a lado.',
     goals: ['compare', 'organize'],
@@ -100,17 +100,6 @@ export const GOAL_COUNTS: Readonly<Record<LayoutGoal, number>> = Object.freeze(
     GOAL_ORDER.map((id) => [id, LAYOUTS.filter((layout) => layout.goals.includes(id)).length]),
   ) as Record<LayoutGoal, number>,
 );
-
-/** Nome de cada tipo de bloco, para dizer o que ficaria de fora de um layout. */
-export const BLOCK_NAMES: Readonly<Record<string, string>> = {
-  titulo: 'Título',
-  texto: 'Texto',
-  indicador: 'Indicador',
-  figura: 'Figura',
-  lista: 'Lista',
-  equacao: 'Equação',
-  citacao: 'Citação',
-};
 
 export const shortName = (layout: LayoutDefinition): string => layout.name.split(' · ').at(-1)!;
 

@@ -306,7 +306,9 @@
             <Icon name="presentation-plus" /><span>{label('Nova apresentação…', 'New presentation…')}</span>
           </button>
           <button type="button" role="menuitem" id="save-as-trigger" onclick={() => openProjects('salvar-como')}>
-            <Icon name="copy" /><span>{label('Salvar cópia como…', 'Save copy as…')}</span><kbd class="file-menu-kbd">
+            <Icon name="copy" /><span>{label('Duplicar apresentação…', 'Duplicate presentation…')}</span><kbd
+              class="file-menu-kbd"
+            >
               Ctrl+Shift+S
             </kbd>
           </button>

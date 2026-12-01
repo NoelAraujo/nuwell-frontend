@@ -324,7 +324,7 @@
   /** O que a árvore desenha, por slide. Congela durante o arrasto (ver o comentário do topo). */
   let arvore = $state(new Map<number, NoDeSlide>());
   $effect(() => {
-    const nos = new Map(editor.slides.map((slide) => [slide.id, noDoSlide(slide)]));
+    const nos = new Map(editor.slides.map((slide) => [slide.id, noDoSlide(slide, nomeDoTipo)]));
     if (!arrastando) arvore = nos;
   });
 

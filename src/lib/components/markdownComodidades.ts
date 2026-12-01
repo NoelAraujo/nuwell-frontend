@@ -122,8 +122,8 @@ export const TEMPLATES_DIRETIVAS_MARKDOWN: readonly TemplateDiretivaMarkdown[] =
   },
   {
     id: 'relogio',
-    nomePt: 'Relógio / Cronômetro',
-    nomeEn: 'Clock / Timer',
+    nomePt: 'Cronômetro',
+    nomeEn: 'Timer',
     descPt: 'Cronômetro ou relógio no slide',
     descEn: 'Slide countdown timer or clock',
     tipo: 'indicador',

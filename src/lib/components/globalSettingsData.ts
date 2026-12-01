@@ -445,6 +445,12 @@ export function buildSearchIndex({
       target: 'global-timer-reset',
       terms: 'reiniciar reset voltar começo',
     },
+    {
+      section: 'accent',
+      label: t('settings.theme'),
+      target: 'global-theme',
+      terms: 'tema claro escuro dark light theme aparência aparencia interface',
+    },
     ...ACENTO_OPCOES.map((opcao) => ({
       section: 'accent' as Section,
       label: language === 'pt-BR' ? opcao.rotulo : t(`accent.${opcao.value}`),

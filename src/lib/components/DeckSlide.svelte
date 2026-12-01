@@ -23,7 +23,7 @@
   } from './deckSlideCarregamento';
   import { swapLabel, temComentariosOuAnotacoes } from './deckSlideConsultas';
   import type { Props } from './deckSlideTipos';
-  import { idioma } from '../state/idioma.svelte';
+  import { idioma, t } from '../state/idioma.svelte';
   import MathEquationEditor from './MathEquationEditor.svelte';
   import LatexMath from './LatexMath.svelte';
   import BeamerList from './BeamerList.svelte';
@@ -77,7 +77,7 @@
   import { sangriaDoSlide } from '../deck/sangria';
   import { figureGeometry } from '../deck/figureGeometry';
   import { PRESETS, TIPO_DA_VAGA } from '../deck/presets';
-  import { BLOCK_NAMES } from '../data/layouts';
+  import { CHAVE_I18N_DO_TIPO } from '../deck/catalogo';
   import { titleText } from '../data/slides';
   import { DEFAULT_SLIDE_CREDIT, type Block, type BlockId } from '../types';
   import { scheduleFragments } from '../slides/fragmentSchedule';
@@ -205,7 +205,8 @@
   function sugestaoDaVaga(vaga: Retangulo): string | undefined {
     const nome = [...preset].find(([, caixa]) => mesmaArea(caixa, vaga))?.[0];
     const tipo = nome ? TIPO_DA_VAGA[nome] : undefined;
-    return tipo ? BLOCK_NAMES[tipo] : undefined;
+    const chave = tipo ? CHAVE_I18N_DO_TIPO[tipo] : undefined;
+    return chave ? t(`structure.type.${chave}`) : undefined;
   }
   /**
    * Áreas reservadas só existem no palco do editor: sem `onvaga` (miniatura,
