@@ -44,7 +44,6 @@
   const pastas = $derived(workspaceState.dados.pastas);
   const filtradas = $derived(workspaceState.filtradas);
   const visiveis = $derived(workspaceState.visiveis);
-  const selecionada = $derived(workspaceState.selecionada);
 
   const nomeProjetoDe = (projetoId: string) =>
     projetos.find((p) => p.id === projetoId)?.nome ?? txt('Sem projeto', 'No project');
@@ -212,6 +211,13 @@
   async function importarBackupSelecionado(files: FileList | null) {
     const arquivo = files?.[0];
     if (!arquivo) return;
+    // Um `.ndjson` é uma apresentação avulsa: abre o diálogo de importação para o
+    // professor ver e escolher o projeto de destino, em vez de cair no primeiro.
+    if (arquivo.name.toLowerCase().endsWith('.ndjson')) {
+      if (backupInputEl) backupInputEl.value = '';
+      dialogs?.abrirImportar({ arquivos: [arquivo] });
+      return;
+    }
     try {
       const res = await importarArquivoNoCliente(arquivo);
       await workspaceState.carregar();
@@ -333,6 +339,21 @@
     }
   }
 
+  function handleWindowDragOver(event: DragEvent) {
+    if (!event.dataTransfer || !Array.from(event.dataTransfer.types).includes('Files')) return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }
+
+  function handleWindowDrop(event: DragEvent) {
+    const arquivos = Array.from(event.dataTransfer?.files ?? []);
+    if (!arquivos.length) return;
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    dialogs?.abrirImportar({ arquivos });
+  }
+
   function handleWindowKeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       if (ctxMenu) {
@@ -361,14 +382,16 @@
       toggleLeft();
     } else if ((event.key === 't' || event.key === 'T') && !event.ctrlKey && !event.metaKey) {
       workspaceState.alternarTema();
-    } else if (event.key === 'Enter' && selecionada && target?.closest('.dash-card, .dash-table tr')) {
-      event.preventDefault();
-      void abrirApresentacao(selecionada.id);
     }
   }
 </script>
 
-<svelte:window onclick={fecharMenuContexto} onkeydown={handleWindowKeydown} />
+<svelte:window
+  onclick={fecharMenuContexto}
+  onkeydown={handleWindowKeydown}
+  ondragover={handleWindowDragOver}
+  ondrop={handleWindowDrop}
+/>
 
 <div
   class="dash-root"
@@ -1000,9 +1023,6 @@
               {filtradas.length}
               {filtradas.length === 1 ? txt('apresentação', 'presentation') : txt('apresentações', 'presentations')}
             </span>
-            <span>
-              {txt('Clique para inspecionar · Duplo clique para abrir', 'Click to inspect · Double-click to open')}
-            </span>
           </div>
 
           {#if workspaceState.modoExibicao === 'grid'}
@@ -1019,8 +1039,8 @@
                   role="button"
                   onclick={() => {
                     workspaceState.selecionadaId = deck.id;
+                    void abrirApresentacao(deck.id);
                   }}
-                  ondblclick={() => void abrirApresentacao(deck.id)}
                   onkeydown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -1112,8 +1132,14 @@
                       tabindex="0"
                       onclick={() => {
                         workspaceState.selecionadaId = deck.id;
+                        void abrirApresentacao(deck.id);
                       }}
-                      ondblclick={() => void abrirApresentacao(deck.id)}
+                      onkeydown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void abrirApresentacao(deck.id);
+                        }
+                      }}
                     >
                       <td>
                         <button
