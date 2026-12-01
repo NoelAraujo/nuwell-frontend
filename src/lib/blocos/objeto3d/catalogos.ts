@@ -130,6 +130,9 @@ export function filtrarModelosCatalogo(modelos: ModeloCatalogo3d[], busca: strin
   );
 }
 export const urlCatalogo3d = '/api/modelos3d/catalogo';
+export function urlMiniaturaCatalogo3d(id: string): string {
+  return `/api/modelos3d/miniatura?id=${encodeURIComponent(id)}`;
+}
 export function urlDownloadCatalogo3d(id: string, variante: 'full' | 'light'): string {
   return `/api/modelos3d/arquivo?id=${encodeURIComponent(id)}&variante=${variante}`;
 }

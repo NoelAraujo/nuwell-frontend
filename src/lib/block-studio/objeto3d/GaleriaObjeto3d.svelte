@@ -1,7 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Icon from '../../components/Icon.svelte';
-  import { filtrarModelosCatalogo, urlCatalogo3d, type ModeloCatalogo3d } from '../../blocos/objeto3d/catalogos';
+  import {
+    filtrarModelosCatalogo,
+    urlCatalogo3d,
+    urlMiniaturaCatalogo3d,
+    type ModeloCatalogo3d,
+  } from '../../blocos/objeto3d/catalogos';
   import { uiObjeto3d as ui } from './ui.svelte';
 
   /**
@@ -161,7 +166,7 @@
           >
             <span class="galeria3d-miniatura">
               <Icon name="image" />{#if modelo.miniatura}<img
-                  src={modelo.miniatura}
+                  src={urlMiniaturaCatalogo3d(modelo.id)}
                   alt=""
                   loading="lazy"
                   referrerpolicy="no-referrer"

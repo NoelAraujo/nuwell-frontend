@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { gzipSync } from 'node:zlib';
 import { normalizarGrab3d, urlGrab3d, type ModeloCatalogo3d } from '../src/lib/blocos/objeto3d/catalogos.ts';
 
 const INDEX = 'https://grab3d.com/api/v1/models.json';
@@ -69,7 +70,45 @@ export function criarCatalogos3d(fetcher: typeof fetch = fetch) {
     }
     try {
       if (url.pathname === '/api/modelos3d/catalogo') {
-        json(res, 200, { fonte: 'Grab3D', modelos: await listar() });
+        const corpo = Buffer.from(JSON.stringify({ fonte: 'Grab3D', modelos: await listar() }));
+        // São ~2 MB de JSON (milhares de modelos): comprimir reduz para ~10%.
+        const gzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+        const enviado = gzip ? gzipSync(corpo) : corpo;
+        res.writeHead(200, {
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          vary: 'Accept-Encoding',
+          'content-length': String(enviado.length),
+          ...(gzip ? { 'content-encoding': 'gzip' } : {}),
+        });
+        res.end(enviado);
+        return true;
+      }
+      if (url.pathname === '/api/modelos3d/miniatura') {
+        // O site é isolado (COEP require-corp): imagem de outra origem sem CORP é bloqueada.
+        // A miniatura passa pelo mesmo servidor, só a partir do índice validado.
+        const id = url.searchParams.get('id');
+        const modelo = id && /^[a-z0-9][a-z0-9-]*$/.test(id) ? (await listar()).find((m) => m.id === id) : undefined;
+        if (!modelo?.miniatura) {
+          json(res, 404, { erro: 'Miniatura não encontrada.' });
+          return true;
+        }
+        const resposta = await buscar(modelo.miniatura);
+        const tipo = resposta.headers.get('content-type') ?? '';
+        if (!resposta.body || !/^image\/(png|jpeg|webp|avif|gif)\b/i.test(tipo)) {
+          await resposta.body?.cancel();
+          json(res, 502, { erro: 'Miniatura inválida.' });
+          return true;
+        }
+        const bytes = Buffer.from(await resposta.arrayBuffer());
+        res.writeHead(200, {
+          'content-type': tipo,
+          'content-length': String(bytes.length),
+          'cache-control': 'public, max-age=86400',
+          'x-content-type-options': 'nosniff',
+        });
+        res.end(bytes);
         return true;
       }
       if (url.pathname !== '/api/modelos3d/arquivo') {

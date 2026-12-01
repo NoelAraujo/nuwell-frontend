@@ -43,6 +43,8 @@ test('proxy usa índice em cache, transmite somente arquivo cadastrado e bloquei
   const api = criarCatalogos3d(async (url) => {
     chamadas++;
     if (String(url).endsWith('models.json')) return Response.json({ models: [bruto] });
+    if (String(url).startsWith('https://grab3d.com/m/'))
+      return new Response('webp', { headers: { 'content-type': 'image/webp' } });
     if (String(url).startsWith('https://grab3d.com/'))
       return new Response('glb', { headers: { 'content-length': '3' } });
     externas++;
@@ -57,6 +59,17 @@ test('proxy usa índice em cache, transmite somente arquivo cadastrado e bloquei
     assert.equal(chamadas, 1);
     assert.equal(await (await fetch(base + '/api/modelos3d/arquivo?id=human-heart&variante=light')).text(), 'glb');
     assert.equal((await fetch(base + '/api/modelos3d/arquivo?id=inexistente&variante=light')).status, 404);
+    // O catálogo sai comprimido quando o cliente aceita gzip (o índice real tem ~2 MB).
+    const comprimido = await fetch(base + '/api/modelos3d/catalogo', { headers: { 'accept-encoding': 'gzip' } });
+    assert.equal(comprimido.status, 200);
+    assert.equal((await comprimido.json()).modelos[0].id, 'human-heart');
+    // A miniatura passa pelo servidor (o site é isolado e recusa imagem de outra origem sem CORP).
+    const miniatura = await fetch(base + '/api/modelos3d/miniatura?id=human-heart');
+    assert.equal(miniatura.status, 200);
+    assert.equal(miniatura.headers.get('content-type'), 'image/webp');
+    assert.equal(await miniatura.text(), 'webp');
+    assert.equal((await fetch(base + '/api/modelos3d/miniatura?id=inexistente')).status, 404);
+    assert.equal((await fetch(base + '/api/modelos3d/miniatura?id=../x')).status, 404);
     assert.equal(externas, 0);
   } finally {
     await new Promise((r) => servidor.close(r));

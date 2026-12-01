@@ -6,6 +6,11 @@ import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Catálogo 3D (Grab3D): o navegador não fala direto com grab3d.com (CORS e COEP), então o catálogo,
+// as miniaturas e os .glb passam por este servidor. Só destinos do índice validado, só GET.
+import { criarCatalogos3d } from '../vite/catalogos3d.ts';
+
+const catalogo3d = criarCatalogos3d();
 const RAIZ = resolve(process.env.NUWELL_DIST ?? fileURLToPath(new URL('../dist', import.meta.url)));
 const PORTA = Number(process.env.PORT ?? 8080);
 
@@ -85,6 +90,13 @@ const servidor = createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD')
     return responder(res, 405, 'Método não permitido', { Allow: 'GET, HEAD' });
   if (req.url === '/health') return responder(res, 200, 'ok');
+  if (req.url?.startsWith('/api/modelos3d/')) {
+    if (req.method !== 'GET') return responder(res, 405, 'Método não permitido', { Allow: 'GET' });
+    void catalogo3d.atender(req, res).then((tratado) => {
+      if (!tratado && !res.headersSent) responder(res, 404, 'Não encontrado');
+    });
+    return;
+  }
   const caminho = destino(req.url ?? '/');
   if (caminho === null) return responder(res, 400, 'Requisição inválida');
   if (CAMINHOS_SW.has(caminho)) {
