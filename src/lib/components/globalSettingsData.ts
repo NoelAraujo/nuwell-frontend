@@ -12,6 +12,7 @@ export const SECTIONS = [
   'live',
   'workspace',
   'accent',
+  'about',
 ] as const;
 export type Section = (typeof SECTIONS)[number];
 export const CATEGORY_LABEL_KEYS: Record<Section, string> = {
@@ -23,6 +24,7 @@ export const CATEGORY_LABEL_KEYS: Record<Section, string> = {
   live: 'settings.liveSession',
   workspace: 'settings.view',
   accent: 'settings.accent',
+  about: 'settings.about',
 };
 export const PREVIEW_TITLE_KEYS: Record<Section, string> = {
   project: 'settings.previewLibrary',
@@ -33,6 +35,7 @@ export const PREVIEW_TITLE_KEYS: Record<Section, string> = {
   live: 'settings.previewProjection',
   workspace: 'settings.previewWorkspace',
   accent: 'settings.previewAccent',
+  about: 'settings.previewAbout',
 };
 
 export type AnimationPage = 'overview' | 'steps' | 'equations';
@@ -162,6 +165,7 @@ export function buildSearchIndex({
         workspace: 'visualização view workspace appearance',
         accent:
           'cor de destaque accent highlight color fundo apresentação background saturação imagem logo marca capivara',
+        about: 'sobre about versão version novidades changelog licença license versões lançamento release',
       } satisfies Record<Section, string>
     )[sectionKey],
   }));

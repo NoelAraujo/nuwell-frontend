@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
@@ -5,6 +6,7 @@ import { brotli } from './vite/brotli.ts';
 import { projetos } from './vite/projetos.ts';
 
 const PORTA = Number(process.env.PORT ?? 5190);
+const VERSAO = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
 
 /**
  * O servidor que fica no ar (o da porta fixa) tem cache de dependências SÓ DELE.
@@ -84,6 +86,7 @@ export default defineConfig(({ mode }) => {
   // `projetos()`: a pasta `projetos/<nome>/deck.ndjson` e a API dela (só no dev).
   // `brotli()`: o build sai com `.br` ao lado de cada arquivo de texto, e o preview os serve.
   plugins: [rotasIniciais(), svelte(), projetos(), brotli(), cacheDoServidor()],
+  define: { __APP_VERSION__: JSON.stringify(VERSAO) },
   // O worker TikZ carrega o núcleo por import() em um chunk separado.
   worker: { format: 'es' },
   resolve: {

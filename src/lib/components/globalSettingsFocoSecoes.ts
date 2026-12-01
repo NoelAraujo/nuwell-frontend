@@ -14,4 +14,5 @@ export const FIRST_CONTROL_SELECTOR: Record<Section, string> = {
   live: '#global-live-session-pause',
   workspace: '#zoom',
   accent: '#global-accent .settings-choice',
+  about: '#global-about-changelog',
 };

@@ -237,6 +237,36 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
   background: var(--panel);
   overflow: auto;
 }
+.global-settings .about-list {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+}
+.global-settings .about-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.global-settings .about-list dt {
+  color: var(--muted);
+}
+.global-settings .about-list dd {
+  margin: 0;
+  font-weight: 700;
+}
+.global-settings .about-links a {
+  color: var(--accent);
+}
+.global-settings .preview-about {
+  display: grid;
+  gap: 4px;
+  place-items: center;
+  padding: 28px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
 .global-settings .settings-section-heading {
   margin-bottom: 18px;
 }

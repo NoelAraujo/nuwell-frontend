@@ -32,6 +32,7 @@
   import { presentationMotion, TRANSITIONS } from '../slides/presentationMotion.svelte';
   import { idioma, t } from '../state/idioma.svelte';
   import { sessionStore } from '../backend/sessionStore.svelte';
+  import { URL_CHANGELOG, URL_REPOSITORIO, URL_SITE, VERSAO_NUWELL } from '../state/versao';
   import { liveActivityStore } from '../backend/liveActivityStore.svelte';
   import { temBackend } from '../backend/configuracao';
   import { gerarCodigoAcessoSessao } from '../backend/codigoAcesso';
@@ -751,6 +752,16 @@
           >
             <Icon name="highlight" />{t('settings.accent')}
           </button>
+          <button
+            class="settings-nav-item"
+            class:is-active={section === 'about'}
+            type="button"
+            data-global-section="about"
+            aria-pressed={section === 'about'}
+            onclick={() => chooseSection('about')}
+          >
+            <Icon name="bookmark" />{t('settings.about')}
+          </button>
         </div>
       </nav>
       <div class="settings-panels">
@@ -1199,6 +1210,33 @@
               </button>
             </div>
           </fieldset>
+        </section>
+        <section id="global-about" class="appearance-panel" hidden={section !== 'about'}>
+          <div class="settings-section-heading">
+            <h3>{t('settings.about')}</h3>
+            <p>{t('settings.aboutDescription')}</p>
+          </div>
+          <dl class="about-list">
+            <div>
+              <dt>{t('settings.aboutVersion')}</dt>
+              <dd data-about-version>{VERSAO_NUWELL}</dd>
+            </div>
+            <div>
+              <dt>{t('settings.aboutLicense')}</dt>
+              <dd>AGPL-3.0-or-later</dd>
+            </div>
+            <div>
+              <dt>{t('settings.aboutSite')}</dt>
+              <dd><a href={URL_SITE} target="_blank" rel="noopener noreferrer">nuwell.studio</a></dd>
+            </div>
+          </dl>
+          <p class="about-links">
+            <a id="global-about-changelog" href={URL_CHANGELOG} target="_blank" rel="noopener noreferrer">
+              {t('settings.aboutChangelog')}
+            </a>
+            ·
+            <a href={URL_REPOSITORIO} target="_blank" rel="noopener noreferrer">{t('settings.aboutRepository')}</a>
+          </p>
         </section>
         <section id="global-accent" class="appearance-panel" hidden={section !== 'accent'}>
           <div class="settings-section-heading">
@@ -2194,6 +2232,9 @@
             </div>
           </div>
           <p class="preview-caption">{t('settings.previewWorkspaceCaption')}</p>
+        {:else if section === 'about'}
+          <div class="preview-about"><strong>Nuwell</strong><small>v{VERSAO_NUWELL}</small></div>
+          <p class="preview-caption">{t('settings.aboutDescription')}</p>
         {:else}
           <div
             class="preview-surround-stage"
