@@ -62,6 +62,9 @@ export const CATEGORIAS_DE_INSERCAO: Readonly<Record<CategoriaDeInsercao, Catego
   },
 };
 
+/** Primeira fileira do card Inserir: os tipos que uma aula usa o tempo todo. */
+export const ATALHOS_DE_INSERCAO: readonly BlockType[] = ['texto', 'titulo', 'equacao', 'atividade'];
+
 /** Ordem do menu: a Figura continua sendo entrada própria porque o submenu dela é o das origens da imagem. */
 export const ENTRADAS_DE_INSERCAO = [
   { id: 'texto', tipo: null },
