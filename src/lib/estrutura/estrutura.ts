@@ -8,6 +8,7 @@
 import { hiddenBlocks, titleText } from '../data/slides';
 import { ordemDeLeitura } from '../deck/grade';
 import { NOME_DO_TIPO } from '../deck/catalogo';
+import { t } from '../state/idioma.svelte';
 import type { Block, Slide } from '../types';
 
 /** Nome do tipo de bloco na árvore — o MESMO do catálogo (`deck/catalogo.ts`), reexportado. */
@@ -19,24 +20,27 @@ const umaLinha = (texto: string) => texto.replace(/\s+/g, ' ').trim();
 export function resumoDoBloco(bloco: Block): string {
   switch (bloco.type) {
     case 'atividade':
-      return umaLinha(bloco.data.pergunta || bloco.data.titulo || 'Atividade interativa');
+      return umaLinha(bloco.data.pergunta || bloco.data.titulo || t('structure.summary.activity'));
     case 'timeline':
       return umaLinha(
         bloco.data.eventos.map((evento) => `${evento.quando} ${evento.titulo}`).join(' · ') ||
-          'Linha do tempo sem eventos',
+          t('structure.summary.timeline'),
       );
     case 'video':
-      return umaLinha(bloco.data.legenda || bloco.data.url || 'Vídeo');
+      return umaLinha(bloco.data.legenda || bloco.data.url || t('structure.summary.video'));
     case 'relogio':
-      return umaLinha(bloco.data.titulo || (bloco.data.modo === 'relogio' ? 'Relógio ao vivo' : 'Cronômetro'));
+      return umaLinha(
+        bloco.data.titulo ||
+          (bloco.data.modo === 'relogio' ? t('structure.summary.clockLive') : t('structure.summary.clock')),
+      );
     case 'vazado':
-      return umaLinha(bloco.data.texto || 'Texto vazado');
+      return umaLinha(bloco.data.texto || t('structure.summary.cutoutText'));
     case 'objeto3d':
-      return umaLinha(bloco.data.modelo.nome || 'Objeto 3D');
+      return umaLinha(bloco.data.modelo.nome || t('structure.summary.object3d'));
     case 'dispositivo':
-      return 'Dispositivo';
+      return t('structure.summary.device');
     case 'dinamico':
-      return umaLinha(bloco.data.titulo || bloco.data.subtitulo || 'Fundo dinâmico');
+      return umaLinha(bloco.data.titulo || bloco.data.subtitulo || t('structure.summary.dynamic'));
     case 'comparacao':
       return umaLinha(`${bloco.data.inicial.nome} / ${bloco.data.revelada.nome}`);
     case 'titulo':
@@ -81,23 +85,26 @@ export interface NoDeSlide {
   ocultos: LinhaDeBloco[];
 }
 
-const linha = (bloco: Block): LinhaDeBloco => ({
+/** Como o painel traduz o tipo do bloco; o padrão mantém o nome canônico em pt. */
+export type NomeDoTipo = (tipo: Block['type']) => string;
+
+const linha = (bloco: Block, nomeDoTipo: NomeDoTipo): LinhaDeBloco => ({
   id: bloco.id,
-  nome: NOME_DO_TIPO[bloco.type],
+  nome: nomeDoTipo(bloco.type),
   resumo: resumoDoBloco(bloco),
 });
 
-export function noDoSlide(slide: Slide): NoDeSlide {
+export function noDoSlide(slide: Slide, nomeDoTipo: NomeDoTipo = (tipo) => NOME_DO_TIPO[tipo]): NoDeSlide {
   const porId = new Map(slide.blocks.map((bloco) => [bloco.id, bloco]));
   const visiveis = ordemDeLeitura(slide.grid).flatMap((id) => {
     const bloco = porId.get(id);
-    return bloco ? [linha(bloco)] : [];
+    return bloco ? [linha(bloco, nomeDoTipo)] : [];
   });
   return {
     id: slide.id,
     titulo: titleText(slide),
     visiveis,
-    ocultos: hiddenBlocks(slide).map(linha),
+    ocultos: hiddenBlocks(slide).map((bloco) => linha(bloco, nomeDoTipo)),
   };
 }
 

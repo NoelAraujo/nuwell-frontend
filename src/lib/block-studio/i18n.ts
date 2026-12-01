@@ -134,7 +134,7 @@ const mensagens: Catálogo = {
   'type.video': ['Vídeo', 'Video'],
   'video.tab.source': ['Origem e legenda', 'Source & caption'],
   'video.tab.playback': ['Reprodução', 'Playback'],
-  'type.relogio': ['Relógio / Cronômetro', 'Clock / Timer'],
+  'type.relogio': ['Cronômetro', 'Timer'],
   'relogio.tab.config': ['Configuração do relógio', 'Clock & timer settings'],
   'type.atividade': ['Atividade interativa', 'Interactive activity'],
   'activity.tab.content': ['Enunciado', 'Statement'],

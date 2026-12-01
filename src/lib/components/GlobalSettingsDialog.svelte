@@ -1244,13 +1244,8 @@
             <p>{t('settings.accentDescription')}</p>
           </div>
           <fieldset class="settings-subsection" id="global-theme">
-            <legend>{idioma.atual === 'pt-BR' ? 'Tema claro / escuro' : 'Light / dark theme'}</legend>
-            <div
-              id="global-theme-options"
-              class="settings-choices"
-              role="radiogroup"
-              aria-label={idioma.atual === 'pt-BR' ? 'Tema da interface e dos slides' : 'Interface and slide theme'}
-            >
+            <legend>{t('settings.theme')}</legend>
+            <div id="global-theme-options" class="settings-choices" role="radiogroup" aria-label={t('settings.theme')}>
               <button
                 id="global-theme-light"
                 type="button"

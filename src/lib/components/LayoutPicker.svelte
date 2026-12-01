@@ -1,14 +1,6 @@
 <script lang="ts">
-  import {
-    BLOCK_NAMES,
-    FAMILIES,
-    GOAL_COUNTS,
-    GOAL_LABELS,
-    GOAL_ORDER,
-    LAYOUTS,
-    matchesSearch,
-    shortName,
-  } from '../data/layouts';
+  import { FAMILIES, GOAL_COUNTS, GOAL_LABELS, GOAL_ORDER, LAYOUTS, matchesSearch, shortName } from '../data/layouts';
+  import { CHAVE_I18N_DO_TIPO } from '../deck/catalogo';
   import type { DiagramRect, LayoutDefinition, LayoutGoal, LayoutKey, Measurement, Slide } from '../types';
   import Icon, { type IconName } from './Icon.svelte';
   import { idioma, t } from '../state/idioma.svelte';
@@ -22,6 +14,11 @@
     onkeepslots: (manter: boolean) => void;
   }
   let { slide, measurement, hidden, onapply, onkeepslots }: Props = $props();
+  /** Nome traduzido do tipo que ficaria de fora da composição. */
+  const nomeDoBloco = (tipo: string) => {
+    const chave = CHAVE_I18N_DO_TIPO[tipo as keyof typeof CHAVE_I18N_DO_TIPO];
+    return chave ? t(`structure.type.${chave}`) : t('structure.block');
+  };
   /** As áreas sem bloco ficam reservadas no slide. O "Uma coluna" não tem áreas fixas. */
   const keepSlots = $derived(slide.grid.vagas !== undefined);
   const hasFixedAreas = $derived(slide.layout !== 'coluna');
@@ -224,7 +221,7 @@
         <strong>{t('layout.doesNotFit')}</strong>
         <ul>
           {#each currentMeasure.missing as name, index (index)}<li>
-              {BLOCK_NAMES[name] ?? (idioma.atual === 'pt-BR' ? 'Bloco' : 'Block')}
+              {nomeDoBloco(name)}
               {t('layout.wouldBeLeftOut')}
             </li>{/each}
         </ul>

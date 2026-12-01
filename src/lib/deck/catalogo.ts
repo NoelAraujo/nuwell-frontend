@@ -62,7 +62,7 @@ export const CAPACIDADE_SANGRIA = {
 export const NOME_DO_TIPO: Readonly<Record<BlockType, string>> = {
   timeline: 'Linha do tempo',
   video: 'Vídeo',
-  relogio: 'Relógio / Cronômetro',
+  relogio: 'Cronômetro',
   atividade: 'Atividade interativa',
   objeto3d: 'Objeto 3D',
   comparacao: 'Comparação',

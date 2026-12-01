@@ -493,6 +493,12 @@ export function buildSearchIndex({
       target: 'global-live-session-disconnect',
       terms: 'desconectar alunos disconnect students sessão ao vivo',
     },
+    {
+      section: 'accent',
+      label: t('settings.theme'),
+      target: 'global-theme',
+      terms: 'tema claro escuro dark light theme aparência aparencia interface',
+    },
     ...ACENTO_OPCOES.map((opcao) => ({
       section: 'accent' as Section,
       label: language === 'pt-BR' ? opcao.rotulo : t(`accent.${opcao.value}`),
