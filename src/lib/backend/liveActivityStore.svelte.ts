@@ -44,6 +44,7 @@ export class LiveActivityStore {
     return !this.monitorOculto && Boolean(this.activeProgress || this.status === 'starting' || this.error);
   }
 
+  private ultimoPedido: StartInteractiveActivityRequest | null = null;
   private unsubscribeSocket: (() => void) | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -99,6 +100,7 @@ export class LiveActivityStore {
     this.error = null;
     this.isConflict = false;
     this.monitorOculto = false;
+    this.ultimoPedido = pedido;
     try {
       const { sessionId, token } = await garantirSessaoProfessor();
       this.assinar();
@@ -119,6 +121,21 @@ export class LiveActivityStore {
       this.falha(erro, 'Não foi possível iniciar a atividade.');
       return null;
     }
+  }
+
+  /**
+   * Depois de trocar o código da sessão, a atividade ativa ficou presa no código antigo (o servidor
+   * não a move). Reinicia a MESMA atividade no código novo, com o tempo que ainda restava.
+   */
+  async migrarAtividadeParaSessaoNova(): Promise<void> {
+    const atual = this.activeProgress;
+    const pedido = this.ultimoPedido;
+    if (!atual || atual.activity.status !== 'active' || !pedido) return;
+    const fim = atual.activity.endsAt;
+    const restante = fim > Date.now() ? Math.max(30, Math.round((fim - Date.now()) / 1000)) : undefined;
+    this.activeProgress = null;
+    this.status = 'idle';
+    await this.startActivity(restante ? { ...pedido, durationSeconds: restante } : pedido);
   }
 
   async refreshProgress(opcoes?: {

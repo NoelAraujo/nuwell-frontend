@@ -275,7 +275,7 @@ test(
     assert.notEqual(codigoNovo, codigo);
     await dialog.getByRole('button', { name: 'Fechar configurações globais' }).click();
     await dialog.waitFor({ state: 'hidden', timeout: 10000 });
-    await professor.locator('#main-preview [data-block="q"]').getByRole('button', { name: 'Abrir monitor' }).click();
+    // A atividade migrou para o código novo e o monitor continua aberto, sem precisar reabrir.
     await monitor.locator('.lam-codigo').waitFor({ timeout: 10000 });
     await aguardarCondicao(
       professor,
@@ -284,6 +284,14 @@ test(
       codigoNovo,
       { timeout: 10000, mensagem: 'o monitor continuou mostrando o código antigo' },
     );
+
+    // A atividade ativa acompanha o código novo: um aluno que entra nele vê o quiz.
+    const alunoNovo = await (await navegador.newContext({ viewport: { width: 360, height: 800 } })).newPage();
+    await entrarAluno(alunoNovo, codigoNovo);
+    await alunoNovo.locator('.atv-aluno[data-modalidade="quiz"]').waitFor({
+      timeout: 20000,
+    });
+    await alunoNovo.close();
 
     // O código antigo não entra mais: a UI mostra o 410 e o backend confirma E_SESSION_ENDED.
     await aluno.getByRole('button', { name: 'Entrar na sessão' }).waitFor({ timeout: 25000 });

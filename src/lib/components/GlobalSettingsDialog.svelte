@@ -32,6 +32,7 @@
   import { presentationMotion, TRANSITIONS } from '../slides/presentationMotion.svelte';
   import { idioma, t } from '../state/idioma.svelte';
   import { sessionStore } from '../backend/sessionStore.svelte';
+  import { liveActivityStore } from '../backend/liveActivityStore.svelte';
   import { temBackend } from '../backend/configuracao';
   import { gerarCodigoAcessoSessao } from '../backend/codigoAcesso';
   import {
@@ -290,6 +291,7 @@
       sessionStore.setAccessCode(newSessionId);
       sessionStore.setAuthToken(null);
       await garantirSessaoProfessor();
+      await liveActivityStore.migrarAtividadeParaSessaoNova();
       liveMessage = t('settings.liveSessionRestartedMessage', { code: newSessionId });
     } catch (error) {
       liveError = liveFailure(error, t('settings.liveSessionActionFailed'));
