@@ -51,3 +51,53 @@ export function indentarSelecaoComEspacos(
     cursor: inicioDaSelecao + INDENTACAO.length,
   };
 }
+
+/**
+ * Shift+Tab nos editores: remove até dois espaços (ou um tab) do começo de cada
+ * linha tocada pela seleção. Sem seleção, desindenta a linha do cursor.
+ */
+export function desindentarSelecaoComEspacos(
+  texto: string,
+  inicioDaSelecao: number,
+  fimDaSelecao: number,
+): { texto: string; selecaoInicio: number; selecaoFim: number } {
+  const inicio = Math.max(0, Math.min(inicioDaSelecao, texto.length));
+  const fim = Math.max(inicio, Math.min(fimDaSelecao, texto.length));
+  const inicioLinha = texto.lastIndexOf('\n', inicio - 1) + 1;
+  const fimLinhaBruto = texto.indexOf('\n', fim);
+  const fimLinha = fimLinhaBruto < 0 ? texto.length : fimLinhaBruto;
+  const bloco = texto.slice(inicioLinha, fimLinha);
+  const linhas = bloco.split('\n');
+
+  let removidosAcumulados = 0;
+  let posicaoOriginal = inicioLinha;
+  const infoLinhas = linhas.map((linha) => {
+    const corte = /^\t/.test(linha) ? 1 : Math.min(INDENTACAO.length, /^ +/.exec(linha)?.[0].length ?? 0);
+    const info = { posicaoOriginal, corte, removidosAcumulados };
+    removidosAcumulados += corte;
+    posicaoOriginal += linha.length + 1;
+    return info;
+  });
+
+  const mapearPosicao = (alvo: number): number => {
+    if (alvo <= inicioLinha) return alvo;
+    let posLinha = inicioLinha;
+    for (let i = 0; i < linhas.length; i += 1) {
+      const fimDaLinha = posLinha + linhas[i]!.length;
+      if (alvo <= fimDaLinha) {
+        const dentroDoPrefixo = Math.max(0, Math.min(infoLinhas[i]!.corte, alvo - posLinha));
+        return alvo - infoLinhas[i]!.removidosAcumulados - dentroDoPrefixo;
+      }
+      posLinha = fimDaLinha + 1;
+    }
+    return alvo - removidosAcumulados;
+  };
+
+  const novoBloco = linhas.map((linha, indice) => linha.slice(infoLinhas[indice]!.corte)).join('\n');
+  const novoTexto = `${texto.slice(0, inicioLinha)}${novoBloco}${texto.slice(fimLinha)}`;
+  return {
+    texto: novoTexto,
+    selecaoInicio: Math.max(inicioLinha, mapearPosicao(inicio)),
+    selecaoFim: Math.max(inicioLinha, mapearPosicao(fim)),
+  };
+}

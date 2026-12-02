@@ -25,4 +25,5 @@ export const LAYOUTS_RAPIDOS: ReadonlyArray<{ key: LayoutKey; pt: string; en: st
 
 export const CHAVE_SEGUIR = 'nuwell-markdown:seguir-cursor';
 export const CHAVE_WRAP = 'nuwell-markdown:wrap';
+export const CHAVE_SIDEBAR = 'nuwell-markdown:sidebar';
 export const DEBOUNCE_MS = 300;

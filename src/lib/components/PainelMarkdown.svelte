@@ -10,18 +10,52 @@
   } from './sintaxeFonte';
   import { encontrarOcorrenciasTexto } from './fonteArvoreArquivos';
   import {
+    alternarEnvolucaoMarkdown,
+    aplicarAssetMidia,
+    aplicarCalloutRapido,
+    aplicarMacroLatex,
+    aplicarReferenciaLatex,
+    aplicarSugestaoCampo,
     aplicarTemplateDiretiva,
     autoFecharAoEnter,
+    continuarListaAoEnter,
+    detectarGatilhoCallout,
+    detectarGatilhoCampo,
     detectarGatilhoDiretiva,
-    envolverSelecaoMarkdown,
+    detectarGatilhoLatex,
+    detectarGatilhoMidia,
+    extrairLabelsMarkdown,
+    filtrarAssetsMidia,
+    filtrarCalloutsRapidos,
+    filtrarMacrosLatex,
     filtrarTemplatesDiretiva,
     inserirNovoSlideAbaixo,
+    mapearAssetsUsados,
     nomeArquivoImagemColada,
+    sugerirCamposDiretiva,
+    type AssetMidia,
+    type CalloutRapido,
+    type GatilhoCallout,
+    type GatilhoCampo,
     type GatilhoDiretiva,
+    type GatilhoLatex,
+    type GatilhoMidia,
+    type MacroLatex,
+    type SugestaoCampo,
     type TemplateDiretivaMarkdown,
   } from './markdownComodidades';
+  import { listarAssetsProjeto } from './assetsProjeto';
+  import { desindentarSelecaoComEspacos, faixaDaLinhaNoTexto, indentarSelecaoComEspacos, mapaDeDiagnosticosPorLinha } from './fonteAoVivoHelpers';
+  import { construirArvoreArquivos, type NoArvoreOrigem } from './fonteArvoreArquivos';
+  import {
+    agruparSlidesPorSecao,
+    assetsComoArquivos,
+    caminhoDoAsset,
+    rotuloSecao,
+    snippetDoAsset,
+    type SecaoResumo,
+  } from './painelEstrutura';
   import { salvarImagemProjeto } from '../projetos/api';
-  import { faixaDaLinhaNoTexto, indentarSelecaoComEspacos, mapaDeDiagnosticosPorLinha } from './fonteAoVivoHelpers';
   import { abrir } from '../deck/ndjson';
   import { abreviarImagensLocais, restaurarImagensLocais, type TabelaImagensLocais } from '../markdown/imagensLocais';
   import {
@@ -43,7 +77,7 @@
   import { armazenamentoLocal } from '../windows/armazenamento';
   import { TRANSITIONS, type SlideTransition } from '../slides/presentationMotionConfig';
   import type { LayoutKey } from '../types';
-  import { CHAVE_SEGUIR, CHAVE_WRAP, DEBOUNCE_MS, LAYOUTS_RAPIDOS, type Props } from './painelMarkdownConfig';
+  import { CHAVE_SEGUIR, CHAVE_SIDEBAR, CHAVE_WRAP, DEBOUNCE_MS, LAYOUTS_RAPIDOS, type Props } from './painelMarkdownConfig';
 
   let { modo, onchangemodo, onclose, onselectslide, onopensettings }: Props = $props();
 
@@ -83,6 +117,39 @@
   let scrollTopEditor = $state(0);
   let autoMenuEl = $state<HTMLDivElement>();
 
+  // #1b Autocomplete de mídia, campos de diretiva, LaTeX e callouts
+  let gatilhoMidia = $state<GatilhoMidia | null>(null);
+  let indiceMidia = $state(0);
+  let gatilhoCampo = $state<GatilhoCampo | null>(null);
+  let indiceCampo = $state(0);
+  let gatilhoLatex = $state<GatilhoLatex | null>(null);
+  let indiceLatex = $state(0);
+  let gatilhoCallout = $state<GatilhoCallout | null>(null);
+  let indiceCallout = $state(0);
+
+  // #2 Sidebar estruturada e assets do projeto
+  let sidebarAberta = $state(armazenamento.ler(CHAVE_SIDEBAR) === 'true');
+  let assetsProjeto = $state<AssetMidia[]>([]);
+  let assetsDoProjetoCarregado = '';
+  let carregandoAssets = $state(false);
+  let secoesExpandidas = $state<Set<string>>(new Set());
+  let pastasAssetsAbertas = $state<Set<string>>(new Set());
+  let previaAsset = $state<AssetMidia | null>(null);
+  let criandoSecao = $state(false);
+  let nomeNovaSecao = $state('');
+  let inputArquivoEl = $state<HTMLInputElement>();
+  let destinoUpload = $state<'autocomplete' | 'sidebar'>('autocomplete');
+  let diagnosticoExpandido = $state(false);
+
+  interface IsolamentoSecao {
+    secao: string;
+    prefixo: string;
+    sufixo: string;
+    indices: number[];
+    inicioLinha: number;
+  }
+  let isolamento = $state<IsolamentoSecao | null>(null);
+
   // #3 Busca e substituição inline (Ctrl/Cmd+F / Ctrl/Cmd+H)
   let buscaAberta = $state(false);
   let mostrarSubstituir = $state(false);
@@ -98,6 +165,61 @@
   const pt = $derived(idioma.atual === 'pt-BR');
   const opcoesAutocomplete = $derived(gatilhoDir ? filtrarTemplatesDiretiva(gatilhoDir.filtro) : []);
   const ocorrenciasBusca = $derived(encontrarOcorrenciasTexto(conteudo, termoBusca));
+
+  const secoes = $derived(agruparSlidesPorSecao(editor.slides));
+  const arvoreAssets = $derived(construirArvoreArquivos(assetsComoArquivos(assetsProjeto)));
+  const assetsPorCaminho = $derived(new Map(assetsProjeto.map((asset) => [caminhoDoAsset(asset), asset])));
+
+  const sugestoesCampo = $derived(
+    gatilhoCampo ? sugerirCamposDiretiva(gatilhoCampo.diretiva, gatilhoCampo.chave, gatilhoCampo.filtro) : [],
+  );
+  const labelsDeck = $derived(extrairLabelsMarkdown(conteudo));
+  const sugestoesLatex = $derived.by(() => {
+    const gatilho = gatilhoLatex;
+    if (!gatilho) return [] as Array<{ tipo: 'macro'; macro: MacroLatex } | { tipo: 'label'; label: string }>;
+    if (gatilho.tipo === 'referencia') {
+      const termo = gatilho.filtro.toLowerCase();
+      return labelsDeck
+        .filter((label) => !termo || label.toLowerCase().includes(termo))
+        .map((label) => ({ tipo: 'label' as const, label }));
+    }
+    return filtrarMacrosLatex(gatilho.filtro).map((macro) => ({ tipo: 'macro' as const, macro }));
+  });
+  const calloutsFiltrados = $derived(gatilhoCallout ? filtrarCalloutsRapidos(gatilhoCallout.filtro) : []);
+  const faixasVivasSlides = $derived(faixasDeSlidesMarkdown(conteudo));
+  // O selo "Slide N" só importa com o menu de mídia aberto: evita varrer o deck a cada tecla.
+  const assetsComUso = $derived(
+    gatilhoMidia ? mapearAssetsUsados(assetsProjeto, conteudo, faixasVivasSlides) : assetsProjeto,
+  );
+  const assetsMidiaFiltrados = $derived.by(() => {
+    const gatilho = gatilhoMidia;
+    if (!gatilho) return [];
+    const doTipo =
+      gatilho.tipo === 'qualquer'
+        ? assetsComUso
+        : assetsComUso.filter((asset) => asset.pasta === (gatilho.tipo === 'imagem' ? 'imagens' : 'modelos'));
+    return filtrarAssetsMidia(doTipo, gatilho.filtro);
+  });
+
+  const indicesVisiveis = $derived(isolamento ? isolamento.indices : editor.slides.map((_, indice) => indice));
+
+  function indiceGlobalDeVisivel(indice: number): number {
+    return indicesVisiveis[indice] ?? indice;
+  }
+
+  function indiceVisivelDeGlobal(indice: number): number {
+    return indicesVisiveis.indexOf(indice);
+  }
+
+  function diagnosticosNoTextoVisivel(diagnosticosEntrada: readonly DiagnosticoMarkdown[]): DiagnosticoMarkdown[] {
+    if (!isolamento) return [...diagnosticosEntrada];
+    const deslocamento = isolamento.inicioLinha - 1;
+    return diagnosticosEntrada.flatMap((diag) => {
+      if (diag.linha === undefined) return [diag];
+      const linha = diag.linha - deslocamento;
+      return linha >= 1 && linha <= totalLinhas ? [{ ...diag, linha }] : [];
+    });
+  }
 
   let textareaEl = $state<HTMLTextAreaElement>();
   let gutterEl = $state<HTMLDivElement>();
@@ -122,9 +244,12 @@
   const avisos = $derived(diagnosticos.filter((d) => d.nivel === 'aviso'));
   const totalLinhas = $derived(Math.max(1, conteudo.split('\n').length));
 
-  const faixasVivasSlides = $derived(faixasDeSlidesMarkdown(conteudo));
-
   const faixaSlideAtivo = $derived.by(() => {
+    if (isolamento) {
+      const visivel = indiceVisivelDeGlobal(editor.active);
+      const viva = visivel >= 0 ? faixasVivasSlides[visivel] : undefined;
+      return viva ? { linhaInicio: viva.inicio, linhaFim: viva.fim } : null;
+    }
     const viva = faixasVivasSlides[editor.active];
     if (viva) return { linhaInicio: viva.inicio, linhaFim: viva.fim };
     const slideId = editor.slide?.id;
@@ -142,9 +267,10 @@
   const slidePorLinhaInicio = $derived.by(() => {
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map local dentro de $derived.by; o derived já é reativo
     const m = new Map<number, { idx: number; numero: string; ativo: boolean }>();
-    faixasVivasSlides.forEach((faixa, idx) => {
-      const numero = editor.slides[idx]?.number ?? String(idx + 1).padStart(2, '0');
-      m.set(faixa.inicio, { idx, numero, ativo: idx === editor.active });
+    faixasVivasSlides.forEach((faixa, idxVisivel) => {
+      const idxGlobal = indiceGlobalDeVisivel(idxVisivel);
+      const numero = editor.slides[idxGlobal]?.number ?? String(idxGlobal + 1).padStart(2, '0');
+      m.set(faixa.inicio, { idx: idxGlobal, numero, ativo: idxGlobal === editor.active });
     });
     return m;
   });
@@ -154,7 +280,9 @@
     const m = new Map<number, { ativo: boolean }>();
     for (let i = 0; i < faixasVivasSlides.length - 1; i += 1) {
       const sep = faixasVivasSlides[i]!.brutoFim + 1;
-      m.set(sep, { ativo: i === editor.active || i + 1 === editor.active });
+      const atual = indiceGlobalDeVisivel(i);
+      const proximo = indiceGlobalDeVisivel(i + 1);
+      m.set(sep, { ativo: atual === editor.active || proximo === editor.active });
     }
     return m;
   });
@@ -223,13 +351,45 @@
 
   const mapaDiagnosticosPorLinha = $derived(mapaDeDiagnosticosPorLinha(diagnosticos));
 
+  /**
+   * Recalcula a fatia visível do modo foco a partir do documento inteiro.
+   * O documento continua sendo a fonte da verdade; só o `<textarea>` vê a seção.
+   */
+  function fatiarDocumentoNaSecao(textoCompleto: string): string {
+    const atual = isolamento;
+    if (!atual) return textoCompleto;
+    const indices = editor.slides
+      .map((slide, indice) => (slide.secao?.trim() === atual.secao ? indice : -1))
+      .filter((indice) => indice >= 0);
+    if (!indices.length) {
+      isolamento = null;
+      return textoCompleto;
+    }
+    const faixas = faixasDeSlidesMarkdown(textoCompleto);
+    const primeira = faixas[indices[0]!];
+    const ultima = faixas[indices.at(-1)!];
+    if (!primeira || !ultima) {
+      isolamento = null;
+      return textoCompleto;
+    }
+    const linhas = textoCompleto.split('\n');
+    const inicio = primeira.brutoInicio;
+    const fim = ultima.brutoFim;
+    const prefixo = linhas.slice(0, inicio - 1).join('\n') + (inicio > 1 ? '\n' : '');
+    const sufixo = (fim < linhas.length ? '\n' : '') + linhas.slice(fim).join('\n');
+    const visivel = linhas.slice(inicio - 1, fim).join('\n');
+    isolamento = { secao: atual.secao, prefixo, sufixo, indices, inicioLinha: inicio };
+    return visivel;
+  }
+
   function serializarDoEditor(modoAlvo: ModoMarkdown, manterScroll: boolean) {
     const ndjson = editor.paraNDJSON();
     const parsed = abrir(ndjson);
     if (!parsed.ok) return;
     const scrollAnterior = textareaEl?.scrollTop ?? 0;
     const res = deckParaMarkdown(parsed.deck, { modo: modoAlvo, idioma: idioma.atual });
-    conteudo = abreviarImagensLocais(res.texto, imagensLocais);
+    const textoCompleto = abreviarImagensLocais(res.texto, imagensLocais);
+    conteudo = fatiarDocumentoNaSecao(textoCompleto);
     mapa = res.mapa;
     ultimoNdjsonVisto = ndjson;
     ultimoModoVisto = modoAlvo;
@@ -318,8 +478,9 @@
       idx = faixasVivasSlides.findIndex((s) => s.brutoInicio > linha);
       if (idx < 0) idx = faixasVivasSlides.length - 1;
     }
-    if (idx >= 0 && idx < editor.slides.length && idx !== editor.active) {
-      onselectslide(idx);
+    if (idx >= 0) {
+      const global = indiceGlobalDeVisivel(idx);
+      if (global !== editor.active) onselectslide(global);
     }
   }
 
@@ -331,8 +492,10 @@
 
     const slideAntes = editor.slide;
     const snapAntes = slideAntes ? criarSnapshotBlocos(slideAntes.blocks) : null;
+    const idsDeSlidesAntes = new Set(editor.slides.map((slide) => slide.id));
 
-    const res = reconciliarMarkdownNoDeck(parsed.deck, restaurarImagensLocais(conteudo, imagensLocais), {
+    const textoCompleto = isolamento ? `${isolamento.prefixo}${conteudo}${isolamento.sufixo}` : conteudo;
+    const res = reconciliarMarkdownNoDeck(parsed.deck, restaurarImagensLocais(textoCompleto, imagensLocais), {
       modo,
       mapaAnterior: mapa,
       idioma: idioma.atual,
@@ -340,11 +503,11 @@
 
     if (!res.ok) {
       estado = 'erro';
-      diagnosticos = res.diagnosticos;
+      diagnosticos = diagnosticosNoTextoVisivel(res.diagnosticos);
       return false;
     }
 
-    diagnosticos = res.diagnosticos;
+    diagnosticos = diagnosticosNoTextoVisivel(res.diagnosticos);
     if (res.ops.length > 0) {
       const aplicado = editor.aplicarTransacaoMarkdown(res.ops);
       if (!aplicado.ok) {
@@ -352,8 +515,20 @@
         diagnosticos = [{ nivel: 'erro', mensagem: aplicado.erro }];
         return false;
       }
+      if (isolamento) {
+        // Um slide criado dentro da seção isolada herda a seção; de outro modo ele
+        // desapareceria do documento visível na próxima reconciliação.
+        for (const slide of editor.slides) {
+          if (!idsDeSlidesAntes.has(slide.id) && !slide.secao) slide.secao = isolamento.secao;
+        }
+      }
       ultimoNdjsonVisto = editor.paraNDJSON();
       atualizarFaixasDoMapa();
+      if (isolamento) {
+        const reconstruido = `${isolamento.prefixo}${conteudo}${isolamento.sufixo}`;
+        const novaFatia = fatiarDocumentoNaSecao(reconstruido);
+        if (novaFatia !== conteudo) conteudo = novaFatia;
+      }
       if (snapAntes) destacarAlteracoesNoPalco(snapAntes);
     } else {
       ultimoNdjsonVisto = ndjsonAntes;
@@ -388,38 +563,69 @@
     });
   }
 
+  function fecharMenus() {
+    gatilhoDir = null;
+    gatilhoMidia = null;
+    gatilhoCampo = null;
+    gatilhoLatex = null;
+    gatilhoCallout = null;
+  }
+
   function atualizarAutocomplete() {
     if (!textareaEl) {
-      gatilhoDir = null;
+      fecharMenus();
       return;
     }
     scrollTopEditor = textareaEl.scrollTop;
-    const g = detectarGatilhoDiretiva(conteudo, textareaEl.selectionStart);
-    gatilhoDir = g;
+    const cursor = textareaEl.selectionStart;
+    const midia = detectarGatilhoMidia(conteudo, cursor);
+    const latex = midia ? null : detectarGatilhoLatex(conteudo, cursor);
+    const callout = midia || latex ? null : detectarGatilhoCallout(conteudo, cursor);
+    const campo = midia || latex || callout ? null : detectarGatilhoCampo(conteudo, cursor);
+    const diretiva = midia || latex || callout || campo ? null : detectarGatilhoDiretiva(conteudo, cursor);
+    gatilhoMidia = midia;
+    gatilhoLatex = latex;
+    gatilhoCallout = callout;
+    gatilhoCampo = campo;
+    gatilhoDir = diretiva;
     indiceAuto = 0;
+    indiceMidia = 0;
+    indiceCampo = 0;
+    indiceLatex = 0;
+    indiceCallout = 0;
   }
 
-  const topoAutocomplete = $derived.by(() => {
-    if (!gatilhoDir || !opcoesAutocomplete.length) return 12;
-    const el = textareaEl;
-    const estilo = el ? getComputedStyle(el) : null;
-    const alturaLinha = (estilo ? parseFloat(estilo.lineHeight) : NaN) || 20;
-    const paddingTop = (estilo ? parseFloat(estilo.paddingTop) : NaN) || 12;
-    const alturaVisivel = el?.clientHeight || 400;
-    const alturaMenu = autoMenuEl?.offsetHeight || Math.min(248, opcoesAutocomplete.length * 42 + 12);
-    const linhaTop = paddingTop + (gatilhoDir.linha - 1) * alturaLinha - scrollTopEditor;
-    const abaixo = linhaTop + alturaLinha + 4;
-    if (abaixo + alturaMenu <= alturaVisivel - 8) return Math.max(8, abaixo);
-    const acima = linhaTop - alturaMenu - 4;
-    if (acima >= 8) return acima;
-    return Math.max(8, Math.min(abaixo, alturaVisivel - alturaMenu - 8));
-  });
+  const linhaDoMenu = $derived(
+    gatilhoMidia?.linha ??
+      gatilhoCampo?.linha ??
+      gatilhoLatex?.linha ??
+      gatilhoCallout?.linha ??
+      gatilhoDir?.linha ??
+      1,
+  );
 
-  function escolherTemplate(template: TemplateDiretivaMarkdown) {
-    if (!gatilhoDir) return;
-    const res = aplicarTemplateDiretiva(conteudo, gatilhoDir, template);
+  function totalOpcoesMenu(): number {
+    if (gatilhoMidia) return assetsMidiaFiltrados.length;
+    if (gatilhoCampo) return sugestoesCampo.length;
+    if (gatilhoLatex) return sugestoesLatex.length;
+    if (gatilhoCallout) return calloutsFiltrados.length;
+    if (gatilhoDir) return opcoesAutocomplete.length;
+    return 0;
+  }
+
+  function moverIndiceMenu(delta: number) {
+    const total = totalOpcoesMenu();
+    if (total <= 0) return;
+    if (gatilhoMidia) indiceMidia = (((indiceMidia + delta) % total) + total) % total;
+    else if (gatilhoCampo) indiceCampo = (((indiceCampo + delta) % total) + total) % total;
+    else if (gatilhoLatex) indiceLatex = (((indiceLatex + delta) % total) + total) % total;
+    else if (gatilhoCallout) indiceCallout = (((indiceCallout + delta) % total) + total) % total;
+    else indiceAuto = (((indiceAuto + delta) % total) + total) % total;
+  }
+
+  function substituirConteudo(res: { texto: string; cursor: number }) {
     conteudo = res.texto;
-    gatilhoDir = null;
+    fecharMenus();
     void tick().then(() => {
       if (!textareaEl) return;
       textareaEl.focus();
@@ -429,9 +635,315 @@
     aoDigitar();
   }
 
+  function escolherTemplate(template: TemplateDiretivaMarkdown) {
+    if (!gatilhoDir) return;
+    substituirConteudo(aplicarTemplateDiretiva(conteudo, gatilhoDir, template));
+  }
+
+  function escolherMidia(asset: AssetMidia) {
+    if (!gatilhoMidia) return;
+    substituirConteudo(aplicarAssetMidia(conteudo, gatilhoMidia, asset));
+  }
+
+  function escolherCampo(sugestao: SugestaoCampo) {
+    if (!gatilhoCampo) return;
+    substituirConteudo(aplicarSugestaoCampo(conteudo, gatilhoCampo, sugestao));
+  }
+
+  function escolherLatex(item: { tipo: 'macro'; macro: MacroLatex } | { tipo: 'label'; label: string }) {
+    if (!gatilhoLatex) return;
+    substituirConteudo(
+      item.tipo === 'macro'
+        ? aplicarMacroLatex(conteudo, gatilhoLatex, item.macro)
+        : aplicarReferenciaLatex(conteudo, gatilhoLatex, item.label),
+    );
+  }
+
+  function escolherCallout(callout: CalloutRapido) {
+    if (!gatilhoCallout) return;
+    substituirConteudo(aplicarCalloutRapido(conteudo, gatilhoCallout, callout));
+  }
+
+  function escolherItemMenu() {
+    if (gatilhoMidia) {
+      const asset = assetsMidiaFiltrados[indiceMidia];
+      if (asset) escolherMidia(asset);
+      return;
+    }
+    if (gatilhoCampo) {
+      const sugestao = sugestoesCampo[indiceCampo];
+      if (sugestao) escolherCampo(sugestao);
+      return;
+    }
+    if (gatilhoLatex) {
+      const item = sugestoesLatex[indiceLatex];
+      if (item) escolherLatex(item);
+      return;
+    }
+    if (gatilhoCallout) {
+      const callout = calloutsFiltrados[indiceCallout];
+      if (callout) escolherCallout(callout);
+      return;
+    }
+    const template = opcoesAutocomplete[indiceAuto];
+    if (template) escolherTemplate(template);
+  }
+
+  const topoAutocomplete = $derived.by(() => {
+    const total = totalOpcoesMenu();
+    if (!total) return 12;
+    const el = textareaEl;
+    const estilo = el ? getComputedStyle(el) : null;
+    const alturaLinha = (estilo ? parseFloat(estilo.lineHeight) : NaN) || 20;
+    const paddingTop = (estilo ? parseFloat(estilo.paddingTop) : NaN) || 12;
+    const alturaVisivel = el?.clientHeight || 400;
+    const alturaMenu = autoMenuEl?.offsetHeight || Math.min(280, total * 42 + 48);
+    // Com quebra automática, a linha lógica ocupa N linhas visuais: medir pelo mapa.
+    const linhaVisual = mapaLinhasVisuais
+      ? (mapaLinhasVisuais.deslocamentos[linhaDoMenu - 1] ?? linhaDoMenu - 1)
+      : linhaDoMenu - 1;
+    const linhaTop = paddingTop + linhaVisual * alturaLinha - scrollTopEditor;
+    const abaixo = linhaTop + alturaLinha + 4;
+    if (abaixo + alturaMenu <= alturaVisivel - 8) return Math.max(8, abaixo);
+    const acima = linhaTop - alturaMenu - 4;
+    if (acima >= 8) return acima;
+    return Math.max(8, Math.min(abaixo, alturaVisivel - alturaMenu - 8));
+  });
+
   function alternarWordWrap() {
     wordWrap = !wordWrap;
     armazenamento.gravar(CHAVE_WRAP, String(wordWrap));
+  }
+
+  function alternarSidebar() {
+    sidebarAberta = !sidebarAberta;
+    armazenamento.gravar(CHAVE_SIDEBAR, String(sidebarAberta));
+    if (sidebarAberta) void carregarAssets(false);
+  }
+
+  async function carregarAssets(forcar: boolean) {
+    const nome = autossave.nome?.trim();
+    if (!nome) {
+      assetsProjeto = [];
+      assetsDoProjetoCarregado = '';
+      return;
+    }
+    if (!forcar && assetsDoProjetoCarregado === nome) return;
+    carregandoAssets = true;
+    const lista = await listarAssetsProjeto(nome).catch(() => []);
+    if (autossave.nome?.trim() !== nome) {
+      carregandoAssets = false;
+      return;
+    }
+    assetsDoProjetoCarregado = nome;
+    assetsProjeto = lista;
+    carregandoAssets = false;
+    if (previaAsset) {
+      previaAsset = mapaAssetAtual(previaAsset) ?? null;
+    }
+  }
+
+  function mapaAssetAtual(asset: AssetMidia): AssetMidia | undefined {
+    return assetsProjeto.find((item) => item.pasta === asset.pasta && item.arquivo === asset.arquivo);
+  }
+
+  // Carrega a lista de assets quando um gatilho de mídia aparece ou a sidebar abre.
+  $effect(() => {
+    if (!gatilhoMidia && !sidebarAberta) return;
+    void carregarAssets(false);
+  });
+
+  // A seção do slide ativo nasce expandida na primeira vez que aparece.
+  $effect(() => {
+    const slide = editor.slides[editor.active];
+    if (!slide) return;
+    const chaveSecao = slide.secao?.trim() || '__sem_secao__';
+    const chaveSub = slide.subsecao?.trim() ? `${chaveSecao}\u0000${slide.subsecao.trim()}` : '';
+    const faltando = [chaveSecao, chaveSub].filter((chave) => chave && !secoesExpandidas.has(chave));
+    if (!faltando.length) return;
+    secoesExpandidas = new Set([...secoesExpandidas, ...faltando]);
+  });
+
+  function alternarSecao(nome: string) {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cópia local antes de reatribuir o state
+    const proximo = new Set(secoesExpandidas);
+    if (proximo.has(nome)) proximo.delete(nome);
+    else proximo.add(nome);
+    secoesExpandidas = proximo;
+  }
+
+  function alternarPastaAsset(caminho: string) {
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cópia local antes de reatribuir o state
+    const proximo = new Set(pastasAssetsAbertas);
+    if (proximo.has(caminho)) proximo.delete(caminho);
+    else proximo.add(caminho);
+    pastasAssetsAbertas = proximo;
+  }
+
+  function pastaAssetAberta(caminho: string): boolean {
+    return pastasAssetsAbertas.has(caminho);
+  }
+
+  function rolarParaSlide(indiceGlobal: number) {
+    if (isolamento && !indicesVisiveis.includes(indiceGlobal)) {
+      sairDoIsolamento();
+      void tick().then(() => rolarParaSlide(indiceGlobal));
+      return;
+    }
+    onselectslide(indiceGlobal);
+    const visivel = indiceVisivelDeGlobal(indiceGlobal);
+    const faixa = faixasVivasSlides[visivel];
+    if (faixa) rolarParaLinha(faixa.inicio, false);
+  }
+
+  function rolarParaSecao(secao: SecaoResumo) {
+    const primeiro = secao.slides[0];
+    if (primeiro) rolarParaSlide(primeiro.indice);
+  }
+
+  async function isolarSecao(secao: SecaoResumo) {
+    if (!secao.slides.length) return;
+    if (estado === 'aplicando') aplicarAgora();
+    if (isolamento) {
+      sairDoIsolamento();
+      await tick();
+    }
+    await tick();
+    const indices = secao.slides.map((slide) => slide.indice);
+    const primeira = faixasVivasSlides[indices[0]!];
+    const ultima = faixasVivasSlides[indices.at(-1)!];
+    if (!primeira || !ultima) return;
+    const linhas = conteudo.split('\n');
+    const inicio = primeira.brutoInicio;
+    const fim = ultima.brutoFim;
+    const prefixo = linhas.slice(0, inicio - 1).join('\n') + (inicio > 1 ? '\n' : '');
+    const sufixo = (fim < linhas.length ? '\n' : '') + linhas.slice(fim).join('\n');
+    const visivel = linhas.slice(inicio - 1, fim).join('\n');
+    fecharMenus();
+    isolamento = { secao: secao.nome, prefixo, sufixo, indices, inicioLinha: inicio };
+    conteudo = visivel;
+    if (!indices.includes(editor.active)) onselectslide(indices[0]!);
+    if (textareaEl) textareaEl.scrollTop = 0;
+    sincronizarScroll();
+  }
+
+  function sairDoIsolamento() {
+    if (!isolamento) return;
+    fecharMenus();
+    conteudo = `${isolamento.prefixo}${conteudo}${isolamento.sufixo}`;
+    isolamento = null;
+  }
+
+  function adicionarSlideNaSecao(secao?: string) {
+    const nomeSecao = secao ?? editor.slides[editor.active]?.secao ?? '';
+    let indice = editor.slides.length;
+    if (nomeSecao) {
+      let ultimo = -1;
+      editor.slides.forEach((slide, posicao) => {
+        if ((slide.secao ?? '') === nomeSecao) ultimo = posicao;
+      });
+      if (ultimo >= 0) indice = ultimo + 1;
+    }
+    const criado = editor.addSlide(indice);
+    if (criado === null) return;
+    const slide = editor.slides[criado];
+    if (slide && nomeSecao) slide.secao = nomeSecao;
+    onselectslide(criado);
+  }
+
+  function criarSecao() {
+    const nome = nomeNovaSecao.trim();
+    if (!nome) return;
+    if (isolamento) sairDoIsolamento();
+    const criado = editor.addSlide(editor.slides.length);
+    if (criado !== null) {
+      const slide = editor.slides[criado];
+      if (slide) slide.secao = nome;
+      onselectslide(criado);
+      secoesExpandidas = new Set([...secoesExpandidas, nome]);
+    }
+    nomeNovaSecao = '';
+    criandoSecao = false;
+  }
+
+  function abrirUpload(destino: 'autocomplete' | 'sidebar') {
+    destinoUpload = destino;
+    inputArquivoEl?.click();
+  }
+
+  async function aoEscolherArquivoUpload(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const arquivo = input.files?.[0];
+    input.value = '';
+    if (!arquivo) return;
+    const nomeProjeto = autossave.nome?.trim();
+    if (!nomeProjeto) {
+      editor.announcement = pt
+        ? 'Salve ou abra um projeto antes de enviar imagens.'
+        : 'Open or save a project before uploading images.';
+      return;
+    }
+    if (destinoUpload === 'autocomplete') {
+      const gatilho = gatilhoMidia;
+      enviandoImagem = true;
+      try {
+        const nomeArquivo = nomeArquivoImagemColada(arquivo.type, arquivo.name);
+        await salvarImagemProjeto(nomeProjeto, nomeArquivo, arquivo);
+        let cursorFinal: number | null = null;
+        if (gatilho) {
+          const res = aplicarAssetMidia(conteudo, gatilho, { pasta: 'imagens', arquivo: nomeArquivo });
+          conteudo = res.texto;
+          cursorFinal = res.cursor;
+        }
+        await carregarAssets(true);
+        fecharMenus();
+        if (cursorFinal !== null) {
+          const posicao = cursorFinal;
+          void tick().then(() => {
+            textareaEl?.focus();
+            textareaEl?.setSelectionRange(posicao, posicao);
+          });
+        }
+        aoDigitar();
+      } catch (erro) {
+        editor.announcement =
+          erro instanceof Error ? erro.message : pt ? 'Falha ao enviar imagem.' : 'Failed to upload image.';
+      } finally {
+        enviandoImagem = false;
+      }
+      return;
+    }
+    enviandoImagem = true;
+    try {
+      const nomeArquivo = nomeArquivoImagemColada(arquivo.type, arquivo.name);
+      await salvarImagemProjeto(nomeProjeto, nomeArquivo, arquivo);
+      await carregarAssets(true);
+    } catch (erro) {
+      editor.announcement =
+        erro instanceof Error ? erro.message : pt ? 'Falha ao enviar imagem.' : 'Failed to upload image.';
+    } finally {
+      enviandoImagem = false;
+    }
+  }
+
+  function inserirPreviaAsset() {
+    if (previaAsset) inserirAssetNoCursor(previaAsset);
+  }
+
+  function inserirAssetNoCursor(asset: AssetMidia) {
+    if (!textareaEl) return;
+    const alt = asset.arquivo.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
+    const snippet = snippetDoAsset(asset, alt);
+    const inicio = textareaEl.selectionStart;
+    const fim = textareaEl.selectionEnd;
+    conteudo = `${conteudo.slice(0, inicio)}${snippet}${conteudo.slice(fim)}`;
+    const cursor = inicio + snippet.length;
+    void tick().then(() => {
+      if (!textareaEl) return;
+      textareaEl.focus();
+      textareaEl.setSelectionRange(cursor, cursor);
+    });
+    aoDigitar();
   }
 
   function abrirBusca(comSubstituir = false) {
@@ -483,10 +995,14 @@
   }
 
   function pularSlide(delta: number) {
-    const prox = Math.max(0, Math.min(editor.slides.length - 1, editor.active + delta));
-    if (prox === editor.active) return;
-    onselectslide(prox);
-    const faixa = faixasVivasSlides[prox];
+    if (!indicesVisiveis.length) return;
+    const atualVisivel = indiceVisivelDeGlobal(editor.active);
+    const base = atualVisivel >= 0 ? atualVisivel : 0;
+    const alvoVisivel = Math.max(0, Math.min(indicesVisiveis.length - 1, base + delta));
+    const alvoGlobal = indiceGlobalDeVisivel(alvoVisivel);
+    if (alvoGlobal === editor.active) return;
+    onselectslide(alvoGlobal);
+    const faixa = faixasVivasSlides[alvoVisivel];
     if (faixa) rolarParaLinha(faixa.inicio, true);
   }
 
@@ -588,28 +1104,32 @@
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
 
-    // Navegação no menu de autocomplete (::: ou /)
-    if (gatilhoDir && opcoesAutocomplete.length > 0) {
+    // Navegação no menu de autocomplete (diretivas, mídia, campos, LaTeX ou callouts)
+    if (totalOpcoesMenu() > 0) {
       if (event.key === 'ArrowDown') {
         event.preventDefault();
-        indiceAuto = (indiceAuto + 1) % opcoesAutocomplete.length;
+        moverIndiceMenu(1);
         return;
       }
       if (event.key === 'ArrowUp') {
         event.preventDefault();
-        indiceAuto = (indiceAuto - 1 + opcoesAutocomplete.length) % opcoesAutocomplete.length;
+        moverIndiceMenu(-1);
         return;
       }
       if (event.key === 'Enter' || event.key === 'Tab') {
         event.preventDefault();
-        escolherTemplate(opcoesAutocomplete[indiceAuto]!);
+        escolherItemMenu();
         return;
       }
       if (event.key === 'Escape') {
         event.preventDefault();
-        gatilhoDir = null;
+        fecharMenus();
         return;
       }
+    } else if (gatilhoMidia && event.key === 'Escape') {
+      event.preventDefault();
+      fecharMenus();
+      return;
     }
 
     // Salvar (Ctrl/Cmd+S)
@@ -657,7 +1177,7 @@
     if (mod && textareaEl && (key === 'b' || key === 'i' || key === 'm' || key === 'e')) {
       event.preventDefault();
       const marca = key === 'b' ? '**' : key === 'i' ? '*' : key === 'm' ? '$' : '`';
-      const res = envolverSelecaoMarkdown(conteudo, textareaEl.selectionStart, textareaEl.selectionEnd, marca);
+      const res = alternarEnvolucaoMarkdown(conteudo, textareaEl.selectionStart, textareaEl.selectionEnd, marca);
       conteudo = res.texto;
       void tick().then(() => {
         if (!textareaEl) return;
@@ -688,18 +1208,44 @@
         aoDigitar();
         return;
       }
+      const lista = continuarListaAoEnter(conteudo, textareaEl.selectionStart);
+      if (lista) {
+        event.preventDefault();
+        conteudo = lista.texto;
+        void tick().then(() => {
+          if (!textareaEl) return;
+          textareaEl.setSelectionRange(lista.cursor, lista.cursor);
+          sincronizarScroll();
+        });
+        aoDigitar();
+        return;
+      }
     }
 
     if (event.key === 'Tab' && textareaEl) {
       event.preventDefault();
-      const { texto, cursor } = indentarSelecaoComEspacos(conteudo, textareaEl.selectionStart, textareaEl.selectionEnd);
-      conteudo = texto;
-      requestAnimationFrame(() => {
-        if (textareaEl) {
-          textareaEl.selectionStart = textareaEl.selectionEnd = cursor;
-        }
-      });
+      if (event.shiftKey) {
+        const res = desindentarSelecaoComEspacos(conteudo, textareaEl.selectionStart, textareaEl.selectionEnd);
+        conteudo = res.texto;
+        void tick().then(() => {
+          if (!textareaEl) return;
+          textareaEl.focus();
+          textareaEl.setSelectionRange(res.selecaoInicio, res.selecaoFim);
+        });
+      } else {
+        const { texto, cursor } = indentarSelecaoComEspacos(
+          conteudo,
+          textareaEl.selectionStart,
+          textareaEl.selectionEnd,
+        );
+        conteudo = texto;
+        void tick().then(() => {
+          if (!textareaEl) return;
+          textareaEl.setSelectionRange(cursor, cursor);
+        });
+      }
       aoDigitar();
+      return;
     }
   }
 
@@ -717,6 +1263,17 @@
 
 <aside class="painel-markdown" aria-label={t('markdown.panelLabel')}>
   <header class="md-header">
+    <button
+      type="button"
+      class="md-icon-btn"
+      class:is-active={sidebarAberta}
+      aria-pressed={sidebarAberta}
+      onclick={alternarSidebar}
+      title={pt ? 'Estrutura e arquivos do projeto' : 'Structure and project files'}
+      aria-label={pt ? 'Mostrar estrutura e arquivos' : 'Show structure and files'}
+    >
+      <Icon name="tree" />
+    </button>
     <div class="md-mode-group" role="group" aria-label={t('markdown.panelLabel')}>
       <button
         type="button"
@@ -824,6 +1381,19 @@
     </div>
   </header>
 
+  {#if isolamento}
+    <div class="md-focus-bar" role="status">
+      <Icon name="tree" />
+      <span class="md-focus-copy">
+        {pt ? 'Editando' : 'Editing'}:
+        <strong>{rotuloSecao(isolamento.secao, pt)}</strong>
+      </span>
+      <button type="button" class="md-focus-exit" onclick={sairDoIsolamento}>
+        {pt ? 'Ver documento inteiro' : 'View whole document'}
+      </button>
+    </div>
+  {/if}
+
   {#if buscaAberta}
     <div class="md-find-bar" role="search">
       <div class="md-find-row">
@@ -921,16 +1491,266 @@
     </div>
   {/if}
 
-  <div
-    class="md-editor-body"
-    role="presentation"
-    class:is-dropping={arrastandoImagem}
-    ondragover={aoArrastarSobre}
-    ondragleave={() => {
-      arrastandoImagem = false;
-    }}
-    ondrop={aoSoltar}
-  >
+  <div class="md-workspace">
+    {#if sidebarAberta}
+      <aside class="md-sidebar" aria-label={pt ? 'Estrutura e arquivos do projeto' : 'Structure and project files'}>
+        <div class="md-side-head">
+          <span class="md-side-title">{pt ? 'Estrutura' : 'Structure'}</span>
+          <span class="md-side-count">{secoes.length}</span>
+          <div class="md-side-actions">
+            <button
+              type="button"
+              class="md-side-textbtn"
+              title={pt ? 'Nova seção' : 'New section'}
+              onclick={() => {
+                criandoSecao = !criandoSecao;
+              }}
+            >
+              + {pt ? 'Seção' : 'Section'}
+            </button>
+            <button
+              type="button"
+              class="md-side-textbtn"
+              title={pt ? 'Novo slide' : 'New slide'}
+              onclick={() => adicionarSlideNaSecao()}
+            >
+              + Slide
+            </button>
+          </div>
+        </div>
+
+        {#if criandoSecao}
+          <form
+            class="md-side-form"
+            onsubmit={(event) => {
+              event.preventDefault();
+              criarSecao();
+            }}
+          >
+            <input
+              class="md-side-input"
+              bind:value={nomeNovaSecao}
+              placeholder={pt ? 'Nome da seção' : 'Section name'}
+              aria-label={pt ? 'Nome da nova seção' : 'New section name'}
+            />
+            <button type="submit" class="md-side-confirm">{pt ? 'Criar' : 'Create'}</button>
+          </form>
+        {/if}
+
+        <div class="md-side-tree" role="tree" aria-label={pt ? 'Seções e slides' : 'Sections and slides'}>
+          {#each secoes as secao (secao.nome || '__sem_secao__')}
+            {@const chaveSecao = secao.nome || '__sem_secao__'}
+            {@const aberta = secoesExpandidas.has(chaveSecao)}
+            <div class="md-side-group" role="treeitem" aria-selected="false" aria-expanded={aberta}>
+              <div class="md-side-row is-folder">
+                <button
+                  type="button"
+                  class="md-side-caret"
+                  aria-label={aberta ? pt ? 'Recolher seção' : 'Collapse section' : pt ? 'Expandir seção' : 'Expand section'}
+                  onclick={() => alternarSecao(chaveSecao)}
+                >
+                  {aberta ? '▾' : '▸'}
+                </button>
+                <button
+                  type="button"
+                  class="md-side-row-main"
+                  title={pt ? 'Duplo clique isola a seção' : 'Double-click to isolate the section'}
+                  onclick={() => void rolarParaSecao(secao)}
+                  ondblclick={() => void isolarSecao(secao)}
+                >
+                  <Icon name="folder" />
+                  <span class="md-side-label">{rotuloSecao(secao.nome, pt)}</span>
+                  <span class="md-side-count">{secao.slides.length}</span>
+                </button>
+                <button
+                  type="button"
+                  class="md-side-btn is-inline"
+                  title={pt ? 'Isolar seção' : 'Isolate section'}
+                  aria-label={pt ? 'Isolar seção' : 'Isolate section'}
+                  onclick={() => void isolarSecao(secao)}
+                >
+                  <Icon name="eye" />
+                </button>
+              </div>
+              {#if aberta}
+                {#each secao.subsecoes as subsecao (subsecao.nome)}
+                  {@const chaveSub = `${chaveSecao}\u0000${subsecao.nome}`}
+                  {@const subAberta = secoesExpandidas.has(chaveSub)}
+                  <div class="md-side-group" role="treeitem" aria-selected="false" aria-expanded={subAberta}>
+                    <div class="md-side-row is-folder is-sub">
+                      <button
+                        type="button"
+                        class="md-side-caret"
+                        aria-label={subAberta ? pt ? 'Recolher subseção' : 'Collapse subsection' : pt ? 'Expandir subseção' : 'Expand subsection'}
+                        onclick={() => alternarSecao(chaveSub)}
+                      >
+                        {subAberta ? '▾' : '▸'}
+                      </button>
+                      <button
+                        type="button"
+                        class="md-side-row-main"
+                        onclick={() => {
+                          const primeiro = subsecao.slides[0];
+                          if (primeiro) rolarParaSlide(primeiro.indice);
+                        }}
+                      >
+                        <Icon name="folder" />
+                        <span class="md-side-label">{subsecao.nome}</span>
+                        <span class="md-side-count">{subsecao.slides.length}</span>
+                      </button>
+                    </div>
+                    {#if subAberta}
+                      {#each subsecao.slides as slide (slide.indice)}
+                        <button
+                          type="button"
+                          class="md-side-row is-slide is-deep"
+                          class:is-current={slide.indice === editor.active}
+                          onclick={() => rolarParaSlide(slide.indice)}
+                        >
+                          <span class="md-side-slide-num">{slide.numero}</span>
+                          <span class="md-side-label">{slide.titulo}</span>
+                        </button>
+                      {/each}
+                    {/if}
+                  </div>
+                {/each}
+                {#each secao.slides as slide (slide.indice)}
+                  {#if !editor.slides[slide.indice]?.subsecao?.trim()}
+                    <button
+                      type="button"
+                      class="md-side-row is-slide"
+                      class:is-current={slide.indice === editor.active}
+                      onclick={() => rolarParaSlide(slide.indice)}
+                    >
+                      <span class="md-side-slide-num">{slide.numero}</span>
+                      <span class="md-side-label">{slide.titulo}</span>
+                    </button>
+                  {/if}
+                {/each}
+              {/if}
+            </div>
+          {/each}
+        </div>
+
+        <div class="md-side-head">
+          <span class="md-side-title">{pt ? 'Arquivos do projeto' : 'Project files'}</span>
+          <span class="md-side-count">{assetsProjeto.length}</span>
+          <div class="md-side-actions">
+            <button
+              type="button"
+              class="md-side-btn"
+              title={pt ? 'Enviar imagem do computador' : 'Upload image from computer'}
+              aria-label={pt ? 'Enviar imagem' : 'Upload image'}
+              disabled={enviandoImagem}
+              onclick={() => abrirUpload('sidebar')}
+            >
+              <Icon name="upload" />
+            </button>
+            <button
+              type="button"
+              class="md-side-btn"
+              title={pt ? 'Atualizar lista' : 'Refresh list'}
+              aria-label={pt ? 'Atualizar lista' : 'Refresh list'}
+              disabled={carregandoAssets}
+              onclick={() => void carregarAssets(true)}
+            >
+              <Icon name="reset" />
+            </button>
+          </div>
+        </div>
+
+        {#snippet renderizarAssets(nos: readonly NoArvoreOrigem[], nivel: number)}
+          {#each nos as no (no.caminho)}
+            {#if no.tipo === 'pasta'}
+              {@const aberta = pastaAssetAberta(no.caminho)}
+              <button
+                type="button"
+                class="md-side-row is-folder is-asset"
+                style={`--md-depth:${nivel}`}
+                onclick={() => alternarPastaAsset(no.caminho)}
+              >
+                <span class="md-side-caret is-static">{aberta ? '▾' : '▸'}</span>
+                <Icon name={aberta ? 'folder-open' : 'folder'} />
+                <span class="md-side-label">{no.nome}</span>
+                <span class="md-side-count">{no.filhos.length}</span>
+              </button>
+              {#if aberta}
+                {@render renderizarAssets(no.filhos, nivel + 1)}
+              {/if}
+            {:else}
+              {@const asset = assetsPorCaminho.get(no.caminho)}
+              <button
+                type="button"
+                class="md-side-row is-file"
+                class:is-current={Boolean(asset && previaAsset && caminhoDoAsset(previaAsset) === no.caminho)}
+                style={`--md-depth:${nivel}`}
+                onclick={() => {
+                  previaAsset = asset ?? null;
+                }}
+              >
+                <Icon name={no.extensao === 'imagem' ? 'image' : 'file'} />
+                <span class="md-side-label">{no.nome}</span>
+              </button>
+            {/if}
+          {/each}
+        {/snippet}
+
+        <div class="md-side-tree is-files" role="tree" aria-label={pt ? 'Imagens e modelos' : 'Images and models'}>
+          {#if arvoreAssets.length}
+            {@render renderizarAssets(arvoreAssets, 0)}
+          {:else}
+            <p class="md-side-empty">
+              {carregandoAssets
+                ? pt
+                  ? 'Carregando arquivos…'
+                  : 'Loading files…'
+                : pt
+                  ? 'Nenhuma imagem ou modelo no projeto.'
+                  : 'No images or models in this project.'}
+            </p>
+          {/if}
+        </div>
+
+        {#if previaAsset}
+          <div class="md-side-preview">
+            <div class="md-side-preview-head">
+              <span class="md-side-label">{previaAsset.arquivo}</span>
+              <button
+                type="button"
+                class="md-side-btn"
+                aria-label={pt ? 'Fechar prévia' : 'Close preview'}
+                onclick={() => {
+                  previaAsset = null;
+                }}
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+            {#if previaAsset.pasta === 'imagens'}
+              <img class="md-side-thumb" src={previaAsset.url} alt={previaAsset.arquivo} loading="lazy" />
+            {:else}
+              <div class="md-side-model">{pt ? 'Modelo 3D' : '3D model'}</div>
+            {/if}
+            <div class="md-side-preview-actions">
+              <button type="button" class="md-side-confirm" onclick={inserirPreviaAsset}>
+                {pt ? 'Inserir no cursor' : 'Insert at cursor'}
+              </button>
+            </div>
+          </div>
+        {/if}
+      </aside>
+    {/if}
+
+    <div
+      class="md-editor-body"
+      role="presentation"
+      class:is-dropping={arrastandoImagem}
+      ondragover={aoArrastarSobre}
+      ondragleave={() => {
+        arrastandoImagem = false;
+      }}
+      ondrop={aoSoltar}
+    >
     <div class="md-gutter" bind:this={gutterEl} aria-hidden="true">
       {#each Array(totalLinhas) as _, i (i)}
         {@const num = i + 1}
@@ -1011,7 +1831,147 @@
         onclick={aoMoverCursor}
         onkeyup={aoMoverCursor}></textarea>
 
-      {#if gatilhoDir && opcoesAutocomplete.length > 0}
+      {#if gatilhoMidia}
+        <div
+          bind:this={autoMenuEl}
+          class="md-autocomplete is-midia"
+          style:top={`${topoAutocomplete}px`}
+          role="listbox"
+          aria-label={pt ? 'Imagens e modelos do projeto' : 'Project images and models'}
+        >
+          <button
+            type="button"
+            class="md-auto-upload"
+            onmousedown={(event) => {
+              event.preventDefault();
+              abrirUpload('autocomplete');
+            }}
+          >
+            <Icon name="upload" />
+            {pt ? '+ Enviar imagem do computador…' : '+ Upload image from computer…'}
+          </button>
+          {#if carregandoAssets}
+            <p class="md-auto-empty">{pt ? 'Carregando arquivos…' : 'Loading files…'}</p>
+          {/if}
+          {#each assetsMidiaFiltrados as asset, idx (`${asset.pasta}/${asset.arquivo}`)}
+            <button
+              type="button"
+              role="option"
+              aria-selected={idx === indiceMidia}
+              class="md-auto-item is-midia"
+              class:is-selected={idx === indiceMidia}
+              onmousedown={(event) => {
+                event.preventDefault();
+                escolherMidia(asset);
+              }}
+            >
+              {#if asset.pasta === 'imagens'}
+                <img class="md-auto-thumb" src={asset.url} alt="" loading="lazy" />
+              {:else}
+                <span class="md-auto-thumb is-model" aria-hidden="true"><Icon name="file" /></span>
+              {/if}
+              <span class="md-auto-copy">
+                <strong>{asset.arquivo}</strong>
+                <small>{asset.pasta}</small>
+              </span>
+              {#if asset.usadoEm?.length}
+                <span class="md-auto-badge">Slide {asset.usadoEm.join(', ')}</span>
+              {/if}
+            </button>
+          {:else}
+            {#if !carregandoAssets}
+              <p class="md-auto-empty">{pt ? 'Nenhum arquivo encontrado.' : 'No matching files.'}</p>
+            {/if}
+          {/each}
+        </div>
+      {:else if gatilhoCampo && sugestoesCampo.length > 0}
+        <div
+          bind:this={autoMenuEl}
+          class="md-autocomplete"
+          style:top={`${topoAutocomplete}px`}
+          role="listbox"
+          aria-label={pt ? 'Campos da diretiva' : 'Directive fields'}
+        >
+          {#each sugestoesCampo as sugestao, idx (sugestao.valor)}
+            <button
+              type="button"
+              role="option"
+              aria-selected={idx === indiceCampo}
+              class="md-auto-item"
+              class:is-selected={idx === indiceCampo}
+              onmousedown={(event) => {
+                event.preventDefault();
+                escolherCampo(sugestao);
+              }}
+            >
+              <span class="md-auto-dot" data-blk-tipo={gatilhoCampo.diretiva}></span>
+              <span class="md-auto-copy">
+                <strong>{sugestao.rotulo}</strong>
+                {#if sugestao.detalhe}<small>{sugestao.detalhe}</small>{/if}
+              </span>
+              <code class="md-auto-id">{sugestao.valor}</code>
+            </button>
+          {/each}
+        </div>
+      {:else if gatilhoLatex && sugestoesLatex.length > 0}
+        <div
+          bind:this={autoMenuEl}
+          class="md-autocomplete"
+          style:top={`${topoAutocomplete}px`}
+          role="listbox"
+          aria-label={pt ? 'Macros LaTeX' : 'LaTeX macros'}
+        >
+          {#each sugestoesLatex as item, idx (item.tipo === 'macro' ? item.macro.comando : item.label)}
+            <button
+              type="button"
+              role="option"
+              aria-selected={idx === indiceLatex}
+              class="md-auto-item"
+              class:is-selected={idx === indiceLatex}
+              onmousedown={(event) => {
+                event.preventDefault();
+                escolherLatex(item);
+              }}
+            >
+              <span class="md-latex-glyph">{item.tipo === 'macro' ? item.macro.glifo : '⚓'}</span>
+              <span class="md-auto-copy">
+                <strong>{item.tipo === 'macro' ? `\\${item.macro.comando}` : `\\ref{${item.label}}`}</strong>
+                <small>{item.tipo === 'macro' ? (item.macro.descricao ?? 'LaTeX') : (pt ? 'Rótulo do deck' : 'Deck label')}</small>
+              </span>
+              <code class="md-auto-id">{item.tipo === 'macro' ? item.macro.insercao : item.label}</code>
+            </button>
+          {/each}
+        </div>
+      {:else if gatilhoCallout && calloutsFiltrados.length > 0}
+        <div
+          bind:this={autoMenuEl}
+          class="md-autocomplete"
+          style:top={`${topoAutocomplete}px`}
+          role="listbox"
+          aria-label={pt ? 'Callouts rápidos' : 'Quick callouts'}
+        >
+          {#each calloutsFiltrados as callout, idx (callout.id)}
+            <button
+              type="button"
+              role="option"
+              aria-selected={idx === indiceCallout}
+              class="md-auto-item"
+              class:is-selected={idx === indiceCallout}
+              onmousedown={(event) => {
+                event.preventDefault();
+                escolherCallout(callout);
+              }}
+            >
+              <span class="md-auto-dot" data-blk-tipo="caixa"></span>
+              <span class="md-auto-copy">
+                <strong>{pt ? callout.rotuloPt : callout.rotuloEn}</strong>
+                <small>{pt ? 'Expande para :::caixa' : 'Expands to :::caixa'}</small>
+              </span>
+              <code class="md-auto-id">> [!{callout.id}]</code>
+            </button>
+          {/each}
+        </div>
+      {:else if gatilhoDir && opcoesAutocomplete.length > 0}
         <div
           bind:this={autoMenuEl}
           class="md-autocomplete"
@@ -1042,6 +2002,16 @@
         </div>
       {/if}
 
+      <input
+        bind:this={inputArquivoEl}
+        class="md-file-input"
+        type="file"
+        accept="image/*"
+        aria-hidden="true"
+        tabindex="-1"
+        onchange={aoEscolherArquivoUpload}
+      />
+
       {#if arrastandoImagem || enviandoImagem}
         <div class="md-drop-hint" aria-live="polite">
           {enviandoImagem
@@ -1055,7 +2025,8 @@
       {/if}
       <div class="md-badges-layer" bind:this={badgesEl}>
         <div class="md-badges-canvas" style:height={`${(mapaLinhasVisuais?.totalVisuais ?? totalLinhas) * 20}px`}>
-          {#each faixasVivasSlides as faixa, idx (idx)}
+          {#each faixasVivasSlides as faixa, idxVisivel (idxVisivel)}
+            {@const idx = indiceGlobalDeVisivel(idxVisivel)}
             {@const slideItem = editor.slides[idx]}
             {@const numero = slideItem?.number ?? String(idx + 1).padStart(2, '0')}
             {@const temCustom = Boolean(slideItem?.motion?.transition || slideItem?.hidden || slideItem?.subslide)}
@@ -1081,6 +2052,7 @@
         </div>
       </div>
     </div>
+  </div>
   </div>
 
   {#if slidePopover && slidePopoverIdx !== null}
@@ -1208,7 +2180,7 @@
   {#if diagnosticos.length > 0}
     <div class="md-diagnostics" role="alert">
       <!-- diagnósticos não têm id; a ordem da lista é a identidade -->
-      {#each diagnosticos.slice(0, 4) as diag, index (index)}
+      {#each diagnosticoExpandido ? diagnosticos : diagnosticos.slice(0, 4) as diag, index (index)}
         <button
           type="button"
           class="md-diag-row"
@@ -1221,6 +2193,24 @@
           <span class="md-diag-msg">{diag.mensagem}</span>
         </button>
       {/each}
+      {#if diagnosticos.length > 4}
+        <button
+          type="button"
+          class="md-diag-more"
+          aria-expanded={diagnosticoExpandido}
+          onclick={() => {
+            diagnosticoExpandido = !diagnosticoExpandido;
+          }}
+        >
+          {diagnosticoExpandido
+            ? pt
+              ? 'Mostrar menos'
+              : 'Show fewer'
+            : pt
+              ? `+${diagnosticos.length - 4} outros`
+              : `+${diagnosticos.length - 4} more`}
+        </button>
+      {/if}
     </div>
   {/if}
 </aside>
@@ -1362,6 +2352,352 @@
     border-color: var(--accent);
     background: var(--selected);
     color: var(--accent);
+  }
+
+  .md-focus-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-bottom: 1px solid var(--line-soft);
+    background: color-mix(in srgb, var(--accent) 9%, var(--surface-sunken));
+    color: var(--ink);
+    font-size: var(--font-size-xs);
+    flex-shrink: 0;
+  }
+
+  .md-focus-copy {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .md-focus-exit {
+    min-height: 24px;
+    padding: 0 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xs);
+    background: var(--panel);
+    color: var(--accent);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .md-focus-exit:hover {
+    border-color: var(--accent);
+  }
+
+  .md-workspace {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    overflow: hidden;
+  }
+
+  .md-sidebar {
+    width: 210px;
+    flex: 0 0 210px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 8px 6px 12px;
+    gap: 4px;
+    border-right: 1px solid var(--line);
+    background: var(--surface-sunken);
+  }
+
+  .md-side-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 6px 4px;
+    font-size: var(--font-size-2xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+
+  .md-side-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .md-side-count {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.8;
+  }
+
+  .md-side-head .md-side-count {
+    margin-left: 0;
+  }
+
+  .md-side-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .md-side-btn {
+    width: 22px;
+    height: 22px;
+    min-height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .md-side-btn:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  .md-side-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .md-side-btn.is-inline {
+    width: 20px;
+    height: 20px;
+    min-height: 20px;
+    flex: none;
+  }
+
+  .md-side-textbtn {
+    min-height: 20px;
+    padding: 0 4px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 9.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .md-side-textbtn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .md-side-form {
+    display: flex;
+    gap: 4px;
+    padding: 2px 6px 6px;
+  }
+
+  .md-side-input {
+    flex: 1;
+    min-width: 0;
+    height: 24px;
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: var(--font-size-xs);
+  }
+
+  .md-side-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .md-side-confirm {
+    min-height: 24px;
+    padding: 0 8px;
+    border: 1px solid var(--accent);
+    border-radius: 5px;
+    background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+    color: var(--accent);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .md-side-tree {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding-bottom: 6px;
+  }
+
+  .md-side-tree.is-files {
+    border-top: 1px solid var(--line-soft);
+    padding-top: 4px;
+  }
+
+  .md-side-group {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .md-side-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    width: 100%;
+    min-height: 24px;
+    padding: 2px 5px 2px calc(5px + (var(--md-depth, 0) * 10px));
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--ink);
+    font-size: var(--font-size-xs);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .md-side-row:hover {
+    background: var(--surface-hover);
+  }
+
+  .md-side-row.is-folder {
+    font-weight: 600;
+  }
+
+  .md-side-row.is-sub {
+    padding-left: 18px;
+  }
+
+  .md-side-row.is-slide {
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .md-side-row.is-slide.is-deep {
+    padding-left: 32px;
+  }
+
+  .md-side-row.is-current {
+    background: var(--selected);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .md-side-row-main {
+    flex: 1;
+    min-width: 0;
+    height: 20px;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .md-side-caret {
+    width: 14px;
+    height: 20px;
+    min-height: 0;
+    flex: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 9px;
+    cursor: pointer;
+  }
+
+  .md-side-caret.is-static {
+    display: inline-flex;
+    justify-content: center;
+  }
+
+  .md-side-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .md-side-slide-num {
+    flex: none;
+    min-width: 18px;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 9.5px;
+    color: var(--muted);
+  }
+
+  .md-side-empty {
+    margin: 4px 6px 8px;
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    line-height: 1.35;
+  }
+
+  .md-side-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 4px 4px 0;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+  }
+
+  .md-side-preview-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+  }
+
+  .md-side-thumb {
+    width: 100%;
+    max-height: 120px;
+    object-fit: contain;
+    border-radius: var(--radius-xs);
+    background: var(--surface-sunken);
+  }
+
+  .md-side-model {
+    display: grid;
+    place-items: center;
+    min-height: 64px;
+    border-radius: var(--radius-xs);
+    background: var(--surface-sunken);
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .md-side-preview-actions {
+    display: flex;
+    gap: 4px;
+  }
+
+  .md-file-input {
+    display: none;
   }
 
   .md-editor-body {
@@ -1877,6 +3213,24 @@
   .md-auto-dot[data-blk-tipo='citacao'] {
     background: var(--syn-blk-citacao);
   }
+  .md-auto-dot[data-blk-tipo='atividade'] {
+    background: var(--accent);
+  }
+  .md-auto-dot[data-blk-tipo='dispositivo'] {
+    background: var(--syn-blk-figura, var(--accent));
+  }
+  .md-auto-dot[data-blk-tipo='objeto3d'] {
+    background: var(--syn-blk-figura, var(--accent));
+  }
+  .md-auto-dot[data-blk-tipo='dinamico'] {
+    background: var(--syn-blk-equacao, var(--accent));
+  }
+  .md-auto-dot[data-blk-tipo='vazado'] {
+    background: var(--syn-blk-titulo, var(--accent));
+  }
+  .md-auto-dot[data-blk-tipo='fonte'] {
+    background: var(--syn-blk-codigo, var(--accent));
+  }
 
   .md-auto-copy {
     flex: 1;
@@ -1905,6 +3259,102 @@
     font-size: 10.5px;
     color: var(--muted);
     flex: none;
+  }
+
+  .md-autocomplete.is-midia {
+    max-width: 380px;
+  }
+
+  .md-auto-upload {
+    position: sticky;
+    top: 0;
+    z-index: var(--layer-timer-foreground);
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    width: 100%;
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 0;
+    border-bottom: 1px solid var(--line-soft);
+    border-radius: 7px 7px 0 0;
+    background: var(--panel);
+    color: var(--accent);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .md-auto-upload:hover {
+    background: var(--surface-hover);
+  }
+
+  .md-auto-item.is-midia {
+    min-height: 44px;
+  }
+
+  .md-auto-thumb {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    object-fit: cover;
+    border-radius: 5px;
+    border: 1px solid var(--line-soft);
+    background: var(--surface-sunken);
+  }
+
+  .md-auto-thumb.is-model {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+  }
+
+  .md-auto-badge {
+    flex: none;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+    font-size: 9.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .md-auto-empty {
+    margin: 4px 6px 6px;
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+  }
+
+  .md-latex-glyph {
+    width: 26px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 15px;
+    color: var(--accent);
+  }
+
+  .md-diag-more {
+    align-self: flex-start;
+    min-height: 24px;
+    padding: 2px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--accent);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .md-diag-more:hover {
+    background: var(--surface-hover);
   }
 
   .md-editor-body.is-dropping {

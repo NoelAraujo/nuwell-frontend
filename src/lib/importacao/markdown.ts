@@ -35,6 +35,11 @@ export interface OpcoesMarkdown {
   idioma?: 'pt-BR' | 'en-US';
   /** Conteúdo dos arquivos do pacote, por caminho relativo, para resolver `source:` de `:::table`. */
   files?: Record<string, string>;
+  /**
+   * Resolvedor de `<!-- @include caminho.md -->`. Recebe o caminho como escrito e devolve o
+   * texto do arquivo (ou `undefined` quando não existe). Sem ele, `files` é usado como resolvedor.
+   */
+  incluir?: (caminho: string) => string | undefined;
 }
 
 export interface ResultadoMarkdown {
@@ -242,6 +247,73 @@ function resolverArquivoDoPacote(
   if (!nome) return undefined;
   const achados = Object.entries(files).filter(([chave]) => chave.split('/').pop() === nome);
   return achados.length ? achados[0]![1] : undefined;
+}
+
+const INCLUDE_MARKDOWN = /^[ \t]*<!--\s*@include\s+([^\s>]+)\s*-->[ \t]*$/;
+
+/**
+ * Expande `<!-- @include caminho.md -->` recursivamente. Cada inclusão carrega o caminho
+ * canônico na pilha; um arquivo que já está na pilha vira aviso e a linha fica intacta.
+ */
+function expandirIncludesMarkdown(
+  fonte: string,
+  arquivo: string,
+  opcoes: OpcoesMarkdown,
+  avisar: (mensagem: string, nivel?: 'aviso' | 'erro', linha?: number) => void,
+): string {
+  const resolverInclude = (referencia: string, base: string): string | undefined =>
+    opcoes.incluir?.(referencia) ??
+    (opcoes.files ? resolverArquivoDoPacote(referencia, base, opcoes.files) : undefined);
+
+  const expandir = (texto: string, arquivoAtual: string, pilha: ReadonlySet<string>, profundidade: number): string => {
+    const base = arquivoAtual.includes('/') ? arquivoAtual.slice(0, arquivoAtual.lastIndexOf('/')) : '';
+    const linhas = normalizar(texto).split('\n');
+    const saida: string[] = [];
+    let cerca: string | null = null;
+    linhas.forEach((linha, indice) => {
+      const cercaAberta = /^\s*(`{3,}|~{3,})/.exec(linha);
+      if (cercaAberta) {
+        if (!cerca) cerca = cercaAberta[1]![0]!;
+        else if (linha.trim()[0] === cerca) cerca = null;
+        saida.push(linha);
+        return;
+      }
+      if (cerca) {
+        saida.push(linha);
+        return;
+      }
+      const m = INCLUDE_MARKDOWN.exec(linha);
+      if (!m) {
+        saida.push(linha);
+        return;
+      }
+      const referencia = m[1]!;
+      if (profundidade >= 12) {
+        avisar(`Limite de includes aninhados atingido em ${referencia}.`, 'aviso', indice + 1);
+        saida.push(linha);
+        return;
+      }
+      const chave = caminhoNoPacote(referencia, base) ?? referencia.replaceAll('\\', '/');
+      if (pilha.has(chave)) {
+        avisar(`Include circular: ${referencia}.`, 'aviso', indice + 1);
+        saida.push(linha);
+        return;
+      }
+      const conteudo = resolverInclude(referencia, arquivoAtual);
+      if (conteudo === undefined) {
+        avisar(`Arquivo incluído não encontrado: ${referencia}.`, 'aviso', indice + 1);
+        saida.push(linha);
+        return;
+      }
+      const proximaPilha = new Set(pilha);
+      proximaPilha.add(chave);
+      saida.push(expandir(conteudo, chave, proximaPilha, profundidade + 1));
+    });
+    return saida.join('\n');
+  };
+
+  const raiz = arquivo.replaceAll('\\', '/');
+  return expandir(fonte, raiz, new Set([raiz]), 0);
 }
 
 /**
@@ -492,7 +564,7 @@ export function converterMarkdown(fonte: string, opcoes: OpcoesMarkdown = {}): R
   const avisar = (mensagem: string, nivel: 'aviso' | 'erro' = 'aviso', linha?: number) =>
     diagnosticos.push({ nivel, mensagem, arquivo, ...(linha !== undefined ? { linha } : {}) });
 
-  const textoNormalizado = normalizar(fonte);
+  const textoNormalizado = expandirIncludesMarkdown(fonte, arquivo, opcoes, avisar);
   let tituloDeck = '';
   const mPrimeiroH1 = /^#\s+(.+)$/m.exec(textoNormalizado);
   if (mPrimeiroH1) {

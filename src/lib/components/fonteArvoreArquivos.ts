@@ -41,12 +41,31 @@ export function formatarTamanhoArquivo(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function snippetLatexParaArquivo(caminho: string): string {
+/** Formato do arquivo principal do Modo Fonte ao Vivo; decide extensão e sintaxe do snippet. */
+export type FormatoArquivoOrigem = 'latex' | 'markdown';
+
+/** Extensão padrão ao criar um arquivo sem extensão no painel de origem. */
+export function extensaoPadraoOrigem(formato: FormatoArquivoOrigem): string {
+  return formato === 'markdown' ? 'md' : 'tex';
+}
+
+/** Referência ao arquivo na sintaxe do formato ativo (`\input`/`\includegraphics` ou Markdown). */
+export function snippetArquivoParaFormato(caminho: string, formato: FormatoArquivoOrigem = 'latex'): string {
   const tipo = tipoArquivoOrigem(caminho);
+  if (formato === 'markdown') {
+    if (tipo === 'imagem') return `![](${caminho})`;
+    if (tipo === 'tex') return `<!-- @include ${caminho} -->`;
+    return caminho;
+  }
   if (tipo === 'imagem') return `\\includegraphics[width=0.8\\linewidth]{${caminho}}`;
   if (tipo === 'tex') return `\\input{${caminho.replace(/\.tex$/i, '')}}`;
   if (tipo === 'bib') return `\\bibliography{${caminho.replace(/\.bib$/i, '')}}`;
   return caminho;
+}
+
+/** Compatibilidade: o snippet LaTeX é o caso `formato: 'latex'`. */
+export function snippetLatexParaArquivo(caminho: string): string {
+  return snippetArquivoParaFormato(caminho, 'latex');
 }
 
 function compararNatural(a: string, b: string): number {

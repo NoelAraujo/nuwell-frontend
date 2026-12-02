@@ -9,7 +9,7 @@
     formatarTamanhoArquivo,
     inserirSnippetNoTexto,
     SNIPPETS_BEAMER,
-    snippetLatexParaArquivo,
+    snippetArquivoParaFormato,
     tipoArquivoOrigem,
   } from './fonteArvoreArquivos';
   import type { ArquivoOrigemResumo } from '../importacao/vinculoFonte';
@@ -246,7 +246,11 @@
   }
 
   async function criarArquivoOrigem(caminho: string): Promise<string | null> {
-    const template = /\.tex$/i.test(caminho) ? `% ${caminho}\n\\begin{frame}{Novo slide}\n  \n\\end{frame}\n` : '';
+    const template = /\.md$/i.test(caminho)
+      ? `# ${caminho.replace(/\.md$/i, '')}\n\n`
+      : /\.tex$/i.test(caminho)
+        ? `% ${caminho}\n\\begin{frame}{Novo slide}\n  \n\\end{frame}\n`
+        : '';
     const res = await monitorFonte.salvarArquivo(caminho, template, null);
     if (!res.ok) return res.erro;
     await monitorFonte.listarOrigem();
@@ -1020,6 +1024,7 @@
           {errosPorArquivo}
           slides={editor.slides}
           slideAtivo={editor.active}
+          formato={monitorFonte.formato ?? 'latex'}
           {pt}
           onabrirarquivo={selecionarItemArvore}
           oncriararquivo={criarArquivoOrigem}
@@ -1090,7 +1095,7 @@
 
         {#if assetSelecionado}
           {@const tipoAsset = tipoArquivoOrigem(assetSelecionado.caminho)}
-          {@const snippet = snippetLatexParaArquivo(assetSelecionado.caminho)}
+          {@const snippet = snippetArquivoParaFormato(assetSelecionado.caminho, monitorFonte.formato ?? 'latex')}
           {#if tipoAsset === 'imagem' && urlAssetBruto}
             <div class="fonte-img-viewer">
               <div class="fonte-img-toolbar">
