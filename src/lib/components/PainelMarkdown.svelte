@@ -18,6 +18,7 @@
   import { salvarImagemProjeto } from '../projetos/api';
   import { faixaDaLinhaNoTexto, indentarSelecaoComEspacos, mapaDeDiagnosticosPorLinha } from './fonteAoVivoHelpers';
   import { abrir } from '../deck/ndjson';
+  import { abreviarImagensLocais, restaurarImagensLocais, type TabelaImagensLocais } from '../markdown/imagensLocais';
   import {
     deckParaMarkdown,
     reconciliarMarkdownNoDeck,
@@ -42,6 +43,8 @@
   let { modo, onchangemodo, onclose, onselectslide, onopensettings }: Props = $props();
 
   const armazenamento = armazenamentoLocal();
+  /** `nuwell-local:<id>` -> `data:` original; só o texto do painel usa as referências curtas. */
+  const imagensLocais: TabelaImagensLocais = new Map();
 
   let seguirCursor = $state(armazenamento.ler(CHAVE_SEGUIR) !== 'false');
   let wordWrap = $state(armazenamento.ler(CHAVE_WRAP) === 'true');
@@ -203,7 +206,7 @@
     if (!parsed.ok) return;
     const scrollAnterior = textareaEl?.scrollTop ?? 0;
     const res = deckParaMarkdown(parsed.deck, { modo: modoAlvo, idioma: idioma.atual });
-    conteudo = res.texto;
+    conteudo = abreviarImagensLocais(res.texto, imagensLocais);
     mapa = res.mapa;
     ultimoNdjsonVisto = ndjson;
     ultimoModoVisto = modoAlvo;
@@ -306,7 +309,7 @@
     const slideAntes = editor.slide;
     const snapAntes = slideAntes ? criarSnapshotBlocos(slideAntes.blocks) : null;
 
-    const res = reconciliarMarkdownNoDeck(parsed.deck, conteudo, {
+    const res = reconciliarMarkdownNoDeck(parsed.deck, restaurarImagensLocais(conteudo, imagensLocais), {
       modo,
       mapaAnterior: mapa,
       idioma: idioma.atual,
