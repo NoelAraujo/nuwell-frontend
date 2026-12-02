@@ -8,7 +8,8 @@
  * deck.schema.json), além de permitir configurar o caminho da pasta no servidor local.
  */
 
-import { ARQUIVOS_DO_AGENTE, conteudoDoArquivoDoAgente } from './pacoteAgente';
+import { externalizarImagens } from './imagensExternas.ts';
+import { ARQUIVOS_DO_AGENTE, conteudoDoArquivoDoAgente } from './pacoteAgente.ts';
 
 const BANCO = 'nuwell-pasta-local';
 const LOJA = 'handles';
@@ -163,12 +164,36 @@ class ControlePastaLocal {
     if (!this.handle || !this.permissaoConcedida || !nomeProjeto) return;
     try {
       const projeto = await this.handle.getDirectoryHandle(nomeProjeto, { create: true });
-      await this.#gravarArquivo(projeto, 'deck.ndjson', texto);
+      // Imagens locais (`data:`) vão para `imagens/<hash>` e o deck do disco guarda só a referência:
+      // legível para o nuwell.py e para agentes, e sem MBs de base64 a cada autosave.
+      const { texto: textoDoDisco, novas } = await externalizarImagens(texto, (arquivo) =>
+        this.#imagensEspelhadas.has(`${nomeProjeto}/${arquivo}`),
+      );
+      if (novas.length) {
+        const pastaImagens = await projeto.getDirectoryHandle('imagens', { create: true });
+        for (const imagem of novas) {
+          try {
+            await pastaImagens.getFileHandle(imagem.arquivo);
+          } catch (erro) {
+            if ((erro as DOMException)?.name !== 'NotFoundError') throw erro;
+            await this.#gravarArquivo(
+              pastaImagens,
+              imagem.arquivo,
+              new Blob([imagem.bytes as BlobPart], { type: imagem.tipo }),
+            );
+          }
+          this.#imagensEspelhadas.add(`${nomeProjeto}/${imagem.arquivo}`);
+        }
+      }
+      await this.#gravarArquivo(projeto, 'deck.ndjson', textoDoDisco);
       await this.#completarPacoteDoAgente(projeto, nomeProjeto);
     } catch (erro) {
       console.warn(`[nuwell:pasta-local] Falha ao espelhar "${nomeProjeto}/deck.ndjson":`, erro);
     }
   }
+
+  /** `projeto/arquivo` das imagens já gravadas na pasta nesta sessão. */
+  #imagensEspelhadas = new Set<string>();
 
   /** Projetos cujo pacote do agente já foi conferido nesta sessão (evita reler a pasta a cada autosave). */
   #pacoteConferido = new Set<string>();

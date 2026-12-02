@@ -7,6 +7,7 @@
  */
 
 import { abrir, paraNDJSON } from '../deck/ndjson.ts';
+import { esquecerImagensDoProjeto, externalizarImagens, internalizarImagens } from './imagensExternas.ts';
 import {
   arquivoValido,
   nomeValido,
@@ -94,6 +95,7 @@ export interface BackendBancoNavegador {
   gravarDeck(deck: RegistroDeckNavegador): Promise<void>;
   excluirDeck(nome: string): Promise<void>;
   gravarAsset(asset: RegistroAssetNavegador): Promise<void>;
+  lerAsset?(chave: string): Promise<RegistroAssetNavegador | null>;
   excluirAssetsDoProjeto(projeto: string): Promise<void>;
   gravarOrigem(origem: RegistroOrigemNavegador): Promise<void>;
   excluirOrigensDoProjeto(projeto: string): Promise<void>;
@@ -241,14 +243,15 @@ function criarBackendIndexedDB(): BackendBancoNavegador {
     async gravarAsset(asset) {
       await transacaoIDB(STORE_ASSETS, 'readwrite', s => s.put(asset));
     },
+    async lerAsset(chave) {
+      return (await transacaoIDB<RegistroAssetNavegador | undefined>(STORE_ASSETS, 'readonly', s => s.get(chave))) ?? null;
+    },
     async excluirAssetsDoProjeto(projeto) {
-      const todos = (await transacaoIDB<RegistroAssetNavegador[]>(STORE_ASSETS, 'readonly', s => s.getAll())) ?? [];
+      // Só as chaves: `getAll()` trazia todos os blobs de todos os projetos para a memória.
       const prefixo = `${projeto}/`;
-      for (const item of todos) {
-        if (item.chave.startsWith(prefixo)) {
-          await transacaoIDB(STORE_ASSETS, 'readwrite', s => s.delete(item.chave));
-        }
-      }
+      const faixa = IDBKeyRange.bound(prefixo, `${prefixo}\uffff`);
+      const chaves = (await transacaoIDB<IDBValidKey[]>(STORE_ASSETS, 'readonly', s => s.getAllKeys(faixa))) ?? [];
+      for (const chave of chaves) await transacaoIDB(STORE_ASSETS, 'readwrite', s => s.delete(chave));
     },
     async gravarOrigem(origem) {
       await transacaoIDB(STORE_ORIGENS, 'readwrite', s => s.put(origem));
@@ -279,6 +282,7 @@ export function criarBackendMemoria(): BackendBancoNavegador {
     async gravarDeck(deck) { decks.set(deck.nome, { ...deck }); },
     async excluirDeck(nome) { decks.delete(nome); },
     async gravarAsset(asset) { assets.set(asset.chave, { ...asset }); },
+    async lerAsset(chave) { const a = assets.get(chave); return a ? { ...a } : null; },
     async excluirAssetsDoProjeto(projeto) {
       const prefixo = `${projeto}/`;
       for (const chave of [...assets.keys()]) {
@@ -295,6 +299,54 @@ export function criarBackendMemoria(): BackendBancoNavegador {
   };
 }
 
+/** Backend que guarda as imagens do deck como assets e devolve o texto com `data:` na leitura. */
+export interface BackendComImagensExternas extends BackendBancoNavegador {
+  /** O registro como está guardado (referências `imagens/<hash>`), sem embutir as imagens. */
+  lerDeckBruto(nome: string): Promise<RegistroDeckNavegador | null>;
+}
+
+function comImagensExternas(base: BackendBancoNavegador): BackendComImagensExternas {
+  /** Arquivos já gravados nesta sessão (`projeto/arquivo`): evita regravar a cada autosave. */
+  const gravadas = new Set<string>();
+  const lerAsset = base.lerAsset?.bind(base);
+  return {
+    ...base,
+    lerDeckBruto: (nome) => base.lerDeck(nome),
+    async lerDeck(nome) {
+      const deck = await base.lerDeck(nome);
+      if (!deck || !lerAsset) return deck;
+      const texto = await internalizarImagens(nome, deck.texto, async (arquivo) => {
+        const asset = await lerAsset(`${nome}/imagens/${arquivo}`);
+        return asset?.blob ?? null;
+      });
+      return texto === deck.texto ? deck : { ...deck, texto };
+    },
+    async gravarDeck(deck) {
+      const { texto, novas } = await externalizarImagens(deck.texto, (arquivo) =>
+        gravadas.has(`${deck.nome}/${arquivo}`),
+      );
+      // Assets antes do deck: uma queda no meio deixa arquivo sobrando, nunca referência solta.
+      for (const imagem of novas) {
+        await base.gravarAsset({
+          chave: `${deck.nome}/imagens/${imagem.arquivo}`,
+          projeto: deck.nome,
+          pasta: 'imagens',
+          arquivo: imagem.arquivo,
+          tipo: imagem.tipo,
+          blob: new Blob([imagem.bytes as BlobPart], { type: imagem.tipo }),
+        });
+        gravadas.add(`${deck.nome}/${imagem.arquivo}`);
+      }
+      await base.gravarDeck(texto === deck.texto ? deck : { ...deck, texto });
+    },
+    async excluirAssetsDoProjeto(projeto) {
+      await base.excluirAssetsDoProjeto(projeto);
+      esquecerImagensDoProjeto(projeto);
+      for (const chave of [...gravadas]) if (chave.startsWith(`${projeto}/`)) gravadas.delete(chave);
+    },
+  };
+}
+
 function blobParaDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolver, rejeitar) => {
     const reader = new FileReader();
@@ -305,10 +357,12 @@ function blobParaDataUrl(blob: Blob): Promise<string> {
 }
 
 export class BancoNavegador {
-  #backend: BackendBancoNavegador;
+  #backend: BackendComImagensExternas;
 
   constructor(backend?: BackendBancoNavegador) {
-    this.#backend = backend ?? (typeof indexedDB !== 'undefined' ? criarBackendIndexedDB() : criarBackendMemoria());
+    this.#backend = comImagensExternas(
+      backend ?? (typeof indexedDB !== 'undefined' ? criarBackendIndexedDB() : criarBackendMemoria()),
+    );
   }
 
   async #garantirMeta(): Promise<MetaWorkspaceNavegador> {
@@ -385,7 +439,7 @@ export class BancoNavegador {
     if (!nomeValido(nome)) {
       return { ok: false, conflito: false, erro: `Nome de projeto inválido: "${nome}".`, revisao: null };
     }
-    const existente = await this.#backend.lerDeck(nome);
+    const existente = await this.#backend.lerDeckBruto(nome);
     if (revisao !== null && existente && existente.revisao !== revisao) {
       return {
         ok: false,
@@ -437,7 +491,7 @@ export class BancoNavegador {
     if (!nomeValido(slug)) return { ok: false, erro: 'Nome de projeto inválido.' };
     const atual = await this.#backend.lerDeck(nome);
     if (!atual) return { ok: false, erro: `Projeto "${nome}" não encontrado.` };
-    if (slug !== nome && (await this.#backend.lerDeck(slug))) {
+    if (slug !== nome && (await this.#backend.lerDeckBruto(slug))) {
       return { ok: false, erro: `Já existe uma apresentação com o identificador "${slug}".` };
     }
     const modificadoEm = new Date().toISOString();
@@ -449,6 +503,8 @@ export class BancoNavegador {
     await this.#backend.gravarDeck(novoDeck);
     if (slug !== nome) {
       await this.#backend.excluirDeck(nome);
+      // O deck novo já regravou as imagens como assets de `slug`; as do nome antigo ficariam órfãs.
+      await this.#backend.excluirAssetsDoProjeto(nome);
       const meta = await this.#garantirMeta();
       if (meta.vinculos[nome]) {
         meta.vinculos[slug] = meta.vinculos[nome];
@@ -651,7 +707,8 @@ export class BancoNavegador {
       }
 
       case 'renomear-apresentacao': {
-        const deck = await this.#backend.lerDeck(comando.id);
+        // Só o título muda: o texto guardado (com as referências de imagem) segue como está.
+        const deck = await this.#backend.lerDeckBruto(comando.id);
         if (!deck) throw new Error('Apresentação não encontrada.');
         const novoTitulo = comando.titulo.trim();
         if (!novoTitulo) throw new Error('Informe o novo título.');
@@ -679,7 +736,7 @@ export class BancoNavegador {
       }
 
       case 'mover-apresentacao': {
-        const deck = await this.#backend.lerDeck(comando.id);
+        const deck = await this.#backend.lerDeckBruto(comando.id);
         if (!deck) throw new Error('Apresentação não encontrada.');
         const atual = meta.vinculos[comando.id] ?? {
           projetoId: meta.projetos[0]?.id ?? PROJETO_GERAL_ID,

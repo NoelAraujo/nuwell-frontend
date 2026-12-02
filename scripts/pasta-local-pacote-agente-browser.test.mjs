@@ -66,6 +66,11 @@ test(
         pastaLocal.permissaoConcedida = true;
         await pastaLocal.espelharDeck('demo', '{"f":"nuwell/deck/1"}\n');
         await pastaLocal.espelharDeck('novo', '{"f":"nuwell/deck/1"}\n');
+        // Imagem local (`data:`) vira arquivo em imagens/ e o deck do disco guarda só a referência.
+        const base64 = btoa(String.fromCharCode(...new Uint8Array(3000).map((_, i) => (i * 7) % 251)));
+        const dataUrl = `data:image/png;base64,${base64}`;
+        await pastaLocal.espelharDeck('comfoto', `{"i":"f","T":"figura","d":{"imagem":"${dataUrl}"}}\n`);
+        const comfoto = raiz.subs.get('comfoto');
         const lista = (d) => Object.fromEntries([...d.arquivos].map(([k, v]) => [k, v.length]));
         return {
           demo: lista(raiz.subs.get('demo')),
@@ -73,6 +78,10 @@ test(
           agentsNovo: raiz.subs.get('novo').arquivos.get('AGENTS.md').slice(0, 40),
           agentsDemo: raiz.subs.get('demo').arquivos.get('AGENTS.md'),
           pyNovo: raiz.subs.get('novo').arquivos.get('nuwell.py').slice(0, 20),
+          deckComFoto: comfoto.arquivos.get('deck.ndjson'),
+          arquivosDeImagem: [...(comfoto.subs.get('imagens')?.arquivos.keys() ?? [])],
+          tamanhoDaImagem: [...(comfoto.subs.get('imagens')?.arquivos.values() ?? [])].map((b) => b.size),
+          original: dataUrl.length,
         };
       });
       for (const projeto of ['novo', 'demo']) {
@@ -83,6 +92,14 @@ test(
       assert.match(resultado.agentsNovo, /Editar esta apresentação Nuwell/);
       assert.equal(resultado.agentsDemo, 'EDITADO PELO USUARIO', 'arquivo existente não é sobrescrito');
       assert.match(resultado.pyNovo, /^#!|"""|import/);
+      assert.equal(resultado.arquivosDeImagem.length, 1, 'a imagem foi gravada em imagens/');
+      assert.match(resultado.arquivosDeImagem[0], /^[0-9a-f]{16}\.png$/);
+      assert.equal(resultado.tamanhoDaImagem[0], 3000, 'o arquivo tem os bytes originais');
+      assert.ok(!resultado.deckComFoto.includes('base64'), 'o deck do disco não carrega o base64');
+      assert.ok(
+        resultado.deckComFoto.includes(`imagens/${resultado.arquivosDeImagem[0]}`),
+        'o deck aponta para o arquivo',
+      );
     } finally {
       await browser?.close();
       await server?.close();
