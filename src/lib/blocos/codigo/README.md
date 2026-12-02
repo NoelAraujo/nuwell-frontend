@@ -37,3 +37,21 @@ Verificação: `npm test -- scripts/codigo-motores.test.mjs scripts/executarCodi
 Os testes de execução usam o programa real do Worker JavaScript em threads Node
 com adaptação de transporte; o carregamento dos Workers/assets pelo navegador
 precisa também da validação de integração no navegador.
+
+## Extensões e inserção em lote
+
+`codigoExtensoes.ts` é o mapa canônico de extensões de código (inclui `.jl`,
+`.tsx`, `.cts`, `.lua`, `.kt` e `.swift`). O bloco de código, o importador do
+navegador e o dashboard leem esse mapa; não duplique listas de extensões nesses
+módulos. `.txt` continua sendo texto simples (`linguagem: ''`).
+
+`loteCodigo.ts` gera slides a partir dos arquivos já lidos: um slide por
+arquivo, divisão por marcadores (`# --- Título`, `// --- Título`,
+`-- --- Título`) ou dois arquivos lado a lado numa grade de duas colunas.
+`temas.ts` centraliza as paletas de código usadas pelo estúdio e pelo lote.
+
+A janela `ImportarCodigoLoteDialog.svelte` lê arquivos, `.zip` (fflate) e pastas
+(`webkitdirectory`), mantém a fila editável e chama `gerarSlidesCodigo`. No
+editor, a inserção é uma única transação (`insert-slide`) e portanto um único
+passo de desfazer; no dashboard, o callback `oncriar` grava a apresentação.
+Verificação: `npm test -- scripts/codigo-lote.test.mjs`.
