@@ -226,7 +226,7 @@ test('importação grande roda no Worker sem congelar a UI e o cancelamento func
     // Só cancela depois que o Worker reporta progresso real (descompactando/validando),
     // garantindo que o trabalho pesado já começou fora da thread principal.
     await page.waitForFunction(() =>
-      Boolean(document.querySelector('dialog[open] .dash-import-progress span')?.getAttribute('title')),
+      Boolean(document.querySelector('dialog[open] .dash-import-progress .dash-import-detail')?.textContent?.trim()),
     );
 
     const aindaAberto = await dialog.isVisible();
