@@ -213,7 +213,7 @@
       erro = 'O código foi alterado e ainda não foi compilado. Compile-o ou desfaça a alteração antes de aplicar.';
       return;
     }
-    if (fonteAberta && !gravarFonte()) return;
+    if ((fonteAberta || !figura) && !gravarFonte()) return;
     const resultado = sessaoEstudio.aplicar();
     if (!resultado.ok) {
       erro = resultado.erro;

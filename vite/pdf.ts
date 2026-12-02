@@ -1,5 +1,22 @@
+import { existsSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { chromium } from 'playwright';
+
+const CAMINHOS_CHROMIUM = ['/usr/bin/chromium-browser', '/usr/bin/chromium', '/usr/bin/google-chrome'];
+
+async function abrirNavegadorPdf() {
+  const canal = process.env.NUWELL_PDF_CHROMIUM_CHANNEL || 'chrome';
+  try {
+    return await chromium.launch({ channel: canal, chromiumSandbox: true, timeout: 15_000 });
+  } catch {
+    for (const executablePath of CAMINHOS_CHROMIUM) {
+      if (existsSync(executablePath)) {
+        return await chromium.launch({ executablePath, chromiumSandbox: true, timeout: 15_000 });
+      }
+    }
+    return await chromium.launch({ chromiumSandbox: true, timeout: 15_000 });
+  }
+}
 
 const MAX_BYTES = 48 * 1024 * 1024;
 const ORIGEM_RENDER = 'https://pdf.nuwell.invalid/';
@@ -43,11 +60,7 @@ export async function atenderPdf(req: IncomingMessage, res: ServerResponse): Pro
       res.writeHead(400).end();
       return;
     }
-    const browser = await chromium.launch({
-      channel: process.env.NUWELL_PDF_CHROMIUM_CHANNEL || 'chrome',
-      chromiumSandbox: true,
-      timeout: 15_000,
-    });
+    const browser = await abrirNavegadorPdf();
     const limite = setTimeout(() => {
       void browser.close().catch(() => {});
     }, 45_000);

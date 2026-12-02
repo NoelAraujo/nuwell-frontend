@@ -45,6 +45,7 @@ export class CodeActivityStore {
 
   private unsubscribeSocket: (() => void) | null = null;
   private subscribedSessionId = '';
+  private ultimoPedido: StartActivityOptions | null = null;
 
   private applyProgress(progress: CodeActivityProgress) {
     this.activeProgress = progress;
@@ -99,6 +100,8 @@ export class CodeActivityStore {
     this.status = 'starting';
     this.error = null;
     this.isConflict = false;
+    const { sessionId: _ignorado, ...pedidoSemSessao } = opcoes;
+    this.ultimoPedido = pedidoSemSessao;
 
     try {
       if (opcoes.sessionId && opcoes.sessionId.trim().length >= 3) {
@@ -135,6 +138,23 @@ export class CodeActivityStore {
       this.status = this.activeProgress?.activity.status === 'active' ? 'active' : 'error';
       return null;
     }
+  }
+
+  async migrarAtividadeParaSessaoNova(): Promise<void> {
+    const atual = this.activeProgress;
+    const pedido = this.ultimoPedido;
+    if (!atual || atual.activity.status !== 'active' || !pedido) {
+      if (atual) {
+        this.activeProgress = null;
+        this.status = 'idle';
+      }
+      return;
+    }
+    const fim = atual.activity.endsAt;
+    const restante = fim > Date.now() ? Math.max(30, Math.round((fim - Date.now()) / 1000)) : undefined;
+    this.activeProgress = null;
+    this.status = 'idle';
+    await this.startActivity(restante ? { ...pedido, durationSeconds: restante } : pedido);
   }
 
   async endCurrentActivity(): Promise<CodeActivityProgress | null> {

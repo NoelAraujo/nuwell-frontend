@@ -22,7 +22,10 @@
       clearTimeout(timeout);
       text = message;
       visible = true;
-      offerUndo = !/^(desfeito|refeito|undone|redone)\b/i.test(message);
+      offerUndo =
+        !/^(desfeito|refeito|undone|redone|não foi possível|nao foi possivel|falha|erro|pdf\b|nenhum slide|todos os slides|could not|failed|error|unable to)/i.test(
+          message,
+        );
       timeout = setTimeout(() => {
         visible = false;
       }, 5500);

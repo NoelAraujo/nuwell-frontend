@@ -92,6 +92,8 @@
   });
   let dialogEl = $state<HTMLDialogElement>();
   let controlsEl = $state<HTMLDivElement>();
+  let htmlHostEl = $state<HTMLDivElement>();
+  let ultimoAlvoHtml = '';
   let larguraPrevia = $state(0);
   let previewEl = $state<HTMLElement>();
   let searchEl = $state<HTMLInputElement>();
@@ -601,19 +603,26 @@
     return () => uiComparacao.limpar();
   });
 
+  const TIPOS_ESTUDIO_SVELTE = new Set([
+    'timeline',
+    'video',
+    'relogio',
+    'atividade',
+    'comparacao',
+    'equacao',
+    'objeto3d',
+    'dispositivo',
+    'dinamico',
+    'codigo',
+    'tabela',
+    'vazado',
+  ]);
+
   const htmlControles = $derived.by(() => {
     void accent.value; // As amostras e o HEX acompanham o destaque ativo.
     const ativa = estadoEstudio.ferramentaAtiva;
     const alvo = bloco;
-    if (
-      !ativa ||
-      !alvo ||
-      alvo.type === 'comparacao' ||
-      alvo.type === 'dispositivo' ||
-      alvo.type === 'objeto3d' ||
-      alvo.type === 'tabela'
-    )
-      return '';
+    if (!ativa || !alvo || TIPOS_ESTUDIO_SVELTE.has(alvo.type) || (alvo.type === 'lista' && ferramentaLista)) return '';
     try {
       return renderizarFerramenta(alvo.type, ativa, alvo);
     } catch (error) {
@@ -623,13 +632,31 @@
   });
 
   $effect(() => {
-    // Liga a delegação quando o HTML dos controles muda.
-    void htmlControles;
-    const raiz = controlsEl;
-    if (!raiz) return;
+    // Atualiza o HTML dos controles sem destruir o campo enquanto o usuário digita ou arrasta.
+    const html = htmlControles;
+    const raiz = htmlHostEl;
+    const chaveAlvo = `${bloco?.id ?? ''}:${estadoEstudio.ferramentaAtiva}`;
+    if (!raiz) {
+      desligarControles?.();
+      desligarControles = null;
+      ultimoAlvoHtml = '';
+      return;
+    }
+    const ativo = document.activeElement;
+    const editandoCampo =
+      ultimoAlvoHtml === chaveAlvo &&
+      ativo instanceof HTMLElement &&
+      raiz.contains(ativo) &&
+      (ativo instanceof HTMLTextAreaElement ||
+        (ativo instanceof HTMLInputElement &&
+          (ativo.type === 'text' || ativo.type === 'range' || ativo.type === 'color')));
+    if (!editandoCampo) {
+      raiz.innerHTML = html;
+      ultimoAlvoHtml = chaveAlvo;
+    }
     desligarControles?.();
     desligarControles = null;
-    if (!htmlControles) return;
+    if (!html) return;
     desligarControles = ligarControles(raiz, previewEl ?? raiz);
   });
 
@@ -1059,7 +1086,10 @@
                     type="button"
                     data-host-mode="all"
                     aria-pressed={estadoEstudio.modo === 'todas'}
-                    onclick={() => (estadoEstudio.modo = 'todas')}
+                    onclick={() => {
+                      estadoEstudio.modo = 'todas';
+                      estadoEstudio.ferramentaAtiva = '';
+                    }}
                   >
                     {t('studio.all')}
                   </button>
@@ -1194,8 +1224,7 @@
                               onocupado={(emCurso) => (vazadoOcupado = emCurso)}
                             />
                           {:else}
-                            <!-- eslint-disable-next-line svelte/no-at-html-tags -- HTML dos controles gerado pelo app e escapado por esc() em controlesHtml.ts -->
-                            {@html htmlControles}
+                            <div class="studio-html-controls" bind:this={htmlHostEl}></div>
                           {/if}
                         </div>
                       </section>
@@ -1300,7 +1329,7 @@
           </div>
 
           <footer class="studio-footer">
-            <button type="button" class="quiet" data-host-reset disabled={vazadoOcupado} onclick={restaurar}>
+            <button type="button" class="quiet" data-host-reset disabled={ocupado} onclick={restaurar}>
               {t('studio.restore')}
             </button>
             {#if equacaoDados}
@@ -1331,7 +1360,7 @@
                     : t('studio.local'))}
             </span>
             <div class="studio-footer-actions">
-              <button type="button" disabled={vazadoOcupado} onclick={cancelar}>{t('studio.cancel')}</button>
+              <button type="button" disabled={ocupado} onclick={cancelar}>{t('studio.cancel')}</button>
               <button
                 type="button"
                 disabled={estadoEstudio.comparar ||

@@ -2,7 +2,12 @@
   import { onDestroy, tick } from 'svelte';
   import '../../styles/sintaxe-fonte.css';
   import Icon from './Icon.svelte';
-  import { classificarBlocosPorLinha, destacarMarkdownNuwell, faixasDeSlidesMarkdown } from './sintaxeFonte';
+  import {
+    classificarBlocosPorLinha,
+    destacarMarkdownNuwell,
+    faixasDeSlidesMarkdown,
+    medirLinhasVisuais,
+  } from './sintaxeFonte';
   import { encontrarOcorrenciasTexto } from './fonteArvoreArquivos';
   import {
     aplicarTemplateDiretiva,
@@ -48,6 +53,24 @@
 
   let seguirCursor = $state(armazenamento.ler(CHAVE_SEGUIR) !== 'false');
   let wordWrap = $state(armazenamento.ler(CHAVE_WRAP) === 'true');
+  let larguraEditorWrap = $state(0);
+  $effect(() => {
+    const el = textareaEl;
+    if (!el || !wordWrap || typeof ResizeObserver === 'undefined') {
+      larguraEditorWrap = 0;
+      return;
+    }
+    larguraEditorWrap = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      larguraEditorWrap = el.clientWidth;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  const mapaLinhasVisuais = $derived.by(() => {
+    void larguraEditorWrap;
+    return medirLinhasVisuais(conteudo, textareaEl, wordWrap);
+  });
   let conteudo = $state('');
   let mapa = $state<MapaMarkdown>({ slides: [] });
   let estado = $state<'sincronizado' | 'aplicando' | 'erro'>('sincronizado');
@@ -426,8 +449,9 @@
     const prox = (((indiceBusca + delta) % total) + total) % total;
     indiceBusca = prox;
     const alvo = ocorrenciasBusca[prox]!;
-    textareaEl.focus();
+    const buscaFocada = document.activeElement === buscaInputEl;
     textareaEl.setSelectionRange(alvo.inicio, alvo.fim);
+    if (!buscaFocada) textareaEl.focus({ preventScroll: true });
     const linha = conteudo.slice(0, alvo.inicio).split('\n').length;
     const estilo = getComputedStyle(textareaEl);
     const alturaLinha = parseFloat(estilo.lineHeight) || 20;
@@ -681,6 +705,7 @@
 
   onDestroy(() => {
     clearTimeout(timerDebounce);
+    if (estado === 'aplicando') aplicarAgora();
     clearTimeout(timerDestaque);
     clearTimeout(timerLinha);
     limparHighlightAtual?.();
@@ -917,6 +942,7 @@
         {@const fimSlide = Boolean(faixaSlideAtivo && num === faixaSlideAtivo.linhaFim)}
         <div
           class="md-gutter-line"
+          style:height={mapaLinhasVisuais ? `${(mapaLinhasVisuais.alturas[i] ?? 1) * 20}px` : undefined}
           class:is-active-slide={noSlide}
           class:is-dimmed={Boolean(faixaSlideAtivo && !noSlide)}
           class:is-slide-start={inicioSlide}
@@ -944,6 +970,7 @@
           {@const blocoLinha = blocosPorLinha.get(num)}
           <div
             class="md-backdrop-line syn-blk-band"
+            style:height={mapaLinhasVisuais ? `${(mapaLinhasVisuais.alturas[i] ?? 1) * 20}px` : undefined}
             data-blk-tipo={blocoLinha?.tipo}
             class:is-blk-start={blocoLinha?.inicio}
             class:is-blk-end={blocoLinha?.fim}
@@ -1027,17 +1054,18 @@
         </div>
       {/if}
       <div class="md-badges-layer" bind:this={badgesEl}>
-        <div class="md-badges-canvas" style:height={`${totalLinhas * 20}px`}>
+        <div class="md-badges-canvas" style:height={`${(mapaLinhasVisuais?.totalVisuais ?? totalLinhas) * 20}px`}>
           {#each faixasVivasSlides as faixa, idx (idx)}
             {@const slideItem = editor.slides[idx]}
             {@const numero = slideItem?.number ?? String(idx + 1).padStart(2, '0')}
             {@const temCustom = Boolean(slideItem?.motion?.transition || slideItem?.hidden || slideItem?.subslide)}
+            {@const linhaVisualInicio = mapaLinhasVisuais?.deslocamentos[faixa.inicio - 1] ?? faixa.inicio - 1}
             <button
               type="button"
               class="md-slide-badge"
               class:is-active={idx === editor.active}
               class:is-open={slidePopoverIdx === idx}
-              style:top={`${(faixa.inicio - 1) * 20 + 1}px`}
+              style:top={`${linhaVisualInicio * 20 + 1}px`}
               aria-haspopup="dialog"
               aria-expanded={slidePopoverIdx === idx}
               title={pt

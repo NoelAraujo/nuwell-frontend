@@ -234,6 +234,7 @@ export async function montarPedidoAtividade(opcoes: OpcoesPedidoAtividade): Prom
       promptHtml: enunciado.html,
       maxLength: dados.maxCaracteres ?? LIMITES_ATIVIDADE.maxCaracteres.padrao,
       allowImage: dados.permiteImagem === true,
+      allowText: dados.permiteTexto !== false,
     };
   }
   const opcoesEscolha = (dados.opcoes ?? []).map((texto, indice) => ({ id: idDaAlternativa(indice), text: texto }));

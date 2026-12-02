@@ -369,7 +369,6 @@ const catalogos: Record<BlockType, StudioCatalogEntry> = {
       tool('format', 'tool.format', 'conteudo', true, 'style', 'negrito itálico link bold italic'),
       tool('textColors', 'tool.textColors', 'aparencia', true, 'color', 'cor realce destaque color highlight'),
       tool('spacing', 'tool.spacing', 'aparencia', true, 'spacing', 'alinhamento entrelinha espaçamento align spacing'),
-      tool('convert', 'tool.convert', 'transformar', false, 'convert', 'converter lista caixa convert list'),
     ],
   },
   indicador: {
@@ -448,7 +447,6 @@ const catalogos: Record<BlockType, StudioCatalogEntry> = {
         'spacing',
         'disposição horizontal vertical lado a lado separador barra ponto espaço entre itens espaçamento alinhamento centro direita colunas duas layout horizontal separator spacing alignment columns',
       ),
-      tool('convert', 'tool.convert', 'transformar', false, 'convert', 'converter texto caixa convert'),
     ],
   },
   equacao: {
@@ -502,7 +500,6 @@ const catalogos: Record<BlockType, StudioCatalogEntry> = {
       tool('attribution', 'tool.attribution', 'conteudo', true, 'edit', 'autor publicação fonte author'),
       tool('quoteStyle', 'tool.quoteStyle', 'aparencia', true, 'style', 'estilo aspas faixa style quote'),
       tool('textColors', 'tool.textColors', 'aparencia', true, 'color', 'cor texto autoria color'),
-      tool('convert', 'tool.convert', 'transformar', false, 'convert', 'converter texto caixa convert'),
     ],
   },
   codigo: {
@@ -560,7 +557,6 @@ const catalogos: Record<BlockType, StudioCatalogEntry> = {
       tool('boxStyle', 'tool.boxStyle', 'aparencia', true, 'style', 'estilo alerta exemplo style alert'),
       tool('textColors', 'tool.textColors', 'aparencia', true, 'color', 'cor fundo título conteúdo color'),
       tool('padding', 'tool.padding', 'aparencia', true, 'spacing', 'espaço interno padding'),
-      tool('convert', 'tool.convert', 'transformar', false, 'convert', 'converter texto lista convert'),
     ],
   },
   fonte: {
@@ -572,7 +568,6 @@ const catalogos: Record<BlockType, StudioCatalogEntry> = {
       tool('editSource', 'tool.editSource', 'conteudo', true, 'code', 'editar latex fonte source latex'),
       tool('diagnosis', 'tool.diagnosis', 'conteudo', true, 'content', 'diagnóstico erros diagnosis'),
       tool('manualCopy', 'tool.manualCopy', 'conversao', true, 'copy', 'cópia manual converter manual copy'),
-      tool('convert', 'tool.convert', 'conversao', false, 'convert', 'converter reconverter reconvert'),
     ],
   },
   dinamico: {

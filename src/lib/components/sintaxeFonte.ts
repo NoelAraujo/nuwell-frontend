@@ -796,3 +796,83 @@ export function faixasDeSlidesMarkdown(texto: string): FaixaSlideMarkdown[] {
     return { inicio, fim, brutoInicio: bInicio, brutoFim: bFim };
   });
 }
+
+export interface MapaLinhasVisuais {
+  alturas: number[];
+  deslocamentos: number[];
+  totalVisuais: number;
+}
+
+let canvasMedicaoMono: HTMLCanvasElement | null = null;
+
+function medirLarguraCaractereMono(estilo: CSSStyleDeclaration): number {
+  const tamanho = parseFloat(estilo.fontSize) || 12.5;
+  if (typeof document === 'undefined') return tamanho * 0.6;
+  try {
+    canvasMedicaoMono ??= document.createElement('canvas');
+    const ctx = canvasMedicaoMono.getContext('2d');
+    if (ctx) {
+      ctx.font = `${estilo.fontWeight} ${estilo.fontSize} ${estilo.fontFamily}`;
+      const w = ctx.measureText('MMMMMMMMMM').width / 10;
+      if (w > 2) return w;
+    }
+  } catch {
+    /* fallback aproximado */
+  }
+  return tamanho * 0.6;
+}
+
+function contarLinhasQuebradas(linha: string, colunas: number): number {
+  if (!linha || linha.length <= colunas) return 1;
+  let linhas = 1;
+  let col = 0;
+  for (const token of linha.split(/(\s+)/)) {
+    if (!token) continue;
+    if (col + token.length <= colunas) {
+      col += token.length;
+    } else if (token.length <= colunas) {
+      linhas += 1;
+      col = token.length;
+    } else {
+      let restante = token.length;
+      if (col > 0) linhas += 1;
+      const inteiras = Math.floor(restante / colunas);
+      linhas += Math.max(0, inteiras - 1);
+      restante = restante % colunas;
+      if (restante > 0) {
+        if (inteiras > 0) linhas += 1;
+        col = restante;
+      } else {
+        col = colunas;
+      }
+    }
+  }
+  return Math.max(1, linhas);
+}
+
+/** Calcula quantas linhas visuais cada linha lógica ocupa quando `wordWrap` está ativo. */
+export function medirLinhasVisuais(
+  texto: string,
+  textarea: HTMLTextAreaElement | undefined,
+  wrapped: boolean,
+): MapaLinhasVisuais | null {
+  if (!wrapped || !textarea || textarea.clientWidth <= 0) return null;
+  const estilo = getComputedStyle(textarea);
+  const padL = parseFloat(estilo.paddingLeft) || 0;
+  const padR = parseFloat(estilo.paddingRight) || 0;
+  const larguraUtil = textarea.clientWidth - padL - padR;
+  if (larguraUtil <= 16) return null;
+  const charW = medirLarguraCaractereMono(estilo);
+  const colunas = Math.max(8, Math.floor(larguraUtil / charW));
+  const linhas = texto.split('\n');
+  const alturas: number[] = [];
+  const deslocamentos: number[] = [];
+  let acumulado = 0;
+  for (const linha of linhas) {
+    deslocamentos.push(acumulado);
+    const h = contarLinhasQuebradas(linha, colunas);
+    alturas.push(h);
+    acumulado += h;
+  }
+  return { alturas, deslocamentos, totalVisuais: Math.max(1, acumulado) };
+}

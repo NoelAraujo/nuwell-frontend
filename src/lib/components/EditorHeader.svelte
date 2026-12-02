@@ -141,32 +141,33 @@
     try {
       const resultado = await importarPacoteNuwellArquivo(file, autossave.nome || null);
       if (!resultado.ok) {
-        editor.announcement = resultado.erro;
+        editor.notificar(resultado.erro);
         return;
       }
       const aberto = editor.abrirNDJSON(resultado.ndjson);
       if (!aberto.ok) {
-        editor.announcement = aberto.erro;
+        editor.notificar(aberto.erro);
         return;
       }
       void autossave.forcarSalvar();
       if (resultado.assetsFalharam.length > 0) {
-        editor.announcement = label(
-          `Pacote aberto com ${resultado.assetsFalharam.length} arquivo(s) de mídia não restaurado(s)`,
-          `Package opened with ${resultado.assetsFalharam.length} unrestored media file(s)`,
+        editor.notificar(
+          label(
+            `Pacote aberto com ${resultado.assetsFalharam.length} arquivo(s) de mídia não restaurado(s)`,
+            `Package opened with ${resultado.assetsFalharam.length} unrestored media file(s)`,
+          ),
         );
       } else {
-        editor.announcement = label(
-          `Pacote "${resultado.titulo}" aberto (${resultado.assetsEnviados} mídia(s))`,
-          `Package "${resultado.titulo}" opened (${resultado.assetsEnviados} media file(s))`,
+        editor.notificar(
+          label(
+            `Pacote "${resultado.titulo}" aberto (${resultado.assetsEnviados} mídia(s))`,
+            `Package "${resultado.titulo}" opened (${resultado.assetsEnviados} media file(s))`,
+          ),
         );
       }
     } catch (erro) {
       console.warn('[nuwell:pacote] Falha ao abrir .nuwell.zip:', erro);
-      editor.announcement = label(
-        'Não foi possível abrir o pacote .nuwell.zip',
-        'Could not open the .nuwell.zip package',
-      );
+      editor.notificar(label('Não foi possível abrir o pacote .nuwell.zip', 'Could not open the .nuwell.zip package'));
     } finally {
       if (nuwellZipFileInput) nuwellZipFileInput.value = '';
     }
@@ -196,7 +197,7 @@
         projeto,
       });
       baixarBlob(blob, `${projeto}.nuwell.zip`);
-      editor.announcement =
+      editor.notificar(
         assetsFalharam.length > 0
           ? label(
               `Pacote exportado com ${assetsIncluidos} mídia(s) (${assetsFalharam.length} indisponível(is))`,
@@ -205,12 +206,12 @@
           : label(
               `Pacote .nuwell.zip exportado (${assetsIncluidos} mídia(s))`,
               `.nuwell.zip package exported (${assetsIncluidos} media file(s))`,
-            );
+            ),
+      );
     } catch (erro) {
       console.warn('[nuwell:pacote] Falha ao exportar .nuwell.zip:', erro);
-      editor.announcement = label(
-        'Não foi possível exportar o pacote .nuwell.zip',
-        'Could not export the .nuwell.zip package',
+      editor.notificar(
+        label('Não foi possível exportar o pacote .nuwell.zip', 'Could not export the .nuwell.zip package'),
       );
     } finally {
       exportandoPacote = false;
@@ -224,13 +225,13 @@
       const text = await file.text();
       const res = editor.abrirNDJSON(text);
       if (!res.ok) {
-        editor.announcement = res.erro;
+        editor.notificar(res.erro);
       } else {
         void autossave.forcarSalvar();
       }
     } catch (erro) {
       console.warn('[nuwell:ndjson] Falha ao ler arquivo .ndjson:', erro);
-      editor.announcement = label('Não foi possível ler o arquivo selecionado', 'Could not read the selected file');
+      editor.notificar(label('Não foi possível ler o arquivo selecionado', 'Could not read the selected file'));
     } finally {
       if (ndjsonFileInput) ndjsonFileInput.value = '';
     }
@@ -249,7 +250,7 @@
     fileMenuOpen = false;
     const parsed = abrir(editor.paraNDJSON());
     if (!parsed.ok) {
-      editor.announcement = parsed.erro;
+      editor.notificar(parsed.erro);
       return;
     }
     const { texto } = deckParaMarkdown(parsed.deck, { modo: modoMarkdown, idioma: idioma.atual });

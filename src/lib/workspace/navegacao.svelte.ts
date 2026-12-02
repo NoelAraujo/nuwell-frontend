@@ -47,6 +47,8 @@ class NavegacaoApp {
       this.tela = 'editor';
       if (projeto && autossave.nome !== projeto) {
         void autossave.abrirProjetoExistente(projeto);
+      } else {
+        autossave.retomarDoDashboard();
       }
     }
   };

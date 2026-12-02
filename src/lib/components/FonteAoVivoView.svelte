@@ -14,7 +14,7 @@
   } from './fonteArvoreArquivos';
   import type { ArquivoOrigemResumo } from '../importacao/vinculoFonte';
   import '../../styles/sintaxe-fonte.css';
-  import { classificarBlocosPorLinha, destacarPorCaminho } from './sintaxeFonte';
+  import { classificarBlocosPorLinha, destacarPorCaminho, medirLinhasVisuais } from './sintaxeFonte';
   import { faixaDaLinhaNoTexto, indentarSelecaoComEspacos, mapaDeDiagnosticosPorLinha } from './fonteAoVivoHelpers';
   import { editor } from '../state/editor.svelte';
   import { idioma } from '../state/idioma.svelte';
@@ -76,7 +76,26 @@
   let layoutMode = $state<ModoLayout>(lerLayoutInicial());
   let sidebarAberta = $state<boolean>(lerSidebarInicial());
   let wordWrap = $state<boolean>(armazenamento.ler(CHAVE_WRAP) === 'true');
+  let larguraEditorWrap = $state(0);
+  $effect(() => {
+    const el = textareaEl;
+    if (!el || !wordWrap || typeof ResizeObserver === 'undefined') {
+      larguraEditorWrap = 0;
+      return;
+    }
+    larguraEditorWrap = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      larguraEditorWrap = el.clientWidth;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  const mapaLinhasVisuais = $derived.by(() => {
+    void larguraEditorWrap;
+    return medirLinhasVisuais(conteudo, textareaEl, wordWrap);
+  });
   let assetSelecionado = $state<ArquivoOrigemResumo | null>(null);
+  let ultimaSelecaoEditor: { inicio: number; fim: number } | null = null;
   let imagemZoom = $state<number>(0); // 0 = ajustar (fit)
   let imagemDimensoes = $state<{ largura: number; altura: number } | null>(null);
   let buscaAberta = $state(false);
@@ -216,6 +235,9 @@
       assetSelecionado = null;
       void abrirArquivo(arq.caminho);
     } else {
+      if (textareaEl) {
+        ultimaSelecaoEditor = { inicio: textareaEl.selectionStart, fim: textareaEl.selectionEnd };
+      }
       assetSelecionado = arq;
       imagemZoom = 0;
       imagemDimensoes = null;
@@ -240,11 +262,26 @@
 
   function inserirNoEditor(antes: string, depois = '') {
     if (!arquivoAberto) return;
+    const vindoDeAsset = Boolean(assetSelecionado);
     assetSelecionado = null;
     void tick().then(() => {
       if (!textareaEl) return;
-      const inicio = textareaEl.selectionStart ?? conteudo.length;
-      const fim = textareaEl.selectionEnd ?? inicio;
+      let inicio: number;
+      let fim: number;
+      if (vindoDeAsset) {
+        const salvo = ultimaSelecaoEditor;
+        if (salvo && salvo.inicio > 0) {
+          inicio = Math.min(salvo.inicio, conteudo.length);
+          fim = Math.min(salvo.fim, conteudo.length);
+        } else {
+          const endDoc = conteudo.lastIndexOf('\\end{document}');
+          inicio = endDoc >= 0 ? endDoc : conteudo.length;
+          fim = inicio;
+        }
+      } else {
+        inicio = textareaEl.selectionStart ?? conteudo.length;
+        fim = textareaEl.selectionEnd ?? inicio;
+      }
       const res = inserirSnippetNoTexto(conteudo, inicio, fim, antes, depois);
       conteudo = res.texto;
       agendarSalvamento();
@@ -272,8 +309,9 @@
     const prox = (((indiceBusca + delta) % total) + total) % total;
     indiceBusca = prox;
     const alvo = ocorrenciasBusca[prox]!;
-    textareaEl.focus();
+    const buscaFocada = document.activeElement === buscaInputEl;
     textareaEl.setSelectionRange(alvo.inicio, alvo.fim);
+    if (!buscaFocada) textareaEl.focus({ preventScroll: true });
     const linha = conteudo.slice(0, alvo.inicio).split('\n').length;
     const estilo = getComputedStyle(textareaEl);
     const alturaLinha = parseFloat(estilo.lineHeight) || 19.375;
@@ -281,7 +319,7 @@
     sincronizarScrollGutter();
   }
 
-  const arquivoAtualEhTex = $derived(!assetSelecionado && /\.(?:tex|md|markdown)$/i.test(arquivoAberto));
+  const arquivoAtualEhTex = $derived(!assetSelecionado && /\.tex$/i.test(arquivoAberto));
   const urlAssetBruto = $derived(assetSelecionado ? monitorFonte.urlArquivoBruto(assetSelecionado.caminho) : '');
 
   async function copiarSnippetAsset(texto: string) {
@@ -437,6 +475,7 @@
   $effect(() => {
     return () => {
       clearTimeout(timerSalvar);
+      if (sujo) void salvarAgora();
       clearTimeout(timerCopiado);
       clearTimeout(timerSnippetCopiado);
       clearTimeout(timerDestaqueLinha);
@@ -670,6 +709,7 @@
 
   async function recompilarAgora() {
     recompilando = true;
+    if (sujo) await salvarAgora();
     await monitorFonte.atualizar({ recompilar: true });
     recompilando = false;
   }
@@ -1194,20 +1234,22 @@
             </div>
           {/if}
         {:else}
-          {#if arquivoAtualEhTex}
-            <div class="fonte-beamer-bar" role="toolbar" aria-label={pt ? 'Atalhos Beamer' : 'Beamer shortcuts'}>
-              <div class="fonte-beamer-snippets">
-                {#each SNIPPETS_BEAMER as sn (sn.id)}
-                  <button
-                    type="button"
-                    class="fonte-mini-btn"
-                    disabled={!arquivoAberto || carregandoArquivo}
-                    onclick={() => inserirNoEditor(sn.antes, sn.depois)}
-                  >
-                    {pt ? sn.rotuloPt : sn.rotuloEn}
-                  </button>
-                {/each}
-              </div>
+          {#if arquivoAberto}
+            <div class="fonte-beamer-bar" role="toolbar" aria-label={pt ? 'Ferramentas do editor' : 'Editor toolbar'}>
+              {#if arquivoAtualEhTex}
+                <div class="fonte-beamer-snippets">
+                  {#each SNIPPETS_BEAMER as sn (sn.id)}
+                    <button
+                      type="button"
+                      class="fonte-mini-btn"
+                      disabled={!arquivoAberto || carregandoArquivo}
+                      onclick={() => inserirNoEditor(sn.antes, sn.depois)}
+                    >
+                      {pt ? sn.rotuloPt : sn.rotuloEn}
+                    </button>
+                  {/each}
+                </div>
+              {/if}
               <div class="fonte-beamer-utils">
                 <button
                   type="button"
@@ -1324,6 +1366,9 @@
                 )}
                 <div
                   class="fonte-gutter-line"
+                  style:height={mapaLinhasVisuais
+                    ? `calc(${mapaLinhasVisuais.alturas[num - 1] ?? 1} * 1.55em)`
+                    : undefined}
                   class:is-active-slide={noSlideAtivo}
                   class:is-dimmed={Boolean(faixaSlideAtivo && !noSlideAtivo)}
                   class:is-active-slide-start={faixaSlideAtivo?.inicio === num}
@@ -1345,6 +1390,9 @@
                   )}
                   <div
                     class="fonte-backdrop-line syn-blk-band"
+                    style:height={mapaLinhasVisuais
+                      ? `calc(${mapaLinhasVisuais.alturas[num - 1] ?? 1} * 1.55em)`
+                      : undefined}
                     data-blk-tipo={blocoLinha?.tipo}
                     class:is-blk-start={blocoLinha?.inicio}
                     class:is-blk-end={blocoLinha?.fim}
@@ -1358,11 +1406,17 @@
               </div>
 
               {#if faixaSlideAtivo}
+                {@const inicioVisual =
+                  mapaLinhasVisuais?.deslocamentos[faixaSlideAtivo.inicio - 1] ?? faixaSlideAtivo.inicio - 1}
+                {@const fimVisual = mapaLinhasVisuais
+                  ? (mapaLinhasVisuais.deslocamentos[faixaSlideAtivo.fim - 1] ?? faixaSlideAtivo.fim - 1) +
+                    (mapaLinhasVisuais.alturas[faixaSlideAtivo.fim - 1] ?? 1)
+                  : faixaSlideAtivo.fim}
                 <div class="fonte-slide-backdrop" style:--scroll-top={`${scrollTopCode}px`} aria-hidden="true">
                   <div
                     class="fonte-slide-band"
-                    style:top={`calc(12px + ${faixaSlideAtivo.inicio - 1} * 1.55em - var(--scroll-top, 0px))`}
-                    style:height={`calc(${faixaSlideAtivo.fim - faixaSlideAtivo.inicio + 1} * 1.55em)`}
+                    style:top={`calc(12px + ${inicioVisual} * 1.55em - var(--scroll-top, 0px))`}
+                    style:height={`calc(${Math.max(1, fimVisual - inicioVisual)} * 1.55em)`}
                   >
                     <span class="fonte-slide-band-badge">
                       Slide {slideAtual?.number || String(editor.active + 1).padStart(2, '0')}

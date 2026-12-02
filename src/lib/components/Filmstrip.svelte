@@ -724,7 +724,9 @@
           <span>{label('Seção', 'Section')}</span><select
             disabled={!selected.length || !sections.length}
             onchange={(event) => {
-              if (event.currentTarget.value) api.moveSlidesToSection(selected, event.currentTarget.value);
+              const secao = event.currentTarget.value;
+              if (secao) api.moveSlidesToSection(selected, secao);
+              event.currentTarget.value = '';
             }}
           >
             <option value="">
@@ -812,7 +814,8 @@
                   if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
                     event.preventDefault();
                     event.stopPropagation();
-                    api.moveSlidesBy([slide.id], event.key === 'ArrowLeft' ? -1 : 1);
+                    const alvos = selected.includes(slide.id) ? selected : [slide.id];
+                    api.moveSlidesBy(alvos, event.key === 'ArrowLeft' ? -1 : 1);
                   }
                 }}
                 oncontextmenu={(event) => {

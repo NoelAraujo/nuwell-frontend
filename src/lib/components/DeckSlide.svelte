@@ -782,6 +782,8 @@
             }}
             class:has-equation-morph={hasMorphEquation}
             class:has-auto-embed={Boolean(urlEmbutida)}
+            class:is-negrito={Boolean(block.data.negrito)}
+            class:is-italico={Boolean(block.data.italico)}
           >
             {#if urlEmbutida?.tipo === 'imagem'}
               <figure class="auto-embed-figura">
@@ -837,14 +839,54 @@
             {/if}
           </section>
         {:else if block.type === 'indicador'}
+          {@const numeroIndicador = Number(String(block.data.valor ?? '').replace(',', '.'))}
+          {@const valorFormatado =
+            !blockEditing &&
+            Number.isFinite(numeroIndicador) &&
+            String(block.data.valor ?? '').trim() !== '' &&
+            (block.data.casasDecimais !== undefined || block.data.separador !== undefined)
+              ? numeroIndicador.toLocaleString(block.data.separador === 'dot-comma' ? 'pt-BR' : 'en-US', {
+                  minimumFractionDigits: block.data.casasDecimais ?? 0,
+                  maximumFractionDigits: block.data.casasDecimais ?? 4,
+                })
+              : block.data.valor}
+          {@const temProgresso =
+            (block.data.minimo !== undefined || block.data.maximo !== undefined) &&
+            Number.isFinite(numeroIndicador) &&
+            String(block.data.valor ?? '').trim() !== ''}
+          {@const progressoMin = block.data.minimo ?? 0}
+          {@const progressoMax = block.data.maximo ?? 100}
+          {@const progressoPct =
+            temProgresso && progressoMax > progressoMin
+              ? Math.max(0, Math.min(100, ((numeroIndicador - progressoMin) / (progressoMax - progressoMin)) * 100))
+              : 0}
           <section {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
             <strong {...fragmentAttributes(block.id, 'value:0')}>
-              <span class="metric-value">{@render textField(block.id, 'valor', block.data.valor)}</span><span
-                class="metric-unit"
-              >
-                {@render textField(block.id, 'unidade', block.data.unidade)}
-              </span>
+              {#if block.data.posicaoUnidade === 'before'}
+                <span class="metric-unit">{@render textField(block.id, 'unidade', block.data.unidade)}</span><span
+                  class="metric-value"
+                >
+                  {@render textField(block.id, 'valor', valorFormatado)}
+                </span>
+              {:else}
+                <span class="metric-value">{@render textField(block.id, 'valor', valorFormatado)}</span><span
+                  class="metric-unit"
+                >
+                  {@render textField(block.id, 'unidade', block.data.unidade)}
+                </span>
+              {/if}
             </strong>
+            {#if temProgresso}
+              <div
+                class="metric-progress"
+                role="progressbar"
+                aria-valuemin={progressoMin}
+                aria-valuemax={progressoMax}
+                aria-valuenow={numeroIndicador}
+              >
+                <span style:width={`${progressoPct}%`}></span>
+              </div>
+            {/if}
             <p {...fragmentAttributes(block.id, 'legend:0')}>
               {@render textField(block.id, 'legenda', block.data.legenda)}
             </p>
@@ -1455,7 +1497,11 @@
                 >{/if}</pre>
           </section>
         {:else if block.type === 'citacao'}
-          <blockquote {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
+          <blockquote
+            {...blockAttributes(block)}
+            data-quote-style={block.data.estiloCitacao || undefined}
+            use:limitarConteudo={encaixeDoBloco(block)}
+          >
             <span {...fragmentAttributes(block.id, 'quote:0')}>
               {@render textField(block.id, 'texto', block.data.texto)}
             </span><cite {...fragmentAttributes(block.id, 'source:0')}>
@@ -1835,5 +1881,40 @@
     object-fit: contain;
     border-radius: var(--deck-radius);
     display: block;
+  }
+  .d-text.is-negrito p {
+    font-weight: 700;
+  }
+  .d-text.is-italico p {
+    font-style: italic;
+  }
+  .metric-progress {
+    width: 100%;
+    height: max(6px, 0.45cqw);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--deck-ink, var(--ink)) 14%, transparent);
+    overflow: hidden;
+    margin-block: 0.45cqw;
+  }
+  .metric-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--blk-secundaria, var(--deck-accent, var(--accent)));
+    transition: width 180ms ease;
+  }
+  blockquote[data-quote-style='sideBand'] {
+    border-inline-start: max(3px, 0.28cqw) solid var(--blk-secundaria, var(--deck-accent, var(--accent)));
+    padding-inline-start: 1.2cqw;
+  }
+  blockquote[data-quote-style='quoteDecorative']::before {
+    content: '“';
+    display: block;
+    font-family: Georgia, serif;
+    font-size: 3.2em;
+    line-height: 0.7;
+    color: var(--blk-secundaria, var(--deck-accent, var(--accent)));
+    opacity: 0.55;
+    margin-bottom: 0.15em;
   }
 </style>

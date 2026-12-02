@@ -198,7 +198,13 @@
 
   function destacarExtremo(tipo: 'max' | 'min') {
     if (!dados) return;
-    const col = tabelaUi.colunaSelecionada;
+    const col = colunasNumericas.includes(tabelaUi.colunaSelecionada)
+      ? tabelaUi.colunaSelecionada
+      : (colunasNumericas[0] ?? -1);
+    if (col < 0) {
+      avisoAcao = 'Nenhuma coluna numérica disponível para destacar.';
+      return;
+    }
     let melhorIdx = -1;
     let melhorVal = tipo === 'max' ? -Infinity : Infinity;
     for (let i = 0; i < linhas.length; i++) {

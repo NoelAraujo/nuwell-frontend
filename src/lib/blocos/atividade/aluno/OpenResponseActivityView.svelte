@@ -35,6 +35,7 @@
   const payload = $derived(progresso.activity.payload);
   const maximo = $derived(payload.maxLength);
   const aceitaImagem = $derived(payload.allowImage);
+  const aceitaTexto = $derived(payload.allowText !== false);
   // Valor inicial vindo do servidor (ex.: depois de recarregar); o aluno pode digitar por cima.
   let texto = $derived(textoInicial);
   let imagem = $state<File | null>(null);
@@ -42,7 +43,7 @@
   let erroImagem = $state<string | null>(null);
 
   const restante = $derived(maximo - Array.from(texto).length);
-  const vazio = $derived(!texto.trim() && !imagem);
+  const vazio = $derived((aceitaTexto ? !texto.trim() : true) && !imagem);
 
   async function escolherImagem(evento: Event & { currentTarget: HTMLInputElement }) {
     const arquivo = evento.currentTarget.files?.[0] ?? null;
@@ -85,22 +86,24 @@
       class="aberta-form"
       onsubmit={(evento) => {
         evento.preventDefault();
-        if (!vazio && !enviando && !pausada) onenviar(texto, imagem);
+        if (!vazio && !enviando && !pausada) onenviar(aceitaTexto ? texto : '', imagem);
       }}
     >
-      <label for="aberta-texto"><b>Sua resposta</b></label>
-      <textarea
-        id="aberta-texto"
-        rows="6"
-        maxlength={maximo}
-        value={texto}
-        disabled={enviando}
-        placeholder="Escreva aqui…"
-        oninput={(evento) => {
-          texto = evento.currentTarget.value;
-          ondigitar?.(texto);
-        }}></textarea>
-      <p class="aberta-contador" class:is-baixo={restante <= 20}>{restante} caracteres restantes</p>
+      {#if aceitaTexto}
+        <label for="aberta-texto"><b>Sua resposta</b></label>
+        <textarea
+          id="aberta-texto"
+          rows="6"
+          maxlength={maximo}
+          value={texto}
+          disabled={enviando}
+          placeholder="Escreva aqui…"
+          oninput={(evento) => {
+            texto = evento.currentTarget.value;
+            ondigitar?.(texto);
+          }}></textarea>
+        <p class="aberta-contador" class:is-baixo={restante <= 20}>{restante} caracteres restantes</p>
+      {/if}
 
       {#if aceitaImagem}
         <div class="aberta-foto">

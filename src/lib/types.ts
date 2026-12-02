@@ -87,9 +87,18 @@ export interface BlockData {
     tipoVisual?: 'Título' | 'Texto' | 'Caixa';
     formatacao?: { titulo: TitleMark[]; subtitulo: TitleMark[] };
   };
-  texto: { texto: string };
+  texto: { texto: string; negrito?: boolean; italico?: boolean };
   /** `unidade` com o espaço inicial quando há (" min"). */
-  indicador: { valor: string; unidade: string; legenda: string };
+  indicador: {
+    valor: string;
+    unidade: string;
+    legenda: string;
+    casasDecimais?: number;
+    separador?: 'dot' | 'dot-comma';
+    posicaoUnidade?: 'after' | 'before';
+    minimo?: number;
+    maximo?: number;
+  };
   figura: {
     tipo: 'imagem';
     imagem: string;
@@ -164,7 +173,7 @@ export interface BlockData {
     iteracoes?: number;
     amortecer?: boolean;
   };
-  citacao: { texto: string; fonte: string };
+  citacao: { texto: string; fonte: string; estiloCitacao?: 'quoteDecorative' | 'sideBand' | 'simple' };
   codigo: DadosCodigo;
   tabela: DadosTabela;
   caixa: {

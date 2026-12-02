@@ -18,7 +18,9 @@ const ESPERA_MAXIMA_DO_PROJETO = 2000;
 // Religa a coleta de diagnóstico (opt-in) antes de qualquer outra coisa, para pegar erros de boot.
 diagnostico.iniciar();
 
-const ehDashboardInicial = new URLSearchParams(window.location.search).get('tela') === 'projetos';
+const caminhoInicial = window.location.pathname.replace(/\/+$/, '') || '/';
+const ehDashboardInicial =
+  caminhoInicial === '/projetos' || new URLSearchParams(window.location.search).get('tela') === 'projetos';
 
 /** Monta o app; uma falha de boot é registrada e não vira rejeição perdida. */
 async function montar() {

@@ -141,28 +141,39 @@
   const ausente = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 410);
   const naoAutorizado = (e: unknown) => e instanceof ApiError && (e.status === 401 || e.status === 403);
 
-  export async function sincronizar() {
-    for (const tipo of tipoConhecido ? [tipoConhecido] : TIPOS) {
-      try {
-        const recebido = await fetchLiveActivityProgress(sessionId, tipo, undefined, token);
-        if (!isInteractiveProgress(recebido)) continue;
-        if (recebido.activity.status === 'ended' && dispensadas.includes(recebido.activity.id)) continue;
-        aplicar(recebido);
-        return;
-      } catch (e) {
-        if (naoAutorizado(e)) {
-          onautherror?.();
+  let sincronizando = false;
+  let ultimaSincronizacaoEm = 0;
+
+  export async function sincronizar(forcar = false) {
+    if (sincronizando) return;
+    if (!forcar && Date.now() - ultimaSincronizacaoEm < 1500) return;
+    sincronizando = true;
+    ultimaSincronizacaoEm = Date.now();
+    try {
+      for (const tipo of tipoConhecido ? [tipoConhecido] : TIPOS) {
+        try {
+          const recebido = await fetchLiveActivityProgress(sessionId, tipo, undefined, token);
+          if (!isInteractiveProgress(recebido)) continue;
+          if (recebido.activity.status === 'ended' && dispensadas.includes(recebido.activity.id)) continue;
+          aplicar(recebido);
           return;
+        } catch (e) {
+          if (naoAutorizado(e)) {
+            onautherror?.();
+            return;
+          }
+          if (!ausente(e)) return;
         }
-        if (!ausente(e)) return;
       }
+      // Nada ativo em nenhum tipo: com tipo conhecido, tenta a descoberta completa na próxima rodada.
+      if (tipoConhecido) {
+        tipoConhecido = null;
+        return;
+      }
+      if (progresso?.activity.status === 'active') progresso = null;
+    } finally {
+      sincronizando = false;
     }
-    // Nada ativo em nenhum tipo: com tipo conhecido, tenta a descoberta completa na próxima rodada.
-    if (tipoConhecido) {
-      tipoConhecido = null;
-      return;
-    }
-    if (progresso?.activity.status === 'active') progresso = null;
   }
 
   function mensagem(e: unknown, padrao: string) {
@@ -170,7 +181,13 @@
       onautherror?.();
       return 'Sessão expirada ou inválida. Entre novamente.';
     }
-    if (e instanceof ApiError && e.status === 409) return 'A atividade já foi encerrada.';
+    if (e instanceof ApiError && e.status === 409) {
+      if (e.code === 'E_SESSION_PAUSED') {
+        pausada = true;
+        return avisoPausa;
+      }
+      return 'A atividade já foi encerrada.';
+    }
     return e instanceof Error && e.message ? e.message : padrao;
   }
   function absorver(retorno: LiveActivityProgress) {
@@ -346,23 +363,25 @@
     {#if pausada && !finalizada}
       <p class="atv-aluno-pausa" role="status" data-sessao-pausada>{avisoPausa}</p>
     {/if}
-    {#if isQuizProgress(progresso)}
-      <QuizActivityView {progresso} {escolhida} {enviando} {erro} {finalizada} {pausada} onescolher={escolher} />
-    {:else if isPoolProgress(progresso)}
-      <PollActivityView {progresso} {escolhida} {enviando} {erro} {finalizada} {pausada} onescolher={escolher} />
-    {:else if isOpenResponseProgress(progresso)}
-      <OpenResponseActivityView
-        {progresso}
-        {textoInicial}
-        {enviado}
-        {enviando}
-        {erro}
-        {finalizada}
-        {pausada}
-        ondigitar={digitar}
-        onenviar={enviarAberta}
-      />
-    {/if}
+    {#key progresso.activity.id}
+      {#if isQuizProgress(progresso)}
+        <QuizActivityView {progresso} {escolhida} {enviando} {erro} {finalizada} {pausada} onescolher={escolher} />
+      {:else if isPoolProgress(progresso)}
+        <PollActivityView {progresso} {escolhida} {enviando} {erro} {finalizada} {pausada} onescolher={escolher} />
+      {:else if isOpenResponseProgress(progresso)}
+        <OpenResponseActivityView
+          {progresso}
+          {textoInicial}
+          {enviado}
+          {enviando}
+          {erro}
+          {finalizada}
+          {pausada}
+          ondigitar={digitar}
+          onenviar={enviarAberta}
+        />
+      {/if}
+    {/key}
   </div>
 {/if}
 

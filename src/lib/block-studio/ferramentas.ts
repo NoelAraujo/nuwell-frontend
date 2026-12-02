@@ -81,7 +81,7 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
       );
     case 'titulo:titleColors':
       return pilha(
-        paletaCampo(t('field.titleColor'), 'titulo', undefined),
+        paletaCampo(t('field.titleColor'), 'corTexto', ap.corTexto),
         paletaCampo(t('field.subtitleColor'), 'corSecundaria', ap.corSecundaria),
       );
     case 'titulo:titleAlign':
@@ -370,6 +370,10 @@ function aplicarCampo(elemento: HTMLElement, valor: string | boolean | number) {
   const chave = elemento.dataset.k;
   const rascunho = sessaoEstudio.rascunho;
   if (!chave || !rascunho) return;
+  if (CHAVES_DE_APARENCIA_ESCOLHA.has(chave)) {
+    sessaoEstudio.atualizarAparencia({ [chave]: valor } as Partial<BlockAppearance>);
+    return;
+  }
   const d = dados(rascunho);
   const ehCodigo = rascunho.type === 'codigo';
   if (ehCodigo && chave === 'linhasDestacadas' && elemento instanceof HTMLInputElement) {

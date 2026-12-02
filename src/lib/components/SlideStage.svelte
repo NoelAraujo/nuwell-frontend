@@ -137,8 +137,17 @@
     alvo.addEventListener('click', aoClicar, true);
     return () => alvo.removeEventListener('click', aoClicar, true);
   });
+  let ultimoSlideId = editor.slide.id;
   $effect(() => {
-    if (editMode || editor.swapActive || toolTarget?.slideId !== editor.slide.id) toolTarget = null;
+    const slideAtualId = editor.slide.id;
+    const trocouSlide = slideAtualId !== ultimoSlideId;
+    ultimoSlideId = slideAtualId;
+    if (editMode || editor.swapActive || toolTarget?.slideId !== slideAtualId) toolTarget = null;
+    if (inlineEditBlock && (trocouSlide || editMode || editor.swapActive)) {
+      if (!trocouSlide) slideView?.salvarEdicaoInline();
+      inlineEditBlock = null;
+      inlineOriginal = null;
+    }
   });
   // Cada componente sob demanda baixa no primeiro motivo para aparecer.
   $effect(() => {
@@ -296,6 +305,11 @@
 
   function selectSlide(index: number) {
     if (index < 0 || index >= editor.slides.length || index === editor.active) return;
+    if (inlineEditBlock) {
+      slideView?.salvarEdicaoInline();
+      inlineEditBlock = null;
+      inlineOriginal = null;
+    }
     if (onselectslide) onselectslide(index);
     else editor.active = index;
   }
@@ -612,7 +626,14 @@
     block={toolBlock}
     anchor={toolTarget.anchor}
     editing={inlineEditBlock === toolBlock.id}
-    onclose={() => (toolTarget = null)}
+    onclose={() => {
+      if (inlineEditBlock) {
+        slideView?.salvarEdicaoInline();
+        inlineEditBlock = null;
+        inlineOriginal = null;
+      }
+      toolTarget = null;
+    }}
     onedit={editBlockInline}
     oncancel={cancelBlockInline}
     oninsert={(ancora, depois) => oninserir(ancora, depois)}

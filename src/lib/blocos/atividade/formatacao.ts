@@ -282,6 +282,7 @@ export function montarProgressoPreviaAtividade({
           promptHtml: html,
           maxLength: bloco.data.maxCaracteres ?? LIMITES_ATIVIDADE.maxCaracteres.padrao,
           allowImage: bloco.data.permiteImagem === true,
+          allowText: bloco.data.permiteTexto !== false,
         },
       },
       responses: [],

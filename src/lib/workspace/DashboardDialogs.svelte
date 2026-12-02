@@ -24,7 +24,7 @@
   import { ACCEPT_IMPORT, ehEntradaPrincipal, nomeRelativo } from './dashboardDialogsArquivos';
   import type { ModalKind, Props } from './dashboardDialogsTipos';
 
-  let { onopened, onimported, ondeleted, onmutated }: Props = $props();
+  let { onopened, onimported, ondeleted, onmutated, oncancelled }: Props = $props();
 
   // O dashboard é o único consumidor: as listas vêm sempre do estado compartilhado.
   const listaProjetos = $derived(workspaceState.dados.projetos);
@@ -190,17 +190,19 @@
     campo?.focus({ preventScroll: true });
   }
 
-  export function fechar() {
+  export function fechar(concluido: unknown = false) {
     if (busy) {
       if (modalKind === 'importar' && importAbort) {
         importAbort.abort();
       }
       return;
     }
+    const haviaModal = modalKind !== null;
     metaToken++;
     modalKind = null;
     erro = '';
     if (dialogEl?.open) dialogEl.close();
+    if (haviaModal && concluido !== true) oncancelled?.();
   }
 
   function handleCancel(event: Event) {
@@ -445,7 +447,7 @@
         await gravarMetadados(res.id);
       }
       busy = false;
-      fechar();
+      fechar(true);
       onmutated?.(pt ? 'Apresentação criada.' : 'Presentation created.');
       if (res.id) onopened?.(res.id);
     } catch (err) {
@@ -496,7 +498,7 @@
         await workspaceState.carregar();
         busy = false;
         importAbort = null;
-        fechar();
+        fechar(true);
         if (resLocal.kind === 'backup') {
           onmutated?.(
             pt
@@ -531,7 +533,7 @@
         await workspaceState.carregar();
         busy = false;
         importAbort = null;
-        fechar();
+        fechar(true);
         onmutated?.(
           resLocal.diagnosticos.length
             ? pt
@@ -559,6 +561,17 @@
         },
         signal: importAbort.signal,
       });
+      const tituloPersonalizado = !importSubstituirId ? importTitulo.trim() : '';
+      if (tituloPersonalizado && res.id) {
+        const disk = await lerProjeto(res.id).catch(() => null);
+        if (disk) {
+          const parsed = abrir(disk.texto);
+          if (parsed.ok) {
+            parsed.deck.titulo = tituloPersonalizado;
+            await salvarProjeto(res.id, paraNDJSON(parsed.deck), disk.revisao).catch(() => {});
+          }
+        }
+      }
       if (usarModoAoVivo) {
         await monitorFonte
           .ativar(res.id, {
@@ -571,7 +584,7 @@
       await workspaceState.carregar();
       busy = false;
       importAbort = null;
-      fechar();
+      fechar(true);
       onmutated?.(pt ? 'Importação concluída.' : 'Import complete.');
       onimported?.(res.id);
     } catch (err) {
@@ -1030,7 +1043,10 @@
           type="file"
           multiple
           accept={modoArmazenamento.ehNavegador ? ACCEPT_IMPORT_NAVEGADOR : ACCEPT_IMPORT}
-          onchange={(e) => definirArquivosImport(e.currentTarget.files)}
+          onchange={(e) => {
+            definirArquivosImport(e.currentTarget.files);
+            e.currentTarget.value = '';
+          }}
         />
 
         <div

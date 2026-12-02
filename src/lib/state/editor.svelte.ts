@@ -135,6 +135,12 @@ class Editor {
   passosRefazer = $state(0);
   /** Sinal de um gesto concluído, inclusive quando a pilha chega ao seu teto. */
   actionRevision = $state(0);
+
+  /** Exibe aviso visual (`EditorActionNotice`) e anuncia para leitores de tela. */
+  notificar(mensagem: string): void {
+    this.announcement = mensagem;
+    this.actionRevision += 1;
+  }
   /** O deck inteiro ANTES de cada gesto estrutural, do mais antigo ao mais recente. */
   #historico: SnapshotEditor[] = [];
   #refazer: SnapshotEditor[] = [];

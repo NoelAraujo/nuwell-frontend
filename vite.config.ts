@@ -6,7 +6,8 @@ import { brotli } from './vite/brotli.ts';
 import { projetos } from './vite/projetos.ts';
 
 const PORTA = Number(process.env.PORT ?? 5190);
-const VERSAO = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version;
+const VERSAO = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string })
+  .version;
 
 /**
  * O servidor que fica no ar (o da porta fixa) tem cache de dependências SÓ DELE.
@@ -78,39 +79,42 @@ function rotasIniciais(): Plugin {
 export default defineConfig(({ mode }) => {
   const ambiente = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
   const backendProxy = ambiente.NUWELL_BACKEND_PROXY?.trim();
-  const proxyBackend = backendProxy ? {
-    '/api': { target: backendProxy, changeOrigin: true },
-    '/socket.io': { target: backendProxy, changeOrigin: true, ws: true },
-  } : undefined;
+  const proxyBackend = backendProxy
+    ? {
+        '/api': { target: backendProxy, changeOrigin: true },
+        '/health': { target: backendProxy, changeOrigin: true },
+        '/socket.io': { target: backendProxy, changeOrigin: true, ws: true },
+      }
+    : undefined;
   return {
-  // `projetos()`: a pasta `projetos/<nome>/deck.ndjson` e a API dela (só no dev).
-  // `brotli()`: o build sai com `.br` ao lado de cada arquivo de texto, e o preview os serve.
-  plugins: [rotasIniciais(), svelte(), projetos(), brotli(), cacheDoServidor()],
-  define: { __APP_VERSION__: JSON.stringify(VERSAO) },
-  // O worker TikZ carrega o núcleo por import() em um chunk separado.
-  worker: { format: 'es' },
-  resolve: {
-    alias: {
-      $lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
-    },
-  },
-  optimizeDeps: {
-    entries: ['index.html', 'homepage/index.html'],
-  },
-  server: { host: '127.0.0.1', port: PORTA, strictPort: true, proxy: proxyBackend },
-  preview: { host: '127.0.0.1', port: 5191, strictPort: true, proxy: proxyBackend },
-  build: {
-    outDir: 'dist',
-    emptyOutDir: true,
-    rollupOptions: {
-      input: {
-        main: fileURLToPath(new URL('./index.html', import.meta.url)),
-        homepage: fileURLToPath(new URL('./homepage/index.html', import.meta.url)),
+    // `projetos()`: a pasta `projetos/<nome>/deck.ndjson` e a API dela (só no dev).
+    // `brotli()`: o build sai com `.br` ao lado de cada arquivo de texto, e o preview os serve.
+    plugins: [rotasIniciais(), svelte(), projetos(), brotli(), cacheDoServidor()],
+    define: { __APP_VERSION__: JSON.stringify(VERSAO) },
+    // O worker TikZ carrega o núcleo por import() em um chunk separado.
+    worker: { format: 'es' },
+    resolve: {
+      alias: {
+        $lib: fileURLToPath(new URL('./src/lib', import.meta.url)),
       },
     },
-    // MathLive's equation editor is a separate dynamic chunk (808 KB minified,
-    // 222 KB gzip); keep it lazy and warn if that upstream bundle grows past 850 KB.
-    chunkSizeWarningLimit: 850,
-  },
+    optimizeDeps: {
+      entries: ['index.html', 'homepage/index.html'],
+    },
+    server: { host: '127.0.0.1', port: PORTA, strictPort: true, proxy: proxyBackend },
+    preview: { host: '127.0.0.1', port: 5191, strictPort: true, proxy: proxyBackend },
+    build: {
+      outDir: 'dist',
+      emptyOutDir: true,
+      rollupOptions: {
+        input: {
+          main: fileURLToPath(new URL('./index.html', import.meta.url)),
+          homepage: fileURLToPath(new URL('./homepage/index.html', import.meta.url)),
+        },
+      },
+      // MathLive's equation editor is a separate dynamic chunk (808 KB minified,
+      // 222 KB gzip); keep it lazy and warn if that upstream bundle grows past 850 KB.
+      chunkSizeWarningLimit: 850,
+    },
   };
 });

@@ -34,6 +34,7 @@
   import { sessionStore } from '../backend/sessionStore.svelte';
   import { URL_CHANGELOG, URL_REPOSITORIO, URL_SITE, VERSAO_NUWELL } from '../state/versao';
   import { liveActivityStore } from '../backend/liveActivityStore.svelte';
+  import { codeActivityStore } from '../backend/codeActivityStore.svelte';
   import { temBackend } from '../backend/configuracao';
   import { gerarCodigoAcessoSessao } from '../backend/codigoAcesso';
   import {
@@ -293,6 +294,7 @@
       sessionStore.setAuthToken(null);
       await garantirSessaoProfessor();
       await liveActivityStore.migrarAtividadeParaSessaoNova();
+      await codeActivityStore.migrarAtividadeParaSessaoNova();
       liveMessage = t('settings.liveSessionRestartedMessage', { code: newSessionId });
     } catch (error) {
       liveError = liveFailure(error, t('settings.liveSessionActionFailed'));
@@ -1779,7 +1781,7 @@
                 <p>
                   {t('settings.liveSessionCode')}:
                   <code id="global-live-session-code" class="live-session-code">
-                    {sessionStore.accessCode || sessionStore.sessionId || '------'}
+                    {sessionStore.accessCode || sessionStore.sessionId || '---- ----'}
                   </code>
                 </p>
               </div>
@@ -2200,7 +2202,7 @@
           <div class="preview-live-session" data-state={livePaused ? 'paused' : 'active'}>
             <small>{t('settings.liveSession')}</small>
             <strong class="preview-live-session-code">
-              {sessionStore.accessCode || sessionStore.sessionId || '------'}
+              {sessionStore.accessCode || sessionStore.sessionId || '---- ----'}
             </strong>
             <div class="preview-state">
               <span>{livePaused ? t('settings.liveSessionPaused') : t('settings.liveSessionActive')}</span>

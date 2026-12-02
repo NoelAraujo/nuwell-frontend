@@ -144,6 +144,12 @@ class EstadoWorkspace {
         this.selecionadaId = this.dados.apresentacoes[0].id;
       }
       this.marcadasIds = this.marcadasIds.filter((id) => this.dados.apresentacoes.some((a) => a.id === id));
+      if (this.visao.startsWith('project:')) {
+        const projetoId = this.visao.slice('project:'.length);
+        if (!this.dados.projetos.some((p) => p.id === projetoId)) {
+          this.visao = 'recent';
+        }
+      }
     } catch (e) {
       this.erro = e instanceof Error ? e.message : 'Não foi possível carregar os projetos.';
     } finally {
@@ -157,6 +163,12 @@ class EstadoWorkspace {
     try {
       const res = await workspaceCommand(comando);
       this.dados = res.workspace;
+      if (this.visao.startsWith('project:')) {
+        const projetoId = this.visao.slice('project:'.length);
+        if (!this.dados.projetos.some((p) => p.id === projetoId)) {
+          this.visao = 'recent';
+        }
+      }
       return { ok: true, id: res.id };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'A operação não foi concluída.';

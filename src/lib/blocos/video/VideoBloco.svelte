@@ -129,7 +129,8 @@
       {#if editavel && onatualizar}
         <form class="d-video-form" onsubmit={aplicarUrl}>
           <input
-            type="url"
+            type="text"
+            inputmode="url"
             bind:value={rascunhoUrl}
             placeholder={palavras.urlPlaceholder}
             aria-label={palavras.urlAria}

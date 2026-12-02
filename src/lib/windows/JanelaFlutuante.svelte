@@ -104,6 +104,7 @@
     const alvo = elemento;
     if (!alvo) return;
     if (memoria.aberta && !alvo.open) {
+      retangulo = encaixar(retangulo, viewport(), memoria.minima);
       focoDeRetorno = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       try {
         if (opcoes.modal) alvo.showModal();
@@ -183,13 +184,15 @@
     const dy = evento.clientY - gesto.y;
     const borda = gesto.borda ?? 'se';
     const oeste = borda.includes('w');
+    const larguraBruta = gesto.base.largura + (borda.includes('e') ? dx : oeste ? -dx : 0);
+    const larguraLimitada = oeste ? Math.max(memoria.minima.largura, larguraBruta) : larguraBruta;
     const proposta =
       gesto.tipo === 'arrasto'
         ? { ...gesto.base, x: gesto.base.x + dx, y: gesto.base.y + dy }
         : {
             ...gesto.base,
-            x: gesto.base.x + (oeste ? dx : 0),
-            largura: gesto.base.largura + (borda.includes('e') ? dx : oeste ? -dx : 0),
+            x: oeste ? gesto.base.x + gesto.base.largura - larguraLimitada : gesto.base.x,
+            largura: larguraLimitada,
             altura: gesto.base.altura + (borda.includes('s') ? dy : 0),
           };
     retangulo = encaixar(proposta, viewport(), memoria.minima);
@@ -224,11 +227,14 @@
     else if (evento.key === 'ArrowDown' && vertical) dAltura = passo;
     else return;
     evento.preventDefault();
+    const novaLargura = oeste
+      ? Math.max(memoria.minima.largura, retangulo.largura + dLargura)
+      : retangulo.largura + dLargura;
     retangulo = encaixar(
       {
         ...retangulo,
-        x: retangulo.x - (oeste ? dLargura : 0),
-        largura: retangulo.largura + dLargura,
+        x: oeste ? retangulo.x + retangulo.largura - novaLargura : retangulo.x,
+        largura: novaLargura,
         altura: retangulo.altura + dAltura,
       },
       viewport(),

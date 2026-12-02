@@ -134,6 +134,13 @@
   transform: none;
 }
 
+/* Em blur-dim o bloco de atividade já aparece visível no slide: mantém os botões clicáveis. */
+.deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim']
+  [data-block-type='atividade'][data-fragment-state='future']
+  .atividade-acoes {
+  pointer-events: auto;
+}
+
 .deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim'] [data-fragment-state='past'],
 .deck-slide[data-presentation-mode='reveal'][data-appear-style='blur-dim'] [data-fragment-state='current'] {
   opacity: 1;

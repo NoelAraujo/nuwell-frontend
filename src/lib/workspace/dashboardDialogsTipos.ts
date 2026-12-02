@@ -10,4 +10,5 @@ export interface Props {
   onimported?: (id: string) => void;
   ondeleted?: (ids: string[]) => void;
   onmutated?: (mensagem?: string) => void;
+  oncancelled?: () => void;
 }

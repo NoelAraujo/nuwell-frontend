@@ -95,11 +95,11 @@
     const width = editor.slideWidthPx;
     const height = editor.slideHeightPx;
     if (width < MIN_PDF_PAGE_PX || height < MIN_PDF_PAGE_PX || width > MAX_PDF_PAGE_PX || height > MAX_PDF_PAGE_PX) {
-      editor.announcement = t('export.pdfDimensionsUnsupported');
+      editor.notificar(t('export.pdfDimensionsUnsupported'));
       return;
     }
     if (!visibleSlides.length) {
-      editor.announcement = t('export.pdfNoSlides');
+      editor.notificar(t('export.pdfNoSlides'));
       return;
     }
     if (exporting) return;

@@ -16,6 +16,8 @@
   } from '$lib/backend/codeActivityApi';
   import type { AtualizacaoCodigo, EventoCicloSessaoCodigo } from '$lib/backend/codeActivityRealtime';
   import { ApiError } from '$lib/backend/http';
+  import { buildApiUrl } from '$lib/backend/apiFetch';
+  import { fetchLiveSessionState } from '../../../backend/liveSessionApi';
   import { sessionStore } from '$lib/backend/sessionStore.svelte';
   import { socketStore } from '$lib/backend/socketStore.svelte';
   import { registrarEvento } from '$lib/analytics/registrar';
@@ -68,6 +70,7 @@
   let temAtividadeInterativa = $state(false);
   let joining = $state(false);
   let joinError = $state<string | null>(null);
+  let sessionPaused = $state(false);
 
   let activeActivity = $state<CodeActivity | null>(null);
   let dismissedActivityId = $state('');
@@ -100,6 +103,39 @@
   const isActivityFinished = $derived.by(() => {
     if (!activeActivity) return false;
     return completedActivityId === activeActivity.id || activeActivity.status === 'ended' || isActivityExpired;
+  });
+
+  // Consulta o estado de pausa da sessão enquanto há atividade de código ativa.
+  $effect(() => {
+    const sid = joinedSessionId;
+    const token = authToken;
+    const ativa = isActivityVisible && Boolean(activeActivity) && !isActivityFinished;
+    if (!sid || !token || !ativa) {
+      sessionPaused = false;
+      return;
+    }
+    let mounted = true;
+    const verificarPausa = async () => {
+      try {
+        const estado = await fetchLiveSessionState(sid, token);
+        if (!mounted) return;
+        const estavaPausada = sessionPaused;
+        sessionPaused = estado.paused;
+        if (estavaPausada && !estado.paused && pendingProgressPayload) {
+          const pendente = pendingProgressPayload;
+          pendingProgressPayload = null;
+          void sendProgressPayload(pendente);
+        }
+      } catch {
+        // Sem conexão momentânea: mantém o estado anterior.
+      }
+    };
+    void verificarPausa();
+    const timer = setInterval(() => void verificarPausa(), 1500);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+    };
   });
 
   // Quando o cronômetro da atividade estoura (`nowMs >= endsAt`), o backend aceita um único envio
@@ -209,8 +245,15 @@
     void leaveSession();
   }
 
-  async function syncCurrentActivity() {
+  let syncingCurrentActivity = false;
+  let lastSyncCurrentActivityAt = 0;
+
+  async function syncCurrentActivity(force = false) {
     if (!joinedSessionId || !authToken) return;
+    if (syncingCurrentActivity) return;
+    if (!force && Date.now() - lastSyncCurrentActivityAt < 1500) return;
+    syncingCurrentActivity = true;
+    lastSyncCurrentActivityAt = Date.now();
     try {
       const snapshot = await fetchCodeActivityProgress(joinedSessionId, undefined, authToken);
       const previousId = activeActivity?.id;
@@ -226,6 +269,8 @@
         return;
       }
       tratarSessaoExpirada(error);
+    } finally {
+      syncingCurrentActivity = false;
     }
   }
 
@@ -260,6 +305,11 @@
     try {
       await reportCodeActivityProgress(joinedSessionId, montarCorpoProgresso(payload), authToken);
     } catch (error) {
+      if (error instanceof ApiError && error.code === 'E_SESSION_PAUSED') {
+        sessionPaused = true;
+        pendingProgressPayload = payload;
+        return;
+      }
       tratarSessaoExpirada(error);
     }
   }
@@ -324,6 +374,7 @@
     nextAccuracy: number | undefined,
     immediate: boolean,
   ) {
+    if (sessionPaused) return;
     linesCompleted = update.linesCompleted;
     totalLines = update.totalLines;
     completedUnits = update.completedUnits;
@@ -433,7 +484,7 @@
     if (studentStatus === 'done' || progressPercent >= 100) return;
     const payload = buildCurrentProgressPayload('offline');
     if (!payload) return;
-    const url = `/api/code-activity/${encodeURIComponent(joinedSessionId)}/progress`;
+    const url = buildApiUrl(`/api/code-activity/${encodeURIComponent(joinedSessionId)}/progress`);
     const body = JSON.stringify(montarCorpoProgresso(payload));
     if (typeof fetch === 'function') {
       void fetch(url, {
@@ -559,6 +610,10 @@
           token={authToken!}
           agoraMs={nowMs}
           bind:temAtividade={temAtividadeInterativa}
+          onautherror={() => {
+            joinError = 'Sessão expirada ou inválida. Entre novamente.';
+            void leaveSession();
+          }}
         />
       {/if}
       {#if !temAtividadeInterativa}
@@ -589,9 +644,19 @@
             onreturn={handleReturnToWaiting}
           />
         {:else if activeActivity.mode === 'typing'}
-          <TypingActivityView activity={activeActivity} {tabCount} onprogress={handleTypingProgress} />
+          {#if sessionPaused}
+            <p class="session-paused-banner" role="status" data-sessao-pausada>Sessão pausada pelo professor</p>
+          {/if}
+          <div class="code-activity-wrap" class:is-paused={sessionPaused} inert={sessionPaused}>
+            <TypingActivityView activity={activeActivity} {tabCount} onprogress={handleTypingProgress} />
+          </div>
         {:else}
-          <ReconstructionActivityView activity={activeActivity} onprogress={handleReconstructionProgress} />
+          {#if sessionPaused}
+            <p class="session-paused-banner" role="status" data-sessao-pausada>Sessão pausada pelo professor</p>
+          {/if}
+          <div class="code-activity-wrap" class:is-paused={sessionPaused} inert={sessionPaused}>
+            <ReconstructionActivityView activity={activeActivity} onprogress={handleReconstructionProgress} />
+          </div>
         {/if}
       {/if}
     </main>
@@ -748,5 +813,29 @@
     font-size: var(--font-size-md);
     color: var(--muted);
     line-height: 1.5;
+  }
+
+  .session-paused-banner {
+    margin: 0 auto 12px;
+    padding: 8px 14px;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--warn, #d97706) 16%, var(--panel));
+    border: 1px solid color-mix(in srgb, var(--warn, #d97706) 45%, transparent);
+    color: var(--ink);
+    font-size: var(--font-size-md);
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .code-activity-wrap {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .code-activity-wrap.is-paused {
+    opacity: 0.55;
+    pointer-events: none;
   }
 </style>

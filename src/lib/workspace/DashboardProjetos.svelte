@@ -21,6 +21,7 @@
   const txt = (p: string, e: string) => (pt ? p : e);
 
   let dialogs = $state<DashboardDialogs>();
+  let retornarAoEditorAoCancelar = false;
   let searchInput = $state<HTMLInputElement>();
   let newProjInput = $state<HTMLInputElement>();
   let backupInputEl = $state<HTMLInputElement>();
@@ -117,12 +118,19 @@
       const acao = navegacao.consumirAcaoInicial();
       await tick();
       if (acao === 'storage') workspaceState.definirVisao('storage');
-      else if (acao === 'new') dialogs?.abrirNova();
-      else if (acao === 'copy')
+      else if (acao === 'new') {
+        retornarAoEditorAoCancelar = true;
+        dialogs?.abrirNova();
+      } else if (acao === 'copy') {
+        retornarAoEditorAoCancelar = true;
         dialogs?.abrirNova({ copiarDeId: navegacao.ultimaApresentacaoId || autossave.nome || undefined });
-      else if (acao === 'import') dialogs?.abrirImportar();
-      else if (acao === 'replace')
+      } else if (acao === 'import') {
+        retornarAoEditorAoCancelar = true;
+        dialogs?.abrirImportar();
+      } else if (acao === 'replace') {
+        retornarAoEditorAoCancelar = true;
         dialogs?.abrirImportar({ substituirId: navegacao.ultimaApresentacaoId || autossave.nome || undefined });
+      }
     });
   });
 
@@ -1042,6 +1050,7 @@
                     void abrirApresentacao(deck.id);
                   }}
                   onkeydown={(e) => {
+                    if (e.target !== e.currentTarget) return;
                     if (e.key === 'Enter') {
                       e.preventDefault();
                       void abrirApresentacao(deck.id);
@@ -1135,6 +1144,7 @@
                         void abrirApresentacao(deck.id);
                       }}
                       onkeydown={(e) => {
+                        if (e.target !== e.currentTarget) return;
                         if (e.key === 'Enter') {
                           e.preventDefault();
                           void abrirApresentacao(deck.id);
@@ -1267,8 +1277,19 @@
 
   <DashboardDialogs
     bind:this={dialogs}
-    onopened={(id) => void abrirApresentacao(id)}
-    onimported={(id) => void abrirApresentacao(id)}
+    onopened={(id) => {
+      retornarAoEditorAoCancelar = false;
+      void abrirApresentacao(id);
+    }}
+    onimported={(id) => {
+      retornarAoEditorAoCancelar = false;
+      void abrirApresentacao(id);
+    }}
+    oncancelled={() => {
+      if (!retornarAoEditorAoCancelar) return;
+      retornarAoEditorAoCancelar = false;
+      void navegacao.abrirNoEditor();
+    }}
     ondeleted={(ids) => {
       for (const id of ids) {
         autossave.desvincularApresentacao(id);

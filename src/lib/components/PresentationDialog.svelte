@@ -187,7 +187,17 @@
     });
   }
 
+  function revealBlockIfFuture(blockId: string) {
+    if (slideAnimation.mode === 'static' || !slide) return;
+    const scheduled = scheduleFragments(collectSlideFragments(slide, slideAnimation.granularity, equationMorph));
+    const entry = scheduled.find((item) => item.blockId === blockId);
+    if (entry && entry.step > currentStep) {
+      step = entry.step;
+    }
+  }
+
   function handleStartActivity(targetSlideId: number, block: Extract<Block, { type: 'atividade' }>) {
+    revealBlockIfFuture(block.id);
     void iniciarAtividadeInterativa({ slideId: targetSlideId, slides: editor.slides, fallbackSlide: slide, block });
   }
 
@@ -839,6 +849,9 @@
 
   function onKeydown(event: KeyboardEvent) {
     if (event.key === 'Escape') {
+      if (dialog?.querySelector('dialog[open], .lam-lightbox') || document.querySelector('.lam-lightbox')) {
+        return;
+      }
       escapePressedWhileOpen = true;
       if (dialog?.open) {
         event.preventDefault();
@@ -1084,7 +1097,8 @@
       </div>
       <div
         class="presentation-end-tint"
-        class:is-active={presentationTimer.snapshot.finished || presentationTimer.snapshot.secondsLeft <= 0}
+        class:is-active={editor.timerEnabled &&
+          (presentationTimer.snapshot.finished || presentationTimer.snapshot.secondsLeft <= 0)}
         aria-hidden="true"
       ></div>
     </div>

@@ -706,7 +706,7 @@
     if (!paleta) return;
     const aoApontarFora = (event: PointerEvent) => {
       const alvo = event.target as Element | null;
-      if (alvo?.closest('.estrutura-paleta')) return;
+      if (alvo?.closest('.estrutura-paleta, #slide-inserir-trigger')) return;
       paleta = null;
     };
     document.addEventListener('pointerdown', aoApontarFora, true);
@@ -730,6 +730,10 @@
    * está ocupada. Com a estrutura aberta e sem pino, ela sai para o card caber.
    */
   export function abrirPaleta(ancora?: HTMLElement, depois?: BlockId | null, vaga?: number) {
+    if (paleta && !paletaInline && ancora?.id === 'slide-inserir-trigger') {
+      paleta = null;
+      return;
+    }
     const botao = ancora ?? trilho();
     const caixa = botao?.getBoundingClientRect();
     if (!caixa) return;
@@ -1634,6 +1638,7 @@
                 <button
                   type="button"
                   class="icon-control"
+                  disabled={editor.slides.length <= 1}
                   title={t('structure.deleteSlide')}
                   aria-label={`${t('structure.deleteSlide')} ${i + 1}`}
                   onclick={() => pedirApagarSlide(slide)}
