@@ -12,7 +12,6 @@
   import { contentScale } from '../zoom/contentScale.svelte';
   import { presentationNavigation } from '../presentation/presentationNavigation.svelte';
   import JanelaFlutuante from '../windows/JanelaFlutuante.svelte';
-  import simboloNuwellNegativo from '../../assets/marca/nuwell-simbolo-negativo.svg';
   import type DeckMetadataDialogComponent from './DeckMetadataDialog.svelte';
   import { SobDemanda } from '../windows/sobDemanda.svelte';
   import { tick } from 'svelte';
@@ -84,8 +83,10 @@
     TABLE_GRANULARITIES,
     TEXT_GRANULARITIES,
     buildSearchIndex,
+    resolveSection,
   } from './globalSettingsData';
   import type { AnimationPage, PreviewAnimationCategory, SearchEntry, Section } from './globalSettingsData';
+  import { AULA_PRESETS, aplicarPresetDeAula, type AulaPresetId } from './globalSettingsPresets';
   import { UNIDADES_DA_PREVIA, previewText } from './globalSettingsPreviaAnimacao';
   import { rotuloDaProporcao } from './globalSettingsDimensoes';
   import { readImageAsDataUrl, SURROUND_IMAGE_POSITIONS } from './globalSettingsMidia';
@@ -133,6 +134,7 @@
   /** Janela estreita: o menu de seções vira uma lista que substitui o conteúdo. */
   let categoriesOpen = $state(false);
   let settingsSearch = $state('');
+  let presetNotice = $state('');
   const searchIndex = $derived(
     buildSearchIndex({
       language: idioma.atual,
@@ -145,13 +147,10 @@
     const query = normalizeGlobalSettingsQuery(settingsSearch);
     return query ? searchGlobalSettings(searchIndex, settingsSearch) : [];
   });
-  const section = $derived.by((): Section => {
-    const secao = memoria.visao.secao;
-    return secao && SECTIONS.includes(secao) ? secao : 'project';
-  });
+  const section = $derived.by((): Section => resolveSection(memoria.visao.secao) ?? 'presentation');
   let previewAnimationStep = $state(0);
   $effect(() => {
-    if (!memoria.aberta || section !== 'animation' || typeof window === 'undefined') return;
+    if (!memoria.aberta || section !== 'motion' || typeof window === 'undefined') return;
     if (
       presentationMotion.animation.mode === 'static' ||
       (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -181,17 +180,9 @@
     if (animationPage === 'steps' && previewAnimationStep >= previewAnimationUnitCount) previewAnimationStep = 0;
   });
   const previewTitle = $derived(t(PREVIEW_TITLE_KEYS[section]));
-  const previewAccent = $derived(
-    ACENTO_OPCOES.find((option) => option.value === accent.value)?.amostra ?? 'var(--accent)',
-  );
   let presentationImageInput = $state<HTMLInputElement>();
   let presentationImageError = $state('');
   let presentationProportionError = $state('');
-  const previewTransition = $derived(
-    idioma.atual === 'pt-BR'
-      ? (TRANSITIONS.find((option) => option.id === presentationMotion.transition)?.label ?? 'Dissolver')
-      : t(`option.${presentationMotion.transition}`),
-  );
   const selectedDimensionPreset = $derived(rotuloPreset(editor.slideWidthPx, editor.slideHeightPx));
   const slideRatio = $derived(editor.slideWidthPx / editor.slideHeightPx);
   const slideRatioLabel = $derived(rotuloDaProporcao(slideRatio, idioma.atual));
@@ -384,10 +375,23 @@
     return memoria.aberta;
   }
 
-  export function open() {
+  /**
+   * Abre a janela numa das seis seções. Aceita os nomes antigos (`project`,
+   * `dimensions`, `accent`, `workspace`, `transition`, `animation`, `about`)
+   * para não quebrar chamadas existentes.
+   */
+  export function open(next?: string) {
     animationPage = 'overview';
     categoriesOpen = false;
-    memoria.abrir();
+    presetNotice = '';
+    const secao = resolveSection(next) ?? resolveSection(memoria.visao.secao);
+    memoria.abrir(secao ? { secao } : undefined);
+  }
+
+  /** Abre já no diálogo de metadados, usado pelo menu Arquivo do editor. */
+  export async function openMetadata() {
+    open('presentation');
+    await editDeckMetadata();
   }
 
   export function close() {
@@ -397,7 +401,14 @@
   function chooseSection(next: Section) {
     animationPage = 'overview';
     categoriesOpen = false;
+    presetNotice = '';
     memoria.definirVisao({ secao: next });
+  }
+
+  function aplicarPreset(id: AulaPresetId) {
+    aplicarPresetDeAula(id);
+    const preset = AULA_PRESETS.find((item) => item.id === id);
+    presetNotice = t('settings.presetApplied', { name: preset ? t(preset.labelKey) : '' });
   }
 
   async function showAnimationPage(next: AnimationPage) {
@@ -429,7 +440,7 @@
       if (!entry.target) return;
       const target =
         document.getElementById(entry.target) ??
-        (entry.section === 'animation' ? document.getElementById('global-animation-options') : null);
+        (entry.section === 'motion' ? document.getElementById('global-animation-options') : null);
       const control = target?.querySelector<HTMLElement>('select, input, button') ?? target;
       control?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -664,49 +675,26 @@
       </button>
       <nav id="global-settings-sections" aria-label={t('settings.sections')}>
         <div class="settings-nav-group">
-          <span>{t('settings.slideGroup')}</span>
+          <span>{t('settings.scopePresentation')}</span>
           <button
             class="settings-nav-item"
-            class:is-active={section === 'project'}
+            class:is-active={section === 'presentation'}
             type="button"
-            data-global-section="project"
-            aria-pressed={section === 'project'}
-            onclick={() => chooseSection('project')}
+            data-global-section="presentation"
+            aria-pressed={section === 'presentation'}
+            onclick={() => chooseSection('presentation')}
           >
-            <Icon name="settings" />{t('settings.general')}
+            <Icon name="presentation" />{t('settings.presentationAndLayout')}
           </button>
           <button
             class="settings-nav-item"
-            class:is-active={section === 'dimensions'}
+            class:is-active={section === 'motion'}
             type="button"
-            data-global-section="dimensions"
-            aria-pressed={section === 'dimensions'}
-            onclick={() => chooseSection('dimensions')}
+            data-global-section="motion"
+            aria-pressed={section === 'motion'}
+            onclick={() => chooseSection('motion')}
           >
-            <Icon name="slide-size" />{t('settings.slideDimensions')}
-          </button>
-        </div>
-        <div class="settings-nav-group">
-          <span>{t('settings.presentation')}</span>
-          <button
-            class="settings-nav-item"
-            class:is-active={section === 'transition'}
-            type="button"
-            data-global-section="transition"
-            aria-pressed={section === 'transition'}
-            onclick={() => chooseSection('transition')}
-          >
-            <Icon name="swap" />{t('settings.transition')}
-          </button>
-          <button
-            class="settings-nav-item"
-            class:is-active={section === 'animation'}
-            type="button"
-            data-global-section="animation"
-            aria-pressed={section === 'animation'}
-            onclick={() => chooseSection('animation')}
-          >
-            <Icon name="steps" />{t('settings.animation')}
+            <Icon name="steps" />{t('settings.motionAndSteps')}
           </button>
           <button
             class="settings-nav-item"
@@ -716,11 +704,8 @@
             aria-pressed={section === 'timer'}
             onclick={() => chooseSection('timer')}
           >
-            <Icon name="clock" />{t('settings.timer')}
+            <Icon name="clock" />{t('settings.timerAndNavigation')}
           </button>
-        </div>
-        <div class="settings-nav-group">
-          <span>{t('settings.liveSessionGroup')}</span>
           <button
             class="settings-nav-item"
             class:is-active={section === 'live'}
@@ -733,50 +718,66 @@
           </button>
         </div>
         <div class="settings-nav-group">
-          <span>{t('settings.workspaceGroup')}</span>
+          <span>{t('settings.scopePreferences')}</span>
           <button
             class="settings-nav-item"
-            class:is-active={section === 'workspace'}
+            class:is-active={section === 'appearance'}
             type="button"
-            data-global-section="workspace"
-            aria-pressed={section === 'workspace'}
-            onclick={() => chooseSection('workspace')}
+            data-global-section="appearance"
+            aria-pressed={section === 'appearance'}
+            onclick={() => chooseSection('appearance')}
           >
-            <Icon name="zoom-in" />{t('settings.view')}
+            <Icon name="highlight" />{t('settings.appearanceAndEditor')}
           </button>
           <button
             class="settings-nav-item"
-            class:is-active={section === 'accent'}
+            class:is-active={section === 'advanced'}
             type="button"
-            data-global-section="accent"
-            aria-pressed={section === 'accent'}
-            onclick={() => chooseSection('accent')}
+            data-global-section="advanced"
+            aria-pressed={section === 'advanced'}
+            onclick={() => chooseSection('advanced')}
           >
-            <Icon name="highlight" />{t('settings.accent')}
-          </button>
-          <button
-            class="settings-nav-item"
-            class:is-active={section === 'about'}
-            type="button"
-            data-global-section="about"
-            aria-pressed={section === 'about'}
-            onclick={() => chooseSection('about')}
-          >
-            <Icon name="bookmark" />{t('settings.about')}
+            <Icon name="settings" />{t('settings.advancedAndAbout')}
           </button>
         </div>
       </nav>
       <div class="settings-panels">
-        <section id="global-project" class="project-settings-section" hidden={section !== 'project'}>
+        <section id="global-presentation" class="project-settings-section" hidden={section !== 'presentation'}>
           <div class="settings-section-heading">
-            <h3>{t('settings.general')}</h3>
-            <p>{t('settings.generalDescription')}</p>
+            <h3>{t('settings.presentationAndLayout')}</h3>
+            <p>{t('settings.presentationDescription')}</p>
           </div>
 
-          <label class="global-field project-settings-title" for="project-title">
-            {t('settings.presentationName')}
-            <input id="project-title" type="text" bind:value={editor.title} />
-          </label>
+          <div class="settings-presets" aria-label={t('settings.presetsTitle')}>
+            <div class="settings-presets-heading">
+              <b>{t('settings.presetsTitle')}</b>
+              <p>{t('settings.presetsHelp')}</p>
+            </div>
+            <div class="settings-presets-grid">
+              <button type="button" class="settings-preset" onclick={() => aplicarPreset('step-by-step')}>
+                <Icon name="steps" />
+                <span>
+                  <b>{t('settings.presetStepByStep')}</b>
+                  <small>{t('settings.presetStepByStepHelp')}</small>
+                </span>
+              </button>
+              <button type="button" class="settings-preset" onclick={() => aplicarPreset('clean-talk')}>
+                <Icon name="presentation" />
+                <span>
+                  <b>{t('settings.presetCleanTalk')}</b>
+                  <small>{t('settings.presetCleanTalkHelp')}</small>
+                </span>
+              </button>
+              <button type="button" class="settings-preset" onclick={() => aplicarPreset('print')}>
+                <Icon name="file" />
+                <span>
+                  <b>{t('settings.presetPrint')}</b>
+                  <small>{t('settings.presetPrintHelp')}</small>
+                </span>
+              </button>
+            </div>
+            {#if presetNotice}<p class="settings-presets-notice" role="status">{presetNotice}</p>{/if}
+          </div>
 
           <div class="project-settings-metadata">
             <div>
@@ -792,179 +793,7 @@
             </button>
           </div>
 
-          <div id="global-language" class="global-field project-settings-language" tabindex="-1">
-            <span>{t('language.label')}</span>
-            <div class="settings-choices language-choices" role="radiogroup" aria-label={t('language.label')}>
-              <button
-                type="button"
-                class="settings-choice"
-                class:is-active={idioma.atual === 'pt-BR'}
-                role="radio"
-                aria-checked={idioma.atual === 'pt-BR'}
-                onclick={() => idioma.definir('pt-BR')}
-              >
-                <span class="settings-choice-lead">
-                  <svg class="language-flag" viewBox="0 0 28 20" aria-hidden="true">
-                    <rect width="28" height="20" rx="2" fill="#009b3a" /><path
-                      d="M14 2.5 25 10 14 17.5 3 10z"
-                      fill="#ffdf00"
-                    /><circle cx="14" cy="10" r="4.3" fill="#002776" /><path
-                      d="M10.2 8.9c2.4-.9 5.3-.7 7.6.4"
-                      fill="none"
-                      stroke="#fff"
-                      stroke-width=".7"
-                    />
-                  </svg>{t('language.portuguese')}
-                </span>
-                {#if idioma.atual === 'pt-BR'}<Icon name="check" />{/if}
-              </button>
-              <button
-                type="button"
-                class="settings-choice"
-                class:is-active={idioma.atual === 'en-US'}
-                role="radio"
-                aria-checked={idioma.atual === 'en-US'}
-                onclick={() => idioma.definir('en-US')}
-              >
-                <span class="settings-choice-lead">
-                  <svg class="language-flag" viewBox="0 0 19 10" aria-hidden="true">
-                    <rect width="19" height="10" rx="1" fill="#b22234" /><path
-                      d="M0 1.1h19M0 2.7h19M0 4.3h19M0 5.9h19M0 7.5h19M0 9.1h19"
-                      stroke="#fff"
-                      stroke-width=".8"
-                    /><path d="M0 0h8v5.5H0z" fill="#3c3b6e" />
-                  </svg>{t('language.english')}
-                </span>
-                {#if idioma.atual === 'en-US'}<Icon name="check" />{/if}
-              </button>
-            </div>
-            <small>{t('settings.languageHelp')}</small>
-          </div>
-
-          <div id="global-pdf-normalize-row" class="settings-row">
-            <div>
-              <b>
-                {idioma.atual === 'pt-BR'
-                  ? 'Normalizar zoom (100%) ao gerar PDF'
-                  : 'Normalize zoom (100%) when exporting PDF'}
-              </b>
-              <p>
-                {idioma.atual === 'pt-BR'
-                  ? 'Imprime os slides na escala padrão (100%) para evitar barras de rolagem e cortes. Desative para imprimir exatamente no zoom atual do palco.'
-                  : 'Prints slides at 100% content scale to avoid scrollbars and clipping. Disable to print at the current stage zoom.'}
-              </p>
-            </div>
-            <button
-              class="settings-switch"
-              type="button"
-              id="global-pdf-normalize"
-              role="switch"
-              aria-label={idioma.atual === 'pt-BR'
-                ? 'Normalizar zoom (100%) ao gerar PDF'
-                : 'Normalize zoom (100%) when exporting PDF'}
-              aria-checked={pdfPreferencias.normalizarZoom}
-              onclick={() => pdfPreferencias.alternarNormalizarZoom()}
-            >
-              <span></span>
-            </button>
-          </div>
-
-          <div id="global-auto-embed-row" class="settings-row">
-            <div>
-              <b>{idioma.atual === 'pt-BR' ? 'Auto-embed de URLs soltas' : 'Auto-embed standalone URLs'}</b>
-              <p>
-                {idioma.atual === 'pt-BR'
-                  ? 'Renderiza automaticamente links isolados de imagem, GIF ou vídeo (YouTube, Vimeo, Dailymotion, MP4) em blocos de texto.'
-                  : 'Automatically renders standalone image, GIF, or video URLs (YouTube, Vimeo, Dailymotion, MP4) inside text blocks.'}
-              </p>
-            </div>
-            <button
-              class="settings-switch"
-              type="button"
-              id="global-auto-embed"
-              role="switch"
-              aria-label={idioma.atual === 'pt-BR' ? 'Auto-embed de URLs soltas' : 'Auto-embed standalone URLs'}
-              aria-checked={autoEmbed.ativo}
-              onclick={() => autoEmbed.alternar()}
-            >
-              <span></span>
-            </button>
-          </div>
-
-          <div id="global-unkernel-code-row" class="settings-row">
-            <div>
-              <b>
-                {idioma.atual === 'pt-BR'
-                  ? 'Execução local via Linux no navegador (unkernel)'
-                  : 'Local browser Linux runtime (unkernel)'}
-              </b>
-              <p>
-                {idioma.atual === 'pt-BR'
-                  ? 'Executa scripts Shell localmente no BusyBox embutido (WebAssembly) e permite compilar outras linguagens localmente usando uma imagem ARM64 (.erofs).'
-                  : 'Runs Shell scripts locally via built-in BusyBox (WebAssembly) and compiles other languages locally when an ARM64 (.erofs) image is configured.'}
-              </p>
-            </div>
-            <button
-              class="settings-switch"
-              type="button"
-              id="global-unkernel-code"
-              role="switch"
-              aria-label={idioma.atual === 'pt-BR'
-                ? 'Execução local via Linux no navegador (unkernel)'
-                : 'Local browser Linux runtime (unkernel)'}
-              aria-checked={execucaoCodigo.unkernelAtivo}
-              onclick={() => execucaoCodigo.alternarUnkernel()}
-            >
-              <span></span>
-            </button>
-          </div>
-
-          {#if execucaoCodigo.unkernelAtivo}
-            <label class="global-field" for="global-unkernel-distro">
-              <span>
-                {idioma.atual === 'pt-BR'
-                  ? 'Imagem Linux ARM64 (.erofs) opcional para compiladores'
-                  : 'Optional ARM64 Linux image (.erofs) for compilers'}
-              </span>
-              <input
-                id="global-unkernel-distro"
-                type="text"
-                placeholder="/distros/alpine.erofs"
-                value={execucaoCodigo.unkernelDistroUrl}
-                onchange={(event) => execucaoCodigo.setUnkernelDistroUrl(event.currentTarget.value)}
-              />
-              <small>
-                {idioma.atual === 'pt-BR'
-                  ? 'Deixe vazio para usar apenas o BusyBox embutido (sh/bash). Com uma imagem .erofs hospedada localmente, C++, Go, Rust, Ruby, PHP, Java, R, Fortran e MATLAB rodam sem sair do navegador.'
-                  : 'Leave blank for built-in BusyBox (sh/bash) only. With a locally hosted .erofs image, C++, Go, Rust, Ruby, PHP, Java, R, Fortran, and MATLAB run locally in the browser.'}
-              </small>
-            </label>
-          {/if}
-
-          <div id="global-remote-code-row" class="settings-row">
-            <div>
-              <b>{idioma.atual === 'pt-BR' ? 'Execução remota de código' : 'Remote code execution'}</b>
-              <p>
-                {idioma.atual === 'pt-BR'
-                  ? 'Fallback opcional para compilar linguagens sem imagem local via Judge0/Wandbox (JS, C, Python e Shell já rodam localmente).'
-                  : 'Optional fallback to compile languages without a local image via Judge0/Wandbox (JS, C, Python, and Shell run locally).'}
-              </p>
-            </div>
-            <button
-              class="settings-switch"
-              type="button"
-              id="global-remote-code"
-              role="switch"
-              aria-label={idioma.atual === 'pt-BR' ? 'Execução remota de código' : 'Remote code execution'}
-              aria-checked={execucaoCodigo.remotaPermitida}
-              onclick={() => execucaoCodigo.alternarRemota()}
-            >
-              <span></span>
-            </button>
-          </div>
-        </section>
-        <section id="global-slide-dimensions" class="appearance-panel" hidden={section !== 'dimensions'}>
-          <div class="settings-section-heading">
+          <div class="settings-section-heading settings-subheading">
             <h3>{t('settings.slideDimensions')}</h3>
             <p>{t('settings.slideDimensionsHelp')}</p>
           </div>
@@ -1044,6 +873,22 @@
               />
             </label>
           </div>
+          <fieldset class="settings-subsection" id="global-presentation-proportion">
+            <legend>{t('settings.projection')}</legend>
+            {@render choiceMenu(
+              t('settings.proportion'),
+              [
+                { id: 'tela', label: t('settings.proportionTela'), labelEn: t('settings.proportionTela') },
+                { id: 'slide', label: t('settings.proportionSlide'), labelEn: t('settings.proportionSlide') },
+              ],
+              presentationProportion.mode,
+              (value) => updatePresentationProportion(() => presentationProportion.setMode(value)),
+              'presentation-proportion',
+            )}
+            {#if presentationProportionError}<p class="settings-surround-error" role="alert">
+                {presentationProportionError}
+              </p>{/if}
+          </fieldset>
           <fieldset class="settings-subsection">
             <legend>{t('settings.blocksAppearance')}</legend>
             <SettingsSlider
@@ -1083,13 +928,165 @@
               onreset={() => (editor.margemSlide = MARGEM_PADRAO_DO_SLIDE)}
             />
           </fieldset>
+          <fieldset class="settings-subsection">
+            <legend>{t('settings.slideIdentification')}</legend>
+            <div id="global-slide-counter-row" class="settings-row">
+              <div>
+                <b>{t('settings.slideCounter')}</b>
+                <p>{t('settings.slideCounterHelp')}</p>
+              </div>
+              <button
+                class="settings-switch"
+                type="button"
+                id="global-slide-counter"
+                role="switch"
+                aria-label={t('settings.slideCounter')}
+                aria-checked={editor.showSlideCounter}
+                onclick={() => (editor.showSlideCounter = !editor.showSlideCounter)}
+              >
+                <span></span>
+              </button>
+            </div>
+            <div id="global-slide-labels-row" class="settings-row">
+              <div>
+                <b>{t('settings.slideLabels')}</b>
+                <p>{t('settings.slideLabelsHelp')}</p>
+              </div>
+              <button
+                class="settings-switch"
+                type="button"
+                id="global-slide-labels"
+                role="switch"
+                aria-label={t('settings.slideLabels')}
+                aria-checked={editor.showSlideLabels}
+                onclick={() => (editor.showSlideLabels = !editor.showSlideLabels)}
+              >
+                <span></span>
+              </button>
+            </div>
+          </fieldset>
         </section>
-        <section id="global-workspace" class="appearance-panel" hidden={section !== 'workspace'}>
+        <section id="global-appearance" class="appearance-panel" hidden={section !== 'appearance'}>
           <div class="settings-section-heading">
-            <h3>{t('settings.view')}</h3>
-            <p>{t('settings.viewDescription')}</p>
+            <h3>{t('settings.appearanceAndEditor')}</h3>
+            <p>{t('settings.appearanceAndEditorDescription')}</p>
+          </div>
+          <fieldset class="settings-subsection" id="global-theme">
+            <legend>{t('settings.theme')}</legend>
+            <div id="global-theme-options" class="settings-choices" role="radiogroup" aria-label={t('settings.theme')}>
+              <button
+                id="global-theme-light"
+                type="button"
+                class="settings-choice"
+                class:is-active={tema.value === 'light'}
+                role="radio"
+                aria-checked={tema.value === 'light'}
+                onclick={() => tema.set('light')}
+              >
+                <span class="settings-choice-lead">
+                  <span class="settings-choice-dot" style="--swatch:#f8fafb" aria-hidden="true"></span>{idioma.atual ===
+                  'pt-BR'
+                    ? 'Claro'
+                    : 'Light'}
+                </span>
+                {#if tema.value === 'light'}<Icon name="check" />{/if}
+              </button>
+              <button
+                id="global-theme-dark"
+                type="button"
+                class="settings-choice"
+                class:is-active={tema.value === 'dark'}
+                role="radio"
+                aria-checked={tema.value === 'dark'}
+                onclick={() => tema.set('dark')}
+              >
+                <span class="settings-choice-lead">
+                  <span class="settings-choice-dot" style="--swatch:#161f24" aria-hidden="true"></span>{idioma.atual ===
+                  'pt-BR'
+                    ? 'Escuro'
+                    : 'Dark'}
+                </span>
+                {#if tema.value === 'dark'}<Icon name="check" />{/if}
+              </button>
+            </div>
+          </fieldset>
+          <div id="global-language" class="global-field project-settings-language" tabindex="-1">
+            <span>{t('language.label')}</span>
+            <div class="settings-choices language-choices" role="radiogroup" aria-label={t('language.label')}>
+              <button
+                type="button"
+                class="settings-choice"
+                class:is-active={idioma.atual === 'pt-BR'}
+                role="radio"
+                aria-checked={idioma.atual === 'pt-BR'}
+                onclick={() => idioma.definir('pt-BR')}
+              >
+                <span class="settings-choice-lead">
+                  <svg class="language-flag" viewBox="0 0 28 20" aria-hidden="true">
+                    <rect width="28" height="20" rx="2" fill="#009b3a" /><path
+                      d="M14 2.5 25 10 14 17.5 3 10z"
+                      fill="#ffdf00"
+                    /><circle cx="14" cy="10" r="4.3" fill="#002776" /><path
+                      d="M10.2 8.9c2.4-.9 5.3-.7 7.6.4"
+                      fill="none"
+                      stroke="#fff"
+                      stroke-width=".7"
+                    />
+                  </svg>{t('language.portuguese')}
+                </span>
+                {#if idioma.atual === 'pt-BR'}<Icon name="check" />{/if}
+              </button>
+              <button
+                type="button"
+                class="settings-choice"
+                class:is-active={idioma.atual === 'en-US'}
+                role="radio"
+                aria-checked={idioma.atual === 'en-US'}
+                onclick={() => idioma.definir('en-US')}
+              >
+                <span class="settings-choice-lead">
+                  <svg class="language-flag" viewBox="0 0 19 10" aria-hidden="true">
+                    <rect width="19" height="10" rx="1" fill="#b22234" /><path
+                      d="M0 1.1h19M0 2.7h19M0 4.3h19M0 5.9h19M0 7.5h19M0 9.1h19"
+                      stroke="#fff"
+                      stroke-width=".8"
+                    /><path d="M0 0h8v5.5H0z" fill="#3c3b6e" />
+                  </svg>{t('language.english')}
+                </span>
+                {#if idioma.atual === 'en-US'}<Icon name="check" />{/if}
+              </button>
+            </div>
+            <small>{t('settings.languageHelp')}</small>
           </div>
           <fieldset class="settings-subsection">
+            <legend>{t('settings.accent')}</legend>
+            <div
+              id="global-accent-options"
+              class="settings-choices"
+              role="radiogroup"
+              aria-label={t('settings.accent')}
+            >
+              {#each ACENTO_OPCOES as opcao (opcao.value)}
+                <button
+                  id={`global-accent-${opcao.value}`}
+                  type="button"
+                  class="settings-choice"
+                  class:is-active={accent.value === opcao.value}
+                  role="radio"
+                  aria-checked={accent.value === opcao.value}
+                  onclick={() => accent.set(opcao.value)}
+                >
+                  <span class="settings-choice-lead">
+                    <span class="settings-choice-dot" style={`--swatch:${opcao.amostra}`} aria-hidden="true"
+                    ></span>{idioma.atual === 'pt-BR' ? opcao.rotulo : t(`accent.${opcao.value}`)}
+                  </span>
+                  {#if accent.value === opcao.value}<Icon name="check" />{/if}
+                </button>
+              {/each}
+            </div>
+            <small>{t('settings.accentDescription')}</small>
+          </fieldset>
+          <fieldset class="settings-subsection" id="global-workspace">
             <legend>{t('settings.editingArea')}</legend>
             <SettingsSlider
               id="zoom"
@@ -1137,193 +1134,6 @@
                 <span></span>
               </button>
             </div>
-          </fieldset>
-          <fieldset class="settings-subsection">
-            <legend>{t('settings.slideIdentification')}</legend>
-            <div id="global-slide-counter-row" class="settings-row">
-              <div>
-                <b>{t('settings.slideCounter')}</b>
-                <p>{t('settings.slideCounterHelp')}</p>
-              </div>
-              <button
-                class="settings-switch"
-                type="button"
-                id="global-slide-counter"
-                role="switch"
-                aria-label={t('settings.slideCounter')}
-                aria-checked={editor.showSlideCounter}
-                onclick={() => (editor.showSlideCounter = !editor.showSlideCounter)}
-              >
-                <span></span>
-              </button>
-            </div>
-            <div id="global-slide-labels-row" class="settings-row">
-              <div>
-                <b>{t('settings.slideLabels')}</b>
-                <p>{t('settings.slideLabelsHelp')}</p>
-              </div>
-              <button
-                class="settings-switch"
-                type="button"
-                id="global-slide-labels"
-                role="switch"
-                aria-label={t('settings.slideLabels')}
-                aria-checked={editor.showSlideLabels}
-                onclick={() => (editor.showSlideLabels = !editor.showSlideLabels)}
-              >
-                <span></span>
-              </button>
-            </div>
-          </fieldset>
-          <fieldset class="settings-subsection">
-            <legend>{t('settings.contentNavigation')}</legend>
-            <div id="global-text-height-row" class="settings-row">
-              <div>
-                <b>{t('settings.textHeight')}</b>
-                <p>{t('settings.textHeightHelp')}</p>
-              </div>
-              <button
-                class="settings-switch"
-                type="button"
-                id="global-altura-acompanha"
-                role="switch"
-                aria-label={t('settings.textHeight')}
-                aria-checked={contentScale.alturaAcompanha}
-                onclick={() => contentScale.toggleAltura()}
-              >
-                <span></span>
-              </button>
-            </div>
-            <div id="global-scroll-before-advance-row" class="settings-row">
-              <div>
-                <b>{t('settings.scrollBeforeAdvance')}</b>
-                <p>{t('settings.scrollBeforeAdvanceHelp')}</p>
-              </div>
-              <button
-                class="settings-switch"
-                type="button"
-                id="global-scroll-before-advance"
-                role="switch"
-                aria-label={t('settings.scrollBeforeAdvance')}
-                aria-checked={presentationNavigation.scrollBeforeAdvance}
-                onclick={() => presentationNavigation.toggleScrollBeforeAdvance()}
-              >
-                <span></span>
-              </button>
-            </div>
-          </fieldset>
-        </section>
-        <section id="global-about" class="appearance-panel" hidden={section !== 'about'}>
-          <div class="settings-section-heading">
-            <h3>{t('settings.about')}</h3>
-            <p>{t('settings.aboutDescription')}</p>
-          </div>
-          <dl class="about-list">
-            <div>
-              <dt>{t('settings.aboutVersion')}</dt>
-              <dd data-about-version>{VERSAO_NUWELL}</dd>
-            </div>
-            <div>
-              <dt>{t('settings.aboutLicense')}</dt>
-              <dd>AGPL-3.0-or-later</dd>
-            </div>
-            <div>
-              <dt>{t('settings.aboutSite')}</dt>
-              <dd><a href={URL_SITE} target="_blank" rel="noopener noreferrer">nuwell.studio</a></dd>
-            </div>
-          </dl>
-          <p class="about-links">
-            <a id="global-about-changelog" href={URL_CHANGELOG} target="_blank" rel="noopener noreferrer">
-              {t('settings.aboutChangelog')}
-            </a>
-            ·
-            <a href={URL_REPOSITORIO} target="_blank" rel="noopener noreferrer">{t('settings.aboutRepository')}</a>
-          </p>
-        </section>
-        <section id="global-accent" class="appearance-panel" hidden={section !== 'accent'}>
-          <div class="settings-section-heading">
-            <h3>{t('settings.accent')}</h3>
-            <p>{t('settings.accentDescription')}</p>
-          </div>
-          <fieldset class="settings-subsection" id="global-theme">
-            <legend>{t('settings.theme')}</legend>
-            <div id="global-theme-options" class="settings-choices" role="radiogroup" aria-label={t('settings.theme')}>
-              <button
-                id="global-theme-light"
-                type="button"
-                class="settings-choice"
-                class:is-active={tema.value === 'light'}
-                role="radio"
-                aria-checked={tema.value === 'light'}
-                onclick={() => tema.set('light')}
-              >
-                <span class="settings-choice-lead">
-                  <span class="settings-choice-dot" style="--swatch:#f8fafb" aria-hidden="true"></span>{idioma.atual ===
-                  'pt-BR'
-                    ? 'Claro'
-                    : 'Light'}
-                </span>
-                {#if tema.value === 'light'}<Icon name="check" />{/if}
-              </button>
-              <button
-                id="global-theme-dark"
-                type="button"
-                class="settings-choice"
-                class:is-active={tema.value === 'dark'}
-                role="radio"
-                aria-checked={tema.value === 'dark'}
-                onclick={() => tema.set('dark')}
-              >
-                <span class="settings-choice-lead">
-                  <span class="settings-choice-dot" style="--swatch:#161f24" aria-hidden="true"></span>{idioma.atual ===
-                  'pt-BR'
-                    ? 'Escuro'
-                    : 'Dark'}
-                </span>
-                {#if tema.value === 'dark'}<Icon name="check" />{/if}
-              </button>
-            </div>
-          </fieldset>
-          <div
-            id="global-accent-options"
-            class="settings-choices"
-            role="radiogroup"
-            aria-label={t('settings.accent')}
-            tabindex="-1"
-          >
-            {#each ACENTO_OPCOES as opcao (opcao.value)}
-              <button
-                id={`global-accent-${opcao.value}`}
-                type="button"
-                class="settings-choice"
-                class:is-active={accent.value === opcao.value}
-                role="radio"
-                aria-checked={accent.value === opcao.value}
-                onclick={() => accent.set(opcao.value)}
-              >
-                <span class="settings-choice-lead">
-                  <span class="settings-choice-dot" style={`--swatch:${opcao.amostra}`} aria-hidden="true"
-                  ></span>{idioma.atual === 'pt-BR' ? opcao.rotulo : t(`accent.${opcao.value}`)}
-                </span>
-                {#if accent.value === opcao.value}<Icon name="check" />{/if}
-              </button>
-            {/each}
-          </div>
-          <fieldset class="settings-subsection" id="global-presentation-proportion">
-            <legend>{t('settings.projection')}</legend>
-            {@render choiceMenu(
-              t('settings.proportion'),
-              [
-                { id: 'tela', label: t('settings.proportionTela'), labelEn: t('settings.proportionTela') },
-                { id: 'slide', label: t('settings.proportionSlide'), labelEn: t('settings.proportionSlide') },
-              ],
-              presentationProportion.mode,
-              (value) => updatePresentationProportion(() => presentationProportion.setMode(value)),
-              'presentation-proportion',
-            )}
-            {#if presentationProportionError}<p class="settings-surround-error" role="alert">
-                {presentationProportionError}
-              </p>{/if}
           </fieldset>
           <fieldset class="settings-subsection" id="global-presentation-surround">
             <legend>{t('settings.surroundTitle')}</legend>
@@ -1408,84 +1218,249 @@
             />
           </fieldset>
         </section>
-        <section id="global-transition" class="appearance-panel" hidden={section !== 'transition'}>
+        <section id="global-advanced" class="appearance-panel" hidden={section !== 'advanced'}>
           <div class="settings-section-heading">
-            <h3>{t('settings.transition')}</h3>
-            <p>{t('settings.transitionDescription')}</p>
+            <h3>{t('settings.advancedAndAbout')}</h3>
+            <p>{t('settings.advancedDescription')}</p>
           </div>
-          <div id="global-transition-options" tabindex="-1">
-            {@render choiceMenu(t('settings.transitionBetween'), TRANSITIONS, presentationMotion.transition, (id) =>
-              presentationMotion.setTransition(id as typeof presentationMotion.transition),
-            )}
-          </div>
-          <SettingsSlider
-            id="slide-transition-speed"
-            label={t('settings.speed')}
-            min={0.5}
-            max={2}
-            step={0.1}
-            value={presentationMotion.transitionSpeed}
-            format={(value) => `${value.toFixed(1)}×`}
-            oninput={(value) => presentationMotion.setTransitionSpeed(value)}
-          />
-        </section>
-        <section id="global-animation" class="appearance-panel" hidden={section !== 'animation'}>
-          {#if animationPage !== 'overview'}
-            <button type="button" class="settings-subpage-back" onclick={() => showAnimationPage('overview')}>
-              <Icon name="chevron-left" />{t('settings.animation')}
+          <div id="global-pdf-normalize-row" class="settings-row">
+            <div>
+              <b>
+                {idioma.atual === 'pt-BR'
+                  ? 'Normalizar zoom (100%) ao gerar PDF'
+                  : 'Normalize zoom (100%) when exporting PDF'}
+              </b>
+              <p>
+                {idioma.atual === 'pt-BR'
+                  ? 'Imprime os slides na escala padrão (100%) para evitar barras de rolagem e cortes. Desative para imprimir exatamente no zoom atual do palco.'
+                  : 'Prints slides at 100% content scale to avoid scrollbars and clipping. Disable to print at the current stage zoom.'}
+              </p>
+            </div>
+            <button
+              class="settings-switch"
+              type="button"
+              id="global-pdf-normalize"
+              role="switch"
+              aria-label={idioma.atual === 'pt-BR'
+                ? 'Normalizar zoom (100%) ao gerar PDF'
+                : 'Normalize zoom (100%) when exporting PDF'}
+              aria-checked={pdfPreferencias.normalizarZoom}
+              onclick={() => pdfPreferencias.alternarNormalizarZoom()}
+            >
+              <span></span>
             </button>
-          {/if}
-          <div class="settings-section-heading">
-            <h3 id="global-animation-page-title" tabindex="-1">{t(ANIMATION_PAGE_TITLE_KEYS[animationPage])}</h3>
-            <p>{t(ANIMATION_PAGE_HELP_KEYS[animationPage])}</p>
           </div>
-          {#if animationPage === 'overview'}
-            <div id="global-animation-options" tabindex="-1">
-              {@render choiceMenu(
-                t('settings.animationContent'),
-                ANIMATION_MODES,
-                presentationMotion.animation.mode,
-                (id) => presentationMotion.updateAnimation('mode', id as typeof presentationMotion.animation.mode),
+
+          <div id="global-auto-embed-row" class="settings-row">
+            <div>
+              <b>{idioma.atual === 'pt-BR' ? 'Auto-embed de URLs soltas' : 'Auto-embed standalone URLs'}</b>
+              <p>
+                {idioma.atual === 'pt-BR'
+                  ? 'Renderiza automaticamente links isolados de imagem, GIF ou vídeo (YouTube, Vimeo, Dailymotion, MP4) em blocos de texto.'
+                  : 'Automatically renders standalone image, GIF, or video URLs (YouTube, Vimeo, Dailymotion, MP4) inside text blocks.'}
+              </p>
+            </div>
+            <button
+              class="settings-switch"
+              type="button"
+              id="global-auto-embed"
+              role="switch"
+              aria-label={idioma.atual === 'pt-BR' ? 'Auto-embed de URLs soltas' : 'Auto-embed standalone URLs'}
+              aria-checked={autoEmbed.ativo}
+              onclick={() => autoEmbed.alternar()}
+            >
+              <span></span>
+            </button>
+          </div>
+
+          <details class="settings-collapsible" id="global-code-execution">
+            <summary>
+              <span><Icon name="code" /><b>{t('settings.executionCode')}</b></span>
+              <small>{t('settings.executionCodeHelp')}</small>
+            </summary>
+            <div class="settings-collapsible-body">
+              <div id="global-unkernel-code-row" class="settings-row">
+                <div>
+                  <b>
+                    {idioma.atual === 'pt-BR'
+                      ? 'Execução local via Linux no navegador (unkernel)'
+                      : 'Local browser Linux runtime (unkernel)'}
+                  </b>
+                  <p>
+                    {idioma.atual === 'pt-BR'
+                      ? 'Executa scripts Shell localmente no BusyBox embutido (WebAssembly) e permite compilar outras linguagens localmente usando uma imagem ARM64 (.erofs).'
+                      : 'Runs Shell scripts locally via built-in BusyBox (WebAssembly) and compiles other languages locally when an ARM64 (.erofs) image is configured.'}
+                  </p>
+                </div>
+                <button
+                  class="settings-switch"
+                  type="button"
+                  id="global-unkernel-code"
+                  role="switch"
+                  aria-label={idioma.atual === 'pt-BR'
+                    ? 'Execução local via Linux no navegador (unkernel)'
+                    : 'Local browser Linux runtime (unkernel)'}
+                  aria-checked={execucaoCodigo.unkernelAtivo}
+                  onclick={() => execucaoCodigo.alternarUnkernel()}
+                >
+                  <span></span>
+                </button>
+              </div>
+
+              {#if execucaoCodigo.unkernelAtivo}
+                <label class="global-field" for="global-unkernel-distro">
+                  <span>
+                    {idioma.atual === 'pt-BR'
+                      ? 'Imagem Linux ARM64 (.erofs) opcional para compiladores'
+                      : 'Optional ARM64 Linux image (.erofs) for compilers'}
+                  </span>
+                  <input
+                    id="global-unkernel-distro"
+                    type="text"
+                    placeholder="/distros/alpine.erofs"
+                    value={execucaoCodigo.unkernelDistroUrl}
+                    onchange={(event) => execucaoCodigo.setUnkernelDistroUrl(event.currentTarget.value)}
+                  />
+                  <small>
+                    {idioma.atual === 'pt-BR'
+                      ? 'Deixe vazio para usar apenas o BusyBox embutido (sh/bash). Com uma imagem .erofs hospedada localmente, C++, Go, Rust, Ruby, PHP, Java, R, Fortran e MATLAB rodam sem sair do navegador.'
+                      : 'Leave blank for built-in BusyBox (sh/bash) only. With a locally hosted .erofs image, C++, Go, Rust, Ruby, PHP, Java, R, Fortran, and MATLAB run locally in the browser.'}
+                  </small>
+                </label>
+              {/if}
+
+              <div id="global-remote-code-row" class="settings-row">
+                <div>
+                  <b>{idioma.atual === 'pt-BR' ? 'Execução remota de código' : 'Remote code execution'}</b>
+                  <p>
+                    {idioma.atual === 'pt-BR'
+                      ? 'Fallback opcional para compilar linguagens sem imagem local via Judge0/Wandbox (JS, C, Python e Shell já rodam localmente).'
+                      : 'Optional fallback to compile languages without a local image via Judge0/Wandbox (JS, C, Python, and Shell run locally).'}
+                  </p>
+                </div>
+                <button
+                  class="settings-switch"
+                  type="button"
+                  id="global-remote-code"
+                  role="switch"
+                  aria-label={idioma.atual === 'pt-BR' ? 'Execução remota de código' : 'Remote code execution'}
+                  aria-checked={execucaoCodigo.remotaPermitida}
+                  onclick={() => execucaoCodigo.alternarRemota()}
+                >
+                  <span></span>
+                </button>
+              </div>
+            </div>
+          </details>
+
+          <div id="global-about" class="settings-section-heading settings-subheading">
+            <h3>{t('settings.about')}</h3>
+            <p>{t('settings.aboutDescription')}</p>
+          </div>
+          <dl class="about-list">
+            <div>
+              <dt>{t('settings.aboutVersion')}</dt>
+              <dd data-about-version>{VERSAO_NUWELL}</dd>
+            </div>
+            <div>
+              <dt>{t('settings.aboutLicense')}</dt>
+              <dd>AGPL-3.0-or-later</dd>
+            </div>
+            <div>
+              <dt>{t('settings.aboutSite')}</dt>
+              <dd><a href={URL_SITE} target="_blank" rel="noopener noreferrer">nuwell.studio</a></dd>
+            </div>
+          </dl>
+          <p class="about-links">
+            <a id="global-about-changelog" href={URL_CHANGELOG} target="_blank" rel="noopener noreferrer">
+              {t('settings.aboutChangelog')}
+            </a>
+            ·
+            <a href={URL_REPOSITORIO} target="_blank" rel="noopener noreferrer">{t('settings.aboutRepository')}</a>
+          </p>
+        </section>
+        <section id="global-motion" class="appearance-panel" hidden={section !== 'motion'}>
+          <div class="settings-section-heading">
+            <h3>{t('settings.motionAndSteps')}</h3>
+            <p>{t('settings.motionDescription')}</p>
+          </div>
+          <div class="settings-subsection settings-motion-block">
+            <h4>{t('settings.transition')}</h4>
+            <p class="settings-inline-help">{t('settings.transitionDescription')}</p>
+            <div id="global-transition-options" tabindex="-1">
+              {@render choiceMenu(t('settings.transitionBetween'), TRANSITIONS, presentationMotion.transition, (id) =>
+                presentationMotion.setTransition(id as typeof presentationMotion.transition),
               )}
             </div>
-            {#if presentationMotion.animation.mode !== 'static'}
-              {#if presentationMotion.animation.mode === 'reveal'}
-                <div id="global-animation-appear-style">
-                  {@render choiceMenu(
-                    t('settings.fragments'),
-                    APPEAR_STYLES,
-                    presentationMotion.animation.appearStyle,
-                    (id) =>
-                      presentationMotion.updateAnimation(
-                        'appearStyle',
-                        id as typeof presentationMotion.animation.appearStyle,
-                      ),
-                  )}
-                </div>
-              {:else}
-                <div id="global-animation-spotlight-style">
-                  {@render choiceMenu(
-                    t('settings.highlightStyle'),
-                    SPOTLIGHT_STYLES,
-                    presentationMotion.animation.spotlightStyle,
-                    (id) =>
-                      presentationMotion.updateAnimation(
-                        'spotlightStyle',
-                        id as typeof presentationMotion.animation.spotlightStyle,
-                      ),
-                  )}
-                </div>
+            <SettingsSlider
+              id="slide-transition-speed"
+              label={t('settings.speed')}
+              min={0.5}
+              max={2}
+              step={0.1}
+              value={presentationMotion.transitionSpeed}
+              format={(value) => `${value.toFixed(1)}×`}
+              oninput={(value) => presentationMotion.setTransitionSpeed(value)}
+            />
+          </div>
+          <div class="settings-subsection settings-motion-block">
+            {#if animationPage !== 'overview'}
+              <button type="button" class="settings-subpage-back" onclick={() => showAnimationPage('overview')}>
+                <Icon name="chevron-left" />{t('settings.motionAndSteps')}
+              </button>
+            {/if}
+            <div class="settings-section-heading settings-subheading">
+              <h4 id="global-animation-page-title" tabindex="-1">{t(ANIMATION_PAGE_TITLE_KEYS[animationPage])}</h4>
+              <p>{t(ANIMATION_PAGE_HELP_KEYS[animationPage])}</p>
+            </div>
+            {#if animationPage === 'overview'}
+              <div id="global-animation-options" tabindex="-1">
+                {@render choiceMenu(
+                  t('settings.animationContent'),
+                  ANIMATION_MODES,
+                  presentationMotion.animation.mode,
+                  (id) => presentationMotion.updateAnimation('mode', id as typeof presentationMotion.animation.mode),
+                )}
+              </div>
+              {#if presentationMotion.animation.mode !== 'static'}
+                {#if presentationMotion.animation.mode === 'reveal'}
+                  <div id="global-animation-appear-style">
+                    {@render choiceMenu(
+                      t('settings.fragments'),
+                      APPEAR_STYLES,
+                      presentationMotion.animation.appearStyle,
+                      (id) =>
+                        presentationMotion.updateAnimation(
+                          'appearStyle',
+                          id as typeof presentationMotion.animation.appearStyle,
+                        ),
+                    )}
+                  </div>
+                {:else}
+                  <div id="global-animation-spotlight-style">
+                    {@render choiceMenu(
+                      t('settings.highlightStyle'),
+                      SPOTLIGHT_STYLES,
+                      presentationMotion.animation.spotlightStyle,
+                      (id) =>
+                        presentationMotion.updateAnimation(
+                          'spotlightStyle',
+                          id as typeof presentationMotion.animation.spotlightStyle,
+                        ),
+                    )}
+                  </div>
+                {/if}
+                <SettingsSlider
+                  id="fragment-speed"
+                  label={t('settings.appearSpeed')}
+                  min={0.5}
+                  max={2}
+                  step={0.1}
+                  value={presentationMotion.animation.speed}
+                  format={(value) => `${value.toFixed(1)}×`}
+                  oninput={(value) => presentationMotion.updateAnimation('speed', value)}
+                />
               {/if}
-              <SettingsSlider
-                id="fragment-speed"
-                label={t('settings.appearSpeed')}
-                min={0.5}
-                max={2}
-                step={0.1}
-                value={presentationMotion.animation.speed}
-                format={(value) => `${value.toFixed(1)}×`}
-                oninput={(value) => presentationMotion.updateAnimation('speed', value)}
-              />
               <nav class="settings-subpages" aria-label={t('settings.animationDetails')}>
                 <button
                   id="global-animation-steps-link"
@@ -1514,129 +1489,129 @@
                   </span><Icon name="chevron-right" />
                 </button>
               </nav>
-            {/if}
-          {:else if animationPage === 'steps'}
-            <div id="global-animation-text" role="group" aria-label={t('settings.longText')} tabindex="-1">
-              {@render choiceMenu(
-                t('settings.longText'),
-                TEXT_GRANULARITIES,
-                presentationMotion.animation.granularity.text,
-                (id) => {
-                  selectGranularityPreview('text');
-                  presentationMotion.updateGranularity(
-                    'text',
-                    id as typeof presentationMotion.animation.granularity.text,
-                  );
-                },
-              )}
-            </div>
-            <div id="global-animation-list" role="group" aria-label={t('settings.lists')} tabindex="-1">
-              {@render choiceMenu(
-                t('settings.lists'),
-                LIST_GRANULARITIES,
-                presentationMotion.animation.granularity.list,
-                (id) => {
-                  selectGranularityPreview('list');
-                  presentationMotion.updateGranularity(
-                    'list',
-                    id as typeof presentationMotion.animation.granularity.list,
-                  );
-                },
-              )}
-            </div>
-            <div id="global-animation-table" role="group" aria-label={t('settings.tableGranularity')} tabindex="-1">
-              {@render choiceMenu(
-                t('settings.tableGranularity'),
-                TABLE_GRANULARITIES,
-                presentationMotion.animation.granularity.table,
-                (id) => {
-                  selectGranularityPreview('table');
-                  presentationMotion.updateGranularity(
-                    'table',
-                    id as typeof presentationMotion.animation.granularity.table,
-                  );
-                },
-              )}
-            </div>
-            <div id="global-animation-code" role="group" aria-label={t('settings.codeGranularity')} tabindex="-1">
-              {@render choiceMenu(
-                t('settings.codeGranularity'),
-                CODE_GRANULARITIES,
-                presentationMotion.animation.granularity.code,
-                (id) => {
-                  selectGranularityPreview('code');
-                  presentationMotion.updateGranularity(
-                    'code',
-                    id as typeof presentationMotion.animation.granularity.code,
-                  );
-                },
-              )}
-            </div>
-            <div id="global-animation-blocks" role="group" aria-label={t('settings.complexBlocks')} tabindex="-1">
-              {@render choiceMenu(
-                t('settings.complexBlocks'),
-                BLOCK_GRANULARITIES,
-                presentationMotion.animation.granularity.block,
-                (id) => {
-                  selectGranularityPreview('block');
-                  presentationMotion.updateGranularity(
-                    'block',
-                    id as typeof presentationMotion.animation.granularity.block,
-                  );
-                },
-              )}
-            </div>
-          {:else}
-            <div class="settings-row" id="global-equation-morph-row">
-              <div>
-                <b>{t('settings.equationMorph')}</b>
-                <p>{t('settings.equationMorphHelp')}</p>
-              </div>
-              <button
-                class="settings-switch"
-                type="button"
-                id="global-equation-morph"
-                role="switch"
-                aria-label={t('settings.equationMorph')}
-                aria-checked={presentationMotion.animation.equationMorph}
-                onclick={() =>
-                  presentationMotion.updateAnimation('equationMorph', !presentationMotion.animation.equationMorph)}
-              >
-                <span></span>
-              </button>
-            </div>
-            {#if presentationMotion.animation.equationMorph}
-              <div id="global-equation-morph-style" tabindex="-1">
+            {:else if animationPage === 'steps'}
+              <div id="global-animation-text" role="group" aria-label={t('settings.longText')} tabindex="-1">
                 {@render choiceMenu(
-                  t('settings.equationMorphStyle'),
-                  EQUATION_MORPH_STYLES,
-                  presentationMotion.animation.equationMorphStyle,
-                  (id) =>
-                    presentationMotion.updateAnimation(
-                      'equationMorphStyle',
-                      id as typeof presentationMotion.animation.equationMorphStyle,
-                    ),
+                  t('settings.longText'),
+                  TEXT_GRANULARITIES,
+                  presentationMotion.animation.granularity.text,
+                  (id) => {
+                    selectGranularityPreview('text');
+                    presentationMotion.updateGranularity(
+                      'text',
+                      id as typeof presentationMotion.animation.granularity.text,
+                    );
+                  },
                 )}
               </div>
-              <div id="global-equation-morph-completion" tabindex="-1">
+              <div id="global-animation-list" role="group" aria-label={t('settings.lists')} tabindex="-1">
                 {@render choiceMenu(
-                  t('settings.equationMorphCompletion'),
-                  EQUATION_MORPH_COMPLETION,
-                  presentationMotion.animation.equationMorphCompletionView,
-                  (id) =>
-                    presentationMotion.updateAnimation(
-                      'equationMorphCompletionView',
-                      id as typeof presentationMotion.animation.equationMorphCompletionView,
-                    ),
+                  t('settings.lists'),
+                  LIST_GRANULARITIES,
+                  presentationMotion.animation.granularity.list,
+                  (id) => {
+                    selectGranularityPreview('list');
+                    presentationMotion.updateGranularity(
+                      'list',
+                      id as typeof presentationMotion.animation.granularity.list,
+                    );
+                  },
                 )}
               </div>
+              <div id="global-animation-table" role="group" aria-label={t('settings.tableGranularity')} tabindex="-1">
+                {@render choiceMenu(
+                  t('settings.tableGranularity'),
+                  TABLE_GRANULARITIES,
+                  presentationMotion.animation.granularity.table,
+                  (id) => {
+                    selectGranularityPreview('table');
+                    presentationMotion.updateGranularity(
+                      'table',
+                      id as typeof presentationMotion.animation.granularity.table,
+                    );
+                  },
+                )}
+              </div>
+              <div id="global-animation-code" role="group" aria-label={t('settings.codeGranularity')} tabindex="-1">
+                {@render choiceMenu(
+                  t('settings.codeGranularity'),
+                  CODE_GRANULARITIES,
+                  presentationMotion.animation.granularity.code,
+                  (id) => {
+                    selectGranularityPreview('code');
+                    presentationMotion.updateGranularity(
+                      'code',
+                      id as typeof presentationMotion.animation.granularity.code,
+                    );
+                  },
+                )}
+              </div>
+              <div id="global-animation-blocks" role="group" aria-label={t('settings.complexBlocks')} tabindex="-1">
+                {@render choiceMenu(
+                  t('settings.complexBlocks'),
+                  BLOCK_GRANULARITIES,
+                  presentationMotion.animation.granularity.block,
+                  (id) => {
+                    selectGranularityPreview('block');
+                    presentationMotion.updateGranularity(
+                      'block',
+                      id as typeof presentationMotion.animation.granularity.block,
+                    );
+                  },
+                )}
+              </div>
+            {:else}
+              <div class="settings-row" id="global-equation-morph-row">
+                <div>
+                  <b>{t('settings.equationMorph')}</b>
+                  <p>{t('settings.equationMorphHelp')}</p>
+                </div>
+                <button
+                  class="settings-switch"
+                  type="button"
+                  id="global-equation-morph"
+                  role="switch"
+                  aria-label={t('settings.equationMorph')}
+                  aria-checked={presentationMotion.animation.equationMorph}
+                  onclick={() =>
+                    presentationMotion.updateAnimation('equationMorph', !presentationMotion.animation.equationMorph)}
+                >
+                  <span></span>
+                </button>
+              </div>
+              {#if presentationMotion.animation.equationMorph}
+                <div id="global-equation-morph-style" tabindex="-1">
+                  {@render choiceMenu(
+                    t('settings.equationMorphStyle'),
+                    EQUATION_MORPH_STYLES,
+                    presentationMotion.animation.equationMorphStyle,
+                    (id) =>
+                      presentationMotion.updateAnimation(
+                        'equationMorphStyle',
+                        id as typeof presentationMotion.animation.equationMorphStyle,
+                      ),
+                  )}
+                </div>
+                <div id="global-equation-morph-completion" tabindex="-1">
+                  {@render choiceMenu(
+                    t('settings.equationMorphCompletion'),
+                    EQUATION_MORPH_COMPLETION,
+                    presentationMotion.animation.equationMorphCompletionView,
+                    (id) =>
+                      presentationMotion.updateAnimation(
+                        'equationMorphCompletionView',
+                        id as typeof presentationMotion.animation.equationMorphCompletionView,
+                      ),
+                  )}
+                </div>
+              {/if}
             {/if}
-          {/if}
+          </div>
         </section>
         <section id="global-timer" class="appearance-panel" hidden={section !== 'timer'}>
           <div class="settings-section-heading">
-            <h3>{t('settings.timer')}</h3>
-            <p>{t('settings.timerDescription')}</p>
+            <h3>{t('settings.timerAndNavigation')}</h3>
+            <p>{t('settings.timerAndNavigationDescription')}</p>
           </div>
           <div class="settings-row" id="global-timer-enabled-row">
             <div>
@@ -1756,6 +1731,43 @@
               <Icon name="reset" />{t('settings.timerReset')}
             </button>
           </div>
+          <fieldset class="settings-subsection">
+            <legend>{t('settings.contentNavigation')}</legend>
+            <div id="global-text-height-row" class="settings-row">
+              <div>
+                <b>{t('settings.textHeight')}</b>
+                <p>{t('settings.textHeightHelp')}</p>
+              </div>
+              <button
+                class="settings-switch"
+                type="button"
+                id="global-altura-acompanha"
+                role="switch"
+                aria-label={t('settings.textHeight')}
+                aria-checked={contentScale.alturaAcompanha}
+                onclick={() => contentScale.toggleAltura()}
+              >
+                <span></span>
+              </button>
+            </div>
+            <div id="global-scroll-before-advance-row" class="settings-row">
+              <div>
+                <b>{t('settings.scrollBeforeAdvance')}</b>
+                <p>{t('settings.scrollBeforeAdvanceHelp')}</p>
+              </div>
+              <button
+                class="settings-switch"
+                type="button"
+                id="global-scroll-before-advance"
+                role="switch"
+                aria-label={t('settings.scrollBeforeAdvance')}
+                aria-checked={presentationNavigation.scrollBeforeAdvance}
+                onclick={() => presentationNavigation.toggleScrollBeforeAdvance()}
+              >
+                <span></span>
+              </button>
+            </div>
+          </fieldset>
         </section>
         <section id="global-live-session" class="appearance-panel" hidden={section !== 'live'}>
           <div class="settings-section-heading">
@@ -1891,19 +1903,7 @@
           <div><span>{previewTitle}</span><small>{t('settings.previewLive')}</small></div>
           <span class="preview-live-dot" aria-hidden="true"></span>
         </div>
-        {#if section === 'project'}
-          <div class="preview-library-card">
-            <div class="preview-library-art" style:--preview-accent={previewAccent}>
-              <img src={simboloNuwellNegativo} alt="" width="64" height="64" /><i></i><b></b>
-            </div>
-            <div class="preview-library-copy">
-              <small>{t('settings.previewLibraryType')}</small><strong>
-                {editor.title || t('settings.untitled')}
-              </strong><span>{t('settings.previewLibraryMeta')}</span>
-            </div>
-          </div>
-          <p class="preview-caption">{t('settings.previewLibraryCaption')}</p>
-        {:else if section === 'dimensions'}
+        {#if section === 'presentation'}
           <div class="preview-dimensions-stage">
             <div class="preview-dimensions-sheet" style:--preview-slide-ratio={slideRatio}>
               <small>nuwell.studio</small><strong>Aa</strong><i></i><i></i>
@@ -1917,78 +1917,13 @@
               )}
             </strong><small>{slideSizeLabel} · {t('settings.previewAspectRatio', { ratio: slideRatioLabel })}</small>
           </div>
-          <p class="preview-caption">{t('settings.previewSlideDimensionsCaption')}</p>
-        {:else if section === 'transition'}
-          <div
-            class="preview-transition-stage"
-            data-transition={presentationMotion.transition}
-            style={`--preview-speed:${presentationMotion.transitionSpeed}`}
-          >
-            <div class="preview-transition-canvas">
-              {#if presentationMotion.transition === 'cube'}
-                <div class="preview-cube-turntable">
-                  <div class="preview-slide-sample preview-cube-face front">
-                    <small>01</small><b>∑ F = 0</b><i></i><i></i>
-                  </div>
-                  <div class="preview-slide-sample preview-cube-face next">
-                    <small>02</small><b>F = m · a</b><i></i><i></i>
-                  </div>
-                </div>
-              {:else}
-                <div class="preview-slide-sample preview-transition-outgoing">
-                  <small>01</small><b>∑ F = 0</b><i></i><i></i>
-                </div>
-                <div class="preview-slide-sample preview-transition-incoming">
-                  <small>02</small><b>F = m · a</b><i></i><i></i>
-                </div>
-                {#if presentationMotion.transition === 'burn'}
-                  <div class="preview-burn-edge" aria-hidden="true">
-                    <svg viewBox="0 0 220 44" preserveAspectRatio="none">
-                      <defs>
-                        <linearGradient id="preview-flame-gradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0" stop-color="#fff6b0" /><stop offset=".28" stop-color="#ffb52e" /><stop
-                            offset=".67"
-                            stop-color="#f04b20"
-                          /><stop offset="1" stop-color="#57251c" />
-                        </linearGradient>
-                        <filter id="preview-flame-distortion" x="-10%" y="-50%" width="120%" height="200%">
-                          <feTurbulence
-                            baseFrequency=".025 .12"
-                            numOctaves="2"
-                            seed="7"
-                            result="noise"
-                          /><feDisplacementMap
-                            in="SourceGraphic"
-                            in2="noise"
-                            scale="7"
-                            xChannelSelector="R"
-                            yChannelSelector="G"
-                          />
-                        </filter>
-                      </defs>
-                      <path
-                        class="preview-flame-glow"
-                        d="M0 34 Q10 28 15 14 Q20 26 27 33 Q36 27 40 8 Q47 24 53 33 Q63 27 68 12 Q75 25 81 34 Q90 27 96 5 Q104 24 110 34 Q120 28 125 13 Q132 25 139 34 Q149 27 154 7 Q162 24 168 33 Q177 27 183 12 Q190 25 197 34 Q207 28 220 31 L220 44 L0 44Z"
-                        fill="url(#preview-flame-gradient)"
-                        filter="url(#preview-flame-distortion)"
-                      />
-                      <path
-                        class="preview-ember-line"
-                        d="M0 35 Q12 31 20 35 T44 35 T68 35 T92 35 T116 35 T140 35 T164 35 T188 35 T220 35"
-                        fill="none"
-                      />
-                    </svg>
-                    <i></i><i></i><i></i><i></i>
-                  </div>
-                {/if}
-              {/if}
-            </div>
-          </div>
           <div class="preview-state">
-            <span>{previewTransition}</span><span>{presentationMotion.transitionSpeed.toFixed(1)}×</span>
+            <span>{t('settings.proportion')}</span><span>
+              {t(presentationProportion.mode === 'slide' ? 'settings.proportionSlide' : 'settings.proportionTela')}
+            </span>
           </div>
-          <p class="preview-caption">{t('settings.previewTransitionCaption')}</p>
-        {:else if section === 'animation'}
+          <p class="preview-caption">{t('settings.previewSlideDimensionsCaption')}</p>
+        {:else if section === 'motion'}
           {#if animationPage === 'steps'}
             <div
               class="preview-animation-stage preview-animation-stage--detail"
@@ -2210,7 +2145,7 @@
             </div>
           </div>
           <p class="preview-caption">{t('settings.liveSessionDescription')}</p>
-        {:else if section === 'workspace'}
+        {:else if section === 'appearance'}
           <div class="preview-workspace-stage">
             <div class="preview-workspace-toolbar"><i></i><span>{editor.zoom}%</span><i></i></div>
             <div class="preview-workspace-body">
@@ -2229,26 +2164,9 @@
             </div>
           </div>
           <p class="preview-caption">{t('settings.previewWorkspaceCaption')}</p>
-        {:else if section === 'about'}
+        {:else if section === 'advanced'}
           <div class="preview-about"><strong>Nuwell</strong><small>v{VERSAO_NUWELL}</small></div>
           <p class="preview-caption">{t('settings.aboutDescription')}</p>
-        {:else}
-          <div
-            class="preview-surround-stage"
-            style:--presentation-surround-intensity={`${presentationSurround.intensity}%`}
-            data-position={presentationSurround.imagePosition}
-          >
-            <div class="preview-surround-sheet"><small>01</small><strong>Aa</strong><i></i><i></i></div>
-            {#if presentationSurround.image}<img
-                class="surround-image-mark"
-                src={presentationSurround.image}
-                alt=""
-                style:--presentation-image-size={`${presentationSurround.imageSize}%`}
-                style:--presentation-image-opacity={String(presentationSurround.imageOpacity / 100)}
-                data-position={presentationSurround.imagePosition}
-              />{/if}
-          </div>
-          <p class="preview-caption">{t('settings.previewAccentCaption')}</p>
         {/if}
       </aside>
     </div>

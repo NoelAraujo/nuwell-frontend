@@ -755,6 +755,24 @@
         </div>
       {/if}
 
+      {#if ultimaApresentacao}
+        <button
+          type="button"
+          class="dash-continue-banner"
+          onclick={() => void abrirApresentacao(ultimaApresentacao.id)}
+        >
+          <span class="dash-continue-icon" aria-hidden="true">
+            <svg class="dash-ico" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z" /></svg>
+          </span>
+          <span class="dash-continue-copy">
+            <small>{txt('Continuar última aula', 'Continue last class')}</small>
+            <strong>{ultimaApresentacao.titulo}</strong>
+            <span>{formatarDataModificacao(ultimaApresentacao.modificadoEm, idioma.atual)}</span>
+          </span>
+          <span class="dash-continue-action">{txt('Abrir no editor', 'Open in editor')}</span>
+        </button>
+      {/if}
+
       {#if workspaceState.visao !== 'storage'}
         <div class="dash-toolbar">
           <div class="dash-search-box">
@@ -1180,6 +1198,16 @@
                       <td class="num">{formatarDataModificacao(deck.modificadoEm, idioma.atual)}</td>
                       <td>
                         <div class="dash-row-actions">
+                          <button
+                            type="button"
+                            class="dash-btn sm"
+                            onclick={(e) => {
+                              e.stopPropagation();
+                              void abrirApresentacao(deck.id, true);
+                            }}
+                          >
+                            {txt('Apresentar', 'Present')}
+                          </button>
                           <button
                             type="button"
                             class="dash-btn sm"

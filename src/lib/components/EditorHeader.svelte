@@ -8,10 +8,22 @@
   import { editor } from '../state/editor.svelte';
   import { idioma, t } from '../state/idioma.svelte';
   import { navegacao, type AcaoInicialDashboard } from '../workspace/navegacao.svelte';
+  import { sessionStore } from '../backend/sessionStore.svelte';
+  import { temBackend } from '../backend/configuracao';
+  import { formatarCodigoAcesso, gerarCodigoAcessoSessao } from '../backend/codigoAcesso';
+  import {
+    disconnectLiveSessionStudents,
+    fetchLiveSessionState,
+    pauseLiveSession,
+    restartLiveSession,
+    resumeLiveSession,
+  } from '../backend/liveSessionApi';
+  import { garantirSessaoProfessor } from '../backend/teacherSession';
+  import { liveActivityStore } from '../backend/liveActivityStore.svelte';
+  import { codeActivityStore } from '../backend/codeActivityStore.svelte';
   import Icon from './Icon.svelte';
 
-  let ndjsonFileInput = $state<HTMLInputElement>();
-  let nuwellZipFileInput = $state<HTMLInputElement>();
+  let openFileInput = $state<HTMLInputElement>();
   let exportandoPacote = $state(false);
 
   let fileMenuOpen = $state(false);
@@ -20,6 +32,18 @@
   let titleInput = $state<HTMLInputElement>();
   let fileMenu: HTMLDivElement;
   let fileTrigger: HTMLButtonElement;
+  let liveChip = $state<HTMLDivElement>();
+  let liveChipTrigger = $state<HTMLButtonElement>();
+  let liveChipOpen = $state(false);
+  let livePaused = $state(false);
+  let liveLoading = $state(false);
+  let liveBusy = $state<'pause' | 'restart' | 'disconnect' | null>(null);
+  let liveMessage = $state('');
+  let liveError = $state('');
+  let liveRequest = 0;
+
+  const liveChipVisible = $derived(temBackend() && Boolean(sessionStore.sessionId) && sessionStore.isSessionActive);
+  const liveCode = $derived(formatarCodigoAcesso(sessionStore.accessCode || sessionStore.sessionId));
 
   const MAX_TITLE_LENGTH = 200;
   const hasOpenDialog = () => document.querySelector('dialog[open]') !== null;
@@ -28,6 +52,7 @@
   let {
     onsettings,
     onpresent,
+    onopenmetadata,
     onexportpdf,
     oninserircodigo,
     markdownAberto = false,
@@ -36,6 +61,8 @@
   }: {
     onsettings: () => void;
     onpresent: () => void;
+    /** Abre o diálogo de metadados da apresentação. */
+    onopenmetadata?: () => void;
     onexportpdf?: () => void;
     /** Abre a janela de inserção em lote de códigos-fonte. */
     oninserircodigo?: () => void;
@@ -71,9 +98,10 @@
   }
 
   function handleWindowClick(event: MouseEvent) {
-    if (fileMenuOpen && event.target instanceof Node && !fileMenu?.contains(event.target)) {
-      fileMenuOpen = false;
-    }
+    const target = event.target;
+    if (!(target instanceof Node)) return;
+    if (fileMenuOpen && !fileMenu?.contains(target)) fileMenuOpen = false;
+    if (liveChipOpen && !liveChip?.contains(target)) liveChipOpen = false;
   }
 
   function handleWindowKeydown(event: KeyboardEvent) {
@@ -106,6 +134,12 @@
       event.preventDefault();
       fileMenuOpen = false;
       fileTrigger?.focus();
+      return;
+    }
+    if (liveChipOpen) {
+      event.preventDefault();
+      liveChipOpen = false;
+      liveChipTrigger?.focus();
     }
   }
 
@@ -128,19 +162,126 @@
     await openWorkspace(modo === 'substituir' ? 'replace' : 'import');
   }
 
-  function triggerOpenNdjson() {
-    fileMenuOpen = false;
-    ndjsonFileInput?.click();
+  function liveFailure(error: unknown, fallback: string) {
+    return error instanceof Error && error.message ? error.message : fallback;
   }
 
-  function triggerOpenNuwellZip() {
-    fileMenuOpen = false;
-    nuwellZipFileInput?.click();
+  function toggleLiveChip() {
+    liveChipOpen = !liveChipOpen;
+    if (!liveChipOpen) {
+      liveMessage = '';
+      liveError = '';
+    }
   }
 
-  async function handleNuwellZipSelected(event: Event) {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    if (!file) return;
+  $effect(() => {
+    if (!liveChipOpen || !liveChipVisible) return;
+    const sessionId = sessionStore.sessionId;
+    const request = ++liveRequest;
+    let cancelled = false;
+    liveLoading = true;
+    liveError = '';
+    void (async () => {
+      try {
+        const estado = await fetchLiveSessionState(sessionId);
+        if (!cancelled && request === liveRequest) livePaused = estado.paused;
+      } catch (error) {
+        if (!cancelled && request === liveRequest) {
+          liveError = liveFailure(error, label('Não foi possível consultar a sessão.', 'Could not load the session.'));
+        }
+      } finally {
+        if (!cancelled && request === liveRequest) liveLoading = false;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  async function copyLiveCode() {
+    if (!liveCode) return;
+    try {
+      await navigator.clipboard?.writeText(liveCode);
+      liveMessage = label('Código copiado.', 'Code copied.');
+    } catch {
+      liveMessage = label('Não foi possível copiar o código.', 'Could not copy the code.');
+    }
+  }
+
+  async function toggleLivePause() {
+    if (liveBusy) return;
+    liveBusy = 'pause';
+    liveError = '';
+    liveMessage = '';
+    try {
+      const estado = livePaused
+        ? await resumeLiveSession(sessionStore.sessionId)
+        : await pauseLiveSession(sessionStore.sessionId);
+      livePaused = estado.paused;
+      liveMessage = estado.paused
+        ? label('Sessão pausada.', 'Session paused.')
+        : label('Sessão retomada.', 'Session resumed.');
+    } catch (error) {
+      liveError = liveFailure(error, label('Não foi possível alterar a sessão.', 'Could not change the session.'));
+    } finally {
+      liveBusy = null;
+    }
+  }
+
+  async function restartLiveSessionWithNewCode() {
+    if (liveBusy) return;
+    liveBusy = 'restart';
+    liveError = '';
+    liveMessage = '';
+    const oldSessionId = sessionStore.sessionId;
+    const newSessionId = gerarCodigoAcessoSessao();
+    try {
+      const estado = await restartLiveSession(oldSessionId, newSessionId);
+      livePaused = estado.paused;
+      sessionStore.setSessionId(newSessionId);
+      sessionStore.setAccessCode(newSessionId);
+      sessionStore.setAuthToken(null);
+      await garantirSessaoProfessor();
+      await liveActivityStore.migrarAtividadeParaSessaoNova();
+      await codeActivityStore.migrarAtividadeParaSessaoNova();
+      liveMessage = label(
+        `Novo código: ${formatarCodigoAcesso(newSessionId)}.`,
+        `New code: ${formatarCodigoAcesso(newSessionId)}.`,
+      );
+    } catch (error) {
+      liveError = liveFailure(error, label('Não foi possível gerar um novo código.', 'Could not generate a new code.'));
+    } finally {
+      liveBusy = null;
+    }
+  }
+
+  async function disconnectLiveStudents() {
+    if (liveBusy) return;
+    liveBusy = 'disconnect';
+    liveError = '';
+    liveMessage = '';
+    try {
+      const estado = await disconnectLiveSessionStudents(sessionStore.sessionId);
+      liveMessage = label(
+        `${estado.disconnectedStudents ?? 0} aluno(s) desconectado(s).`,
+        `${estado.disconnectedStudents ?? 0} student(s) disconnected.`,
+      );
+    } catch (error) {
+      liveError = liveFailure(
+        error,
+        label('Não foi possível desconectar os alunos.', 'Could not disconnect students.'),
+      );
+    } finally {
+      liveBusy = null;
+    }
+  }
+
+  function triggerOpenFile() {
+    fileMenuOpen = false;
+    openFileInput?.click();
+  }
+
+  async function abrirPacoteNuwell(file: File) {
     try {
       const resultado = await importarPacoteNuwellArquivo(file, autossave.nome || null);
       if (!resultado.ok) {
@@ -171,8 +312,6 @@
     } catch (erro) {
       console.warn('[nuwell:pacote] Falha ao abrir .nuwell.zip:', erro);
       editor.notificar(label('Não foi possível abrir o pacote .nuwell.zip', 'Could not open the .nuwell.zip package'));
-    } finally {
-      if (nuwellZipFileInput) nuwellZipFileInput.value = '';
     }
   }
 
@@ -221,9 +360,7 @@
     }
   }
 
-  async function handleNdjsonSelected(event: Event) {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    if (!file) return;
+  async function abrirNdjson(file: File) {
     try {
       const text = await file.text();
       const res = editor.abrirNDJSON(text);
@@ -235,9 +372,18 @@
     } catch (erro) {
       console.warn('[nuwell:ndjson] Falha ao ler arquivo .ndjson:', erro);
       editor.notificar(label('Não foi possível ler o arquivo selecionado', 'Could not read the selected file'));
-    } finally {
-      if (ndjsonFileInput) ndjsonFileInput.value = '';
     }
+  }
+
+  /** Um único item do menu abre pacote (.zip) ou apresentação (.ndjson/.json) pela extensão. */
+  async function handleOpenFileSelected(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    fileMenuOpen = false;
+    if (/\.(ndjson|json)$/i.test(file.name)) await abrirNdjson(file);
+    else await abrirPacoteNuwell(file);
   }
 
   function downloadNdjson() {
@@ -278,11 +424,24 @@
 
 <svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeydown} />
 
-<input bind:this={ndjsonFileInput} type="file" accept=".ndjson,.json" hidden onchange={handleNdjsonSelected} />
-<input bind:this={nuwellZipFileInput} type="file" accept=".zip,.nuwell.zip" hidden onchange={handleNuwellZipSelected} />
+<input
+  bind:this={openFileInput}
+  type="file"
+  accept=".zip,.nuwell.zip,.ndjson,.json"
+  hidden
+  onchange={handleOpenFileSelected}
+/>
 
 <header class="editor-header" class:is-editing-title={editingTitle}>
   <div class="header-start">
+    <button
+      type="button"
+      class="header-back-projects"
+      title={label('Voltar aos projetos', 'Back to projects')}
+      onclick={() => void navegacao.irParaDashboard()}
+    >
+      <Icon name="chevron-left" /><span>{label('Projetos', 'Projects')}</span>
+    </button>
     <div class="file-menu-wrap" bind:this={fileMenu}>
       <button
         class="file-menu-trigger"
@@ -306,6 +465,17 @@
               Ctrl+O
             </kbd>
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            id="open-metadata-trigger"
+            onclick={() => {
+              fileMenuOpen = false;
+              onopenmetadata?.();
+            }}
+          >
+            <Icon name="bookmark" /><span>{label('Metadados da apresentação…', 'Presentation metadata…')}</span>
+          </button>
           <button type="button" role="menuitem" id="new-project-trigger" onclick={() => openProjects('novo')}>
             <Icon name="presentation-plus" /><span>{label('Nova apresentação…', 'New presentation…')}</span>
           </button>
@@ -324,7 +494,7 @@
 
           <div class="file-menu-heading">{label('Importar', 'Import')}</div>
           <button type="button" role="menuitem" id="import-beamer-trigger" onclick={() => importBeamer('novo')}>
-            <Icon name="upload" /><span>{label('Importar Beamer', 'Import Beamer')}</span>
+            <Icon name="upload" /><span>{label('Importar apresentação…', 'Import presentation…')}</span>
           </button>
           <button type="button" role="menuitem" id="replace-beamer-trigger" onclick={() => importBeamer('substituir')}>
             <Icon name="swap" /><span>{label('Substituir slides por Beamer…', 'Replace slides with Beamer…')}</span>
@@ -342,14 +512,10 @@
               {label('Inserir slides de código-fonte…', 'Insert slides from source code…')}
             </span>
           </button>
-          <button type="button" role="menuitem" id="open-ndjson-trigger" onclick={triggerOpenNdjson}>
-            <Icon name="file" /><span>{label('Abrir arquivo .ndjson…', 'Open .ndjson file…')}</span>
-          </button>
-          <button type="button" role="menuitem" id="open-nuwell-zip-trigger" onclick={triggerOpenNuwellZip}>
-            <Icon name="upload" /><span>{label('Abrir pacote .nuwell.zip…', 'Open .nuwell.zip package…')}</span>
-          </button>
-          <button type="button" role="menuitem" id="download-ndjson-trigger" onclick={downloadNdjson}>
-            <Icon name="file" /><span>{label('Baixar .ndjson', 'Download .ndjson')}</span>
+          <button type="button" role="menuitem" id="open-file-trigger" onclick={triggerOpenFile}>
+            <Icon name="file" /><span>
+              {label('Abrir arquivo (.nuwell.zip / .ndjson)…', 'Open file (.nuwell.zip / .ndjson)…')}
+            </span>
           </button>
 
           <div class="file-menu-separator" role="separator"></div>
@@ -383,6 +549,9 @@
               {modoMarkdown === 'completo' ? 'NDJSON' : label('Limpo', 'Clean')}
             </small>
           </button>
+          <button type="button" role="menuitem" id="download-ndjson-trigger" onclick={downloadNdjson}>
+            <Icon name="file" /><span>{label('Baixar .ndjson', 'Download .ndjson')}</span><small>NDJSON</small>
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -393,11 +562,6 @@
             }}
           >
             <Icon name="file" /><span>{label('Gerar PDF', 'Generate PDF')}</span><small>PDF</small>
-          </button>
-          <button type="button" role="menuitem" disabled>
-            <Icon name="file" /><span>{label('Exportar PowerPoint', 'Export PowerPoint')}</span><small>
-              {label('Em breve', 'Coming soon')}
-            </small>
           </button>
         </div>
       {/if}
@@ -472,6 +636,66 @@
   </div>
 
   <div class="header-actions">
+    {#if liveChipVisible}
+      <div class="live-session-chip-wrap" bind:this={liveChip}>
+        <button
+          type="button"
+          class="live-session-chip"
+          id="live-session-chip"
+          bind:this={liveChipTrigger}
+          aria-haspopup="dialog"
+          aria-expanded={liveChipOpen}
+          onclick={toggleLiveChip}
+          title={label('Sessão ao vivo', 'Live session')}
+        >
+          <span class="live-session-dot" aria-hidden="true"></span>
+          <code>{liveCode || '---- ----'}</code>
+          <Icon name="down" />
+        </button>
+        {#if liveChipOpen}
+          <div class="live-session-popover" role="dialog" aria-label={label('Sessão ao vivo', 'Live session')}>
+            <header>
+              <b>{label('Sessão ao vivo', 'Live session')}</b>
+              <small class:paused={livePaused}>
+                {livePaused ? label('Pausada', 'Paused') : label('Ativa', 'Active')}
+              </small>
+            </header>
+            <div class="live-session-code-row">
+              <code>{liveCode || '---- ----'}</code>
+              <button type="button" class="live-session-action" onclick={copyLiveCode}>
+                {label('Copiar', 'Copy')}
+              </button>
+            </div>
+            <button
+              type="button"
+              class="live-session-action"
+              disabled={liveBusy !== null || liveLoading}
+              onclick={toggleLivePause}
+            >
+              {livePaused ? label('Retomar', 'Resume') : label('Pausar', 'Pause')}
+            </button>
+            <button
+              type="button"
+              class="live-session-action"
+              disabled={liveBusy !== null}
+              onclick={restartLiveSessionWithNewCode}
+            >
+              {label('Gerar novo código', 'Generate new code')}
+            </button>
+            <button
+              type="button"
+              class="live-session-action is-danger"
+              disabled={liveBusy !== null}
+              onclick={disconnectLiveStudents}
+            >
+              {label('Desconectar alunos', 'Disconnect students')}
+            </button>
+            {#if liveError}<p class="live-session-feedback is-error" role="alert">{liveError}</p>{/if}
+            {#if liveMessage}<p class="live-session-feedback" role="status">{liveMessage}</p>{/if}
+          </div>
+        {/if}
+      </div>
+    {/if}
     {#if autossave.mensagem}
       <button
         type="button"
@@ -517,5 +741,146 @@
     background: var(--surface-hover);
     border-color: var(--line-strong);
     color: var(--ink);
+  }
+  .header-back-projects {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+    padding: 5px 8px 5px 4px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+  .header-back-projects:hover {
+    border-color: var(--line);
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+  .header-back-projects :global(svg) {
+    width: 15px;
+    height: 15px;
+  }
+  .live-session-chip-wrap {
+    position: relative;
+    flex: none;
+  }
+  .live-session-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 4px 9px;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+    color: var(--ink);
+    font-size: var(--font-size-sm);
+  }
+  .live-session-chip:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+  }
+  .live-session-chip code {
+    font-family: var(--font-mono, monospace);
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .live-session-chip :global(svg) {
+    width: 13px;
+    height: 13px;
+    color: var(--muted);
+  }
+  .live-session-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  .live-session-popover {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: var(--layer-menu);
+    width: 250px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-lg, 10px);
+    background: var(--panel);
+    box-shadow: var(--shadow-dialog);
+    color: var(--ink);
+  }
+  .live-session-popover header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 2px;
+  }
+  .live-session-popover header b {
+    font-size: var(--font-size-md);
+  }
+  .live-session-popover header small {
+    color: var(--accent);
+    font-size: var(--font-size-xs, 11px);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .live-session-popover header small.paused {
+    color: var(--muted);
+  }
+  .live-session-code-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface-sunken, var(--panel));
+  }
+  .live-session-code-row code {
+    font-family: var(--font-mono, monospace);
+    font-size: var(--font-size-md);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+  .live-session-action {
+    padding: 6px 9px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: var(--font-size-sm);
+    text-align: left;
+  }
+  .live-session-action:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .live-session-action:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .live-session-action.is-danger {
+    color: var(--danger, #d03b3b);
+  }
+  .live-session-feedback {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: var(--font-size-xs, 11px);
+    line-height: 1.4;
+  }
+  .live-session-feedback.is-error {
+    color: var(--danger, #d03b3b);
   }
 </style>

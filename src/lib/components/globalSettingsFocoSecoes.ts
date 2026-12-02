@@ -6,13 +6,10 @@
 import type { Section } from './globalSettingsData';
 
 export const FIRST_CONTROL_SELECTOR: Record<Section, string> = {
-  project: '#project-title',
-  dimensions: '#global-slide-format',
-  transition: '#global-transition select',
-  animation: '#global-animation select',
+  presentation: '#global-deck-metadata',
+  motion: '#global-transition select',
   timer: '#global-timer-enabled',
   live: '#global-live-session-pause',
-  workspace: '#zoom',
-  accent: '#global-accent .settings-choice',
-  about: '#global-about-changelog',
+  appearance: '#global-theme-light',
+  advanced: '#global-pdf-normalize',
 };
