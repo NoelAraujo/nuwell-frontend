@@ -112,9 +112,8 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
 
     // ——— Texto ———
     case 'texto:edit':
-      return pilha(campoAreaTexto(t('field.body'), 'texto', String(d.texto ?? '')));
-    case 'texto:format':
       return pilha(
+        campoAreaTexto(t('field.body'), 'texto', String(d.texto ?? '')),
         nota(t('notice.selectFirst')),
         campoCheck(t('field.bold'), 'negrito', Boolean(d.negrito)),
         campoCheck(t('field.italic'), 'italico', Boolean(d.italico)),
@@ -220,9 +219,10 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
 
     // ——— Citação ———
     case 'citacao:quoteText':
-      return pilha(campoAreaTexto(t('field.text'), 'texto', String(d.texto ?? '')));
-    case 'citacao:attribution':
-      return pilha(campoTexto(t('field.author'), 'fonte', String(d.fonte ?? '')));
+      return pilha(
+        campoAreaTexto(t('field.text'), 'texto', String(d.texto ?? '')),
+        campoTexto(t('field.author'), 'fonte', String(d.fonte ?? '')),
+      );
     case 'citacao:quoteStyle':
       return pilha(
         escolhas(t('field.quoteStyle'), 'estiloCitacao', String(d.estiloCitacao ?? 'simple'), [
@@ -248,6 +248,7 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
     case 'codigo:editCode':
       return pilha(
         campoTexto(t('field.title'), 'titulo', String(d.titulo ?? '')),
+        campoTexto(t('field.language'), 'linguagem', String(d.linguagem ?? '')),
         campoAreaTexto(
           t('field.code'),
           'codigo',
@@ -255,8 +256,6 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
           'spellcheck="false" autocapitalize="off" autocomplete="off"',
         ),
       );
-    case 'codigo:language':
-      return pilha(campoTexto(t('field.language'), 'linguagem', String(d.linguagem ?? '')));
     case 'codigo:highlightLines':
       return pilha(
         campoTexto(
@@ -265,6 +264,9 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
           Array.isArray(d.linhasDestacadas) ? d.linhasDestacadas.join(', ') : '',
         ),
         nota(t('code.linesHint')),
+        campoCheck(t('field.lineNumbers'), 'numeracao', d.numeracao === true),
+        campoCheck(t('field.wrap'), 'quebraDeLinha', d.quebraDeLinha === true),
+        campoCheck(t('code.compact'), 'compacto', d.compacto === true),
       );
     case 'codigo:run':
       return pilha(
@@ -300,13 +302,6 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
         nota(t('code.activitiesPreview')),
       );
     }
-    case 'codigo:spacing':
-      return pilha(
-        campoCheck(t('field.lineNumbers'), 'numeracao', d.numeracao === true),
-        campoCheck(t('field.wrap'), 'quebraDeLinha', d.quebraDeLinha === true),
-        campoCheck(t('code.compact'), 'compacto', d.compacto === true),
-      );
-
     // ——— Caixa ———
     case 'caixa:titleContent':
       return pilha(

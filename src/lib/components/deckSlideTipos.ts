@@ -55,6 +55,8 @@ export interface Props {
   editMode?: boolean;
   /** Fora da apresentação, deixa os fundos animados se mexerem (só o palco pede; miniaturas e prévias não). */
   animarBlocos?: boolean;
+  /** Palco editável: os ajustes de visualização do código gravam no bloco; prévias e apresentação não. */
+  persistCodeView?: boolean;
   inlineEditBlock?: BlockId | null;
   oninlineedit?: (slideId: number, blockId: BlockId, field: string, value: string) => void;
   /** Bloco na mão durante o arrasto do painel Estrutura. */

@@ -9,6 +9,13 @@
   import { rotuloDaFerramenta } from '../block-studio/equacao/resolucaoJanela';
   import { registrarFigura } from '../block-studio/figura/registro';
   import { equacoesParaUnir } from '../deck/unirEquacoes';
+  import {
+    LINGUAGENS_CONHECIDAS,
+    LINGUAGENS_DE_DESTAQUE,
+    LINGUAGENS_LOCAIS,
+    LINGUAGENS_REMOTAS,
+  } from '../blocos/codigo/linguagens';
+  import { aparenciaDoTema, CODE_THEMES, temaAtivo } from '../blocos/codigo/temas';
   import type { Block, BlockId } from '../types';
   import { equationLatex } from '../math/equationLatex';
   import { accent } from '../state/accent.svelte';
@@ -21,6 +28,7 @@
     superficiesHarmonicas,
   } from '../block-studio/cores';
   import { lerCorHarmonica } from '../coresHarmonicas';
+  import { t } from '../block-studio/i18n';
   import ColorControl from './ColorControl.svelte';
   import Icon from './Icon.svelte';
   import './block-tools.css';
@@ -50,11 +58,57 @@
   let popupEl = $state<HTMLElement>();
   let firstButton = $state<HTMLButtonElement>();
   let anchorEl = $state<HTMLElement>();
-  let menu = $state<'unir' | 'resolver' | 'cor' | null>(null);
+  let menu = $state<'unir' | 'resolver' | 'cor' | 'tema' | null>(null);
   let point = $state({ left: 12, top: 12, above: true });
   let popupPoint = $state({ left: 12, top: 12 });
 
   const label = (pt: string, en: string) => (idioma.atual === 'pt-BR' ? pt : en);
+
+  /** Blocos cuja cor de conteúdo é editada no próprio estúdio, não no popover genérico. */
+  const TIPOS_SEM_POPOVER_DE_COR = new Set<Block['type']>(['codigo', 'figura', 'video', 'objeto3d', 'dispositivo']);
+
+  /** Rótulo da ação principal conforme o que o bloco edita de fato. */
+  function rotuloDaAcaoPrincipal(tipo: Block['type']): string {
+    switch (tipo) {
+      case 'codigo':
+        return label('Editar código', 'Edit code');
+      case 'equacao':
+        return label('Editar fórmula', 'Edit formula');
+      case 'tabela':
+        return label('Editar células', 'Edit cells');
+      case 'figura':
+        return label('Trocar imagem', 'Replace image');
+      case 'atividade':
+        return label('Editar pergunta', 'Edit question');
+      case 'timeline':
+        return label('Editar eventos', 'Edit events');
+      case 'texto':
+      case 'lista':
+      case 'citacao':
+      case 'caixa':
+      case 'titulo':
+        return label('Editar texto', 'Edit text');
+      default:
+        return label('Editar bloco', 'Edit block');
+    }
+  }
+
+  function alterarLinguagem(linguagem: string) {
+    editor.updateBlockContent(editor.slide.id, block.id, {
+      ...block.data,
+      linguagem: linguagem === 'plaintext' ? '' : linguagem,
+    });
+  }
+
+  const linguagemPersonalizada = $derived(
+    block.type === 'codigo' && block.data.linguagem && !LINGUAGENS_CONHECIDAS.has(block.data.linguagem.toLowerCase())
+      ? block.data.linguagem
+      : '',
+  );
+
+  function aplicarTemaCodigo(id: string) {
+    editor.setBlockAppearance(editor.slide.id, block.id, aparenciaDoTema(id));
+  }
 
   const colorPresets = $derived.by(() => {
     void accent.value;
@@ -269,7 +323,7 @@
     fechar(false);
   }
 
-  function alternarMenu(qual: 'unir' | 'resolver' | 'cor') {
+  function alternarMenu(qual: 'unir' | 'resolver' | 'cor' | 'tema') {
     menu = menu === qual ? null : qual;
     void tick().then(() => {
       position();
@@ -393,28 +447,65 @@
       </button>
     {:else}
       <button bind:this={firstButton} type="button" class="block-tools-action" onclick={() => onedit(block.id)}>
-        <Icon name="edit" />{block.type === 'codigo'
-          ? label('Editar código', 'Edit code')
-          : block.type === 'atividade'
-            ? label('Editar pergunta', 'Edit question')
-            : label('Editar texto', 'Edit text')}
+        <Icon name="edit" />{rotuloDaAcaoPrincipal(block.type)}
       </button>
-      <button
-        type="button"
-        class="block-tools-action"
-        aria-haspopup="dialog"
-        aria-expanded={menu === 'cor'}
-        aria-pressed={menu === 'cor'}
-        onclick={() => alternarMenu('cor')}
-      >
-        <span
-          class="block-tools-color-dot"
-          class:is-empty={!corFundoAtualPreview}
-          style:background={corFundoAtualPreview ?? undefined}
-          aria-hidden="true"
-        ></span>
-        {label('Cor', 'Color')}
-      </button>
+      {#if block.type === 'codigo'}
+        <label class="block-tools-quick-select">
+          <select
+            aria-label={label('Linguagem do código', 'Code language')}
+            value={block.data.linguagem || 'plaintext'}
+            onchange={(evento) => alterarLinguagem(evento.currentTarget.value)}
+          >
+            <optgroup label={label('Execução local', 'Local execution')}>
+              {#each LINGUAGENS_LOCAIS as [valor, nome] (valor)}
+                <option value={valor}>{nome}</option>
+              {/each}
+            </optgroup>
+            <optgroup label={label('Execução remota', 'Remote execution')}>
+              {#each LINGUAGENS_REMOTAS as [valor, nome] (valor)}
+                <option value={valor}>{nome}</option>
+              {/each}
+            </optgroup>
+            <optgroup label={label('Destaque de sintaxe', 'Syntax highlighting')}>
+              {#each LINGUAGENS_DE_DESTAQUE as [valor, nome] (valor)}
+                <option value={valor}>{nome}</option>
+              {/each}
+            </optgroup>
+            {#if linguagemPersonalizada}
+              <option value={linguagemPersonalizada}>{linguagemPersonalizada}</option>
+            {/if}
+          </select>
+        </label>
+        <button
+          type="button"
+          class="block-tools-action"
+          aria-haspopup="menu"
+          aria-expanded={menu === 'tema'}
+          aria-pressed={menu === 'tema'}
+          onclick={() => alternarMenu('tema')}
+        >
+          <Icon name="palette" />
+          {label('Tema', 'Theme')}
+        </button>
+      {/if}
+      {#if !TIPOS_SEM_POPOVER_DE_COR.has(block.type)}
+        <button
+          type="button"
+          class="block-tools-action"
+          aria-haspopup="dialog"
+          aria-expanded={menu === 'cor'}
+          aria-pressed={menu === 'cor'}
+          onclick={() => alternarMenu('cor')}
+        >
+          <span
+            class="block-tools-color-dot"
+            class:is-empty={!corFundoAtualPreview}
+            style:background={corFundoAtualPreview ?? undefined}
+            aria-hidden="true"
+          ></span>
+          {label('Cor', 'Color')}
+        </button>
+      {/if}
       <button type="button" class="block-tools-action" aria-haspopup="dialog" onclick={abrirEstudio}>
         <Icon name="sliders" />{label('Configurar bloco', 'Configure block')}
       </button>
@@ -573,6 +664,41 @@
           oninput={(val) => aplicarCorBloco({ borda: val })}
         />
       </div>
+    </div>
+  {/if}
+  {#if menu === 'tema'}
+    <div
+      bind:this={popupEl}
+      class="block-tools-menu"
+      role="menu"
+      tabindex="-1"
+      aria-label={label('Tema do código', 'Code theme')}
+      style:left={`${popupPoint.left}px`}
+      style:top={`${popupPoint.top}px`}
+      onkeydown={navegarMenu}
+    >
+      {#each CODE_THEMES as tema (tema.id)}
+        <button
+          type="button"
+          role="menuitemradio"
+          aria-checked={temaAtivo(block.aparencia, tema)}
+          onclick={() => {
+            aplicarTemaCodigo(tema.id);
+            fecharMenu();
+          }}
+        >
+          <span
+            class="block-tools-theme-swatch"
+            aria-hidden="true"
+            style:background={tema.corFundo}
+            style:color={tema.corTexto}
+            style:border-color={tema.borda === 'transparent' ? '#304050' : tema.borda}
+          >
+            Aa
+          </span>
+          <span>{t(tema.label)}</span>
+        </button>
+      {/each}
     </div>
   {/if}
   {#if menu === 'resolver'}

@@ -8,7 +8,7 @@
   import { sessaoEstudio } from './sessao.svelte';
   import { catalogoDoTipo, ferramentasDoTipo } from './catalogo';
   import { renderizarFerramenta, ligarControles } from './ferramentas';
-  import { t, rotuloTipo, rotuloGrupo } from './i18n';
+  import { t, rotuloTipo } from './i18n';
   import { iconeFerramenta } from './icones';
   import {
     FERRAMENTAS_BLOQUEADAS_COM_VISUALIZACAO,
@@ -16,8 +16,6 @@
     ZOOM_MIN,
     ZOOM_MAX,
     ZOOM_PADRAO,
-    ICONE_SETA_EQUACAO,
-    ICONE_SETA_PADRAO,
     FERRAMENTAS_LISTA,
     normalizar,
   } from './constantesEstudio';
@@ -199,37 +197,35 @@
   const catalogo = $derived(tipo ? catalogoDoTipo(tipo) : null);
   const todasFerramentas = $derived.by(() => {
     const ferramentas = tipo ? ferramentasDoTipo(tipo) : [];
-    return tipo === 'equacao'
-      ? ferramentas.filter(
-          (tool) => (tool.id !== 'plot' || graficoDisponivel) && (tool.id !== 'equationHeatmap' || heatmapDisponivel),
-        )
-      : ferramentas;
-  });
-  const fixadas = $derived(estadoEstudio.fixadas);
-
-  const ferramentasRapidas = $derived.by(() => {
-    const ids = fixadas;
-    return todasFerramentas.filter((tool) => ids.includes(tool.id));
+    if (tipo !== 'equacao') return ferramentas;
+    return ferramentas.filter(
+      (tool) => (tool.id !== 'plot' || graficoDisponivel) && (tool.id !== 'equationHeatmap' || heatmapDisponivel),
+    );
   });
 
-  const ferramentasFiltradas = $derived.by(() => {
+  /** A busca só existe quando a barra de abas não cabe de uma vez. */
+  const mostrarBusca = $derived(todasFerramentas.length > 6);
+  const mostrarBarraDeAbas = $derived(todasFerramentas.length > 1);
+
+  const ferramentasVisiveis = $derived.by(() => {
     const consulta = normalizar(estadoEstudio.busca.trim());
-    const categoria = estadoEstudio.categoria;
+    if (!consulta) return todasFerramentas;
     return todasFerramentas.filter((tool) => {
-      if (!consulta && categoria && tool.group !== categoria) return false;
-      if (!consulta) return true;
       const alvo = normalizar(
-        `${t(tool.label)} ${tool.terms ?? ''} ${rotuloGrupo(tool.group)} ${tool.id} ${tipo === 'equacao' ? uiEquacaoBusca(tool.id) : ''}`,
+        `${t(tool.label)} ${tool.terms ?? ''} ${tool.id} ${tipo === 'equacao' ? uiEquacaoBusca(tool.id) : ''}`,
       );
       return consulta.split(/\s+/).every((termo) => alvo.includes(termo));
     });
   });
 
-  const categorias = $derived.by(() => {
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- mapa local de contagem dentro de $derived; não é estado reativo.
-    const vistas = new Map<string, number>();
-    for (const tool of todasFerramentas) vistas.set(tool.group, (vistas.get(tool.group) ?? 0) + 1);
-    return [...vistas.entries()];
+  // Ferramenta ativa sempre existe: ao abrir outra sessão ou ao filtrar por busca,
+  // a primeira aba disponível assume o lugar de uma ferramenta removida.
+  $effect(() => {
+    const lista = ferramentasVisiveis;
+    if (!lista.length) return;
+    if (!lista.some((tool) => tool.id === estadoEstudio.ferramentaAtiva)) {
+      estadoEstudio.ferramentaAtiva = lista[0]!.id;
+    }
   });
 
   /** Slide temporário com o rascunho isolado — prévia real do produto. */
@@ -289,7 +285,6 @@
   function abrirFerramenta(id: string) {
     if (ferramentaBloqueada(id)) return;
     estadoEstudio.ferramentaAtiva = id;
-    estadoEstudio.modo = 'todas';
   }
 
   function selecionarEventoTimeline(indice: number) {
@@ -314,10 +309,6 @@
     if (indiceBase >= 0) editor.selectSlide(indiceBase);
     fechar();
     return { ok: true };
-  }
-
-  function irParaOpcoes() {
-    estadoEstudio.ferramentaAtiva = '';
   }
 
   /** `fecharDepois`: "Aplicar e fechar" grava e fecha; "Aplicar" grava e segue ajustando. */
@@ -538,7 +529,7 @@
         console.error('[nuwell:equacao] Falha ao analisar as visualizações:', error);
         untrack(() => {
           if (estadoEstudio.ferramentaAtiva === 'plot' || estadoEstudio.ferramentaAtiva === 'equationHeatmap') {
-            estadoEstudio.ferramentaAtiva = '';
+            estadoEstudio.ferramentaAtiva = ferramentasDoTipo('equacao')[0]?.id ?? '';
           }
         });
       });
@@ -556,8 +547,10 @@
       if (!heatmapDisponivel && bloco?.type === 'equacao' && bloco.data.heatmap?.ativo) {
         sessaoEstudio.atualizarDados({ heatmap: { ...bloco.data.heatmap, ativo: false } });
       }
-      if (!graficoDisponivel && estadoEstudio.ferramentaAtiva === 'plot') estadoEstudio.ferramentaAtiva = '';
-      if (!heatmapDisponivel && estadoEstudio.ferramentaAtiva === 'equationHeatmap') estadoEstudio.ferramentaAtiva = '';
+      if (!graficoDisponivel && estadoEstudio.ferramentaAtiva === 'plot')
+        estadoEstudio.ferramentaAtiva = ferramentasDoTipo('equacao')[0]?.id ?? '';
+      if (!heatmapDisponivel && estadoEstudio.ferramentaAtiva === 'equationHeatmap')
+        estadoEstudio.ferramentaAtiva = ferramentasDoTipo('equacao')[0]?.id ?? '';
     });
   }
 
@@ -668,7 +661,7 @@
       devolverFoco = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       janela.sincronizarViewport();
       dialogEl.showModal();
-      void tick().then(() => searchEl?.focus({ preventScroll: true }));
+      void tick().then(() => (searchEl?.isConnected ? searchEl : dialogEl)?.focus({ preventScroll: true }));
     }
     return () => {
       desligarControles?.();
@@ -724,28 +717,6 @@
   />{/snippet}
 
 {#snippet comparacaoNoSlide()}<ComparacaoEstudio />{/snippet}
-{#snippet botaoFixar(id: string, rotulo: string)}
-  <button
-    type="button"
-    class="icon-button pin-button"
-    data-host-pin={id}
-    aria-pressed={fixadas.includes(id)}
-    title={fixadas.includes(id) ? t('studio.unpin') : t('studio.pin')}
-    aria-label={`${fixadas.includes(id) ? t('studio.unpin') : t('studio.pin')}: ${rotulo}`}
-    onclick={() => estadoEstudio.alternarFixada(id)}
-  >
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.5"
-      stroke-linecap="round"
-      aria-hidden="true"
-    >
-      <path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8" />
-    </svg>
-  </button>
-{/snippet}
 {#snippet timelineNoSlide()}<Timeline
     dados={blocoPreview?.type === 'timeline' ? blocoPreview.data : (bloco!.data as never)}
     projeto={projetoAtual}
@@ -1045,56 +1016,54 @@
             </section>
 
             <aside class="settings-panel">
-              <div class="panel-top">
-                <label class="search-field">
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    stroke-linecap="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
-                  </svg>
-                  <input
-                    bind:this={searchEl}
-                    type="search"
-                    class="studio-search"
-                    placeholder={t('studio.searchPlaceholder')}
-                    aria-label={t('studio.search')}
-                    bind:value={estadoEstudio.busca}
-                    oninput={() => {
-                      estadoEstudio.modo = 'todas';
-                      estadoEstudio.ferramentaAtiva = '';
-                    }}
-                  />
-                </label>
-                <div class="panel-tabs" role="group" aria-label={t('studio.categories')}>
-                  <button
-                    type="button"
-                    data-host-mode="quick"
-                    aria-pressed={estadoEstudio.modo === 'rapidos'}
-                    onclick={() => {
-                      estadoEstudio.modo = 'rapidos';
-                      estadoEstudio.ferramentaAtiva = '';
-                    }}
-                  >
-                    {t('studio.quick')}
-                  </button>
-                  <button
-                    type="button"
-                    data-host-mode="all"
-                    aria-pressed={estadoEstudio.modo === 'todas'}
-                    onclick={() => {
-                      estadoEstudio.modo = 'todas';
-                      estadoEstudio.ferramentaAtiva = '';
-                    }}
-                  >
-                    {t('studio.all')}
-                  </button>
+              {#if mostrarBarraDeAbas}
+                <div class="panel-top">
+                  <div class="studio-tabs" role="tablist" aria-label={t('studio.tools')}>
+                    {#each ferramentasVisiveis as tool (tool.id)}
+                      <button
+                        type="button"
+                        role="tab"
+                        class="studio-tab"
+                        id={`studio-tab-${tool.id}`}
+                        aria-selected={estadoEstudio.ferramentaAtiva === tool.id}
+                        aria-controls="studio-tool-panel"
+                        data-studio-tab={tool.id}
+                        data-module-tool={tool.id}
+                        data-options-open={tool.id}
+                        disabled={ferramentaBloqueada(tool.id)}
+                        title={ferramentaBloqueada(tool.id) ? MOTIVO_FERRAMENTA_BLOQUEADA : t(tool.label)}
+                        onclick={() => abrirFerramenta(tool.id)}
+                      >
+                        <!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG estático montado por iconeFerramenta (paths fixos em icones.ts) -->
+                        {@html iconeFerramenta(tool.icon ?? tool.id)}
+                        <span>{t(tool.label)}</span>
+                      </button>
+                    {/each}
+                  </div>
+                  {#if mostrarBusca}
+                    <label class="search-field studio-tabs-search">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        aria-hidden="true"
+                      >
+                        <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
+                      </svg>
+                      <input
+                        bind:this={searchEl}
+                        type="search"
+                        class="studio-search"
+                        placeholder={t('studio.searchPlaceholder')}
+                        aria-label={t('studio.search')}
+                        bind:value={estadoEstudio.busca}
+                      />
+                    </label>
+                  {/if}
                 </div>
-              </div>
+              {/if}
 
               <div class="panel-content" data-host-panel>
                 {#if visualizacaoAtiva}<div class="studio-controls eq-visualization-active-note">
@@ -1103,226 +1072,123 @@
                       expressão ou suas anotações.
                     </p>
                   </div>{/if}
-                {#if estadoEstudio.ferramentaAtiva}
-                  <div class="studio-options-browser">
-                    <div class="studio-options-backbar">
-                      <button type="button" data-options-back onclick={irParaOpcoes}>
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.5"
-                          stroke-linecap="round"
-                          aria-hidden="true"
-                        >
-                          <path d="m15 18-6-6 6-6" />
-                        </svg>
-                        {t('studio.backToOptions')}
-                      </button>
-                    </div>
-                    <div class="studio-options-detail">
-                      <section class="tool studio-tool is-expanded" data-tool={estadoEstudio.ferramentaAtiva}>
-                        <header>
-                          <h3>
-                            {t(todasFerramentas.find((tool) => tool.id === estadoEstudio.ferramentaAtiva)?.label ?? '')}
-                          </h3>
-                        </header>
-                        <div
-                          class="tool-content block-studio-controls studio-controls"
-                          data-tool-slot
-                          bind:this={controlsEl}
-                        >
-                          {#if bloco.type === 'timeline'}
-                            <TimelineEstudio
+                {#if ferramentasVisiveis.length && estadoEstudio.ferramentaAtiva}
+                  <div class="studio-options-detail">
+                    <section
+                      id="studio-tool-panel"
+                      class="tool studio-tool is-expanded"
+                      aria-labelledby={mostrarBarraDeAbas ? `studio-tab-${estadoEstudio.ferramentaAtiva}` : undefined}
+                      data-tool={estadoEstudio.ferramentaAtiva}
+                    >
+                      <header>
+                        <h3>
+                          {t(todasFerramentas.find((tool) => tool.id === estadoEstudio.ferramentaAtiva)?.label ?? '')}
+                        </h3>
+                      </header>
+                      <div
+                        class="tool-content block-studio-controls studio-controls"
+                        data-tool-slot
+                        bind:this={controlsEl}
+                      >
+                        {#if bloco.type === 'timeline'}
+                          <TimelineEstudio
+                            dados={bloco.data}
+                            atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                            ferramenta={estadoEstudio.ferramentaAtiva}
+                            selecionado={timelineSelecionado}
+                            onselecionar={selecionarEventoTimeline}
+                            medidas={medidasTimeline}
+                            projeto={projetoAtual}
+                            idioma={idioma.atual}
+                            slides={editor.slides}
+                            slideId={sessaoEstudio.endereco?.slideId}
+                            {bloco}
+                            eventosBase={sessaoEstudio.base?.type === 'timeline'
+                              ? sessaoEstudio.base.data.eventos.length
+                              : undefined}
+                            onrepartir={aplicarReparticaoTimeline}
+                            onabrirferramenta={abrirFerramenta}
+                          />
+                        {:else if bloco.type === 'video'}
+                          <VideoEstudio
+                            dados={bloco.data}
+                            ferramenta={estadoEstudio.ferramentaAtiva}
+                            idioma={idioma.atual}
+                            atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                          />
+                        {:else if bloco.type === 'relogio'}
+                          <RelogioEstudio
+                            dados={bloco.data}
+                            idioma={idioma.atual}
+                            atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                          />
+                        {:else if bloco.type === 'atividade'}
+                          <AtividadeEstudio
+                            dados={bloco.data}
+                            aparencia={bloco.aparencia ?? {}}
+                            ferramenta={estadoEstudio.ferramentaAtiva}
+                            atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                            atualizarAparencia={(patch) => sessaoEstudio.atualizarAparencia(patch)}
+                            irmaos={sessaoEstudio.slide?.blocks.filter((item) => item.id !== bloco.id) ?? []}
+                            novos={sessaoEstudio.blocosNovos}
+                            criarApoio={(novo) => sessaoEstudio.adicionarBlocoNovo(novo)}
+                            removerApoio={(id) => sessaoEstudio.removerBlocoNovo(id)}
+                          />
+                        {:else if bloco.type === 'comparacao'}
+                          <ComparacaoEstudio modo="controles" ferramenta={estadoEstudio.ferramentaAtiva} />
+                        {:else if bloco.type === 'equacao'}
+                          {#if EquacaoControlesLoader.componente}{@const Controles =
+                              EquacaoControlesLoader.componente}<Controles />{/if}
+                        {:else if bloco.type === 'lista' && ferramentaLista}
+                          <ListaControles ferramenta={ferramentaLista} />
+                        {:else if bloco.type === 'objeto3d'}
+                          <Objeto3dEstudio
+                            dados={bloco.data}
+                            projeto={projetoAtual}
+                            ferramenta={estadoEstudio.ferramentaAtiva}
+                            atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                          />
+                        {:else if bloco.type === 'dispositivo'}
+                          <DispositivoEstudio
+                            dados={bloco.data}
+                            projeto={projetoAtual}
+                            ferramenta={estadoEstudio.ferramentaAtiva}
+                            atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                          />
+                        {:else if bloco.type === 'dinamico'}
+                          {#key estadoEstudio.ferramentaAtiva}<DinamicoEstudio
                               dados={bloco.data}
-                              atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
-                              ferramenta={estadoEstudio.ferramentaAtiva}
-                              selecionado={timelineSelecionado}
-                              onselecionar={selecionarEventoTimeline}
-                              medidas={medidasTimeline}
-                              projeto={projetoAtual}
-                              idioma={idioma.atual}
-                              slides={editor.slides}
-                              slideId={sessaoEstudio.endereco?.slideId}
-                              {bloco}
-                              eventosBase={sessaoEstudio.base?.type === 'timeline'
-                                ? sessaoEstudio.base.data.eventos.length
-                                : undefined}
-                              onrepartir={aplicarReparticaoTimeline}
-                              onabrirferramenta={abrirFerramenta}
-                            />
-                          {:else if bloco.type === 'video'}
-                            <VideoEstudio
-                              dados={bloco.data}
-                              ferramenta={estadoEstudio.ferramentaAtiva}
-                              idioma={idioma.atual}
-                              atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
-                            />
-                          {:else if bloco.type === 'relogio'}
-                            <RelogioEstudio
-                              dados={bloco.data}
-                              idioma={idioma.atual}
-                              atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
-                            />
-                          {:else if bloco.type === 'atividade'}
-                            <AtividadeEstudio
-                              dados={bloco.data}
-                              aparencia={bloco.aparencia ?? {}}
-                              ferramenta={estadoEstudio.ferramentaAtiva}
-                              atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
-                              atualizarAparencia={(patch) => sessaoEstudio.atualizarAparencia(patch)}
-                              irmaos={sessaoEstudio.slide?.blocks.filter((item) => item.id !== bloco.id) ?? []}
-                              novos={sessaoEstudio.blocosNovos}
-                              criarApoio={(novo) => sessaoEstudio.adicionarBlocoNovo(novo)}
-                              removerApoio={(id) => sessaoEstudio.removerBlocoNovo(id)}
-                            />
-                          {:else if bloco.type === 'comparacao'}
-                            <ComparacaoEstudio modo="controles" ferramenta={estadoEstudio.ferramentaAtiva} />
-                          {:else if bloco.type === 'equacao'}
-                            {#if EquacaoControlesLoader.componente}{@const Controles =
-                                EquacaoControlesLoader.componente}<Controles />{/if}
-                          {:else if bloco.type === 'lista' && ferramentaLista}
-                            <ListaControles ferramenta={ferramentaLista} />
-                          {:else if bloco.type === 'objeto3d'}
-                            <Objeto3dEstudio
-                              dados={bloco.data}
-                              projeto={projetoAtual}
-                              ferramenta={estadoEstudio.ferramentaAtiva}
-                              atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
-                            />
-                          {:else if bloco.type === 'dispositivo'}
-                            <DispositivoEstudio
-                              dados={bloco.data}
-                              projeto={projetoAtual}
                               ferramenta={estadoEstudio.ferramentaAtiva}
                               atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
-                            />
-                          {:else if bloco.type === 'dinamico'}
-                            {#key estadoEstudio.ferramentaAtiva}<DinamicoEstudio
-                                dados={bloco.data}
-                                ferramenta={estadoEstudio.ferramentaAtiva}
-                                atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
-                              />{/key}
-                          {:else if bloco.type === 'codigo'}
-                            <CodigoEstudio
-                              dados={bloco.data}
-                              aparencia={bloco.aparencia ?? {}}
-                              ferramenta={estadoEstudio.ferramentaAtiva}
-                              atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
-                              atualizarAparencia={(patch) => sessaoEstudio.atualizarAparencia(patch)}
-                            />
-                          {:else if bloco.type === 'tabela'}
-                            <TabelaControles ferramenta={estadoEstudio.ferramentaAtiva} />
-                          {:else if bloco.type === 'vazado'}
-                            <VazadoEstudio
-                              dados={bloco.data}
-                              projeto={projetoAtual}
-                              ferramenta={estadoEstudio.ferramentaAtiva}
-                              contraste={contrasteVazado}
-                              erroContraste={erroContrasteVazado}
-                              atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
-                              onocupado={(emCurso) => (vazadoOcupado = emCurso)}
-                            />
-                          {:else}
-                            <div class="studio-html-controls" bind:this={htmlHostEl}></div>
-                          {/if}
-                        </div>
-                      </section>
-                    </div>
+                            />{/key}
+                        {:else if bloco.type === 'codigo'}
+                          <CodigoEstudio
+                            dados={bloco.data}
+                            aparencia={bloco.aparencia ?? {}}
+                            ferramenta={estadoEstudio.ferramentaAtiva}
+                            atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                            atualizarAparencia={(patch) => sessaoEstudio.atualizarAparencia(patch)}
+                          />
+                        {:else if bloco.type === 'tabela'}
+                          <TabelaControles ferramenta={estadoEstudio.ferramentaAtiva} />
+                        {:else if bloco.type === 'vazado'}
+                          <VazadoEstudio
+                            dados={bloco.data}
+                            projeto={projetoAtual}
+                            ferramenta={estadoEstudio.ferramentaAtiva}
+                            contraste={contrasteVazado}
+                            erroContraste={erroContrasteVazado}
+                            atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                            onocupado={(emCurso) => (vazadoOcupado = emCurso)}
+                          />
+                        {:else}
+                          <div class="studio-html-controls" bind:this={htmlHostEl}></div>
+                        {/if}
+                      </div>
+                    </section>
                   </div>
-                {:else if estadoEstudio.modo === 'rapidos'}
-                  {#if ferramentasRapidas.length}
-                    {#each ferramentasRapidas as tool (tool.id)}
-                      <section class="tool studio-tool" data-tool={tool.id}>
-                        <header>
-                          <button
-                            type="button"
-                            class="studio-tool-toggle"
-                            data-module-tool={tool.id}
-                            aria-expanded="false"
-                            disabled={ferramentaBloqueada(tool.id)}
-                            title={ferramentaBloqueada(tool.id) ? MOTIVO_FERRAMENTA_BLOQUEADA : undefined}
-                            onclick={() => abrirFerramenta(tool.id)}
-                          >
-                            <!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG estático montado por iconeFerramenta (paths fixos em icones.ts) -->
-                            {@html iconeFerramenta(tool.icon ?? tool.id)}
-                            <span>{t(tool.label)}</span>
-                            <svg
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="1.5"
-                              stroke-linecap="round"
-                              aria-hidden="true"
-                            >
-                              <path
-                                d={bloco.type === 'equacao' && tool.id === 'latex'
-                                  ? ICONE_SETA_EQUACAO
-                                  : ICONE_SETA_PADRAO}
-                              />
-                            </svg>
-                          </button>
-                          {@render botaoFixar(tool.id, t(tool.label))}
-                        </header>
-                      </section>
-                    {/each}
-                  {:else}
-                    <p class="studio-options-empty">{t('studio.noPins')}</p>
-                  {/if}
-                {:else}
-                  <div class="studio-options-browser">
-                    <div class="studio-options-filter">
-                      <label>
-                        <span>{t('studio.categories')}</span>
-                        <select bind:value={estadoEstudio.categoria}>
-                          <option value="">{t('studio.allCategories')}</option>
-                          {#each categorias as [grupo] (grupo)}
-                            <option value={grupo}>{rotuloGrupo(grupo)}</option>
-                          {/each}
-                        </select>
-                      </label>
-                    </div>
-                    {#if ferramentasFiltradas.length}
-                      {#each ferramentasFiltradas as tool (tool.id)}
-                        <div class="studio-options-entry">
-                          <button
-                            type="button"
-                            class="studio-options-row"
-                            data-options-open={tool.id}
-                            disabled={ferramentaBloqueada(tool.id)}
-                            title={ferramentaBloqueada(tool.id) ? MOTIVO_FERRAMENTA_BLOQUEADA : undefined}
-                            onclick={() => abrirFerramenta(tool.id)}
-                          >
-                            <!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG estático montado por iconeFerramenta (paths fixos em icones.ts) -->
-                            <span class="studio-options-icon">{@html iconeFerramenta(tool.icon ?? tool.id)}</span>
-                            <span class="studio-options-copy">
-                              <span class="studio-options-name">{t(tool.label)}</span>
-                              <span class="studio-options-description">{rotuloGrupo(tool.group)}</span>
-                            </span>
-                            <span class="studio-options-arrow">
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.5"
-                                stroke-linecap="round"
-                                aria-hidden="true"
-                              >
-                                <path
-                                  d={bloco.type === 'equacao' && tool.id === 'latex'
-                                    ? ICONE_SETA_EQUACAO
-                                    : ICONE_SETA_PADRAO}
-                                />
-                              </svg>
-                            </span>
-                          </button>
-                          {@render botaoFixar(tool.id, t(tool.label))}
-                        </div>
-                      {/each}
-                    {:else}
-                      <p class="studio-options-empty">{t('studio.noResults')}</p>
-                    {/if}
-                  </div>
+                {:else if mostrarBusca && !ferramentasVisiveis.length}
+                  <p class="studio-options-empty">{t('studio.noResults')}</p>
                 {/if}
               </div>
             </aside>

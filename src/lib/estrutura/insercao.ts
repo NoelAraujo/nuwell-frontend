@@ -19,13 +19,13 @@ export const ICONE_DO_TIPO: Readonly<Record<BlockType, IconName>> = {
   lista: 'list',
   equacao: 'summation',
   citacao: 'quote',
-  codigo: 'paragraph',
+  codigo: 'code',
   tabela: 'grid',
   caixa: 'layers',
   fonte: 'paragraph',
 };
 
-export type CategoriaDeInsercao = 'texto' | 'dados' | 'midia';
+export type CategoriaDeInsercao = 'texto' | 'stem' | 'interativo' | 'midia';
 
 interface Categoria {
   icone: IconName;
@@ -34,41 +34,64 @@ interface Categoria {
   descricao: { pt: string; en: string };
 }
 
-/** Subcategorias do menu de inserir: o mesmo mecanismo de submenu da Figura, para a lista não passar de 4 entradas. */
+/**
+ * Subcategorias do menu de inserir. A figura mantém uma entrada própria em
+ * `ENTRADAS_DE_INSERCAO` para abrir o submenu de origens (arquivo, URL, TikZ).
+ */
 export const CATEGORIAS_DE_INSERCAO: Readonly<Record<CategoriaDeInsercao, Categoria>> = {
   texto: {
     icone: 'paragraph',
-    tipos: ['titulo', 'texto', 'lista', 'citacao', 'caixa', 'fonte'],
-    nome: { pt: 'Texto', en: 'Text' },
-    descricao: { pt: 'Título, parágrafo, lista, citação…', en: 'Title, paragraph, list, quote…' },
-  },
-  dados: {
-    icone: 'chart',
-    tipos: ['equacao', 'tabela', 'indicador', 'codigo', 'timeline', 'atividade', 'relogio'],
-    nome: { pt: 'Dados e matemática', en: 'Data and math' },
+    tipos: ['titulo', 'texto', 'lista', 'citacao', 'caixa'],
+    nome: { pt: 'Texto e estrutura', en: 'Text and structure' },
     descricao: {
-      pt: 'Equação, tabela, indicador, código, linha do tempo, atividade, relógio',
-      en: 'Equation, table, metric, code, timeline, activity, clock',
+      pt: 'Título, parágrafo, lista, citação e caixa',
+      en: 'Title, paragraph, list, quote and callout',
+    },
+  },
+  stem: {
+    icone: 'summation',
+    tipos: ['equacao', 'codigo', 'tabela', 'indicador', 'fonte'],
+    nome: { pt: 'STEM e código', en: 'STEM and code' },
+    descricao: {
+      pt: 'Equação, código, tabela, indicador e fonte LaTeX',
+      en: 'Equation, code, table, metric and LaTeX source',
+    },
+  },
+  interativo: {
+    icone: 'check',
+    tipos: ['atividade', 'relogio', 'timeline'],
+    nome: { pt: 'Interativo', en: 'Interactive' },
+    descricao: {
+      pt: 'Atividade, cronômetro e linha do tempo',
+      en: 'Activity, timer and timeline',
     },
   },
   midia: {
     icone: 'layers',
     tipos: ['video', 'objeto3d', 'dispositivo', 'comparacao', 'vazado', 'dinamico'],
-    nome: { pt: 'Mídia e efeitos', en: 'Media and effects' },
+    nome: { pt: 'Mídia e visual', en: 'Media and visual' },
     descricao: {
-      pt: 'Vídeo, dispositivo, comparação, fundo dinâmico…',
-      en: 'Video, device, comparison, dynamic background…',
+      pt: 'Vídeo, objeto 3D, dispositivo, comparação e efeitos',
+      en: 'Video, 3D object, device, comparison and effects',
     },
   },
 };
 
 /** Primeira fileira do card Inserir: os tipos que uma aula usa o tempo todo. */
-export const ATALHOS_DE_INSERCAO: readonly BlockType[] = ['texto', 'titulo', 'equacao', 'atividade'];
+export const ATALHOS_DE_INSERCAO: readonly BlockType[] = [
+  'texto',
+  'titulo',
+  'figura',
+  'codigo',
+  'equacao',
+  'atividade',
+];
 
 /** Ordem do menu: a Figura continua sendo entrada própria porque o submenu dela é o das origens da imagem. */
 export const ENTRADAS_DE_INSERCAO = [
   { id: 'texto', tipo: null },
-  { id: 'dados', tipo: null },
+  { id: 'stem', tipo: null },
+  { id: 'interativo', tipo: null },
   { id: 'figura', tipo: 'figura' },
   { id: 'midia', tipo: null },
 ] as const;

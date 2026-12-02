@@ -112,7 +112,7 @@ function dadosDoBloco(codigo: string, linguagem: string, regras: RegrasLoteCodig
 }
 
 function blocoDeCodigo(id: string, codigo: string, linguagem: string, regras: RegrasLoteCodigo): Block {
-  const aparencia = aparenciaDoTema(regras.tema);
+  const aparencia = regras.tema && regras.tema !== 'default' ? aparenciaDoTema(regras.tema) : undefined;
   return {
     id,
     type: 'codigo',

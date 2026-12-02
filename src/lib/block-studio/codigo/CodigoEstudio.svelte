@@ -4,10 +4,16 @@
   import { inserirTabNoTextarea } from '../../blocos/codigo/textareaTab';
   import { PADROES_ATIVIDADES_CODIGO, type DadosCodigo } from '../../blocos/codigo/modelo';
   import { interpretarArquivoCodigo } from '../../blocos/codigo/arquivoCodigo';
-  import { CODE_THEMES } from '../../blocos/codigo/temas';
   import { canRunLocally } from '../../blocos/codigo/execucao/runCodeRuntime';
   import { normalizeRunLanguage } from '../../blocos/codigo/execucao/runCodeLanguages';
   import type { RunResult } from '../../blocos/codigo/execucao/outputBlocks';
+  import {
+    LINGUAGENS_CONHECIDAS,
+    LINGUAGENS_DE_DESTAQUE,
+    LINGUAGENS_LOCAIS,
+    LINGUAGENS_REMOTAS,
+  } from '../../blocos/codigo/linguagens';
+  import { aparenciaDoTema, CODE_THEMES, temaAtivo } from '../../blocos/codigo/temas';
   import { executarCodigoDoBloco } from '../executarCodigo';
   import { estadoEstudio } from '../../state/editorStudio.svelte';
   import { lerPreferenciasAtividade, salvarPreferenciasAtividade } from '../../state/preferenciasAtividade';
@@ -41,72 +47,6 @@
     { key: 'borda', labelKey: 'field.borderColor', kind: 'annotation', fallback: '#526170' },
   ];
 
-  function applyCodeTheme(themeId: string) {
-    if (!atualizarAparencia) return;
-    if (themeId === 'default') {
-      atualizarAparencia({ corFundo: undefined, corTexto: undefined, corSecundaria: undefined, borda: undefined });
-      return;
-    }
-    const theme = CODE_THEMES.find((item) => item.id === themeId);
-    if (!theme) return;
-    atualizarAparencia({
-      corFundo: theme.corFundo,
-      corTexto: theme.corTexto,
-      corSecundaria: theme.corSecundaria,
-      borda: theme.borda,
-    });
-  }
-
-  function isThemeActive(theme: (typeof CODE_THEMES)[number]): boolean {
-    if (theme.id === 'default') {
-      return !aparencia.corFundo && !aparencia.corTexto && !aparencia.corSecundaria && !aparencia.borda;
-    }
-    return (
-      aparencia.corFundo === theme.corFundo &&
-      aparencia.corTexto === theme.corTexto &&
-      aparencia.corSecundaria === theme.corSecundaria &&
-      aparencia.borda === theme.borda
-    );
-  }
-
-  const LOCAL_LANGUAGES: Array<[string, string]> = [
-    ['javascript', 'JavaScript'],
-    ['c', 'C'],
-    ['python', 'Python'],
-  ];
-
-  const REMOTE_LANGUAGES: Array<[string, string]> = [
-    ['cpp', 'C++'],
-    ['java', 'Java'],
-    ['csharp', 'C#'],
-    ['go', 'Go'],
-    ['rust', 'Rust'],
-    ['ruby', 'Ruby'],
-    ['php', 'PHP'],
-    ['r', 'R'],
-    ['fortran', 'Fortran'],
-    ['matlab', 'MATLAB'],
-  ];
-
-  const HIGHLIGHT_LANGUAGES: Array<[string, string]> = [
-    ['typescript', 'TypeScript'],
-    ['sql', 'SQL'],
-    ['bash', 'Bash / Shell'],
-    ['json', 'JSON'],
-    ['html', 'HTML'],
-    ['css', 'CSS'],
-    ['yaml', 'YAML'],
-    ['markdown', 'Markdown'],
-    ['latex', 'LaTeX'],
-    ['plaintext', 'Texto simples (plaintext)'],
-  ];
-
-  const KNOWN_LANGUAGE_VALUES = new Set([
-    ...LOCAL_LANGUAGES.map(([v]) => v),
-    ...REMOTE_LANGUAGES.map(([v]) => v),
-    ...HIGHLIGHT_LANGUAGES.map(([v]) => v),
-  ]);
-
   let titleDraft = $state('');
   let codeDraft = $state('');
   let customLanguageMode = $state(false);
@@ -136,7 +76,7 @@
 
   const normalizedLang = $derived((dados.linguagem ?? '').trim().toLowerCase());
   const selectLangValue = $derived(
-    customLanguageMode || (normalizedLang && !KNOWN_LANGUAGE_VALUES.has(normalizedLang))
+    customLanguageMode || (normalizedLang && !LINGUAGENS_CONHECIDAS.has(normalizedLang))
       ? '__custom__'
       : normalizedLang || 'plaintext',
   );
@@ -156,6 +96,14 @@
       dados.atividades?.durationSeconds ?? ultimaEscolha.durationSeconds ?? PADROES_ATIVIDADES_CODIGO.durationSeconds,
     maxStudents: dados.atividades?.maxStudents ?? ultimaEscolha.maxStudents ?? PADROES_ATIVIDADES_CODIGO.maxStudents,
   });
+
+  function aplicarTema(id: string) {
+    atualizarAparencia?.(aparenciaDoTema(id));
+  }
+
+  function temaEstaAtivo(tema: (typeof CODE_THEMES)[number]): boolean {
+    return temaAtivo(aparencia, tema);
+  }
 
   function onTitleInput(value: string) {
     titleDraft = value;
@@ -290,6 +238,55 @@
       </div>
 
       <div class="codigo-field-row">
+        <label for="codigo-studio-language"><b>{t('field.language')}</b></label>
+        <select
+          id="codigo-studio-language"
+          class="codigo-select"
+          data-k="linguagem"
+          value={selectLangValue}
+          onchange={(e) => onSelectLanguage(e.currentTarget.value)}
+        >
+          <optgroup label="Execução local disponível">
+            {#each LINGUAGENS_LOCAIS as [val, label] (val)}
+              <option value={val}>{label}</option>
+            {/each}
+          </optgroup>
+          <optgroup label="Execução remota (Judge0 / Wandbox)">
+            {#each LINGUAGENS_REMOTAS as [val, label] (val)}
+              <option value={val}>{label}</option>
+            {/each}
+          </optgroup>
+          <optgroup label="Destaque de sintaxe">
+            {#each LINGUAGENS_DE_DESTAQUE as [val, label] (val)}
+              <option value={val}>{label}</option>
+            {/each}
+          </optgroup>
+          <option value="__custom__">Outra linguagem…</option>
+        </select>
+
+        {#if selectLangValue === '__custom__'}
+          <input
+            type="text"
+            class="codigo-custom-lang"
+            aria-label="Nome da linguagem personalizada"
+            value={dados.linguagem ?? ''}
+            placeholder="Ex.: kotlin, scala, zig"
+            oninput={(e) => atualizar({ linguagem: e.currentTarget.value })}
+          />
+        {/if}
+
+        <p class="codigo-help">
+          {#if canRunLocally(dados.linguagem ?? '')}
+            Esta linguagem possui execução local em Worker isolado (com fallback remoto).
+          {:else if normalizeRunLanguage(dados.linguagem ?? '') !== null}
+            Execução remota via compilador externo (Judge0 / Wandbox).
+          {:else}
+            Apenas destaque de sintaxe; não possui compilador/executor conectado.
+          {/if}
+        </p>
+      </div>
+
+      <div class="codigo-field-row">
         <div class="codigo-source-head">
           <label for="codigo-studio-source"><b>{t('field.code')}</b></label>
           <button type="button" class="codigo-carregar" data-carregar-arquivo onclick={() => entradaArquivo?.click()}>
@@ -331,57 +328,6 @@
         </p>
       </div>
     </div>
-  {:else if ferramenta === 'language'}
-    <div class="settings-subsection">
-      <div class="codigo-field-row">
-        <label for="codigo-studio-language"><b>{t('field.language')}</b></label>
-        <select
-          id="codigo-studio-language"
-          class="codigo-select"
-          data-k="linguagem"
-          value={selectLangValue}
-          onchange={(e) => onSelectLanguage(e.currentTarget.value)}
-        >
-          <optgroup label="Execução local disponível">
-            {#each LOCAL_LANGUAGES as [val, label] (val)}
-              <option value={val}>{label}</option>
-            {/each}
-          </optgroup>
-          <optgroup label="Execução remota (Judge0 / Wandbox)">
-            {#each REMOTE_LANGUAGES as [val, label] (val)}
-              <option value={val}>{label}</option>
-            {/each}
-          </optgroup>
-          <optgroup label="Destaque de sintaxe">
-            {#each HIGHLIGHT_LANGUAGES as [val, label] (val)}
-              <option value={val}>{label}</option>
-            {/each}
-          </optgroup>
-          <option value="__custom__">Outra linguagem…</option>
-        </select>
-
-        {#if selectLangValue === '__custom__'}
-          <input
-            type="text"
-            class="codigo-custom-lang"
-            aria-label="Nome da linguagem personalizada"
-            value={dados.linguagem ?? ''}
-            placeholder="Ex.: kotlin, scala, zig"
-            oninput={(e) => atualizar({ linguagem: e.currentTarget.value })}
-          />
-        {/if}
-
-        <p class="codigo-help">
-          {#if canRunLocally(dados.linguagem ?? '')}
-            Esta linguagem possui execução local em Worker isolado (com fallback remoto).
-          {:else if normalizeRunLanguage(dados.linguagem ?? '') !== null}
-            Execução remota via compilador externo (Judge0 / Wandbox).
-          {:else}
-            Apenas destaque de sintaxe; não possui compilador/executor conectado.
-          {/if}
-        </p>
-      </div>
-    </div>
   {:else if ferramenta === 'highlightLines'}
     <div class="settings-subsection">
       <div class="codigo-field-row">
@@ -416,9 +362,7 @@
           </div>
         </div>
       {/if}
-    </div>
-  {:else if ferramenta === 'spacing'}
-    <div class="settings-subsection">
+
       <div class="settings-row codigo-switch-row">
         <div>
           <label for="codigo-sw-numeracao"><b>{t('field.lineNumbers')}</b></label>
@@ -559,9 +503,9 @@
             <button
               type="button"
               class="codigo-theme-chip"
-              class:is-active={isThemeActive(theme)}
-              aria-pressed={isThemeActive(theme)}
-              onclick={() => applyCodeTheme(theme.id)}
+              class:is-active={temaEstaAtivo(theme)}
+              aria-pressed={temaEstaAtivo(theme)}
+              onclick={() => aplicarTema(theme.id)}
             >
               <span
                 class="codigo-theme-swatch"
@@ -572,7 +516,7 @@
               >
                 Aa
               </span>
-              <span>{theme.label}</span>
+              <span>{t(theme.label)}</span>
             </button>
           {/each}
         </div>

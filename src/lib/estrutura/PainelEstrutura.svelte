@@ -204,7 +204,7 @@
   let categoriaAberta = $state<CategoriaDeInsercao | null>(null);
 
   // "Usados recentemente": os últimos tipos escolhidos no card, persistidos como
-  // as preferências da mesa. Os quatro atalhos fixos não se repetem na lista.
+  // as preferências da mesa. Os atalhos fixos não se repetem na lista.
   const RECENTES_KEY = 'nuwell:insert-recent-types';
   const armazenamentoDaPaleta = armazenamentoLocal();
   function lerRecentes(): BlockType[] {

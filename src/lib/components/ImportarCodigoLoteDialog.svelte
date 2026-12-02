@@ -802,7 +802,7 @@
             <span>{label('Tema', 'Theme')}</span>
             <select bind:value={regras.tema}>
               {#each CODE_THEMES as tema (tema.id)}
-                <option value={tema.id}>{tema.label}</option>
+                <option value={tema.id}>{tema.nome}</option>
               {/each}
             </select>
           </label>
