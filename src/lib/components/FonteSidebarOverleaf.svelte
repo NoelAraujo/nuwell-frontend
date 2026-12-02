@@ -4,8 +4,10 @@
   import {
     construirArvoreArquivos,
     contarErrosNaSubarvore,
+    extensaoPadraoOrigem,
     pastasAncestrais,
-    snippetLatexParaArquivo,
+    snippetArquivoParaFormato,
+    type FormatoArquivoOrigem,
     type NoArvoreOrigem,
   } from './fonteArvoreArquivos';
 
@@ -16,6 +18,8 @@
     errosPorArquivo: ReadonlyMap<string, number>;
     slides: readonly Slide[];
     slideAtivo: number;
+    /** Formato do arquivo principal: muda a extensão padrão e a sintaxe dos snippets. */
+    formato?: FormatoArquivoOrigem;
     pt: boolean;
     onabrirarquivo: (arq: ArquivoOrigemResumo) => void;
     oncriararquivo: (caminho: string) => Promise<string | null>;
@@ -31,6 +35,7 @@
     errosPorArquivo,
     slides,
     slideAtivo,
+    formato = 'latex',
     pt,
     onabrirarquivo,
     oncriararquivo,
@@ -91,7 +96,7 @@
   async function copiarSnippet(event: MouseEvent, caminho: string) {
     event.stopPropagation();
     try {
-      await navigator.clipboard.writeText(snippetLatexParaArquivo(caminho));
+      await navigator.clipboard.writeText(snippetArquivoParaFormato(caminho, formato));
       copiadoCaminho = caminho;
       clearTimeout(timerCopia);
       timerCopia = setTimeout(() => {
@@ -106,7 +111,7 @@
     event.preventDefault();
     const limpo = novoCaminho.trim().replace(/^\/+/, '');
     if (!limpo) return;
-    const comExt = /\.[a-z0-9]+$/i.test(limpo) ? limpo : `${limpo}.tex`;
+    const comExt = /\.[a-z0-9]+$/i.test(limpo) ? limpo : `${limpo}.${extensaoPadraoOrigem(formato)}`;
     salvandoNovo = true;
     erroCriar = '';
     const erro = await oncriararquivo(comExt);
@@ -131,7 +136,13 @@
         type="button"
         class="ov-icon-btn"
         aria-pressed={criandoArquivo}
-        title={pt ? 'Novo arquivo (.tex, .bib, .sty)' : 'New file (.tex, .bib, .sty)'}
+        title={formato === 'markdown'
+          ? pt
+            ? 'Novo arquivo (.md, .bib)'
+            : 'New file (.md, .bib)'
+          : pt
+            ? 'Novo arquivo (.tex, .bib, .sty)'
+            : 'New file (.tex, .bib, .sty)'}
         aria-label={pt ? 'Novo arquivo' : 'New file'}
         onclick={() => {
           criandoArquivo = !criandoArquivo;
@@ -181,7 +192,13 @@
         class="ov-search-input"
         bind:value={novoCaminho}
         disabled={salvandoNovo}
-        placeholder={pt ? 'ex.: chapters/08-conclusao.tex' : 'e.g. chapters/08-conclusion.tex'}
+        placeholder={formato === 'markdown'
+          ? pt
+            ? 'ex.: chapters/08-conclusao.md'
+            : 'e.g. chapters/08-conclusion.md'
+          : pt
+            ? 'ex.: chapters/08-conclusao.tex'
+            : 'e.g. chapters/08-conclusion.tex'}
         aria-label={pt ? 'Caminho do novo arquivo' : 'New file path'}
       />
       <div class="ov-new-actions">
@@ -359,8 +376,8 @@
                     ? 'Copiado!'
                     : 'Copied!'
                   : pt
-                    ? `Copiar ${snippetLatexParaArquivo(no.caminho)}`
-                    : `Copy ${snippetLatexParaArquivo(no.caminho)}`}
+                    ? `Copiar ${snippetArquivoParaFormato(no.caminho, formato)}`
+                    : `Copy ${snippetArquivoParaFormato(no.caminho, formato)}`}
                 aria-label={pt ? `Copiar referência de ${no.nome}` : `Copy reference for ${no.nome}`}
                 onclick={(event) => void copiarSnippet(event, no.caminho)}
               >

@@ -10,6 +10,7 @@ import { abrir, paraNDJSON } from '../deck/ndjson.ts';
 import { esquecerImagensDoProjeto, externalizarImagens, internalizarImagens } from './imagensExternas.ts';
 import {
   arquivoValido,
+  assetValido,
   nomeValido,
   slugDoTitulo,
   tipoDaImagem,
@@ -96,6 +97,8 @@ export interface BackendBancoNavegador {
   excluirDeck(nome: string): Promise<void>;
   gravarAsset(asset: RegistroAssetNavegador): Promise<void>;
   lerAsset?(chave: string): Promise<RegistroAssetNavegador | null>;
+  /** Assets de um projeto, sem cruzar com os demais (usado pelo autocomplete de mídia). */
+  listarAssets?(projeto: string): Promise<RegistroAssetNavegador[]>;
   excluirAssetsDoProjeto(projeto: string): Promise<void>;
   gravarOrigem(origem: RegistroOrigemNavegador): Promise<void>;
   excluirOrigensDoProjeto(projeto: string): Promise<void>;
@@ -246,6 +249,11 @@ function criarBackendIndexedDB(): BackendBancoNavegador {
     async lerAsset(chave) {
       return (await transacaoIDB<RegistroAssetNavegador | undefined>(STORE_ASSETS, 'readonly', s => s.get(chave))) ?? null;
     },
+    async listarAssets(projeto) {
+      const prefixo = `${projeto}/`;
+      const faixa = IDBKeyRange.bound(prefixo, `${prefixo}\uffff`);
+      return (await transacaoIDB<RegistroAssetNavegador[]>(STORE_ASSETS, 'readonly', s => s.getAll(faixa))) ?? [];
+    },
     async excluirAssetsDoProjeto(projeto) {
       // Só as chaves: `getAll()` trazia todos os blobs de todos os projetos para a memória.
       const prefixo = `${projeto}/`;
@@ -283,6 +291,10 @@ export function criarBackendMemoria(): BackendBancoNavegador {
     async excluirDeck(nome) { decks.delete(nome); },
     async gravarAsset(asset) { assets.set(asset.chave, { ...asset }); },
     async lerAsset(chave) { const a = assets.get(chave); return a ? { ...a } : null; },
+    async listarAssets(projeto) {
+      const prefixo = `${projeto}/`;
+      return [...assets.values()].filter(a => a.chave.startsWith(prefixo)).map(a => ({ ...a }));
+    },
     async excluirAssetsDoProjeto(projeto) {
       const prefixo = `${projeto}/`;
       for (const chave of [...assets.keys()]) {
@@ -544,6 +556,28 @@ export class BancoNavegador {
     }
     progresso?.(1);
     return url;
+  }
+
+  /** Lista os assets já gravados do projeto com uma URL de leitura para cada um. */
+  async listarAssets(projeto: string): Promise<Array<{ pasta: PastaAsset; arquivo: string; url: string }>> {
+    if (!nomeValido(projeto)) return [];
+    const registros = (await this.#backend.listarAssets?.(projeto)) ?? [];
+    const saida: Array<{ pasta: PastaAsset; arquivo: string; url: string }> = [];
+    for (const registro of registros) {
+      if (!assetValido(registro.pasta, registro.arquivo)) continue;
+      let url: string;
+      if (registro.pasta === 'imagens' && typeof FileReader !== 'undefined') {
+        url = await blobParaDataUrl(registro.blob);
+      } else if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        url = URL.createObjectURL(registro.blob);
+      } else {
+        url = `indexeddb://${NOME_BANCO}/${projeto}/${registro.pasta}/${registro.arquivo}`;
+      }
+      saida.push({ pasta: registro.pasta, arquivo: registro.arquivo, url });
+    }
+    return saida.sort(
+      (a, b) => a.pasta.localeCompare(b.pasta) || a.arquivo.localeCompare(b.arquivo, undefined, { numeric: true }),
+    );
   }
 
   /**

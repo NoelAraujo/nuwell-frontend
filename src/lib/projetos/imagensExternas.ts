@@ -9,7 +9,7 @@
 import { assetValido } from '../deck/projetos.ts';
 
 const DATA_IMAGEM = /data:image\/(png|jpeg|webp|gif|avif|svg\+xml);base64,[A-Za-z0-9+/=]{400,}/g;
-const REFERENCIA = /imagens\/[0-9a-f]{16}\.(?:png|jpg|webp|gif|avif|svg)/g;
+const REFERENCIA = /imagens\/[a-z0-9][a-z0-9._-]*\.(?:png|jpe?g|webp|gif|avif|svg)/gi;
 const EXTENSAO: Readonly<Record<string, string>> = {
   png: 'png',
   jpeg: 'jpg',

@@ -1,8 +1,8 @@
 import { atenderPdf } from './pdf.ts';
 /** Serviço reutilizado pelo Vite e pelo servidor de produção local. */
 import { watch } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
-import { sep } from 'node:path';
+import { mkdir, readdir } from 'node:fs/promises';
+import { resolve, sep } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { atender as atenderProjetos, type NucleoDeProjetos } from './projetos.ts';
@@ -10,7 +10,7 @@ import { criarImportador } from './importacao.ts';
 import { abrir, paraNDJSON, idDeSlide, serializar, type Deck } from '../src/lib/deck/ndjson.ts';
 import { ESQUEMA_REGISTROS } from '../src/lib/deck/esquema.ts';
 import { diferenciarDecks, transacao, type Operacao } from '../src/lib/deck/operacoes.ts';
-import { nomeValido, type ProjetoNoDisco } from '../src/lib/deck/projetos.ts';
+import { assetValido, nomeValido, type PastaAsset, type ProjetoNoDisco } from '../src/lib/deck/projetos.ts';
 import { LIMITE_IMPORTACAO, type PedidoImportacao } from '../src/lib/importacao/pacote.ts';
 import type { WorkspaceCommand } from '../src/lib/workspace/types.ts';
 import { criarCatalogos3d } from './catalogos3d.ts';
@@ -423,6 +423,29 @@ export async function criarServico(
           if (sub === 'converter' && req.method === 'POST') {
             return responder(res, 200, await monitorFonte.converter(nome));
           }
+        }
+        const assetsRota = /^\/api\/projetos\/([^/]+)\/assets$/.exec(path);
+        if (assetsRota && req.method === 'GET') {
+          const nome = decodeURIComponent(assetsRota[1]!);
+          if (!nomeValido(nome)) return responder(res, 400, { erro: 'Projeto inválido.' });
+          const listarPasta = async (pasta: PastaAsset): Promise<string[]> => {
+            try {
+              const entradas = await readdir(resolve(nucleo.caminhoDoProjeto(nome), pasta), {
+                withFileTypes: true,
+              });
+              return entradas
+                .filter((entrada) => entrada.isFile() && assetValido(pasta, entrada.name))
+                .map((entrada) => entrada.name)
+                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+            } catch (erro) {
+              if ((erro as NodeJS.ErrnoException).code === 'ENOENT') return [];
+              throw erro;
+            }
+          };
+          return responder(res, 200, {
+            imagens: await listarPasta('imagens'),
+            modelos: await listarPasta('modelos'),
+          });
         }
         const origemListaRota = /^\/api\/projetos\/([^/]+)\/origem$/.exec(path);
         if (origemListaRota && req.method === 'GET') {

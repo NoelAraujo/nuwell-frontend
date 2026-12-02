@@ -495,7 +495,7 @@ export function criarMonitorFonte(opcoes: OpcoesMonitorFonte) {
 
     const ehMarkdown = formatoDoPrincipal(vinculo.principal) === 'markdown';
     const resultado = ehMarkdown
-      ? converterMarkdown(principalConteudo, { filename: vinculo.principal })
+      ? converterMarkdown(principalConteudo, { filename: vinculo.principal, files: textos })
       : converterBeamer(principalConteudo, { filename: vinculo.principal, files: textos });
 
     const diagnosticos: DiagnosticoFonte[] = resultado.diagnosticos.map((d) => ({
