@@ -317,6 +317,12 @@ a {
   margin-top: 1.3cqw;
   color: var(--deck-muted);
 }
+/* O subtítulo só se esconde por ESCOLHA do bloco (`semSubtitulo`), nunca pelo
+   layout: a composição é dado, e esconder texto era um efeito colateral do
+   `[data-layout]`. */
+.deck-slide .d-title[data-sem-subtitulo] p {
+  display: none;
+}
 .d-intro {
   grid-column: 2/5;
   grid-row: 1;
@@ -482,9 +488,6 @@ a {
 .deck-slide[data-layout='split'] .d-title h1 {
   font-size: var(--deck-font-titulo);
 }
-.deck-slide[data-layout='split'] .d-title p {
-  display: none;
-}
 .deck-slide[data-layout='split'] .d-photo {
   grid-column: 3/5;
   grid-row: 1/3;
@@ -517,9 +520,6 @@ a {
 }
 .deck-slide[data-layout='columns'] .d-title h1 {
   font-size: var(--deck-font-titulo);
-}
-.deck-slide[data-layout='columns'] .d-title p {
-  display: none;
 }
 .deck-slide[data-layout='columns'] .d-intro {
   grid-column: 3/5;
@@ -598,9 +598,6 @@ a {
 }
 .deck-slide[data-layout='photo'] .d-title h1 {
   font-size: var(--deck-font-titulo);
-}
-.deck-slide[data-layout='photo'] .d-title p {
-  display: none;
 }
 .deck-slide[data-layout='photo'] .d-intro {
   grid-column: 3/5;
@@ -895,9 +892,6 @@ dialog::backdrop {
   grid-row: 4;
   padding: 0;
 }
-.deck-slide[data-layout='split'] .d-equation p {
-  display: none;
-}
 .deck-slide[data-layout='split'] .d-equation > div,
 .deck-slide[data-layout='split'] .d-equation > b {
   font-size: var(--deck-font-destaque);
@@ -933,10 +927,6 @@ dialog::backdrop {
   grid-column: 1;
   grid-row: 4;
   padding: 0;
-}
-.deck-slide[data-layout='center'] .d-equation p,
-.deck-slide[data-layout='stack'] .d-equation p {
-  display: none;
 }
 .deck-slide[data-layout='center'] .d-equation > div,
 .deck-slide[data-layout='stack'] .d-equation > div,

@@ -1,8 +1,11 @@
 // Tipos públicos do slide: as props do componente e o estado da troca de
 // posições usada pelo palco. Só interfaces — nenhum código de runtime.
 
+import type { AcaoDeGrade } from '../deck/grade';
 import type { Block, BlockId, Slide } from '../types';
 import type { EquationMorphStyle, FragmentGranularity, PresentationMode } from '../slides/presentationMotion.svelte';
+
+export type { AcaoDeGrade };
 
 /** Estado da troca de posições, só no slide do palco. */
 export interface SwapView {
@@ -61,6 +64,12 @@ export interface Props {
   oninlineedit?: (slideId: number, blockId: BlockId, field: string, value: string) => void;
   /** Bloco na mão durante o arrasto do painel Estrutura. */
   dragging?: BlockId | null;
+  /**
+   * Gesto nas divisórias da grade do palco (arrastar para redimensionar,
+   * duplo clique para igualar). Sem o callback, as divisórias não são desenhadas
+   * — miniaturas, apresentação e prévias ficam intocadas.
+   */
+  onresizegrid?: (acao: AcaoDeGrade) => void;
   /** Bloco que acabou de mudar de lugar (pisca). */
   flashing?: BlockId | null;
   /** Skeleton enquanto fontes e imagem carregam; `false` nas cópias invisíveis de medição. */

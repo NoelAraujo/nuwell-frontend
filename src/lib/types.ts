@@ -26,7 +26,7 @@ export type LayoutKey =
   'bento' | 'split' | 'columns' | 'center' | 'photo' | 'stack' | 'coluna' | (typeof EXTRA_LAYOUTS)[number]['key'];
 /** Categorias do menu de layouts, dos mais simples (colunas/linhas) aos grids compostos. */
 export type LayoutFamily = 'simples' | 'grades' | 'proporcoes' | 'mosaico';
-export type LayoutGoal = 'highlight' | 'compare' | 'steps' | 'organize' | 'layers';
+export type LayoutGoal = 'highlight' | 'compare' | 'steps' | 'organize';
 export type Spacing = 'normal' | 'compact' | 'airy';
 
 /** Id de um bloco: legível e único dentro do slide (`title`, `percent-2`). É o nome usado na grade. */

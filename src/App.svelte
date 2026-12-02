@@ -35,6 +35,7 @@
   import { animarTrocaDeSlide, cancelarTransicaoSlide, capturarSlideDoPalco } from '$lib/estrutura/transicaoSlide';
   import { idioma, t } from '$lib/state/idioma.svelte';
   import type { BlockId, Measurement } from '$lib/types';
+  import type { DirecaoInsercao } from '$lib/deck/grade';
   import { editarCampo } from '$lib/components/editarCampo';
   import { SobDemanda } from '$lib/windows/sobDemanda.svelte';
   import { monitorFonte } from '$lib/projetos/monitorFonte.svelte';
@@ -434,8 +435,8 @@
     void estrutura?.toggle();
   }
 
-  function abrirInserir(ancora: HTMLElement, depois?: BlockId | null, vaga?: number) {
-    void estrutura?.abrirPaleta(ancora, depois, vaga);
+  function abrirInserir(ancora: HTMLElement, depois?: BlockId | null, vaga?: number, direcao?: DirecaoInsercao) {
+    void estrutura?.abrirPaleta(ancora, depois, vaga, direcao);
   }
 
   function selecionarBlocoNoPalco(slideId: number, blockId: BlockId) {

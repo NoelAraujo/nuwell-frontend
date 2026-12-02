@@ -5,7 +5,10 @@
 // Cada bloco ocupa um RETÂNGULO de células (regra do próprio CSS grid). Um bloco
 // do slide que não aparece na grade fica oculto, mas é guardado.
 //
-// Puro e sem imports: roda no navegador e no Node (`node --test scripts/grade.test.mjs`).
+// Puro e sem imports de runtime: roda no navegador e no Node
+// (`node --test scripts/grade.test.mjs`). O único import é de TIPO, apagado na
+// compilação, para os pesos intrínsecos usarem os mesmos nomes de bloco do deck.
+import type { BlockType } from '../types.ts';
 
 export const VAZIO = '.';
 
@@ -40,6 +43,52 @@ export interface Retangulo {
   l0: number;
   l1: number;
 }
+
+/** Eixo da grade: colunas (largura) ou linhas (altura). */
+export type EixoDaGrade = 'coluna' | 'linha';
+
+/** Lado de um bloco para onde o vizinho novo entra. */
+export type DirecaoInsercao = 'acima' | 'abaixo' | 'esquerda' | 'direita';
+
+/**
+ * Ação de um gesto nas divisórias da grade. `inicio`/`fim` delimitam um arrasto
+ * (um passo só de histórico); `aplicar` traz a grade já recalculada; `resetar`
+ * iguala as duas faixas da divisória (duplo clique).
+ */
+export type AcaoDeGrade =
+  | { tipo: 'inicio' }
+  | { tipo: 'aplicar'; grade: Grade }
+  | { tipo: 'resetar'; eixo: EixoDaGrade; indice: number }
+  | { tipo: 'fim' };
+
+/**
+ * Peso intrínseco de cada tipo de bloco, em `fr`: quanto espaço o desenho do
+ * bloco pede quando a composição é automática. O título é compacto (faixa fina),
+ * o indicador também, e os blocos pesados (figura, tabela, código, timeline,
+ * equação) pedem mais área para continuarem legíveis.
+ */
+export const PESO_INTRINSECO_BLOCO: Readonly<Record<BlockType, number>> = {
+  titulo: 0.25,
+  indicador: 0.55,
+  texto: 1,
+  lista: 1,
+  citacao: 0.9,
+  fonte: 0.6,
+  caixa: 0.95,
+  vazado: 1,
+  figura: 1.6,
+  tabela: 1.6,
+  codigo: 1.5,
+  timeline: 1.8,
+  equacao: 1.5,
+  comparacao: 1.4,
+  dinamico: 1.3,
+  dispositivo: 1.3,
+  objeto3d: 1.4,
+  atividade: 1.1,
+  video: 1.4,
+  relogio: 0.7,
+};
 
 const copiar = (grade: Grade): Grade => ({
   colunas: [...grade.colunas],
@@ -293,25 +342,38 @@ const PROPORCAO = 2.2;
 const soma = (pesos: readonly number[], de: number, ate: number) => pesos.slice(de, ate).reduce((a, b) => a + b, 0);
 
 /** Divide uma faixa (coluna ou linha) em duas de metade do peso; as áreas que a cobriam cobrem as duas. */
-function duplicarFaixa(grade: Grade, eixo: 'coluna' | 'linha', indice: number): Grade {
+/**
+ * Divide a faixa em duas. `primeiraParte` é a fração do peso que fica na faixa
+ * de antes (0,5 = metade); as áreas que cobriam a faixa passam a cobrir as duas.
+ */
+function duplicarFaixa(grade: Grade, eixo: 'coluna' | 'linha', indice: number, primeiraParte = 0.5): Grade {
   const nova = copiar(grade);
+  const parte = Math.min(Math.max(primeiraParte, 0.05), 0.95);
   if (eixo === 'coluna') {
-    const peso = nova.colunas[indice]! / 2;
-    nova.colunas.splice(indice, 1, peso, peso);
+    const peso = nova.colunas[indice]!;
+    nova.colunas.splice(indice, 1, peso * parte, peso * (1 - parte));
     nova.areas = nova.areas.map((linha) => [...linha.slice(0, indice + 1), linha[indice]!, ...linha.slice(indice + 1)]);
   } else {
-    const peso = nova.linhas[indice]! / 2;
-    nova.linhas.splice(indice, 1, peso, peso);
+    const peso = nova.linhas[indice]!;
+    nova.linhas.splice(indice, 1, peso * parte, peso * (1 - parte));
     nova.areas.splice(indice + 1, 0, [...nova.areas[indice]!]);
   }
   return nova;
 }
 
+/** Fração do espaço que o bloco novo pede no par, limitada para nenhum dos dois sumir. */
+function fracaoDoNovo(pesoNovo: number | undefined, pesoVizinho: number | undefined): number {
+  const novo = pesoNovo !== undefined && pesoNovo > 0 ? pesoNovo : 1;
+  const vizinho = pesoVizinho !== undefined && pesoVizinho > 0 ? pesoVizinho : 1;
+  return Math.min(Math.max(novo / (novo + vizinho), 0.2), 0.8);
+}
+
 /**
- * Põe um bloco NOVO na grade, junto de `vizinho`: a área do vizinho é dividida ao
- * meio no sentido mais comprido, e o bloco novo fica na metade de antes ou de
- * depois (na leitura). Se a área do vizinho é uma célula só, a faixa dela é
- * dividida primeiro (as outras áreas mantêm o tamanho).
+ * Põe um bloco NOVO na grade, junto de `vizinho`: a área do vizinho é dividida no
+ * sentido mais comprido, na proporção dos pesos intrínsecos dos dois tipos, e o
+ * bloco novo fica na metade de antes ou de depois (na leitura). Se a área do
+ * vizinho é uma célula só, a faixa dela é dividida primeiro (as outras áreas
+ * mantêm o tamanho).
  *
  * Sem vizinho (slide vazio), o bloco ocupa a primeira célula vazia; sem célula
  * vazia, ganha uma linha nova embaixo.
@@ -322,6 +384,7 @@ export function inserirJunto(
   vizinho: string | null,
   depois: boolean,
   vaga?: number,
+  pesos?: { novo?: number; vizinho?: number },
 ): Grade {
   if (grade.rolagem) return inserirLinha(grade, novo, vizinho, depois);
   let atual = copiar(grade);
@@ -341,15 +404,26 @@ export function inserirJunto(
   const largura = (soma(atual.colunas, caixa.c0, caixa.c1) / soma(atual.colunas, 0, atual.colunas.length)) * PROPORCAO;
   const altura = soma(atual.linhas, caixa.l0, caixa.l1) / soma(atual.linhas, 0, atual.linhas.length);
   const eixo: 'coluna' | 'linha' = largura >= altura ? 'coluna' : 'linha';
+  const fracao = fracaoDoNovo(pesos?.novo, pesos?.vizinho);
   const celulas = eixo === 'coluna' ? caixa.c1 - caixa.c0 : caixa.l1 - caixa.l0;
   if (celulas < 2) {
-    atual = duplicarFaixa(atual, eixo, eixo === 'coluna' ? caixa.c0 : caixa.l0);
+    atual = duplicarFaixa(atual, eixo, eixo === 'coluna' ? caixa.c0 : caixa.l0, depois ? 1 - fracao : fracao);
     caixa = retangulos(atual).get(vizinho)!;
   }
+  const totalDeCelulas = eixo === 'coluna' ? caixa.c1 - caixa.c0 : caixa.l1 - caixa.l0;
+  // A célula ímpar fica com quem vem PRIMEIRO na leitura (o vizinho, quando o
+  // bloco novo entra depois), como no encaixe de uma célula.
+  const pedacoDoNovo = depois
+    ? totalDeCelulas - Math.min(Math.max(Math.ceil(totalDeCelulas * (1 - fracao)), 1), totalDeCelulas - 1)
+    : Math.min(Math.max(Math.ceil(totalDeCelulas * fracao), 1), totalDeCelulas - 1);
   const meio =
     eixo === 'coluna'
-      ? caixa.c0 + Math.ceil((caixa.c1 - caixa.c0) / 2)
-      : caixa.l0 + Math.ceil((caixa.l1 - caixa.l0) / 2);
+      ? depois
+        ? caixa.c1 - pedacoDoNovo
+        : caixa.c0 + pedacoDoNovo
+      : depois
+        ? caixa.l1 - pedacoDoNovo
+        : caixa.l0 + pedacoDoNovo;
   const primeira: Retangulo = eixo === 'coluna' ? { ...caixa, c1: meio } : { ...caixa, l1: meio };
   const segunda: Retangulo = eixo === 'coluna' ? { ...caixa, c0: meio } : { ...caixa, l0: meio };
   pintar(atual, primeira, depois ? vizinho : novo);
@@ -380,6 +454,323 @@ function inserirNoVazio(grade: Grade, novo: string): Grade {
 /** A mesma área nas duas grades (para saber se o bloco está no lugar do preset). */
 export function mesmaArea(a: Retangulo | undefined, b: Retangulo | undefined): boolean {
   return !!a && !!b && a.c0 === b.c0 && a.c1 === b.c1 && a.l0 === b.l0 && a.l1 === b.l1;
+}
+
+/** Piso de cada faixa ao arrastar uma divisória: 15% do total do eixo. */
+export const PISO_DA_FAIXA = 0.15;
+/** Proporções que a divisória "gruda" quando o arrasto chega perto (1:1, 3:2, 2:1, 3:1 e inversas). */
+const PROPORCOES_IMAS = [1, 1.5, 2, 3] as const;
+/** Distância relativa (6%) em que o ímã age. */
+const TOLERANCIA_DO_IMA = 0.06;
+
+/** `true` quando todas as células do retângulo são `.` (dentro dos limites). */
+function todasVazias(areas: readonly string[][], retangulo: Retangulo): boolean {
+  for (let l = retangulo.l0; l < retangulo.l1; l++)
+    for (let c = retangulo.c0; c < retangulo.c1; c++) if (areas[l]?.[c] !== VAZIO) return false;
+  return true;
+}
+
+/** Tira de `vagas` as células do retângulo consumido (um bloco cresceu sobre elas). */
+function apararVagas(vagas: readonly Retangulo[], consumido: Retangulo): Retangulo[] {
+  const saida: Retangulo[] = [];
+  for (const v of vagas) {
+    const sobrepoe = v.c0 < consumido.c1 && consumido.c0 < v.c1 && v.l0 < consumido.l1 && consumido.l0 < v.l1;
+    if (!sobrepoe) {
+      saida.push({ ...v });
+      continue;
+    }
+    // O resto da área reservada que o retângulo não comeu, em faixas retangulares.
+    const c0 = Math.max(v.c0, consumido.c0);
+    const c1 = Math.min(v.c1, consumido.c1);
+    const l0 = Math.max(v.l0, consumido.l0);
+    const l1 = Math.min(v.l1, consumido.l1);
+    if (v.l0 < l0) saida.push({ ...v, l1: l0 });
+    if (l1 < v.l1) saida.push({ ...v, l0: l1 });
+    if (v.c0 < c0) saida.push({ c0: v.c0, c1: c0, l0, l1 });
+    if (c1 < v.c1) saida.push({ c0: c1, c1: v.c1, l0, l1 });
+  }
+  return saida;
+}
+
+/** Une duas áreas reservadas quando a união delas continua sendo um retângulo. */
+function unirVagas(a: Retangulo, b: Retangulo): Retangulo | null {
+  const contem = (x: Retangulo, y: Retangulo) => x.c0 <= y.c0 && y.c1 <= x.c1 && x.l0 <= y.l0 && y.l1 <= x.l1;
+  if (contem(a, b)) return { ...a };
+  if (contem(b, a)) return { ...b };
+  if (a.c0 === b.c0 && a.c1 === b.c1 && (a.l1 === b.l0 || b.l1 === a.l0))
+    return { c0: a.c0, c1: a.c1, l0: Math.min(a.l0, b.l0), l1: Math.max(a.l1, b.l1) };
+  if (a.l0 === b.l0 && a.l1 === b.l1 && (a.c1 === b.c0 || b.c1 === a.c0))
+    return { c0: Math.min(a.c0, b.c0), c1: Math.max(a.c1, b.c1), l0: a.l0, l1: a.l1 };
+  return null;
+}
+
+/** Funde áreas reservadas que viraram vizinhas depois de simplificar a grade. */
+function fundirVagas(vagas: readonly Retangulo[]): Retangulo[] {
+  const saida: Retangulo[] = [];
+  for (const vaga of vagas) {
+    let atual = { ...vaga };
+    let fundiu = true;
+    while (fundiu) {
+      fundiu = false;
+      for (let i = 0; i < saida.length; i++) {
+        const uniao = unirVagas(saida[i]!, atual);
+        if (!uniao) continue;
+        saida.splice(i, 1);
+        atual = uniao;
+        fundiu = true;
+        break;
+      }
+    }
+    saida.push(atual);
+  }
+  return saida;
+}
+
+/**
+ * Funde colunas e linhas vizinhas IDÊNTICAS, somando os pesos: `['a','a','b']`
+ * com `[1,1,1]` vira `['a','b']` com `[2,1]`. Some com as divisórias "fantasma"
+ * que sobram de inserções e redimensionamentos.
+ */
+export function simplificarGrade(grade: Grade): Grade {
+  const fusaoColuna: number[] = [];
+  const colunas: number[] = [];
+  for (let c = 0; c < grade.colunas.length; c++) {
+    const anterior = c - 1;
+    const igual = anterior >= 0 && grade.areas.every((linha) => linha[c] === linha[anterior]);
+    if (igual) {
+      colunas[colunas.length - 1]! += grade.colunas[c]!;
+      fusaoColuna[c] = colunas.length - 1;
+    } else {
+      colunas.push(grade.colunas[c]!);
+      fusaoColuna[c] = colunas.length - 1;
+    }
+  }
+  const areasPorColuna = grade.areas.map((linha) => {
+    const saida: string[] = [];
+    for (let c = 0; c < linha.length; c++) {
+      const indice = fusaoColuna[c]!;
+      if (saida.length === indice) saida.push(linha[c]!);
+    }
+    return saida;
+  });
+  const fusaoLinha: number[] = [];
+  const linhas: number[] = [];
+  const areas: string[][] = [];
+  for (let l = 0; l < areasPorColuna.length; l++) {
+    const anterior = l - 1;
+    const igual = anterior >= 0 && areasPorColuna[l]!.every((nome, c) => nome === areasPorColuna[anterior]![c]);
+    if (igual) {
+      linhas[linhas.length - 1]! += grade.linhas[l]!;
+      fusaoLinha[l] = linhas.length - 1;
+    } else {
+      linhas.push(grade.linhas[l]!);
+      areas.push(areasPorColuna[l]!);
+      fusaoLinha[l] = linhas.length - 1;
+    }
+  }
+  const vagas = grade.vagas?.map((vaga) => ({
+    c0: fusaoColuna[vaga.c0]!,
+    c1: fusaoColuna[vaga.c1 - 1]! + 1,
+    l0: fusaoLinha[vaga.l0]!,
+    l1: fusaoLinha[vaga.l1 - 1]! + 1,
+  }));
+  return {
+    colunas,
+    linhas,
+    areas,
+    ...(grade.rolagem && { rolagem: true }),
+    ...(vagas && { vagas: fundirVagas(vagas) }),
+  };
+}
+
+const faixasDoEixo = (grade: Grade, eixo: EixoDaGrade): number[] => (eixo === 'coluna' ? grade.colunas : grade.linhas);
+
+const somarPesos = (pesos: readonly number[]): number => pesos.reduce((total, peso) => total + peso, 0);
+
+function comFaixas(grade: Grade, eixo: EixoDaGrade, pesos: number[]): Grade {
+  const nova = copiar(grade);
+  if (eixo === 'coluna') nova.colunas = pesos;
+  else nova.linhas = pesos;
+  return nova;
+}
+
+/** Aproxima a razão entre as duas faixas de 1:1, 3:2, 2:1 ou 3:1 (e inversas), mantendo a soma. */
+function encaixarProporcao(primeira: number, somaDoPar: number): number {
+  if (!(primeira > 0) || !(somaDoPar > 0)) return primeira;
+  const razao = primeira / (somaDoPar - primeira);
+  let melhor: number | null = null;
+  let melhorDistancia = TOLERANCIA_DO_IMA;
+  for (const alvo of PROPORCOES_IMAS)
+    for (const candidata of [alvo, 1 / alvo]) {
+      const distancia = Math.abs(razao / candidata - 1);
+      if (distancia <= melhorDistancia) {
+        melhor = candidata;
+        melhorDistancia = distancia;
+      }
+    }
+  return melhor === null ? primeira : (somaDoPar * melhor) / (1 + melhor);
+}
+
+/**
+ * Move a divisória entre `colunas[i]` e `colunas[i+1]` (ou `linhas`): `deltaFr`
+ * positivo engrossa a faixa de ANTES e afina a de depois, mantendo a soma do par.
+ * As duas faixas respeitam o piso de 15% do total do eixo e, perto de 1:1, 3:2,
+ * 2:1 ou 3:1, o valor "gruda" na proporção.
+ */
+export function redimensionarFaixas(grade: Grade, eixo: EixoDaGrade, indiceDivisoria: number, deltaFr: number): Grade {
+  const pesos = faixasDoEixo(grade, eixo);
+  const indice = indiceDivisoria;
+  if (indice < 0 || indice >= pesos.length - 1 || !Number.isFinite(deltaFr)) return copiar(grade);
+  const total = somarPesos(pesos);
+  const par = pesos[indice]! + pesos[indice + 1]!;
+  if (!(total > 0) || !(par > 0)) return copiar(grade);
+  const piso = Math.min(PISO_DA_FAIXA * total, par / 2);
+  const desejada = Math.min(Math.max(pesos[indice]! + deltaFr, piso), par - piso);
+  const comIma = encaixarProporcao(desejada, par);
+  const primeira = Math.min(Math.max(comIma, piso), par - piso);
+  const novos = [...pesos];
+  novos[indice] = primeira;
+  novos[indice + 1] = par - primeira;
+  return comFaixas(grade, eixo, novos);
+}
+
+/** Duplo clique na divisória: as duas faixas ficam iguais (1:1), mantendo a soma. */
+export function igualarFaixas(grade: Grade, eixo: EixoDaGrade, indiceDivisoria: number): Grade {
+  const pesos = faixasDoEixo(grade, eixo);
+  const indice = indiceDivisoria;
+  if (indice < 0 || indice >= pesos.length - 1) return copiar(grade);
+  const par = pesos[indice]! + pesos[indice + 1]!;
+  const novos = [...pesos];
+  novos[indice] = par / 2;
+  novos[indice + 1] = par / 2;
+  return comFaixas(grade, eixo, novos);
+}
+
+/** A faixa de UMA célula logo além da borda pedida. */
+function faixaDaBorda(caixa: Retangulo, direcao: DirecaoInsercao): Retangulo {
+  switch (direcao) {
+    case 'esquerda':
+      return { c0: caixa.c0 - 1, c1: caixa.c0, l0: caixa.l0, l1: caixa.l1 };
+    case 'direita':
+      return { c0: caixa.c1, c1: caixa.c1 + 1, l0: caixa.l0, l1: caixa.l1 };
+    case 'acima':
+      return { c0: caixa.c0, c1: caixa.c1, l0: caixa.l0 - 1, l1: caixa.l0 };
+    case 'abaixo':
+      return { c0: caixa.c0, c1: caixa.c1, l0: caixa.l1, l1: caixa.l1 + 1 };
+  }
+}
+
+/**
+ * Cresce o bloco uma célula na direção pedida, quando a faixa vizinha está vazia
+ * (livre ou área reservada). Sem espaço, a grade volta igual.
+ */
+export function expandirBloco(grade: Grade, id: string, direcao: DirecaoInsercao): Grade {
+  const caixa = retangulos(grade).get(id);
+  if (!caixa) return copiar(grade);
+  const faixa = faixaDaBorda(caixa, direcao);
+  if (
+    faixa.c0 < 0 ||
+    faixa.l0 < 0 ||
+    faixa.c1 > grade.colunas.length ||
+    faixa.l1 > grade.linhas.length ||
+    !todasVazias(grade.areas, faixa)
+  )
+    return copiar(grade);
+  const nova = copiar(grade);
+  pintar(nova, faixa, id);
+  if (nova.vagas) nova.vagas = apararVagas(nova.vagas, faixa);
+  return validarGrade(nova).length ? copiar(grade) : nova;
+}
+
+/**
+ * Encolhe o bloco uma célula na direção pedida (só com `span >= 2`); as células
+ * devolvidas ficam vazias. Sem espaço para encolher, a grade volta igual.
+ */
+export function encolherBloco(grade: Grade, id: string, direcao: DirecaoInsercao): Grade {
+  const caixa = retangulos(grade).get(id);
+  if (!caixa) return copiar(grade);
+  const horizontal = direcao === 'esquerda' || direcao === 'direita';
+  const span = horizontal ? caixa.c1 - caixa.c0 : caixa.l1 - caixa.l0;
+  if (span < 2) return copiar(grade);
+  const faixa: Retangulo = horizontal
+    ? direcao === 'esquerda'
+      ? { ...caixa, c1: caixa.c0 + 1 }
+      : { ...caixa, c0: caixa.c1 - 1 }
+    : direcao === 'acima'
+      ? { ...caixa, l1: caixa.l0 + 1 }
+      : { ...caixa, l0: caixa.l1 - 1 };
+  const nova = copiar(grade);
+  pintar(nova, faixa, VAZIO);
+  return validarGrade(nova).length ? copiar(grade) : nova;
+}
+
+/**
+ * Insere `novoId` EXATAMENTE na direção pedida de `alvoId`: abre uma coluna (ou
+ * linha) ao lado do bloco alvo, com peso `pesoNovo` (ausente = o peso da faixa
+ * vizinha) e, opcionalmente, troca o peso da faixa do alvo por `pesoAlvo`. O
+ * bloco novo ocupa as linhas (ou colunas) do alvo na faixa aberta; o resto da
+ * faixa fica vazio, porque a grade é global.
+ */
+export function inserirEmDirecao(
+  grade: Grade,
+  novoId: string,
+  alvoId: string,
+  direcao: DirecaoInsercao,
+  pesoNovo?: number,
+  pesoAlvo?: number,
+): Grade {
+  const caixa = retangulos(grade).get(alvoId);
+  if (!caixa || !novoId || novoId === alvoId) return copiar(grade);
+  const vertical = direcao === 'acima' || direcao === 'abaixo';
+  const nova = copiar(grade);
+  const faixas = vertical ? nova.linhas : nova.colunas;
+  const indice = vertical ? (direcao === 'abaixo' ? caixa.l1 : caixa.l0) : direcao === 'direita' ? caixa.c1 : caixa.c0;
+  const faixaDoAlvo = vertical
+    ? direcao === 'abaixo'
+      ? caixa.l1 - 1
+      : caixa.l0
+    : direcao === 'direita'
+      ? caixa.c1 - 1
+      : caixa.c0;
+  const pesoDaFaixa = faixas[faixaDoAlvo] ?? 1;
+  if (pesoAlvo !== undefined && pesoAlvo > 0) faixas[faixaDoAlvo] = pesoAlvo;
+  const novoPeso = pesoNovo !== undefined && pesoNovo > 0 ? pesoNovo : pesoDaFaixa;
+  faixas.splice(indice, 0, novoPeso);
+  if (vertical)
+    nova.areas.splice(
+      indice,
+      0,
+      nova.colunas.map(() => VAZIO),
+    );
+  else
+    nova.areas = nova.areas.map((linha) => {
+      const copia = [...linha];
+      copia.splice(indice, 0, VAZIO);
+      return copia;
+    });
+  const retanguloNovo: Retangulo = vertical
+    ? { c0: caixa.c0, c1: caixa.c1, l0: indice, l1: indice + 1 }
+    : { c0: indice, c1: indice + 1, l0: caixa.l0, l1: caixa.l1 };
+  if (nova.vagas) {
+    nova.vagas = apararVagas(
+      nova.vagas.map((vaga) =>
+        vertical
+          ? {
+              ...vaga,
+              l0: vaga.l0 >= indice ? vaga.l0 + 1 : vaga.l0,
+              l1: vaga.l1 > indice ? vaga.l1 + 1 : vaga.l1,
+            }
+          : {
+              ...vaga,
+              c0: vaga.c0 >= indice ? vaga.c0 + 1 : vaga.c0,
+              c1: vaga.c1 > indice ? vaga.c1 + 1 : vaga.c1,
+            },
+      ),
+      retanguloNovo,
+    );
+  }
+  pintar(nova, retanguloNovo, novoId);
+  return nova;
 }
 
 /**

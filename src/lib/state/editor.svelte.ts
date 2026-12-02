@@ -1,7 +1,15 @@
 import { reconciliarLinhasDestacadasCodigo } from '../blocos/codigo/modelo';
 import { unirEquacoes } from '../deck/unirEquacoes';
-import { moverParaVaga, semVagas, trocar } from '../deck/grade';
-import { gradeDoLayout } from '../deck/presets';
+import {
+  igualarFaixas,
+  moverParaVaga,
+  simplificarGrade,
+  semVagas,
+  trocar,
+  type AcaoDeGrade,
+  type DirecaoInsercao,
+} from '../deck/grade';
+import { calcularPesosProporcionais, comporAutomatico, gradeDoLayout } from '../deck/presets';
 import type { ResultadoAplicacaoDivisao } from '../deck/dividir';
 import { apagarBloco, apagarSlide, criarBloco, duplicarBloco, duplicarSlide, renumerar } from '../deck/editar';
 import {
@@ -15,7 +23,7 @@ import {
 } from '../deck/ndjson';
 import { transacao, type Operacao } from '../deck/operacoes';
 import { slugDoTitulo } from '../deck/projetos';
-import { initialSlides, padNumber, readingOrder, tituloInicial } from '../data/slides';
+import { hiddenBlocks, initialSlides, padNumber, readingOrder, tituloInicial } from '../data/slides';
 import { CHAVE_I18N_DO_TIPO, NOME_DO_TIPO, type OpcoesDeBloco } from '../deck/catalogo';
 import type { BlockId, BlockType, LayoutKey, Slide, Spacing } from '../types';
 import {
@@ -40,6 +48,7 @@ import {
 import { untrack } from 'svelte';
 import { presentationTimer } from './presentationTimer.svelte';
 import { DEFAULT_SLIDE_HEIGHT_PX, DEFAULT_SLIDE_WIDTH_PX, segundosAteHorario } from '../presentation/slideDimensions';
+import { clampZoom } from '../zoom/zoomLimits';
 
 /** Teto da pilha de desfazer: um deck inteiro por gesto não pode crescer sem fim. */
 const LIMITE_DO_HISTORICO = 40;
@@ -144,6 +153,8 @@ class Editor {
   /** O deck inteiro ANTES de cada gesto estrutural, do mais antigo ao mais recente. */
   #historico: SnapshotEditor[] = [];
   #refazer: SnapshotEditor[] = [];
+  /** Um arrasto nas divisórias da grade já abriu o passo de histórico? */
+  #gradeEmGesto = false;
   #antesDeRemover = new Set<(ids: ReadonlySet<number>) => void>();
   /** Origem da última alteração aplicada no deck (usada pelo painel Markdown). */
   ultimaOrigemAlteracao = $state<'visual' | 'markdown' | 'externo'>('visual');
@@ -336,11 +347,18 @@ class Editor {
 
   /**
    * Bloco novo no slide ativo, DEPOIS do bloco `depois` (sem `depois`, no fim).
+   * Com `direcao`, entra exatamente naquele lado do bloco `depois`.
    * Devolve o id criado: a interface pisca e foca a linha nova com ele.
    */
-  addBlock(tipo: BlockType, depois: BlockId | null = null, opcoes: OpcoesDeBloco = {}, vaga?: number): BlockId {
+  addBlock(
+    tipo: BlockType,
+    depois: BlockId | null = null,
+    opcoes: OpcoesDeBloco = {},
+    vaga?: number,
+    direcao?: DirecaoInsercao,
+  ): BlockId {
     this.#registrar();
-    const { slide, id } = criarBloco(this.slide, tipo, depois, opcoes, idioma.atual, vaga);
+    const { slide, id } = criarBloco(this.slide, tipo, depois, opcoes, idioma.atual, vaga, direcao);
     this.replaceSlides([slide]);
     const tipoName = t(`structure.type.${CHAVE_I18N_DO_TIPO[tipo]}`);
     this.announcement =
@@ -734,6 +752,125 @@ class Editor {
       this.slide.grid.vagas !== undefined,
     );
     this.slide.layout = layout;
+  }
+
+  /**
+   * Composição automática: título compacto no topo e o resto do slide distribuído
+   * pelos pesos intrínsecos de cada tipo (blocos pesados ganham a largura toda).
+   */
+  applyAutomaticLayout() {
+    this.#registrar();
+    this.clearSwapSource();
+    const porId = new Map(this.slide.blocks.map((bloco) => [bloco.id, bloco]));
+    const blocos = readingOrder(this.slide).map((id) => porId.get(id)!);
+    const grade = comporAutomatico(blocos);
+    if (this.slide.grid.vagas !== undefined) grade.vagas = [];
+    this.slide.grid = grade;
+    this.announcement = idioma.atual === 'pt-BR' ? 'Composição automática aplicada.' : t('editor.autoLayoutApplied');
+  }
+
+  /**
+   * Gesto nas divisórias da grade (arrasto ou duplo clique). O `inicio` abre UM
+   * passo de histórico; cada quadro do arrasto só aplica a grade recebida.
+   */
+  aplicarGestoDeGrade(acao: AcaoDeGrade) {
+    if (acao.tipo === 'inicio') {
+      if (this.#gradeEmGesto) return;
+      this.#registrar();
+      this.#gradeEmGesto = true;
+      return;
+    }
+    if (acao.tipo === 'fim') {
+      this.#gradeEmGesto = false;
+      // Faixas vizinhas que ficaram idênticas viram uma só: sem divisória fantasma.
+      const simplificada = simplificarGrade(this.slide.grid);
+      if (JSON.stringify(simplificada) !== JSON.stringify(this.slide.grid)) this.slide.grid = simplificada;
+      return;
+    }
+    if (acao.tipo === 'resetar') {
+      if (!this.#gradeEmGesto) this.#registrar();
+      this.slide.grid = igualarFaixas(this.slide.grid, acao.eixo, acao.indice);
+      this.#gradeEmGesto = false;
+      return;
+    }
+    if (!this.#gradeEmGesto) {
+      this.#registrar();
+      this.#gradeEmGesto = true;
+    }
+    this.slide.grid = acao.grade;
+  }
+
+  /** Pesos prontos das colunas (pills 50/50, 60/40…). Ignora valores inválidos. */
+  setColumnWeights(pesos: readonly number[]): boolean {
+    if (pesos.length !== this.slide.grid.colunas.length || pesos.some((peso) => !(peso > 0))) return false;
+    if (JSON.stringify(pesos) === JSON.stringify(this.slide.grid.colunas)) return false;
+    this.#registrar();
+    this.slide.grid = { ...this.slide.grid, colunas: [...pesos] };
+    return true;
+  }
+
+  /** Reequilibra as colunas pelo conteúdo de cada uma (teto de razão de 2,5:1). */
+  balanceGridColumns(): boolean {
+    const pesos = calcularPesosProporcionais(this.slide);
+    if (pesos.length !== this.slide.grid.colunas.length) return false;
+    this.#registrar();
+    this.slide.grid = { ...this.slide.grid, colunas: pesos };
+    this.announcement = idioma.atual === 'pt-BR' ? 'Colunas equilibradas pelo conteúdo.' : t('editor.gridBalanced');
+    return true;
+  }
+
+  /** Densidade tipográfica DESTE slide (Compacto/Equilibrado/Generoso). */
+  setSlideContentScale(escala: number) {
+    const valor = clampZoom(escala);
+    if ((this.slide.contentScale ?? 1) === valor) return;
+    this.#registrar();
+    // "Equilibrado" volta ao padrão: some com o campo em vez de gravar 1.
+    if (valor === 1) delete this.slide.contentScale;
+    else this.slide.contentScale = valor;
+    this.announcement = idioma.atual === 'pt-BR' ? 'Densidade do slide atualizada.' : t('editor.slideDensityUpdated');
+  }
+
+  /**
+   * Tira do slide os blocos que a composição deixou de fora e os leva para um
+   * slide novo logo depois, com composição automática. Sem blocos ocultos, não
+   * mexe em nada e devolve `false`.
+   */
+  moveHiddenBlocksToNewSlide(): boolean {
+    const ocultos = hiddenBlocks(this.slide);
+    const idsOcultos = new Set(ocultos.map((bloco) => bloco.id));
+    const visiveis = new Set(this.slide.blocks.filter((bloco) => !idsOcultos.has(bloco.id)).map((bloco) => bloco.id));
+    if (!ocultos.length) {
+      this.announcement = idioma.atual === 'pt-BR' ? 'Nenhum bloco fora da composição.' : t('editor.noHiddenBlocks');
+      return false;
+    }
+    const id = proximoIdLivreDeSlide(this.slides);
+    if (id === null) return false;
+    const indice = this.slides.indexOf(this.slide);
+    const base = this.slide;
+    const novo: Slide = {
+      id,
+      layout: base.layout,
+      square: base.square,
+      category: base.category,
+      number: padNumber(indice + 2),
+      footer: base.footer,
+      ...(base.secao !== undefined && { secao: base.secao }),
+      ...(base.spacing && { spacing: base.spacing }),
+      blocks: JSON.parse(JSON.stringify(ocultos)) as Slide['blocks'],
+      grid: comporAutomatico(ocultos),
+    };
+    this.#registrar();
+    this.clearSwapSource();
+    base.blocks = base.blocks.filter((bloco) => visiveis.has(bloco.id));
+    this.slides.splice(indice + 1, 0, novo);
+    this.slides = renumerar(this.slides);
+    this.active = indice + 1;
+    this.selectedBlock = null;
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? `${ocultos.length} bloco(s) movido(s) para um slide novo.`
+        : t('editor.blocksMovedToNewSlide', { count: ocultos.length });
+    return true;
   }
 
   /**

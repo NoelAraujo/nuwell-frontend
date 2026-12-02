@@ -1,9 +1,11 @@
 <script lang="ts">
   import { FAMILIES, GOAL_COUNTS, GOAL_LABELS, GOAL_ORDER, LAYOUTS, matchesSearch, shortName } from '../data/layouts';
   import { CHAVE_I18N_DO_TIPO } from '../deck/catalogo';
+  import { DENSIDADES_DO_SLIDE } from '../deck/presets';
   import type { DiagramRect, LayoutDefinition, LayoutGoal, LayoutKey, Measurement, Slide } from '../types';
   import Icon, { type IconName } from './Icon.svelte';
   import { idioma, t } from '../state/idioma.svelte';
+  import { editor } from '../state/editor.svelte';
 
   interface Props {
     slide: Slide;
@@ -28,7 +30,6 @@
     compare: 'compare',
     steps: 'steps',
     organize: 'organize',
-    layers: 'layers',
   };
 
   /**
@@ -51,7 +52,7 @@
   const currentKey = $derived(slide.layout);
   const currentMeasure = $derived(measurement?.layouts.get(currentKey) ?? null);
   const fits = (layout: LayoutDefinition) => measurement?.layouts.get(layout.key)?.fits ?? false;
-  const filtering = $derived(goal !== null || query.trim() !== '');
+  const filtering = $derived(goal !== null || query.trim() !== '' || hideBlocked);
   const shown = $derived(
     measurement
       ? LAYOUTS.filter(
@@ -90,6 +91,52 @@
   };
   const goalName = (id: LayoutGoal) => (idioma.atual === 'pt-BR' ? GOAL_LABELS[id] : t(`layout.goal.${id}`));
 
+  /**
+   * Barra rápida de arquétipos elásticos: aplica direto a forma mais comum, sem
+   * passar pela lista inteira. "Grade auto" recomposição automática pelos pesos
+   * intrínsecos dos blocos.
+   */
+  const ARQUETIPOS: readonly { id: string; layout?: LayoutKey }[] = [
+    { id: 'stack', layout: 'stack' },
+    { id: 'columns', layout: 'columns' },
+    { id: 'left', layout: 'photo' },
+    { id: 'right', layout: 'split' },
+    { id: 'auto' },
+  ];
+  const arquetipoAtivo = (arquetipo: { layout?: LayoutKey }) => !!arquetipo.layout && slide.layout === arquetipo.layout;
+  function aplicarArquetipo(arquetipo: { layout?: LayoutKey }) {
+    if (arquetipo.layout) onapply(arquetipo.layout);
+    else editor.applyAutomaticLayout();
+  }
+
+  /** Pills de proporção: só valem com DUAS colunas, que é onde a razão tem sentido. */
+  const proporcoes = [
+    { a: 5, b: 5 },
+    { a: 6, b: 4 },
+    { a: 7, b: 3 },
+    { a: 4, b: 6 },
+    { a: 3, b: 7 },
+  ] as const;
+  const duasColunas = $derived(slide.grid.colunas.length === 2);
+  const proporcaoAtiva = (proporcao: { a: number; b: number }) => {
+    const [primeira, segunda] = slide.grid.colunas;
+    if (primeira === undefined || segunda === undefined) return false;
+    const total = primeira + segunda;
+    if (!(total > 0)) return false;
+    return Math.abs(primeira / total - proporcao.a / (proporcao.a + proporcao.b)) < 0.01;
+  };
+  function aplicarProporcao(proporcao: { a: number; b: number }) {
+    editor.setColumnWeights([proporcao.a / 10, proporcao.b / 10]);
+  }
+
+  const densidadeAtual = $derived(
+    DENSIDADES_DO_SLIDE.reduce((melhor, item) =>
+      Math.abs(item.escala - (slide.contentScale ?? 1)) < Math.abs(melhor.escala - (slide.contentScale ?? 1))
+        ? item
+        : melhor,
+    ),
+  );
+
   function emphasisIndex(rects: DiagramRect[]) {
     const largest = Math.max(...rects.filter((rect) => !rect.vaga).map((rect) => rect.w * rect.h));
     return rects.findIndex((rect) => !rect.vaga && rect.w * rect.h === largest);
@@ -103,6 +150,7 @@
   function clearFilters() {
     goal = null;
     query = '';
+    hideBlocked = false;
     searchInput?.focus();
   }
 </script>
@@ -176,6 +224,20 @@
       </button>
     {/each}
   </nav>
+  <div class="layout-quick" role="group" aria-label={t('layout.quick')}>
+    {#each ARQUETIPOS as arquetipo (arquetipo.id)}
+      <button
+        type="button"
+        class="layout-quick-chip"
+        class:active={arquetipoAtivo(arquetipo)}
+        aria-pressed={arquetipoAtivo(arquetipo)}
+        data-archetype={arquetipo.id}
+        onclick={() => aplicarArquetipo(arquetipo)}
+      >
+        {t(`layout.archetype.${arquetipo.id}`)}
+      </button>
+    {/each}
+  </div>
   <div class="layout-library-tools">
     <div class="layout-search">
       <Icon name="search" /><input
@@ -195,24 +257,34 @@
           <Icon name="close" />
         </button>{/if}
     </div>
-  </div>
-  <div class="settings-row layout-keep-slots">
-    <div>
-      <b>{t('layout.keepSlots')}</b>
-      <p>{hasFixedAreas || !keepSlots ? t('layout.keepSlotsHelp') : t('layout.keepSlotsUnavailable')}</p>
-    </div>
     <button
       type="button"
-      id="layout-keep-slots"
-      class="settings-switch"
-      role="switch"
-      aria-checked={keepSlots}
-      aria-label={t('layout.keepSlots')}
-      onclick={() => onkeepslots(!keepSlots)}
+      class="layout-tool-chip"
+      class:active={hideBlocked}
+      aria-pressed={hideBlocked}
+      title={t('layout.hideIncompatibleHelp')}
+      onclick={() => (hideBlocked = !hideBlocked)}
     >
-      <span></span>
+      <Icon name="eye-off" /><span>{t('layout.hideIncompatible')}</span>
     </button>
   </div>
+  {#if duasColunas}
+    <div class="layout-proportions" role="group" aria-label={t('layout.proportions')}>
+      <span>{t('layout.proportions')}</span>
+      {#each proporcoes as proporcao (proporcao.a + '-' + proporcao.b)}
+        <button
+          type="button"
+          class="layout-proportion"
+          class:active={proporcaoAtiva(proporcao)}
+          aria-pressed={proporcaoAtiva(proporcao)}
+          data-proportion={`${proporcao.a}/${proporcao.b}`}
+          onclick={() => aplicarProporcao(proporcao)}
+        >
+          {proporcao.a * 10}/{proporcao.b * 10}
+        </button>
+      {/each}
+    </div>
+  {/if}
   <div class="goal-picker-body">
     <!-- A prévia saiu, mas o aviso dela não podia sair junto: é o que diz QUAIS
          blocos ficariam fora do slide. Ele vale para a composição aplicada. -->
@@ -225,6 +297,12 @@
               {t('layout.wouldBeLeftOut')}
             </li>{/each}
         </ul>
+        <div class="layout-notice-actions">
+          <button type="button" onclick={() => editor.moveHiddenBlocksToNewSlide()}>
+            {t('layout.moveMissing')}
+          </button>
+          <button type="button" onclick={() => editor.desfazer()}>{t('layout.undoLayout')}</button>
+        </div>
       </div>
     {/if}
     <div class="layout-results">
@@ -253,22 +331,42 @@
     </div>
   </div>
   <div class="layout-extra-options" id="layout-extra-options" hidden={!extraOptionsOpen}>
-    <div class="settings-row">
+    <div class="settings-row layout-keep-slots">
       <div>
-        <b>{t('layout.hideIncompatible')}</b>
-        <p>{t('layout.hideIncompatibleHelp')}</p>
+        <b>{t('layout.keepSlots')}</b>
+        <p>{hasFixedAreas || !keepSlots ? t('layout.keepSlotsHelp') : t('layout.keepSlotsUnavailable')}</p>
       </div>
       <button
         type="button"
-        id="layout-hide-blocked"
+        id="layout-keep-slots"
         class="settings-switch"
         role="switch"
-        aria-checked={hideBlocked}
-        aria-label={t('layout.hideIncompatible')}
-        onclick={() => (hideBlocked = !hideBlocked)}
+        aria-checked={keepSlots}
+        aria-label={t('layout.keepSlots')}
+        onclick={() => onkeepslots(!keepSlots)}
       >
         <span></span>
       </button>
+    </div>
+    <div class="settings-row layout-density-row">
+      <div>
+        <b>{t('layout.density')}</b>
+        <p>{t('layout.densityHelp')}</p>
+      </div>
+      <div class="layout-density" role="group" aria-label={t('layout.density')}>
+        {#each DENSIDADES_DO_SLIDE as densidade (densidade.id)}
+          <button
+            type="button"
+            class="layout-density-option"
+            class:active={densidadeAtual.id === densidade.id}
+            aria-pressed={densidadeAtual.id === densidade.id}
+            data-density={densidade.id}
+            onclick={() => editor.setSlideContentScale(densidade.escala)}
+          >
+            {t(`layout.density.${densidade.id}`)}
+          </button>
+        {/each}
+      </div>
     </div>
   </div>
   <footer class="goal-picker-footer">
