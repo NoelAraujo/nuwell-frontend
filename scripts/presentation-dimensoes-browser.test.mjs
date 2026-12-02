@@ -60,7 +60,15 @@ test('ajuste à tela sem sair do editor e apresentação em tela cheia', { timeo
       async () => (await import('/src/lib/state/editor.svelte.ts')).editor.selectedBlock,
     );
     assert.equal(selecao.blockId, 'tela');
+    // O destaque do bloco agora vive nas configurações do slide: desligar e ligar
+    // de novo reexibe o contorno dispensado pelo clique fora.
+    await page.locator('#slide-settings-trigger').click();
+    const configDoSlide = page.locator('dialog[data-janela="slide-settings"]');
+    await configDoSlide.waitFor();
     await page.locator('#slide-highlight-trigger').click();
+    await page.locator('#slide-highlight-trigger').click();
+    await page.keyboard.press('Escape');
+    await configDoSlide.waitFor({ state: 'hidden' });
     assert.equal(await blocoNoPalco.evaluate((el) => el.classList.contains('is-selected')), true);
     const relatorio = [];
     for (const [preset, tamanho] of [

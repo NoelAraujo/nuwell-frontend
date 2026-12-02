@@ -26,6 +26,11 @@
   import { SobDemanda } from '../windows/sobDemanda.svelte';
   import { sangriaDoSlide } from '../deck/sangria';
   import { registrarFigura } from '../block-studio/figura/registro';
+  import { salvarImagemProjeto } from '../projetos/api';
+  import { pastaLocal } from '../projetos/pastaLocal.svelte';
+  import { TIPOS_DE_IMAGEM, slugDoTitulo } from '../deck/projetos';
+  import { ehArquivoCodigo, extensaoDoArquivo, linguagemPorExtensao } from '../blocos/codigo/codigoExtensoes';
+  import type { LayoutKey } from '../types';
 
   // Componentes que aparecem só sob demanda (toolbar de bloco, cronômetro,
   // card de anotações): o código de cada um baixa no primeiro uso.
@@ -83,17 +88,21 @@
   let selecaoSemContorno = $state.raw<typeof editor.selectedBlock>(null);
   const contornoDispensado = $derived(selecaoSemContorno !== null && selecaoSemContorno === editor.selectedBlock);
   const destaqueAtivo = $derived(editor.selectionHighlight && !contornoDispensado);
+  // Ligar o destaque de novo (preferência do slide) devolve o contorno na hora.
+  let destaqueAnterior = editor.selectionHighlight;
+  $effect(() => {
+    const atual = editor.selectionHighlight;
+    if (atual === destaqueAnterior) return;
+    destaqueAnterior = atual;
+    selecaoSemContorno = null;
+  });
 
   function dispensarContorno(event: PointerEvent) {
     if (somenteLeitura || !editor.selectedBlock || !(event.target instanceof Element)) return;
-    if (event.target.closest('#slide-highlight-trigger')) return;
     if (preview?.contains(event.target) && event.target.closest('[data-block]')) return;
+    // Mexer na interface flutuante (janelas) não é "clicar fora" do bloco.
+    if (event.target.closest('dialog')) return;
     selecaoSemContorno = editor.selectedBlock;
-  }
-
-  function alternarDestaque() {
-    editor.selectionHighlight = !destaqueAtivo;
-    selecaoSemContorno = null;
   }
 
   const toolBlock = $derived(
@@ -180,6 +189,247 @@
   function setEditMode(enabled: boolean) {
     editMode = enabled;
     storage.gravar(editModeStorageKey, String(enabled));
+  }
+
+  /** Sai do modo de edição de texto, gravando o campo em edição antes de fechar. */
+  function sairDoModoEdicao() {
+    if (inlineEditBlock) {
+      slideView?.salvarEdicaoInline();
+      inlineEditBlock = null;
+      inlineOriginal = null;
+    }
+    setEditMode(false);
+  }
+
+  // O banner do topo promete Esc: quem o cumpre é este ouvinte, e só com o modo
+  // ligado. Um campo de edição inline trata o próprio Esc antes (defaultPrevented).
+  $effect(() => {
+    if (!editMode) return;
+    const aoTeclar = (evento: KeyboardEvent) => {
+      if (evento.key !== 'Escape' || evento.defaultPrevented) return;
+      if (document.querySelector('dialog:modal')) return;
+      evento.preventDefault();
+      sairDoModoEdicao();
+    };
+    window.addEventListener('keydown', aoTeclar);
+    return () => window.removeEventListener('keydown', aoTeclar);
+  });
+
+  // --- Popover rápido de layout ---------------------------------------------
+  /** Os layouts mais usados no dia a dia; o seletor completo fica em "Mais opções". */
+  const LAYOUTS_RAPIDOS: readonly { key: LayoutKey; pt: string; en: string }[] = [
+    { key: 'coluna', pt: 'Uma coluna', en: 'One column' },
+    { key: 'stack', pt: 'Empilhado', en: 'Stacked' },
+    { key: 'columns', pt: 'Duas colunas', en: 'Two columns' },
+    { key: 'center', pt: 'Título central', en: 'Centered title' },
+    { key: 'split', pt: 'Dividido', en: 'Split' },
+    { key: 'photo', pt: 'Imagem em destaque', en: 'Featured image' },
+  ];
+  let layoutAberto = $state(false);
+  let layoutGatilho = $state<HTMLButtonElement>();
+
+  function alternarLayout() {
+    layoutAberto = !layoutAberto;
+  }
+
+  function aplicarLayoutRapido(key: LayoutKey) {
+    editor.applyLayout(key);
+    layoutAberto = false;
+  }
+
+  function abrirMaisOpcoesDeSlide() {
+    layoutAberto = false;
+    onsettings();
+  }
+
+  $effect(() => {
+    if (!layoutAberto) return;
+    const aoApontar = (evento: PointerEvent) => {
+      const alvo = evento.target;
+      if (alvo instanceof Node && layoutGatilho?.contains(alvo)) return;
+      if (alvo instanceof Element && alvo.closest('.stage-layout-popover')) return;
+      layoutAberto = false;
+    };
+    const aoTeclar = (evento: KeyboardEvent) => {
+      if (evento.key !== 'Escape') return;
+      evento.preventDefault();
+      layoutAberto = false;
+      layoutGatilho?.focus({ preventScroll: true });
+    };
+    window.addEventListener('pointerdown', aoApontar, true);
+    window.addEventListener('keydown', aoTeclar);
+    return () => {
+      window.removeEventListener('pointerdown', aoApontar, true);
+      window.removeEventListener('keydown', aoTeclar);
+    };
+  });
+
+  // --- Arquivos soltos ou colados no palco ----------------------------------
+  let arquivosArrastando = $state(false);
+  let inserindoArquivos = $state(false);
+  const arrastaArquivos = (evento: DragEvent) => Boolean(evento.dataTransfer?.types.includes('Files'));
+
+  function aceitarArquivosNoPalco(evento: DragEvent) {
+    if (somenteLeitura || !arrastaArquivos(evento)) return;
+    evento.preventDefault();
+    if (evento.dataTransfer) evento.dataTransfer.dropEffect = 'copy';
+    arquivosArrastando = true;
+  }
+
+  function sairDoArrastoDeArquivos(evento: DragEvent) {
+    if (!arquivosArrastando) return;
+    const destino = evento.relatedTarget;
+    if (destino instanceof Node && (evento.currentTarget as HTMLElement | null)?.contains(destino)) return;
+    arquivosArrastando = false;
+  }
+
+  function soltarArquivosNoPalco(evento: DragEvent) {
+    if (somenteLeitura || !arrastaArquivos(evento)) return;
+    evento.preventDefault();
+    arquivosArrastando = false;
+    const arquivos = Array.from(evento.dataTransfer?.files ?? []);
+    if (arquivos.length) void inserirArquivos(arquivos);
+  }
+
+  /** Ctrl+V de imagem fora de campo de texto; o restante da colagem segue normal. */
+  function colarArquivos(evento: ClipboardEvent) {
+    if (somenteLeitura || evento.defaultPrevented) return;
+    const alvo = evento.target;
+    if (
+      alvo instanceof Element &&
+      alvo.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),math-field')
+    )
+      return;
+    const arquivos = Array.from(evento.clipboardData?.files ?? []);
+    if (!arquivos.length) return;
+    evento.preventDefault();
+    void inserirArquivos(arquivos);
+  }
+
+  /** Extensão da imagem pelo tipo do arquivo; sem tipo, pelo nome. */
+  function extensaoDeImagem(arquivo: File): string | null {
+    const porTipo = Object.entries(TIPOS_DE_IMAGEM).find(([, tipo]) => tipo === arquivo.type)?.[0];
+    if (porTipo) return porTipo;
+    const extensao = extensaoDoArquivo(arquivo.name);
+    return extensao && TIPOS_DE_IMAGEM[extensao] ? extensao : null;
+  }
+
+  /** CSV/TSV em cabeçalho + linhas, com aspas, vírgula ou tabulação e colunas alinhadas. */
+  function tabelaDeDelimitado(texto: string, delimitador: string): { cabecalhos: string[]; linhas: string[][] } | null {
+    const linhas: string[][] = [];
+    let campo = '';
+    let linha: string[] = [];
+    let entreAspas = false;
+    for (let i = 0; i < texto.length; i++) {
+      const caractere = texto[i]!;
+      if (entreAspas) {
+        if (caractere !== '"') campo += caractere;
+        else if (texto[i + 1] === '"') {
+          campo += '"';
+          i++;
+        } else entreAspas = false;
+      } else if (caractere === '"') entreAspas = true;
+      else if (caractere === delimitador) {
+        linha.push(campo);
+        campo = '';
+      } else if (caractere === '\n') {
+        linha.push(campo);
+        linhas.push(linha);
+        linha = [];
+        campo = '';
+      } else if (caractere !== '\r') campo += caractere;
+    }
+    if (campo || linha.length) {
+      linha.push(campo);
+      linhas.push(linha);
+    }
+    const preenchidas = linhas.filter((celulas) => celulas.some((celula) => celula.trim() !== ''));
+    if (!preenchidas.length) return null;
+    const cabecalhos = preenchidas[0]!.map((celula) => celula.trim());
+    const largura = cabecalhos.length;
+    if (!largura) return null;
+    return {
+      cabecalhos,
+      linhas: preenchidas
+        .slice(1)
+        .map((celulas) => Array.from({ length: largura }, (_, i) => (celulas[i] ?? '').trim())),
+    };
+  }
+
+  async function inserirArquivos(arquivos: readonly File[]) {
+    if (inserindoArquivos) return;
+    inserindoArquivos = true;
+    const projeto = autossave.nome || slugDoTitulo(editor.title);
+    let figuras = 0;
+    let codigos = 0;
+    let tabelas = 0;
+    let semProjeto = 0;
+    let recusados = 0;
+    try {
+      for (const arquivo of arquivos) {
+        const extensao = extensaoDeImagem(arquivo);
+        if (extensao) {
+          if (!autossave.nome) {
+            semProjeto++;
+            continue;
+          }
+          const nome = `fig-${Date.now().toString(36)}.${extensao}`;
+          const imagem = await salvarImagemProjeto(projeto, nome, arquivo);
+          await pastaLocal.espelharImagem(projeto, nome, arquivo);
+          editor.addBlockWithData('figura', { imagem, alt: arquivo.name.replace(/\.[^.]+$/, '') });
+          figuras++;
+          continue;
+        }
+        if (ehArquivoCodigo(arquivo.name)) {
+          const codigo = await arquivo.text();
+          editor.addBlockWithData('codigo', { codigo, linguagem: linguagemPorExtensao(arquivo.name) ?? '' });
+          codigos++;
+          continue;
+        }
+        if (/\.(csv|tsv)$/i.test(arquivo.name)) {
+          const dados = tabelaDeDelimitado(await arquivo.text(), /\.tsv$/i.test(arquivo.name) ? '\t' : ',');
+          if (!dados) {
+            recusados++;
+            continue;
+          }
+          editor.addBlockWithData('tabela', dados);
+          tabelas++;
+          continue;
+        }
+        recusados++;
+      }
+      const partes: string[] = [];
+      if (figuras) partes.push(idioma.atual === 'pt-BR' ? `${figuras} imagem(ns)` : `${figuras} image(s)`);
+      if (codigos) partes.push(idioma.atual === 'pt-BR' ? `${codigos} código(s)` : `${codigos} source file(s)`);
+      if (tabelas) partes.push(idioma.atual === 'pt-BR' ? `${tabelas} tabela(s)` : `${tabelas} table(s)`);
+      const anuncio: string[] = [];
+      if (partes.length)
+        anuncio.push(
+          idioma.atual === 'pt-BR'
+            ? `Inserido no slide: ${partes.join(', ')}.`
+            : `Inserted in the slide: ${partes.join(', ')}.`,
+        );
+      if (semProjeto)
+        anuncio.push(
+          idioma.atual === 'pt-BR'
+            ? 'Abra um projeto para inserir imagens por arrasto.'
+            : 'Open a project to insert images by drag.',
+        );
+      if (recusados)
+        anuncio.push(
+          idioma.atual === 'pt-BR' ? 'Arquivos não reconhecidos foram ignorados.' : 'Unrecognized files were ignored.',
+        );
+      if (anuncio.length) editor.announcement = anuncio.join(' ');
+    } catch (erro) {
+      editor.announcement =
+        erro instanceof Error
+          ? erro.message
+          : idioma.atual === 'pt-BR'
+            ? 'Não foi possível inserir os arquivos.'
+            : 'Could not insert the files.';
+    } finally {
+      inserindoArquivos = false;
+    }
   }
 
   // Trocar é trocar os nomes na grade: a fonte se ajusta à célula nova pelo CSS (`.swapped-position`).
@@ -415,15 +665,23 @@
   };
 </script>
 
-<svelte:window onpointerdown={dispensarContorno} />
+<svelte:window onpointerdown={dispensarContorno} onpaste={colarArquivos} />
 
-<main class="composition-stage" aria-label={t('stage.area')}>
+<main
+  class="composition-stage"
+  class:recebendo-arquivos={arquivosArrastando}
+  aria-label={t('stage.area')}
+  ondragover={aceitarArquivosNoPalco}
+  ondragleave={sairDoArrastoDeArquivos}
+  ondrop={soltarArquivosNoPalco}
+>
   <div class="slide-frame" class:has-entropy={editor.entropyEnabled} class:has-timer={editor.timerEnabled}>
     {#if editor.entropyEnabled}
       <EntropyBadge
         slide={editor.slide}
         projeto={autossave.nome || ''}
         {somenteLeitura}
+        ondividir={() => editor.splitSlide(editor.slide.id)}
         onativarfragmentacao={ativarFragmentacaoSlide}
         onativarrolagem={ativarRolagemSlide}
         onconvertertabela={converterTabelaEmGrafico}
@@ -439,6 +697,16 @@
           entropyHighlight = id;
         }}
       />
+    {/if}
+    {#if editMode && !somenteLeitura}
+      <div class="stage-edit-banner" role="status">
+        <Icon name="edit" />
+        <span>{idioma.atual === 'pt-BR' ? 'Modo edição de texto ativo' : 'Text edit mode is on'}</span>
+        <span class="stage-edit-banner-hint">· Esc {idioma.atual === 'pt-BR' ? 'para sair' : 'to exit'}</span>
+        <button type="button" class="stage-edit-banner-exit" onclick={sairDoModoEdicao}>
+          {idioma.atual === 'pt-BR' ? 'Sair' : 'Exit'}
+        </button>
+      </div>
     {/if}
     <button
       type="button"
@@ -563,16 +831,18 @@
           </button>
         {/if}
         <button
+          bind:this={layoutGatilho}
           type="button"
-          class="slide-highlight-trigger icon-control"
-          id="slide-highlight-trigger"
-          aria-label={destaqueAtivo ? t('stage.hideHighlight') : t('stage.showHighlight')}
-          title={destaqueAtivo ? t('stage.hideHighlight') : t('stage.showHighlight')}
-          aria-pressed={destaqueAtivo}
-          onclick={alternarDestaque}
+          class="slide-layout-trigger icon-control"
+          id="slide-layout-trigger"
+          aria-label={idioma.atual === 'pt-BR' ? 'Layout do slide' : 'Slide layout'}
+          title={idioma.atual === 'pt-BR' ? 'Layout do slide' : 'Slide layout'}
+          aria-haspopup="menu"
+          aria-expanded={layoutAberto}
+          onclick={alternarLayout}
         >
-          <Icon name="highlight" />
-          <span class="stage-pill-label">{idioma.atual === 'pt-BR' ? 'Destaque' : 'Highlight'}</span>
+          <Icon name="grid" />
+          <span class="stage-pill-label">{idioma.atual === 'pt-BR' ? 'Layout' : 'Layout'}</span>
         </button>
         <span class="stage-pill-sep" aria-hidden="true"></span>
         <button
@@ -605,11 +875,56 @@
         </button>
       </div>
     {/if}
+    {#if layoutAberto && !somenteLeitura}
+      <div
+        class="stage-layout-popover"
+        role="menu"
+        aria-label={idioma.atual === 'pt-BR' ? 'Layout do slide' : 'Slide layout'}
+      >
+        <p class="stage-layout-titulo">
+          <Icon name="grid" />{idioma.atual === 'pt-BR' ? 'Layout do slide' : 'Slide layout'}
+        </p>
+        <div class="stage-layout-opcoes">
+          {#each LAYOUTS_RAPIDOS as layout (layout.key)}
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={editor.slide.layout === layout.key}
+              class:is-current={editor.slide.layout === layout.key}
+              data-layout={layout.key}
+              onclick={() => aplicarLayoutRapido(layout.key)}
+            >
+              <Icon name="grid" />
+              <span>{idioma.atual === 'pt-BR' ? layout.pt : layout.en}</span>
+            </button>
+          {/each}
+        </div>
+        <button type="button" role="menuitem" class="stage-layout-mais" onclick={abrirMaisOpcoesDeSlide}>
+          {idioma.atual === 'pt-BR' ? 'Mais opções de slide…' : 'More slide options…'}
+        </button>
+      </div>
+    {/if}
   </div>
   {#if !somenteLeitura && slideNotes.isOpen && SlideNotesCardLoader.componente}{@const SlideNotesCard =
       SlideNotesCardLoader.componente}
     <div class="slide-notes-layer" id="slide-notes-card">
-      <SlideNotesCard slide={editor.slide} index={editor.active} onclose={closeNotes} />
+      <SlideNotesCard
+        slide={editor.slide}
+        index={editor.active}
+        onnavigate={(index) => selectSlide(index)}
+        onclose={closeNotes}
+      />
+    </div>
+  {/if}
+  {#if arquivosArrastando && !somenteLeitura}
+    <div class="stage-file-drop" role="status">
+      <Icon name="upload" />
+      <strong>{idioma.atual === 'pt-BR' ? 'Solte no palco' : 'Drop on the stage'}</strong>
+      <span>
+        {idioma.atual === 'pt-BR'
+          ? 'Imagem, código-fonte ou CSV/TSV viram um bloco do slide'
+          : 'Image, source code or CSV/TSV becomes a slide block'}
+      </span>
     </div>
   {/if}
   {#if !somenteLeitura}
@@ -646,3 +961,217 @@
     LiveActivityMonitorLoader.componente}<LiveActivityMonitor />{/if}
 {#if showStageCodeMonitor && CodeActivityMonitorLoader.componente}{@const CodeActivityMonitor =
     CodeActivityMonitorLoader.componente}<CodeActivityMonitor />{/if}
+
+<style>
+  .stage-edit-banner {
+    position: absolute;
+    inset-block-start: 8px;
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    z-index: var(--layer-slide-chrome);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100% - 16px);
+    padding: 4px 6px 4px 10px;
+    border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line));
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--ink);
+    box-shadow: var(--shadow-tile);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    pointer-events: auto;
+  }
+
+  .stage-edit-banner :global(svg) {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    color: var(--accent);
+  }
+
+  .stage-edit-banner-hint {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .stage-edit-banner-exit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 24px;
+    padding: 2px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--surface-hover);
+    color: var(--ink);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+
+  .stage-edit-banner-exit:hover:not(:disabled) {
+    background: var(--selected);
+    border-color: var(--accent);
+  }
+
+  .stage-layout-popover {
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    z-index: var(--layer-menu);
+    width: min(320px, calc(100% - 16px));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg, 8px);
+    background: var(--panel);
+    box-shadow: var(--shadow-elevated);
+  }
+
+  .stage-layout-titulo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .stage-layout-titulo :global(svg) {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+  }
+
+  .stage-layout-opcoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .stage-layout-opcoes button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 34px;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink);
+    text-align: left;
+    font-size: var(--font-size-sm);
+  }
+
+  .stage-layout-opcoes button span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+  }
+
+  .stage-layout-opcoes button :global(svg) {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    color: var(--muted);
+  }
+
+  .stage-layout-opcoes button:hover:not(:disabled) {
+    background: var(--surface-hover);
+  }
+
+  .stage-layout-opcoes button.is-current {
+    border-color: var(--accent);
+    background: var(--selected);
+  }
+
+  .stage-layout-opcoes button.is-current :global(svg) {
+    color: var(--accent);
+  }
+
+  .stage-layout-mais {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface-sunken);
+    color: var(--ink);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+  }
+
+  .stage-layout-mais:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .composition-stage.recebendo-arquivos :global(.main-preview) {
+    outline: 2px dashed var(--accent);
+    outline-offset: 6px;
+    border-radius: var(--radius-sm);
+  }
+
+  .stage-file-drop {
+    position: absolute;
+    inset: 0;
+    z-index: var(--layer-drag-preview);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 0 16px;
+    border: 2px dashed var(--accent);
+    border-radius: var(--radius-lg, 8px);
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    color: var(--ink);
+    pointer-events: none;
+  }
+
+  .stage-file-drop :global(svg) {
+    width: 28px;
+    height: 28px;
+    color: var(--accent);
+  }
+
+  .stage-file-drop strong {
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  .stage-file-drop span {
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+    text-align: center;
+    padding: 0 12px;
+  }
+
+  @media (max-width: 700px) {
+    .stage-edit-banner-hint {
+      display: none;
+    }
+
+    .stage-layout-opcoes {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

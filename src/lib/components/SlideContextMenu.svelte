@@ -189,6 +189,12 @@
       <button role="menuitem" tabindex="-1" type="button" onclick={() => run('insert-after')}>
         <Icon name="plus" /><span>{label('Slide em branco depois', 'Blank slide after')}</span>
       </button>
+      <button role="menuitem" tabindex="-1" type="button" onclick={() => run('new-slide-before')}>
+        <Icon name="presentation-plus" /><span>{label('Novo slide antes', 'New slide before')}</span>
+      </button>
+      <button role="menuitem" tabindex="-1" type="button" onclick={() => run('new-slide-after')}>
+        <Icon name="presentation-plus" /><span>{label('Novo slide depois', 'New slide after')}</span>
+      </button>
       <button role="menuitem" tabindex="-1" type="button" onclick={() => run('duplicate')}>
         <Icon name="copy" /><span>
           {label('Duplicar', 'Duplicate')}

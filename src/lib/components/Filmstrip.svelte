@@ -17,6 +17,11 @@
   import type Sortable from 'sortablejs';
   import { carregarSortable } from '../estrutura/sortable';
   import { ehArquivoCodigo } from '../blocos/codigo/codigoExtensoes';
+  import { criarBloco } from '../deck/editar';
+  import { TIPOS_DE_IMAGEM, slugDoTitulo } from '../deck/projetos';
+  import { montarSlideEmBranco } from '../state/operacoesDeSlides';
+  import { salvarImagemProjeto } from '../projetos/api';
+  import { pastaLocal } from '../projetos/pastaLocal.svelte';
   import type { Slide } from '../types';
 
   type Filtro = 'all' | 'marked' | 'hidden' | 'notes';
@@ -73,7 +78,7 @@
     null,
   );
   let sortableList = $state.raw<Sortable | null>(null);
-  let codigoArrastando = $state(false);
+  let arquivosArrastando = $state(false);
   let movedPointer = false;
   let suppressHandleClick = false;
   let lastActionRevision = untrack(() => editor.actionRevision);
@@ -132,27 +137,118 @@
   }
 
   function aceitarArrasto(evento: DragEvent): void {
-    if (somenteLeitura || !oncodigodrop || !arrastaArquivos(evento)) return;
+    if (somenteLeitura || !arrastaArquivos(evento)) return;
     evento.preventDefault();
     if (evento.dataTransfer) evento.dataTransfer.dropEffect = 'copy';
-    codigoArrastando = true;
+    arquivosArrastando = true;
   }
 
   function sairDoArrasto(evento: DragEvent): void {
-    if (!codigoArrastando) return;
+    if (!arquivosArrastando) return;
     const destino = evento.relatedTarget;
     if (destino instanceof Node && section?.contains(destino)) return;
-    codigoArrastando = false;
+    arquivosArrastando = false;
   }
 
-  function soltarArquivos(evento: DragEvent): void {
-    if (!oncodigodrop || somenteLeitura || !arrastaArquivos(evento)) return;
+  /** Posição (índice zero-based) onde os slides soltos entram: depois da miniatura sob o ponteiro. */
+  function indiceDeSoltura(evento: DragEvent): number {
+    const alvo = evento.target instanceof Element ? evento.target.closest<HTMLElement>('.filmstrip-slide') : null;
+    const indice = Number(alvo?.dataset.index);
+    return Number.isInteger(indice) && editor.slides[indice]
+      ? indice + 1
+      : Math.min(editor.active + 1, editor.slides.length);
+  }
+
+  function extensaoDeImagem(arquivo: File): string | null {
+    const porTipo = Object.entries(TIPOS_DE_IMAGEM).find(([, tipo]) => tipo === arquivo.type)?.[0];
+    if (porTipo) return porTipo;
+    const extensao = /\.([a-z0-9]+)$/i.exec(arquivo.name)?.[1]?.toLowerCase();
+    return extensao && TIPOS_DE_IMAGEM[extensao] ? extensao : null;
+  }
+
+  /** Slide novo com uma figura já salva, na composição de um slide de referência. */
+  function slideComFigura(imagem: string, alt: string, base: Slide): Slide {
+    const vazio = montarSlideEmBranco(0, base);
+    const slide = criarBloco(vazio, 'figura', null, { imagem }).slide;
+    const bloco = slide.blocks[0];
+    if (bloco?.type === 'figura') bloco.data.alt = alt;
+    return slide;
+  }
+
+  /** Imagens e Markdown soltos na mesa viram slides na posição da soltura. */
+  async function criarSlidesDosArquivos(arquivos: readonly File[], indice: number): Promise<void> {
+    const projeto = autossave.nome || slugDoTitulo(editor.title);
+    let cursor = indice;
+    let criados = 0;
+    let recusados = 0;
+    try {
+      for (const arquivo of arquivos) {
+        if (/\.(md|markdown)$/i.test(arquivo.name)) {
+          try {
+            const { converterMarkdown } = await import('../importacao/markdown');
+            const resultado = converterMarkdown(await arquivo.text(), { filename: arquivo.name, idioma: idioma.atual });
+            const ids = editor.insertSlidesAt(cursor, resultado.deck.slides);
+            cursor += ids.length;
+            criados += ids.length;
+          } catch {
+            // Conversão recusada: o arquivo não vira slide e o aviso final conta o descarte.
+            recusados++;
+          }
+          continue;
+        }
+        const extensao = extensaoDeImagem(arquivo);
+        if (!extensao) {
+          recusados++;
+          continue;
+        }
+        if (!autossave.nome) {
+          recusados++;
+          continue;
+        }
+        const nome = `fig-${Date.now().toString(36)}.${extensao}`;
+        const imagem = await salvarImagemProjeto(projeto, nome, arquivo);
+        await pastaLocal.espelharImagem(projeto, nome, arquivo);
+        const base = editor.slides[Math.max(0, cursor - 1)] ?? editor.slide;
+        const ids = editor.insertSlidesAt(cursor, [slideComFigura(imagem, arquivo.name.replace(/\.[^.]+$/, ''), base)]);
+        cursor += ids.length;
+        criados += ids.length;
+      }
+      const partes: string[] = [];
+      if (criados)
+        partes.push(
+          criados === 1
+            ? label('1 slide criado na mesa.', '1 slide created on the desk.')
+            : label(`${criados} slides criados na mesa.`, `${criados} slides created on the desk.`),
+        );
+      if (recusados)
+        partes.push(
+          label(
+            'Arquivos não reconhecidos foram ignorados (abra um projeto para soltar imagens).',
+            'Unrecognized files were ignored (open a project to drop images).',
+          ),
+        );
+      if (partes.length) editor.announcement = partes.join(' ');
+    } catch (erro) {
+      editor.announcement =
+        erro instanceof Error
+          ? erro.message
+          : label('Não foi possível criar os slides.', 'Could not create the slides.');
+    }
+  }
+
+  async function soltarArquivos(evento: DragEvent): Promise<void> {
+    if (somenteLeitura || !arrastaArquivos(evento)) return;
     evento.preventDefault();
-    codigoArrastando = false;
-    const arquivos = Array.from(evento.dataTransfer?.files ?? []).filter(
-      (arquivo) => ehArquivoCodigo(arquivo.name) || /\.zip$/i.test(arquivo.name),
+    arquivosArrastando = false;
+    const arquivos = Array.from(evento.dataTransfer?.files ?? []);
+    if (!arquivos.length) return;
+    const indice = indiceDeSoltura(evento);
+    const codigos = arquivos.filter((arquivo) => ehArquivoCodigo(arquivo.name) || /\.zip$/i.test(arquivo.name));
+    const slides = arquivos.filter(
+      (arquivo) => /\.(md|markdown)$/i.test(arquivo.name) || Boolean(extensaoDeImagem(arquivo)),
     );
-    if (arquivos.length) oncodigodrop(arquivos);
+    if (codigos.length && oncodigodrop) oncodigodrop(codigos);
+    if (slides.length) void criarSlidesDosArquivos(slides, indice);
   }
 
   $effect(() => {
@@ -213,6 +309,8 @@
         if (disposed) return;
         sortableList = SortableJS.create(element, {
           draggable: '.mesa-item-wrap',
+          // As ações rápidas da miniatura respondem ao clique; não iniciam arrasto.
+          filter: '.mesa-thumb-actions, .mesa-select-toggle',
           disabled: reordenacaoDesabilitada,
           direction: (_event, target, dragEl) => {
             const targetRect =
@@ -435,6 +533,21 @@
       focusThumbnail(id);
     });
   }
+  /**
+   * Todo `+` da mesa é o MESMO gesto: clique cria o slide com título e texto;
+   * Shift+clique cria o slide em branco.
+   */
+  function inserirSlideEm(index: number, evento: MouseEvent) {
+    if (evento.shiftKey) insertBlank(index);
+    else insertNewSlide(index);
+  }
+  /** Abre o menu do slide pelo botão `⋯` da miniatura (sem clique direito). */
+  function abrirMenuDoThumb(evento: MouseEvent, index: number) {
+    evento.preventDefault();
+    evento.stopPropagation();
+    const caixa = (evento.currentTarget as HTMLElement).getBoundingClientRect();
+    context = { open: true, x: caixa.left, y: caixa.bottom + 4, index };
+  }
   function toggleSelectionMode() {
     selecting = !selecting;
     if (!selecting) {
@@ -476,6 +589,8 @@
     const indexes = ids.map((id) => editor.slides.findIndex((item) => item.id === id));
     if (action === 'insert-before') insertBlank(Math.min(...indexes));
     else if (action === 'insert-after') insertBlank(Math.max(...indexes) + 1);
+    else if (action === 'new-slide-before') insertNewSlide(Math.min(...indexes));
+    else if (action === 'new-slide-after') insertNewSlide(Math.max(...indexes) + 1);
     else if (action === 'duplicate') {
       duplicateSelection(ids);
     } else if (action === 'delete') {
@@ -629,12 +744,15 @@
       /><path class="mesa-tab-chevron" d="m28 13 4-4 4 4" />
     </svg>
   </div>
-  {#if codigoArrastando}
+  {#if arquivosArrastando}
     <div class="mesa-code-drop" role="status">
-      <Icon name="code" />
-      <strong>{label('Solte os códigos-fonte', 'Drop the source files')}</strong>
+      <Icon name="upload" />
+      <strong>{label('Solte os arquivos na mesa', 'Drop the files on the desk')}</strong>
       <span>
-        {label('A janela em lote abre com os arquivos na fila', 'The batch window opens with the files queued')}
+        {label(
+          'Código abre a inserção em lote · imagens e .md viram slides na posição',
+          'Code opens batch insert · images and .md become slides at the position',
+        )}
       </span>
     </div>
   {/if}
@@ -816,8 +934,12 @@
               {#if visibleIndex === 0}<button
                   type="button"
                   class="mesa-insert-between mesa-insert-before"
-                  aria-label={label('Inserir slide antes do primeiro', 'Insert slide before the first')}
-                  onclick={() => insertBlank(0)}
+                  aria-label={label(
+                    'Novo slide antes do primeiro (Shift: em branco)',
+                    'New slide before the first (Shift: blank)',
+                  )}
+                  title={label('Novo slide aqui (Shift: em branco)', 'New slide here (Shift: blank)')}
+                  onclick={(event) => inserirSlideEm(0, event)}
                 >
                   <Icon name="plus" />
                 </button>{/if}
@@ -825,11 +947,11 @@
                   type="button"
                   class="mesa-insert-between"
                   aria-label={label(
-                    `Inserir slide em branco na posição ${index + 2}`,
-                    `Insert blank slide at position ${index + 2}`,
+                    `Novo slide na posição ${index + 2} (Shift: em branco)`,
+                    `New slide at position ${index + 2} (Shift: blank)`,
                   )}
-                  title={label('Inserir slide aqui', 'Insert a slide here')}
-                  onclick={() => insertBlank(index + 1)}
+                  title={label('Novo slide aqui (Shift: em branco)', 'New slide here (Shift: blank)')}
+                  onclick={(event) => inserirSlideEm(index + 1, event)}
                 >
                   <Icon name="plus" />
                 </button>{/if}
@@ -905,6 +1027,52 @@
                     <Icon name="bookmark" />
                   </span>{/if}
               </button>
+              {#if !somenteLeitura && !selecting}
+                <div
+                  class="mesa-thumb-actions"
+                  role="group"
+                  aria-label={label(`Ações do slide ${index + 1}`, `Slide ${index + 1} actions`)}
+                >
+                  <button
+                    type="button"
+                    class="mesa-thumb-action"
+                    aria-label={label(`Duplicar slide ${index + 1}`, `Duplicate slide ${index + 1}`)}
+                    title={label('Duplicar slide', 'Duplicate slide')}
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      duplicateSelection([slide.id]);
+                    }}
+                  >
+                    <Icon name="copy" />
+                  </button>
+                  <button
+                    type="button"
+                    class="mesa-thumb-action"
+                    aria-label={slide.hidden
+                      ? label(`Exibir slide ${index + 1}`, `Show slide ${index + 1}`)
+                      : label(`Ocultar slide ${index + 1}`, `Hide slide ${index + 1}`)}
+                    title={slide.hidden
+                      ? label('Exibir no deck', 'Show in deck')
+                      : label('Ocultar do deck', 'Hide from deck')}
+                    onclick={(event) => {
+                      event.stopPropagation();
+                      api.setSlidesHidden([slide.id], !slide.hidden);
+                    }}
+                  >
+                    <Icon name={slide.hidden ? 'eye' : 'eye-off'} />
+                  </button>
+                  <button
+                    type="button"
+                    class="mesa-thumb-action"
+                    aria-label={label(`Mais ações do slide ${index + 1}`, `More actions for slide ${index + 1}`)}
+                    title={label('Mais ações', 'More actions')}
+                    aria-haspopup="menu"
+                    onclick={(event) => abrirMenuDoThumb(event, index)}
+                  >
+                    <span aria-hidden="true">⋯</span>
+                  </button>
+                </div>
+              {/if}
               {#if !somenteLeitura && selecting}<button
                   type="button"
                   class="mesa-select-toggle"
@@ -926,7 +1094,8 @@
         {#if !somenteLeitura && filter === 'all' && !query}<button
             type="button"
             class="add-slide mesa-add-slide"
-            onclick={() => insertNewSlide(editor.slides.length)}
+            title={label('Novo slide (Shift: em branco)', 'New slide (Shift: blank)')}
+            onclick={(event) => inserirSlideEm(editor.slides.length, event)}
           >
             <Icon name="plus" /><span>{label('Novo slide', 'New slide')}</span>
           </button>{/if}
@@ -1008,8 +1177,8 @@
             'Novo slide com título e texto depois do atual',
             'New slide with title and text after current',
           )}
-          title={label('Novo slide', 'New slide')}
-          onclick={() => insertNewSlide(editor.active + 1)}
+          title={label('Novo slide (Shift: em branco)', 'New slide (Shift: blank)')}
+          onclick={(event) => inserirSlideEm(editor.active + 1, event)}
         >
           <Icon name="plus" />
         </button>
@@ -1090,5 +1259,65 @@
   .mesa-slide.is-subslide {
     transform: translateY(4px);
     box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .mesa-thumb-actions {
+    position: absolute;
+    inset-block-start: 4px;
+    inset-inline-start: 4px;
+    z-index: var(--layer-slide-detail);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    box-shadow: var(--shadow-tile);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-fast) ease;
+  }
+
+  .mesa-slide:hover .mesa-thumb-actions,
+  .mesa-slide:focus-within .mesa-thumb-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .mesa-thumb-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    min-height: 22px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--font-size-md);
+    line-height: 1;
+  }
+
+  .mesa-thumb-action :global(svg) {
+    width: 13px;
+    height: 13px;
+    flex-basis: 13px;
+  }
+
+  .mesa-thumb-action:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  .mesa-thumb-action[aria-haspopup='menu']:hover {
+    border-color: var(--line);
+  }
+
+  @media (hover: none) {
+    .mesa-thumb-actions {
+      opacity: 1;
+      pointer-events: auto;
+    }
   }
 </style>

@@ -15,10 +15,12 @@
   import type ImportarCodigoLoteDialogComponent from '$lib/components/ImportarCodigoLoteDialog.svelte';
   import type SlideSettingsDialogComponent from '$lib/components/SlideSettingsDialog.svelte';
   import SlideStage from '$lib/components/SlideStage.svelte';
+  import ShortcutsDialog from '$lib/components/ShortcutsDialog.svelte';
   import { atualizarCoresHarmonicas } from '$lib/block-studio/cores';
   import { accent } from '$lib/state/accent.svelte';
   import { tema } from '$lib/state/tema.svelte';
   import { editor } from '$lib/state/editor.svelte';
+  import { atalhosDaAjuda } from '$lib/state/shortcutsDialog.svelte';
   import { editorTitulo } from '$lib/state/editorTitulo.svelte';
   import { estadoEstudio } from '$lib/state/editorStudio.svelte';
   import { registrarFigura } from '$lib/block-studio/figura/registro';
@@ -431,6 +433,17 @@
     return true;
   }
 
+  /** `?` abre o cheatsheet de atalhos, fora de campos de texto e de janelas abertas. */
+  function handleShortcutsKey(event: KeyboardEvent): boolean {
+    if (event.key !== '?' || event.altKey || event.ctrlKey || event.metaKey) return false;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest(EDITABLE_SELECTOR) || document.querySelector('dialog[open]:not(.shortcuts-dialog)'))
+      return false;
+    event.preventDefault();
+    atalhosDaAjuda.alternar();
+    return true;
+  }
+
   /** Setas esquerda/direita sem modificadores navegam entre slides. */
   function handleSlideArrowKey(event: KeyboardEvent): boolean {
     const isPlainArrow =
@@ -463,6 +476,7 @@
    */
   function onkeydown(event: KeyboardEvent) {
     if (event.defaultPrevented) return;
+    if (handleShortcutsKey(event)) return;
     if (handleUndoRedoKey(event) || handleSlideArrowKey(event)) return;
     if (event.key !== 'Escape' || document.querySelector('dialog:modal')) return;
     if (event.target instanceof Element && event.target.closest('.mesa-slides,.slide-context-menu,.slide-notes-card'))
@@ -650,6 +664,7 @@
   {#if PresentationDialog.componente}{@const Janela = PresentationDialog.componente}<Janela
       bind:this={presentation}
     />{/if}
+  <ShortcutsDialog />
   {#if PdfExport.componente}{@const ExportadorPdf = PdfExport.componente}<ExportadorPdf bind:this={pdfExport} />{/if}
   {#if ImportarCodigoLote.componente}{@const JanelaCodigo = ImportarCodigoLote.componente}<JanelaCodigo
       bind:this={codigoLote}
