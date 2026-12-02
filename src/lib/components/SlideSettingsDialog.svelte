@@ -46,8 +46,10 @@
     measurement: Measurement | null;
     onapply: (layout: LayoutKey) => void;
     onkeepslots: (manter: boolean) => void;
+    /** Abre as configurações globais direto na seção de movimento. */
+    onopenglobalmotion?: () => void;
   }
-  let { slide, measurement, onapply, onkeepslots }: Props = $props();
+  let { slide, measurement, onapply, onkeepslots, onopenglobalmotion }: Props = $props();
 
   let section = $state<Section>('composition');
   let categoriesOpen = $state(false);
@@ -204,6 +206,9 @@
         <SlideBackgroundPanel {slide} />
       {:else if section === 'motion'}
         <div class="slide-motion-panel">
+          <button type="button" class="slide-motion-global-link" onclick={() => onopenglobalmotion?.()}>
+            <span>{t('slideSettings.editGlobalMotion')}</span><Icon name="chevron-right" />
+          </button>
           <section class="slide-motion-card">
             <header class="slide-motion-head">
               <div>
@@ -486,6 +491,14 @@
         </div>
       {:else}
         <div class="slide-label-fields">
+          {#if !editor.showSlideLabels}
+            <div class="slide-labels-hidden-banner" role="status">
+              <span>{t('slideSettings.labelsHiddenBanner')}</span>
+              <button type="button" onclick={() => (editor.showSlideLabels = true)}>
+                {t('slideSettings.labelsHiddenAction')}
+              </button>
+            </div>
+          {/if}
           <div class="slide-label-field">
             <label for="slide-label-category">{t('slideSettings.category')}</label>
             <input
@@ -594,6 +607,51 @@
     background: var(--panel);
     color: var(--ink);
     font-size: var(--font-size-md);
+  }
+  .slide-motion-global-link {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 2px;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+  .slide-motion-global-link:hover {
+    text-decoration: underline;
+  }
+  .slide-motion-global-link :global(svg) {
+    width: 14px;
+    height: 14px;
+  }
+  .slide-labels-hidden-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface-sunken, var(--panel));
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+  }
+  .slide-labels-hidden-banner button {
+    flex: none;
+    padding: 4px 9px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    color: var(--accent);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+  .slide-labels-hidden-banner button:hover {
+    border-color: var(--accent);
   }
   .slide-motion-granularity {
     display: grid;

@@ -14,6 +14,8 @@
   import type PdfExportComponent from '$lib/components/PdfExport.svelte';
   import type ImportarCodigoLoteDialogComponent from '$lib/components/ImportarCodigoLoteDialog.svelte';
   import type SlideSettingsDialogComponent from '$lib/components/SlideSettingsDialog.svelte';
+  import type DeckMetadataDialogComponent from '$lib/components/DeckMetadataDialog.svelte';
+  import type CommandPaletteComponent from '$lib/components/CommandPalette.svelte';
   import SlideStage from '$lib/components/SlideStage.svelte';
   import { atualizarCoresHarmonicas } from '$lib/block-studio/cores';
   import { accent } from '$lib/state/accent.svelte';
@@ -99,6 +101,12 @@
   const PainelMarkdown = new SobDemanda<typeof PainelMarkdownComponent>(
     () => import('$lib/components/PainelMarkdown.svelte'),
   );
+  const DeckMetadataDialog = new SobDemanda<typeof DeckMetadataDialogComponent>(
+    () => import('$lib/components/DeckMetadataDialog.svelte'),
+  );
+  const CommandPalette = new SobDemanda<typeof CommandPaletteComponent>(
+    () => import('$lib/components/CommandPalette.svelte'),
+  );
 
   const armazenamentoMd = armazenamentoLocal();
   const CHAVE_MD_ABERTO = 'nuwell-markdown:aberto';
@@ -155,6 +163,8 @@
   let presentation = $state<PresentationDialogComponent>();
   let pdfExport = $state<PdfExportComponent>();
   let codigoLote = $state<ImportarCodigoLoteDialogComponent>();
+  let deckMetadata = $state<DeckMetadataDialogComponent>();
+  let commandPaletteOpen = $state(false);
 
   async function exportarPdf() {
     if (await pronto(PdfExport, 'a exportação de PDF')) {
@@ -379,10 +389,40 @@
     if (await pronto(SlideSettingsDialog, 'as configurações do slide')) void settings?.open();
   }
 
-  async function openGlobalSettings() {
+  async function openGlobalSettings(section?: string) {
     if (editor.swapActive) editor.setSwapMode(false);
     if (settings?.isOpen()) settings.close();
-    if (await pronto(GlobalSettingsDialog, 'as configurações')) globalSettings?.open();
+    if (await pronto(GlobalSettingsDialog, 'as configurações')) globalSettings?.open(section);
+  }
+
+  /** Ponte da janela do slide: fecha as configurações do slide e abre o padrão global. */
+  async function openGlobalMotionFromSlide() {
+    if (settings?.isOpen()) settings.close();
+    await openGlobalSettings('motion');
+  }
+
+  async function abrirMetadados() {
+    if (await pronto(DeckMetadataDialog, 'os metadados')) {
+      await tick();
+      deckMetadata?.open();
+    }
+  }
+
+  async function abrirPaletaDeComandos() {
+    if (commandPaletteOpen) {
+      commandPaletteOpen = false;
+      return;
+    }
+    if (document.querySelector('dialog[open]')) return;
+    if (await pronto(CommandPalette, 'a paleta de comandos')) commandPaletteOpen = true;
+  }
+
+  function fecharPaletaDeComandos() {
+    commandPaletteOpen = false;
+  }
+
+  async function duplicarApresentacao() {
+    await navegacao.irParaDashboard('copy');
   }
 
   function toggleSwap() {
@@ -498,6 +538,14 @@
    */
   function onDocumentKeydown(event: KeyboardEvent) {
     if (!exibeEditor) return;
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && key === 'k') {
+      event.preventDefault();
+      event.stopPropagation();
+      void abrirPaletaDeComandos();
+      return;
+    }
+    if (commandPaletteOpen) return;
     if (
       (!monitorFonte.ativo || document.getElementById('presentation-dialog')?.matches(':modal')) &&
       handleContentZoomKey(event)
@@ -571,6 +619,7 @@
   <EditorHeader
     onsettings={openGlobalSettings}
     onpresent={apresentar}
+    onopenmetadata={abrirMetadados}
     oninserircodigo={abrirCodigoLoteEditor}
     {markdownAberto}
     {modoMarkdown}
@@ -632,10 +681,14 @@
       {measurement}
       onapply={(layout) => editor.applyLayout(layout)}
       onkeepslots={(manter) => editor.setKeepSlots(manter)}
+      onopenglobalmotion={openGlobalMotionFromSlide}
     />
   {/if}
   {#if GlobalSettingsDialog.componente}{@const Janela = GlobalSettingsDialog.componente}<Janela
       bind:this={globalSettings}
+    />{/if}
+  {#if DeckMetadataDialog.componente}{@const JanelaMetadados = DeckMetadataDialog.componente}<JanelaMetadados
+      bind:this={deckMetadata}
     />{/if}
   {#if editorTitulo.alvo && BlockTitleStudio.componente}
     {@const alvo = editorTitulo.alvo}{@const Janela = BlockTitleStudio.componente}
@@ -654,6 +707,16 @@
   {#if ImportarCodigoLote.componente}{@const JanelaCodigo = ImportarCodigoLote.componente}<JanelaCodigo
       bind:this={codigoLote}
       modo="editor"
+    />{/if}
+  {#if commandPaletteOpen && CommandPalette.componente}{@const Paleta = CommandPalette.componente}<Paleta
+      onclose={fecharPaletaDeComandos}
+      onexportpdf={exportarPdf}
+      onpresent={apresentar}
+      ontogglemarkdown={alternarMarkdown}
+      onduplicate={duplicarApresentacao}
+      onbacktoprojects={() => void navegacao.irParaDashboard()}
+      onopensettings={(section) => void openGlobalSettings(section)}
+      ongotoslide={navegarParaSlide}
     />{/if}
   <span id="swap-announcement" class="visually-hidden" role="status" aria-live="polite">{editor.announcement}</span>
   <LayoutMeasurer slide={editor.slide} onmeasure={(result) => (measurement = result)} />

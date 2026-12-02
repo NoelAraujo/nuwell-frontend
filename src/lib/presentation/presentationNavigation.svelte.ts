@@ -7,9 +7,14 @@ const storage = armazenamentoLocal();
 class PresentationNavigation {
   scrollBeforeAdvance = $state(readScrollBeforeAdvance(storage));
 
-  toggleScrollBeforeAdvance() {
-    this.scrollBeforeAdvance = !this.scrollBeforeAdvance;
+  setScrollBeforeAdvance(value: boolean) {
+    if (this.scrollBeforeAdvance === value) return;
+    this.scrollBeforeAdvance = value;
     persistScrollBeforeAdvance(storage, this.scrollBeforeAdvance);
+  }
+
+  toggleScrollBeforeAdvance() {
+    this.setScrollBeforeAdvance(!this.scrollBeforeAdvance);
   }
 }
 

@@ -3,39 +3,48 @@ import { t, type Idioma } from '../state/idioma.svelte';
 import type { PresentationMode } from '../slides/presentationMotionConfig';
 
 /** A lista é a fonte da união: incluir uma seção aqui já a exige nos `Record<Section, …>` abaixo. */
-export const SECTIONS = [
-  'project',
-  'dimensions',
-  'transition',
-  'animation',
-  'timer',
-  'live',
-  'workspace',
-  'accent',
-  'about',
-] as const;
+export const SECTIONS = ['presentation', 'motion', 'timer', 'live', 'appearance', 'advanced'] as const;
 export type Section = (typeof SECTIONS)[number];
+
+/**
+ * Seções antigas que ainda podem estar gravadas na memória da janela ou ser
+ * chamadas por código existente. O mapa mantém `open('dimensions')` e afins
+ * funcionando depois da reorganização em seis seções.
+ */
+export const SECTION_ALIASES: Record<string, Section> = {
+  project: 'presentation',
+  dimensions: 'presentation',
+  transition: 'motion',
+  animation: 'motion',
+  timer: 'timer',
+  live: 'live',
+  workspace: 'appearance',
+  accent: 'appearance',
+  about: 'advanced',
+};
+
+/** Resolve nomes novos, apelidos antigos e valores desconhecidos para uma seção válida. */
+export function resolveSection(value: unknown): Section | undefined {
+  if (typeof value !== 'string') return undefined;
+  if ((SECTIONS as readonly string[]).includes(value)) return value as Section;
+  return SECTION_ALIASES[value];
+}
+
 export const CATEGORY_LABEL_KEYS: Record<Section, string> = {
-  project: 'settings.general',
-  dimensions: 'settings.slideDimensions',
-  transition: 'settings.transition',
-  animation: 'settings.animation',
-  timer: 'settings.timer',
+  presentation: 'settings.presentationAndLayout',
+  motion: 'settings.motionAndSteps',
+  timer: 'settings.timerAndNavigation',
   live: 'settings.liveSession',
-  workspace: 'settings.view',
-  accent: 'settings.accent',
-  about: 'settings.about',
+  appearance: 'settings.appearanceAndEditor',
+  advanced: 'settings.advancedAndAbout',
 };
 export const PREVIEW_TITLE_KEYS: Record<Section, string> = {
-  project: 'settings.previewLibrary',
-  dimensions: 'settings.previewSlideDimensions',
-  transition: 'settings.previewTransition',
-  animation: 'settings.previewAnimation',
+  presentation: 'settings.previewPresentation',
+  motion: 'settings.previewMotion',
   timer: 'settings.previewTimer',
   live: 'settings.previewProjection',
-  workspace: 'settings.previewWorkspace',
-  accent: 'settings.previewAccent',
-  about: 'settings.previewAbout',
+  appearance: 'settings.previewWorkspace',
+  advanced: 'settings.previewAbout',
 };
 
 export type AnimationPage = 'overview' | 'steps' | 'equations';
@@ -156,166 +165,99 @@ export function buildSearchIndex({
     kind: 'category',
     terms: (
       {
-        project: 'geral general presentation',
-        dimensions: 'dimensões tamanho formato slide página papel pixels cm',
-        transition: 'transição transition',
-        animation: 'animação animation motion',
-        timer: 'cronômetro timer relógio autoavanço tempo',
+        presentation:
+          'apresentação presentation layout metadados dimensões formato proporção projeção blocos margem curvatura contador rótulos identificação presets perfis',
+        motion: 'movimento motion transição animation animação etapas velocidades equações morph granularidade',
+        timer: 'cronômetro timer relógio autoavanço tempo rolagem scroll navegação avançar',
         live: 'sessão ao vivo live session pausar retomar código alunos',
-        workspace: 'visualização view workspace appearance',
-        accent:
-          'cor de destaque accent highlight color fundo apresentação background saturação imagem logo marca capivara',
-        about: 'sobre about versão version novidades changelog licença license versões lançamento release',
+        appearance:
+          'aparência appearance editor tema claro escuro accent cor destaque idioma language zoom mesa slides filmstrip densidade marca logo tela cheia',
+        advanced:
+          'avançado advanced sobre about versão version pdf normalizar auto-embed execução código unkernel erofs judge0 changelog licença',
       } satisfies Record<Section, string>
     )[sectionKey],
   }));
   const settings = [
     {
-      section: 'project',
-      label: t('settings.presentationName'),
-      target: 'project-title',
-      terms: 'nome título title name',
-    },
-    {
-      section: 'project',
+      section: 'presentation',
       label: language === 'pt-BR' ? 'Metadados da apresentação' : 'Presentation metadata',
       target: 'global-deck-metadata',
       terms: 'autor instituição assunto referências metadata author institution subject references',
     },
     {
-      section: 'project',
-      label: t('language.label'),
-      target: 'global-language',
-      terms: 'idioma language português english interface',
-    },
-    {
-      section: 'accent',
-      label: t('settings.searchTheme'),
-      target: 'global-theme-light',
-      terms: 'tema theme claro escuro light dark aparência',
-    },
-    {
-      section: 'project',
-      label: t('settings.searchPdfNormalize'),
-      target: 'global-pdf-normalize',
-      terms: 'pdf normalizar zoom exportar export imprimir print',
-    },
-    {
-      section: 'project',
-      label: t('settings.searchAutoEmbed'),
-      target: 'global-auto-embed',
-      terms: 'embed auto-embed url link vídeo video imagem image mídia media',
-    },
-    {
-      section: 'project',
-      label: t('settings.searchUnkernel'),
-      target: 'global-unkernel-code',
-      terms: 'linux unkernel kernel shell erofs wasm execução local compilador compilers',
-    },
-    {
-      section: 'project',
-      label: t('settings.searchRemoteCode'),
-      target: 'global-remote-code',
-      terms: 'remoto remote judge0 wandbox execução compilador compilers',
-    },
-    {
-      section: 'dimensions',
+      section: 'presentation',
       label: t('settings.dimensionFormat'),
       target: 'global-slide-format',
       terms: 'formato predefinido predefinição preset hd full hd 2.5k 4k a4',
     },
     {
-      section: 'dimensions',
+      section: 'presentation',
       label: t('settings.dimensionUnit'),
       target: 'global-slide-unit',
       terms: 'unidade pixels px centímetros cm medida',
     },
     {
-      section: 'dimensions',
+      section: 'presentation',
       label: t('settings.slideWidth'),
       target: 'global-slide-width',
       terms: 'largura width horizontal',
     },
     {
-      section: 'dimensions',
-      label: t('settings.blockRadius'),
-      target: 'global-block-radius',
-      terms: 'curvatura borda bordas cantos arredondado raio radius corner rounded retos',
-    },
-    {
-      section: 'dimensions',
-      label: t('settings.blockSpacing'),
-      target: 'global-block-spacing',
-      terms: 'espaçamento espaço padding gap margem entre blocos distância spacing',
-    },
-    {
-      section: 'dimensions',
-      label: t('settings.slideMargin'),
-      target: 'global-slide-margin',
-      terms: 'margem borda bordas slide padding espaço afastamento margin edge',
-    },
-    {
-      section: 'dimensions',
+      section: 'presentation',
       label: t('settings.slideHeight'),
       target: 'global-slide-height',
       terms: 'altura height vertical',
     },
     {
-      section: 'workspace',
-      label: t('settings.slideZoom'),
-      target: 'zoom',
-      terms: 'zoom tamanho escala ampliar reduzir',
+      section: 'presentation',
+      label: t('settings.proportion'),
+      target: 'presentation-proportion',
+      terms: 'proporção proporcao proporcional aspecto aspect ratio tela cheia fullscreen preencher fill slide',
     },
     {
-      section: 'workspace',
-      label: t('settings.filmstrip'),
-      target: 'global-filmstrip',
-      terms: 'miniaturas slides faixa thumbnails',
+      section: 'presentation',
+      label: t('settings.blockRadius'),
+      target: 'global-block-radius',
+      terms: 'curvatura borda bordas cantos arredondado raio radius corner rounded retos',
     },
     {
-      section: 'workspace',
-      label: t('settings.entropyAlerts'),
-      target: 'global-entropy-alerts',
-      terms: 'entropia entropy densidade visual alertas red flag sobrecarga carga visual density alerts overload',
+      section: 'presentation',
+      label: t('settings.blockSpacing'),
+      target: 'global-block-spacing',
+      terms: 'espaçamento espaço padding gap margem entre blocos distância spacing',
     },
     {
-      section: 'workspace',
+      section: 'presentation',
+      label: t('settings.slideMargin'),
+      target: 'global-slide-margin',
+      terms: 'margem borda bordas slide padding espaço afastamento margin edge',
+    },
+    {
+      section: 'presentation',
       label: t('settings.slideCounter'),
       target: 'global-slide-counter',
       terms: 'contador número slide slides apresentação counter number',
     },
     {
-      section: 'workspace',
+      section: 'presentation',
       label: t('settings.slideLabels'),
       target: 'global-slide-labels',
       terms: 'rótulo rótulos categoria número rodapé crédito labels category number footer credits',
     },
     {
-      section: 'workspace',
-      label: t('settings.textHeight'),
-      target: 'global-altura-acompanha',
-      terms: 'altura texto rolagem overflow',
-    },
-    {
-      section: 'workspace',
-      label: t('settings.scrollBeforeAdvance'),
-      target: 'global-scroll-before-advance',
-      terms: 'rolar scroll rolagem avançar passar slide etapa setas teclado overflow',
-    },
-    {
-      section: 'transition',
+      section: 'motion',
       label: t('settings.transitionBetween'),
       target: 'global-transition-options',
       terms: 'transição troca mudança slide',
     },
     {
-      section: 'transition',
+      section: 'motion',
       label: t('settings.speed'),
       target: 'slide-transition-speed',
-      terms: 'velocidade duração rápida lenta',
+      terms: 'velocidade duração rápida lenta transição',
     },
     {
-      section: 'animation',
+      section: 'motion',
       label: t('settings.animationContent'),
       target: 'global-animation-options',
       terms: 'animação conteúdo aparecer',
@@ -323,7 +265,7 @@ export function buildSearchIndex({
     ...(animationMode === 'reveal'
       ? [
           {
-            section: 'animation' as Section,
+            section: 'motion' as Section,
             label: t('settings.fragments'),
             target: 'global-animation-appear-style',
             terms: 'fragmentos etapas entrada',
@@ -333,7 +275,7 @@ export function buildSearchIndex({
     ...(animationMode === 'spotlight'
       ? [
           {
-            section: 'animation' as Section,
+            section: 'motion' as Section,
             label: t('settings.highlightStyle'),
             target: 'global-animation-spotlight-style',
             terms: 'destaque estilo foco',
@@ -343,64 +285,64 @@ export function buildSearchIndex({
     ...(animationMode !== 'static'
       ? [
           {
-            section: 'animation' as Section,
+            section: 'motion' as Section,
             label: t('settings.appearSpeed'),
             target: 'fragment-speed',
-            terms: 'velocidade duração rápida lenta',
+            terms: 'velocidade duração rápida lenta animação',
           },
         ]
       : []),
     {
-      section: 'animation',
+      section: 'motion',
       animationPage: 'steps',
       label: t('settings.animationSteps'),
       target: 'global-animation-page-title',
       terms: 'etapas conteúdo granularidade content steps granularity',
     },
     {
-      section: 'animation',
+      section: 'motion',
       animationPage: 'equations',
       label: t('settings.animationEquations'),
       target: 'global-animation-page-title',
       terms: 'equações formulas equations latex morph',
     },
     {
-      section: 'animation',
+      section: 'motion',
       animationPage: 'steps',
       label: t('settings.complexBlocks'),
       target: 'global-animation-blocks',
       terms: 'blocos complexos partes',
     },
     {
-      section: 'animation',
+      section: 'motion',
       animationPage: 'steps',
       label: t('settings.tableGranularity'),
       target: 'global-animation-table',
       terms: 'tabela tabelas linha célula table row cell',
     },
     {
-      section: 'animation',
+      section: 'motion',
       animationPage: 'steps',
       label: t('settings.codeGranularity'),
       target: 'global-animation-code',
       terms: 'código bloco linha grupo code block line group',
     },
     {
-      section: 'animation',
+      section: 'motion',
       animationPage: 'steps',
       label: t('settings.longText'),
       target: 'global-animation-text',
       terms: 'texto sentença trecho',
     },
     {
-      section: 'animation',
+      section: 'motion',
       animationPage: 'steps',
       label: t('settings.lists'),
       target: 'global-animation-list',
       terms: 'lista item',
     },
     {
-      section: 'animation',
+      section: 'motion',
       animationPage: 'equations',
       label: t('settings.equationMorph'),
       target: 'global-equation-morph',
@@ -409,14 +351,14 @@ export function buildSearchIndex({
     ...(equationMorph
       ? [
           {
-            section: 'animation' as Section,
+            section: 'motion' as Section,
             animationPage: 'equations' as AnimationPage,
             label: t('settings.equationMorphStyle'),
             target: 'global-equation-morph-style',
             terms: 'equação morph estilo efeito caixa deslizar zoom',
           },
           {
-            section: 'animation' as Section,
+            section: 'motion' as Section,
             animationPage: 'equations' as AnimationPage,
             label: t('settings.equationMorphCompletion'),
             target: 'global-equation-morph-completion',
@@ -471,6 +413,18 @@ export function buildSearchIndex({
     },
     {
       section: 'timer',
+      label: t('settings.textHeight'),
+      target: 'global-altura-acompanha',
+      terms: 'rolagem scroll overflow conteúdo altura permitir',
+    },
+    {
+      section: 'timer',
+      label: t('settings.scrollBeforeAdvance'),
+      target: 'global-scroll-before-advance',
+      terms: 'rolar scroll rolagem avançar passar slide etapa setas teclado overflow',
+    },
+    {
+      section: 'timer',
       label: t('settings.timerReset'),
       target: 'global-timer-reset',
       terms: 'reiniciar reset voltar começo',
@@ -493,47 +447,101 @@ export function buildSearchIndex({
       target: 'global-live-session-disconnect',
       terms: 'desconectar alunos disconnect students sessão ao vivo',
     },
+    {
+      section: 'appearance',
+      label: t('settings.searchTheme'),
+      target: 'global-theme-light',
+      terms: 'tema theme claro escuro light dark aparência',
+    },
     ...ACENTO_OPCOES.map((opcao) => ({
-      section: 'accent' as Section,
+      section: 'appearance' as Section,
       label: language === 'pt-BR' ? opcao.rotulo : t(`accent.${opcao.value}`),
       target: `global-accent-${opcao.value}`,
       terms: `${opcao.value} cor destaque accent color padrão default`,
     })),
     {
-      section: 'accent',
-      label: t('settings.proportion'),
-      target: 'presentation-proportion',
-      terms: 'proporção proporcao proporcional aspecto aspect ratio tela cheia fullscreen preencher fill slide',
+      section: 'appearance',
+      label: t('language.label'),
+      target: 'global-language',
+      terms: 'idioma language português english interface',
     },
     {
-      section: 'accent',
+      section: 'appearance',
+      label: t('settings.slideZoom'),
+      target: 'zoom',
+      terms: 'zoom tamanho escala ampliar reduzir',
+    },
+    {
+      section: 'appearance',
+      label: t('settings.filmstrip'),
+      target: 'global-filmstrip',
+      terms: 'miniaturas slides faixa thumbnails mesa',
+    },
+    {
+      section: 'appearance',
+      label: t('settings.entropyAlerts'),
+      target: 'global-entropy-alerts',
+      terms: 'entropia entropy densidade visual alertas red flag sobrecarga carga visual density alerts overload',
+    },
+    {
+      section: 'appearance',
       label: t('settings.surroundIntensity'),
       target: 'presentation-surround-intensity',
       terms: 'intensidade saturação saturacao fundo background intensity saturation',
     },
     {
-      section: 'accent',
+      section: 'appearance',
       label: t('settings.surroundImage'),
       target: 'presentation-surround-image-button',
       terms: 'imagem image logo logomarca ícone icone icon marca capivara instituição institution upload',
     },
     {
-      section: 'accent',
+      section: 'appearance',
       label: t('settings.surroundImagePosition'),
       target: 'presentation-surround-image-position',
       terms: 'posição posicao canto position corner',
     },
     {
-      section: 'accent',
+      section: 'appearance',
       label: t('settings.surroundImageSize'),
       target: 'presentation-surround-image-size',
       terms: 'tamanho size dimensões dimensions',
     },
     {
-      section: 'accent',
+      section: 'appearance',
       label: t('settings.surroundImageOpacity'),
       target: 'presentation-surround-image-opacity',
       terms: 'opacidade opacity transparência transparency',
+    },
+    {
+      section: 'advanced',
+      label: t('settings.searchPdfNormalize'),
+      target: 'global-pdf-normalize',
+      terms: 'pdf normalizar zoom exportar export imprimir print',
+    },
+    {
+      section: 'advanced',
+      label: t('settings.searchAutoEmbed'),
+      target: 'global-auto-embed',
+      terms: 'embed auto-embed url link vídeo video imagem image mídia media',
+    },
+    {
+      section: 'advanced',
+      label: t('settings.searchUnkernel'),
+      target: 'global-unkernel-code',
+      terms: 'linux unkernel kernel shell erofs wasm execução local compilador compilers',
+    },
+    {
+      section: 'advanced',
+      label: t('settings.searchRemoteCode'),
+      target: 'global-remote-code',
+      terms: 'remoto remote judge0 wandbox execução compilador compilers',
+    },
+    {
+      section: 'advanced',
+      label: t('settings.about'),
+      target: 'global-about-changelog',
+      terms: 'sobre about versão version novidades changelog licença license',
     },
   ] satisfies Omit<SearchEntry, 'kind'>[];
   return [...categories, ...settings.map((entry) => ({ kind: 'setting' as const, ...entry }))];

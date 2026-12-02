@@ -292,6 +292,151 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
   color: var(--muted);
   font-size: var(--font-size-sm);
 }
+.global-settings .settings-section-heading.settings-subheading {
+  margin-top: 26px;
+  margin-bottom: 12px;
+}
+.global-settings .settings-section-heading.settings-subheading h3,
+.global-settings .settings-section-heading.settings-subheading h4 {
+  color: var(--ink);
+  font-size: var(--font-size-lg);
+  letter-spacing: -0.01em;
+}
+.global-settings .settings-inline-help {
+  max-width: 52ch;
+  margin: -2px 0 10px;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+.global-settings .settings-presets {
+  margin: 0 0 20px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg, 8px);
+  background: var(--surface-sunken, var(--panel));
+}
+.global-settings .settings-presets-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 10px;
+}
+.global-settings .settings-presets-heading b {
+  color: var(--ink);
+  font-size: var(--font-size-md);
+}
+.global-settings .settings-presets-heading p {
+  max-width: 52ch;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+.global-settings .settings-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+.global-settings .settings-preset {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--ink);
+  text-align: left;
+}
+.global-settings .settings-preset:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+.global-settings .settings-preset > svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin-top: 1px;
+  color: var(--accent);
+}
+.global-settings .settings-preset > span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.global-settings .settings-preset b {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+.global-settings .settings-preset small {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+.global-settings .settings-presets-notice {
+  margin-top: 10px;
+  color: var(--accent);
+  font-size: var(--font-size-sm);
+}
+.global-settings .settings-collapsible {
+  margin: 18px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+.global-settings .settings-collapsible > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.global-settings .settings-collapsible > summary::-webkit-details-marker {
+  display: none;
+}
+.global-settings .settings-collapsible > summary > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.global-settings .settings-collapsible > summary svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.global-settings .settings-collapsible > summary small {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+.global-settings .settings-collapsible > summary::after {
+  content: '▾';
+  grid-column: 2;
+  color: var(--muted);
+  transition: transform 120ms ease;
+}
+.global-settings .settings-collapsible[open] > summary::after {
+  transform: rotate(180deg);
+}
+.global-settings .settings-collapsible-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--line);
+}
+.global-settings .settings-motion-block {
+  margin-top: 18px;
+}
+.global-settings .settings-motion-block > h4 {
+  margin: 0 0 6px;
+}
+.global-settings .settings-motion-block .settings-subpages {
+  margin-top: 14px;
+}
 .global-settings .global-field {
   display: flex;
   flex-direction: column;
