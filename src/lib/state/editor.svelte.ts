@@ -1,8 +1,12 @@
 import { reconciliarLinhasDestacadasCodigo } from '../blocos/codigo/modelo';
+import { desvincularCopiaTimeline } from '../blocos/timeline/ligacao';
 import { unirEquacoes } from '../deck/unirEquacoes';
 import {
   igualarFaixas,
+  inserirJunto,
   moverParaVaga,
+  remover,
+  retangulos,
   simplificarGrade,
   semVagas,
   trocar,
@@ -28,6 +32,7 @@ import { CHAVE_I18N_DO_TIPO, NOME_DO_TIPO, type OpcoesDeBloco } from '../deck/ca
 import type { BlockId, BlockType, LayoutKey, Slide, Spacing } from '../types';
 import {
   duplicarSlidesSelecionados,
+  ID_MAXIMO_DE_SLIDE,
   montarSlideEmBranco,
   moverSelecaoParaSecao,
   moverSelecaoUmaPosicao,
@@ -366,6 +371,28 @@ class Editor {
     return id;
   }
 
+  /**
+   * Bloco novo cujo conteúdo já nasce pronto (código solto, tabela de CSV,
+   * figura arrastada). Um gesto só: criar e preencher não pedem dois Ctrl+Z.
+   */
+  addBlockWithData(
+    tipo: BlockType,
+    dados: Record<string, unknown>,
+    depois: BlockId | null = null,
+    vaga?: number,
+  ): BlockId | null {
+    this.#registrar();
+    const { slide, id } = criarBloco(this.slide, tipo, depois, {}, idioma.atual, vaga);
+    const bloco = slide.blocks.find((item) => item.id === id);
+    if (!bloco) return null;
+    bloco.data = { ...bloco.data, ...dados } as typeof bloco.data;
+    this.replaceSlides([slide]);
+    const tipoName = t(`structure.type.${CHAVE_I18N_DO_TIPO[tipo]}`);
+    this.announcement =
+      idioma.atual === 'pt-BR' ? `Bloco "${NOME_DO_TIPO[tipo]}" criado.` : t('editor.blockCreated', { name: tipoName });
+    return id;
+  }
+
   /** Cópia do bloco logo depois dele, com id livre. `null` quando o bloco não existe. */
   duplicateBlock(id: BlockId): BlockId | null {
     const feito = duplicarBloco(this.slide, id);
@@ -601,6 +628,174 @@ class Editor {
     this.#registrar();
     slide.notes = notes === '' ? undefined : notes;
     this.announcement = idioma.atual === 'pt-BR' ? 'Anotações atualizadas no editor.' : t('editor.notesUpdated');
+  }
+
+  // --- Dividir, derivar e reinserir blocos -----------------------------------
+
+  /**
+   * O slide que nasce de outro: herda seção, tema e aparência, mas não as
+   * anotações nem os sinais de organização (marcado, oculto).
+   */
+  #slideDerivado(origem: Slide, id: number, blocks: Slide['blocks'], grid: Slide['grid'], number = ''): Slide {
+    return {
+      id,
+      layout: origem.layout,
+      square: origem.square,
+      category: origem.category,
+      number,
+      footer: origem.footer,
+      blocks,
+      grid,
+      ...(origem.secao !== undefined && { secao: origem.secao }),
+      ...(origem.subsecao !== undefined && { subsecao: origem.subsecao }),
+      ...(origem.spacing !== undefined && { spacing: origem.spacing }),
+      ...(origem.contentScale !== undefined && { contentScale: origem.contentScale }),
+      ...(origem.autoFragment !== undefined && { autoFragment: origem.autoFragment }),
+      ...(origem.semRotulos !== undefined && { semRotulos: origem.semRotulos }),
+      ...(origem.subslide && { subslide: true }),
+      ...(origem.motion !== undefined && { motion: JSON.parse(JSON.stringify(origem.motion)) }),
+      ...(origem.credit !== undefined && { credit: origem.credit }),
+      ...(origem.fundo !== undefined && { fundo: JSON.parse(JSON.stringify(origem.fundo)) }),
+      ...(origem.referencias !== undefined && { referencias: JSON.parse(JSON.stringify(origem.referencias)) }),
+    };
+  }
+
+  /**
+   * Parte o slide em dois logo depois de `afterBlockId` (sem ele, na metade da
+   * ordem de leitura). A segunda metade vira um slide novo imediatamente depois,
+   * com a mesma seção e o mesmo tema, e o slide novo fica ativo. Um gesto só.
+   */
+  splitSlide(slideId: number, afterBlockId?: BlockId): boolean {
+    const indice = this.slides.findIndex((slide) => slide.id === slideId);
+    const origem = this.slides[indice];
+    if (!origem) return false;
+    const ordem = readingOrder(origem);
+    if (ordem.length < 2) {
+      this.announcement =
+        idioma.atual === 'pt-BR'
+          ? 'Este slide tem um bloco só: não há o que dividir.'
+          : 'This slide has a single block: there is nothing to split.';
+      return false;
+    }
+    const corte = afterBlockId === undefined ? Math.ceil(ordem.length / 2) - 1 : ordem.indexOf(afterBlockId);
+    if (corte < 0 || corte >= ordem.length - 1) {
+      this.announcement =
+        idioma.atual === 'pt-BR'
+          ? 'Escolha um bloco que ainda tenha blocos depois dele.'
+          : 'Choose a block that still has blocks after it.';
+      return false;
+    }
+    const id = proximoIdLivreDeSlide(this.slides);
+    if (id === null) return false;
+    const primeiros = new Set(ordem.slice(0, corte + 1));
+    const blocosPrimeira = origem.blocks.filter((bloco) => primeiros.has(bloco.id));
+    const blocosSegunda = origem.blocks.filter((bloco) => !primeiros.has(bloco.id));
+    const gradePrimeira = blocosSegunda.reduce((grade, bloco) => remover(grade, bloco.id), origem.grid);
+    const gradeSegunda = gradeDoLayout(
+      origem.layout,
+      blocosSegunda,
+      blocosSegunda.map((bloco) => bloco.id),
+      origem.grid.vagas !== undefined,
+    );
+    const primeiro: Slide = { ...origem, blocks: blocosPrimeira, grid: gradePrimeira };
+    const segundo = this.#slideDerivado(origem, id, blocosSegunda, gradeSegunda);
+    const resultado = this.aplicarOperacoes([
+      { op: 'replace-slide', s: idDeSlide(origem.id), slide: primeiro },
+      { op: 'insert-slide', slide: segundo, depois: idDeSlide(origem.id) },
+    ]);
+    if (!resultado.ok) {
+      this.announcement = resultado.erro;
+      return false;
+    }
+    const indiceNovo = this.slides.findIndex((slide) => slide.id === id);
+    this.active = indiceNovo >= 0 ? indiceNovo : indice;
+    this.selectedBlock = null;
+    this.#limparRealces();
+    this.announcement =
+      idioma.atual === 'pt-BR' ? 'Slide dividido em dois. Ctrl+Z desfaz.' : 'Slide split in two. Ctrl+Z undoes it.';
+    return true;
+  }
+
+  /**
+   * Tira o bloco do slide e o leva para um slide novo logo depois, preservando o
+   * conteúdo. É o "enviar para novo slide" dos blocos fora da grade.
+   */
+  moveBlockToNewSlide(slideId: number, blockId: BlockId): boolean {
+    const indice = this.slides.findIndex((slide) => slide.id === slideId);
+    const origem = this.slides[indice];
+    const bloco = origem?.blocks.find((item) => item.id === blockId);
+    if (!origem || !bloco) return false;
+    const id = proximoIdLivreDeSlide(this.slides);
+    if (id === null) return false;
+    const movido = JSON.parse(JSON.stringify(bloco)) as Slide['blocks'][number];
+    const semBloco = apagarBloco(origem, blockId).slide;
+    const novo = this.#slideDerivado(origem, id, [movido], gradeDoLayout('coluna', [movido], [movido.id]));
+    const resultado = this.aplicarOperacoes([
+      { op: 'replace-slide', s: idDeSlide(origem.id), slide: semBloco },
+      { op: 'insert-slide', slide: novo, depois: idDeSlide(origem.id) },
+    ]);
+    if (!resultado.ok) {
+      this.announcement = resultado.erro;
+      return false;
+    }
+    this.active = this.slides.findIndex((slide) => slide.id === id);
+    this.selectedBlock = { slideId: id, blockId };
+    this.#limparRealces();
+    this.announcement = idioma.atual === 'pt-BR' ? 'Bloco enviado para um slide novo.' : 'Block moved to a new slide.';
+    return true;
+  }
+
+  /** Devolve um bloco fora da grade à composição (numa área vazia ou numa linha nova). */
+  reinstateHiddenBlock(slideId: number, blockId: BlockId): boolean {
+    const slide = this.slides.find((item) => item.id === slideId);
+    const bloco = slide?.blocks.find((item) => item.id === blockId);
+    if (!slide || !bloco || retangulos(slide.grid).has(blockId)) return false;
+    const grade = inserirJunto(slide.grid, blockId, null, false);
+    const resultado = this.aplicarOperacoes([{ op: 'grid', s: idDeSlide(slide.id), g: grade }]);
+    if (!resultado.ok) {
+      this.announcement = resultado.erro;
+      return false;
+    }
+    this.selectedBlock = { slideId, blockId };
+    this.announcement = idioma.atual === 'pt-BR' ? 'Bloco reinserido na grade.' : 'Block restored to the grid.';
+    return true;
+  }
+
+  /**
+   * Insere slides prontos (importação de Markdown, imagens soltas na mesa) na
+   * posição pedida, com ids novos e numeração refeita. Um gesto só.
+   */
+  insertSlidesAt(index: number, origens: readonly Slide[]): number[] {
+    if (!Number.isInteger(index) || index < 0 || index > this.slides.length || !origens.length) return [];
+    const usados = this.slides.map((slide) => slide.id);
+    let proximo = Math.max(0, ...usados) + 1;
+    const novos: Slide[] = [];
+    for (const origem of origens) {
+      while (usados.includes(proximo) && proximo <= ID_MAXIMO_DE_SLIDE) proximo++;
+      if (proximo > ID_MAXIMO_DE_SLIDE) return [];
+      const copia = JSON.parse(JSON.stringify(origem)) as Slide;
+      copia.id = proximo++;
+      copia.number = '';
+      copia.blocks.forEach(desvincularCopiaTimeline);
+      usados.push(copia.id);
+      novos.push(copia);
+    }
+    this.#registrar();
+    const lista = [...this.slides];
+    lista.splice(index, 0, ...novos);
+    this.slides = renumerar(lista);
+    this.active = index;
+    this.selectedBlock = null;
+    this.#limparRealces();
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? novos.length === 1
+          ? 'Slide inserido.'
+          : `${novos.length} slides inseridos.`
+        : novos.length === 1
+          ? 'Slide inserted.'
+          : `${novos.length} slides inserted.`;
+    return novos.map((slide) => slide.id);
   }
 
   /**

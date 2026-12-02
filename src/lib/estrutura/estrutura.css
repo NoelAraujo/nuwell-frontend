@@ -339,13 +339,13 @@
   background: color-mix(in srgb, var(--selected) 70%, transparent);
   border-color: var(--line);
 }
-.estrutura-slide > .estrutura-linha {
+.estrutura-slide-topo > .estrutura-linha {
   min-height: 34px;
 }
-.estrutura-slide > .estrutura-linha .rot b {
+.estrutura-slide-topo > .estrutura-linha .rot b {
   font-size: 12.5px;
 }
-.estrutura-slide.atual > .estrutura-linha .ord {
+.estrutura-slide.atual .estrutura-slide-topo .ord {
   color: var(--accent);
   font-weight: 700;
 }
@@ -920,7 +920,7 @@
   background: var(--selected);
   border-color: var(--accent);
 }
-.estrutura-slide.alvo > .estrutura-linha .ord {
+.estrutura-slide.alvo .estrutura-slide-topo .ord {
   color: var(--accent);
   font-weight: 700;
 }
@@ -1020,4 +1020,85 @@
 .estrutura .estrutura-blocos .estrutura-linha[aria-pressed='true'] .ord {
   color: var(--accent);
   font-weight: 700;
+}
+
+/* LINHA DO SLIDE: o nome abre o slide e o `⋯` guarda as ações de organização. */
+.estrutura-slide-topo {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.estrutura-slide-topo > .estrutura-linha {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.estrutura-slide-mais {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-size-md);
+  line-height: 1;
+  opacity: 0.65;
+}
+.estrutura-slide:hover .estrutura-slide-mais,
+.estrutura-slide:focus-within .estrutura-slide-mais,
+.estrutura-slide-mais[aria-expanded='true'] {
+  opacity: 1;
+}
+.estrutura-slide-mais:hover:not(:disabled),
+.estrutura-slide-mais[aria-expanded='true'] {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.estrutura-menu-slide {
+  margin: 2px 0 4px;
+}
+.estrutura-menu-slide button {
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-height: 30px;
+}
+.estrutura-menu-slide button svg {
+  width: 14px;
+  height: 14px;
+}
+.estrutura-oculto {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+}
+.estrutura-oculto-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease;
+}
+.estrutura-oculto:hover .estrutura-oculto-acoes,
+.estrutura-oculto:focus-within .estrutura-oculto-acoes {
+  opacity: 1;
+}
+.estrutura-oculto-acoes .icon-control {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.estrutura-oculto-acoes .icon-control:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--accent);
+}
+.estrutura-oculto-acoes .icon-control svg {
+  width: 14px;
+  height: 14px;
+  flex-basis: 14px;
 }

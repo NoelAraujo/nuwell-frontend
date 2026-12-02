@@ -202,6 +202,27 @@
       </div>
       {#if section === 'composition'}
         <LayoutPicker {slide} {measurement} {onapply} {onkeepslots} hidden={false} />
+        <div class="settings-row slide-highlight-row">
+          <div>
+            <b>{pt ? 'Destacar o bloco selecionado' : 'Highlight the selected block'}</b>
+            <p>
+              {pt
+                ? 'Mostra o contorno do bloco escolhido no palco. O mesmo ajuste fica nas preferências do editor.'
+                : 'Shows the outline of the selected block on the stage. The same setting lives in the editor preferences.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="settings-switch"
+            id="slide-highlight-trigger"
+            role="switch"
+            aria-label={pt ? 'Destacar o bloco selecionado' : 'Highlight the selected block'}
+            aria-checked={editor.selectionHighlight}
+            onclick={() => (editor.selectionHighlight = !editor.selectionHighlight)}
+          >
+            <span></span>
+          </button>
+        </div>
       {:else if section === 'background'}
         <SlideBackgroundPanel {slide} />
       {:else if section === 'motion'}

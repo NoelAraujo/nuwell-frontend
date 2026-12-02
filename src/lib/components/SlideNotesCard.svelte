@@ -7,7 +7,12 @@
   import type { Slide } from '../types';
   import Icon from './Icon.svelte';
 
-  let { slide, index, onclose }: { slide: Slide; index: number; onclose: () => void } = $props();
+  let {
+    slide,
+    index,
+    onnavigate,
+    onclose,
+  }: { slide: Slide; index: number; onnavigate?: (index: number) => void; onclose: () => void } = $props();
   let field: HTMLTextAreaElement;
   let value = $state(untrack(() => slide.notes ?? ''));
   let notesState = $state<'saved' | 'dirty' | 'saving' | 'error'>('saved');
@@ -16,10 +21,34 @@
   let snapshotValue = untrack(() => value);
   let writeSerial = 0;
   const SAVE_DEBOUNCE_MS = 500;
+  /** Ritmo médio de fala usado para estimar a duração do slide a partir das palavras. */
+  const PALAVRAS_POR_MINUTO = 130;
 
-  const heading = $derived(idioma.atual === 'pt-BR' ? 'Anotações' : 'Notes');
-  const textareaLabel = $derived(idioma.atual === 'pt-BR' ? 'Anotações do slide atual' : 'Notes for current slide');
-  const placeholder = $derived(idioma.atual === 'pt-BR' ? 'Anotações da fala' : 'Speaker notes');
+  const pt = $derived(idioma.atual === 'pt-BR');
+  const heading = $derived(pt ? 'Anotações' : 'Notes');
+  const textareaLabel = $derived(pt ? 'Anotações do slide atual' : 'Notes for current slide');
+  const placeholder = $derived(pt ? 'Anotações da fala' : 'Speaker notes');
+  const palavras = $derived.by(() => {
+    const texto = value.trim();
+    return texto ? texto.split(/\s+/).filter(Boolean).length : 0;
+  });
+  const tempoDeFala = $derived.by(() => {
+    if (!palavras) return '';
+    const segundos = Math.max(1, Math.round((palavras / PALAVRAS_POR_MINUTO) * 60));
+    const minutos = Math.floor(segundos / 60);
+    const resto = segundos % 60;
+    if (!minutos) return pt ? `~${segundos} s` : `~${segundos}s`;
+    if (!resto) return pt ? `~${minutos} min` : `~${minutos} min`;
+    return pt ? `~${minutos} min ${resto} s` : `~${minutos} min ${resto}s`;
+  });
+  const rotuloDaContagem = $derived.by(() => {
+    if (!palavras) return pt ? 'Sem palavras' : 'No words';
+    const contagem = pt
+      ? `${palavras} palavra${palavras === 1 ? '' : 's'}`
+      : `${palavras} word${palavras === 1 ? '' : 's'}`;
+    return `${contagem} · ${tempoDeFala} ${pt ? 'de fala' : 'speaking'}`;
+  });
+
   const conflictMessage = $derived(
     idioma.atual === 'pt-BR'
       ? 'Há conflito com a versão salva; resolva no cabeçalho'
@@ -117,6 +146,14 @@
     onclose();
   }
 
+  /** Troca de slide sem fechar o card; o efeito acima grava o texto do slide que sai. */
+  function navegar(delta: -1 | 1) {
+    const destino = index + delta;
+    if (destino < 0 || destino >= editor.slides.length) return;
+    if (onnavigate) onnavigate(destino);
+    else editor.selectSlide(destino);
+  }
+
   function onCardKeydown(event: KeyboardEvent) {
     if (event.key !== 'Escape') return;
     event.preventDefault();
@@ -149,6 +186,29 @@
       <h2 id="slide-notes-heading">{heading}</h2>
       <p>Slide {index + 1} · {titleText(slide)}</p>
     </div>
+    <div class="slide-notes-nav" role="group" aria-label={pt ? 'Navegar entre slides' : 'Navigate between slides'}>
+      <button
+        type="button"
+        class="slide-notes-nav-button"
+        disabled={index <= 0}
+        aria-label={pt ? 'Slide anterior' : 'Previous slide'}
+        title={pt ? 'Slide anterior' : 'Previous slide'}
+        onclick={() => navegar(-1)}
+      >
+        <Icon name="chevron-left" />
+      </button>
+      <span class="slide-notes-nav-count" aria-hidden="true">{index + 1}/{editor.slides.length}</span>
+      <button
+        type="button"
+        class="slide-notes-nav-button"
+        disabled={index >= editor.slides.length - 1}
+        aria-label={pt ? 'Próximo slide' : 'Next slide'}
+        title={pt ? 'Próximo slide' : 'Next slide'}
+        onclick={() => navegar(1)}
+      >
+        <Icon name="chevron-right" />
+      </button>
+    </div>
     <button
       type="button"
       class="slide-notes-close"
@@ -171,5 +231,13 @@
   <footer class="slide-notes-footer" class:is-saving={notesState === 'saving'} class:is-error={notesState === 'error'}>
     <span class="slide-notes-state-dot" aria-hidden="true"></span>
     <span role="status" aria-live="polite">{stateLabel}</span>
+    <span
+      class="slide-notes-count"
+      title={pt
+        ? 'Contagem de palavras e tempo estimado a ~130 palavras por minuto'
+        : 'Word count and time estimated at ~130 words per minute'}
+    >
+      {rotuloDaContagem}
+    </span>
   </footer>
 </aside>

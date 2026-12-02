@@ -41,6 +41,7 @@
   import { editor } from '../state/editor.svelte';
   import { estadoEstudio } from '../state/editorStudio.svelte';
   import { abrirEstudioTitulo } from '../state/editorTitulo.svelte';
+  import { slideNotes } from '../state/slideNotes.svelte';
   import { idioma, t } from '../state/idioma.svelte';
   import { contentScale } from '../zoom/contentScale.svelte';
   import type { BlockId, BlockType, Slide } from '../types';
@@ -335,6 +336,8 @@
   // --- Menu de tipos e confirmação de apagar ---------------------------------
   /** Onde o menu de tipos está aberto: no slide, DEPOIS de qual bloco (`null` = no fim). */
   let menu = $state<{ slide: number; depois: BlockId | null } | null>(null);
+  /** O menu `⋯` da linha do slide (ações de organização, dividir e notas). */
+  let menuDoSlide = $state<number | null>(null);
   /** O que espera confirmação: apagar o último bloco do slide, ou apagar o slide. */
   let confirmar = $state<{ tipo: 'bloco' | 'slide'; slide: number; bloco: BlockId | null } | null>(null);
 
@@ -714,6 +717,19 @@
     return () => document.removeEventListener('pointerdown', aoApontarFora, true);
   });
 
+  // O menu `⋯` do slide fecha ao apontar fora dele (a linha que o abriu tem o
+  // próprio estado no `aria-expanded`).
+  $effect(() => {
+    if (menuDoSlide === null) return;
+    const aoApontarFora = (event: PointerEvent) => {
+      const alvo = event.target as Element | null;
+      if (alvo?.closest('.estrutura-menu-slide, .estrutura-slide-mais')) return;
+      menuDoSlide = null;
+    };
+    document.addEventListener('pointerdown', aoApontarFora, true);
+    return () => document.removeEventListener('pointerdown', aoApontarFora, true);
+  });
+
   // --- Inserir bloco pelo trilho ----------------------------------------------
 
   /** Depois do bloco selecionado (ou realçado); sem referência, entra no fim. */
@@ -794,7 +810,11 @@
     if (paleta && paletaElemento) void tick().then(posicionarPaleta);
   });
 
-  /** Escolheu um tipo no card do trilho: cria no slide ativo e reabre a árvore. */
+  /**
+   * Escolheu um tipo no card do trilho: cria no slide ativo. Inserir pelo palco
+   * NÃO abre a Estrutura sozinha; se ela já estava aberta, o bloco novo é
+   * selecionado e a linha dele pisca.
+   */
   function criarBlocoPelaPaleta(tipo: BlockType) {
     const depois = paleta?.depois ?? null;
     const vaga = paleta?.vaga;
@@ -803,8 +823,13 @@
     paleta = null;
     registrarRecente(tipo);
     const id = editor.addBlock(tipo, depois, {}, vaga, direcao);
+    if (!aberta) {
+      editor.selectedBlock = { slideId, blockId: id };
+      editor.highlight = id;
+      piscar({ slide: slideId, bloco: id });
+      return;
+    }
     fixados.add(slideId);
-    aberta = true;
     destacarBlocoNovo(slideId, id);
   }
 
@@ -817,8 +842,62 @@
   const fecharMenus = () => {
     menu = null;
     confirmar = null;
+    menuDoSlide = null;
   };
   const menuAbertoEm = (slide: Slide, depois: BlockId | null) => menu?.slide === slide.id && menu.depois === depois;
+  const menuDoSlideAberto = (slide: Slide) => menuDoSlide === slide.id;
+
+  function abrirMenuDoSlide(slide: Slide) {
+    const jaAberto = menuDoSlideAberto(slide);
+    fecharMenus();
+    menuDoSlide = jaAberto ? null : slide.id;
+  }
+
+  function alternarOcultoDoSlide(slide: Slide) {
+    fecharMenus();
+    editor.setSlidesHidden([slide.id], !slide.hidden);
+    piscar({ slide: slide.id, bloco: null });
+  }
+
+  function alternarMarcadoDoSlide(slide: Slide) {
+    fecharMenus();
+    editor.setSlidesMarked([slide.id], !slide.marked);
+    piscar({ slide: slide.id, bloco: null });
+  }
+
+  function alternarSubslideDoSlide(slide: Slide) {
+    if (indiceDe(slide.id) === 0) return;
+    fecharMenus();
+    editor.setSlidesSubslide([slide.id], !slide.subslide);
+    piscar({ slide: slide.id, bloco: null });
+  }
+
+  function dividirOSlide(slide: Slide) {
+    fecharMenus();
+    selecionarSlide(slide);
+    editor.splitSlide(slide.id);
+    piscar({ slide: slide.id, bloco: null });
+  }
+
+  function abrirNotasDoSlide(slide: Slide) {
+    fecharMenus();
+    selecionarSlide(slide);
+    slideNotes.open();
+  }
+
+  /** Bloco fora da grade: vira um slide novo logo depois deste. */
+  function enviarOcultoParaNovoSlide(slide: Slide, id: BlockId) {
+    fecharMenus();
+    editor.moveBlockToNewSlide(slide.id, id);
+    piscar({ slide: editor.slide.id, bloco: id });
+  }
+
+  /** Bloco fora da grade: volta para a composição, numa área vazia ou linha nova. */
+  function reinserirOcultoNaGrade(slide: Slide, id: BlockId) {
+    fecharMenus();
+    editor.reinstateHiddenBlock(slide.id, id);
+    piscar({ slide: slide.id, bloco: id });
+  }
 
   function abrirMenu(slide: Slide, depois: BlockId | null) {
     confirmar = null;
@@ -905,7 +984,7 @@
         paleta = null;
         return;
       }
-      if (menu || confirmar) {
+      if (menu || confirmar || menuDoSlide !== null) {
         event.preventDefault();
         fecharMenus();
         return;
@@ -1156,7 +1235,7 @@
       ...COMUM,
       group: { name: 'slides', pull: false, put: false },
       draggable: '.estrutura-slide',
-      handle: '.estrutura-slide > .estrutura-linha',
+      handle: '.estrutura-slide-topo > .estrutura-linha',
       onStart: () => {
         arrastando = 'slide';
         hover.clear();
@@ -1522,16 +1601,77 @@
             aria-label={aberto(slide) ? t('structure.closeSlide') : t('structure.openSlide')}
             onclick={() => alternar(slide)}
           ></button>
-          <button
-            type="button"
-            class="estrutura-linha"
-            aria-current={slide.id === editor.slide.id ? 'true' : undefined}
-            onclick={() => selecionarSlide(slide)}
-            onkeydown={(event) => teclaNoSlide(event, slide)}
-          >
-            <span class="ord">{String(i + 1).padStart(2, '0')}</span>
-            <span class="rot"><b>{no?.titulo}</b> <span>{nomeDoLayout(slide)}</span></span>
-          </button>
+          <div class="estrutura-slide-topo">
+            <button
+              type="button"
+              class="estrutura-linha"
+              aria-current={slide.id === editor.slide.id ? 'true' : undefined}
+              onclick={() => selecionarSlide(slide)}
+              onkeydown={(event) => teclaNoSlide(event, slide)}
+            >
+              <span class="ord">{String(i + 1).padStart(2, '0')}</span>
+              <span class="rot"><b>{no?.titulo}</b> <span>{nomeDoLayout(slide)}</span></span>
+            </button>
+            <button
+              type="button"
+              class="icon-control estrutura-slide-mais"
+              aria-label={pt(`Ações do slide ${i + 1}`, `Slide ${i + 1} actions`)}
+              title={pt('Ações do slide', 'Slide actions')}
+              aria-haspopup="menu"
+              aria-expanded={menuDoSlideAberto(slide)}
+              onclick={() => abrirMenuDoSlide(slide)}
+            >
+              <span aria-hidden="true">⋯</span>
+            </button>
+          </div>
+          {#if menuDoSlideAberto(slide)}
+            <ul
+              class="estrutura-menu estrutura-menu-slide"
+              role="menu"
+              aria-label={pt('Ações do slide', 'Slide actions')}
+            >
+              <li>
+                <button type="button" role="menuitem" onclick={() => alternarOcultoDoSlide(slide)}>
+                  <Icon name={slide.hidden ? 'eye' : 'eye-off'} /><span>
+                    {slide.hidden
+                      ? pt('Exibir na apresentação', 'Show in presentation')
+                      : pt('Ocultar do deck', 'Hide from deck')}
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button type="button" role="menuitem" onclick={() => alternarMarcadoDoSlide(slide)}>
+                  <Icon name="bookmark" /><span>
+                    {slide.marked ? pt('Remover marcação', 'Remove mark') : pt('Marcar slide', 'Mark slide')}
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button type="button" role="menuitem" disabled={i === 0} onclick={() => alternarSubslideDoSlide(slide)}>
+                  <Icon name="steps" /><span>
+                    {slide.subslide
+                      ? pt('Promover a slide principal', 'Promote to main slide')
+                      : pt('Tornar sub-slide', 'Make sub-slide')}
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={slide.blocks.length < 2}
+                  onclick={() => dividirOSlide(slide)}
+                >
+                  <Icon name="swap" /><span>{pt('Dividir slide', 'Split slide')}</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" role="menuitem" onclick={() => abrirNotasDoSlide(slide)}>
+                  <Icon name="notes" /><span>{pt('Notas do slide', 'Slide notes')}</span>
+                </button>
+              </li>
+            </ul>
+          {/if}
           <div class="filhos">
             <div>
               <ol
@@ -1615,6 +1755,29 @@
                     <li class="estrutura-oculto" title={t('structure.gridHides')}>
                       <span class="ord" aria-hidden="true">·</span>
                       <span class="rot"><b>{bloco.nome}</b> <span>{bloco.resumo}</span></span>
+                      <span class="estrutura-oculto-acoes">
+                        <button
+                          type="button"
+                          class="icon-control"
+                          title={pt('Enviar para novo slide', 'Send to a new slide')}
+                          aria-label={pt(
+                            `Enviar ${bloco.nome} para um slide novo`,
+                            `Send ${bloco.nome} to a new slide`,
+                          )}
+                          onclick={() => enviarOcultoParaNovoSlide(slide, bloco.id)}
+                        >
+                          <Icon name="presentation-plus" />
+                        </button>
+                        <button
+                          type="button"
+                          class="icon-control"
+                          title={pt('Reinserir na grade', 'Restore to the grid')}
+                          aria-label={pt(`Reinserir ${bloco.nome} na grade`, `Restore ${bloco.nome} to the grid`)}
+                          onclick={() => reinserirOcultoNaGrade(slide, bloco.id)}
+                        >
+                          <Icon name="grid" />
+                        </button>
+                      </span>
                     </li>
                   {/each}
                 </ul>

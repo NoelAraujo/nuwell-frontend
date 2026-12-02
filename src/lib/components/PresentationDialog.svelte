@@ -66,6 +66,13 @@
   import { estadoResolucao } from '../state/editorResolucao.svelte';
   import PresentationLoupeOverlay from './PresentationLoupeOverlay.svelte';
   import { construirMapa2D, moverHorizontal, moverVertical, posicao2D } from '../presentation/navegacao2d';
+  import QrCode from './QrCode.svelte';
+  import LazySlide from './LazySlide.svelte';
+  import { formatarCodigoAcesso } from '../backend/codigoAcesso';
+  import { sessionStore } from '../backend/sessionStore.svelte';
+  import { temBackend } from '../backend/configuracao';
+  import { ControlePausaSessao } from '../blocos/atividade/pausaSessao.svelte';
+  import { atalhosDaAjuda } from '../state/shortcutsDialog.svelte';
 
   /** Presets aceitos pelo motor de fluxo: a preferência do usuário + os da timeline. */
   type PresetDeTransicao = SlideTransition | 'slide-x' | 'slide-y';
@@ -102,6 +109,14 @@
   let timerHoldExpanded = $state(false);
   let notasVisiveis = $state(false);
   let lupaAtiva = $state(false);
+  /** Tela apagada do apresentador: preta (B) ou branca (W). */
+  let telaApagada = $state<'preta' | 'branca' | null>(null);
+  /** Grade rápida de miniaturas (G). */
+  let gradeAberta = $state(false);
+  let gradeFoco = $state(0);
+  /** Painel projetável da sessão ao vivo com QR Code (Q). */
+  let sessaoAberta = $state(false);
+  const pausaDaSessao = new ControlePausaSessao();
   const autoAdvanceEnabled = $derived(editor.timerEnabled && editor.timerAutoAdvance);
   let larguraJanela = $state(0);
   let alturaJanela = $state(0);
@@ -162,6 +177,23 @@
   );
   const timerRingColor = $derived(timerRingColorFor(timerFinished, timerProgress));
   const notasDoSlide = $derived((slide.notes ?? '').trim());
+  const codigoDaSessao = $derived(sessionStore.accessCode || sessionStore.sessionId);
+  const codigoFormatado = $derived(formatarCodigoAcesso(codigoDaSessao || '--------'));
+  const podeMostrarSessao = $derived(temBackend() || Boolean(codigoDaSessao));
+  const caminhoDeEntrada = $derived(`/join?code=${encodeURIComponent(codigoDaSessao)}`);
+  const urlDeEntrada = $derived(
+    typeof window === 'undefined' ? caminhoDeEntrada : `${window.location.origin}${caminhoDeEntrada}`,
+  );
+  /** O QR local cobre até 100 caracteres; acima disso o caminho relativo basta no celular do aluno. */
+  const textoDoQr = $derived(urlDeEntrada.length <= 100 ? urlDeEntrada : caminhoDeEntrada);
+  const alunosConectados = $derived.by(() => {
+    const interativa = liveActivityStore.activeProgress;
+    if (interativa) {
+      if ('students' in interativa) return interativa.students.length;
+      if ('responses' in interativa) return interativa.responses.length;
+    }
+    return codeActivityStore.activeProgress?.students.length ?? 0;
+  });
   const temImagemNoSlide = $derived(
     slide.blocks.some(
       (b) =>
@@ -260,6 +292,11 @@
       observer?.disconnect();
       morphObserver?.disconnect();
     };
+  });
+
+  // O painel da sessão mostra o estado real de pausa do servidor ao abrir.
+  $effect(() => {
+    if (sessaoAberta) void pausaDaSessao.sincronizar();
   });
 
   export async function open(startIndex = editor.active, requestBrowserFullscreen = false) {
@@ -847,8 +884,65 @@
     else backward();
   }
 
+  function alternarTelaApagada(tom: 'preta' | 'branca') {
+    telaApagada = telaApagada === tom ? null : tom;
+  }
+
+  function abrirGrade() {
+    gradeFoco = Math.max(0, visiblePosition);
+    gradeAberta = true;
+    void tick().then(() => focarNaGrade(gradeFoco));
+  }
+
+  function fecharGrade() {
+    gradeAberta = false;
+  }
+
+  function focarNaGrade(posicao: number) {
+    dialog?.querySelector<HTMLElement>(`[data-grade-pos="${posicao}"]`)?.focus({ preventScroll: true });
+  }
+
+  function moverNaGrade(passo: number) {
+    const total = visibleIndexes.length;
+    if (!total) return;
+    gradeFoco = (gradeFoco + passo + total) % total;
+    focarNaGrade(gradeFoco);
+  }
+
+  function irParaGrade(posicao: number) {
+    const indice = visibleIndexes[posicao];
+    if (indice === undefined) return;
+    gradeAberta = false;
+    void goTo(indice, posicao >= visiblePosition ? 1 : -1);
+  }
+
+  /** Colunas reais da grade aberta, para ↑/↓ pularem uma linha inteira. */
+  function colunasDaGrade(): number {
+    const grade = dialog?.querySelector<HTMLElement>('.present-slide-grid');
+    if (!grade) return 4;
+    return Math.max(1, getComputedStyle(grade).gridTemplateColumns.split(' ').filter(Boolean).length);
+  }
+
   function onKeydown(event: KeyboardEvent) {
+    // Com o cheatsheet ou outra janela por cima, o teclado é dela.
+    const janelaDoEvento = event.target instanceof Element ? event.target.closest('dialog[open]') : null;
+    if (janelaDoEvento && janelaDoEvento !== dialog) return;
     if (event.key === 'Escape') {
+      if (gradeAberta) {
+        event.preventDefault();
+        gradeAberta = false;
+        return;
+      }
+      if (sessaoAberta) {
+        event.preventDefault();
+        sessaoAberta = false;
+        return;
+      }
+      if (telaApagada) {
+        event.preventDefault();
+        telaApagada = null;
+        return;
+      }
       if (dialog?.querySelector('dialog[open], .lam-lightbox') || document.querySelector('.lam-lightbox')) {
         return;
       }
@@ -868,6 +962,50 @@
     }
     if (!isTextEntry && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const k = event.key.toLowerCase();
+      if (event.key === '?') {
+        event.preventDefault();
+        atalhosDaAjuda.alternar();
+        return;
+      }
+      if (gradeAberta) {
+        const colunas = colunasDaGrade();
+        const passo =
+          event.key === 'ArrowRight'
+            ? 1
+            : event.key === 'ArrowLeft'
+              ? -1
+              : event.key === 'ArrowDown'
+                ? colunas
+                : event.key === 'ArrowUp'
+                  ? -colunas
+                  : 0;
+        if (passo) {
+          event.preventDefault();
+          moverNaGrade(passo);
+          return;
+        }
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          irParaGrade(gradeFoco);
+        }
+        return;
+      }
+      if (k === 'b' || k === 'w') {
+        event.preventDefault();
+        alternarTelaApagada(k === 'b' ? 'preta' : 'branca');
+        return;
+      }
+      if (k === 'g') {
+        event.preventDefault();
+        if (gradeAberta) fecharGrade();
+        else abrirGrade();
+        return;
+      }
+      if (k === 'q' && podeMostrarSessao) {
+        event.preventDefault();
+        sessaoAberta = !sessaoAberta;
+        return;
+      }
       if (k === 'n' && notasDoSlide) {
         event.preventDefault();
         notasVisiveis = !notasVisiveis;
@@ -946,6 +1084,9 @@
     timerHoldExpanded = false;
     notasVisiveis = false;
     lupaAtiva = false;
+    telaApagada = null;
+    gradeAberta = false;
+    sessaoAberta = false;
     estadoResolucao.fechar();
     if (document.fullscreenElement === document.documentElement) void document.exitFullscreen().catch(() => {});
     clearAutoAdvanceTimeout();
@@ -1184,17 +1325,39 @@
           ↓
         </button>
       {/if}
-      {#if notasDoSlide}
+      <span
+        class="present-tool-wrap"
+        title={notasDoSlide
+          ? idioma.atual === 'pt-BR'
+            ? 'Notas do apresentador (N)'
+            : 'Speaker notes (N)'
+          : idioma.atual === 'pt-BR'
+            ? 'Este slide não tem anotações'
+            : 'This slide has no notes'}
+      >
         <button
           type="button"
           class="present-tool-btn"
           class:is-active={notasVisiveis}
           aria-pressed={notasVisiveis}
+          disabled={!notasDoSlide}
           aria-label={idioma.atual === 'pt-BR' ? 'Notas do apresentador (N)' : 'Speaker notes (N)'}
-          title={idioma.atual === 'pt-BR' ? 'Notas do apresentador (N)' : 'Speaker notes (N)'}
           onclick={() => (notasVisiveis = !notasVisiveis)}
         >
           <Icon name="paragraph" /><span>{idioma.atual === 'pt-BR' ? 'Notas' : 'Notes'}</span>
+        </button>
+      </span>
+      {#if podeMostrarSessao}
+        <button
+          type="button"
+          class="present-tool-btn"
+          class:is-active={sessaoAberta}
+          aria-pressed={sessaoAberta}
+          aria-label={idioma.atual === 'pt-BR' ? 'Sessão ao vivo e QR Code (Q)' : 'Live session and QR Code (Q)'}
+          title={idioma.atual === 'pt-BR' ? 'Sessão ao vivo e QR Code (Q)' : 'Live session and QR Code (Q)'}
+          onclick={() => (sessaoAberta = !sessaoAberta)}
+        >
+          <Icon name="presentation" /><span>{idioma.atual === 'pt-BR' ? 'Sessão' : 'Live'}</span>
         </button>
       {/if}
       {#if temImagemNoSlide}
@@ -1213,6 +1376,123 @@
       <ContentScaleDock />
     </div>
   </footer>
+  {#if telaApagada}
+    <div class="present-screen-blank" data-tone={telaApagada} aria-hidden="true"></div>
+  {/if}
+  {#if gradeAberta}
+    <div
+      class="present-slide-grid-overlay"
+      role="dialog"
+      aria-label={idioma.atual === 'pt-BR' ? 'Grade de slides' : 'Slide grid'}
+    >
+      <header class="present-slide-grid-head">
+        <strong>{idioma.atual === 'pt-BR' ? 'Ir para o slide' : 'Go to slide'}</strong>
+        <span class="present-slide-grid-position">{gradeFoco + 1} / {visibleIndexes.length}</span>
+        <button
+          type="button"
+          class="present-slide-grid-close"
+          aria-label={idioma.atual === 'pt-BR' ? 'Fechar a grade (Esc)' : 'Close the grid (Esc)'}
+          title={idioma.atual === 'pt-BR' ? 'Fechar a grade (Esc)' : 'Close the grid (Esc)'}
+          onclick={fecharGrade}
+        >
+          <Icon name="close" />
+        </button>
+      </header>
+      <div class="present-slide-grid" role="listbox" aria-label={idioma.atual === 'pt-BR' ? 'Slides' : 'Slides'}>
+        {#each visibleIndexes as index, posicao (index)}
+          {@const slideDaGrade = editor.slides[index]!}
+          <button
+            type="button"
+            role="option"
+            aria-selected={index === slideIndex}
+            class="present-slide-grid-item"
+            class:is-current={index === slideIndex}
+            data-grade-pos={posicao}
+            onclick={() => irParaGrade(posicao)}
+            onfocus={() => (gradeFoco = posicao)}
+          >
+            <span class="present-slide-grid-number">
+              {mapa2d.temSubslides ? posicao2D(mapa2d, posicao).rotulo : posicao + 1}
+            </span>
+            <span class="present-slide-grid-thumb">
+              <LazySlide
+                projeto={autossave.nome || ''}
+                slide={slideDaGrade}
+                ariaHidden
+                showLabels={false}
+                alturaAcompanha={deveRolarConteudo}
+              />
+            </span>
+          </button>
+        {/each}
+      </div>
+      <p class="present-slide-grid-hint">
+        {idioma.atual === 'pt-BR'
+          ? 'Setas navegam · Enter pula para o slide · Esc fecha'
+          : 'Arrows navigate · Enter jumps to the slide · Esc closes'}
+      </p>
+    </div>
+  {/if}
+  {#if sessaoAberta && podeMostrarSessao}
+    <div
+      class="present-live-session"
+      role="dialog"
+      aria-label={idioma.atual === 'pt-BR' ? 'Sessão ao vivo' : 'Live session'}
+    >
+      <header class="present-live-head">
+        <strong>{idioma.atual === 'pt-BR' ? 'Sessão ao vivo' : 'Live session'}</strong>
+        <button
+          type="button"
+          class="present-live-close"
+          aria-label={idioma.atual === 'pt-BR' ? 'Fechar a sessão ao vivo (Esc)' : 'Close the live session (Esc)'}
+          title={idioma.atual === 'pt-BR' ? 'Fechar (Esc)' : 'Close (Esc)'}
+          onclick={() => (sessaoAberta = false)}
+        >
+          <Icon name="close" />
+        </button>
+      </header>
+      {#if codigoDaSessao}
+        <p class="present-live-label">{idioma.atual === 'pt-BR' ? 'Código para entrar' : 'Join code'}</p>
+        <p class="present-live-code" aria-live="polite">{codigoFormatado}</p>
+        <div class="present-live-qr">
+          <QrCode
+            texto={textoDoQr}
+            rotulo={idioma.atual === 'pt-BR'
+              ? `QR Code para entrar na sessão com o código ${codigoFormatado}`
+              : `QR Code to join the session with code ${codigoFormatado}`}
+          />
+        </div>
+        <p class="present-live-url">{urlDeEntrada}</p>
+        <p class="present-live-students">
+          {idioma.atual === 'pt-BR'
+            ? `${alunosConectados} ${alunosConectados === 1 ? 'aluno' : 'alunos'} na atividade`
+            : `${alunosConectados} ${alunosConectados === 1 ? 'student' : 'students'} in the activity`}
+        </p>
+        <button
+          type="button"
+          class="present-live-toggle"
+          class:is-paused={pausaDaSessao.pausada}
+          disabled={pausaDaSessao.ocupado}
+          onclick={() => void pausaDaSessao.alternar()}
+        >
+          {pausaDaSessao.pausada
+            ? idioma.atual === 'pt-BR'
+              ? 'Retomar sessão'
+              : 'Resume session'
+            : idioma.atual === 'pt-BR'
+              ? 'Pausar sessão'
+              : 'Pause session'}
+        </button>
+        {#if pausaDaSessao.erro}<p class="present-live-error" role="alert">{pausaDaSessao.erro}</p>{/if}
+      {:else}
+        <p class="present-live-empty">
+          {idioma.atual === 'pt-BR'
+            ? 'Nenhuma sessão ao vivo ativa. Inicie uma atividade para gerar o código e o QR.'
+            : 'No live session yet. Start an activity to generate the code and the QR.'}
+        </p>
+      {/if}
+    </div>
+  {/if}
   {#if presentationOpen && notasVisiveis && notasDoSlide}
     <aside
       class="present-speaker-notes"
@@ -1368,5 +1648,289 @@
     .present-tool-btn {
       transition: none;
     }
+  }
+  .present-tool-wrap {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .present-tool-wrap .present-tool-btn:disabled {
+    pointer-events: none;
+  }
+
+  .present-tool-wrap:has(.present-tool-btn:disabled) {
+    cursor: not-allowed;
+  }
+
+  .present-screen-blank {
+    position: fixed;
+    inset: 0;
+    z-index: var(--layer-slide-chrome);
+    background: #000;
+  }
+
+  .present-screen-blank[data-tone='branca'] {
+    background: #fff;
+  }
+
+  .present-slide-grid-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--layer-menu);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px clamp(14px, 3vw, 34px) 22px;
+    background: color-mix(in srgb, var(--n-900) 82%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: var(--n-0);
+    overflow: hidden;
+  }
+
+  .present-slide-grid-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 0 0 auto;
+  }
+
+  .present-slide-grid-head strong {
+    font-size: var(--font-size-lg);
+    font-weight: 650;
+  }
+
+  .present-slide-grid-position {
+    margin-inline-start: auto;
+    color: var(--n-300);
+    font-size: var(--font-size-md);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .present-slide-grid-close,
+  .present-live-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 6px;
+    border: 1px solid color-mix(in srgb, var(--n-0) 22%, transparent);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--n-0) 10%, transparent);
+    color: var(--n-0);
+  }
+
+  .present-slide-grid-close :global(svg),
+  .present-live-close :global(svg) {
+    width: 16px;
+    height: 16px;
+    flex-basis: 16px;
+  }
+
+  .present-slide-grid-close:hover:not(:disabled),
+  .present-live-close:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--n-0) 20%, transparent);
+  }
+
+  .present-slide-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: 4px;
+  }
+
+  .present-slide-grid-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+    padding: 4px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: inherit;
+  }
+
+  .present-slide-grid-item:hover,
+  .present-slide-grid-item:focus-visible {
+    border-color: color-mix(in srgb, var(--n-0) 45%, transparent);
+    background: color-mix(in srgb, var(--n-0) 10%, transparent);
+    outline: none;
+  }
+
+  .present-slide-grid-item.is-current {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+
+  .present-slide-grid-number {
+    position: absolute;
+    inset-block-start: 8px;
+    inset-inline-start: 8px;
+    z-index: var(--layer-slide-detail);
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--n-900) 72%, transparent);
+    color: var(--n-0);
+    font-size: var(--font-size-2xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .present-slide-grid-thumb {
+    display: block;
+    width: 100%;
+    aspect-ratio: var(--slide-ratio, 1.7777778);
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--n-800);
+  }
+
+  .present-slide-grid-hint {
+    flex: 0 0 auto;
+    margin: 0;
+    color: var(--n-300);
+    font-size: var(--font-size-sm);
+    text-align: center;
+  }
+
+  .present-live-session {
+    position: fixed;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    translate: -50% -50%;
+    z-index: var(--layer-menu);
+    width: min(560px, calc(100vw - 32px));
+    max-height: calc(100dvh - 48px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 20px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg, 10px);
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: var(--shadow-elevated);
+    overflow: auto;
+  }
+
+  .present-live-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .present-live-head strong {
+    font-size: var(--font-size-lg);
+    font-weight: 650;
+  }
+
+  .present-live-close {
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+    border-color: var(--line);
+    background: var(--surface-sunken);
+    color: var(--muted);
+  }
+
+  .present-live-close:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  .present-live-label {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .present-live-code {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-mono, monospace);
+    font-size: clamp(2.2rem, 7vw, 4rem);
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  .present-live-qr {
+    width: min(300px, 52vh, 70vw);
+    padding: 8px;
+    border-radius: var(--radius-md);
+    background: #fff;
+  }
+
+  .present-live-qr :global(svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .present-live-url {
+    margin: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+    text-align: center;
+  }
+
+  .present-live-students {
+    margin: 2px 0 0;
+    color: var(--ink);
+    font-size: var(--font-size-md);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .present-live-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 6px 18px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--ink-inverse);
+    font-size: var(--font-size-md);
+    font-weight: 600;
+  }
+
+  .present-live-toggle.is-paused {
+    background: var(--surface-hover);
+    color: var(--ink);
+    border-color: var(--line-strong, var(--line));
+  }
+
+  .present-live-toggle:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  .present-live-empty {
+    margin: 12px 0;
+    color: var(--muted);
+    font-size: var(--font-size-md);
+    text-align: center;
+  }
+
+  .present-live-error {
+    margin: 0;
+    color: var(--danger);
+    font-size: var(--font-size-sm);
+    text-align: center;
   }
 </style>
