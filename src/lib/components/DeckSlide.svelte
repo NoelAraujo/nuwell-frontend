@@ -107,6 +107,7 @@
     onendactivity,
     editMode = false,
     animarBlocos = false,
+    persistCodeView = false,
     inlineEditBlock = null,
     oninlineedit,
     dragging = null,
@@ -123,6 +124,11 @@
   function abrirExecucaoCodigo(bloco: Extract<Block, { type: 'codigo' }>) {
     runOverlayBlock = bloco;
     void RunCodeOverlayLoader.pedir();
+  }
+  /** No palco, os ajustes de visualização do código valem para o bloco, não só para a prévia. */
+  function atualizarPreferenciasCodigo(bloco: Extract<Block, { type: 'codigo' }>, patch: Record<string, boolean>) {
+    const resultado = editor.updateBlockContent(slide.id, bloco.id, { ...bloco.data, ...patch });
+    if (!resultado.ok) editor.announcement = resultado.erro;
   }
   let slideElement: HTMLDivElement;
   const numeracao = $derived(equationNumbers ?? numerarEquacoes([slide]));
@@ -1390,6 +1396,9 @@
                 backgroundColor={block.aparencia?.corFundo}
                 onrun={() => abrirExecucaoCodigo(block)}
                 onstartactivity={onstartcodeactivity ? (mode) => onstartcodeactivity(slide.id, block, mode) : undefined}
+                onviewchange={persistCodeView && !presentation
+                  ? (patch) => atualizarPreferenciasCodigo(block, patch)
+                  : undefined}
                 interactive={!ariaHidden && !swap && !editMode && (!presentation || presentation.active !== false)}
                 forceExpanded={Boolean(
                   presentation && presentation.mode !== 'static' && blockGranularity?.code !== 'block',

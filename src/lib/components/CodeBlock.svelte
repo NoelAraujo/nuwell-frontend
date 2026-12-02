@@ -24,6 +24,7 @@
     backgroundColor,
     onrun,
     onstartactivity,
+    onviewchange,
     attributes = () => ({}),
   }: {
     code: string;
@@ -41,6 +42,8 @@
     backgroundColor?: string;
     onrun?: () => void;
     onstartactivity?: (mode: 'typing' | 'reconstruction') => void;
+    /** Persiste as preferências de visualização no bloco; ausente = ajuste só desta exibição. */
+    onviewchange?: (patch: { numeracao?: boolean; quebraDeLinha?: boolean; compacto?: boolean }) => void;
     attributes?: (line: number, group: number) => Record<string, string | number | boolean | undefined>;
   } = $props();
 
@@ -69,6 +72,31 @@
   const codeTone = $derived(
     backgroundColor && parseColor(backgroundColor) && contrastText(backgroundColor) === '#000000' ? 'light' : 'dark',
   );
+  const persistView = $derived(Boolean(onviewchange));
+
+  function alternarCompacto() {
+    const proximo = !isCompact;
+    if (onviewchange) {
+      compactOverride = null;
+      onviewchange({ compacto: proximo });
+    } else compactOverride = proximo;
+  }
+
+  function alternarNumeracao() {
+    const proximo = !showLineNumbers;
+    if (onviewchange) {
+      lineNumbersOverride = null;
+      onviewchange({ numeracao: proximo });
+    } else lineNumbersOverride = proximo;
+  }
+
+  function alternarQuebraDeLinha() {
+    const proximo = !useSoftWrap;
+    if (onviewchange) {
+      softWrapOverride = null;
+      onviewchange({ quebraDeLinha: proximo });
+    } else softWrapOverride = proximo;
+  }
 
   $effect(() => {
     // A new source or persisted view preference starts from its saved view.
@@ -285,7 +313,7 @@
         class="deck-code-action"
         aria-expanded={!collapsed}
         aria-controls={codeId}
-        onclick={() => (compactOverride = !isCompact)}
+        onclick={alternarCompacto}
       >
         {collapsed ? t('code.expand') : t('code.collapse')}
       </button>
@@ -343,13 +371,16 @@
       {/if}
 
       <div class="deck-code-menu-divider" role="separator"></div>
-      <div class="deck-code-menu-group" role="presentation">Visualização</div>
+      <div class="deck-code-menu-group" role="presentation">
+        {t('code.groupView')}
+        {#if !persistView}<span class="deck-code-menu-hint">{t('code.viewOnly')}</span>{/if}
+      </div>
       {#if !forceExpanded}
         <button
           type="button"
           role="menuitem"
           onclick={() => {
-            compactOverride = !isCompact;
+            alternarCompacto();
             closeMenu();
           }}
         >
@@ -360,7 +391,7 @@
         type="button"
         role="menuitem"
         onclick={() => {
-          lineNumbersOverride = !showLineNumbers;
+          alternarNumeracao();
           closeMenu();
         }}
       >
@@ -370,7 +401,7 @@
         type="button"
         role="menuitem"
         onclick={() => {
-          softWrapOverride = !useSoftWrap;
+          alternarQuebraDeLinha();
           closeMenu();
         }}
       >
@@ -560,12 +591,21 @@
     font: var(--font-size-md, 13px)/1.4 var(--font-ui, sans-serif);
   }
   .deck-code-menu-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     padding: 5px 8px 3px;
     font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--muted);
+  }
+  .deck-code-menu-hint {
+    margin-left: auto;
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 500;
   }
   .deck-code-menu-divider {
     height: 1px;

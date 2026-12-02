@@ -23,7 +23,7 @@ export interface StudioTool {
   terms?: string;
   /** Ícone do catálogo compartilhado. */
   icon?: string;
-  /** Ferramenta que costuma abrir em "Ajustes rápidos". */
+  /** Ferramenta de acesso frequente; o catálogo lista as principais primeiro. */
   quick?: boolean;
 }
 
@@ -32,5 +32,6 @@ export interface StudioCatalogEntry {
   label: string;
   subtitle: string;
   tools: StudioTool[];
+  /** Ferramentas principais do bloco; as abas listam o catálogo completo. */
   quickTools: string[];
 }

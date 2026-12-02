@@ -65,6 +65,8 @@
     'arrow-up-down': 'm7 15 5 5 5-5M7 9l5-5 5 5',
     'wrap-text': 'M3 6h18M3 12h15a3 3 0 1 1 0 6h-4m0 0 2-2m-2 2 2 2M3 18h7',
     code: 'm8 8-4 4 4 4m8-8 4 4-4 4m-5-10-2 12',
+    palette:
+      'M12 3a9 9 0 1 0 0 18h1.6a2.4 2.4 0 0 0 0-4.8H12a2.2 2.2 0 0 1 0-4.4h4a5 5 0 0 0 0-10Z M7.5 8h.01 M10 5.5h.01 M14 5.5h.01 M16.5 8h.01',
   } as const;
   export type IconName = keyof typeof PATHS;
 </script>

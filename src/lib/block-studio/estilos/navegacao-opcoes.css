@@ -245,3 +245,57 @@
   color: var(--accent);
   background: var(--selected);
 }
+
+/* Navegação persistente do estúdio: cada ferramenta é uma aba, sem entrar e voltar. */
+.studio-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 8px;
+}
+.block-studio-reference .studio-tabs .studio-tab {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  font: 500 12px/1.35 var(--font-ui);
+  cursor: pointer;
+}
+.block-studio-reference .studio-tabs .studio-tab > svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.block-studio-reference .studio-tabs .studio-tab:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.block-studio-reference .studio-tabs .studio-tab[aria-selected='true'] {
+  background: var(--selected);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.block-studio-reference .studio-tabs .studio-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.block-studio-reference .studio-tabs .studio-tab:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.block-studio-reference .studio-tabs-search {
+  margin: 0 0 12px;
+}

@@ -476,6 +476,7 @@
         onendactivity={handleStageEndActivity}
         editMode={!somenteLeitura && editMode}
         animarBlocos
+        persistCodeView={!somenteLeitura}
         inlineEditBlock={somenteLeitura ? null : inlineEditBlock}
         oninlineedit={somenteLeitura ? undefined : oninlineedit}
         highlight={entropyHighlight ?? (somenteLeitura || contornoDispensado ? null : editor.highlight)}
