@@ -4,10 +4,24 @@ import { FLUTUANTES, medirTransbordo } from './encaixe/medidorDeTransbordo';
 
 const VARIAVEIS_ESCALA = ['--deck-content-scale', '--deck-slide-content-scale'];
 
+/**
+ * Piso de legibilidade para blocos de texto e lista: abaixo disto o encaixe não
+ * reduz, mesmo que o conteúdo transborde. Um slide lotado é preferível a um
+ * micro-texto que ninguém lê na projeção.
+ */
+export const FATOR_MINIMO_LEGIVEL = 0.78;
+
 /** Limita a ampliação pela geometria real do bloco, sem cortar seu conteúdo. */
 export function limitarConteudo(
   root: HTMLElement,
-  initial: { ativo: boolean; escala: number; conteudo: string; eixo?: 'ambos' | 'largura' },
+  initial: {
+    ativo: boolean;
+    escala: number;
+    conteudo: string;
+    eixo?: 'ambos' | 'largura';
+    /** Texto/lista: nunca reduz abaixo do piso legível. */
+    pisoLegivel?: boolean;
+  },
 ) {
   let options = initial;
   let frame = 0;
@@ -70,8 +84,9 @@ export function limitarConteudo(
         aplicar(tentativa);
         return medidor.cabe();
       }, teto);
-      aplicar(fator);
-      oscilacao.lembrar(fator);
+      const aplicado = options.pisoLegivel ? Math.max(fator, FATOR_MINIMO_LEGIVEL) : fator;
+      aplicar(aplicado);
+      oscilacao.lembrar(aplicado);
     } finally {
       root.removeAttribute('data-encaixe-medindo');
     }

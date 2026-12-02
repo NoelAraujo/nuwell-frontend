@@ -1,6 +1,6 @@
 <script lang="ts" module>
   export { BLOCK_CLASS } from './deckSlideClasses';
-  export { type SwapView } from './deckSlideTipos';
+  export { type AcaoDeGrade, type SwapView } from './deckSlideTipos';
 </script>
 
 <script lang="ts">
@@ -73,7 +73,15 @@
   import { loading } from '../actions/lazy';
   import { registrarFigura } from '../block-studio/figura/registro';
   import { skeleton as skeletonAction } from '../actions/skeleton';
-  import { cssDaGrade, mesmaArea, retangulos, type Retangulo } from '../deck/grade';
+  import {
+    cssDaGrade,
+    mesmaArea,
+    redimensionarFaixas,
+    retangulos,
+    type EixoDaGrade,
+    type Grade,
+    type Retangulo,
+  } from '../deck/grade';
   import { sangriaDoSlide } from '../deck/sangria';
   import { figureGeometry } from '../deck/figureGeometry';
   import { PRESETS, TIPO_DA_VAGA } from '../deck/presets';
@@ -112,6 +120,7 @@
     oninlineedit,
     dragging = null,
     flashing = null,
+    onresizegrid,
     skeleton = true,
     imageLoading = 'eager',
     alturaAcompanha = false,
@@ -167,6 +176,108 @@
   const rolagemDaGrade = $derived(slide.grid.rolagem ?? (slide.layout === 'coluna' && !slide.grid.vagas?.length));
   const linhasAutomaticas = $derived(rolagem && rolagemDaGrade);
   const grid = $derived(cssDaGrade({ ...slide.grid, rolagem: linhasAutomaticas }, rolagem));
+  /** Divisórias arrastáveis da grade: só no palco editável, fora de sangria e apresentação. */
+  let gradeElement = $state<HTMLElement>();
+  const podeRedimensionar = $derived(Boolean(onresizegrid) && !sangria && !presentation && !swap);
+  /** Posições (%) das divisórias entre faixas vizinhas, pela soma dos pesos. */
+  const posicoesDasDivisorias = (pesos: readonly number[]): number[] => {
+    const total = pesos.reduce((soma, peso) => soma + peso, 0);
+    if (!(total > 0)) return [];
+    const posicoes: number[] = [];
+    let acumulado = 0;
+    for (let i = 0; i < pesos.length - 1; i++) {
+      acumulado += pesos[i]!;
+      posicoes.push((acumulado / total) * 100);
+    }
+    return posicoes;
+  };
+  const divisoesColunas = $derived(podeRedimensionar ? posicoesDasDivisorias(slide.grid.colunas) : []);
+  // Com `max-content` as linhas têm a altura do conteúdo e o peso não vale: sem divisória.
+  const divisoesLinhas = $derived(
+    podeRedimensionar && !linhasAutomaticas && !slide.grid.rolagem ? posicoesDasDivisorias(slide.grid.linhas) : [],
+  );
+  interface ArrastoDeGrade {
+    eixo: EixoDaGrade;
+    indice: number;
+    inicial: Grade;
+    tamanho: number;
+    total: number;
+    x: number;
+    y: number;
+    iniciado: boolean;
+  }
+  let arrastoDeGrade = $state<ArrastoDeGrade | null>(null);
+
+  function iniciarArrastoDeGrade(event: PointerEvent, eixo: EixoDaGrade, indice: number) {
+    if (!onresizegrid || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    const caixa = gradeElement?.getBoundingClientRect();
+    const pesos = eixo === 'coluna' ? slide.grid.colunas : slide.grid.linhas;
+    arrastoDeGrade = {
+      eixo,
+      indice,
+      inicial: $state.snapshot(slide.grid) as Grade,
+      tamanho: (eixo === 'coluna' ? caixa?.width : caixa?.height) ?? 0,
+      total: pesos.reduce((soma, peso) => soma + peso, 0),
+      x: event.clientX,
+      y: event.clientY,
+      iniciado: false,
+    };
+  }
+
+  function moverArrastoDeGrade(event: PointerEvent) {
+    const atual = arrastoDeGrade;
+    if (!atual || !onresizegrid || !atual.tamanho) return;
+    const deslocamento = atual.eixo === 'coluna' ? event.clientX - atual.x : event.clientY - atual.y;
+    if (!deslocamento) return;
+    // O histórico abre no primeiro movimento real: clicar sem arrastar não cria passo.
+    if (!atual.iniciado) {
+      atual.iniciado = true;
+      onresizegrid({ tipo: 'inicio' });
+    }
+    const deltaFr = (deslocamento / atual.tamanho) * atual.total;
+    onresizegrid({
+      tipo: 'aplicar',
+      grade: redimensionarFaixas(atual.inicial, atual.eixo, atual.indice, deltaFr),
+    });
+  }
+
+  function terminarArrastoDeGrade() {
+    if (!arrastoDeGrade) return;
+    const iniciado = arrastoDeGrade.iniciado;
+    arrastoDeGrade = null;
+    if (iniciado) onresizegrid?.({ tipo: 'fim' });
+  }
+
+  function ajustarDivisoriaPorTeclado(event: KeyboardEvent, eixo: EixoDaGrade, indice: number) {
+    if (!onresizegrid) return;
+    const chave = event.key.toLowerCase();
+    if (chave === 'home' || chave === 'enter') {
+      event.preventDefault();
+      onresizegrid({ tipo: 'resetar', eixo, indice });
+      return;
+    }
+    const anterior = eixo === 'coluna' ? 'arrowleft' : 'arrowup';
+    const seguinte = eixo === 'coluna' ? 'arrowright' : 'arrowdown';
+    if (chave !== anterior && chave !== seguinte) return;
+    event.preventDefault();
+    const pesos = eixo === 'coluna' ? slide.grid.colunas : slide.grid.linhas;
+    const total = pesos.reduce((soma, peso) => soma + peso, 0);
+    const passo = (event.shiftKey ? 0.01 : 0.03) * total * (chave === anterior ? -1 : 1);
+    onresizegrid({ tipo: 'inicio' });
+    onresizegrid({
+      tipo: 'aplicar',
+      grade: redimensionarFaixas($state.snapshot(slide.grid) as Grade, eixo, indice, passo),
+    });
+    onresizegrid({ tipo: 'fim' });
+  }
+
+  function igualarDivisoria(eixo: EixoDaGrade, indice: number) {
+    onresizegrid?.({ tipo: 'resetar', eixo, indice });
+  }
+
   const credit = $derived(slide.credit ?? DEFAULT_SLIDE_CREDIT);
   const labelsVisible = $derived(showLabels && !slide.semRotulos && (!sangria || sangria.rotulos));
   // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cache local de deduplicação de logs, não reativo
@@ -251,6 +362,8 @@
       // coluna em qualquer escala, porque o fator ficava preso em 1.
       eixo: rolagem ? ('largura' as const) : ('ambos' as const),
       escala: contentScale.value,
+      // Texto e lista têm piso de legibilidade: o encaixe não vira micro-texto.
+      pisoLegivel: block.type === 'texto' || block.type === 'lista',
       conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock]),
     };
   }
@@ -704,6 +817,7 @@
       </div>{/if}
     <div
       class="deck-content"
+      bind:this={gradeElement}
       data-linhas-automaticas={linhasAutomaticas || undefined}
       data-rolagem={rolagem ? '' : undefined}
       data-altura-fixa={!rolagem ? '' : undefined}
@@ -1538,6 +1652,52 @@
           <span class="deck-vaga-nome">{destino ? 'Mover para cá' : (sugestao ?? 'Área vazia')}</span>
         </button>
       {/each}
+      {#if divisoesColunas.length}
+        {#each divisoesColunas as posicao, indice (indice)}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (WAI splitter: divisória ajustável por teclado e ponteiro.) -->
+          <div
+            class="deck-divisoria deck-divisoria--coluna"
+            style:left={`${posicao}%`}
+            role="separator"
+            aria-orientation="vertical"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow={Math.round(posicao)}
+            aria-label={t('stage.resizeColumns', { index: indice + 1, next: indice + 2 })}
+            title={t('stage.resetColumns')}
+            tabindex="0"
+            onpointerdown={(event) => iniciarArrastoDeGrade(event, 'coluna', indice)}
+            onpointermove={moverArrastoDeGrade}
+            onpointerup={terminarArrastoDeGrade}
+            onpointercancel={terminarArrastoDeGrade}
+            ondblclick={() => igualarDivisoria('coluna', indice)}
+            onkeydown={(event) => ajustarDivisoriaPorTeclado(event, 'coluna', indice)}
+          ></div>
+        {/each}
+      {/if}
+      {#if divisoesLinhas.length}
+        {#each divisoesLinhas as posicao, indice (indice)}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (WAI splitter: divisória ajustável por teclado e ponteiro.) -->
+          <div
+            class="deck-divisoria deck-divisoria--linha"
+            style:top={`${posicao}%`}
+            role="separator"
+            aria-orientation="horizontal"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow={Math.round(posicao)}
+            aria-label={t('stage.resizeRows', { index: indice + 1, next: indice + 2 })}
+            title={t('stage.resetRows')}
+            tabindex="0"
+            onpointerdown={(event) => iniciarArrastoDeGrade(event, 'linha', indice)}
+            onpointermove={moverArrastoDeGrade}
+            onpointerup={terminarArrastoDeGrade}
+            onpointercancel={terminarArrastoDeGrade}
+            ondblclick={() => igualarDivisoria('linha', indice)}
+            onkeydown={(event) => ajustarDivisoriaPorTeclado(event, 'linha', indice)}
+          ></div>
+        {/each}
+      {/if}
     </div>
     {#if slide.referencias?.length}
       <aside class="slide-ref-bar" aria-label="Referências deste slide">
@@ -1925,5 +2085,71 @@
     color: var(--blk-secundaria, var(--deck-accent, var(--accent)));
     opacity: 0.55;
     margin-bottom: 0.15em;
+  }
+  .deck-content {
+    position: relative;
+  }
+  /* Divisórias arrastáveis entre colunas/linhas: um fio sutil que só aparece com o
+     slide sob o ponteiro (ou no foco), para não competir com o conteúdo. */
+  .deck-divisoria {
+    position: absolute;
+    z-index: var(--layer-slide-detail);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    touch-action: none;
+    transition: opacity var(--motion-fast) var(--motion-ease);
+  }
+  .deck-divisoria::before {
+    content: '';
+    position: absolute;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--deck-ink, var(--ink)) 22%, transparent);
+    transition: background-color var(--motion-fast) var(--motion-ease);
+  }
+  .deck-divisoria--coluna {
+    top: 0;
+    bottom: 0;
+    width: 12px;
+    transform: translateX(-50%);
+    cursor: col-resize;
+  }
+  .deck-divisoria--coluna::before {
+    top: 4%;
+    bottom: 4%;
+    width: 2px;
+  }
+  .deck-divisoria--linha {
+    left: 0;
+    right: 0;
+    height: 12px;
+    transform: translateY(-50%);
+    cursor: row-resize;
+  }
+  .deck-divisoria--linha::before {
+    left: 4%;
+    right: 4%;
+    height: 2px;
+  }
+  .deck-slide:hover .deck-divisoria,
+  .deck-divisoria:hover,
+  .deck-divisoria:focus-visible {
+    opacity: 1;
+  }
+  .deck-divisoria:hover::before,
+  .deck-divisoria:focus-visible::before {
+    background: var(--accent);
+  }
+  .deck-divisoria:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-radius: var(--radius-sm);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .deck-divisoria,
+    .deck-divisoria::before {
+      transition: none;
+    }
   }
 </style>

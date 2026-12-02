@@ -10,7 +10,6 @@
   import { LAYOUTS } from '../data/layouts';
   import { slideAs } from '../data/slides';
   import { retangulos, type Grade } from '../deck/grade';
-  import { PRESETS } from '../deck/presets';
   import type { DiagramRect, LayoutKey, LayoutMeasure, Measurement, Slide } from '../types';
 
   let { slide, onmeasure }: { slide: Slide; onmeasure: (measurement: Measurement) => void } = $props();
@@ -49,8 +48,9 @@
       const missing = slide.blocks
         .filter((block) => visiveis.has(block.id) && !naGrade.has(block.id))
         .map((block) => block.type);
-      // O diagrama mostra a forma canônica do preset (ex.: "2 colunas" sempre desenha 2 colunas).
-      layouts.set(key, { rects: diagrama(PRESETS[key]), fits: missing.length === 0, missing });
+      // O diagrama desenha a grade REAL que o slide receberia, não o preset estático:
+      // o layout é dado, então o desenho acompanha o conteúdo e as áreas reservadas.
+      layouts.set(key, { rects: diagrama(grade), fits: missing.length === 0, missing });
     }
     return { blockCount: visiveis.size, layouts };
   }

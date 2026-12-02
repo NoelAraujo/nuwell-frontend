@@ -85,10 +85,9 @@ export const GOAL_LABELS: Readonly<Record<LayoutGoal, string>> = {
   compare: 'Comparar',
   steps: 'Mostrar etapas',
   organize: 'Organizar blocos',
-  layers: 'Sobrepor elementos',
 };
 
-export const GOAL_ORDER: readonly LayoutGoal[] = ['highlight', 'compare', 'steps', 'organize', 'layers'];
+export const GOAL_ORDER: readonly LayoutGoal[] = ['highlight', 'compare', 'steps', 'organize'];
 
 /**
  * Quantos layouts cada objetivo cobre. O menu mostra o número no próprio botão:

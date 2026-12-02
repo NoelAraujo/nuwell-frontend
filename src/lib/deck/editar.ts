@@ -10,7 +10,16 @@
 import { limparReferenciasAtividade } from '../blocos/atividade/ligacao.ts';
 import { desvincularCopiaTimeline } from '../blocos/timeline/ligacao.ts';
 
-import { VAZIO, inserirJunto, remover, type Grade } from './grade.ts';
+import {
+  PESO_INTRINSECO_BLOCO,
+  VAZIO,
+  inserirEmDirecao,
+  inserirJunto,
+  remover,
+  retangulos,
+  type DirecaoInsercao,
+  type Grade,
+} from './grade.ts';
 import { blocoNovo, type OpcoesDeBloco } from './catalogo.ts';
 import type { BlockId, BlockType, Slide } from '../types.ts';
 
@@ -54,6 +63,9 @@ export interface BlocoInserido {
  * dele; sem `depois`, o bloco novo entra no FIM. O id sai do próprio tipo
  * (`texto`, `texto-2`): é ele que a grade usa como nome da área e que a IA vai
  * escrever à mão no `areas` (F1).
+ *
+ * Com `direcao`, o bloco novo entra exatamente naquele lado do bloco `depois`
+ * (abrindo uma coluna ou linha proporcional); sem ela, divide a área do vizinho.
  */
 export function criarBloco(
   slide: Slide,
@@ -62,17 +74,27 @@ export function criarBloco(
   opcoes: OpcoesDeBloco = {},
   idioma: 'pt-BR' | 'en-US' = 'pt-BR',
   vaga?: number,
+  direcao?: DirecaoInsercao,
 ): BlocoInserido {
   const id = idLivre(
     slide.blocks.map((bloco) => bloco.id),
     tipo,
   );
   const bloco = blocoNovo(tipo, id, opcoes, idioma);
+  const vizinho = depois ? slide.blocks.find((existente) => existente.id === depois) : undefined;
+  const pesos = {
+    novo: PESO_INTRINSECO_BLOCO[tipo] ?? 1,
+    vizinho: vizinho ? (PESO_INTRINSECO_BLOCO[vizinho.type] ?? 1) : 1,
+  };
   // Mantendo a composição, o slide vazio continua com as áreas reservadas dele.
-  const grade =
-    slide.blocks.length || slide.grid.vagas
-      ? inserirJunto(slide.grid, id, depois, depois !== null, vaga)
-      : gradeDeUmaCelula(id);
+  let grade: Grade;
+  if (direcao && depois && vizinho && retangulos(slide.grid).has(depois)) {
+    grade = inserirEmDirecao(slide.grid, id, depois, direcao, pesos.novo);
+  } else if (slide.blocks.length || slide.grid.vagas) {
+    grade = inserirJunto(slide.grid, id, depois, depois !== null, vaga, pesos);
+  } else {
+    grade = gradeDeUmaCelula(id);
+  }
   return { slide: { ...slide, blocks: [...slide.blocks, bloco], grid: grade }, id };
 }
 
@@ -93,7 +115,15 @@ export function duplicarBloco(slide: Slide, id: BlockId): BlocoInserido | null {
   desvincularCopiaTimeline(copia);
   const blocks = [...slide.blocks];
   blocks.splice(posicao + 1, 0, copia);
-  return { slide: { ...slide, blocks, grid: inserirJunto(slide.grid, novoId, id, true) }, id: novoId };
+  const peso = PESO_INTRINSECO_BLOCO[origem.type] ?? 1;
+  return {
+    slide: {
+      ...slide,
+      blocks,
+      grid: inserirJunto(slide.grid, novoId, id, true, undefined, { novo: peso, vizinho: peso }),
+    },
+    id: novoId,
+  };
 }
 
 /**

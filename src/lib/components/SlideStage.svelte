@@ -8,7 +8,8 @@
   import { editor } from '../state/editor.svelte';
   import { armazenamentoLocal } from '../windows/armazenamento';
   import type { BlockId } from '../types';
-  import DeckSlide, { type SwapView } from './DeckSlide.svelte';
+  import type { DirecaoInsercao } from '../deck/grade';
+  import DeckSlide, { type AcaoDeGrade, type SwapView } from './DeckSlide.svelte';
   import EntropyBadge from './EntropyBadge.svelte';
   import { numerarEquacoes } from '../math/equationNumbering';
   import Icon from './Icon.svelte';
@@ -54,8 +55,8 @@
     onswap?: () => void;
     /** Abre/fecha o painel flutuante de Estrutura (o botão à esquerda do slide). */
     onestrutura?: () => void;
-    /** Recebe o próprio botão para o card de inserir ancorar nele. */
-    oninserir?: (ancora: HTMLElement, depois?: BlockId | null, vaga?: number) => void;
+    /** Recebe o próprio botão para o card de inserir ancorar nele; `direcao` é a borda clicada. */
+    oninserir?: (ancora: HTMLElement, depois?: BlockId | null, vaga?: number, direcao?: DirecaoInsercao) => void;
     /** Selecionar um bloco no palco sincroniza a árvore Estrutura. */
     onselectblock?: (slideId: number, blockId: BlockId) => void;
     oninlineedit?: (slideId: number, blockId: BlockId, field: string, value: string) => void;
@@ -374,14 +375,15 @@
     anunciarMensagem('Rolagem vertical ativada.', 'Vertical scrolling enabled.');
   }
 
+  /** Arrasto das divisórias da grade: um passo de histórico por gesto, no editor. */
+  function redimensionarGrade(acao: AcaoDeGrade) {
+    if (somenteLeitura) return;
+    editor.aplicarGestoDeGrade(acao);
+  }
+
   function reequilibrarGradeSlide() {
     if (somenteLeitura || !editor.slide.grid || editor.slide.grid.colunas.length < 2) return;
-    editor.registrarGesto();
-    editor.slide.grid = {
-      ...editor.slide.grid,
-      colunas: editor.slide.grid.colunas.map(() => 1),
-    };
-    anunciarMensagem('Colunas da grade equilibradas.', 'Grid columns balanced.');
+    if (editor.balanceGridColumns()) anunciarMensagem('Colunas da grade equilibradas.', 'Grid columns balanced.');
   }
 
   function converterTabelaEmGrafico(blockId: BlockId) {
@@ -487,6 +489,7 @@
         dragging={somenteLeitura ? null : editor.dragBlock}
         alturaAcompanha={deveRolarConteudo}
         showLabels={editor.showSlideLabels}
+        onresizegrid={somenteLeitura || emSangria ? undefined : redimensionarGrade}
         flashing={editor.flash?.slide === editor.slide.id ? editor.flash.block : null}
       />
     </div>
@@ -617,7 +620,7 @@
       {preview}
       slideId={editor.slide.id}
       disabled={emSangria || editMode || editor.swapActive || !!editor.dragBlock}
-      oninsert={oninserir}
+      oninsert={(ancora, depois, direcao) => oninserir(ancora, depois, undefined, direcao)}
     />
   {/if}
 </main>

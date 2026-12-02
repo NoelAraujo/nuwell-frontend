@@ -5,16 +5,24 @@ import './exigir-limite-memoria.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  PESO_INTRINSECO_BLOCO,
   distribuir,
+  encolherBloco,
+  expandirBloco,
   gradeDeTexto,
+  igualarFaixas,
+  inserirEmDirecao,
   inserirJunto,
   ordemDeLeitura,
+  redimensionarFaixas,
   remover,
   retangulos,
+  simplificarGrade,
   trocar,
   validarGrade,
   cssDaGrade,
 } from '../src/lib/deck/grade.ts';
+import { calcularPesosProporcionais, comporAutomatico } from '../src/lib/deck/presets.ts';
 
 const bento = () =>
   gradeDeTexto(
@@ -113,4 +121,109 @@ test('rolagem: remover o único bloco visível deixa uma célula vazia, não uma
   const larga = remover({ colunas: [1, 1], linhas: [1], areas: [['a', 'a']], rolagem: true }, 'a');
   assert.deepEqual(larga.areas, [[VAZIO, VAZIO]]);
   assert.deepEqual(validarGrade(larga), []);
+});
+
+test('simplificar funde colunas e linhas vizinhas idênticas somando os pesos', () => {
+  const colunas = simplificarGrade(gradeDeTexto([1, 1, 1], [1], ['a a b']));
+  assert.deepEqual(colunas.colunas, [2, 1]);
+  assert.deepEqual(linhas(colunas), ['a b']);
+  const linhasIguais = simplificarGrade(gradeDeTexto([1], [1, 1, 1], ['a', 'a', 'b']));
+  assert.deepEqual(linhasIguais.linhas, [2, 1]);
+  assert.deepEqual(linhas(linhasIguais), ['a', 'b']);
+  // Colunas cujos nomes diferem em QUALQUER linha não se fundem.
+  const diferentes = simplificarGrade(gradeDeTexto([1, 1], [1, 1], ['a a', 'a b']));
+  assert.equal(diferentes.colunas.length, 2);
+  assert.deepEqual(validarGrade(simplificarGrade(bento())), []);
+});
+
+test('arrastar a divisória mantém a soma, o piso de 15% e gruda em 3:1', () => {
+  const base = gradeDeTexto([1, 1], [1], ['a b']);
+  const cresceu = redimensionarFaixas(base, 'coluna', 0, 0.2);
+  assert.equal(cresceu.colunas[0] + cresceu.colunas[1], 2);
+  assert.ok(cresceu.colunas[0] > 1);
+  assert.deepEqual(validarGrade(cresceu), []);
+  // Piso: 15% do total (2) em cada lado.
+  const noPiso = redimensionarFaixas(base, 'coluna', 0, 100);
+  assert.equal(+noPiso.colunas[1].toFixed(4), 0.3);
+  assert.equal(+noPiso.colunas[0].toFixed(4), 1.7);
+  // Ímã: 1,48/0,52 está a 5% de 3:1 → gruda em 1,5/0,5.
+  const grudou = redimensionarFaixas(base, 'coluna', 0, 0.48);
+  assert.deepEqual(grudou.colunas, [1.5, 0.5]);
+  // Linhas usam o mesmo motor.
+  const linhasGrade = redimensionarFaixas(gradeDeTexto([1], [1, 1], ['a', 'b']), 'linha', 0, 0.2);
+  assert.deepEqual(validarGrade(linhasGrade), []);
+  assert.equal(+linhasGrade.linhas[0].toFixed(4), 1.2);
+  // Duplo clique: 1:1.
+  assert.deepEqual(igualarFaixas(gradeDeTexto([3, 1], [1], ['a b']), 'coluna', 0).colunas, [2, 2]);
+});
+
+test('expandir e encolher respeitam o retângulo e só usam células vazias', () => {
+  const cresceu = expandirBloco(gradeDeTexto([1, 1], [1], ['a .']), 'a', 'direita');
+  assert.deepEqual(linhas(cresceu), ['a a']);
+  assert.deepEqual(validarGrade(cresceu), []);
+  assert.deepEqual(linhas(encolherBloco(cresceu, 'a', 'direita')), ['a .']);
+  // Ocupado à direita: nada muda.
+  assert.deepEqual(linhas(expandirBloco(gradeDeTexto([1, 1], [1], ['a b']), 'a', 'direita')), ['a b']);
+  // Bloco de uma célula não encolhe.
+  assert.deepEqual(linhas(encolherBloco(gradeDeTexto([1], [1], ['a']), 'a', 'abaixo')), ['a']);
+  const vertical = expandirBloco(gradeDeTexto([1], [1, 1], ['a', '.']), 'a', 'abaixo');
+  assert.deepEqual(linhas(vertical), ['a', 'a']);
+  // A área reservada que o bloco engoliu deixa de existir.
+  const reservada = { ...gradeDeTexto([1, 1], [1], ['a .']), vagas: [{ c0: 1, c1: 2, l0: 0, l1: 1 }] };
+  const comeu = expandirBloco(reservada, 'a', 'direita');
+  assert.deepEqual(comeu.vagas, []);
+  assert.deepEqual(validarGrade(comeu), []);
+});
+
+test('inserirEmDirecao abre a coluna/linha exatamente na borda pedida', () => {
+  const base = gradeDeTexto([1, 1], [1], ['a b']);
+  const direita = inserirEmDirecao(base, 'n', 'a', 'direita');
+  assert.deepEqual(linhas(direita), ['a n b']);
+  assert.deepEqual(direita.colunas, [1, 1, 1]);
+  assert.deepEqual(validarGrade(direita), []);
+  assert.deepEqual(linhas(inserirEmDirecao(base, 'n', 'b', 'esquerda')), ['a n b']);
+  assert.deepEqual(inserirEmDirecao(base, 'n', 'a', 'direita', 2).colunas, [1, 2, 1]);
+  const linhasGrade = gradeDeTexto([1], [1, 1], ['a', 'b']);
+  assert.deepEqual(linhas(inserirEmDirecao(linhasGrade, 'n', 'b', 'acima')), ['a', 'n', 'b']);
+  assert.deepEqual(linhas(inserirEmDirecao(linhasGrade, 'n', 'a', 'abaixo')), ['a', 'n', 'b']);
+  // Alvo fora da grade: nada muda.
+  assert.deepEqual(inserirEmDirecao(base, 'n', 'z', 'direita'), base);
+});
+
+test('comporAutomatico distribui título compacto, pares leves e blocos pesados', () => {
+  assert.deepEqual(comporAutomatico([]), { colunas: [1], linhas: [1], areas: [['.']] });
+  const trio = comporAutomatico([
+    { id: 't', type: 'titulo' },
+    { id: 'x', type: 'texto' },
+    { id: 'y', type: 'texto' },
+  ]);
+  assert.deepEqual(validarGrade(trio), []);
+  assert.equal(trio.colunas.length, 2);
+  assert.equal(trio.linhas.length, 2);
+  assert.ok(trio.linhas[0] < trio.linhas[1]);
+  const comPesado = comporAutomatico([
+    { id: 't', type: 'titulo' },
+    { id: 'f', type: 'figura' },
+    { id: 'x', type: 'texto' },
+  ]);
+  assert.deepEqual(validarGrade(comPesado), []);
+  assert.equal(comPesado.colunas.length, 1);
+  assert.deepEqual(comPesado.areas[1], ['f']);
+});
+
+test('pesos intrínsecos e pesos proporcionais limitam a razão a 2,5:1', () => {
+  assert.equal(PESO_INTRINSECO_BLOCO.titulo, 0.25);
+  assert.ok(PESO_INTRINSECO_BLOCO.figura > PESO_INTRINSECO_BLOCO.texto);
+  const slide = {
+    grid: gradeDeTexto([1, 1], [1], ['leve denso']),
+    blocks: [
+      { id: 'leve', type: 'texto', data: { texto: 'curto' } },
+      { id: 'denso', type: 'texto', data: { texto: 'palavra '.repeat(400) } },
+    ],
+  };
+  const pesos = calcularPesosProporcionais(slide);
+  assert.equal(pesos.length, 2);
+  assert.ok(pesos[1] > pesos[0]);
+  assert.ok(pesos[1] / pesos[0] <= 2.5 + 1e-9);
+  assert.ok(Math.min(...pesos) >= 0.15 * (pesos[0] + pesos[1]) - 1e-9);
 });

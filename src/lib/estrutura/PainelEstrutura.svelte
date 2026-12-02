@@ -36,7 +36,7 @@
   import { autossave } from '../projetos/autossave.svelte';
   import { pastaLocal } from '../projetos/pastaLocal.svelte';
   import { baixarImagemProjeto, salvarImagemProjeto } from '../projetos/api';
-  import { ordemDeLeitura } from '../deck/grade';
+  import { ordemDeLeitura, type DirecaoInsercao } from '../deck/grade';
   import { moverEntreSlides, reordenar } from '../deck/mover';
   import { editor } from '../state/editor.svelte';
   import { estadoEstudio } from '../state/editorStudio.svelte';
@@ -86,6 +86,7 @@
     depois: BlockId | null;
     lado: 'esquerda' | 'direita';
     /** Área reservada da composição que recebe o bloco. */ vaga?: number;
+    /** Borda do bloco em que o usuário clicou (inserção direcional). */ direcao?: DirecaoInsercao;
   } | null>(null);
   let paletaElemento = $state<HTMLElement>();
   let paletaInline = $state(false);
@@ -245,7 +246,7 @@
     const indice = indiceDe(slide.id);
     if (indice !== editor.active) editor.selectSlide(indice);
     const depois = destino.depois && slide.blocks.some((bloco) => bloco.id === destino.depois) ? destino.depois : null;
-    const id = editor.addBlock('figura', depois, opcoes, destino.vaga);
+    const id = editor.addBlock('figura', depois, opcoes, destino.vaga, destino.direcao);
     fixados.add(slide.id);
     if (destino.origem === 'paleta') aberta = true;
     destacarBlocoNovo(slide.id, id);
@@ -729,7 +730,7 @@
    * painel) e só à direita quando a estrutura está fixada, porque aí a esquerda
    * está ocupada. Com a estrutura aberta e sem pino, ela sai para o card caber.
    */
-  export function abrirPaleta(ancora?: HTMLElement, depois?: BlockId | null, vaga?: number) {
+  export function abrirPaleta(ancora?: HTMLElement, depois?: BlockId | null, vaga?: number, direcao?: DirecaoInsercao) {
     if (paleta && !paletaInline && ancora?.id === 'slide-inserir-trigger') {
       paleta = null;
       return;
@@ -746,6 +747,7 @@
       depois: depois === undefined ? depoisPadrao() : depois,
       lado: fixada ? 'direita' : 'esquerda',
       ...(vaga !== undefined && { vaga }),
+      ...(direcao !== undefined && { direcao }),
     };
     void tick().then(() => {
       posicionarPaleta();
@@ -796,10 +798,11 @@
   function criarBlocoPelaPaleta(tipo: BlockType) {
     const depois = paleta?.depois ?? null;
     const vaga = paleta?.vaga;
+    const direcao = paleta?.direcao;
     const slideId = editor.slide.id;
     paleta = null;
     registrarRecente(tipo);
-    const id = editor.addBlock(tipo, depois, {}, vaga);
+    const id = editor.addBlock(tipo, depois, {}, vaga, direcao);
     fixados.add(slideId);
     aberta = true;
     destacarBlocoNovo(slideId, id);
@@ -1694,16 +1697,22 @@
         depois: paleta.depois,
         origem: 'paleta',
         vaga: paleta.vaga,
+        direcao: paleta.direcao,
       })}
     </ul>
     <p class="estrutura-paleta-pe">
       {paleta.vaga !== undefined
         ? pt('O bloco entra na área vazia escolhida.', 'The block goes into the chosen empty area.')
-        : paletaInline
-          ? idioma.atual === 'pt-BR'
-            ? 'Insere depois do bloco indicado pela linha no slide.'
-            : 'Inserts after the block indicated by the line on the slide.'
-          : t('structure.insertHint')}
+        : paleta.direcao
+          ? pt(
+              'O bloco entra na borda indicada do bloco no slide, abrindo coluna ou linha.',
+              'The block goes to the indicated edge of the block on the slide, opening a column or row.',
+            )
+          : paletaInline
+            ? idioma.atual === 'pt-BR'
+              ? 'Insere depois do bloco indicado pela linha no slide.'
+              : 'Inserts after the block indicated by the line on the slide.'
+            : t('structure.insertHint')}
     </p>
   </div>
 {/if}
