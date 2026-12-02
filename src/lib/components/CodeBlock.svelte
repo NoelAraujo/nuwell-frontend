@@ -70,7 +70,7 @@
     interactive && executar !== false && Boolean(onrun) && normalizeRunLanguage(language) !== null,
   );
   const codeTone = $derived(
-    backgroundColor && parseColor(backgroundColor) && contrastText(backgroundColor) === '#000000' ? 'light' : 'dark',
+    backgroundColor && parseColor(backgroundColor) && contrastText(backgroundColor) === '#ffffff' ? 'dark' : 'light',
   );
   const persistView = $derived(Boolean(onviewchange));
 
@@ -521,10 +521,10 @@
     min-width: 0;
     min-height: 0;
     height: 100%;
-    background: var(--blk-fundo, #17212b);
-    color: var(--blk-cor, #e6edf3);
+    background: var(--blk-fundo, #f8fafc);
+    color: var(--blk-cor, #0f172a);
     border-radius: var(--deck-radius);
-    box-shadow: inset 0 0 0 1.5px var(--blk-borda, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--blk-borda, #cbd5e1);
     overflow: hidden;
   }
   .deck-code-toolbar {

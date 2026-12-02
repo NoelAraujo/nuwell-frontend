@@ -8,7 +8,7 @@
   import { prepararFigurasParaExportacao } from '../tikz/exportacao';
   import { pdfPreferencias } from '../state/pdfPreferencias.svelte';
   import { contentScale } from '../zoom/contentScale.svelte';
-  import { baixarPdf } from '../presentation/pdfDownload';
+  import { baixarPdf, imprimirPdfNativo, PdfServidorIndisponivelError } from '../presentation/pdfDownload';
   import DeckSlide from './DeckSlide.svelte';
   import '../../styles/pdf-export.css';
 
@@ -110,8 +110,17 @@
       await waitForAssets();
       const widthMm = (width * MM_PER_PX).toFixed(2);
       const heightMm = (height * MM_PER_PX).toFixed(2);
+      const regraPagina = `@page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }`;
       if (!exportRoot) throw new Error(t('export.pdfFailed'));
-      await baixarPdf(exportRoot, `@page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }`, editor.title);
+      try {
+        await baixarPdf(exportRoot, regraPagina, editor.title);
+      } catch (erroServidor) {
+        if (erroServidor instanceof PdfServidorIndisponivelError && typeof window.print === 'function') {
+          await imprimirPdfNativo(regraPagina, editor.title);
+        } else {
+          throw erroServidor;
+        }
+      }
     } catch (error) {
       console.warn('[nuwell:pdf] Falha ao baixar o arquivo:', error);
       editor.announcement = t('export.pdfFailed');

@@ -43,7 +43,7 @@ async function documentoPdf(raiz: HTMLElement, pagina: string): Promise<string> 
     try {
       regras = Array.from(sheet.cssRules);
     } catch {
-      throw new Error('Não foi possível ler uma folha de estilo da apresentação.');
+      return '';
     }
     const css = (
       await Promise.all(
@@ -94,14 +94,31 @@ async function documentoPdf(raiz: HTMLElement, pagina: string): Promise<string> 
   return '<!doctype html>' + destino.documentElement.outerHTML;
 }
 
+export class PdfServidorIndisponivelError extends Error {
+  constructor(message = 'PDF indisponível no servidor') {
+    super(message);
+    this.name = 'PdfServidorIndisponivelError';
+  }
+}
+
 export async function baixarPdf(raiz: HTMLElement, pagina: string, titulo: string): Promise<void> {
   const html = await documentoPdf(raiz, pagina);
-  const resposta = await fetch('/api/pdf', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ html }),
-  });
-  if (!resposta.ok || resposta.headers.get('content-type') !== 'application/pdf') throw new Error('PDF indisponível');
+  let resposta: Response;
+  try {
+    resposta = await fetch('/api/pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ html }),
+    });
+  } catch {
+    throw new PdfServidorIndisponivelError();
+  }
+  if (resposta.status === 404 || resposta.status === 405 || resposta.status === 501) {
+    throw new PdfServidorIndisponivelError();
+  }
+  if (!resposta.ok || resposta.headers.get('content-type') !== 'application/pdf') {
+    throw new PdfServidorIndisponivelError();
+  }
   const url = URL.createObjectURL(await resposta.blob());
   const link = document.createElement('a');
   link.href = url;
@@ -110,4 +127,48 @@ export async function baixarPdf(raiz: HTMLElement, pagina: string, titulo: strin
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Fallback nativo: abre o diálogo de impressão do navegador com `@page` exato e nome do arquivo. */
+export async function imprimirPdfNativo(pagina: string, titulo: string): Promise<void> {
+  const estilo = document.createElement('style');
+  estilo.id = 'nuwell-pdf-page-style';
+  estilo.textContent = pagina;
+  document.head.append(estilo);
+
+  const tituloAnterior = document.title;
+  const nomeLimpo = titulo.trim().replace(/[\\/:*?"<>|]/g, '_');
+  if (nomeLimpo) document.title = nomeLimpo;
+
+  try {
+    await new Promise<void>((resolve) => {
+      let concluido = false;
+      let limite: ReturnType<typeof setTimeout> | undefined;
+      const mq = typeof window.matchMedia === 'function' ? window.matchMedia('print') : null;
+      const aoMudarMidia = (evento: MediaQueryListEvent) => {
+        if (!evento.matches) finalizar();
+      };
+      const finalizar = () => {
+        if (concluido) return;
+        concluido = true;
+        window.removeEventListener('afterprint', finalizar);
+        mq?.removeEventListener?.('change', aoMudarMidia);
+        clearTimeout(limite);
+        resolve();
+      };
+      window.addEventListener('afterprint', finalizar, { once: true });
+      mq?.addEventListener?.('change', aoMudarMidia);
+      requestAnimationFrame(() => {
+        window.print();
+        // Em navegadores onde `window.print()` é síncrono, se `afterprint` não disparar,
+        // encerra após retornar (desde que o modo `print` não esteja mais ativo).
+        limite = setTimeout(() => {
+          if (!mq?.matches) finalizar();
+        }, 600);
+      });
+    });
+  } finally {
+    estilo.remove();
+    document.title = tituloAnterior;
+  }
 }

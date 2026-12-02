@@ -22,7 +22,11 @@ export const HF_BASE = 'https://huggingface.co/noelAraujoMoreira/nuwell-chart-mo
 export const HF_RAW_BASE = 'https://huggingface.co/noelAraujoMoreira/nuwell-chart-models/raw/main/';
 
 // Fallback: backend Railway (rota /model/:filename, guard de 2GB).
-export const RAILWAY_BASE = '/api/assets/model/';
+const API_BASE =
+  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL
+    ? String(import.meta.env.VITE_API_URL).replace(/\/+$/, '')
+    : '');
+export const RAILWAY_BASE = `${API_BASE}/api/assets/model/`;
 
 // Ordem de tentativa p/ os modelos custom. Para JSONs, tenta raw/main que não bloqueia CORS.
 function bases(filename = '') {

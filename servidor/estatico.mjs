@@ -82,7 +82,7 @@ function destino(url) {
     const app = caminho === '/' && ['projeto', 'tela', 'code'].some((chave) => searchParams.has(chave));
     return app ? '/index.html' : '/homepage/index.html';
   }
-  if (/^\/(projetos|editor)\/?$/.test(caminho) || /^\/join(\/.*)?$/.test(caminho)) return '/index.html';
+  if (/^\/(projetos|editor|stats|status)\/?$/.test(caminho) || /^\/join(\/.*)?$/.test(caminho)) return '/index.html';
   return caminho;
 }
 

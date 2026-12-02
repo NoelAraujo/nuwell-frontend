@@ -87,7 +87,7 @@ const DEFAULTS: EditorViewPreferences = {
   timerEnabled: false,
   timerAutoAdvance: false,
   showSlideCounter: true,
-  showSlideLabels: true,
+  showSlideLabels: false,
   timerSeconds: 300,
   timerMode: 'duration',
   timerEndTime: '17:00',
