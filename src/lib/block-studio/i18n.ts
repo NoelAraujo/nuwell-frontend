@@ -90,6 +90,7 @@ const mensagens: Catálogo = {
   'studio.allCategories': ['Todas as categorias', 'All categories'],
   'studio.backToOptions': ['Voltar às opções', 'Back to options'],
   'studio.apply': ['Aplicar', 'Apply'],
+  'studio.applyClose': ['Aplicar e fechar', 'Apply and close'],
   'studio.cancel': ['Cancelar', 'Cancel'],
   'studio.restore': ['Restaurar', 'Reset'],
   'studio.restored': ['Rascunho restaurado.', 'Draft restored.'],

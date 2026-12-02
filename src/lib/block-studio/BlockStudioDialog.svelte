@@ -318,7 +318,8 @@
     estadoEstudio.ferramentaAtiva = '';
   }
 
-  async function aplicar() {
+  /** `fecharDepois`: "Aplicar e fechar" grava e fecha; "Aplicar" grava e segue ajustando. */
+  async function aplicar(fecharDepois = false) {
     estadoEstudio.mensagem = '';
     if (
       bloco?.type === 'codigo' &&
@@ -457,9 +458,9 @@
       estadoEstudio.mensagem = resultado.erro;
       return;
     }
-    // Aplicar grava e mantém a janela aberta: a sessão já renovou a base, então
-    // o próximo Aplicar parte deste estado. Fechar fica em Cancelar/X/Esc.
+    // A sessão já renovou a base: o próximo Aplicar parte deste estado.
     aplicado = true;
+    if (fecharDepois) fechar();
   }
 
   function fechar() {
@@ -1333,14 +1334,24 @@
               <button type="button" disabled={vazadoOcupado} onclick={cancelar}>{t('studio.cancel')}</button>
               <button
                 type="button"
+                disabled={estadoEstudio.comparar ||
+                  ocupado ||
+                  (bloco.type === 'comparacao' && uiComparacao.ocupado) ||
+                  (graficoAtivo && !uiEquacao.pronto)}
+                onclick={() => aplicar(false)}
+              >
+                {bloco.type === 'dispositivo' && uiDispositivo.ocupado ? 'Salvando…' : t('studio.apply')}
+              </button>
+              <button
+                type="button"
                 class="primary"
                 disabled={estadoEstudio.comparar ||
                   ocupado ||
                   (bloco.type === 'comparacao' && uiComparacao.ocupado) ||
                   (graficoAtivo && !uiEquacao.pronto)}
-                onclick={aplicar}
+                onclick={() => aplicar(true)}
               >
-                {bloco.type === 'dispositivo' && uiDispositivo.ocupado ? 'Salvando…' : t('studio.apply')}
+                {t('studio.applyClose')}
               </button>
             </div>
           </footer>

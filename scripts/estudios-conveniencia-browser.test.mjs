@@ -147,6 +147,18 @@ test(
         'Cancelar depois de Aplicar não desfaz o que foi gravado',
       );
 
+      // "Aplicar e fechar" grava e fecha na mesma ação.
+      await abrir(page, 't1');
+      const dialogoFechar = page.locator('dialog.generic-studio[open]');
+      await dialogoFechar.waitFor();
+      await page.evaluate(async () => {
+        const { sessaoEstudio } = await import('/src/lib/block-studio/sessao.svelte.ts');
+        sessaoEstudio.atualizarDados({ cabecalhos: ['Região', 'Q1 (c)'] });
+      });
+      await dialogoFechar.getByRole('button', { name: 'Aplicar e fechar', exact: true }).click();
+      await dialogoFechar.waitFor({ state: 'detached' });
+      assert.equal((await dadosDoBloco(page, 't1')).cabecalhos[1], 'Q1 (c)', 'Aplicar e fechar grava');
+
       // B12a: "Editar pergunta" abre o estúdio já no conteúdo da atividade.
       const blocoAtividade = page.locator('#main-preview [data-block="at1"]');
       await blocoAtividade.click({ position: { x: 20, y: 20 } });
