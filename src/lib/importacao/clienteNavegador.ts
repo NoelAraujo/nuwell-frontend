@@ -12,6 +12,7 @@
 
 import { abrir } from '../deck/ndjson.ts';
 import { slugDoTitulo } from '../deck/projetos.ts';
+import { EXTENSOES_CODIGO_COM_PONTO } from '../blocos/codigo/codigoExtensoes.ts';
 import { BancoNavegador, bancoNavegador } from '../projetos/bancoNavegador.ts';
 import { gravarDeckImportadoNoCliente } from '../workspace/backupNavegador.ts';
 import {
@@ -58,31 +59,7 @@ export const EXTENSOES_IMPORTACAO_NAVEGADOR = [
   '.org',
   '.zip',
   '.bib',
-  '.py',
-  '.js',
-  '.mjs',
-  '.cjs',
-  '.ts',
-  '.mts',
-  '.c',
-  '.h',
-  '.cpp',
-  '.cc',
-  '.cxx',
-  '.hpp',
-  '.java',
-  '.cs',
-  '.go',
-  '.rs',
-  '.rb',
-  '.php',
-  '.r',
-  '.f90',
-  '.f95',
-  '.m',
-  '.sql',
-  '.sh',
-  '.bash',
+  ...EXTENSOES_CODIGO_COM_PONTO,
   '.png',
   '.jpg',
   '.jpeg',

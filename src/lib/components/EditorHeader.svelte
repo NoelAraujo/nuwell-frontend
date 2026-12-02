@@ -29,6 +29,7 @@
     onsettings,
     onpresent,
     onexportpdf,
+    oninserircodigo,
     markdownAberto = false,
     modoMarkdown = 'limpo',
     ontogglemarkdown,
@@ -36,6 +37,8 @@
     onsettings: () => void;
     onpresent: () => void;
     onexportpdf?: () => void;
+    /** Abre a janela de inserção em lote de códigos-fonte. */
+    oninserircodigo?: () => void;
     markdownAberto?: boolean;
     modoMarkdown?: ModoMarkdown;
     ontogglemarkdown?: () => void;
@@ -325,6 +328,19 @@
           </button>
           <button type="button" role="menuitem" id="replace-beamer-trigger" onclick={() => importBeamer('substituir')}>
             <Icon name="swap" /><span>{label('Substituir slides por Beamer…', 'Replace slides with Beamer…')}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            id="insert-code-slides-trigger"
+            onclick={() => {
+              fileMenuOpen = false;
+              oninserircodigo?.();
+            }}
+          >
+            <Icon name="code" /><span>
+              {label('Inserir slides de código-fonte…', 'Insert slides from source code…')}
+            </span>
           </button>
           <button type="button" role="menuitem" id="open-ndjson-trigger" onclick={triggerOpenNdjson}>
             <Icon name="file" /><span>{label('Abrir arquivo .ndjson…', 'Open .ndjson file…')}</span>

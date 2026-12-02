@@ -13,40 +13,13 @@ import {
   type ResultadoImportacao,
 } from './comum.ts';
 import { resolverDiretivasEmBlocos } from './diretivasEmBlocos.ts';
-
-const EXTENSOES_CODIGO: Readonly<Record<string, string>> = {
-  py: 'python',
-  js: 'javascript',
-  mjs: 'javascript',
-  cjs: 'javascript',
-  ts: 'typescript',
-  mts: 'typescript',
-  c: 'c',
-  h: 'c',
-  cpp: 'cpp',
-  cc: 'cpp',
-  cxx: 'cpp',
-  hpp: 'cpp',
-  java: 'java',
-  cs: 'csharp',
-  go: 'go',
-  rs: 'rust',
-  rb: 'ruby',
-  php: 'php',
-  r: 'r',
-  f90: 'fortran',
-  f95: 'fortran',
-  m: 'matlab',
-  sql: 'sql',
-  sh: 'bash',
-  bash: 'bash',
-};
+import { linguagemPorExtensao } from '../blocos/codigo/codigoExtensoes.ts';
 
 const REGEX_ITEM_LISTA_ORG = /^(?:[-+*]|\d+[.)])\s+/;
 
+/** Linguagem do arquivo pelo mapa canônico de extensões (`null` quando não é código). */
 export function linguagemDoArquivoCodigo(filename: string): string | null {
-  const ext = extensaoDoCaminho(filename);
-  return ext ? (EXTENSOES_CODIGO[ext] ?? null) : null;
+  return linguagemPorExtensao(filename);
 }
 
 /** Converte um ou mais arquivos de código-fonte avulsos em slides com bloco `codigo`. */

@@ -4,6 +4,7 @@
   import { inserirTabNoTextarea } from '../../blocos/codigo/textareaTab';
   import { PADROES_ATIVIDADES_CODIGO, type DadosCodigo } from '../../blocos/codigo/modelo';
   import { interpretarArquivoCodigo } from '../../blocos/codigo/arquivoCodigo';
+  import { CODE_THEMES } from '../../blocos/codigo/temas';
   import { canRunLocally } from '../../blocos/codigo/execucao/runCodeRuntime';
   import { normalizeRunLanguage } from '../../blocos/codigo/execucao/runCodeLanguages';
   import type { RunResult } from '../../blocos/codigo/execucao/outputBlocks';
@@ -27,49 +28,6 @@
     atualizar: (patch: Record<string, unknown>, unset?: string[]) => void;
     atualizarAparencia?: (patch: Partial<BlockAppearance> | null) => void;
   } = $props();
-
-  const CODE_THEMES: Array<{
-    id: string;
-    label: string;
-    corFundo: string;
-    corTexto: string;
-    corSecundaria: string;
-    borda: string;
-  }> = [
-    {
-      id: 'default',
-      label: 'Padrão escuro',
-      corFundo: '#17212b',
-      corTexto: '#e6edf3',
-      corSecundaria: '#32445a',
-      borda: 'transparent',
-    },
-    {
-      id: 'light',
-      label: 'Claro editorial',
-      corFundo: '#f8fafc',
-      corTexto: '#0f172a',
-      corSecundaria: '#dbeafe',
-      borda: '#cbd5e1',
-    },
-    { id: 'nord', label: 'Nord', corFundo: '#2e3440', corTexto: '#eceff4', corSecundaria: '#434c5e', borda: '#4c566a' },
-    {
-      id: 'dracula',
-      label: 'Dracula',
-      corFundo: '#282a36',
-      corTexto: '#f8f8f2',
-      corSecundaria: '#44475a',
-      borda: '#6272a4',
-    },
-    {
-      id: 'solarized',
-      label: 'Solarized claro',
-      corFundo: '#fdf6e3',
-      corTexto: '#586e75',
-      corSecundaria: '#eee8d5',
-      borda: '#d3cbb8',
-    },
-  ];
 
   const COLOR_FIELDS: Array<{
     key: 'corFundo' | 'corTexto' | 'corSecundaria' | 'borda';

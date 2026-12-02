@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { skeleton } from '../actions/skeleton';
-  import { abrir, paraNDJSON } from '../deck/ndjson';
+  import { abrir, paraNDJSON, type Deck } from '../deck/ndjson';
   import { lerProjeto, salvarProjeto } from '../projetos/api';
   import { modoArmazenamento } from '../projetos/modoArmazenamento.svelte';
   import { monitorFonte } from '../projetos/monitorFonte.svelte';
@@ -22,6 +22,9 @@
   import { registrarEvento } from '../analytics/registrar';
   import { armazenamentoLocal } from '../windows/armazenamento';
   import { ACCEPT_IMPORT, ehEntradaPrincipal, nomeRelativo } from './dashboardDialogsArquivos';
+  import { ehArquivoCodigo } from '../blocos/codigo/codigoExtensoes';
+  import ImportarCodigoLoteDialog from '../components/ImportarCodigoLoteDialog.svelte';
+  import type ImportarCodigoLoteDialogComponent from '../components/ImportarCodigoLoteDialog.svelte';
   import type { ModalKind, Props } from './dashboardDialogsTipos';
 
   let { onopened, onimported, ondeleted, onmutated, oncancelled }: Props = $props();
@@ -43,7 +46,7 @@
   let erro = $state('');
 
   // --- Nova apresentação ---
-  let novaOrigem = $state<'blank' | 'copy'>('blank');
+  let novaOrigem = $state<'blank' | 'copy' | 'codigo'>('blank');
   let novaCopiarDeId = $state('');
   let novaTitulo = $state('');
   let novaTituloEditado = $state(false);
@@ -65,6 +68,7 @@
   let importDragOver = $state(false);
   let importErroArquivo = $state('');
   let importAbort: AbortController | null = null;
+  let codigoLote = $state<ImportarCodigoLoteDialogComponent>();
 
   // --- Mover ---
   let moverAlvo = $state<{ kind: 'deck' | 'bulk' | 'project'; ids: string[] } | null>(null);
@@ -135,6 +139,11 @@
       const rel = nomeRelativo(file);
       return { value: rel, label: rel };
     }),
+  );
+
+  /** Só códigos-fonte na seleção: o modo de abertura LaTeX/NDJSON não faz sentido. */
+  const somenteCodigosImport = $derived(
+    importFiles.length > 0 && importFiles.every((file) => ehArquivoCodigo(nomeRelativo(file))),
   );
 
   const filhasDoProjetoExcluir = $derived(
@@ -309,6 +318,42 @@
     void mostrarModal('pasta');
   }
 
+  /** Terceira origem: abre a janela em lote e cria a apresentação com os slides gerados. */
+  function abrirCodigoLote(arquivos?: File[]) {
+    novaOrigem = 'codigo';
+    erro = '';
+    void codigoLote?.abrir(arquivos);
+  }
+
+  async function criarApartirDeCodigo(entrada: { titulo: string; slides: Deck['slides'] }) {
+    if (!novaProjetoId) novaProjetoId = projetoInicial();
+    if (!novaProjetoId) {
+      return { ok: false, erro: pt ? 'Escolha um projeto.' : 'Choose a project.' };
+    }
+    busy = true;
+    erro = '';
+    try {
+      const deck: Deck = { titulo: entrada.titulo, slides: entrada.slides };
+      const res = await workspaceState.executar({
+        acao: 'criar-apresentacao',
+        titulo: entrada.titulo,
+        projetoId: novaProjetoId,
+        pastaId: pastaHerdadaNova?.id,
+        texto: paraNDJSON(deck),
+      });
+      if (!res.ok) return { ok: false, erro: res.erro };
+      busy = false;
+      fechar(true);
+      onmutated?.(pt ? 'Apresentação criada a partir de códigos-fonte.' : 'Presentation created from source code.');
+      if (res.id) onopened?.(res.id);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, erro: erroMensagem(err) };
+    } finally {
+      busy = false;
+    }
+  }
+
   function definirOrigemNova(modo: 'blank' | 'copy') {
     novaOrigem = modo;
     erro = '';
@@ -415,6 +460,10 @@
   async function enviarNova(event: SubmitEvent) {
     event.preventDefault();
     if (busy) return;
+    if (novaOrigem === 'codigo') {
+      abrirCodigoLote();
+      return;
+    }
     const titulo = novaTitulo.trim();
     if (!titulo) {
       erro = pt ? 'Informe um título para a apresentação.' : 'Enter a presentation title.';
@@ -922,6 +971,21 @@
               <strong>{pt ? 'Cópia' : 'Copy'}</strong>
               <small>{pt ? 'Duplicar uma existente' : 'Duplicate an existing one'}</small>
             </button>
+            <button
+              type="button"
+              class="dash-mode-choice dash-mode-choice-wide"
+              class:active={novaOrigem === 'codigo'}
+              aria-pressed={novaOrigem === 'codigo'}
+              disabled={busy}
+              onclick={() => abrirCodigoLote()}
+            >
+              <strong>{pt ? 'A partir de códigos-fonte' : 'From source code'}</strong>
+              <small>
+                {pt
+                  ? 'Envie vários arquivos, ajuste a ordem e crie os slides de uma vez'
+                  : 'Send several files, adjust the order, and create the slides at once'}
+              </small>
+            </button>
           </div>
         </div>
 
@@ -1129,6 +1193,12 @@
             {pt
               ? 'Projetos Markdown abrem direto como apresentação editável (NDJSON), com o painel Markdown ao vivo disponível ao lado dos slides'
               : 'Markdown projects open directly as an editable presentation (NDJSON), with the live Markdown panel available alongside the slides'}
+          </p>
+        {:else if !modoArmazenamento.ehNavegador && somenteCodigosImport}
+          <p class="dash-modal-note">
+            {pt
+              ? 'Os arquivos de código viram slides editáveis, um por arquivo, nesta mesma apresentação'
+              : 'Source files become editable slides, one per file, in this same presentation'}
           </p>
         {:else if !modoArmazenamento.ehNavegador}
           <div class="dash-field">
@@ -1558,7 +1628,20 @@
   {/if}
 </dialog>
 
+<ImportarCodigoLoteDialog
+  bind:this={codigoLote}
+  modo="dashboard"
+  oncriar={criarApartirDeCodigo}
+  onfechar={() => {
+    if (novaOrigem === 'codigo') novaOrigem = 'blank';
+  }}
+/>
+
 <style>
+  .dash-mode-choice-wide {
+    grid-column: 1 / -1;
+  }
+
   .dash-sr-only {
     position: absolute;
     width: 1px;

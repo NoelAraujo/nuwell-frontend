@@ -12,6 +12,7 @@
   import PainelEstrutura from '$lib/estrutura/PainelEstrutura.svelte';
   import type PresentationDialogComponent from '$lib/components/PresentationDialog.svelte';
   import type PdfExportComponent from '$lib/components/PdfExport.svelte';
+  import type ImportarCodigoLoteDialogComponent from '$lib/components/ImportarCodigoLoteDialog.svelte';
   import type SlideSettingsDialogComponent from '$lib/components/SlideSettingsDialog.svelte';
   import SlideStage from '$lib/components/SlideStage.svelte';
   import { atualizarCoresHarmonicas } from '$lib/block-studio/cores';
@@ -79,6 +80,10 @@
     () => import('$lib/components/PresentationDialog.svelte'),
   );
   const PdfExport = new SobDemanda<typeof PdfExportComponent>(() => import('$lib/components/PdfExport.svelte'));
+  /** Inserção em lote de códigos-fonte: baixa junto do primeiro clique no menu Arquivo. */
+  const ImportarCodigoLote = new SobDemanda<typeof ImportarCodigoLoteDialogComponent>(
+    () => import('$lib/components/ImportarCodigoLoteDialog.svelte'),
+  );
   /** O editor de título flutua sobre um bloco: só baixa quando ele é aberto. */
   const BlockTitleStudio = new SobDemanda<typeof BlockTitleStudioComponent>(
     () => import('$lib/components/BlockTitleStudio.svelte'),
@@ -149,11 +154,17 @@
   let globalSettings = $state<GlobalSettingsDialogComponent>();
   let presentation = $state<PresentationDialogComponent>();
   let pdfExport = $state<PdfExportComponent>();
+  let codigoLote = $state<ImportarCodigoLoteDialogComponent>();
 
   async function exportarPdf() {
     if (await pronto(PdfExport, 'a exportação de PDF')) {
       await pdfExport?.open();
     }
+  }
+
+  /** Abre o lote de código; `arquivos` vem do arrasto na mesa de slides. */
+  async function abrirCodigoLoteEditor(arquivos?: File[]) {
+    if (await pronto(ImportarCodigoLote, 'a janela de código-fonte')) await codigoLote?.abrir(arquivos);
   }
 
   function announce(message: string) {
@@ -560,6 +571,7 @@
   <EditorHeader
     onsettings={openGlobalSettings}
     onpresent={apresentar}
+    oninserircodigo={abrirCodigoLoteEditor}
     {markdownAberto}
     {modoMarkdown}
     ontogglemarkdown={alternarMarkdown}
@@ -609,7 +621,7 @@
         onselectslide={navegarParaSlide}
         {estruturaAberta}
       />
-      <Filmstrip onselectslide={navegarParaSlide} />
+      <Filmstrip onselectslide={navegarParaSlide} oncodigodrop={abrirCodigoLoteEditor} />
     </div>
   </div>
   <PainelEstrutura bind:this={estrutura} bind:aberta={estruturaAberta} bind:fixado={estruturaFixada} />
@@ -639,6 +651,10 @@
       bind:this={presentation}
     />{/if}
   {#if PdfExport.componente}{@const ExportadorPdf = PdfExport.componente}<ExportadorPdf bind:this={pdfExport} />{/if}
+  {#if ImportarCodigoLote.componente}{@const JanelaCodigo = ImportarCodigoLote.componente}<JanelaCodigo
+      bind:this={codigoLote}
+      modo="editor"
+    />{/if}
   <span id="swap-announcement" class="visually-hidden" role="status" aria-live="polite">{editor.announcement}</span>
   <LayoutMeasurer slide={editor.slide} onmeasure={(result) => (measurement = result)} />
   <AvisoDoArquivo />

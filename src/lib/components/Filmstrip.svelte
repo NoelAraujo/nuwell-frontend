@@ -16,6 +16,7 @@
   import './mesa-slides.css';
   import type Sortable from 'sortablejs';
   import { carregarSortable } from '../estrutura/sortable';
+  import { ehArquivoCodigo } from '../blocos/codigo/codigoExtensoes';
   import type { Slide } from '../types';
 
   type Filtro = 'all' | 'marked' | 'hidden' | 'notes';
@@ -23,8 +24,10 @@
   interface Props {
     onselectslide: (index: number) => void;
     somenteLeitura?: boolean;
+    /** Arquivos de código soltos na mesa: abrem a janela de inserção em lote. */
+    oncodigodrop?: (arquivos: File[]) => void;
   }
-  let { onselectslide, somenteLeitura = false }: Props = $props();
+  let { onselectslide, somenteLeitura = false, oncodigodrop }: Props = $props();
 
   const api = editor;
 
@@ -70,6 +73,7 @@
     null,
   );
   let sortableList = $state.raw<Sortable | null>(null);
+  let codigoArrastando = $state(false);
   let movedPointer = false;
   let suppressHandleClick = false;
   let lastActionRevision = untrack(() => editor.actionRevision);
@@ -120,6 +124,35 @@
   function persist() {
     prefs.height = height;
     prefs.gravar(editor.filmstripCollapsed);
+  }
+
+  /** O arrasto traz arquivos do sistema (não é o arrasto interno de miniaturas). */
+  function arrastaArquivos(evento: DragEvent): boolean {
+    return Boolean(evento.dataTransfer?.types.includes('Files'));
+  }
+
+  function aceitarArrasto(evento: DragEvent): void {
+    if (somenteLeitura || !oncodigodrop || !arrastaArquivos(evento)) return;
+    evento.preventDefault();
+    if (evento.dataTransfer) evento.dataTransfer.dropEffect = 'copy';
+    codigoArrastando = true;
+  }
+
+  function sairDoArrasto(evento: DragEvent): void {
+    if (!codigoArrastando) return;
+    const destino = evento.relatedTarget;
+    if (destino instanceof Node && section?.contains(destino)) return;
+    codigoArrastando = false;
+  }
+
+  function soltarArquivos(evento: DragEvent): void {
+    if (!oncodigodrop || somenteLeitura || !arrastaArquivos(evento)) return;
+    evento.preventDefault();
+    codigoArrastando = false;
+    const arquivos = Array.from(evento.dataTransfer?.files ?? []).filter(
+      (arquivo) => ehArquivoCodigo(arquivo.name) || /\.zip$/i.test(arquivo.name),
+    );
+    if (arquivos.length) oncodigodrop(arquivos);
   }
 
   $effect(() => {
@@ -552,6 +585,9 @@
   class:is-resizing={pointerStart !== null}
   aria-label={label('Mesa de slides', 'Slide desk')}
   style={`--mesa-total-height:${effectiveHeight}px; --mesa-thumb-width:${prefs.thumbnailSize}px`}
+  ondragover={aceitarArrasto}
+  ondragleave={sairDoArrasto}
+  ondrop={soltarArquivos}
 >
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (WAI window splitter: separador ajustável por teclado e ponteiro com aria-valuenow.) -->
   <div
@@ -593,6 +629,15 @@
       /><path class="mesa-tab-chevron" d="m28 13 4-4 4 4" />
     </svg>
   </div>
+  {#if codigoArrastando}
+    <div class="mesa-code-drop" role="status">
+      <Icon name="code" />
+      <strong>{label('Solte os códigos-fonte', 'Drop the source files')}</strong>
+      <span>
+        {label('A janela em lote abre com os arquivos na fila', 'The batch window opens with the files queued')}
+      </span>
+    </div>
+  {/if}
   <div class="filmstrip-body" id="mesa-body" data-lazy-root bind:this={body}>
     {#if toolsOpen}
       <div
@@ -994,6 +1039,38 @@
 {/if}
 
 <style>
+  .mesa-code-drop {
+    position: absolute;
+    inset: 0;
+    z-index: var(--layer-editor);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    border: 2px dashed var(--accent);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--panel) 88%, transparent);
+    color: var(--ink);
+    pointer-events: none;
+  }
+
+  .mesa-code-drop :global(svg) {
+    width: 26px;
+    height: 26px;
+    color: var(--accent);
+  }
+
+  .mesa-code-drop strong {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .mesa-code-drop span {
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
   .mesa-entropy-dot {
     position: absolute;
     inset-block-start: 6px;
