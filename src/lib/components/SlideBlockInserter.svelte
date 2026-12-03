@@ -124,7 +124,10 @@
     } else guide = null;
   }
 
-  function clear() {
+  function clear(event?: Event) {
+    if (event?.type === 'scroll' && event.target instanceof Element && event.target.closest('.estrutura-paleta')) {
+      return;
+    }
     guide = null;
     opened = false;
   }

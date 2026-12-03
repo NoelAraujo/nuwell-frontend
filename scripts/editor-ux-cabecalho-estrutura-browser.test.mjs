@@ -387,3 +387,53 @@ test('B11 · Delete/Ctrl+D com bloco selecionado agem no bloco, não no slide', 
     });
   });
 });
+
+test('menu Inserir bloco rola em tela menor e permite acessar Fundo dinâmico', { timeout: 120000 }, async () => {
+  await comPagina(async (page) => {
+    await page.setViewportSize({ width: 1024, height: 580 });
+    await page.locator('#slide-inserir-trigger').click();
+    const paleta = page.locator('.estrutura-paleta');
+    await paleta.waitFor({ state: 'visible' });
+
+    await paleta.getByRole('menuitem', { name: /Mídia e visual/i }).click();
+    const botaoDinamico = paleta.getByRole('menuitem', { name: /Fundo dinâmico/i });
+    await botaoDinamico.waitFor({ state: 'visible' });
+
+    const metricas = await paleta.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return {
+        top: rect.top,
+        bottom: rect.bottom,
+        viewportHeight: window.innerHeight,
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        overflowY: style.overflowY,
+      };
+    });
+    assert.ok(metricas.top >= 0, `paleta não deve vazar pelo topo (${metricas.top})`);
+    assert.ok(
+      metricas.bottom <= metricas.viewportHeight + 1,
+      `paleta deve caber na viewport (${metricas.bottom} <= ${metricas.viewportHeight})`,
+    );
+    assert.equal(metricas.overflowY, 'auto', 'paleta deve ter rolagem vertical');
+    assert.ok(
+      metricas.scrollHeight > metricas.clientHeight,
+      `em tela menor a paleta deve rolar (${metricas.scrollHeight} > ${metricas.clientHeight})`,
+    );
+
+    await botaoDinamico.scrollIntoViewIfNeeded();
+    await botaoDinamico.click();
+    await paleta.waitFor({ state: 'hidden' });
+
+    await aguardarCondicao(
+      page,
+      async () => {
+        const { editor } = await import('/src/lib/state/editor.svelte.ts');
+        return editor.slides[0].blocks.some((bloco) => bloco.type === 'dinamico');
+      },
+      undefined,
+      { mensagem: 'Fundo dinâmico não foi inserido pelo menu em tela menor' },
+    );
+  });
+});

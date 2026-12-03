@@ -773,17 +773,25 @@
 
   function posicionarPaleta() {
     if (!paleta || !paletaElemento) return;
-    const largura = paletaElemento.offsetWidth || 238;
-    const altura = paletaElemento.offsetHeight || 300;
     const margem = MARGEM_VIEWPORT;
+    const alturaMaxJanela = Math.max(160, window.innerHeight - margem * 2);
+    paletaElemento.style.maxHeight = `${Math.round(alturaMaxJanela)}px`;
+    const largura = paletaElemento.offsetWidth || 238;
+    const altura = Math.min(paletaElemento.offsetHeight || 300, alturaMaxJanela);
     const pill = !paletaInline ? document.querySelector('.stage-floating-pill')?.getBoundingClientRect() : null;
     if (pill) {
-      // Popover de Inserir: abre logo abaixo da pílula (quando no topo) ou acima (quando embaixo).
+      // Popover de Inserir: abre logo abaixo da pílula (quando no topo) ou acima (quando embaixo),
+      // limitando a altura ao espaço livre para manter a rolagem acessível em telas menores.
       const centro = (paleta.base.left + paleta.base.right) / 2;
       const left = prenderNaJanela(centro - largura / 2, largura, window.innerWidth);
-      const top = pill.top < window.innerHeight / 2 ? pill.bottom + 8 : Math.max(margem, pill.top - altura - 10);
+      const noTopo = pill.top < window.innerHeight / 2;
+      const espacoDisponivel = noTopo ? window.innerHeight - pill.bottom - 8 - margem : pill.top - 10 - margem;
+      const limiteAltura = Math.max(160, Math.min(alturaMaxJanela, espacoDisponivel));
+      paletaElemento.style.maxHeight = `${Math.round(limiteAltura)}px`;
+      const alturaFinal = Math.min(paletaElemento.offsetHeight || altura, limiteAltura);
+      const top = noTopo ? pill.bottom + 8 : Math.max(margem, pill.top - alturaFinal - 10);
       paletaElemento.style.left = `${Math.round(left)}px`;
-      paletaElemento.style.top = `${Math.round(prenderNaJanela(top, altura, window.innerHeight))}px`;
+      paletaElemento.style.top = `${Math.round(prenderNaJanela(top, alturaFinal, window.innerHeight))}px`;
       atualizarConectores();
       return;
     }
@@ -804,10 +812,20 @@
   }
 
   $effect(() => {
-    // O submenu da Figura muda a altura do card: reposiciona depois de desenhar.
-    // Leituras mantidas só para o $effect rastrear estas dependências.
+    // O submenu da Figura ou uma categoria muda a altura do card: reposiciona depois de desenhar
+    // e traz o submenu aberto para dentro da área rolável da paleta.
+    const abriuSubmenu = Boolean(figura || categoriaAberta);
     Array.of(figura?.passo, categoriaAberta);
-    if (paleta && paletaElemento) void tick().then(posicionarPaleta);
+    if (paleta && paletaElemento) {
+      void tick().then(() => {
+        posicionarPaleta();
+        if (abriuSubmenu) {
+          paletaElemento?.querySelector<HTMLElement>('.estrutura-submenu')?.scrollIntoView({
+            block: 'nearest',
+          });
+        }
+      });
+    }
   });
 
   /**

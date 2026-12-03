@@ -97,7 +97,11 @@
 .estrutura-paleta {
   position: fixed;
   z-index: var(--layer-menu);
-  width: 258px;
+  width: min(258px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 7px;
   border: 1px solid var(--line);
   border-radius: 10px;
