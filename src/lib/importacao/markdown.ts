@@ -78,20 +78,22 @@ function lerCorpoDiretiva(
   return { corpo, proximo: fechada ? i + 1 : i, fechada };
 }
 
-/** Divide um documento Markdown em partes de slide por `---` ou `--` fora de blocos cercados ``` / ::: */
-function dividirSlidesMarkdown(fonte: string): Array<{ texto: string; linhaInicial: number }> {
+/** Divide um documento Markdown em partes de slide por `---` (principal) ou `--` (subslide) fora de blocos cercados ``` / ::: */
+function dividirSlidesMarkdown(fonte: string): Array<{ texto: string; linhaInicial: number; subslide: boolean }> {
   const linhas = normalizar(fonte).split('\n');
-  const partesBrutas: Array<{ linhas: string[]; linhaInicial: number }> = [];
+  const partesBrutas: Array<{ linhas: string[]; linhaInicial: number; subslide: boolean }> = [];
   let atual: string[] = [];
   let linhaInicial = 1;
+  let atualEhSubslide = false;
   let cercaCodigo: string | null = null;
   let dentroDiretiva = false;
 
-  const descarregar = (proximaLinha: number) => {
+  const descarregar = (proximaLinha: number, proximoEhSubslide: boolean) => {
     const texto = atual.join('\n').trim();
-    if (texto) partesBrutas.push({ linhas: [...atual], linhaInicial });
+    if (texto) partesBrutas.push({ linhas: [...atual], linhaInicial, subslide: atualEhSubslide });
     atual = [];
     linhaInicial = proximaLinha;
+    atualEhSubslide = proximoEhSubslide;
   };
 
   for (let i = 0; i < linhas.length; i += 1) {
@@ -117,17 +119,17 @@ function dividirSlidesMarkdown(fonte: string): Array<{ texto: string; linhaInici
         continue;
       }
       if (!dentroDiretiva && /^(?:---|--)\s*$/.test(t)) {
-        descarregar(i + 2);
+        descarregar(i + 2, /^--\s*$/.test(t));
         continue;
       }
     }
     atual.push(linha);
   }
-  descarregar(linhas.length + 1);
+  descarregar(linhas.length + 1, false);
 
   // Se uma mesma parte contém múltiplas seções `## ` e cada uma tem sua própria diretiva de atividade
   // (como em `exemplos-quiz.md`), subdivide nas fronteiras de `## ` para que cada tópico + atividade vire um slide limpo.
-  const resultado: Array<{ texto: string; linhaInicial: number }> = [];
+  const resultado: Array<{ texto: string; linhaInicial: number; subslide: boolean }> = [];
   for (const parte of partesBrutas) {
     const subPartes: Array<{ linhas: string[]; linha: number }> = [];
     let subAtual: string[] = [];
@@ -160,7 +162,7 @@ function dividirSlidesMarkdown(fonte: string): Array<{ texto: string; linhaInici
       subPartes.push({ linhas: subAtual, linha: subLinha });
     }
     for (const sub of subPartes) {
-      resultado.push({ texto: sub.linhas.join('\n').trim(), linhaInicial: sub.linha });
+      resultado.push({ texto: sub.linhas.join('\n').trim(), linhaInicial: sub.linha, subslide: parte.subslide });
     }
   }
 
@@ -897,7 +899,7 @@ export function converterMarkdown(fonte: string, opcoes: OpcoesMarkdown = {}): R
     const categoriaFinal = categoriaSlide || (temTituloNoSlide ? '' : `${tituloDeck} · ${idSlide}`);
     let areas: string[][];
     let colunasGrade: number[];
-    let layoutSlide: Slide['layout'] = 'coluna';
+    let layoutSlide: Slide['layout'] = 'stack';
     if (colunasSlide === 2 && blocosSlide.length >= 2) {
       layoutSlide = 'columns';
       colunasGrade = [1, 1];
@@ -922,6 +924,7 @@ export function converterMarkdown(fonte: string, opcoes: OpcoesMarkdown = {}): R
       id: idSlide,
       origem: { arquivo, linha: parte.linhaInicial },
       layout: layoutSlide,
+      ...(parte.subslide && slides.length > 0 ? { subslide: true } : {}),
       square: false,
       category: categoriaFinal || `Slide ${idSlide}`,
       number: String(idSlide).padStart(2, '0'),
@@ -931,7 +934,6 @@ export function converterMarkdown(fonte: string, opcoes: OpcoesMarkdown = {}): R
         colunas: colunasGrade,
         linhas: areas.map((linhaAreas) => pesoLinhaMarkdown(linhaAreas, blocosSlide)),
         areas,
-        rolagem: layoutSlide === 'coluna',
       },
     });
   }

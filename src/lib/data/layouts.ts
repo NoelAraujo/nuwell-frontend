@@ -9,19 +9,19 @@ const extrasPorFamilia = (familia: LayoutFamily): LayoutDefinition[] =>
 
 /* Seletor de layout ordenado dos mais simples (empilhado, colunas, linhas) aos grids e mosaicos. */
 export const LAYOUTS: readonly LayoutDefinition[] = [
-  // 1. Simples: empilhado, 2–4 colunas, 2–4 linhas
-  {
-    key: 'coluna',
-    name: 'Uma coluna',
-    family: 'simples',
-    detail: 'Um bloco embaixo do outro com rolagem.',
-    goals: ['steps', 'organize'],
-  },
+  // 1. Simples: empilhado, uma coluna, 2–4 colunas, 2–4 linhas
   {
     key: 'stack',
     name: 'Empilhado',
     family: 'simples',
     detail: 'Blocos de cima para baixo, na ordem de leitura.',
+    goals: ['steps', 'organize'],
+  },
+  {
+    key: 'coluna',
+    name: 'Uma coluna',
+    family: 'simples',
+    detail: 'Um bloco embaixo do outro com rolagem.',
     goals: ['steps', 'organize'],
   },
   {

@@ -5,6 +5,7 @@
 
 import type { Block, Slide } from '../types.ts';
 import type { Deck } from '../deck/ndjson.ts';
+import { gradeDoLayout } from '../deck/presets.ts';
 import type { DiagnosticoImportacao } from './pacote.ts';
 
 export interface ResultadoImportacao {
@@ -184,7 +185,7 @@ export function montarResultadoImportacao(params: {
 }
 
 /**
- * Monta um Slide canônico (layout `'coluna'` com rolagem) a partir de uma lista
+ * Monta um Slide canônico (layout `'stack'` — Empilhado) a partir de uma lista
  * de blocos, atribuindo IDs estáveis (`b1`, `b2`, ...) e garantindo categoria
  * quando não há bloco de título.
  */
@@ -209,13 +210,12 @@ export function montarSlideEmColuna(params: {
     footer: '',
     credit: '',
     square: false,
-    layout: 'coluna',
-    grid: {
-      colunas: [1],
-      linhas: blocos.map(() => 1),
-      areas: blocos.map((b) => [b.id]),
-      rolagem: true,
-    },
+    layout: 'stack',
+    grid: gradeDoLayout(
+      'stack',
+      blocos,
+      blocos.map((b) => b.id),
+    ),
     blocks: blocos,
     ...(params.notas?.trim() ? { notes: params.notas.trim() } : {}),
   };

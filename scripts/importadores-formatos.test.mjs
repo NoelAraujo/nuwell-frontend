@@ -9,6 +9,7 @@ import { converterRevealHtml } from '../src/lib/importacao/revealHtml.ts';
 import { converterPptx } from '../src/lib/importacao/pptx.ts';
 import { converterOdp } from '../src/lib/importacao/odp.ts';
 import { converterCodigoAvulso, converterImagensAvulsas, converterOrg } from '../src/lib/importacao/auxiliares.ts';
+import { converterMarkdown } from '../src/lib/importacao/markdown.ts';
 
 const PNG_1X1_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 const PNG_1X1_BYTES = new Uint8Array(Buffer.from(PNG_1X1_B64, 'base64'));
@@ -63,20 +64,88 @@ test('converterRevealHtml converte secoes aninhadas, notas, tabela, codigo, vide
         </section>
         <section>
           <h2>Sub-slide 2</h2>
+          <div class="discussion"><strong>Discussão dos dados:</strong>
+            a massa está concentrada nos módulos principais.</div>
           <table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>
           <iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>
         </section>
       </section>
-    </div></div></body></html>`;
+    </div></div>
+    <script>Reveal.initialize({ transition: 'slide' });</script>
+    </body></html>`;
 
   const res = converterRevealHtml(html, { filename: 'aula.reveal.html' });
   assert.equal(res.deck.titulo, 'Deck Reveal');
   assert.equal(res.deck.slides.length, 3);
+  assert.deepEqual(
+    res.deck.slides.map((slide) => slide.motion?.transition),
+    Array.from({ length: 3 }, () => ({ transition: 'slide', speed: 1 })),
+  );
   assert.equal(res.deck.slides[0].notes, 'Lembrar de pausar aqui.');
   assert.ok(res.assetsExtraidos && Object.keys(res.assetsExtraidos).length === 1);
   assert.ok(res.deck.slides[1].blocks.some((b) => b.type === 'codigo' && b.data.linguagem === 'python'));
   assert.ok(res.deck.slides[2].blocks.some((b) => b.type === 'tabela'));
+  assert.equal(res.deck.slides[2].subslide, true);
+  assert.equal(
+    res.deck.slides[2].blocks[1].data.texto,
+    'Discussão dos dados: a massa está concentrada nos módulos principais.',
+  );
   assert.ok(res.deck.slides[2].blocks.some((b) => b.type === 'video'));
+  validarDeckEstrito(res.deck);
+});
+
+test('converterRevealHtml importa gráficos SVG como figuras com mídia local', () => {
+  const res = converterRevealHtml(`<section>
+    <h2>Distância percorrida</h2>
+    <div class="chart-wrap"><svg viewBox="0 0 960 500" aria-label="Distância acumulada" onload="alert(1)">
+      <polyline points="150,200 300,194" />
+    </svg></div>
+    <p>Valores em quilômetros.</p>
+  </section>`);
+
+  const blocos = res.deck.slides[0].blocks;
+  assert.deepEqual(
+    blocos.map((b) => b.type),
+    ['titulo', 'figura', 'texto'],
+  );
+
+  // Parágrafo de legenda (por classe `.caption` ou palavra-chave `Figura N — ...` / `Fig. N: ...`)
+  // é anexado à figura anterior em vez de criar um bloco `texto` separado.
+  const comLegenda = converterRevealHtml(`<section>
+    <h2>Distância percorrida</h2>
+    <div class="chart-wrap">
+      <svg viewBox="0 0 960 500" width="100%" aria-label="Gráfico de linha"><polyline points="0,0 10,10"/></svg>
+      <p class="caption">Figura 1 — distância acumulada pela sonda (2028–2032).</p>
+    </div>
+  </section>
+  <section>
+    <h2>Massa</h2>
+    <svg viewBox="0 0 600 300"><rect width="600" height="300"/></svg>
+    <p>Fig. 2: massa seca de cada módulo.</p>
+  </section>`);
+  assert.deepEqual(
+    comLegenda.deck.slides[0].blocks.map((b) => b.type),
+    ['titulo', 'figura'],
+  );
+  assert.equal(
+    comLegenda.deck.slides[0].blocks[1].data.legenda,
+    'Figura 1 — distância acumulada pela sonda (2028–2032).',
+  );
+  assert.equal(comLegenda.deck.slides[0].blocks[1].data.estiloLegenda, 'simples');
+  assert.deepEqual(
+    comLegenda.deck.slides[1].blocks.map((b) => b.type),
+    ['titulo', 'figura'],
+  );
+  assert.equal(comLegenda.deck.slides[1].blocks[1].data.legenda, 'Fig. 2: massa seca de cada módulo.');
+  const svgSalvo = new TextDecoder().decode(comLegenda.assetsExtraidos['embedded-1.svg']);
+  assert.match(svgSalvo, /\bwidth="960"/);
+  assert.match(svgSalvo, /\bheight="500"/);
+  assert.equal(blocos[1].data.alt, 'Distância acumulada');
+  const svg = new TextDecoder().decode(res.assetsExtraidos[blocos[1].data.imagem]);
+  assert.match(svg, /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+  assert.match(svg, /viewBox="0 0 960 500"/);
+  assert.match(svg, /<polyline points="150,200 300,194"/);
+  assert.doesNotMatch(svg, /onload/);
   validarDeckEstrito(res.deck);
 });
 
@@ -306,4 +375,86 @@ test('converterOdp, converterRevealHtml, converterOrg e converterJupyter reconhe
   );
   assert.equal(nbRes.deck.slides[0].blocks[0].data.modalidade, 'quiz');
   validarDeckEstrito(nbRes.deck);
+});
+
+test('converterPptx preserva ordem vertical (tabela antes de legenda) e reconstrói colunas lado a lado', () => {
+  const pptx = zipSync({
+    'ppt/presentation.xml': strToU8(
+      '<p:presentation><p:sldSz cx="9144000" cy="6858000"/><p:sldIdLst><p:sldId id="256" r:id="rId1"/><p:sldId id="257" r:id="rId2"/><p:sldId id="258" r:id="rId3"/></p:sldIdLst></p:presentation>',
+    ),
+    'ppt/_rels/presentation.xml.rels': strToU8(
+      '<Relationships><Relationship Id="rId1" Type="slide" Target="slides/slide1.xml"/><Relationship Id="rId2" Type="slide" Target="slides/slide2.xml"/><Relationship Id="rId3" Type="slide" Target="slides/slide3.xml"/></Relationships>',
+    ),
+    'ppt/slides/slide1.xml': strToU8(`
+      <p:sld>
+        <p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="274638"/><a:ext cx="8229600" cy="900000"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:t>Distâncias</a:t></a:r></a:p></p:txBody></p:sp>
+        <p:graphicFrame><p:xfrm><a:off x="457200" y="1400000"/><a:ext cx="8229600" cy="3600000"/></p:xfrm><a:tbl><a:tr><a:tc><a:p><a:r><a:t>Planeta</a:t></a:r></a:p></a:tc><a:tc><a:p><a:r><a:t>UA</a:t></a:r></a:p></a:tc></a:tr><a:tr><a:tc><a:p><a:r><a:t>Terra</a:t></a:r></a:p></a:tc><a:tc><a:p><a:r><a:t>1,0</a:t></a:r></a:p></a:tc></a:tr></a:tbl></p:graphicFrame>
+        <p:sp><p:spPr><a:xfrm><a:off x="457200" y="5300000"/><a:ext cx="8229600" cy="500000"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:t>Legenda no rodapé</a:t></a:r></a:p></p:txBody></p:sp>
+      </p:sld>
+    `),
+    'ppt/slides/slide2.xml': strToU8(`
+      <p:sld>
+        <p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="274638"/><a:ext cx="8229600" cy="900000"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:t>Marte em close</a:t></a:r></a:p></p:txBody></p:sp>
+        <p:sp><p:spPr><a:xfrm><a:off x="457200" y="1300000"/><a:ext cx="3300000" cy="3800000"/></a:xfrm></p:spPr><p:txBody><a:p><a:pPr><a:buChar char="•"/></a:pPr><a:r><a:t>Quarto planeta</a:t></a:r></a:p></p:txBody></p:sp>
+        <p:pic><p:nvPicPr><p:cNvPr id="3" name="Marte"/></p:nvPicPr><p:blipFill><a:blip r:embed="rImg1"/></p:blipFill><p:spPr><a:xfrm><a:off x="4100000" y="1300000"/><a:ext cx="3800000" cy="4200000"/></a:xfrm></p:spPr></p:pic>
+      </p:sld>
+    `),
+    'ppt/slides/_rels/slide2.xml.rels': strToU8(
+      '<Relationships><Relationship Id="rImg1" Type="image" Target="../media/marte.png"/></Relationships>',
+    ),
+    'ppt/media/marte.png': new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+    'ppt/slides/slide3.xml': strToU8(`
+      <p:sld>
+        <p:sp><p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="457200" y="274638"/><a:ext cx="8229600" cy="900000"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:t>Três colunas</a:t></a:r></a:p></p:txBody></p:sp>
+        <p:sp><p:spPr><a:xfrm><a:off x="400000" y="1400000"/><a:ext cx="2500000" cy="3600000"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:t>Coluna A</a:t></a:r></a:p></p:txBody></p:sp>
+        <p:sp><p:spPr><a:xfrm><a:off x="3300000" y="1400000"/><a:ext cx="2500000" cy="3600000"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:t>Coluna B</a:t></a:r></a:p></p:txBody></p:sp>
+        <p:sp><p:spPr><a:xfrm><a:off x="6200000" y="1400000"/><a:ext cx="2500000" cy="3600000"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:t>Coluna C</a:t></a:r></a:p></p:txBody></p:sp>
+      </p:sld>
+    `),
+  });
+
+  const res = converterPptx(pptx, { filename: 'colunas.pptx' });
+  assert.equal(res.deck.slides.length, 3);
+
+  // Slide 1: ordem vertical respeitada (título → tabela → legenda)
+  assert.deepEqual(
+    res.deck.slides[0].blocks.map((b) => b.type),
+    ['titulo', 'tabela', 'texto'],
+  );
+
+  // Slide 2: 2 colunas (título largura total + lista esquerda + imagem direita)
+  const s2 = res.deck.slides[1];
+  assert.equal(s2.layout, 'split');
+  assert.equal(s2.grid.colunas.length, 2);
+  assert.deepEqual(s2.grid.areas, [
+    ['b1', 'b1'],
+    ['b2', 'b3'],
+  ]);
+  assert.deepEqual(
+    s2.blocks.map((b) => b.type),
+    ['titulo', 'lista', 'figura'],
+  );
+
+  // Slide 3: 3 colunas
+  const s3 = res.deck.slides[2];
+  assert.equal(s3.layout, 'columns');
+  assert.equal(s3.grid.colunas.length, 3);
+  assert.deepEqual(s3.grid.areas, [
+    ['b1', 'b1', 'b1'],
+    ['b2', 'b3', 'b4'],
+  ]);
+
+  validarDeckEstrito(res.deck);
+});
+
+test('converterMarkdown marca slides separados por -- como subslides verticais e --- como principais', () => {
+  const res = converterMarkdown(
+    `# Capa\n\n---\n\n# Tópico 1\n\n--\n\n## Código 1\n\n--\n\n## Quiz 1\n\n---\n\n# Tópico 2\n`,
+    { filename: 'subslides.md' },
+  );
+  assert.deepEqual(
+    res.deck.slides.map((s) => Boolean(s.subslide)),
+    [false, false, true, true, false],
+  );
+  validarDeckEstrito(res.deck);
 });
