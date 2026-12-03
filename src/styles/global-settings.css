@@ -1222,6 +1222,28 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
 .preview-transition-stage[data-transition='none'] .preview-transition-incoming {
   animation: none;
 }
+.preview-transition-stage[data-transition='slide'] .preview-transition-outgoing {
+  animation-name: preview-slide-out;
+}
+.preview-transition-stage[data-transition='slide'] .preview-transition-incoming {
+  animation-name: preview-slide-in;
+}
+@keyframes preview-slide-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes preview-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
 .preview-transition-stage[data-transition='editorial'] .preview-transition-outgoing {
   animation-name: preview-editorial-out;
 }

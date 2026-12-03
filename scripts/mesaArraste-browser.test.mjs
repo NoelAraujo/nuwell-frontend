@@ -135,6 +135,37 @@ test('mesa de slides: arrastar reordena o deck e a mesa mostra a mesma ordem', {
       assert.deepEqual(await noDeck(), esperado, `deck depois de arrastar ${de}→${para}`);
       assert.deepEqual(await naMesa(), esperado, `mesa depois de arrastar ${de}→${para}`);
     }
+    const dadosSoltos = await page.evaluateHandle(() => {
+      const dados = new DataTransfer();
+      dados.items.add(
+        new File(
+          [
+            `<div class="reveal"><div class="slides"><section>
+        <section><h2>Gráfico Reveal</h2><svg viewBox="0 0 100 50"><rect width="100" height="50"/></svg></section>
+        <section><h2>Discussão Reveal</h2><div>Texto do subslide.</div></section>
+      </section></div></div>`,
+          ],
+          'aula.html',
+          { type: 'text/html' },
+        ),
+      );
+      return dados;
+    });
+    await page.locator('#filmstrip-items .filmstrip-slide').first().dispatchEvent('drop', {
+      dataTransfer: dadosSoltos,
+    });
+    await aguardarCondicao(page, async () => {
+      const { editor } = await import('/src/lib/state/editor.svelte.ts');
+      return editor.slides.length === 7;
+    });
+    const importados = await page.evaluate(async () => {
+      const { editor } = await import('/src/lib/state/editor.svelte.ts');
+      return JSON.parse(JSON.stringify(editor.slides.slice(1, 3)));
+    });
+    assert.equal(importados[0].blocks[0].data.titulo, 'Gráfico Reveal');
+    assert.match(importados[0].blocks[1].data.imagem, /\.svg$|^data:image\/svg\+xml/);
+    assert.equal(importados[1].subslide, true);
+    assert.equal(importados[1].blocks[1].data.texto, 'Texto do subslide.');
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

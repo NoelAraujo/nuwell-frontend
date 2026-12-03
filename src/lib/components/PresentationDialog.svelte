@@ -725,11 +725,18 @@
     const reduced =
       typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
     const nextTransition = resolveSlideTransition(editor.slides[nextIndex], presentationMotion);
+    const nextPosition = mapa2d.porIndice[visibleIndexes.indexOf(nextIndex)];
     const preset: PresetDeTransicao = transicaoLinha
       ? reduced
         ? 'none'
         : transicaoLinha.preset
-      : nextTransition.transition;
+      : nextTransition.transition === 'slide'
+        ? reduced
+          ? 'none'
+          : nextPosition?.col === pos2d.col
+            ? 'slide-y'
+            : 'slide-x'
+        : nextTransition.transition;
     let clone: HTMLElement | null = null;
     let restoreScroll = () => {};
     if (preset !== 'none' && oldRendered) {

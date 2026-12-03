@@ -18,7 +18,7 @@ import {
 test('transições públicas incluem todos os presets conectados à apresentação', () => {
   assert.deepEqual(
     TRANSITIONS.map(({ id }) => id),
-    ['none', 'fade', 'editorial', 'morph', 'proof-scroll', 'parallax', 'burn', 'cube', 'flip'],
+    ['none', 'fade', 'slide', 'editorial', 'morph', 'proof-scroll', 'parallax', 'burn', 'cube', 'flip'],
   );
 });
 

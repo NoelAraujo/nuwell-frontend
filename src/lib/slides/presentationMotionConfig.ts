@@ -3,6 +3,7 @@
 export const TRANSITIONS = [
   { id: 'none', label: 'Nenhum' },
   { id: 'fade', label: 'Dissolver' },
+  { id: 'slide', label: 'Deslizar' },
   { id: 'editorial', label: 'Fluxo' },
   { id: 'morph', label: 'Transformar' },
   { id: 'proof-scroll', label: 'Rolar' },

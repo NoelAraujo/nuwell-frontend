@@ -260,6 +260,7 @@
       if (!assets || !Object.keys(assets).length) return;
       // O mesmo recurso do PPTX pode aparecer em vários slides. O parser
       // entrega a mesma visão dos bytes em cada referência a essa mídia.
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map local efêmero dentro da importação
       const arquivosPorBytes = new Map<Uint8Array, File>();
       for (const slide of slides) {
         for (const bloco of slide.blocks) {
@@ -363,6 +364,7 @@
     const arquivos = Array.from(evento.dataTransfer?.files ?? []);
     if (!arquivos.length) return;
     const indice = indiceDeSoltura(evento);
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map local efêmero durante o drop
     const reveals = new Map<File, string>();
     for (const arquivo of arquivos.filter((item) => /\.html?$/i.test(item.name))) {
       try {

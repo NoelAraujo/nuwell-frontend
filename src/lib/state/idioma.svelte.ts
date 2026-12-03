@@ -975,6 +975,7 @@ const strings = {
     'structure.type.activity': 'Interactive activity',
     'option.none': 'None',
     'option.fade': 'Fade',
+    'option.slide': 'Slide',
     'option.editorial': 'Flow',
     'option.morph': 'Transform',
     'option.proof-scroll': 'Scroll',
