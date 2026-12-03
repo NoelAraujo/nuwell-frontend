@@ -20,6 +20,7 @@
   import { centralizar } from '../windows/retangulo';
   import Icon from './Icon.svelte';
   import SettingsSlider from './SettingsSlider.svelte';
+  import UnkernelDistroCard from '../blocos/codigo/UnkernelDistroCard.svelte';
   import {
     ESPACO_MAXIMO_DOS_BLOCOS,
     ESPACO_PADRAO_DOS_BLOCOS,
@@ -1308,23 +1309,25 @@
               </div>
 
               {#if execucaoCodigo.unkernelAtivo}
+                <UnkernelDistroCard />
+
                 <label class="global-field" for="global-unkernel-distro">
                   <span>
                     {idioma.atual === 'pt-BR'
-                      ? 'Imagem Linux ARM64 (.erofs) opcional para compiladores'
-                      : 'Optional ARM64 Linux image (.erofs) for compilers'}
+                      ? 'Ou informe uma URL personalizada (.erofs)'
+                      : 'Or enter a custom .erofs URL'}
                   </span>
                   <input
                     id="global-unkernel-distro"
                     type="text"
-                    placeholder="/distros/alpine.erofs"
+                    placeholder="/api/unkernel/distros/alpine.erofs"
                     value={execucaoCodigo.unkernelDistroUrl}
                     onchange={(event) => execucaoCodigo.setUnkernelDistroUrl(event.currentTarget.value)}
                   />
                   <small>
                     {idioma.atual === 'pt-BR'
-                      ? 'Deixe vazio para usar apenas o BusyBox embutido (sh/bash). Com uma imagem .erofs hospedada localmente, C++, Go, Rust, Ruby, PHP, Java, R, Fortran e MATLAB rodam sem sair do navegador.'
-                      : 'Leave blank for built-in BusyBox (sh/bash) only. With a locally hosted .erofs image, C++, Go, Rust, Ruby, PHP, Java, R, Fortran, and MATLAB run locally in the browser.'}
+                      ? 'Deixe vazio para usar apenas o BusyBox embutido (sh/bash), baixe acima para cache offline (idb://) ou informe uma URL HTTP/local de uma imagem ARM64 .erofs.'
+                      : 'Leave blank for built-in BusyBox (sh/bash) only, download above for offline cache (idb://), or enter an HTTP/local URL to an ARM64 .erofs image.'}
                   </small>
                 </label>
               {/if}

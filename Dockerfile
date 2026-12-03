@@ -14,8 +14,9 @@ FROM node:24-alpine
 WORKDIR /app
 COPY --from=build /app/dist ./dist
 COPY servidor/estatico.mjs ./servidor/estatico.mjs
-# Catálogo 3D: o servidor reutiliza o mesmo módulo do plugin do Vite (Node 24 lê .ts sem compilar).
+# Catálogo 3D e distros do unkernel: o servidor reutiliza os módulos do plugin do Vite (Node 24 lê .ts sem compilar).
 COPY vite/catalogos3d.ts ./vite/catalogos3d.ts
+COPY vite/unkernelDistros.ts ./vite/unkernelDistros.ts
 COPY src/lib/blocos/objeto3d/catalogos.ts ./src/lib/blocos/objeto3d/catalogos.ts
 COPY package.json ./package.json
 ENV PORT=8080 NODE_ENV=production

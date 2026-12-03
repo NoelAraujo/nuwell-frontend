@@ -1130,10 +1130,8 @@ export function validar(deck: Deck): { ok: boolean; erros: string[] } {
         slide.contentScale > ESCALA_TEXTO_MAX)
     )
       erros.push(`${onde}: escala de texto deve estar entre ${ESCALA_TEXTO_MIN} e ${ESCALA_TEXTO_MAX}.`);
-    // Slides em branco são válidos; o painel usa seu número até receber conteúdo.
-    if (slide.blocks.length > 0 && !slide.category && !slide.blocks.some((bloco) => bloco.type === 'titulo')) {
-      erros.push(`${onde}: sem categoria e sem bloco de título, o painel não tem como nomear o slide.`);
-    }
+    // Slides sem categoria nem bloco de título são válidos (ex.: múltiplos códigos ou figuras
+    // em um único slide); o painel usa o número do slide quando não há título nem categoria.
   });
 
   return { ok: erros.length === 0, erros };

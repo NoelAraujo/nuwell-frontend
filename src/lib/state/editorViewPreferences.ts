@@ -153,7 +153,7 @@ function validarUrlDistro(value: unknown): string {
   const trimmed = value.trim();
   if (!trimmed) return '';
   if (trimmed.length > 500) return DEFAULTS.unkernelDistroUrl;
-  if (/^(https?:\/\/|\/)/i.test(trimmed)) return trimmed;
+  if (/^(https?:\/\/|\/|idb:\/\/)/i.test(trimmed)) return trimmed;
   return DEFAULTS.unkernelDistroUrl;
 }
 

@@ -6,6 +6,7 @@
   import { BORDAS_JANELA, NOME_BORDA_JANELA, criarJanelaMonitor } from './monitor/monitorJanela.svelte';
   import { inserirTabNoTextarea } from './textareaTab';
   import type { RunResult } from './execucao/outputBlocks';
+  import UnkernelDistroCard from './UnkernelDistroCard.svelte';
 
   let {
     open = false,
@@ -261,6 +262,9 @@
               <pre>{block.text}</pre>
             </div>
           {/each}
+          {#if result.meta === 'remote-disabled' || result.meta === 'unkernel-missing-distro' || result.meta === 'unkernel-missing-tool'}
+            <UnkernelDistroCard compacto onpronto={() => void run()} />
+          {/if}
         {/if}
       </div>
     </section>

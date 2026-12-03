@@ -9,8 +9,10 @@ import { fileURLToPath } from 'node:url';
 // Catálogo 3D (Grab3D): o navegador não fala direto com grab3d.com (CORS e COEP), então o catálogo,
 // as miniaturas e os .glb passam por este servidor. Só destinos do índice validado, só GET.
 import { criarCatalogos3d } from '../vite/catalogos3d.ts';
+import { criarProxyUnkernelDistros } from '../vite/unkernelDistros.ts';
 
 const catalogo3d = criarCatalogos3d();
+const unkernelDistros = criarProxyUnkernelDistros();
 const RAIZ = resolve(process.env.NUWELL_DIST ?? fileURLToPath(new URL('../dist', import.meta.url)));
 const PORTA = Number(process.env.PORT ?? 8080);
 
@@ -93,6 +95,12 @@ const servidor = createServer((req, res) => {
   if (req.url?.startsWith('/api/modelos3d/')) {
     if (req.method !== 'GET') return responder(res, 405, 'Método não permitido', { Allow: 'GET' });
     void catalogo3d.atender(req, res).then((tratado) => {
+      if (!tratado && !res.headersSent) responder(res, 404, 'Não encontrado');
+    });
+    return;
+  }
+  if (req.url?.startsWith('/api/unkernel/distros/')) {
+    void unkernelDistros.atender(req, res).then((tratado) => {
       if (!tratado && !res.headersSent) responder(res, 404, 'Não encontrado');
     });
     return;

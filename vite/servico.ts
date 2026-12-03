@@ -14,6 +14,7 @@ import { assetValido, nomeValido, type PastaAsset, type ProjetoNoDisco } from '.
 import { LIMITE_IMPORTACAO, type PedidoImportacao } from '../src/lib/importacao/pacote.ts';
 import type { WorkspaceCommand } from '../src/lib/workspace/types.ts';
 import { criarCatalogos3d } from './catalogos3d.ts';
+import { criarProxyUnkernelDistros } from './unkernelDistros.ts';
 import { criarMonitorFonte } from './monitorFonte.ts';
 import { abrirWorkspace, escolherPasta } from './workspace.ts';
 
@@ -61,6 +62,7 @@ export async function criarServico(
   httpServer: import('node:events').EventEmitter | null,
 ) {
   const catalogos3d = criarCatalogos3d();
+  const unkernelDistros = criarProxyUnkernelDistros();
   await mkdir(nucleo.pasta, { recursive: true });
   const workspace = abrirWorkspace(raiz, nucleo);
   await workspace.init();
@@ -285,6 +287,7 @@ export async function criarServico(
         const path = url.pathname;
         if (path === '/api/pdf') return await atenderPdf(req, res);
         if (await catalogos3d.atender(req, res)) return;
+        if (await unkernelDistros.atender(req, res)) return;
         if (path === '/api/workspace' && req.method === 'GET') {
           await workspace.refresh();
           return responder(res, 200, workspace.snapshot());

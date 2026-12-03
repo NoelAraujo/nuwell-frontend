@@ -45,7 +45,12 @@
     type TemplateDiretivaMarkdown,
   } from './markdownComodidades';
   import { listarAssetsProjeto } from './assetsProjeto';
-  import { desindentarSelecaoComEspacos, faixaDaLinhaNoTexto, indentarSelecaoComEspacos, mapaDeDiagnosticosPorLinha } from './fonteAoVivoHelpers';
+  import {
+    desindentarSelecaoComEspacos,
+    faixaDaLinhaNoTexto,
+    indentarSelecaoComEspacos,
+    mapaDeDiagnosticosPorLinha,
+  } from './fonteAoVivoHelpers';
   import { construirArvoreArquivos, type NoArvoreOrigem } from './fonteArvoreArquivos';
   import {
     agruparSlidesPorSecao,
@@ -56,7 +61,7 @@
     type SecaoResumo,
   } from './painelEstrutura';
   import { salvarImagemProjeto } from '../projetos/api';
-  import { abrir } from '../deck/ndjson';
+  import { abrir, parsear, type Deck } from '../deck/ndjson';
   import { abreviarImagensLocais, restaurarImagensLocais, type TabelaImagensLocais } from '../markdown/imagensLocais';
   import {
     deckParaMarkdown,
@@ -77,7 +82,14 @@
   import { armazenamentoLocal } from '../windows/armazenamento';
   import { TRANSITIONS, type SlideTransition } from '../slides/presentationMotionConfig';
   import type { LayoutKey } from '../types';
-  import { CHAVE_SEGUIR, CHAVE_SIDEBAR, CHAVE_WRAP, DEBOUNCE_MS, LAYOUTS_RAPIDOS, type Props } from './painelMarkdownConfig';
+  import {
+    CHAVE_SEGUIR,
+    CHAVE_SIDEBAR,
+    CHAVE_WRAP,
+    DEBOUNCE_MS,
+    LAYOUTS_RAPIDOS,
+    type Props,
+  } from './painelMarkdownConfig';
 
   let { modo, onchangemodo, onclose, onselectslide, onopensettings }: Props = $props();
 
@@ -382,19 +394,31 @@
     return visivel;
   }
 
+  function lerDeckDoTexto(ndjson: string): { deck: Deck; aviso?: string } | null {
+    const estrito = abrir(ndjson);
+    if (estrito.ok) return { deck: estrito.deck };
+    const bruto = parsear(ndjson);
+    if (bruto.ok) return { deck: bruto.deck, aviso: estrito.erro };
+    return null;
+  }
+
   function serializarDoEditor(modoAlvo: ModoMarkdown, manterScroll: boolean) {
     const ndjson = editor.paraNDJSON();
-    const parsed = abrir(ndjson);
-    if (!parsed.ok) return;
+    const lido = lerDeckDoTexto(ndjson);
+    if (!lido) {
+      estado = 'erro';
+      diagnosticos = [{ nivel: 'erro', mensagem: 'Não foi possível ler o deck atual para exibir em Markdown.' }];
+      return;
+    }
     const scrollAnterior = textareaEl?.scrollTop ?? 0;
-    const res = deckParaMarkdown(parsed.deck, { modo: modoAlvo, idioma: idioma.atual });
+    const res = deckParaMarkdown(lido.deck, { modo: modoAlvo, idioma: idioma.atual });
     const textoCompleto = abreviarImagensLocais(res.texto, imagensLocais);
     conteudo = fatiarDocumentoNaSecao(textoCompleto);
     mapa = res.mapa;
     ultimoNdjsonVisto = ndjson;
     ultimoModoVisto = modoAlvo;
     estado = 'sincronizado';
-    diagnosticos = [];
+    diagnosticos = lido.aviso ? [{ nivel: 'aviso', mensagem: lido.aviso }] : [];
     if (manterScroll && textareaEl) {
       requestAnimationFrame(() => {
         if (textareaEl) {
@@ -487,15 +511,15 @@
   function aplicarAgora(): boolean {
     clearTimeout(timerDebounce);
     const ndjsonAntes = editor.paraNDJSON();
-    const parsed = abrir(ndjsonAntes);
-    if (!parsed.ok) return false;
+    const lido = lerDeckDoTexto(ndjsonAntes);
+    if (!lido) return false;
 
     const slideAntes = editor.slide;
     const snapAntes = slideAntes ? criarSnapshotBlocos(slideAntes.blocks) : null;
     const idsDeSlidesAntes = new Set(editor.slides.map((slide) => slide.id));
 
     const textoCompleto = isolamento ? `${isolamento.prefixo}${conteudo}${isolamento.sufixo}` : conteudo;
-    const res = reconciliarMarkdownNoDeck(parsed.deck, restaurarImagensLocais(textoCompleto, imagensLocais), {
+    const res = reconciliarMarkdownNoDeck(lido.deck, restaurarImagensLocais(textoCompleto, imagensLocais), {
       modo,
       mapaAnterior: mapa,
       idioma: idioma.atual,
@@ -540,9 +564,9 @@
 
   /** Atualiza as faixas do mapa com o deck reaplicado, sem tocar no texto digitado. */
   function atualizarFaixasDoMapa() {
-    const parsed = abrir(ultimoNdjsonVisto);
-    if (parsed.ok) {
-      mapa = deckParaMarkdown(parsed.deck, { modo, idioma: idioma.atual }).mapa;
+    const lido = lerDeckDoTexto(ultimoNdjsonVisto);
+    if (lido) {
+      mapa = deckParaMarkdown(lido.deck, { modo, idioma: idioma.atual }).mapa;
     }
   }
 
@@ -1546,7 +1570,13 @@
                 <button
                   type="button"
                   class="md-side-caret"
-                  aria-label={aberta ? pt ? 'Recolher seção' : 'Collapse section' : pt ? 'Expandir seção' : 'Expand section'}
+                  aria-label={aberta
+                    ? pt
+                      ? 'Recolher seção'
+                      : 'Collapse section'
+                    : pt
+                      ? 'Expandir seção'
+                      : 'Expand section'}
                   onclick={() => alternarSecao(chaveSecao)}
                 >
                   {aberta ? '▾' : '▸'}
@@ -1581,7 +1611,13 @@
                       <button
                         type="button"
                         class="md-side-caret"
-                        aria-label={subAberta ? pt ? 'Recolher subseção' : 'Collapse subsection' : pt ? 'Expandir subseção' : 'Expand subsection'}
+                        aria-label={subAberta
+                          ? pt
+                            ? 'Recolher subseção'
+                            : 'Collapse subsection'
+                          : pt
+                            ? 'Expandir subseção'
+                            : 'Expand subsection'}
                         onclick={() => alternarSecao(chaveSub)}
                       >
                         {subAberta ? '▾' : '▸'}
@@ -1751,32 +1787,7 @@
       }}
       ondrop={aoSoltar}
     >
-    <div class="md-gutter" bind:this={gutterEl} aria-hidden="true">
-      {#each Array(totalLinhas) as _, i (i)}
-        {@const num = i + 1}
-        {@const nivel = mapaDiagnosticosPorLinha.get(num)}
-        {@const noSlide = Boolean(
-          faixaSlideAtivo && num >= faixaSlideAtivo.linhaInicio && num <= faixaSlideAtivo.linhaFim,
-        )}
-        {@const inicioSlide = Boolean(faixaSlideAtivo && num === faixaSlideAtivo.linhaInicio)}
-        {@const fimSlide = Boolean(faixaSlideAtivo && num === faixaSlideAtivo.linhaFim)}
-        <div
-          class="md-gutter-line"
-          style:height={mapaLinhasVisuais ? `${(mapaLinhasVisuais.alturas[i] ?? 1) * 20}px` : undefined}
-          class:is-active-slide={noSlide}
-          class:is-dimmed={Boolean(faixaSlideAtivo && !noSlide)}
-          class:is-slide-start={inicioSlide}
-          class:is-slide-end={fimSlide}
-          class:is-error={nivel === 'erro'}
-          class:is-warning={nivel === 'aviso'}
-          class:is-flash={linhaDestacada === num}
-        >
-          {num}
-        </div>
-      {/each}
-    </div>
-    <div class="md-editor-surface">
-      <div class="md-backdrop" bind:this={backdropEl} aria-hidden="true">
+      <div class="md-gutter" bind:this={gutterEl} aria-hidden="true">
         {#each Array(totalLinhas) as _, i (i)}
           {@const num = i + 1}
           {@const nivel = mapaDiagnosticosPorLinha.get(num)}
@@ -1785,274 +1796,301 @@
           )}
           {@const inicioSlide = Boolean(faixaSlideAtivo && num === faixaSlideAtivo.linhaInicio)}
           {@const fimSlide = Boolean(faixaSlideAtivo && num === faixaSlideAtivo.linhaFim)}
-          {@const etiquetaSlide = slidePorLinhaInicio.get(num)}
-          {@const sepSlide = separadorPorLinha.get(num)}
-          {@const blocoLinha = blocosPorLinha.get(num)}
           <div
-            class="md-backdrop-line syn-blk-band"
+            class="md-gutter-line"
             style:height={mapaLinhasVisuais ? `${(mapaLinhasVisuais.alturas[i] ?? 1) * 20}px` : undefined}
-            data-blk-tipo={blocoLinha?.tipo}
-            class:is-blk-start={blocoLinha?.inicio}
-            class:is-blk-end={blocoLinha?.fim}
             class:is-active-slide={noSlide}
-            class:is-dimmed={Boolean(faixaSlideAtivo && !noSlide && !sepSlide)}
+            class:is-dimmed={Boolean(faixaSlideAtivo && !noSlide)}
             class:is-slide-start={inicioSlide}
             class:is-slide-end={fimSlide}
-            class:is-other-slide-start={Boolean(etiquetaSlide && !etiquetaSlide.ativo)}
             class:is-error={nivel === 'erro'}
             class:is-warning={nivel === 'aviso'}
             class:is-flash={linhaDestacada === num}
           >
-            {#if !etiquetaSlide && blocoLinha?.inicio && (!faixaSlideAtivo || noSlide)}
-              <span class="syn-blk-label"><i></i>{blocoLinha.rotulo}</span>
-            {/if}
+            {num}
           </div>
         {/each}
       </div>
-      <pre
-        bind:this={highlightEl}
-        class="md-highlight-layer"
-        class:is-wrapped={wordWrap}
-        aria-hidden="true"><!-- eslint-disable svelte/no-at-html-tags -- HTML do destaque Markdown; texto escapado por escaparHtml -->{@html htmlDestacado}<!-- eslint-enable svelte/no-at-html-tags --></pre>
-      <textarea
-        bind:this={textareaEl}
-        bind:value={conteudo}
-        class="md-textarea"
-        class:is-wrapped={wordWrap}
-        wrap={wordWrap ? 'soft' : 'off'}
-        spellcheck="false"
-        autocomplete="off"
-        autocapitalize="off"
-        aria-label={t('markdown.panelLabel')}
-        oninput={aoDigitar}
-        onscroll={sincronizarScroll}
-        onkeydown={aoTeclar}
-        onpaste={aoColar}
-        onclick={aoMoverCursor}
-        onkeyup={aoMoverCursor}></textarea>
+      <div class="md-editor-surface">
+        <div class="md-backdrop" bind:this={backdropEl} aria-hidden="true">
+          {#each Array(totalLinhas) as _, i (i)}
+            {@const num = i + 1}
+            {@const nivel = mapaDiagnosticosPorLinha.get(num)}
+            {@const noSlide = Boolean(
+              faixaSlideAtivo && num >= faixaSlideAtivo.linhaInicio && num <= faixaSlideAtivo.linhaFim,
+            )}
+            {@const inicioSlide = Boolean(faixaSlideAtivo && num === faixaSlideAtivo.linhaInicio)}
+            {@const fimSlide = Boolean(faixaSlideAtivo && num === faixaSlideAtivo.linhaFim)}
+            {@const etiquetaSlide = slidePorLinhaInicio.get(num)}
+            {@const sepSlide = separadorPorLinha.get(num)}
+            {@const blocoLinha = blocosPorLinha.get(num)}
+            <div
+              class="md-backdrop-line syn-blk-band"
+              style:height={mapaLinhasVisuais ? `${(mapaLinhasVisuais.alturas[i] ?? 1) * 20}px` : undefined}
+              data-blk-tipo={blocoLinha?.tipo}
+              class:is-blk-start={blocoLinha?.inicio}
+              class:is-blk-end={blocoLinha?.fim}
+              class:is-active-slide={noSlide}
+              class:is-dimmed={Boolean(faixaSlideAtivo && !noSlide && !sepSlide)}
+              class:is-slide-start={inicioSlide}
+              class:is-slide-end={fimSlide}
+              class:is-other-slide-start={Boolean(etiquetaSlide && !etiquetaSlide.ativo)}
+              class:is-error={nivel === 'erro'}
+              class:is-warning={nivel === 'aviso'}
+              class:is-flash={linhaDestacada === num}
+            >
+              {#if !etiquetaSlide && blocoLinha?.inicio && (!faixaSlideAtivo || noSlide)}
+                <span class="syn-blk-label"><i></i>{blocoLinha.rotulo}</span>
+              {/if}
+            </div>
+          {/each}
+        </div>
+        <pre
+          bind:this={highlightEl}
+          class="md-highlight-layer"
+          class:is-wrapped={wordWrap}
+          aria-hidden="true"><!-- eslint-disable svelte/no-at-html-tags -- HTML do destaque Markdown; texto escapado por escaparHtml -->{@html htmlDestacado}<!-- eslint-enable svelte/no-at-html-tags --></pre>
+        <textarea
+          bind:this={textareaEl}
+          bind:value={conteudo}
+          class="md-textarea"
+          class:is-wrapped={wordWrap}
+          wrap={wordWrap ? 'soft' : 'off'}
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+          aria-label={t('markdown.panelLabel')}
+          oninput={aoDigitar}
+          onscroll={sincronizarScroll}
+          onkeydown={aoTeclar}
+          onpaste={aoColar}
+          onclick={aoMoverCursor}
+          onkeyup={aoMoverCursor}></textarea>
 
-      {#if gatilhoMidia}
-        <div
-          bind:this={autoMenuEl}
-          class="md-autocomplete is-midia"
-          style:top={`${topoAutocomplete}px`}
-          role="listbox"
-          aria-label={pt ? 'Imagens e modelos do projeto' : 'Project images and models'}
-        >
-          <button
-            type="button"
-            class="md-auto-upload"
-            onmousedown={(event) => {
-              event.preventDefault();
-              abrirUpload('autocomplete');
-            }}
+        {#if gatilhoMidia}
+          <div
+            bind:this={autoMenuEl}
+            class="md-autocomplete is-midia"
+            style:top={`${topoAutocomplete}px`}
+            role="listbox"
+            aria-label={pt ? 'Imagens e modelos do projeto' : 'Project images and models'}
           >
-            <Icon name="upload" />
-            {pt ? '+ Enviar imagem do computador…' : '+ Upload image from computer…'}
-          </button>
-          {#if carregandoAssets}
-            <p class="md-auto-empty">{pt ? 'Carregando arquivos…' : 'Loading files…'}</p>
-          {/if}
-          {#each assetsMidiaFiltrados as asset, idx (`${asset.pasta}/${asset.arquivo}`)}
             <button
               type="button"
-              role="option"
-              aria-selected={idx === indiceMidia}
-              class="md-auto-item is-midia"
-              class:is-selected={idx === indiceMidia}
+              class="md-auto-upload"
               onmousedown={(event) => {
                 event.preventDefault();
-                escolherMidia(asset);
+                abrirUpload('autocomplete');
               }}
             >
-              {#if asset.pasta === 'imagens'}
-                <img class="md-auto-thumb" src={asset.url} alt="" loading="lazy" />
-              {:else}
-                <span class="md-auto-thumb is-model" aria-hidden="true"><Icon name="file" /></span>
-              {/if}
-              <span class="md-auto-copy">
-                <strong>{asset.arquivo}</strong>
-                <small>{asset.pasta}</small>
-              </span>
-              {#if asset.usadoEm?.length}
-                <span class="md-auto-badge">Slide {asset.usadoEm.join(', ')}</span>
-              {/if}
+              <Icon name="upload" />
+              {pt ? '+ Enviar imagem do computador…' : '+ Upload image from computer…'}
             </button>
-          {:else}
-            {#if !carregandoAssets}
-              <p class="md-auto-empty">{pt ? 'Nenhum arquivo encontrado.' : 'No matching files.'}</p>
+            {#if carregandoAssets}
+              <p class="md-auto-empty">{pt ? 'Carregando arquivos…' : 'Loading files…'}</p>
             {/if}
-          {/each}
-        </div>
-      {:else if gatilhoCampo && sugestoesCampo.length > 0}
-        <div
-          bind:this={autoMenuEl}
-          class="md-autocomplete"
-          style:top={`${topoAutocomplete}px`}
-          role="listbox"
-          aria-label={pt ? 'Campos da diretiva' : 'Directive fields'}
-        >
-          {#each sugestoesCampo as sugestao, idx (sugestao.valor)}
-            <button
-              type="button"
-              role="option"
-              aria-selected={idx === indiceCampo}
-              class="md-auto-item"
-              class:is-selected={idx === indiceCampo}
-              onmousedown={(event) => {
-                event.preventDefault();
-                escolherCampo(sugestao);
-              }}
-            >
-              <span class="md-auto-dot" data-blk-tipo={gatilhoCampo.diretiva}></span>
-              <span class="md-auto-copy">
-                <strong>{sugestao.rotulo}</strong>
-                {#if sugestao.detalhe}<small>{sugestao.detalhe}</small>{/if}
-              </span>
-              <code class="md-auto-id">{sugestao.valor}</code>
-            </button>
-          {/each}
-        </div>
-      {:else if gatilhoLatex && sugestoesLatex.length > 0}
-        <div
-          bind:this={autoMenuEl}
-          class="md-autocomplete"
-          style:top={`${topoAutocomplete}px`}
-          role="listbox"
-          aria-label={pt ? 'Macros LaTeX' : 'LaTeX macros'}
-        >
-          {#each sugestoesLatex as item, idx (item.tipo === 'macro' ? item.macro.comando : item.label)}
-            <button
-              type="button"
-              role="option"
-              aria-selected={idx === indiceLatex}
-              class="md-auto-item"
-              class:is-selected={idx === indiceLatex}
-              onmousedown={(event) => {
-                event.preventDefault();
-                escolherLatex(item);
-              }}
-            >
-              <span class="md-latex-glyph">{item.tipo === 'macro' ? item.macro.glifo : '⚓'}</span>
-              <span class="md-auto-copy">
-                <strong>{item.tipo === 'macro' ? `\\${item.macro.comando}` : `\\ref{${item.label}}`}</strong>
-                <small>{item.tipo === 'macro' ? (item.macro.descricao ?? 'LaTeX') : (pt ? 'Rótulo do deck' : 'Deck label')}</small>
-              </span>
-              <code class="md-auto-id">{item.tipo === 'macro' ? item.macro.insercao : item.label}</code>
-            </button>
-          {/each}
-        </div>
-      {:else if gatilhoCallout && calloutsFiltrados.length > 0}
-        <div
-          bind:this={autoMenuEl}
-          class="md-autocomplete"
-          style:top={`${topoAutocomplete}px`}
-          role="listbox"
-          aria-label={pt ? 'Callouts rápidos' : 'Quick callouts'}
-        >
-          {#each calloutsFiltrados as callout, idx (callout.id)}
-            <button
-              type="button"
-              role="option"
-              aria-selected={idx === indiceCallout}
-              class="md-auto-item"
-              class:is-selected={idx === indiceCallout}
-              onmousedown={(event) => {
-                event.preventDefault();
-                escolherCallout(callout);
-              }}
-            >
-              <span class="md-auto-dot" data-blk-tipo="caixa"></span>
-              <span class="md-auto-copy">
-                <strong>{pt ? callout.rotuloPt : callout.rotuloEn}</strong>
-                <small>{pt ? 'Expande para :::caixa' : 'Expands to :::caixa'}</small>
-              </span>
-              <code class="md-auto-id">> [!{callout.id}]</code>
-            </button>
-          {/each}
-        </div>
-      {:else if gatilhoDir && opcoesAutocomplete.length > 0}
-        <div
-          bind:this={autoMenuEl}
-          class="md-autocomplete"
-          style:top={`${topoAutocomplete}px`}
-          role="listbox"
-          aria-label={pt ? 'Inserir bloco nuwell' : 'Insert nuwell block'}
-        >
-          {#each opcoesAutocomplete as item, idx (item.id)}
-            <button
-              type="button"
-              role="option"
-              aria-selected={idx === indiceAuto}
-              class="md-auto-item"
-              class:is-selected={idx === indiceAuto}
-              onmousedown={(e) => {
-                e.preventDefault();
-                escolherTemplate(item);
-              }}
-            >
-              <span class="md-auto-dot" data-blk-tipo={item.tipo}></span>
-              <span class="md-auto-copy">
-                <strong>{pt ? item.nomePt : item.nomeEn}</strong>
-                <small>{pt ? item.descPt : item.descEn}</small>
-              </span>
-              <code class="md-auto-id">:::{item.id}</code>
-            </button>
-          {/each}
-        </div>
-      {/if}
+            {#each assetsMidiaFiltrados as asset, idx (`${asset.pasta}/${asset.arquivo}`)}
+              <button
+                type="button"
+                role="option"
+                aria-selected={idx === indiceMidia}
+                class="md-auto-item is-midia"
+                class:is-selected={idx === indiceMidia}
+                onmousedown={(event) => {
+                  event.preventDefault();
+                  escolherMidia(asset);
+                }}
+              >
+                {#if asset.pasta === 'imagens'}
+                  <img class="md-auto-thumb" src={asset.url} alt="" loading="lazy" />
+                {:else}
+                  <span class="md-auto-thumb is-model" aria-hidden="true"><Icon name="file" /></span>
+                {/if}
+                <span class="md-auto-copy">
+                  <strong>{asset.arquivo}</strong>
+                  <small>{asset.pasta}</small>
+                </span>
+                {#if asset.usadoEm?.length}
+                  <span class="md-auto-badge">Slide {asset.usadoEm.join(', ')}</span>
+                {/if}
+              </button>
+            {:else}
+              {#if !carregandoAssets}
+                <p class="md-auto-empty">{pt ? 'Nenhum arquivo encontrado.' : 'No matching files.'}</p>
+              {/if}
+            {/each}
+          </div>
+        {:else if gatilhoCampo && sugestoesCampo.length > 0}
+          <div
+            bind:this={autoMenuEl}
+            class="md-autocomplete"
+            style:top={`${topoAutocomplete}px`}
+            role="listbox"
+            aria-label={pt ? 'Campos da diretiva' : 'Directive fields'}
+          >
+            {#each sugestoesCampo as sugestao, idx (sugestao.valor)}
+              <button
+                type="button"
+                role="option"
+                aria-selected={idx === indiceCampo}
+                class="md-auto-item"
+                class:is-selected={idx === indiceCampo}
+                onmousedown={(event) => {
+                  event.preventDefault();
+                  escolherCampo(sugestao);
+                }}
+              >
+                <span class="md-auto-dot" data-blk-tipo={gatilhoCampo.diretiva}></span>
+                <span class="md-auto-copy">
+                  <strong>{sugestao.rotulo}</strong>
+                  {#if sugestao.detalhe}<small>{sugestao.detalhe}</small>{/if}
+                </span>
+                <code class="md-auto-id">{sugestao.valor}</code>
+              </button>
+            {/each}
+          </div>
+        {:else if gatilhoLatex && sugestoesLatex.length > 0}
+          <div
+            bind:this={autoMenuEl}
+            class="md-autocomplete"
+            style:top={`${topoAutocomplete}px`}
+            role="listbox"
+            aria-label={pt ? 'Macros LaTeX' : 'LaTeX macros'}
+          >
+            {#each sugestoesLatex as item, idx (item.tipo === 'macro' ? item.macro.comando : item.label)}
+              <button
+                type="button"
+                role="option"
+                aria-selected={idx === indiceLatex}
+                class="md-auto-item"
+                class:is-selected={idx === indiceLatex}
+                onmousedown={(event) => {
+                  event.preventDefault();
+                  escolherLatex(item);
+                }}
+              >
+                <span class="md-latex-glyph">{item.tipo === 'macro' ? item.macro.glifo : '⚓'}</span>
+                <span class="md-auto-copy">
+                  <strong>{item.tipo === 'macro' ? `\\${item.macro.comando}` : `\\ref{${item.label}}`}</strong>
+                  <small>
+                    {item.tipo === 'macro' ? (item.macro.descricao ?? 'LaTeX') : pt ? 'Rótulo do deck' : 'Deck label'}
+                  </small>
+                </span>
+                <code class="md-auto-id">{item.tipo === 'macro' ? item.macro.insercao : item.label}</code>
+              </button>
+            {/each}
+          </div>
+        {:else if gatilhoCallout && calloutsFiltrados.length > 0}
+          <div
+            bind:this={autoMenuEl}
+            class="md-autocomplete"
+            style:top={`${topoAutocomplete}px`}
+            role="listbox"
+            aria-label={pt ? 'Callouts rápidos' : 'Quick callouts'}
+          >
+            {#each calloutsFiltrados as callout, idx (callout.id)}
+              <button
+                type="button"
+                role="option"
+                aria-selected={idx === indiceCallout}
+                class="md-auto-item"
+                class:is-selected={idx === indiceCallout}
+                onmousedown={(event) => {
+                  event.preventDefault();
+                  escolherCallout(callout);
+                }}
+              >
+                <span class="md-auto-dot" data-blk-tipo="caixa"></span>
+                <span class="md-auto-copy">
+                  <strong>{pt ? callout.rotuloPt : callout.rotuloEn}</strong>
+                  <small>{pt ? 'Expande para :::caixa' : 'Expands to :::caixa'}</small>
+                </span>
+                <code class="md-auto-id">> [!{callout.id}]</code>
+              </button>
+            {/each}
+          </div>
+        {:else if gatilhoDir && opcoesAutocomplete.length > 0}
+          <div
+            bind:this={autoMenuEl}
+            class="md-autocomplete"
+            style:top={`${topoAutocomplete}px`}
+            role="listbox"
+            aria-label={pt ? 'Inserir bloco nuwell' : 'Insert nuwell block'}
+          >
+            {#each opcoesAutocomplete as item, idx (item.id)}
+              <button
+                type="button"
+                role="option"
+                aria-selected={idx === indiceAuto}
+                class="md-auto-item"
+                class:is-selected={idx === indiceAuto}
+                onmousedown={(e) => {
+                  e.preventDefault();
+                  escolherTemplate(item);
+                }}
+              >
+                <span class="md-auto-dot" data-blk-tipo={item.tipo}></span>
+                <span class="md-auto-copy">
+                  <strong>{pt ? item.nomePt : item.nomeEn}</strong>
+                  <small>{pt ? item.descPt : item.descEn}</small>
+                </span>
+                <code class="md-auto-id">:::{item.id}</code>
+              </button>
+            {/each}
+          </div>
+        {/if}
 
-      <input
-        bind:this={inputArquivoEl}
-        class="md-file-input"
-        type="file"
-        accept="image/*"
-        aria-hidden="true"
-        tabindex="-1"
-        onchange={aoEscolherArquivoUpload}
-      />
+        <input
+          bind:this={inputArquivoEl}
+          class="md-file-input"
+          type="file"
+          accept="image/*"
+          aria-hidden="true"
+          tabindex="-1"
+          onchange={aoEscolherArquivoUpload}
+        />
 
-      {#if arrastandoImagem || enviandoImagem}
-        <div class="md-drop-hint" aria-live="polite">
-          {enviandoImagem
-            ? pt
-              ? 'Enviando imagem…'
-              : 'Uploading image…'
-            : pt
-              ? 'Solte a imagem para inserir no Markdown'
-              : 'Drop image to insert into Markdown'}
-        </div>
-      {/if}
-      <div class="md-badges-layer" bind:this={badgesEl}>
-        <div class="md-badges-canvas" style:height={`${(mapaLinhasVisuais?.totalVisuais ?? totalLinhas) * 20}px`}>
-          {#each faixasVivasSlides as faixa, idxVisivel (idxVisivel)}
-            {@const idx = indiceGlobalDeVisivel(idxVisivel)}
-            {@const slideItem = editor.slides[idx]}
-            {@const numero = slideItem?.number ?? String(idx + 1).padStart(2, '0')}
-            {@const temCustom = Boolean(slideItem?.motion?.transition || slideItem?.hidden || slideItem?.subslide)}
-            {@const linhaVisualInicio = mapaLinhasVisuais?.deslocamentos[faixa.inicio - 1] ?? faixa.inicio - 1}
-            <button
-              type="button"
-              class="md-slide-badge"
-              class:is-active={idx === editor.active}
-              class:is-open={slidePopoverIdx === idx}
-              style:top={`${linhaVisualInicio * 20 + 1}px`}
-              aria-haspopup="dialog"
-              aria-expanded={slidePopoverIdx === idx}
-              title={pt
-                ? `Configurar Slide ${numero} (layout, transição e opções)`
-                : `Configure Slide ${numero} (layout, transition & options)`}
-              onclick={(e) => abrirPopoverSlide(idx, e)}
-            >
-              <span>Slide {numero}</span>
-              {#if temCustom}<i class="md-badge-dot" aria-hidden="true"></i>{/if}
-              <span class="md-badge-caret" aria-hidden="true">▾</span>
-            </button>
-          {/each}
+        {#if arrastandoImagem || enviandoImagem}
+          <div class="md-drop-hint" aria-live="polite">
+            {enviandoImagem
+              ? pt
+                ? 'Enviando imagem…'
+                : 'Uploading image…'
+              : pt
+                ? 'Solte a imagem para inserir no Markdown'
+                : 'Drop image to insert into Markdown'}
+          </div>
+        {/if}
+        <div class="md-badges-layer" bind:this={badgesEl}>
+          <div class="md-badges-canvas" style:height={`${(mapaLinhasVisuais?.totalVisuais ?? totalLinhas) * 20}px`}>
+            {#each faixasVivasSlides as faixa, idxVisivel (idxVisivel)}
+              {@const idx = indiceGlobalDeVisivel(idxVisivel)}
+              {@const slideItem = editor.slides[idx]}
+              {@const numero = slideItem?.number ?? String(idx + 1).padStart(2, '0')}
+              {@const temCustom = Boolean(slideItem?.motion?.transition || slideItem?.hidden || slideItem?.subslide)}
+              {@const linhaVisualInicio = mapaLinhasVisuais?.deslocamentos[faixa.inicio - 1] ?? faixa.inicio - 1}
+              <button
+                type="button"
+                class="md-slide-badge"
+                class:is-active={idx === editor.active}
+                class:is-open={slidePopoverIdx === idx}
+                style:top={`${linhaVisualInicio * 20 + 1}px`}
+                aria-haspopup="dialog"
+                aria-expanded={slidePopoverIdx === idx}
+                title={pt
+                  ? `Configurar Slide ${numero} (layout, transição e opções)`
+                  : `Configure Slide ${numero} (layout, transition & options)`}
+                onclick={(e) => abrirPopoverSlide(idx, e)}
+              >
+                <span>Slide {numero}</span>
+                {#if temCustom}<i class="md-badge-dot" aria-hidden="true"></i>{/if}
+                <span class="md-badge-caret" aria-hidden="true">▾</span>
+              </button>
+            {/each}
+          </div>
         </div>
       </div>
     </div>
-  </div>
   </div>
 
   {#if slidePopover && slidePopoverIdx !== null}

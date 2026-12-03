@@ -8,9 +8,10 @@
  *   ou Debian) é configurada em `unkernelDistroUrl`, lida sob demanda via HTTP
  *   Range requests.
  */
-import type { KernelHandle } from 'unkernel/web';
+import type { BlockDevice, KernelHandle } from 'unkernel/web';
 import type { OutputBlock, RunResult } from './outputBlocks';
 import type { RunLanguage } from './runCodeLanguages.ts';
+import { obterDistroLocalBytes } from './unkernelDistroStore';
 
 const UNKERNEL_TIMEOUT_MS = 20_000;
 
@@ -134,17 +135,49 @@ export interface UnkernelOptions {
 let cachedVm: { key: string; handle: KernelHandle } | null = null;
 let bootingVm: { key: string; promise: Promise<KernelHandle> } | null = null;
 
+function criarBlocoEmMemoria(bytes: Uint8Array): BlockDevice {
+  const tamanhoAlinhado = Math.ceil(bytes.byteLength / 512) * 512;
+  return {
+    size: tamanhoAlinhado,
+    readOnly: true,
+    blockSize: 512,
+    read(off: number, views: Uint8Array[]) {
+      let cursor = off;
+      for (const view of views) {
+        const disponivel = Math.max(0, Math.min(view.byteLength, bytes.byteLength - cursor));
+        if (disponivel > 0) {
+          view.set(bytes.subarray(cursor, cursor + disponivel));
+        }
+        if (disponivel < view.byteLength) {
+          view.fill(0, disponivel);
+        }
+        cursor += view.byteLength;
+      }
+    },
+    write() {
+      return undefined;
+    },
+  };
+}
+
+export async function limparCacheUnkernel(): Promise<void> {
+  const atual = cachedVm;
+  cachedVm = null;
+  if (atual) {
+    try {
+      await atual.handle.stop();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 async function obterKernel(distroUrl: string): Promise<KernelHandle> {
   const key = distroUrl ? `distro:${distroUrl}` : 'base';
   if (cachedVm && cachedVm.key === key) return cachedVm.handle;
 
   if (cachedVm && cachedVm.key !== key) {
-    try {
-      await cachedVm.handle.stop();
-    } catch {
-      /* ignore */
-    }
-    cachedVm = null;
+    await limparCacheUnkernel();
   }
 
   if (bootingVm && bootingVm.key === key) return bootingVm.promise;
@@ -157,10 +190,24 @@ async function obterKernel(distroUrl: string): Promise<KernelHandle> {
         `UNKERNEL_UNSUPPORTED:${support.problems.join('; ') || 'JSPI/WebAssembly indisponível neste navegador.'}`,
       );
     }
-    const handle = await mod.createKernel({
-      ...(distroUrl ? { distro: distroUrl } : {}),
-      worker: true,
-    });
+
+    let handle: KernelHandle;
+    if (distroUrl.startsWith('idb://')) {
+      const local = await obterDistroLocalBytes();
+      if (!local) {
+        throw new Error('UNKERNEL_MISSING_DISTRO:Imagem local não encontrada no cache do navegador.');
+      }
+      handle = await mod.createKernel({
+        distro: criarBlocoEmMemoria(local.bytes),
+        worker: false,
+      });
+    } else {
+      handle = await mod.createKernel({
+        ...(distroUrl ? { distro: distroUrl } : {}),
+        worker: true,
+      });
+    }
+
     void handle.exited.then(() => {
       if (cachedVm?.handle === handle) cachedVm = null;
     });
@@ -220,6 +267,15 @@ export async function runUnkernelRaw(
         stderr: '',
         exitCode: null,
         detail: msg.slice('UNKERNEL_UNSUPPORTED:'.length),
+      };
+    }
+    if (msg.startsWith('UNKERNEL_MISSING_DISTRO:')) {
+      return {
+        status: 'missing-distro',
+        stdout: '',
+        stderr: '',
+        exitCode: null,
+        detail: msg.slice('UNKERNEL_MISSING_DISTRO:'.length),
       };
     }
     return { status: 'error', stdout: '', stderr: '', exitCode: null, detail: msg };
