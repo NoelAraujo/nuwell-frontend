@@ -244,8 +244,14 @@ export function parsearMarkdownEstendido(fonte: string, opcoes: OpcoesParseMarkd
     });
   }
 
+  // Documento vazio (ou apenas cabeçalho): representa um único slide em branco pronto para receber conteúdo.
   if (slides.length === 0 && diagnosticos.length === 0) {
-    erro('O documento precisa ter ao menos um slide.', 1);
+    slides.push({
+      temDiretivaSlide: false,
+      blocos: [],
+      linhaInicio: 1,
+      linhaFim: 1,
+    });
   }
 
   return {

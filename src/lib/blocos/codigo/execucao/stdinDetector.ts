@@ -56,6 +56,7 @@ const SYNTAX: Record<RunLanguage, LanguageSyntax> = {
   r: { line: ['#'], block: [], strings: ['"', "'"] },
   fortran: { line: ['!'], block: [], strings: ['"', "'"] },
   matlab: { line: ['%'], block: [['%{', '%}']], strings: ["'", '"'] },
+  julia: { line: ['#'], block: [['#=', '=#']], strings: ['"', "'"] },
   shell: { line: ['#'], block: [], strings: ['"', "'"] },
 };
 
@@ -122,6 +123,10 @@ const INPUT_PATTERNS: Record<RunLanguage, [RegExp, string][]> = {
     [/\b(input|keyboard)\s*\(/g, READS_STDIN],
     [/\b(keyboard)\b(?!\s*=)/g, READS_STDIN],
     [/\b(uigetfile|uiopen|inputdlg|questdlg|menu)\s*\(/g, WAITS_FOR_USER],
+  ],
+  julia: [
+    [/\b(readline|readlines)\s*\(/g, READS_STDIN],
+    [/\b(stdin)\b/g, READS_STDIN],
   ],
   shell: [[/(?:^|[;&|]\s*)(read)\b/gm, READS_STDIN]],
 };

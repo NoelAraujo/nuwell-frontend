@@ -24,14 +24,14 @@
   overflow: auto;
   padding: var(--blk-espaco, 1.1cqw 1.25cqw);
   border-radius: var(--deck-radius);
-  background: var(--blk-fundo, #f8fafc);
-  color: var(--blk-cor, #0f172a);
+  background: var(--blk-fundo, var(--code-default-bg, #f8fafc));
+  color: var(--blk-cor, var(--code-default-fg, #0f172a));
   font-family: var(--font-mono);
   font-size: var(--deck-font-corpo);
   line-height: 1.5;
   tab-size: 2;
   white-space: pre;
-  scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) var(--blk-fundo, #f8fafc);
+  scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) var(--blk-fundo, var(--code-default-bg, #f8fafc));
 }
 .deck-code-renderer code {
   display: block;

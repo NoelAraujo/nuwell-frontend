@@ -6,6 +6,7 @@
   import { t } from '../block-studio/i18n';
   import { contrastText, parseColor } from '../block-studio/cores';
   import { normalizeRunLanguage } from '../blocos/codigo/execucao/runCodeLanguages';
+  import { tema } from '../state/tema.svelte';
   import Icon from './Icon.svelte';
 
   let {
@@ -69,9 +70,12 @@
   const canRun = $derived(
     interactive && executar !== false && Boolean(onrun) && normalizeRunLanguage(language) !== null,
   );
-  const codeTone = $derived(
-    backgroundColor && parseColor(backgroundColor) && contrastText(backgroundColor) === '#ffffff' ? 'dark' : 'light',
+  const hasExplicitBackground = $derived(Boolean(backgroundColor && parseColor(backgroundColor)));
+  const explicitIsDark = $derived(
+    Boolean(backgroundColor && parseColor(backgroundColor) && contrastText(backgroundColor) === '#ffffff'),
   );
+  const invertLightInDarkMode = $derived(tema.value === 'dark' && hasExplicitBackground && !explicitIsDark);
+  const codeTone = $derived(explicitIsDark || tema.value === 'dark' ? 'dark' : 'light');
   const persistView = $derived(Boolean(onviewchange));
 
   function alternarCompacto() {
@@ -154,14 +158,23 @@
     tempHighlighted = next;
   }
 
-  function clampMenuCoords(x: number, y: number): { left: number; top: number } {
+  function portalNoBody(node: HTMLElement) {
+    if (typeof document !== 'undefined' && node.parentElement !== document.body) {
+      document.body.appendChild(node);
+    }
+    return {
+      destroy() {
+        node.remove();
+      },
+    };
+  }
+
+  function clampMenuCoords(x: number, y: number, menuWidth = 248, menuHeight = 280): { left: number; top: number } {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const menuWidth = 248;
-    const menuHeight = 410;
     return {
-      left: Math.max(12, Math.min(x, vw - menuWidth - 12)),
-      top: Math.max(12, Math.min(y, vh - menuHeight - 12)),
+      left: Math.max(8, Math.min(x, vw - menuWidth - 8)),
+      top: Math.max(8, Math.min(y, vh - menuHeight - 8)),
     };
   }
 
@@ -180,7 +193,13 @@
     menuOpen = true;
     await tick();
     abrirNaCamadaSuperior();
-    menuEl?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    if (menuEl) {
+      const rect = menuEl.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        menuPosition = clampMenuCoords(x, y, rect.width, rect.height);
+      }
+    }
+    menuEl?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus({ preventScroll: true });
   }
 
   async function toggleMenu() {
@@ -298,7 +317,12 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="deck-code-frame" data-code-tone={codeTone} oncontextmenu={openContextMenu}>
+<div
+  class="deck-code-frame"
+  data-code-tone={codeTone}
+  data-code-inverted={invertLightInDarkMode ? 'true' : undefined}
+  oncontextmenu={openContextMenu}
+>
   <div class="deck-code-toolbar">
     <span class="deck-code-title">{title}</span>
     {#if language}<span class="deck-code-language">{language}</span>{/if}
@@ -335,6 +359,7 @@
   </div>
   {#if menuOpen}
     <div
+      use:portalNoBody
       bind:this={menuEl}
       id={menuId}
       class="deck-code-menu"
@@ -521,11 +546,17 @@
     min-width: 0;
     min-height: 0;
     height: 100%;
-    background: var(--blk-fundo, #f8fafc);
-    color: var(--blk-cor, #0f172a);
+    background: var(--blk-fundo, var(--code-default-bg, #f8fafc));
+    color: var(--blk-cor, var(--code-default-fg, #0f172a));
     border-radius: var(--deck-radius);
-    box-shadow: inset 0 0 0 1.5px var(--blk-borda, #cbd5e1);
+    box-shadow: inset 0 0 0 1.5px var(--blk-borda, var(--code-default-border, #cbd5e1));
     overflow: hidden;
+  }
+  .deck-code-frame[data-code-inverted='true'] {
+    --blk-fundo: var(--code-default-bg, #17212b);
+    --blk-cor: var(--code-default-fg, #e6edf3);
+    --blk-borda: var(--code-default-border, #2a394b);
+    --blk-secundaria: var(--code-default-hl, #32445a);
   }
   .deck-code-toolbar {
     display: flex;
@@ -717,10 +748,14 @@
     pointer-events: none;
   }
   .deck-code-highlighted {
-    background: var(--blk-secundaria, #32445a);
+    background: var(--blk-secundaria, var(--code-default-hl, #dbeafe));
   }
   .deck-code-temp-highlighted {
-    background: color-mix(in srgb, var(--blk-secundaria, #264863) 82%, var(--accent, #38bdf8) 18%);
+    background: color-mix(
+      in srgb,
+      var(--blk-secundaria, var(--code-default-hl, #dbeafe)) 82%,
+      var(--accent, #38bdf8) 18%
+    );
   }
   .deck-code-renderer ::selection {
     background: #365e81;

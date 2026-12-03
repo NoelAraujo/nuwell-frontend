@@ -152,6 +152,10 @@
   --deck-faint: var(--green-600);
   --deck-chrome: var(--green-400);
   --deck-caption-bg: #243c30d9;
+  --code-default-bg: #f8fafc;
+  --code-default-fg: #0f172a;
+  --code-default-border: #cbd5e1;
+  --code-default-hl: #dbeafe;
 
   /* ── Semânticos: slide marcado (faixa, menu de contexto) ────────────── */
   --marked-bg: #fff0c9;
@@ -271,6 +275,10 @@ html[data-theme='dark'] {
   --selected: color-mix(in srgb, var(--accent-400) 18%, #171b20);
   --selection: color-mix(in srgb, var(--accent-400) 32%, #171b20);
   --overlay: rgba(5, 7, 10, 0.62);
+  --code-default-bg: #17212b;
+  --code-default-fg: #e6edf3;
+  --code-default-border: #2a394b;
+  --code-default-hl: #32445a;
 
   --toast-bg: var(--panel);
   --toast-ink: var(--ink);

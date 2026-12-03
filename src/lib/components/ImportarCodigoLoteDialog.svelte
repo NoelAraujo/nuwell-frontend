@@ -13,8 +13,6 @@
   import { proximoIdLivreDeSlide } from '../state/operacoesDeSlides';
   import { editor } from '../state/editor.svelte';
   import { idioma } from '../state/idioma.svelte';
-  import { lerPreferenciasAtividade, type PreferenciasAtividade } from '../state/preferenciasAtividade';
-  import { PADROES_ATIVIDADES_CODIGO, type ConfigAtividadesCodigo } from '../blocos/codigo/modelo';
   import {
     ACCEPT_CODIGO,
     LINGUAGENS_CODIGO,
@@ -91,11 +89,16 @@
     compactoAcimaDe20: true,
     tema: 'default',
   });
+  const SINTAXE_PREVIA_TEMA: Readonly<Record<string, readonly [string, string, string, string]>> = {
+    default: ['#2563eb', '#059669', '#d97706', '#64748b'],
+    dark: ['#60a5fa', '#34d399', '#f59e0b', '#94a3b8'],
+    nord: ['#88c0d0', '#a3be8c', '#ebcb8b', '#81a1c1'],
+    dracula: ['#ff79c6', '#50fa7b', '#8be9fd', '#bd93f9'],
+    solarized: ['#268bd2', '#859900', '#b58900', '#2aa198'],
+  };
+
   let ordemAtiva = $state<OrdemFila>('natural');
   let tituloApresentacao = $state('');
-  let atividadeDigitacao = $state(PADROES_ATIVIDADES_CODIGO.typing);
-  let atividadeReconstrucao = $state(PADROES_ATIVIDADES_CODIGO.reconstruction);
-  let preferencias = $state<PreferenciasAtividade>({});
   let arrastando = $state(false);
   let lendo = $state(false);
   let gerando = $state(false);
@@ -103,19 +106,6 @@
   let aviso = $state('');
   let proximoItem = 0;
   let returnFocus: HTMLElement | null = null;
-
-  const atividadesEfetivas = $derived.by<ConfigAtividadesCodigo>(() => {
-    const atividades: ConfigAtividadesCodigo = {};
-    if (atividadeDigitacao !== PADROES_ATIVIDADES_CODIGO.typing) atividades.typing = atividadeDigitacao;
-    if (atividadeReconstrucao !== PADROES_ATIVIDADES_CODIGO.reconstruction) {
-      atividades.reconstruction = atividadeReconstrucao;
-    }
-    if (preferencias.durationSeconds !== undefined) atividades.durationSeconds = preferencias.durationSeconds;
-    if (preferencias.maxStudents !== undefined) atividades.maxStudents = preferencias.maxStudents;
-    return atividades;
-  });
-
-  const regrasEfetivas = $derived<RegrasLoteCodigo>({ ...regras, atividades: atividadesEfetivas });
 
   /** Contagem para o resumo do rodapé, sem montar os blocos do lote inteiro. */
   const quantidadeSlides = $derived.by(() => {
@@ -383,7 +373,7 @@
   async function gerar(): Promise<void> {
     if (!podeGerar) return;
     erro = '';
-    const slides = gerarSlidesCodigo(itens, regrasEfetivas);
+    const slides = gerarSlidesCodigo(itens, regras);
     if (!slides.length) {
       erro = label('Nenhum slide seria gerado com estas regras.', 'These rules would generate no slides.');
       return;
@@ -431,10 +421,6 @@
     tituloApresentacao = '';
     ordemAtiva = 'natural';
     proximoItem = 0;
-    const lembradas = lerPreferenciasAtividade();
-    preferencias = lembradas;
-    atividadeDigitacao = PADROES_ATIVIDADES_CODIGO.typing;
-    atividadeReconstrucao = PADROES_ATIVIDADES_CODIGO.reconstruction;
     regras = {
       modo: 'arquivo',
       tituloDoNome: true,
@@ -523,6 +509,7 @@
           class="lote-dropzone"
           class:dragging={arrastando}
           class:reading={lendo}
+          class:compact={itens.length > 0}
           role="button"
           tabindex="0"
           data-foco-inicial
@@ -539,7 +526,9 @@
             }
           }}
         >
-          <Icon name="code" />
+          <span class="lote-dropzone-icon" aria-hidden="true">
+            <Icon name="code" />
+          </span>
           <div class="lote-dropzone-text">
             <strong>
               {lendo
@@ -555,95 +544,90 @@
           </div>
         </div>
 
-        <div class="lote-source-actions">
-          <button type="button" class="lote-ghost" disabled={lendo} onclick={abrirEscolhaDeArquivos}>
-            <Icon name="plus" />{label('Escolher arquivos', 'Choose files')}
-          </button>
-          <button
-            type="button"
-            class="lote-ghost"
-            disabled={lendo}
-            onclick={() => {
-              if (!lendo) entradaPasta?.click();
-            }}
-          >
-            <Icon name="folder-open" />{label('Escolher pasta', 'Choose folder')}
-          </button>
-        </div>
-
-        {#if itens.length > 0}
-          <div class="lote-order-row" role="group" aria-label={label('Ordenar a fila', 'Sort the queue')}>
-            <span class="lote-order-label">{label('Ordenar:', 'Sort:')}</span>
-            <button
-              type="button"
-              class="lote-order"
-              class:active={ordemAtiva === 'natural'}
-              aria-pressed={ordemAtiva === 'natural'}
-              onclick={() => reordenar('natural')}
-            >
-              {label('Natural', 'Natural')}
+        <div class="lote-toolbar">
+          <div class="lote-source-actions">
+            <button type="button" class="lote-ghost" disabled={lendo} onclick={abrirEscolhaDeArquivos}>
+              <Icon name="plus" />{label('Escolher arquivos', 'Choose files')}
             </button>
             <button
               type="button"
-              class="lote-order"
-              class:active={ordemAtiva === 'alfabetica'}
-              aria-pressed={ordemAtiva === 'alfabetica'}
-              onclick={() => reordenar('alfabetica')}
+              class="lote-ghost"
+              disabled={lendo}
+              onclick={() => {
+                if (!lendo) entradaPasta?.click();
+              }}
             >
-              {label('Alfabética', 'Alphabetical')}
-            </button>
-            <button
-              type="button"
-              class="lote-order"
-              class:active={ordemAtiva === 'linguagem'}
-              aria-pressed={ordemAtiva === 'linguagem'}
-              onclick={() => reordenar('linguagem')}
-            >
-              {label('Por linguagem', 'By language')}
+              <Icon name="folder-open" />{label('Escolher pasta', 'Choose folder')}
             </button>
           </div>
 
+          {#if itens.length > 0}
+            <div class="lote-order-row">
+              <span class="lote-order-label">{label('Ordenar', 'Sort')}</span>
+              <div class="lote-segmented" role="group" aria-label={label('Ordenar a fila', 'Sort the queue')}>
+                <button
+                  type="button"
+                  class="lote-order"
+                  class:active={ordemAtiva === 'natural'}
+                  aria-pressed={ordemAtiva === 'natural'}
+                  onclick={() => reordenar('natural')}
+                >
+                  {label('Natural', 'Natural')}
+                </button>
+                <button
+                  type="button"
+                  class="lote-order"
+                  class:active={ordemAtiva === 'alfabetica'}
+                  aria-pressed={ordemAtiva === 'alfabetica'}
+                  onclick={() => reordenar('alfabetica')}
+                >
+                  {label('Alfabética', 'Alphabetical')}
+                </button>
+                <button
+                  type="button"
+                  class="lote-order"
+                  class:active={ordemAtiva === 'linguagem'}
+                  aria-pressed={ordemAtiva === 'linguagem'}
+                  onclick={() => reordenar('linguagem')}
+                >
+                  {label('Linguagem', 'Language')}
+                </button>
+              </div>
+            </div>
+          {/if}
+        </div>
+
+        {#if itens.length > 0}
           <ol class="lote-items" aria-label={label('Fila de slides', 'Slide queue')}>
             {#each itens as item, indice (item.id)}
               {@const linhas = contarLinhasCodigo(item.codigo)}
               <li class="lote-item" data-item-id={item.id}>
                 <span class="lote-item-number" aria-hidden="true">#{indice + 1}</span>
-                <div class="lote-item-main">
-                  <input
-                    class="lote-item-title"
-                    type="text"
-                    value={item.titulo}
-                    aria-label={label(`Título do slide ${indice + 1}`, `Slide ${indice + 1} title`)}
-                    oninput={(evento) => (item.titulo = evento.currentTarget.value)}
-                  />
-                  <div class="lote-item-meta">
-                    <select
-                      class="lote-item-language"
-                      value={item.linguagem}
-                      aria-label={label(`Linguagem de ${item.nome}`, `Language of ${item.nome}`)}
-                      onchange={(evento) => (item.linguagem = evento.currentTarget.value)}
-                    >
-                      {#each LINGUAGENS_CODIGO as linguagem (linguagem.valor)}
-                        <option value={linguagem.valor}>{linguagem.rotulo}</option>
-                      {/each}
-                    </select>
-                    <span
-                      class="lote-item-lines"
-                      class:warn={linhas > AVISO_LINHAS_CODIGO}
-                      title={linhas > AVISO_LINHAS_CODIGO
-                        ? label(
-                            `Mais de ${AVISO_LINHAS_CODIGO} linhas: considere o modo compacto`,
-                            `Over ${AVISO_LINHAS_CODIGO} lines: consider compact mode`,
-                          )
-                        : undefined}
-                    >
-                      {linhas}
-                      {label('linhas', 'lines')}
-                      {#if linhas > AVISO_LINHAS_CODIGO}<span class="lote-warn-dot" aria-hidden="true"></span>{/if}
-                    </span>
-                    <span class="lote-item-name" title={item.nome}>{item.nome}</span>
-                  </div>
-                </div>
+                <select
+                  class="lote-item-language"
+                  value={item.linguagem}
+                  aria-label={label(`Linguagem de ${item.nome}`, `Language of ${item.nome}`)}
+                  onchange={(evento) => (item.linguagem = evento.currentTarget.value)}
+                >
+                  {#each LINGUAGENS_CODIGO as linguagem (linguagem.valor)}
+                    <option value={linguagem.valor}>{linguagem.rotulo}</option>
+                  {/each}
+                </select>
+                <span
+                  class="lote-item-lines"
+                  class:warn={linhas > AVISO_LINHAS_CODIGO}
+                  title={linhas > AVISO_LINHAS_CODIGO
+                    ? label(
+                        `Mais de ${AVISO_LINHAS_CODIGO} linhas: considere o modo compacto`,
+                        `Over ${AVISO_LINHAS_CODIGO} lines: consider compact mode`,
+                      )
+                    : undefined}
+                >
+                  {linhas}
+                  {label('linhas', 'lines')}
+                  {#if linhas > AVISO_LINHAS_CODIGO}<span class="lote-warn-dot" aria-hidden="true"></span>{/if}
+                </span>
+                <span class="lote-item-name" title={item.nome}>{item.nome}</span>
                 <div class="lote-item-actions">
                   <button
                     type="button"
@@ -651,6 +635,7 @@
                     data-acao="subir"
                     disabled={indice === 0}
                     aria-label={label(`Mover ${item.nome} para cima`, `Move ${item.nome} up`)}
+                    title={label('Mover para cima', 'Move up')}
                     onclick={() => moverItem(indice, -1)}
                   >
                     <Icon name="arrow-up" />
@@ -661,6 +646,7 @@
                     data-acao="descer"
                     disabled={indice === itens.length - 1}
                     aria-label={label(`Mover ${item.nome} para baixo`, `Move ${item.nome} down`)}
+                    title={label('Mover para baixo', 'Move down')}
                     onclick={() => moverItem(indice, 1)}
                   >
                     <Icon name="arrow-down" />
@@ -669,6 +655,7 @@
                     type="button"
                     class="lote-icon danger"
                     aria-label={label(`Remover ${item.nome}`, `Remove ${item.nome}`)}
+                    title={label('Remover', 'Remove')}
                     onclick={() => removerItem(item.id)}
                   >
                     <Icon name="trash" />
@@ -760,73 +747,168 @@
 
         <fieldset class="lote-fieldset">
           <legend>{label('Títulos', 'Titles')}</legend>
-          <label class="lote-check">
-            <input
-              type="checkbox"
-              checked={regras.tituloDoNome}
-              onchange={(evento) => definirTituloDoNome(evento.currentTarget.checked)}
-            />
-            <span>{label('Gerar título a partir do nome do arquivo', 'Generate title from the file name')}</span>
-          </label>
-          <p class="lote-hint">
-            {label(
-              'Ex.: slide-2-python.py → Python. Desligado, usa o nome exato do arquivo.',
-              'E.g. slide-2-python.py → Python. Off, the exact file name is used.',
-            )}
-          </p>
-          <label class="lote-check">
-            <input type="checkbox" bind:checked={regras.mostrarLinguagem} />
-            <span>{label('Mostrar linguagem como subtítulo', 'Show language as subtitle')}</span>
-          </label>
+          <div class="lote-card-group">
+            <div class="lote-toggle-row">
+              <div class="lote-toggle-copy">
+                <span class="lote-toggle-title">
+                  {label('Gerar título a partir do nome do arquivo', 'Generate title from the file name')}
+                </span>
+                <small class="lote-toggle-hint">
+                  {label(
+                    'Ex.: slide-2-python.py → Python. Desligado, usa o nome exato do arquivo.',
+                    'E.g. slide-2-python.py → Python. Off, the exact file name is used.',
+                  )}
+                </small>
+              </div>
+              <button
+                type="button"
+                class="settings-switch"
+                role="switch"
+                aria-checked={regras.tituloDoNome}
+                aria-label={label('Gerar título a partir do nome do arquivo', 'Generate title from the file name')}
+                onclick={() => definirTituloDoNome(!regras.tituloDoNome)}
+              >
+                <span></span>
+              </button>
+            </div>
+            <div class="lote-toggle-row">
+              <div class="lote-toggle-copy">
+                <span class="lote-toggle-title">
+                  {label('Mostrar linguagem como subtítulo', 'Show language as subtitle')}
+                </span>
+              </div>
+              <button
+                type="button"
+                class="settings-switch"
+                role="switch"
+                aria-checked={regras.mostrarLinguagem}
+                aria-label={label('Mostrar linguagem como subtítulo', 'Show language as subtitle')}
+                onclick={() => (regras.mostrarLinguagem = !regras.mostrarLinguagem)}
+              >
+                <span></span>
+              </button>
+            </div>
+          </div>
         </fieldset>
 
         <fieldset class="lote-fieldset">
           <legend>{label('Padrão dos blocos de código', 'Code block defaults')}</legend>
-          <label class="lote-check">
-            <input type="checkbox" bind:checked={regras.executar} />
-            <span>{label('Permitir execução', 'Allow execution')}</span>
-          </label>
-          <label class="lote-check">
-            <input type="checkbox" bind:checked={regras.numeracao} />
-            <span>{label('Numeração de linhas', 'Line numbers')}</span>
-          </label>
-          <label class="lote-check">
-            <input type="checkbox" bind:checked={regras.quebraDeLinha} />
-            <span>{label('Quebra de linha', 'Soft wrap')}</span>
-          </label>
-          <label class="lote-check">
-            <input type="checkbox" bind:checked={regras.compactoAcimaDe20} />
-            <span>{label('Modo compacto se > 20 linhas', 'Compact mode over 20 lines')}</span>
-          </label>
-          <label class="lote-field lote-field-inline">
-            <span>{label('Tema', 'Theme')}</span>
-            <select bind:value={regras.tema}>
-              {#each CODE_THEMES as tema (tema.id)}
-                <option value={tema.id}>{tema.nome}</option>
-              {/each}
-            </select>
-          </label>
-        </fieldset>
-
-        <details class="lote-details">
-          <summary>{label('Atividades ao vivo', 'Live activities')}</summary>
-          <div class="lote-details-body">
-            <p class="lote-hint">
-              {label(
-                'Digitação e reconstrução acompanham o bloco de código gerado.',
-                'Typing and reconstruction follow the generated code block.',
-              )}
-            </p>
-            <label class="lote-check">
-              <input type="checkbox" bind:checked={atividadeDigitacao} />
-              <span>{label('Habilitar Digitação', 'Enable typing')}</span>
-            </label>
-            <label class="lote-check">
-              <input type="checkbox" bind:checked={atividadeReconstrucao} />
-              <span>{label('Habilitar Reconstrução', 'Enable reconstruction')}</span>
-            </label>
+          <div class="lote-card-group">
+            <div class="lote-toggle-row">
+              <div class="lote-toggle-copy">
+                <span class="lote-toggle-title">{label('Permitir execução', 'Allow execution')}</span>
+              </div>
+              <button
+                type="button"
+                class="settings-switch"
+                role="switch"
+                aria-checked={regras.executar}
+                aria-label={label('Permitir execução', 'Allow execution')}
+                onclick={() => (regras.executar = !regras.executar)}
+              >
+                <span></span>
+              </button>
+            </div>
+            <div class="lote-toggle-row">
+              <div class="lote-toggle-copy">
+                <span class="lote-toggle-title">{label('Numeração de linhas', 'Line numbers')}</span>
+              </div>
+              <button
+                type="button"
+                class="settings-switch"
+                role="switch"
+                aria-checked={regras.numeracao}
+                aria-label={label('Numeração de linhas', 'Line numbers')}
+                onclick={() => (regras.numeracao = !regras.numeracao)}
+              >
+                <span></span>
+              </button>
+            </div>
+            <div class="lote-toggle-row">
+              <div class="lote-toggle-copy">
+                <span class="lote-toggle-title">{label('Quebra de linha', 'Soft wrap')}</span>
+              </div>
+              <button
+                type="button"
+                class="settings-switch"
+                role="switch"
+                aria-checked={regras.quebraDeLinha}
+                aria-label={label('Quebra de linha', 'Soft wrap')}
+                onclick={() => (regras.quebraDeLinha = !regras.quebraDeLinha)}
+              >
+                <span></span>
+              </button>
+            </div>
+            <div class="lote-toggle-row">
+              <div class="lote-toggle-copy">
+                <span class="lote-toggle-title">
+                  {label('Modo compacto se > 20 linhas', 'Compact mode over 20 lines')}
+                </span>
+              </div>
+              <button
+                type="button"
+                class="settings-switch"
+                role="switch"
+                aria-checked={regras.compactoAcimaDe20}
+                aria-label={label('Modo compacto se > 20 linhas', 'Compact mode over 20 lines')}
+                onclick={() => (regras.compactoAcimaDe20 = !regras.compactoAcimaDe20)}
+              >
+                <span></span>
+              </button>
+            </div>
+            <div class="lote-theme-field">
+              <span class="lote-toggle-title">{label('Tema', 'Theme')}</span>
+              <div
+                class="lote-theme-grid"
+                role="radiogroup"
+                aria-label={label('Tema dos blocos de código', 'Code block theme')}
+              >
+                {#each CODE_THEMES as tema (tema.id)}
+                  {@const selecionado = regras.tema === tema.id}
+                  {@const cores = SINTAXE_PREVIA_TEMA[tema.id] ?? SINTAXE_PREVIA_TEMA.default!}
+                  <button
+                    type="button"
+                    class="lote-theme-card"
+                    class:active={selecionado}
+                    role="radio"
+                    aria-checked={selecionado}
+                    onclick={() => (regras.tema = tema.id)}
+                  >
+                    <span
+                      class="lote-theme-preview"
+                      style:background={tema.corFundo}
+                      style:border-color={tema.borda === 'transparent' ? tema.corSecundaria : tema.borda}
+                      aria-hidden="true"
+                    >
+                      <span class="lote-swatch-row">
+                        <span style:width="28%" style:background={cores[0]}></span>
+                        <span style:width="44%" style:background={tema.corTexto} style:opacity="0.72"></span>
+                      </span>
+                      <span class="lote-swatch-row is-indent">
+                        <span style:width="22%" style:background={cores[2]}></span>
+                        <span style:width="48%" style:background={cores[1]}></span>
+                      </span>
+                      <span class="lote-swatch-row is-indent">
+                        <span style:width="36%" style:background={tema.corTexto} style:opacity="0.55"></span>
+                        <span style:width="24%" style:background={cores[3]}></span>
+                      </span>
+                      <span class="lote-swatch-row">
+                        <span style:width="18%" style:background={cores[0]}></span>
+                        <span style:width="30%" style:background={tema.corSecundaria}></span>
+                      </span>
+                      {#if selecionado}
+                        <span class="lote-theme-check">
+                          <Icon name="check" strokeWidth={2.4} />
+                        </span>
+                      {/if}
+                    </span>
+                    <span class="lote-theme-name">{tema.nome}</span>
+                  </button>
+                {/each}
+              </div>
+            </div>
           </div>
-        </details>
+        </fieldset>
 
         {#if erro}
           <p class="lote-error" role="alert">{erro}</p>
@@ -874,7 +956,7 @@
     max-height: calc(100dvh - 32px);
     padding: 0;
     border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-window);
     background: var(--panel);
     color: var(--ink);
     box-shadow: var(--shadow-dialog);
@@ -898,22 +980,22 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
-    padding: 22px 24px 16px;
+    padding: 20px 24px 16px;
     border-bottom: 1px solid var(--line-soft);
   }
 
   .lote-head-text h2 {
     margin: 0;
     font-family: var(--font-ui);
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 700;
     letter-spacing: -0.02em;
-    line-height: 1.2;
+    line-height: 1.25;
     color: var(--ink);
   }
 
   .lote-head-text p {
-    margin: 5px 0 0;
+    margin: 4px 0 0;
     max-width: 62ch;
     font-size: 12.5px;
     line-height: 1.45;
@@ -932,6 +1014,9 @@
     background: transparent;
     color: var(--muted);
     cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
   }
 
   .lote-close:hover:not(:disabled) {
@@ -946,7 +1031,7 @@
 
   .lote-body {
     display: grid;
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
     gap: 0;
     min-height: 0;
     overflow: hidden;
@@ -955,22 +1040,23 @@
   .lote-column {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
     min-width: 0;
     min-height: 0;
-    padding: 18px 22px 22px;
+    padding: 18px 24px 22px;
     overflow-y: auto;
     scrollbar-width: thin;
   }
 
   .lote-regras {
+    gap: 16px;
     border-left: 1px solid var(--line-soft);
     background: var(--surface-sunken);
   }
 
   .lote-section-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
   }
@@ -978,15 +1064,20 @@
   .lote-section-head h3 {
     margin: 0;
     font-family: var(--font-ui);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.07em;
     text-transform: uppercase;
     color: var(--muted);
   }
 
   .lote-count {
+    padding: 2px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-sunken);
     font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--muted);
     white-space: nowrap;
   }
@@ -997,13 +1088,18 @@
     gap: 12px;
     padding: 16px;
     border: 1px dashed var(--line-strong);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: var(--surface-sunken);
     color: var(--ink);
     cursor: pointer;
     transition:
       border-color 120ms ease,
-      background-color 120ms ease;
+      background-color 120ms ease,
+      padding 120ms ease;
+  }
+
+  .lote-dropzone.compact {
+    padding: 11px 14px;
   }
 
   .lote-dropzone:hover,
@@ -1023,29 +1119,48 @@
     opacity: 0.8;
   }
 
-  .lote-dropzone :global(svg) {
+  .lote-dropzone-icon {
+    display: grid;
+    place-items: center;
     flex: none;
-    width: 26px;
-    height: 26px;
-    color: var(--accent);
+    width: 34px;
+    height: 34px;
+    border-radius: var(--radius-control);
+    background: var(--panel);
+    border: 1px solid var(--line-soft);
+    color: var(--accent-ink);
+  }
+
+  .lote-dropzone-icon :global(svg) {
+    width: 18px;
+    height: 18px;
   }
 
   .lote-dropzone-text {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
     min-width: 0;
   }
 
   .lote-dropzone-text strong {
     font-size: 13px;
     font-weight: 600;
+    color: var(--ink);
   }
 
   .lote-dropzone-text small {
     font-size: 11.5px;
     line-height: 1.4;
     color: var(--muted);
+  }
+
+  .lote-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
   }
 
   .lote-source-actions {
@@ -1066,18 +1181,22 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 7px 11px;
+    padding: 6px 11px;
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
     background: var(--panel);
     color: var(--ink);
     font-size: 12px;
     font-weight: 500;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease;
   }
 
   .lote-ghost :global(svg) {
     width: 14px;
     height: 14px;
+    color: var(--muted);
   }
 
   .lote-ghost:hover:not(:disabled) {
@@ -1093,36 +1212,50 @@
   .lote-order-row {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding-top: 2px;
+    gap: 8px;
   }
 
   .lote-order-label {
     font-size: 11.5px;
+    font-weight: 500;
     color: var(--muted);
-    margin-right: 2px;
+  }
+
+  .lote-segmented {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line-soft);
+    border-radius: var(--radius-control);
+    background: var(--surface-sunken);
   }
 
   .lote-order {
-    padding: 5px 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
+    padding: 4px 9px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
     background: transparent;
     color: var(--muted);
     font-size: 11.5px;
     font-weight: 500;
+    line-height: 1.25;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      border-color 120ms ease;
   }
 
-  .lote-order:hover {
+  .lote-order:hover:not(.active) {
     color: var(--ink);
-    border-color: var(--line-strong);
   }
 
   .lote-order.active {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent-deep);
+    border-color: var(--line-soft);
+    background: var(--panel);
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(var(--n-900-rgb), 0.08);
   }
 
   .lote-items {
@@ -1136,83 +1269,67 @@
 
   .lote-item {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
-    padding: 10px 10px 10px 12px;
+    padding: 8px 8px 8px 10px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: var(--panel);
+    transition: border-color 120ms ease;
+  }
+
+  .lote-item:hover {
+    border-color: var(--line-strong);
   }
 
   .lote-item:focus-within {
     border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
   }
 
   .lote-item-number {
+    display: grid;
+    place-items: center;
     flex: none;
-    min-width: 30px;
-    padding-top: 6px;
+    min-width: 28px;
+    height: 24px;
+    padding: 0 5px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-sunken);
     font-family: var(--font-mono);
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--accent-deep);
-  }
-
-  .lote-item-main {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    flex: 1;
-    min-width: 0;
-  }
-
-  .lote-item-title {
-    width: 100%;
-    padding: 5px 7px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-xs);
-    background: transparent;
-    color: var(--ink);
-    font-family: var(--font-ui);
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .lote-item-title:hover {
-    border-color: var(--line-soft);
-  }
-
-  .lote-item-title:focus {
-    border-color: var(--accent);
-    background: var(--panel);
-    outline: none;
-  }
-
-  .lote-item-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    min-width: 0;
     font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--muted);
   }
 
   .lote-item-language {
-    max-width: 150px;
-    padding: 3px 6px;
+    flex: none;
+    width: 112px;
+    padding: 4px 7px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-md);
     background: var(--surface-sunken);
     color: var(--ink);
     font-family: var(--font-ui);
-    font-size: 11px;
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .lote-item-language:focus {
+    border-color: var(--accent);
+    outline: none;
   }
 
   .lote-item-lines {
     display: inline-flex;
     align-items: center;
+    flex: none;
     gap: 5px;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
     white-space: nowrap;
   }
 
@@ -1229,38 +1346,46 @@
   }
 
   .lote-item-name {
+    flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink);
   }
 
   .lote-item-actions {
     display: flex;
     flex: none;
-    flex-direction: column;
+    align-items: center;
     gap: 2px;
   }
 
   .lote-icon {
     display: grid;
     place-items: center;
-    width: 26px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     padding: 0;
     border: 1px solid transparent;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-md);
     background: transparent;
     color: var(--muted);
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
   }
 
   .lote-icon :global(svg) {
-    width: 13px;
-    height: 13px;
+    width: 14px;
+    height: 14px;
   }
 
   .lote-icon:hover:not(:disabled) {
-    border-color: var(--line);
+    border-color: var(--line-soft);
     background: var(--surface-hover);
     color: var(--ink);
   }
@@ -1272,15 +1397,15 @@
   }
 
   .lote-icon:disabled {
-    opacity: 0.3;
+    opacity: 0.28;
     cursor: default;
   }
 
   .lote-empty {
     margin: 0;
-    padding: 18px 14px;
+    padding: 20px 16px;
     border: 1px dashed var(--line);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     color: var(--muted);
     font-size: 12px;
     line-height: 1.5;
@@ -1308,54 +1433,199 @@
     color: var(--muted);
   }
 
-  .lote-field input,
-  .lote-field select {
+  .lote-field input {
     width: 100%;
     box-sizing: border-box;
-    padding: 7px 9px;
+    padding: 8px 10px;
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
     background: var(--panel);
     color: var(--ink);
     font-family: var(--font-ui);
     font-size: 12.5px;
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
   }
 
-  .lote-field input:focus,
-  .lote-field select:focus {
+  .lote-field input:focus {
     border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
     outline: none;
   }
 
-  .lote-field-inline {
-    flex-direction: row;
+  .lote-card-group {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--panel);
+    overflow: hidden;
+  }
+
+  .lote-toggle-row {
+    display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding-top: 2px;
+    padding: 10px 12px;
   }
 
-  .lote-field-inline > span {
-    font-size: 12px;
-    letter-spacing: normal;
-    text-transform: none;
+  .lote-toggle-row + .lote-toggle-row,
+  .lote-toggle-row + .lote-theme-field {
+    border-top: 1px solid var(--line-soft);
+  }
+
+  .lote-toggle-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .lote-toggle-title {
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.35;
     color: var(--ink);
   }
 
-  .lote-field-inline select {
-    width: auto;
-    min-width: 150px;
+  .lote-toggle-hint {
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .lote-theme-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    margin: 0;
+  }
+
+  .lote-theme-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .lote-theme-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .lote-theme-preview {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    height: 48px;
+    padding: 7px 8px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius-md);
+    box-sizing: border-box;
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease,
+      transform 120ms ease;
+  }
+
+  .lote-theme-card:hover .lote-theme-preview {
+    transform: translateY(-1px);
+  }
+
+  .lote-theme-card:focus-visible {
+    outline: none;
+  }
+
+  .lote-theme-card:focus-visible .lote-theme-preview {
+    box-shadow: 0 0 0 2px var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .lote-theme-card.active .lote-theme-preview {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+  }
+
+  .lote-swatch-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 3.5px;
+  }
+
+  .lote-swatch-row.is-indent {
+    padding-left: 8px;
+  }
+
+  .lote-swatch-row span {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+  }
+
+  .lote-theme-check {
+    position: absolute;
+    right: 5px;
+    bottom: 5px;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--ink-inverse);
+    box-shadow: 0 1px 3px rgba(var(--n-900-rgb), 0.28);
+  }
+
+  .lote-theme-check :global(svg) {
+    width: 10px;
+    height: 10px;
+  }
+
+  .lote-theme-name {
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.25;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .lote-theme-card.active .lote-theme-name {
+    color: var(--ink);
+    font-weight: 600;
   }
 
   .lote-radio {
     display: flex;
     align-items: flex-start;
-    gap: 9px;
-    padding: 9px 11px;
+    gap: 10px;
+    padding: 10px 12px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: var(--panel);
     cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .lote-radio:hover:not(.active) {
+    border-color: var(--line-strong);
   }
 
   .lote-radio.active {
@@ -1364,14 +1634,34 @@
   }
 
   .lote-radio input {
+    appearance: none;
+    flex: none;
+    width: 16px;
+    height: 16px;
     margin: 2px 0 0;
-    accent-color: var(--accent);
+    border: 1.5px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--panel);
+    cursor: pointer;
+    transition:
+      border-color 120ms ease,
+      border-width 120ms ease;
+  }
+
+  .lote-radio input:checked {
+    border-width: 5px;
+    border-color: var(--accent);
+  }
+
+  .lote-radio input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .lote-radio-text {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     min-width: 0;
   }
 
@@ -1383,62 +1673,18 @@
 
   .lote-radio-text small {
     font-size: 11px;
-    line-height: 1.4;
-    color: var(--muted);
-  }
-
-  .lote-radio-text code {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    color: var(--deep-ink-soft);
-  }
-
-  .lote-check {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    font-size: 12px;
-    line-height: 1.4;
-    color: var(--ink);
-    cursor: pointer;
-  }
-
-  .lote-check input {
-    margin: 2px 0 0;
-    accent-color: var(--accent);
-  }
-
-  .lote-hint {
-    margin: -2px 0 2px;
-    font-size: 10.5px;
     line-height: 1.45;
     color: var(--muted);
   }
 
-  .lote-details {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    padding: 10px 12px;
-    background: var(--panel);
-  }
-
-  .lote-details summary {
-    font-size: 12px;
-    font-weight: 600;
+  .lote-radio-text code {
+    padding: 1px 5px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-sunken);
+    border: 1px solid var(--line-soft);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
     color: var(--ink);
-    cursor: pointer;
-  }
-
-  .lote-details summary:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  .lote-details-body {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 9px;
   }
 
   .lote-note {
@@ -1472,6 +1718,7 @@
   .lote-summary {
     margin: 0;
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
     color: var(--muted);
   }
 
@@ -1482,13 +1729,16 @@
   }
 
   .lote-btn {
-    padding: 9px 16px;
+    padding: 8px 16px;
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
     background: var(--panel);
     color: var(--ink);
     font-size: 12.5px;
     font-weight: 600;
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease;
   }
 
   .lote-btn:hover:not(:disabled) {
@@ -1499,7 +1749,7 @@
   .lote-btn.primary {
     border-color: var(--accent);
     background: var(--accent);
-    color: var(--accent-ink);
+    color: var(--ink-inverse);
   }
 
   .lote-btn.primary:hover:not(:disabled) {

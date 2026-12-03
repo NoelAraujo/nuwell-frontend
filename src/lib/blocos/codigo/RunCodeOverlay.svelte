@@ -6,6 +6,7 @@
   import { BORDAS_JANELA, NOME_BORDA_JANELA, criarJanelaMonitor } from './monitor/monitorJanela.svelte';
   import { inserirTabNoTextarea } from './textareaTab';
   import type { RunResult } from './execucao/outputBlocks';
+  import { normalizeRunLanguage } from './execucao/runCodeLanguages';
   import UnkernelDistroCard from './UnkernelDistroCard.svelte';
 
   let {
@@ -36,7 +37,10 @@
   let result = $state<RunResult | null>(null);
   let durationMs = $state<number | null>(null);
   let copied = $state(false);
+  let avisoJuliaAberto = $state(true);
   let controller: AbortController | null = null;
+
+  const ehJulia = $derived(normalizeRunLanguage(language) === 'julia');
 
   onMount(() => {
     janela.sincronizarViewport();
@@ -216,8 +220,38 @@
           <Icon name="reset" />
           <span>Restaurar</span>
         </button>
+        {#if ehJulia}
+          <button
+            type="button"
+            class="run-code-warn-btn"
+            aria-expanded={avisoJuliaAberto}
+            title="Aviso de desempenho e memória para Julia no navegador"
+            onclick={() => (avisoJuliaAberto = !avisoJuliaAberto)}
+          >
+            ⚠ Aviso Julia
+          </button>
+        {/if}
         <span class="run-code-shortcut" aria-hidden="true">Ctrl+Enter</span>
       </div>
+      {#if ehJulia && avisoJuliaAberto}
+        <div class="run-code-julia-notice" role="note">
+          <div>
+            <strong>Julia no navegador (experimental):</strong>
+            executar Julia localmente via <code>unkernel</code> roda o compilador JIT (LLVM) dentro do WebAssembly —
+            pode ser mais lento (até 60 s), consumir bastante memória RAM da aba e exige uma imagem ARM64 (<code>
+              .erofs
+            </code>) com <code>julia</code> instalado.
+          </div>
+          <button
+            type="button"
+            class="run-code-notice-close"
+            aria-label="Ocultar aviso"
+            onclick={() => (avisoJuliaAberto = false)}
+          >
+            Entendi
+          </button>
+        </div>
+      {/if}
       <textarea
         bind:value={draft}
         class="run-code-textarea"
@@ -665,5 +699,55 @@
     background:
       linear-gradient(135deg, transparent 58%, currentColor 59% 64%, transparent 65%),
       linear-gradient(135deg, transparent 38%, currentColor 39% 44%, transparent 45%);
+  }
+  .run-code-warn-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: var(--radius-sm, 6px);
+    border: 1px solid color-mix(in srgb, var(--warning, #d97706) 45%, transparent);
+    background: color-mix(in srgb, var(--warning, #d97706) 12%, transparent);
+    color: var(--warning, #b45309);
+    font-family: var(--font-ui, sans-serif);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .run-code-warn-btn:hover {
+    background: color-mix(in srgb, var(--warning, #d97706) 20%, transparent);
+  }
+  .run-code-julia-notice {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 12px;
+    border-bottom: 1px solid color-mix(in srgb, var(--warning, #d97706) 35%, transparent);
+    background: color-mix(in srgb, var(--warning, #d97706) 10%, var(--panel));
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .run-code-julia-notice code {
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+  }
+  .run-code-notice-close {
+    flex: none;
+    padding: 4px 9px;
+    border-radius: var(--radius-sm, 6px);
+    border: 1px solid var(--line, var(--border));
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .run-code-notice-close:hover {
+    background: var(--surface-hover);
   }
 </style>

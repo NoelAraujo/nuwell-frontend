@@ -19,6 +19,7 @@ export type RunLanguage =
   | 'r'
   | 'fortran'
   | 'matlab'
+  | 'julia'
   | 'shell';
 
 /**
@@ -46,6 +47,7 @@ const RUN_LANGUAGES = new Set<string>([
   'r',
   'fortran',
   'matlab',
+  'julia',
   'shell',
 ]);
 
@@ -77,6 +79,8 @@ const ALIASES: Record<string, RunLanguage> = {
   gfortran: 'fortran',
   m: 'matlab',
   octave: 'matlab',
+  jl: 'julia',
+  julialang: 'julia',
   node: 'javascript',
   js: 'javascript',
   sh: 'shell',

@@ -701,35 +701,51 @@ export function reconciliarMarkdownNoDeck(
   }
 
   // 2. Pareamento e reconciliação dos slides
+  const markdownTotalmenteVazio = markdown.trim() === '';
   const pareados = parearSlides(deckAtual.slides, parsed.slides, completo);
   const idsUsadosSlide = new Set<number>(deckAtual.slides.map((s) => s.id));
   const idsAtribuidos = new Set<number>();
 
-  const novosSlides: Slide[] = parsed.slides.map((sp, idx) => {
-    const match = pareados[idx] ?? null;
-    let idSlide: number;
-    if (completo && sp.idExplicito !== undefined && !idsAtribuidos.has(sp.idExplicito)) {
-      idSlide = sp.idExplicito;
-    } else if (match && !idsAtribuidos.has(match.id)) {
-      idSlide = match.id;
-    } else {
-      idSlide = proximoIdSlide(new Set([...idsUsadosSlide, ...idsAtribuidos]));
-    }
-    idsUsadosSlide.add(idSlide);
-    idsAtribuidos.add(idSlide);
+  const novosSlides: Slide[] = markdownTotalmenteVazio
+    ? [
+        {
+          id: deckAtual.slides[0]?.id ?? 1,
+          layout: 'coluna',
+          square: false,
+          category: '',
+          number: '01',
+          footer: '',
+          blocks: [],
+          grid: gradeVazia(),
+        },
+      ]
+    : parsed.slides.map((sp, idx) => {
+        const match = pareados[idx] ?? null;
+        let idSlide: number;
+        if (completo && sp.idExplicito !== undefined && !idsAtribuidos.has(sp.idExplicito)) {
+          idSlide = sp.idExplicito;
+        } else if (match && !idsAtribuidos.has(match.id)) {
+          idSlide = match.id;
+        } else {
+          idSlide = proximoIdSlide(new Set([...idsUsadosSlide, ...idsAtribuidos]));
+        }
+        idsUsadosSlide.add(idSlide);
+        idsAtribuidos.add(idSlide);
 
-    const slide = completo ? reconciliarSlideCompleto(match, sp, idSlide) : reconciliarSlideLimpo(match, sp, idSlide);
-    if (slide.blocks.length > 0 && !slide.category && !slide.blocks.some((b) => b.type === 'titulo')) {
-      const primeiroTimeline = slide.blocks.find((b) => b.type === 'timeline');
-      const fallback = primeiroTimeline
-        ? opcoes.idioma === 'en-US'
-          ? 'Timeline'
-          : 'Linha do tempo'
-        : titulo.trim() || `Slide ${idx + 1}`;
-      slide.category = fallback;
-    }
-    return slide;
-  });
+        const slide = completo
+          ? reconciliarSlideCompleto(match, sp, idSlide)
+          : reconciliarSlideLimpo(match, sp, idSlide);
+        if (slide.blocks.length > 0 && !slide.category && !slide.blocks.some((b) => b.type === 'titulo')) {
+          const primeiroTimeline = slide.blocks.find((b) => b.type === 'timeline');
+          const fallback = primeiroTimeline
+            ? opcoes.idioma === 'en-US'
+              ? 'Timeline'
+              : 'Linha do tempo'
+            : titulo.trim() || `Slide ${idx + 1}`;
+          slide.category = fallback;
+        }
+        return slide;
+      });
 
   const deckFinal: Deck = {
     titulo,

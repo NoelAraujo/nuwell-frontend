@@ -19,6 +19,7 @@ interface UnkernelRecipe {
   ext: string;
   requiresDistro: boolean;
   tool: string;
+  timeoutMs?: number;
   buildShellCommand: (file: string) => string;
 }
 
@@ -106,6 +107,13 @@ const RECIPES: Record<RunLanguage, UnkernelRecipe> = {
     requiresDistro: true,
     tool: 'octave',
     buildShellCommand: (file) => `octave --quiet --no-gui "${file}"`,
+  },
+  julia: {
+    ext: 'jl',
+    requiresDistro: true,
+    tool: 'julia',
+    timeoutMs: 60_000,
+    buildShellCommand: (file) => `julia "${file}"`,
   },
 };
 
@@ -281,16 +289,17 @@ export async function runUnkernelRaw(
     return { status: 'error', stdout: '', stderr: '', exitCode: null, detail: msg };
   }
 
+  const timeoutMs = recipe.timeoutMs ?? UNKERNEL_TIMEOUT_MS;
   const controller = new AbortController();
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort, { once: true });
-  const timer = setTimeout(() => controller.abort(), UNKERNEL_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await vm.exec('/bin/sh', ['-c', script], {
       input: code,
       encoding: 'utf8',
-      timeout: UNKERNEL_TIMEOUT_MS,
+      timeout: timeoutMs,
       signal: controller.signal,
     });
     const missing = res.stderr.match(/__NUWELL_MISSING_TOOL__:([^\s]+)/);
