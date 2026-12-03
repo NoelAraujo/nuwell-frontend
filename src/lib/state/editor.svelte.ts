@@ -2,6 +2,7 @@ import { reconciliarLinhasDestacadasCodigo } from '../blocos/codigo/modelo';
 import { desvincularCopiaTimeline } from '../blocos/timeline/ligacao';
 import { unirEquacoes } from '../deck/unirEquacoes';
 import {
+  VAZIO,
   igualarFaixas,
   inserirJunto,
   moverParaVaga,
@@ -18,6 +19,7 @@ import type { ResultadoAplicacaoDivisao } from '../deck/dividir';
 import { apagarBloco, apagarSlide, criarBloco, duplicarBloco, duplicarSlide, renumerar } from '../deck/editar';
 import {
   abrir as abrirNDJSONDoTexto,
+  abrirDocumento,
   paraNDJSON as paraNDJSONDoDeck,
   idDeSlide,
   ESPACO_PADRAO_DOS_BLOCOS,
@@ -25,6 +27,7 @@ import {
   RAIO_PADRAO_DOS_BLOCOS,
   type Deck,
 } from '../deck/ndjson';
+import { clonarJson } from '../deck/clonarJson';
 import { transacao, type Operacao } from '../deck/operacoes';
 import { slugDoTitulo } from '../deck/projetos';
 import { hiddenBlocks, initialSlides, padNumber, readingOrder, tituloInicial } from '../data/slides';
@@ -216,7 +219,7 @@ class Editor {
       raioBlocos: this.raioBlocos,
       espacoBlocos: this.espacoBlocos,
       margemSlide: this.margemSlide,
-      slides: $state.snapshot(this.slides) as Slide[],
+      slides: clonarJson(this.slides),
       active: this.active,
       selectedBlock: this.selectedBlock ? { ...this.selectedBlock } : null,
     };
@@ -505,17 +508,14 @@ class Editor {
     return novosIds;
   }
 
-  /** Remove a seleção como um gesto e nunca deixa a apresentação sem slides. */
+  /** Remove a seleção como um gesto; se todos forem excluídos, deixa um slide em branco. */
   removeSlides(ids: number[]): boolean {
     const wanted = new Set(ids);
     const removing = this.slides.filter((slide) => wanted.has(slide.id));
     if (!removing.length) return false;
-    if (removing.length >= this.slides.length) {
-      this.announcement = idioma.atual === 'pt-BR' ? 'O deck precisa de ao menos um slide.' : t('editor.lastSlide');
-      return false;
-    }
     const activeId = this.slide.id;
     const oldIndex = this.active;
+    const base = this.slide;
     const removingIds = new Set(removing.map((slide) => slide.id));
     for (const listener of [...this.#antesDeRemover]) {
       try {
@@ -525,6 +525,26 @@ class Editor {
       }
     }
     this.#registrar();
+    if (removing.length >= this.slides.length) {
+      const slideEmBranco: Slide = {
+        id: 1,
+        layout: 'stack',
+        square: base.square,
+        category: '',
+        number: padNumber(1),
+        footer: '',
+        blocks: [],
+        grid: { colunas: [1], linhas: [1], areas: [[VAZIO]] },
+      };
+      this.slides = [slideEmBranco];
+      this.active = 0;
+      this.#descartarSelecaoOrfa();
+      this.announcement =
+        idioma.atual === 'pt-BR'
+          ? 'Todos os slides foram excluídos. Um slide em branco foi mantido.'
+          : 'All slides deleted. One blank slide was kept.';
+      return true;
+    }
     this.slides = slidesSemOsSelecionados(this.slides, wanted);
     const activeIndex = this.slides.findIndex((slide) => slide.id === activeId);
     this.active = activeIndex >= 0 ? activeIndex : Math.min(oldIndex, this.slides.length - 1);
@@ -773,7 +793,7 @@ class Editor {
     for (const origem of origens) {
       while (usados.includes(proximo) && proximo <= ID_MAXIMO_DE_SLIDE) proximo++;
       if (proximo > ID_MAXIMO_DE_SLIDE) return [];
-      const copia = JSON.parse(JSON.stringify(origem)) as Slide;
+      const copia = clonarJson(origem);
       copia.id = proximo++;
       copia.number = '';
       copia.blocks.forEach(desvincularCopiaTimeline);
@@ -834,13 +854,17 @@ class Editor {
 
   /** O deck no formato `deck.ndjson`: é o que o arquivo do projeto guarda. */
   paraNDJSON(): string {
-    return paraNDJSONDoDeck({
+    return paraNDJSONDoDeck(this.documentoAtual());
+  }
+
+  documentoAtual(): Deck {
+    return {
       titulo: this.title,
       ...(this.metadados && { metadados: this.metadados }),
       slides: this.slides,
       slideSize: { widthPx: this.slideWidthPx, heightPx: this.slideHeightPx },
       aparencia: { raio: this.raioBlocos, espaco: this.espacoBlocos, margem: this.margemSlide },
-    });
+    };
   }
 
   /**
@@ -1106,7 +1130,7 @@ class Editor {
 
   /** UI e agente usam a mesma aplicação atômica, validada antes do histórico. */
   aplicarOperacoes(ops: readonly Operacao[]): { ok: true } | { ok: false; erro: string } {
-    const before = abrirNDJSONDoTexto(this.paraNDJSON());
+    const before = abrirDocumento(this.documentoAtual());
     if (!before.ok) return before;
     const result = transacao(before.deck, ops);
     if (!result.ok) return result;
@@ -1124,7 +1148,7 @@ class Editor {
    */
   aplicarTransacaoMarkdown(ops: readonly Operacao[]): { ok: true } | { ok: false; erro: string } {
     if (!ops.length) return { ok: true };
-    const before = abrirNDJSONDoTexto(this.paraNDJSON());
+    const before = abrirDocumento(this.documentoAtual());
     if (!before.ok) return before;
     const result = transacao(before.deck, ops);
     if (!result.ok) return result;

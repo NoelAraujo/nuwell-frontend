@@ -190,19 +190,26 @@
     });
   }
 
-  /** Imagens e Markdown soltos na mesa viram slides na posição da soltura. */
-  async function criarSlidesDosArquivos(arquivos: readonly File[], indice: number): Promise<void> {
+  /** Os arquivos de apresentação viram slides na posição da soltura. */
+  async function criarSlidesDosArquivos(
+    arquivos: readonly File[],
+    indice: number,
+    reveals: ReadonlyMap<File, string>,
+  ): Promise<void> {
     const projeto = autossave.nome || slugDoTitulo(editor.title);
     let cursor = indice;
     let criados = 0;
     let recusados = 0;
 
     const markdowns: File[] = [];
+    const apresentacoes: File[] = [];
     const demais: File[] = [];
     const imagensPorNome: Record<string, File> = Object.create(null);
     for (const arquivo of arquivos) {
       if (/\.(md|markdown)$/i.test(arquivo.name)) {
         markdowns.push(arquivo);
+      } else if (/\.pptx$/i.test(arquivo.name) || reveals.has(arquivo)) {
+        apresentacoes.push(arquivo);
       } else {
         demais.push(arquivo);
         if (extensaoDeImagem(arquivo)) {
@@ -246,6 +253,32 @@
       }
     }
 
+    async function vincularAssetsExtraidos(
+      slides: Slide[],
+      assets: Record<string, Uint8Array> | undefined,
+    ): Promise<void> {
+      if (!assets || !Object.keys(assets).length) return;
+      // O mesmo recurso do PPTX pode aparecer em vários slides. O parser
+      // entrega a mesma visão dos bytes em cada referência a essa mídia.
+      const arquivosPorBytes = new Map<Uint8Array, File>();
+      for (const slide of slides) {
+        for (const bloco of slide.blocks) {
+          if (bloco.type === 'figura' && typeof bloco.data.imagem === 'string') {
+            const nome = bloco.data.imagem.trim();
+            const bytes = Object.hasOwn(assets, nome) ? assets[nome] : undefined;
+            if (!bytes) continue;
+            let arquivo = arquivosPorBytes.get(bytes);
+            if (!arquivo) {
+              const ext = /\.([a-z0-9]+)$/i.exec(nome)?.[1]?.toLowerCase() ?? 'png';
+              arquivo = new File([new Uint8Array(bytes)], nome, { type: TIPOS_DE_IMAGEM[ext] ?? 'image/png' });
+              arquivosPorBytes.set(bytes, arquivo);
+            }
+            bloco.data.imagem = await resolverImagemSolta(arquivo);
+          }
+        }
+      }
+    }
+
     try {
       for (const arquivo of markdowns) {
         try {
@@ -257,6 +290,28 @@
           criados += ids.length;
         } catch {
           // Conversão recusada: o arquivo não vira slide e o aviso final conta o descarte.
+          recusados++;
+        }
+      }
+
+      for (const arquivo of apresentacoes) {
+        try {
+          const html = reveals.get(arquivo);
+          const opcoes = { filename: arquivo.name };
+          const resultado =
+            html === undefined
+              ? (await import('../importacao/pptx')).converterPptx(new Uint8Array(await arquivo.arrayBuffer()), opcoes)
+              : (await import('../importacao/revealHtml')).converterRevealHtml(html, opcoes);
+          if (!resultado.deck.slides.length) {
+            recusados++;
+            continue;
+          }
+          await vincularAssetsExtraidos(resultado.deck.slides, resultado.assetsExtraidos);
+          if (html !== undefined) await vincularImagensDoSlide(resultado.deck.slides);
+          const ids = editor.insertSlidesAt(cursor, resultado.deck.slides);
+          cursor += ids.length;
+          criados += ids.length;
+        } catch {
           recusados++;
         }
       }
@@ -308,12 +363,29 @@
     const arquivos = Array.from(evento.dataTransfer?.files ?? []);
     if (!arquivos.length) return;
     const indice = indiceDeSoltura(evento);
-    const codigos = arquivos.filter((arquivo) => ehArquivoCodigo(arquivo.name) || /\.zip$/i.test(arquivo.name));
+    const reveals = new Map<File, string>();
+    for (const arquivo of arquivos.filter((item) => /\.html?$/i.test(item.name))) {
+      try {
+        const html = await arquivo.text();
+        const temEstruturaReveal =
+          /<section\b/i.test(html) &&
+          (/<div\b[^>]*\sclass\s*=\s*(["'])(?:[^"']*\s)?reveal(?:\s[^"']*)?\1/i.test(html) ||
+            /\bReveal\s*\.\s*initialize\s*\(/.test(html));
+        if (/\.reveal\.html?$/i.test(arquivo.name) || temEstruturaReveal) {
+          reveals.set(arquivo, html);
+        }
+      } catch {
+        editor.announcement = label('Não foi possível ler o arquivo HTML.', 'Could not read the HTML file.');
+      }
+    }
+    const codigos = arquivos.filter(
+      (arquivo) => !reveals.has(arquivo) && (ehArquivoCodigo(arquivo.name) || /\.zip$/i.test(arquivo.name)),
+    );
     const slides = arquivos.filter(
-      (arquivo) => /\.(md|markdown)$/i.test(arquivo.name) || Boolean(extensaoDeImagem(arquivo)),
+      (arquivo) => reveals.has(arquivo) || /\.(md|markdown|pptx)$/i.test(arquivo.name) || Boolean(extensaoDeImagem(arquivo)),
     );
     if (codigos.length && oncodigodrop) oncodigodrop(codigos);
-    if (slides.length) void criarSlidesDosArquivos(slides, indice);
+    if (slides.length) void criarSlidesDosArquivos(slides, indice, reveals);
   }
 
   $effect(() => {
@@ -815,8 +887,8 @@
       <strong>{label('Solte os arquivos na mesa', 'Drop the files on the desk')}</strong>
       <span>
         {label(
-          'Código abre a inserção em lote · imagens e .md viram slides na posição',
-          'Code opens batch insert · images and .md become slides at the position',
+          'Código abre a inserção em lote · imagens, Markdown, PowerPoint e Reveal.js viram slides na posição',
+          'Code opens batch insert · images, Markdown, PowerPoint and Reveal.js become slides at the position',
         )}
       </span>
     </div>
@@ -915,6 +987,15 @@
       <div class="mesa-selection-tools" role="toolbar" aria-label={label('Ações da seleção', 'Selection actions')}>
         <span>{selected.length} {label('selecionados', 'selected')}</span><button
           type="button"
+          disabled={!visibleSlides.length || visibleSlides.every(({ slide }) => selected.includes(slide.id))}
+          onclick={() => {
+            selected = visibleSlides.map(({ slide }) => slide.id);
+            anchorId = selected[0] ?? null;
+          }}
+        >
+          {label('Selecionar todos', 'Select all')}
+        </button><button
+          type="button"
           disabled={!selected.length}
           onclick={() => api.setSlidesMarked(selected, !todosComSinal(selected, 'marked'))}
         >
@@ -930,9 +1011,12 @@
           {label('Ocultar / exibir', 'Hide / show')}
         </button><button
           type="button"
-          disabled={!selected.length || selected.length >= editor.slides.length}
+          disabled={!selected.length}
           onclick={() => {
-            if (api.removeSlides(selected)) selected = [];
+            if (api.removeSlides(selected)) {
+              selected = [];
+              anchorId = null;
+            }
           }}
         >
           {label('Excluir', 'Delete')}
