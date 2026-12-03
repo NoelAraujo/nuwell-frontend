@@ -2561,19 +2561,26 @@
 /* A foto não tem altura própria numa linha "auto": ganha uma faixa larga.
    Com altura fixa a célula já tem altura: a faixa só cortaria a figura (o zoom
    parava em 8/21 da largura). `:where` mantém a especificidade de antes. */
-.deck-slide[data-layout='coluna'] :where(.deck-content:not([data-altura-fixa])) > .d-photo {
+.deck-slide[data-layout='coluna'] :where(.deck-content:not([data-altura-fixa])) > .d-photo:not([data-media-grow]) {
   /* A faixa larga é um TETO de altura, não uma proporção fixa: figura vertical ou
      quadrada mantém a proporção natural e é contida (contain) em vez de achatada
-     em 21:8. */
+     em 21:8. Com `data-media-grow` a altura acompanha o zoom slider. */
   aspect-ratio: auto;
   max-height: 60cqw;
   min-height: 18cqw;
 }
-.deck-slide[data-layout='coluna'] :where(.deck-content:not([data-altura-fixa])) > .d-photo .figure-media > img {
+.deck-slide[data-layout='coluna']
+  :where(.deck-content:not([data-altura-fixa]))
+  > .d-photo:not([data-media-grow])
+  .figure-media
+  > img {
   width: 100%;
   height: auto;
   max-height: 60cqw;
   object-fit: contain;
+}
+.deck-slide .deck-content > .d-photo[data-media-grow] > .figure-media {
+  overflow-x: auto;
 }
 .deck-slide[data-layout='coluna'] .d-equation,
 .deck-content[data-rolagem] > .d-equation {

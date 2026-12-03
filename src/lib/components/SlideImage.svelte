@@ -78,9 +78,13 @@
   function applyZoom(image: HTMLImageElement) {
     const frame = image.parentElement;
     if (!frame || !image.complete || !image.naturalWidth) return;
-    const value = Number.parseFloat(getComputedStyle(image).getPropertyValue('--deck-content-scale')) || 1;
+    const cs = getComputedStyle(image);
+    const globalScale = Number.parseFloat(cs.getPropertyValue('--deck-content-scale')) || 1;
+    const slideScale = Number.parseFloat(cs.getPropertyValue('--deck-slide-content-scale')) || 1;
+    const value = globalScale * slideScale;
     const caixa = caixaDaImagem(image);
-    const availableWidth = caixa?.clientWidth || frame.clientWidth || null;
+    const podeExpandirLargura = allowGrow && value > 1;
+    const availableWidth = podeExpandirLargura ? null : caixa?.clientWidth || frame.clientWidth || null;
     const availableHeight = allowGrow ? null : caixa?.clientHeight || frame.clientHeight || null;
     if (trim) {
       const { visibleWidth, visibleHeight } = trimmedPixels(image, trim);
@@ -109,7 +113,7 @@
     const height = allowGrow ? 'auto' : `${target.height}px`;
     if (image.style.width !== width) image.style.width = width;
     if (image.style.height !== height) image.style.height = height;
-    const maxWidth = naturalScale ? 'none' : '100%';
+    const maxWidth = naturalScale || podeExpandirLargura ? 'none' : '100%';
     if (image.style.maxWidth !== maxWidth) image.style.maxWidth = maxWidth;
     if (image.style.maxHeight !== 'none') image.style.maxHeight = 'none';
   }

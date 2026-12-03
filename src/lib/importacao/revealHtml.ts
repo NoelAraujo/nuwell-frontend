@@ -7,6 +7,7 @@
 import type { Block, Slide } from '../types.ts';
 import type { DiagnosticoImportacao } from './pacote.ts';
 import { isEmbeddableVideoUrl } from '../blocos/video/embed.ts';
+import { sanitizarSvg } from '../mermaid/sanitizar.ts';
 import {
   criarBlocoFigura,
   decodificarEntidades,
@@ -260,27 +261,95 @@ function converterElementoSecao(trecho: string, tag: string, blocos: Block[], ct
 
   if (tag === 'figure' || tag === 'img') {
     const imgTag = tag === 'img' ? trecho : (trecho.match(/<img\b[^>]*>/i)?.[0] ?? '');
-    if (!imgTag) return;
     const capMatch = tag === 'figure' ? /<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i.exec(trecho) : null;
     const legenda = capMatch ? limparTags(capMatch[1]!) : '';
-    const figura = converterTagImagem(imgTag, legenda, ctx);
-    if (figura) blocos.push(figura);
+    if (imgTag) {
+      const figura = converterTagImagem(imgTag, legenda, ctx);
+      if (figura) blocos.push(figura);
+      return;
+    }
+    const svg = trecho.match(/<svg\b[^>]*>[\s\S]*?<\/svg>/i)?.[0];
+    if (svg) blocos.push(converterSvg(svg, legenda, ctx));
+    return;
+  }
+
+  if (tag === 'svg') {
+    blocos.push(converterSvg(trecho, '', ctx));
     return;
   }
 
   if (tag === 'p') {
     const bloco = converterParagrafoHtml(trecho, ctx);
-    if (bloco) blocos.push(bloco);
+    if (bloco) {
+      if (bloco.type === 'texto' && anexarLegendaSeAplicavel(blocos, trecho, bloco.data.texto)) return;
+      blocos.push(bloco);
+    }
   }
+}
+
+const CLASSE_LEGENDA = /\b(?:caption|figcaption|legenda|img-caption|figure-caption|media-caption)\b/i;
+const PREFIXO_LEGENDA =
+  /^(?:(?:figura|fig\.?|figure|gr[aá]fico|chart|imagem|image|diagrama|diagram|foto|photo|quadro|esquema)\s*(?:\d+[a-z]?|[ivxlcdm]+)?\s*(?:[:—–-]\s*|\s+[—–-]\s+)|(?:fonte|source|cr[eé]dito|credit|legenda|caption)\s*:\s*)/i;
+
+function pareceLegendaDeFigura(trechoHtml: string, texto: string): boolean {
+  if (!texto || texto.length > 280) return false;
+  const classe = extrairAtributo(trechoHtml.match(/^<p\b[^>]*>/i)?.[0] ?? '', 'class');
+  if (CLASSE_LEGENDA.test(classe)) return true;
+  return PREFIXO_LEGENDA.test(texto);
+}
+
+function anexarLegendaSeAplicavel(blocos: Block[], trechoHtml: string, texto: string): boolean {
+  const ultimo = blocos.at(-1);
+  if (!ultimo || ultimo.type !== 'figura' || ultimo.data.legenda.trim()) return false;
+  if (!pareceLegendaDeFigura(trechoHtml, texto)) return false;
+  ultimo.data.legenda = texto;
+  ultimo.data.estiloLegenda = 'simples';
+  return true;
+}
+
+function converterSvg(svg: string, legenda: string, ctx: ContextoReveal): Block {
+  const aberturaOrig = svg.match(/^<svg\b[^>]*>/i)?.[0] ?? '';
+  const vbMatch = /\bviewBox\s*=\s*["']\s*-?[\d.]+\s+-?[\d.]+\s+([\d.]+)\s+([\d.]+)\s*["']/i.exec(aberturaOrig);
+  const vbW = vbMatch ? Math.round(Number(vbMatch[1])) : 0;
+  const vbH = vbMatch ? Math.round(Number(vbMatch[2])) : 0;
+
+  const seguro = sanitizarSvg(svg).replace(/^<svg\b[^>]*>/i, (abertura) => {
+    let tag = abertura.replace(/\sxmlns="[^"]*"/gi, '').replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    if (vbW > 0 && vbH > 0) {
+      // SVGs de Reveal.js costumam vir com `width="100%"` e sem `height`: sem dimensões
+      // intrínsecas numéricas, `<img src="*.svg">` não escala corretamente com o zoom.
+      const temWidthFixo = /\bwidth\s*=\s*["']\s*[\d.]+(?:px)?\s*["']/i.test(tag);
+      const temHeightFixo = /\bheight\s*=\s*["']\s*[\d.]+(?:px)?\s*["']/i.test(tag);
+      if (!temWidthFixo) {
+        tag = tag.replace(/\swidth\s*=\s*["'][^"']*["']/gi, '').replace(/^<svg\b/i, `<svg width="${vbW}"`);
+      }
+      if (!temHeightFixo) {
+        tag = tag.replace(/\sheight\s*=\s*["'][^"']*["']/gi, '').replace(/^<svg\b/i, `<svg height="${vbH}"`);
+      }
+    }
+    return tag;
+  });
+  const imagem = `embedded-${++ctx.contadorImagens}.svg`;
+  ctx.assetsExtraidos[imagem] = new TextEncoder().encode(seguro);
+  return criarBlocoFigura({
+    imagem,
+    alt: extrairAtributo(aberturaOrig, 'aria-label') || legenda || 'Imagem SVG',
+    legenda,
+  });
 }
 
 export function converterRevealHtml(conteudo: string, opcoes: { filename?: string } = {}): ResultadoImportacao {
   const filename = opcoes.filename ?? 'apresentacao.reveal.html';
   const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(conteudo);
   const tituloDoc = titleMatch ? limparTags(titleMatch[1]!) : '';
+  const inicializacao = /<script\b[^>]*>\s*Reveal\.initialize\(\s*\{([\s\S]*?)\}\s*\)/i.exec(conteudo)?.[1];
+  const transicao = /(?:^|,)\s*(?:transition|["']transition["'])\s*:\s*(['"])(slide|fade|none)\1/.exec(
+    inicializacao ?? '',
+  )?.[2];
 
-  // Remove scripts e styles para não poluir extração textual.
+  // Remove comentários, scripts e styles para não poluir a extração textual.
   const limpo = conteudo
+    .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
     .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
 
@@ -301,17 +370,17 @@ export function converterRevealHtml(conteudo: string, opcoes: { filename?: strin
     const { semNotas, notas } = extrairNotasSecao(secao.html);
     const blocos: Block[] = [];
     const padraoElemento =
-      /<(h[1-4]|p|ul|ol|blockquote|pre|table|figure|video|iframe)\b[^>]*>[\s\S]*?<\/\1>|<img\b[^>]*>/gi;
+      /<(h[1-4]|p|ul|ol|blockquote|pre|table|figure|video|iframe|svg)\b[^>]*>[\s\S]*?<\/\1>|<img\b[^>]*>/gi;
 
-    let match: RegExpExecArray | null;
-    while ((match = padraoElemento.exec(semNotas)) !== null) {
+    let fimAnterior = 0;
+    for (const match of semNotas.matchAll(padraoElemento)) {
+      const textoAntes = converterParagrafoHtml(semNotas.slice(fimAnterior, match.index).replace(/\s+/g, ' '), ctx);
+      if (textoAntes) blocos.push(textoAntes);
       converterElementoSecao(match[0], (match[1] ?? 'img').toLowerCase(), blocos, ctx);
+      fimAnterior = match.index + match[0].length;
     }
-
-    if (!blocos.length) {
-      const fallback = limparTags(semNotas);
-      if (fallback) blocos.push({ id: '', type: 'texto', data: { texto: fallback } });
-    }
+    const textoFinal = converterParagrafoHtml(semNotas.slice(fimAnterior).replace(/\s+/g, ' '), ctx);
+    if (textoFinal) blocos.push(textoFinal);
 
     const blocosResolvidos = resolverDiretivasEmBlocos(blocos, {
       filename,
@@ -320,6 +389,9 @@ export function converterRevealHtml(conteudo: string, opcoes: { filename?: strin
 
     if (blocosResolvidos.length) {
       const slide = montarSlideEmColuna({ id: slides.length + 1, blocos: blocosResolvidos, notas });
+      if (transicao === 'slide' || transicao === 'fade' || transicao === 'none') {
+        slide.motion = { transition: { transition: transicao, speed: 1 } };
+      }
       if (secao.subslide && slides.length > 0) slide.subslide = true;
       slides.push(slide);
     }
