@@ -1,16 +1,18 @@
 // Importador de Jupyter Notebook (`.ipynb`) → Deck Nuwell (`deck.ndjson` v3).
 //
-// Células Markdown reaproveitam `converterMarkdown`; células de código viram
-// blocos `codigo` (com execução habilitada); outputs de imagem (PNG/JPEG/SVG)
-// são extraídos como binários para `projetos/<nome>/imagens/`.
+// Divisão de slides (portada do adapter canônico):
+// - Cada célula Markdown fecha um slide próprio, exceto a última célula Markdown
+//   imediatamente anterior a uma célula de código, que é aglutinada como
+//   título/explicação daquele slide de código (`mergeTextWithCode`).
+// - Cada célula de código fecha o seu próprio slide (com texto aglutinado,
+//   bloco `codigo` executável e outputs na ordem original).
+// - Metadados RISE (`metadata.slideshow.slide_type`: `skip`, `notes`, `slide`,
+//   `subslide`, `fragment`, `-`) continuam sendo respeitados quando presentes.
 
 import type { Block, Slide } from '../types.ts';
 import type { DiagnosticoImportacao } from './pacote.ts';
 import { converterMarkdown } from './markdown.ts';
 import {
-  base64ParaBytes,
-  criarBlocoFigura,
-  extensaoDoMimeImagem,
   extrairPrimeiroTitulo,
   montarResultadoImportacao,
   montarSlideEmColuna,
@@ -18,12 +20,12 @@ import {
   tituloDoArquivo,
   type ResultadoImportacao,
 } from './comum.ts';
-
-interface NotebookOutput {
-  output_type?: string;
-  text?: string | string[];
-  data?: Record<string, string | string[]>;
-}
+import {
+  processarOutputsCelula,
+  unirLinhasNotebook,
+  type EstadoImagensNotebook,
+  type NotebookOutput,
+} from './jupyterOutputs.ts';
 
 interface NotebookCell {
   cell_type?: string;
@@ -39,97 +41,68 @@ interface NotebookJson {
   metadata?: {
     title?: string;
     kernelspec?: { language?: string; name?: string };
-    language_info?: { name?: string };
+    language_info?: { name?: string; pygments_lexer?: string; file_extension?: string };
   };
 }
 
-interface EstadoImagensNotebook {
-  contador: number;
-  assetsExtraidos: Record<string, Uint8Array>;
+interface MarkdownPendente {
+  texto: string;
+  subslide: boolean;
+  notas: string[];
 }
 
-const MIMES_SAIDA_IMAGEM = ['image/png', 'image/jpeg', 'image/svg+xml'] as const;
-const LIMITE_SAIDA_TEXTO = 1500;
-
-function unirLinhas(valor: string | string[] | undefined): string {
-  if (!valor) return '';
-  return Array.isArray(valor) ? valor.join('') : String(valor);
+function normalizarNomeLinguagem(valor: unknown): string {
+  const bruto = String(valor ?? '')
+    .trim()
+    .toLowerCase();
+  if (!bruto) return '';
+  const limpo = bruto
+    .replace(/^language-/, '')
+    .replace(/^\./, '')
+    .replace(/[^a-z0-9#+-]/g, '');
+  if (!limpo) return '';
+  if (limpo.includes('python') || limpo === 'py' || limpo.startsWith('ipython')) return 'python';
+  if (limpo.includes('javascript') || limpo === 'js' || limpo.startsWith('node')) return 'javascript';
+  if (limpo.includes('typescript') || limpo === 'ts') return 'typescript';
+  if (limpo.includes('bash') || limpo === 'sh' || limpo.includes('shell')) return 'bash';
+  if (limpo === 'r' || limpo.includes('ir')) return 'r';
+  if (limpo.includes('cpp') || limpo.includes('c++')) return 'cpp';
+  if (limpo === 'c') return 'c';
+  if (limpo.includes('julia') || limpo === 'jl') return 'julia';
+  return limpo;
 }
 
-function normalizarLinguagemKernel(nb: NotebookJson): string {
-  const bruta = (
-    nb.metadata?.kernelspec?.language ??
-    nb.metadata?.language_info?.name ??
-    nb.metadata?.kernelspec?.name ??
-    'python'
-  ).toLowerCase();
-  if (bruta.includes('python')) return 'python';
-  if (bruta.includes('javascript') || bruta === 'js' || bruta === 'node') return 'javascript';
-  if (bruta.includes('typescript') || bruta === 'ts') return 'typescript';
-  if (bruta === 'r' || bruta.includes('ir')) return 'r';
-  if (bruta.includes('cpp') || bruta.includes('c++')) return 'cpp';
-  if (bruta === 'c') return 'c';
-  if (bruta.includes('julia')) return 'julia';
-  return bruta.replace(/[^a-z0-9+#-]/g, '') || 'python';
-}
-
-function extrairImagemOutput(data: Record<string, string | string[]>, estado: EstadoImagensNotebook): Block | null {
-  for (const mime of MIMES_SAIDA_IMAGEM) {
-    const bruto = data[mime];
-    if (!bruto) continue;
-    const ext = extensaoDoMimeImagem(mime);
-    if (!ext) continue;
-    const raw = unirLinhas(bruto);
-    let bytes: Uint8Array;
-    try {
-      bytes = mime === 'image/svg+xml' ? new TextEncoder().encode(raw) : base64ParaBytes(raw);
-    } catch {
-      continue;
-    }
-    if (!bytes.byteLength) continue;
-    estado.contador += 1;
-    const caminho = `ipynb-output-${estado.contador}.${ext}`;
-    estado.assetsExtraidos[caminho] = bytes;
-    return criarBlocoFigura({
-      imagem: caminho,
-      alt: `Saída gráfica ${estado.contador}`,
-    });
+function detectarLinguagemKernel(nb: NotebookJson): string {
+  const candidatos = [
+    nb.metadata?.language_info?.name,
+    nb.metadata?.kernelspec?.language,
+    nb.metadata?.kernelspec?.name,
+    nb.metadata?.language_info?.pygments_lexer,
+    nb.metadata?.language_info?.file_extension,
+  ];
+  for (const candidato of candidatos) {
+    const normalizada = normalizarNomeLinguagem(candidato);
+    if (normalizada) return normalizada;
   }
-  return null;
+  return 'python';
 }
 
-function processarOutputsCelula(outputs: NotebookOutput[] | undefined, estadoImagens: EstadoImagensNotebook): Block[] {
-  const blocos: Block[] = [];
-  for (const out of outputs ?? []) {
-    if (out.data) {
-      const imagem = extrairImagemOutput(out.data, estadoImagens);
-      if (imagem) {
-        blocos.push(imagem);
-        continue;
-      }
-      if (out.data['text/plain']) {
-        const plain = unirLinhas(out.data['text/plain']).trim();
-        if (plain && !plain.startsWith('<') && plain.length <= LIMITE_SAIDA_TEXTO) {
-          blocos.push({ id: '', type: 'codigo', data: { codigo: plain, linguagem: 'text' } });
-        }
-      }
-    } else if (out.output_type === 'stream' && out.text) {
-      const stream = unirLinhas(out.text).trim();
-      if (stream && stream.length <= LIMITE_SAIDA_TEXTO) {
-        blocos.push({ id: '', type: 'codigo', data: { codigo: stream, linguagem: 'text' } });
-      }
-    }
-  }
-  return blocos;
+function anexarNota(existente: string | undefined, nova: string): string {
+  const atual = (existente ?? '').trim();
+  return atual ? `${atual}\n\n${nova}` : nova;
 }
 
-export function converterJupyter(conteudo: string, opcoes: { filename?: string } = {}): ResultadoImportacao {
+export function converterJupyter(
+  conteudo: string,
+  opcoes: { filename?: string; mergeTextWithCode?: boolean } = {},
+): ResultadoImportacao {
   const filename = opcoes.filename ?? 'notebook.ipynb';
+  const mergeTextWithCode = opcoes.mergeTextWithCode !== false;
   const diagnosticos: DiagnosticoImportacao[] = [];
 
   let nb: NotebookJson;
   try {
-    nb = JSON.parse(conteudo) as NotebookJson;
+    nb = JSON.parse(conteudo.replace(/^\uFEFF/, '')) as NotebookJson;
   } catch {
     return resultadoErroImportacao(filename, 'O arquivo .ipynb não contém um JSON válido.');
   }
@@ -139,73 +112,168 @@ export function converterJupyter(conteudo: string, opcoes: { filename?: string }
     return resultadoErroImportacao(filename, 'O notebook não possui células.');
   }
 
-  const linguagem = normalizarLinguagemKernel(nb);
+  const linguagem = detectarLinguagemKernel(nb);
   const slides: Slide[] = [];
-  let blocosAtuais: Block[] = [];
-  let notasAtuais: string[] = [];
   const estadoImagens: EstadoImagensNotebook = { contador: 0, assetsExtraidos: {} };
+  let markdownPendente: MarkdownPendente | null = null;
 
-  function fecharSlide() {
-    if (!blocosAtuais.length) return;
-    const blocosComIds = blocosAtuais.map((b, idx) => ({ ...b, id: `b${idx + 1}` })) as Block[];
-    slides.push(
-      montarSlideEmColuna({
-        id: slides.length + 1,
-        blocos: blocosComIds,
-        notas: notasAtuais.join('\n\n'),
-      }),
-    );
-    blocosAtuais = [];
-    notasAtuais = [];
+  function emitirSlide(blocos: Block[], opcoesSlide: { notas?: string; subslide?: boolean } = {}): void {
+    if (!blocos.length) return;
+    const blocosComIds = blocos.map((b, idx) => ({ ...b, id: `b${idx + 1}` })) as Block[];
+    const slide = montarSlideEmColuna({
+      id: slides.length + 1,
+      blocos: blocosComIds,
+      notas: opcoesSlide.notas,
+    });
+    if (opcoesSlide.subslide) slide.subslide = true;
+    slides.push(slide);
+  }
+
+  function converterTextoMarkdown(texto: string): Slide[] {
+    const mdRes = converterMarkdown(texto, { filename });
+    for (const diag of mdRes.diagnosticos) {
+      if (diag.nivel === 'aviso') diagnosticos.push(diag);
+    }
+    return mdRes.deck.slides;
+  }
+
+  function esvaziarMarkdownPendente(): void {
+    if (!markdownPendente) return;
+    const pendente = markdownPendente;
+    markdownPendente = null;
+    const mdSlides = converterTextoMarkdown(pendente.texto);
+    const notasTexto = pendente.notas.join('\n\n');
+    mdSlides.forEach((mdSlide, idx) => {
+      emitirSlide(mdSlide.blocks, {
+        notas: idx === mdSlides.length - 1 ? anexarNota(mdSlide.notes, notasTexto) : mdSlide.notes,
+        subslide: Boolean(mdSlide.subslide || (idx === 0 && pendente.subslide)),
+      });
+    });
+  }
+
+  function anexarBlocosAoUltimoSlide(blocos: Block[], notasExtra = ''): void {
+    const ultimo = slides[slides.length - 1];
+    if (!ultimo) {
+      emitirSlide(blocos, { notas: notasExtra });
+      return;
+    }
+    const base = ultimo.blocks.length;
+    const comIds = blocos.map((b, idx) => ({ ...b, id: `b${base + idx + 1}` })) as Block[];
+    ultimo.blocks.push(...comIds);
+    if (notasExtra) ultimo.notes = anexarNota(ultimo.notes, notasExtra);
   }
 
   for (const cell of cells) {
     const slideType = cell.metadata?.slideshow?.slide_type;
     if (slideType === 'skip') continue;
 
-    const texto = unirLinhas(cell.source).trim();
+    const texto = unirLinhasNotebook(cell.source).replace(/\r\n/g, '\n').trim();
     if (slideType === 'notes') {
-      if (texto) notasAtuais.push(texto);
+      if (!texto) continue;
+      if (markdownPendente) {
+        markdownPendente.notas.push(texto);
+      } else if (slides.length > 0) {
+        const ultimo = slides[slides.length - 1]!;
+        ultimo.notes = anexarNota(ultimo.notes, texto);
+      }
       continue;
     }
 
-    if (slideType === 'slide' || slideType === 'subslide') {
-      fecharSlide();
-    }
+    const continuarSlide = slideType === 'fragment' || slideType === '-';
 
     if (cell.cell_type === 'markdown') {
+      // Célula vazia não quebra a aglutinação (`texto`, vazia, `código` segue junto).
       if (!texto) continue;
-      if (/^#{1,2}\s+/.test(texto) && blocosAtuais.length > 0) {
-        fecharSlide();
+
+      if (continuarSlide) {
+        if (markdownPendente) {
+          markdownPendente.texto = `${markdownPendente.texto}\n\n${texto}`;
+        } else {
+          const mdSlides = converterTextoMarkdown(texto);
+          mdSlides.forEach((mdSlide, idx) => {
+            if (idx === 0 && slides.length > 0) {
+              anexarBlocosAoUltimoSlide(mdSlide.blocks, mdSlide.notes ?? '');
+            } else {
+              emitirSlide(mdSlide.blocks, { notas: mdSlide.notes, subslide: mdSlide.subslide });
+            }
+          });
+        }
+        continue;
       }
-      const mdRes = converterMarkdown(texto, { filename });
-      for (const diag of mdRes.diagnosticos) {
-        if (diag.nivel === 'aviso') diagnosticos.push(diag);
+
+      esvaziarMarkdownPendente();
+      if (!mergeTextWithCode) {
+        const mdSlides = converterTextoMarkdown(texto);
+        mdSlides.forEach((mdSlide, idx) => {
+          emitirSlide(mdSlide.blocks, {
+            notas: mdSlide.notes,
+            subslide: Boolean(mdSlide.subslide || (idx === 0 && slideType === 'subslide')),
+          });
+        });
+        continue;
       }
-      for (let i = 0; i < mdRes.deck.slides.length; i++) {
-        if (i > 0) fecharSlide();
-        blocosAtuais.push(...mdRes.deck.slides[i]!.blocks);
-      }
+
+      markdownPendente = {
+        texto,
+        subslide: slideType === 'subslide',
+        notas: [],
+      };
       continue;
     }
 
     if (cell.cell_type === 'code') {
-      if (!texto && !cell.outputs?.length) continue;
-      if (blocosAtuais.some((b) => b.type === 'codigo') && !slideType) {
-        fecharSlide();
-      }
+      const blocosCodigo: Block[] = [];
       if (texto) {
-        blocosAtuais.push({
+        blocosCodigo.push({
           id: '',
           type: 'codigo',
           data: { codigo: texto, linguagem, executar: true },
         });
       }
-      blocosAtuais.push(...processarOutputsCelula(cell.outputs, estadoImagens));
+      blocosCodigo.push(...processarOutputsCelula(cell.outputs, estadoImagens));
+
+      // Se o autor marcou explicitamente `slide`/`subslide` na célula de código,
+      // ela inicia um slide novo e não absorve o markdown anterior.
+      if (slideType === 'slide' || slideType === 'subslide') {
+        esvaziarMarkdownPendente();
+      }
+
+      const pendente = mergeTextWithCode ? markdownPendente : null;
+      markdownPendente = null;
+
+      if (!blocosCodigo.length && !pendente) continue;
+
+      if (continuarSlide && !pendente && slides.length > 0) {
+        anexarBlocosAoUltimoSlide(blocosCodigo);
+        continue;
+      }
+
+      if (pendente) {
+        const mdSlides = converterTextoMarkdown(pendente.texto);
+        const notasTexto = pendente.notas.join('\n\n');
+        if (mdSlides.length === 0) {
+          emitirSlide(blocosCodigo, {
+            notas: notasTexto,
+            subslide: pendente.subslide || slideType === 'subslide',
+          });
+        } else {
+          mdSlides.forEach((mdSlide, idx) => {
+            const ehUltimo = idx === mdSlides.length - 1;
+            const blocos = ehUltimo ? [...mdSlide.blocks, ...blocosCodigo] : mdSlide.blocks;
+            emitirSlide(blocos, {
+              notas: ehUltimo ? anexarNota(mdSlide.notes, notasTexto) : mdSlide.notes,
+              subslide: Boolean(mdSlide.subslide || (idx === 0 && pendente.subslide)),
+            });
+          });
+        }
+      } else {
+        emitirSlide(blocosCodigo, { subslide: slideType === 'subslide' });
+      }
     }
   }
 
-  fecharSlide();
+  // Texto no fim do notebook, sem código depois, vira seu próprio slide.
+  esvaziarMarkdownPendente();
 
   const titulo = nb.metadata?.title?.trim() || extrairPrimeiroTitulo(slides) || tituloDoArquivo(filename);
   return montarResultadoImportacao({

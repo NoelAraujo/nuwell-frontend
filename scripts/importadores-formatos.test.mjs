@@ -458,3 +458,81 @@ test('converterMarkdown marca slides separados por -- como subslides verticais e
   );
   validarDeckEstrito(res.deck);
 });
+
+test('converterJupyter divide cada celula markdown e aglutina apenas a ultima antes de codigo', () => {
+  const nb = JSON.stringify({
+    metadata: { kernelspec: { language: 'python' } },
+    cells: [
+      { cell_type: 'markdown', source: ['# Aula de Dados\n', 'Objetivos da aula.'] },
+      { cell_type: 'markdown', source: ['### Carregando o dataset\n', 'Leitura com pandas.'] },
+      { cell_type: 'markdown', source: ['   \n'] },
+      { cell_type: 'code', source: ['df = pd.read_csv("dados.csv")'], outputs: [] },
+      { cell_type: 'code', source: ['df.describe()'], outputs: [] },
+      { cell_type: 'markdown', source: ['### Conclusão\n', 'Resumo final.'] },
+    ],
+  });
+
+  const res = converterJupyter(nb, { filename: 'dados.ipynb' });
+  assert.equal(res.deck.slides.length, 4);
+  assert.deepEqual(
+    res.deck.slides[0].blocks.map((b) => b.type),
+    ['titulo', 'texto'],
+  );
+  assert.ok(res.deck.slides[1].blocks.some((b) => b.type === 'codigo' && b.data.codigo.includes('read_csv')));
+  assert.ok(res.deck.slides[1].blocks.some((b) => b.type === 'texto' && b.data.texto.includes('Leitura com pandas')));
+  assert.deepEqual(
+    res.deck.slides[2].blocks.map((b) => b.type),
+    ['codigo'],
+  );
+  assert.ok(res.deck.slides[3].blocks.some((b) => b.type === 'texto' && b.data.texto.includes('Resumo final')));
+  validarDeckEstrito(res.deck);
+});
+
+test('converterJupyter converte DataFrame HTML em tabela, limpa ANSI/CR em stream e inclui erro', () => {
+  const nb = JSON.stringify({
+    metadata: { language_info: { name: 'julia' } },
+    cells: [
+      {
+        cell_type: 'code',
+        source: ['df'],
+        outputs: [
+          {
+            output_type: 'execute_result',
+            data: {
+              'text/html':
+                '<p>2×2 DataFrame</p><table class="data-frame"><thead><tr><th>Cidade</th><th>Temp</th></tr><tr><th>String</th><th>Float64</th></tr></thead><tbody><tr><td>SP</td><td>24.5</td></tr><tr><td>RJ</td><td>31.0</td></tr></tbody></table>',
+            },
+          },
+          {
+            output_type: 'stream',
+            text: ['\u001b[32mCarregando 50%\rCarregando 100%\u001b[0m\n'],
+          },
+          {
+            output_type: 'error',
+            ename: 'ValueError',
+            evalue: 'valor inválido',
+            traceback: ['\u001b[31mTraceback...\u001b[0m'],
+          },
+        ],
+      },
+    ],
+  });
+
+  const res = converterJupyter(nb, { filename: 'analise.ipynb' });
+  assert.equal(res.deck.slides.length, 1);
+  const blocos = res.deck.slides[0].blocks;
+  const tabela = blocos.find((b) => b.type === 'tabela');
+  assert.ok(tabela);
+  assert.deepEqual(tabela.data.cabecalhos, ['Cidade', 'Temp']);
+  assert.deepEqual(tabela.data.linhas, [
+    ['SP', '24.5'],
+    ['RJ', '31.0'],
+  ]);
+  const saidasTexto = blocos
+    .filter((b) => b.type === 'codigo' && b.data.linguagem === 'text')
+    .map((b) => b.data.codigo);
+  assert.equal(saidasTexto[0], 'Carregando 100%');
+  assert.ok(saidasTexto[1].includes('ValueError: valor inválido'));
+  assert.ok(!saidasTexto[1].includes('\u001b'));
+  validarDeckEstrito(res.deck);
+});
