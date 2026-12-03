@@ -109,7 +109,7 @@ test(
 
       // Menu de contexto por botão direito no bloco de código.
       await block.locator('.deck-code-title').click({ button: 'right' });
-      const ctxMenu = block.locator('.deck-code-menu[role="menu"]');
+      const ctxMenu = page.locator('.deck-code-menu[role="menu"]');
       await ctxMenu.waitFor();
       await ctxMenu.getByRole('menuitem', { name: 'Copiar código' }).click();
       await page.waitForFunction(() => window.__copiedCode !== undefined);
@@ -180,7 +180,7 @@ test(
       // Menu de contexto: fecha ao clicar em outra área dentro do próprio bloco e ao apertar Escape
       const codeLine = page.locator('#main-preview .deck-code-line').first();
       await codeLine.click({ button: 'right' });
-      const codeMenu = page.locator('#main-preview .deck-code-menu');
+      const codeMenu = page.locator('.deck-code-menu[role="menu"]');
       await codeMenu.waitFor({ state: 'visible' });
       await page.locator('#main-preview .deck-code-title').click();
       await codeMenu.waitFor({ state: 'hidden' });
@@ -190,21 +190,22 @@ test(
       await page.keyboard.press('Escape');
       await codeMenu.waitFor({ state: 'hidden' });
 
-      // Destaque ao clicar começa desligado (OFF) e só destaca linhas quando ativado no menu
+      // Destaque ao clicar começa desligado (OFF) e no palco persiste no bloco quando ativado
+      const highlightsBefore = await page.locator('#main-preview .deck-code-highlighted').count();
       await codeLine.click();
-      assert.equal(await page.locator('#main-preview .deck-code-temp-highlighted').count(), 0);
+      assert.equal(await page.locator('#main-preview .deck-code-highlighted').count(), highlightsBefore);
       await codeLine.click({ button: 'right' });
       await codeMenu.waitFor({ state: 'visible' });
       await codeMenu.getByRole('menuitemcheckbox', { name: /Destaque ao clicar/i }).click();
       await codeMenu.waitFor({ state: 'hidden' });
       await codeLine.click();
-      assert.equal(await page.locator('#main-preview .deck-code-temp-highlighted').count(), 1);
+      assert.equal(await page.locator('#main-preview .deck-code-highlighted').count(), highlightsBefore + 1);
       await codeLine.click({ button: 'right' });
       await codeMenu.waitFor({ state: 'visible' });
       await codeMenu.getByRole('menuitemcheckbox', { name: /Destaque ao clicar/i }).click();
       await codeMenu.waitFor({ state: 'hidden' });
       await codeLine.click();
-      assert.equal(await page.locator('#main-preview .deck-code-temp-highlighted').count(), 1);
+      assert.equal(await page.locator('#main-preview .deck-code-highlighted').count(), highlightsBefore + 1);
 
       // Toggles de visualização no menu: numeração, quebra de linha e compactar/mostrar código
       await codeLine.click({ button: 'right' });
@@ -289,6 +290,101 @@ test(
       await runModal.getByRole('button', { name: 'Fechar', exact: true }).click();
       await runModal.waitFor({ state: 'hidden' });
 
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser?.close();
+      await server?.close();
+      if (previous === undefined) delete process.env.NUWELL_PROJECT_ROOT;
+      else process.env.NUWELL_PROJECT_ROOT = previous;
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  'código: destaque de linhas no palco aparece na tela cheia e menu funciona em tela cheia',
+  { timeout: 120000 },
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), 'nuwell-codigo-fs-'));
+    const previous = process.env.NUWELL_PROJECT_ROOT;
+    process.env.NUWELL_PROJECT_ROOT = root;
+    let server, browser;
+    try {
+      await mkdir(join(root, 'projetos/demo'), { recursive: true });
+      const fsRecords = [
+        { f: 'nuwell/deck/1', v: 3, t: 'Destaque código tela cheia' },
+        {
+          i: 's0000001',
+          T: 'slide',
+          d: { categoria: 'Código' },
+          g: { base: 'coluna', colunas: [1], linhas: [1], areas: [['c']] },
+        },
+        {
+          i: 'c',
+          T: 'codigo',
+          d: {
+            titulo: 'exemplo.js',
+            linguagem: 'javascript',
+            codigo: 'const a = 1;\nconst b = 2;\nconsole.log(a + b);',
+            numeracao: true,
+          },
+        },
+      ];
+      await writeFile(
+        join(root, 'projetos/demo/deck.ndjson'),
+        fsRecords.map((x) => JSON.stringify(x)).join('\n') + '\n',
+      );
+      server = await createServer({
+        logLevel: 'error',
+        cacheDir: join(root, '.vite'),
+        server: { hmr: false, port: 0, host: '127.0.0.1' },
+      });
+      await server.listen();
+      browser = await chromium.launch({ channel: 'chrome', headless: true });
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?projeto=demo`, {
+        waitUntil: 'networkidle',
+      });
+
+      const block = page.locator('#main-preview [data-block="c"]');
+      await block.locator('.deck-code-line').first().waitFor({ state: 'visible' });
+
+      // 1) No palco: ativa "Destaque ao clicar" e destaca a linha 1.
+      await block.locator('.deck-code-menu-trigger').click();
+      const stageMenu = page.locator('.deck-code-menu[role="menu"]');
+      await stageMenu.waitFor({ state: 'visible' });
+      await stageMenu.getByRole('menuitemcheckbox', { name: /Destaque ao clicar/i }).click();
+      await stageMenu.waitFor({ state: 'hidden' });
+      await block.locator('.deck-code-line').nth(0).click();
+      assert.equal(await block.locator('.deck-code-highlighted').count(), 1);
+
+      // 2) Entra em modo tela cheia (#presentation-dialog) e verifica que o destaque do palco aparece.
+      await page.getByRole('button', { name: 'Apresentar' }).click();
+      const presentDialog = page.locator('#presentation-dialog[open]');
+      await presentDialog.waitFor({ state: 'visible' });
+      assert.equal(
+        await presentDialog.locator('.deck-code-highlighted').count(),
+        1,
+        'destaque feito no palco deve aparecer no modo tela cheia',
+      );
+
+      // 3) No modo tela cheia: abre o menu do bloco de código, ativa "Destaque ao clicar" e destaca a linha 2.
+      await presentDialog.locator('.deck-code-menu-trigger').click();
+      const presentMenu = presentDialog.locator('.deck-code-menu[role="menu"]');
+      await presentMenu.waitFor({ state: 'visible' });
+      await presentMenu.getByRole('menuitemcheckbox', { name: /Destaque ao clicar/i }).click();
+      await presentMenu.waitFor({ state: 'hidden' });
+      await presentDialog.locator('.deck-code-line').nth(1).click();
+      assert.equal(
+        await presentDialog.locator('.deck-code-temp-highlighted').count(),
+        1,
+        'destaque ao clicar deve funcionar dentro do modo tela cheia',
+      );
+
+      await page.keyboard.press('Escape');
+      await presentDialog.waitFor({ state: 'hidden' });
       assert.deepEqual(errors, []);
     } finally {
       await browser?.close();

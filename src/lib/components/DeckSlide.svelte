@@ -135,7 +135,10 @@
     void RunCodeOverlayLoader.pedir();
   }
   /** No palco, os ajustes de visualização do código valem para o bloco, não só para a prévia. */
-  function atualizarPreferenciasCodigo(bloco: Extract<Block, { type: 'codigo' }>, patch: Record<string, boolean>) {
+  function atualizarPreferenciasCodigo(
+    bloco: Extract<Block, { type: 'codigo' }>,
+    patch: { numeracao?: boolean; quebraDeLinha?: boolean; compacto?: boolean; linhasDestacadas?: number[] },
+  ) {
     const resultado = editor.updateBlockContent(slide.id, bloco.id, { ...bloco.data, ...patch });
     if (!resultado.ok) editor.announcement = resultado.erro;
   }

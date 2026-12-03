@@ -45,7 +45,12 @@
     onrun?: () => void;
     onstartactivity?: (mode: 'typing' | 'reconstruction') => void;
     /** Persiste as preferências de visualização no bloco; ausente = ajuste só desta exibição. */
-    onviewchange?: (patch: { numeracao?: boolean; quebraDeLinha?: boolean; compacto?: boolean }) => void;
+    onviewchange?: (patch: {
+      numeracao?: boolean;
+      quebraDeLinha?: boolean;
+      compacto?: boolean;
+      linhasDestacadas?: number[];
+    }) => void;
     attributes?: (line: number, group: number) => Record<string, string | number | boolean | undefined>;
   } = $props();
 
@@ -56,6 +61,7 @@
   let softWrapOverride = $state<boolean | null>(null);
   let copyStatus = $state<'idle' | 'copied' | 'failed'>('idle');
   let tempHighlighted = $state<Set<number>>(new Set());
+  let hiddenPinned = $state<Set<number>>(new Set());
   let clickHighlightMode = $state(false);
   let menuOpen = $state(false);
   let menuPosition = $state<{ left: number; top: number } | null>(null);
@@ -118,6 +124,7 @@
     softWrapOverride = null;
     copyStatus = 'idle';
     tempHighlighted = new Set();
+    hiddenPinned = new Set();
     clickHighlightMode = false;
     menuOpen = false;
   });
@@ -152,10 +159,31 @@
     }
   }
 
-  function toggleTempLine(lineNumber: number) {
+  function linhaEstaDestacada(lineNumber: number): boolean {
+    return (highlightedLineNumbers.has(lineNumber) && !hiddenPinned.has(lineNumber)) || tempHighlighted.has(lineNumber);
+  }
+
+  function toggleLineHighlight(lineNumber: number) {
     if (!interactive) return;
     const selection = typeof window !== 'undefined' ? window.getSelection()?.toString() : '';
     if (selection && selection.length > 0) return;
+    if (onviewchange) {
+      // No palco, o destaque de linhas persiste no bloco para aparecer também na tela cheia.
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cópia local imutável antes de persistir
+      const next = new Set(highlightedLineNumbers);
+      if (next.has(lineNumber)) next.delete(lineNumber);
+      else next.add(lineNumber);
+      onviewchange({ linhasDestacadas: [...next].sort((a, b) => a - b) });
+      return;
+    }
+    if (highlightedLineNumbers.has(lineNumber)) {
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cópia local imutável antes de reatribuir o state
+      const nextHidden = new Set(hiddenPinned);
+      if (nextHidden.has(lineNumber)) nextHidden.delete(lineNumber);
+      else nextHidden.add(lineNumber);
+      hiddenPinned = nextHidden;
+      return;
+    }
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cópia local imutável antes de reatribuir o state
     const next = new Set(tempHighlighted);
     if (next.has(lineNumber)) next.delete(lineNumber);
@@ -163,9 +191,28 @@
     tempHighlighted = next;
   }
 
-  function portalNoBody(node: HTMLElement) {
-    if (typeof document !== 'undefined' && node.parentElement !== document.body) {
-      document.body.appendChild(node);
+  function limparDestaques() {
+    if (onviewchange) {
+      onviewchange({ linhasDestacadas: [] });
+      return;
+    }
+    tempHighlighted = new Set();
+    hiddenPinned = new Set();
+  }
+
+  /**
+   * Com um diálogo modal aberto (ex.: apresentação em tela cheia), tudo fora dele fica inerte;
+   * em fullscreen nativo, tudo fora de `document.fullscreenElement` também some. O menu mora
+   * no contêiner ativo do topo para continuar clicável tanto no palco quanto em tela cheia.
+   */
+  function portalNoTopo(node: HTMLElement) {
+    if (typeof document !== 'undefined') {
+      const modal = [...document.querySelectorAll<HTMLElement>('dialog:modal')].at(-1);
+      const fullscreen = document.fullscreenElement instanceof HTMLElement ? document.fullscreenElement : null;
+      const alvo = modal && (!fullscreen || fullscreen.contains(modal)) ? modal : (fullscreen ?? document.body);
+      if (node.parentElement !== alvo) {
+        alvo.appendChild(node);
+      }
     }
     return {
       destroy() {
@@ -364,7 +411,7 @@
   </div>
   {#if menuOpen}
     <div
-      use:portalNoBody
+      use:portalNoTopo
       bind:this={menuEl}
       id={menuId}
       class="deck-code-menu"
@@ -445,12 +492,12 @@
           type="button"
           role="menuitem"
           onclick={() => {
-            toggleTempLine(contextLine!);
+            toggleLineHighlight(contextLine!);
             closeMenu();
           }}
         >
           <Icon name="highlight" /><span>
-            {tempHighlighted.has(contextLine)
+            {linhaEstaDestacada(contextLine)
               ? `Remover destaque da linha ${contextLine}`
               : `Destacar linha ${contextLine}`}
           </span>
@@ -470,16 +517,16 @@
         <span>Destaque ao clicar</span>
         <span class="deck-code-menu-pill" class:is-on={clickHighlightMode}>{clickHighlightMode ? 'ON' : 'OFF'}</span>
       </button>
-      {#if tempHighlighted.size > 0}
+      {#if (persistView && highlightedLineNumbers.size > 0) || (!persistView && (tempHighlighted.size > 0 || hiddenPinned.size > 0))}
         <button
           type="button"
           role="menuitem"
           onclick={() => {
-            tempHighlighted = new Set();
+            limparDestaques();
             closeMenu();
           }}
         >
-          <Icon name="reset" /><span>Limpar destaque temporário</span>
+          <Icon name="reset" /><span>{persistView ? 'Limpar destaques' : 'Limpar destaque temporário'}</span>
         </button>
       {/if}
       {#if interactive}
@@ -528,12 +575,12 @@
       >{#each sourceLines as line, index (index)}<span
           class="deck-code-line"
           class:deck-code-line-clickable={interactive && clickHighlightMode}
-          class:deck-code-highlighted={highlightedLineNumbers.has(index + 1)}
+          class:deck-code-highlighted={highlightedLineNumbers.has(index + 1) && !hiddenPinned.has(index + 1)}
           class:deck-code-temp-highlighted={tempHighlighted.has(index + 1)}
           data-line-index={index + 1}
           data-line-number={showLineNumbers ? index + 1 : undefined}
           onclick={() => {
-            if (clickHighlightMode) toggleTempLine(index + 1);
+            if (clickHighlightMode) toggleLineHighlight(index + 1);
           }}
           {...line.trim() && granularity !== 'block' ? attributes(index, lineGroups[index]) : {}}
           ><!-- eslint-disable svelte/no-at-html-tags -- HTML do highlight.js; fallback escapado por escapeCodeHtml -->{@html highlightedLineHtml[
