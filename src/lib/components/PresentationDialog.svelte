@@ -29,6 +29,7 @@
   import type { SwiperDeckPreset } from '../slides/engine/swiperDeck';
   import { transicaoEntreSlidesTimeline } from '../blocos/timeline/ligacao';
   import { presentationTimer } from '../state/presentationTimer.svelte';
+  import { garantirSessaoProfessor } from '../backend/teacherSession';
   import { presentationNavigation } from '../presentation/presentationNavigation.svelte';
   import { visibleSlideScrollLimit } from '../presentation/visibleSlideScroll';
   import { fragmentPageScrollTop, fragmentScrollTop, positionFragment } from '../presentation/fragmentScroll';
@@ -294,9 +295,17 @@
     };
   });
 
-  // O painel da sessão mostra o estado real de pausa do servidor ao abrir.
+  // O painel da sessão registra a sessão do professor no servidor (para alunos
+  // poderem entrar pelo QR/código antes da primeira atividade) e sincroniza a pausa.
   $effect(() => {
-    if (sessaoAberta) void pausaDaSessao.sincronizar();
+    if (!sessaoAberta) return;
+    if (temBackend()) {
+      void garantirSessaoProfessor()
+        .then(() => pausaDaSessao.sincronizar())
+        .catch(() => {});
+    } else {
+      void pausaDaSessao.sincronizar();
+    }
   });
 
   export async function open(startIndex = editor.active, requestBrowserFullscreen = false) {
