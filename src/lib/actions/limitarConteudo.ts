@@ -17,7 +17,8 @@ export function limitarConteudo(
   initial: {
     ativo: boolean;
     escala: number;
-    conteudo: string;
+    /** Dependências de conteúdo que pedem nova medição no update da ação. */
+    conteudo: string | readonly unknown[];
     eixo?: 'ambos' | 'largura';
     /** Texto/lista: nunca reduz abaixo do piso legível. */
     pisoLegivel?: boolean;

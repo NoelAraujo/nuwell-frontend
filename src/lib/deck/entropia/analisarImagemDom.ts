@@ -43,7 +43,7 @@ export async function analisarImagemUrlDetalhada(url: string): Promise<Resultado
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.decoding = 'async';
-    img.onload = () => {
+    img.onload = async () => {
       const natW = img.naturalWidth || img.width;
       const natH = img.naturalHeight || img.height;
       if (natW <= 0 || natH <= 0) {
@@ -62,7 +62,20 @@ export async function analisarImagemUrlDetalhada(url: string): Promise<Resultado
           resolve({ metricas: null, estado: 'erro' });
           return;
         }
-        ctx.drawImage(img, 0, 0, w, h);
+        // A redução assíncrona evita que a leitura do canvas espere pela
+        // decodificação e pela escala da imagem original na thread do editor.
+        let amostra: ImageBitmap | undefined;
+        try {
+          amostra = await createImageBitmap(img, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' });
+        } catch {
+          // Alguns SVGs e navegadores só oferecem a imagem pelo elemento DOM.
+          await img.decode().catch(() => undefined);
+        }
+        try {
+          ctx.drawImage(amostra ?? img, 0, 0, w, h);
+        } finally {
+          amostra?.close();
+        }
         const dados = ctx.getImageData(0, 0, w, h).data;
         const metricas = analisarPixelsRgba(dados, w, h);
         const res: ResultadoAnaliseImagemDom = { metricas, estado: 'ok' };

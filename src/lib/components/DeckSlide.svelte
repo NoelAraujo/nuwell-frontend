@@ -1191,7 +1191,22 @@
             use:limitarConteudo={{
               ativo: !rolagem && !sangria,
               escala: contentScale.value,
-              conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock]),
+              conteudo: [
+                block.data.imagem,
+                block.data.edicaoFigura?.pixels,
+                block.data.opcoesLatex,
+                block.data.tikz,
+                block.data.figuraModelo,
+                block.data.mermaid,
+                block.data.curvasExtraidas,
+                block.data.legenda,
+                fonte,
+                estiloLegenda,
+                block.data.posicaoLegenda,
+                appearanceStyle(block),
+                slide.contentScale,
+                blockEditing,
+              ],
             }}
             style={[`grid-area:${block.id}`, appearanceStyle(block), geometry.angle ? 'overflow:visible' : '']
               .filter(Boolean)
@@ -1319,7 +1334,6 @@
                 fundo: block.data.fundoLegenda,
                 automatico: block.data.contrasteAutomaticoLegenda,
                 veu: block.data.veuLegenda,
-                chave: JSON.stringify([block.data, sangria]),
               }}
               use:ajustarLegenda={{
                 ativo: legendaLigada,

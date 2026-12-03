@@ -16,7 +16,12 @@
    * é o Svelte.
    */
   import { ligarSortable } from './sortable';
-  import { animarTrocaDeSlide, cancelarTransicaoSlide, capturarSlideDoPalco } from './transicaoSlide';
+  import {
+    animarEntradaDoSlide,
+    animarTrocaDeSlide,
+    cancelarTransicaoSlide,
+    capturarSlideDoPalco,
+  } from './transicaoSlide';
   import { flushSync, tick } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { SvelteSet } from 'svelte/reactivity';
@@ -1094,14 +1099,12 @@
     tocados: Set<number>;
     resultado: { slide: number; id: BlockId } | null;
   } | null = null;
-  /** Navegação do palco com a mesma transição usada ao arrastar blocos entre slides. */
+  /** Navegação do palco a partir da árvore. */
   export function navegarParaSlide(indice: number) {
     if (indice < 0 || indice >= editor.slides.length || indice === editor.active) return;
-    cancelarTransicaoSlide();
-    const origem = capturarSlideDoPalco();
     const indoParaSlideSeguinte = indice > editor.active;
     editor.selectSlide(indice);
-    void tick().then(() => animarTrocaDeSlide(origem, indoParaSlideSeguinte));
+    void tick().then(() => animarEntradaDoSlide(indoParaSlideSeguinte));
   }
 
   /** Mantém visível a posição proposta no slide de destino quando o conteúdo rola. */

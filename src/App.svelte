@@ -34,7 +34,7 @@
     STAGE_TIMER_SPACE_PX,
     type StageSize,
   } from '$lib/presentation/stageGeometry';
-  import { animarTrocaDeSlide, cancelarTransicaoSlide, capturarSlideDoPalco } from '$lib/estrutura/transicaoSlide';
+  import { animarEntradaDoSlide } from '$lib/estrutura/transicaoSlide';
   import { idioma, t } from '$lib/state/idioma.svelte';
   import type { BlockId, Measurement } from '$lib/types';
   import type { DirecaoInsercao } from '$lib/deck/grade';
@@ -375,11 +375,9 @@
       estrutura.navegarParaSlide(index);
       return;
     }
-    cancelarTransicaoSlide();
-    const origem = capturarSlideDoPalco();
     const indoParaSlideSeguinte = index > editor.active;
     editor.selectSlide(index);
-    void tick().then(() => animarTrocaDeSlide(origem, indoParaSlideSeguinte));
+    void tick().then(() => animarEntradaDoSlide(indoParaSlideSeguinte));
   }
 
   $effect(() => {

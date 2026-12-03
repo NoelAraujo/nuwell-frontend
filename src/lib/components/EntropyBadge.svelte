@@ -9,6 +9,7 @@
     type ResultadoEntropiaSlide,
   } from '../deck/entropia/index';
   import { analisarImagemUrl } from '../deck/entropia/analisarImagemDom';
+  import { clonarJson } from '../deck/clonarJson';
   import { estadoVisualTabela } from '../deck/entropia/estadoVisualLocal.svelte';
   import { editor } from '../state/editor.svelte';
   import { idioma } from '../state/idioma.svelte';
@@ -20,6 +21,7 @@
   const ESCALA_MIN = 0.9;
   const ESCALA_MAX = 1.6;
   const ESCALA_PASSO = 0.1;
+  const INTERVALO_ANALISE_MS = 2000;
 
   function normalizarEscalaPopover(valor: number): number {
     if (!Number.isFinite(valor)) return 1;
@@ -95,35 +97,43 @@
   // Analisa imagens reais do slide em <canvas> reduzido (com cache LRU),
   // acompanhando inclusive imagens editadas no estúdio (`edicaoFigura.pixels`)
   $effect(() => {
-    const figuras = slide.blocks.filter(
-      (b): b is Extract<Slide['blocks'][number], { type: 'figura' }> =>
-        b.type === 'figura' &&
-        (Boolean(b.data.edicaoFigura?.pixels) || (Boolean(b.data.imagem) && !b.data.tikz && !b.data.figuraModelo)),
-    );
+    const figuras = slide.blocks
+      .filter(
+        (b): b is Extract<Slide['blocks'][number], { type: 'figura' }> =>
+          b.type === 'figura' &&
+          (Boolean(b.data.edicaoFigura?.pixels) || (Boolean(b.data.imagem) && !b.data.tikz && !b.data.figuraModelo)),
+      )
+      .map((fig) => ({
+        id: fig.id,
+        url: resolverUrlImagem(fig.data.edicaoFigura?.pixels || fig.data.imagem, projeto),
+      }));
     if (figuras.length === 0) {
       if (metricasImagem.size > 0) metricasImagem = new Map();
       return;
     }
     let cancelado = false;
-    void Promise.all(
-      figuras.map(async (fig) => {
-        const caminhoAtual = fig.data.edicaoFigura?.pixels || fig.data.imagem;
-        const url = resolverUrlImagem(caminhoAtual, projeto);
-        if (!url) return null;
-        const m = await analisarImagemUrl(url);
-        return m ? ([fig.id, m] as const) : null;
-      }),
-    ).then((resultados) => {
+    // Durante navegação rápida, o próximo slide cancela a amostragem antes
+    // de abrir outra série de decodificações.
+    const analisar = async () => {
+      const resultados = await Promise.all(
+        figuras.map(async ({ id, url }) => {
+          if (!url) return null;
+          const metricas = await analisarImagemUrl(url);
+          return metricas ? ([id, metricas] as const) : null;
+        }),
+      );
       if (cancelado) return;
-      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map local preenchido e devolvido; o $effect já reage
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- devolvido ao $state depois de preenchido
       const mapa = new Map<BlockId, MetricasImagemEntropia>();
       for (const item of resultados) {
         if (item) mapa.set(item[0], item[1]);
       }
       metricasImagem = mapa;
-    });
+    };
+    const timer = setTimeout(analisar, INTERVALO_ANALISE_MS);
     return () => {
       cancelado = true;
+      clearTimeout(timer);
     };
   });
 
@@ -146,11 +156,14 @@
 
   $effect(() => () => {
     clearTimeout(timerFlash);
+    clearTimeout(timerAvaliacao);
     onhoverbloco?.(null);
   });
 
   $effect(() => {
     void slide.id;
+    aberto = false;
+    metricasImagem = new Map();
     onhoverbloco?.(null);
   });
 
@@ -192,30 +205,39 @@
       }),
     ),
   );
-  let ultimoSlideIdAvaliado = -1;
+  let slideAvaliado = $state(untrack(() => slide.id));
+  let ultimaAvaliacao = performance.now();
+  let timerAvaliacao: ReturnType<typeof setTimeout> | undefined;
 
-  // Cálculo imediato ao trocar de slide e debounced (260 ms) durante edição contínua
-  // para nunca impactar a fluidez de digitação.
+  function agendarAvaliacao() {
+    if (timerAvaliacao !== undefined) return;
+    const atraso = Math.max(0, Math.ceil(ultimaAvaliacao + INTERVALO_ANALISE_MS - performance.now()));
+    timerAvaliacao = setTimeout(() => {
+      timerAvaliacao = undefined;
+      ultimaAvaliacao = performance.now();
+      const atual = slideEfetivo;
+      resultado = avaliarEntropiaSlide(atual, {
+        idioma: idioma.atual,
+        metricasImagem,
+        escalaConteudo: contentScale.value,
+        somenteLeitura,
+      });
+      slideAvaliado = atual.id;
+    }, atraso);
+  }
+
+  // Rastreia o conteúdo em separado para que o zoom não percorra todos os blocos.
   $effect(() => {
     const s = slideEfetivo;
-    const opcoes = {
-      idioma: idioma.atual,
-      metricasImagem,
-      escalaConteudo: contentScale.value,
-      somenteLeitura,
-    };
-    // Garante rastreamento profundo das edições de texto/blocos/grade/escala no slide atual
-    void JSON.stringify([s.blocks, s.grid, s.autoFragment, s.contentScale]);
-
-    if (ultimoSlideIdAvaliado !== s.id) {
-      ultimoSlideIdAvaliado = s.id;
-      resultado = avaliarEntropiaSlide(s, opcoes);
-      return;
-    }
-    const timer = setTimeout(() => {
-      resultado = avaliarEntropiaSlide(s, opcoes);
-    }, 260);
-    return () => clearTimeout(timer);
+    void clonarJson([s.id, s.blocks, s.grid, s.autoFragment, s.contentScale]);
+    agendarAvaliacao();
+  });
+  $effect(() => {
+    void idioma.atual;
+    void metricasImagem;
+    void contentScale.value;
+    void somenteLeitura;
+    agendarAvaliacao();
   });
 
   const limiares = $derived(LIMIARES_POR_ARQUETIPO[resultado.arquetipo]);
@@ -309,7 +331,7 @@
   }
 </script>
 
-<div class="entropy-wrap" bind:this={anchorEl}>
+<div class="entropy-wrap" bind:this={anchorEl} style:visibility={slideAvaliado === slide.id ? undefined : 'hidden'}>
   <button
     type="button"
     class="entropy-pill"
@@ -332,7 +354,10 @@
     }}
   >
     <span class="entropy-thermo" aria-hidden="true">
-      <span class="entropy-thermo-fill" data-nivel={resultado.nivel} style:width={`${preenchimentoTermometroPct}%`}
+      <span
+        class="entropy-thermo-fill"
+        data-nivel={resultado.nivel}
+        style:transform={`scaleX(${preenchimentoTermometroPct / 100})`}
       ></span>
       <span class="entropy-thermo-limit" style:left={`${limiares.atencao}%`}></span>
     </span>
@@ -700,6 +725,18 @@
     font-weight: 500;
   }
 
+  .entropy-thermo-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: var(--success);
+    transform-origin: left center;
+    transition:
+      transform 220ms ease,
+      background-color 220ms ease;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .entropy-pill,
     .entropy-thermo,
@@ -707,16 +744,6 @@
     .entropy-value {
       transition: none;
     }
-  }
-
-  .entropy-thermo-fill {
-    display: block;
-    height: 100%;
-    border-radius: var(--radius-pill);
-    background: var(--success);
-    transition:
-      width 220ms ease,
-      background-color 220ms ease;
   }
 
   .entropy-thermo-fill[data-nivel='atencao'] {

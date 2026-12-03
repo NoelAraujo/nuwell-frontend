@@ -1,12 +1,11 @@
 /**
- * A transição do palco ao trocar de slide pela Estrutura (arrastar um bloco para
- * outro slide, ou navegar): o slide de origem sai para um lado numa cópia, e o
- * de destino entra pelo outro. Só mexe no DOM do palco; quem decide QUANDO animar
- * é o painel. O estado (`transicaoSlide`) é do módulo: há uma transição por vez.
+ * Transições do palco do editor. A navegação anima a entrada do destino.
+ * No arraste de blocos entre slides, uma cópia anima a saída da origem.
  */
 
 const DURACAO_SAIDA_MS = 320;
 const DURACAO_ENTRADA_MS = 420;
+const DURACAO_NAVEGACAO_MS = 150;
 /** Opacidade do slide nas pontas da transição (saindo e antes de entrar). */
 const OPACIDADE_NO_TRANSITO = 0.72;
 
@@ -20,6 +19,7 @@ interface TransicaoEmCurso {
   palco: HTMLElement;
 }
 let transicaoSlide: TransicaoEmCurso | null = null;
+let entradaNavegacao: Animation | null = null;
 
 export function capturarSlideDoPalco() {
   const preview = document.querySelector<HTMLElement>('.composition-stage .main-preview');
@@ -44,9 +44,34 @@ function desmontarTransicao(transicao: TransicaoEmCurso) {
 }
 
 export function cancelarTransicaoSlide() {
+  entradaNavegacao?.cancel();
+  entradaNavegacao = null;
   if (!transicaoSlide) return;
   desmontarTransicao(transicaoSlide);
   transicaoSlide = null;
+}
+
+/** Dá direção à troca no editor animando apenas o palco que já está na tela. */
+export function animarEntradaDoSlide(indoParaSlideSeguinte: boolean) {
+  cancelarTransicaoSlide();
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const preview = document.querySelector<HTMLElement>('.composition-stage .main-preview');
+  if (!preview || typeof preview.animate !== 'function') return;
+
+  const deslocamento = indoParaSlideSeguinte ? 12 : -12;
+  const entrada = preview.animate(
+    [
+      { transform: `translateX(${deslocamento}px)`, opacity: 0.9 },
+      { transform: 'translateX(0)', opacity: 1 },
+    ],
+    { duration: DURACAO_NAVEGACAO_MS, easing: 'ease-out' },
+  );
+  entradaNavegacao = entrada;
+  void entrada.finished
+    .catch(() => undefined)
+    .then(() => {
+      if (entradaNavegacao === entrada) entradaNavegacao = null;
+    });
 }
 
 /** Anima o slide inteiro: origem sai para um lado e destino entra pelo outro. */

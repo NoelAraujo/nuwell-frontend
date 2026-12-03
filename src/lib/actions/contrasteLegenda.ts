@@ -4,7 +4,6 @@ interface Opcoes {
   fundo?: string;
   automatico?: boolean;
   veu?: number;
-  chave: string;
 }
 export function contrasteLegenda(node: HTMLElement, inicial: Opcoes) {
   let opcoes = inicial,
