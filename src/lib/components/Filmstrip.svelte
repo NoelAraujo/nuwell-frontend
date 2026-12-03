@@ -208,7 +208,7 @@
     for (const arquivo of arquivos) {
       if (/\.(md|markdown)$/i.test(arquivo.name)) {
         markdowns.push(arquivo);
-      } else if (/\.pptx$/i.test(arquivo.name) || reveals.has(arquivo)) {
+      } else if (/\.(pptx|ipynb)$/i.test(arquivo.name) || reveals.has(arquivo)) {
         apresentacoes.push(arquivo);
       } else {
         demais.push(arquivo);
@@ -298,17 +298,23 @@
       for (const arquivo of apresentacoes) {
         try {
           const html = reveals.get(arquivo);
+          const ehJupyter = html === undefined && /\.ipynb$/i.test(arquivo.name);
           const opcoes = { filename: arquivo.name };
           const resultado =
-            html === undefined
-              ? (await import('../importacao/pptx')).converterPptx(new Uint8Array(await arquivo.arrayBuffer()), opcoes)
-              : (await import('../importacao/revealHtml')).converterRevealHtml(html, opcoes);
+            html !== undefined
+              ? (await import('../importacao/revealHtml')).converterRevealHtml(html, opcoes)
+              : ehJupyter
+                ? (await import('../importacao/jupyter')).converterJupyter(await arquivo.text(), opcoes)
+                : (await import('../importacao/pptx')).converterPptx(
+                    new Uint8Array(await arquivo.arrayBuffer()),
+                    opcoes,
+                  );
           if (!resultado.deck.slides.length) {
             recusados++;
             continue;
           }
           await vincularAssetsExtraidos(resultado.deck.slides, resultado.assetsExtraidos);
-          if (html !== undefined) await vincularImagensDoSlide(resultado.deck.slides);
+          if (html !== undefined || ehJupyter) await vincularImagensDoSlide(resultado.deck.slides);
           const ids = editor.insertSlidesAt(cursor, resultado.deck.slides);
           cursor += ids.length;
           criados += ids.length;
@@ -384,7 +390,8 @@
       (arquivo) => !reveals.has(arquivo) && (ehArquivoCodigo(arquivo.name) || /\.zip$/i.test(arquivo.name)),
     );
     const slides = arquivos.filter(
-      (arquivo) => reveals.has(arquivo) || /\.(md|markdown|pptx)$/i.test(arquivo.name) || Boolean(extensaoDeImagem(arquivo)),
+      (arquivo) =>
+        reveals.has(arquivo) || /\.(md|markdown|pptx|ipynb)$/i.test(arquivo.name) || Boolean(extensaoDeImagem(arquivo)),
     );
     if (codigos.length && oncodigodrop) oncodigodrop(codigos);
     if (slides.length) void criarSlidesDosArquivos(slides, indice, reveals);
@@ -889,8 +896,8 @@
       <strong>{label('Solte os arquivos na mesa', 'Drop the files on the desk')}</strong>
       <span>
         {label(
-          'Código abre a inserção em lote · imagens, Markdown, PowerPoint e Reveal.js viram slides na posição',
-          'Code opens batch insert · images, Markdown, PowerPoint and Reveal.js become slides at the position',
+          'Código abre a inserção em lote · imagens, Markdown, PowerPoint, Reveal.js e Jupyter viram slides na posição',
+          'Code opens batch insert · images, Markdown, PowerPoint, Reveal.js and Jupyter become slides at the position',
         )}
       </span>
     </div>
