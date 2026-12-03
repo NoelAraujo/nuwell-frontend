@@ -12,7 +12,7 @@ import type { BlockDevice, KernelHandle } from 'unkernel/web';
 import type { OutputBlock, RunResult } from './outputBlocks';
 import type { RunLanguage } from './runCodeLanguages.ts';
 
-const UNKERNEL_TIMEOUT_MS = 20_000;
+const UNKERNEL_TIMEOUT_MS = 60_000;
 
 interface UnkernelRecipe {
   ext: string;
