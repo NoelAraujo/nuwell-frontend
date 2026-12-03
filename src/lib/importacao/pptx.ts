@@ -1,12 +1,13 @@
 // Importador de PowerPoint (`.pptx` OOXML) → Deck Nuwell (`deck.ndjson` v3).
 //
 // Puro, usa `fflate.unzipSync` (já presente no projeto): lê a ordem dos slides
-// em `ppt/presentation.xml`, extrai títulos, subtítulos, listas, parágrafos,
-// tabelas (`a:tbl`), imagens (`p:pic` → `ppt/media/*`) e notas do apresentador
-// (`ppt/notesSlides/notesSlide*.xml`).
+// em `ppt/presentation.xml`, tema de cores (`ppt/theme/theme1.xml`), fundos
+// (`<p:bg>` + imagens traseiras), herança de `slideLayout`, grupos `<p:grpSp>`,
+// sobreposições (cards e legendas sobrepostas), títulos, listas, tabelas (`a:tbl`),
+// imagens (`p:pic` / `a:blipFill` → `ppt/media/*`) e notas do apresentador.
 
 import { strFromU8, unzipSync } from 'fflate';
-import type { Block, LayoutKey, Slide } from '../types.ts';
+import type { Block, BlockAppearance, FundoSlide, Slide } from '../types.ts';
 import type { DiagnosticoImportacao } from './pacote.ts';
 import {
   criarBlocoFigura,
@@ -15,13 +16,37 @@ import {
   extensaoDoCaminho,
   extrairPrimeiroTitulo,
   montarResultadoImportacao,
-  montarSlideEmColuna,
   normalizarMatrizTabela,
   resultadoErroImportacao,
   tituloDoArquivo,
   type ResultadoImportacao,
 } from './comum.ts';
 import { resolverDiretivasEmBlocos } from './diretivasEmBlocos.ts';
+import {
+  extrairAlinhamentoShape,
+  extrairCorBorda,
+  extrairCorTextoShape,
+  extrairSolidFill,
+  extrairTemaCoresPptx,
+  type TemaCoresPptx,
+} from './pptxTema.ts';
+import {
+  SLIDE_H_PADRAO,
+  SLIDE_W_PADRAO,
+  extrairTransformacaoGrupo,
+  extrairXfrmBruto,
+  indexarPlaceholdersLayout,
+  listarNosArvorePptx,
+  montarSlideComGeometriaPptx,
+  projetarXfrmNoSlide,
+  resolverPlaceholderBounds,
+  resolverSobreposicoesEFundo,
+  type BoundsPptx,
+  type ElementoSlidePptx,
+  type MapaPlaceholdersLayout,
+  type RetanguloDecorativoPptx,
+  type TransformacaoGrupo,
+} from './pptxGeometria.ts';
 
 interface RelPptx {
   target: string;
@@ -32,20 +57,8 @@ interface ParagrafoPptx {
   texto: string;
   ehLista: boolean;
   ordenada: boolean;
-}
-
-interface BoundsPptx {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-interface ElementoSlidePptx {
-  blocos: Block[];
-  bounds: BoundsPptx | null;
-  ehTituloPrincipal: boolean;
-  ordemOriginal: number;
+  negrito: boolean;
+  italico: boolean;
 }
 
 interface ContextoPptx {
@@ -53,11 +66,10 @@ interface ContextoPptx {
   contadorImagens: number;
   assetsExtraidos: Record<string, Uint8Array>;
   diagnosticos: DiagnosticoImportacao[];
+  tema: TemaCoresPptx;
 }
 
 const PLACEHOLDERS_IGNORADOS = new Set(['sldnum', 'ftr', 'dt']);
-const SLIDE_W_PADRAO = 9144000;
-const SLIDE_H_PADRAO = 6858000;
 
 function lerTextoXml(arquivos: Record<string, Uint8Array>, caminho: string): string | null {
   const bytes = arquivos[caminho];
@@ -76,6 +88,17 @@ function resolverCaminhoRelativo(baseDir: string, alvo: string): string {
     else saida.push(p);
   }
   return saida.join('/');
+}
+
+function diretorioDoCaminho(caminho: string): string {
+  const idx = caminho.lastIndexOf('/');
+  return idx >= 0 ? caminho.slice(0, idx) : '';
+}
+
+function caminhoRelsDe(caminhoXml: string): string {
+  const dir = diretorioDoCaminho(caminhoXml);
+  const nome = caminhoXml.slice(dir ? dir.length + 1 : 0);
+  return dir ? `${dir}/_rels/${nome}.rels` : `_rels/${nome}.rels`;
 }
 
 function parsearRels(xml: string | null): Map<string, RelPptx> {
@@ -102,10 +125,13 @@ function extrairParagrafosShape(shapeXml: string): ParagrafoPptx[] {
     const semMarcador = /<a:buNone\b/i.test(pXml);
     const ordenada = !semMarcador && /<a:buAutoNum\b/i.test(pXml);
     const ehLista = !semMarcador && (ordenada || /<a:buChar\b/i.test(pXml) || /\blvl="[1-9]"/i.test(pXml));
+    const runs = [...pXml.matchAll(/<a:rPr\b([^>]*)/gi)];
+    const negrito = runs.length > 0 && runs.every((r) => /\bb="1"/i.test(r[1]!));
+    const italico = runs.length > 0 && runs.every((r) => /\bi="1"/i.test(r[1]!));
     for (const linhaBruta of partes.join('').split('\n')) {
       const texto = linhaBruta.replace(/\s+/g, ' ').trim();
       if (!texto) continue;
-      resultado.push({ texto, ehLista, ordenada });
+      resultado.push({ texto, ehLista, ordenada, negrito, italico });
     }
   }
   return resultado;
@@ -162,40 +188,6 @@ function extrairNotasSlidePptx(arquivos: Record<string, Uint8Array>, rels: Map<s
   return '';
 }
 
-function agruparParagrafosEmBlocos(paragrafos: ParagrafoPptx[], forcarLista: boolean): Block[] {
-  const blocos: Block[] = [];
-  let listaAtual: { itens: string[]; ordenada: boolean } | null = null;
-
-  const fecharLista = () => {
-    if (!listaAtual || !listaAtual.itens.length) return;
-    blocos.push({
-      id: '',
-      type: 'lista',
-      data: {
-        titulo: '',
-        itens: listaAtual.itens,
-        ...(listaAtual.ordenada ? { ordenada: true } : {}),
-      },
-    });
-    listaAtual = null;
-  };
-
-  for (const p of paragrafos) {
-    if (p.ehLista || forcarLista) {
-      if (!listaAtual || listaAtual.ordenada !== p.ordenada) {
-        fecharLista();
-        listaAtual = { itens: [], ordenada: p.ordenada };
-      }
-      listaAtual.itens.push(p.texto);
-    } else {
-      fecharLista();
-      blocos.push({ id: '', type: 'texto', data: { texto: p.texto } });
-    }
-  }
-  fecharLista();
-  return blocos;
-}
-
 function extrairTamanhoSlidePptx(arquivos: Record<string, Uint8Array>): { cx: number; cy: number } {
   const presXml = lerTextoXml(arquivos, 'ppt/presentation.xml');
   if (!presXml) return { cx: SLIDE_W_PADRAO, cy: SLIDE_H_PADRAO };
@@ -209,46 +201,19 @@ function extrairTamanhoSlidePptx(arquivos: Record<string, Uint8Array>): { cx: nu
   };
 }
 
-function extrairBoundsElemento(xml: string, slideW: number, slideH: number): BoundsPptx | null {
-  const xfrmMatch = /<(?:a|p):xfrm\b[^>]*>([\s\S]*?)<\/(?:a|p):xfrm>/i.exec(xml);
-  const trecho = xfrmMatch ? xfrmMatch[1]! : xml;
-  const off = /<a:off\b([^>]+)\/?\s*>/i.exec(trecho);
-  const ext = /<a:ext\b([^>]+)\/?\s*>/i.exec(trecho);
-  if (!off || !ext) return null;
-  const x = Number(/\bx="(-?\d+)"/i.exec(off[1]!)?.[1]);
-  const y = Number(/\by="(-?\d+)"/i.exec(off[1]!)?.[1]);
-  const cx = Number(/\bcx="(\d+)"/i.exec(ext[1]!)?.[1]);
-  const cy = Number(/\bcy="(\d+)"/i.exec(ext[1]!)?.[1]);
-  if (
-    !Number.isFinite(x) ||
-    !Number.isFinite(y) ||
-    !Number.isFinite(cx) ||
-    !Number.isFinite(cy) ||
-    cx <= 0 ||
-    cy <= 0
-  ) {
-    return null;
-  }
-  return {
-    x: Math.max(0, Math.min(1, x / slideW)),
-    y: Math.max(0, Math.min(1, y / slideH)),
-    w: Math.max(0.01, Math.min(1, cx / slideW)),
-    h: Math.max(0.01, Math.min(1, cy / slideH)),
-  };
-}
-
-function extrairImagemDePicXml(
-  picXml: string,
+function extrairAssetDeBlip(
+  xml: string,
   rels: Map<string, RelPptx>,
+  baseDir: string,
   arquivos: Record<string, Uint8Array>,
   indiceSlide: number,
   ctx: ContextoPptx,
-): Block | null {
-  const rId = /<a:blip\b[^>]*\br:embed="([^"]+)"/i.exec(picXml)?.[1];
+): string | null {
+  const rId = /<a:blip\b[^>]*\br:embed="([^"]+)"/i.exec(xml)?.[1];
   if (!rId) return null;
   const rel = rels.get(rId);
   if (!rel) return null;
-  const mediaPath = resolverCaminhoRelativo('ppt/slides', rel.target);
+  const mediaPath = resolverCaminhoRelativo(baseDir, rel.target);
   const mediaBytes = arquivos[mediaPath];
   if (!mediaBytes?.byteLength) return null;
 
@@ -265,291 +230,336 @@ function extrairImagemDePicXml(
   ctx.contadorImagens += 1;
   const nomeAsset = `pptx-img-${ctx.contadorImagens}.${ext}`;
   ctx.assetsExtraidos[nomeAsset] = mediaBytes;
-  const descr = /<p:cNvPr\b[^>]*\bdescr="([^"]+)"/i.exec(picXml)?.[1];
-  const nomeShape = /<p:cNvPr\b[^>]*\bname="([^"]+)"/i.exec(picXml)?.[1];
-  return criarBlocoFigura({
-    imagem: nomeAsset,
-    alt: decodificarEntidades(descr || nomeShape || `Imagem ${ctx.contadorImagens}`),
-  });
+  return nomeAsset;
 }
 
-function extrairElementosSlidePptx(
-  slideXml: string,
+function extrairFundoDeXml(
+  xml: string | null,
   rels: Map<string, RelPptx>,
+  baseDir: string,
   arquivos: Record<string, Uint8Array>,
   indiceSlide: number,
-  tamanhoSlide: { cx: number; cy: number },
   ctx: ContextoPptx,
-): ElementoSlidePptx[] {
+): FundoSlide | undefined {
+  if (!xml) return undefined;
+  const bg = /<p:bg\b[^>]*>([\s\S]*?)<\/p:bg>/i.exec(xml)?.[1];
+  if (!bg) return undefined;
+  const bgPr = /<p:bgPr\b[^>]*>([\s\S]*?)<\/p:bgPr>/i.exec(bg)?.[1] ?? bg;
+  if (/<a:blipFill\b/i.test(bgPr)) {
+    const imagem = extrairAssetDeBlip(bgPr, rels, baseDir, arquivos, indiceSlide, ctx);
+    if (imagem) return { tipo: 'imagem', imagem, ajuste: 'cover', texto: 'auto' };
+  }
+  const cor = extrairSolidFill(bgPr, ctx.tema);
+  if (cor && cor.alpha > 0.1) {
+    // Fundo branco puro padrão não precisa sobrescrever o tema do editor.
+    if (cor.hex === '#ffffff') return undefined;
+    return { tipo: 'cor', cor: cor.hex, texto: 'auto' };
+  }
+  return undefined;
+}
+
+function resolverLayoutEMaster(
+  arquivos: Record<string, Uint8Array>,
+  slideRels: Map<string, RelPptx>,
+): {
+  layoutPath: string | null;
+  layoutXml: string | null;
+  layoutRels: Map<string, RelPptx>;
+  masterPath: string | null;
+  masterXml: string | null;
+  masterRels: Map<string, RelPptx>;
+} {
+  let layoutPath: string | null = null;
+  for (const rel of slideRels.values()) {
+    if (rel.type.toLowerCase().includes('slidelayout')) {
+      layoutPath = resolverCaminhoRelativo('ppt/slides', rel.target);
+      break;
+    }
+  }
+  const layoutXml = layoutPath ? lerTextoXml(arquivos, layoutPath) : null;
+  const layoutRels = layoutPath ? parsearRels(lerTextoXml(arquivos, caminhoRelsDe(layoutPath))) : new Map();
+
+  let masterPath: string | null = null;
+  if (layoutPath) {
+    for (const rel of layoutRels.values()) {
+      if (rel.type.toLowerCase().includes('slidemaster')) {
+        masterPath = resolverCaminhoRelativo(diretorioDoCaminho(layoutPath), rel.target);
+        break;
+      }
+    }
+  }
+  const masterXml = masterPath ? lerTextoXml(arquivos, masterPath) : null;
+  const masterRels = masterPath ? parsearRels(lerTextoXml(arquivos, caminhoRelsDe(masterPath))) : new Map();
+
+  return { layoutPath, layoutXml, layoutRels, masterPath, masterXml, masterRels };
+}
+
+function agruparParagrafosEmBlocos(
+  paragrafos: ParagrafoPptx[],
+  forcarLista: boolean,
+  aparencia?: BlockAppearance,
+): Block[] {
+  const blocos: Block[] = [];
+  let listaAtual: { itens: string[]; ordenada: boolean } | null = null;
+  const comAparencia = (bloco: Block): Block =>
+    aparencia && Object.keys(aparencia).length ? { ...bloco, aparencia: { ...aparencia } } : bloco;
+
+  const fecharLista = () => {
+    if (!listaAtual || !listaAtual.itens.length) return;
+    blocos.push(
+      comAparencia({
+        id: '',
+        type: 'lista',
+        data: {
+          titulo: '',
+          itens: listaAtual.itens,
+          ...(listaAtual.ordenada ? { ordenada: true } : {}),
+        },
+      }),
+    );
+    listaAtual = null;
+  };
+
+  for (const p of paragrafos) {
+    if (p.ehLista || forcarLista) {
+      if (!listaAtual || listaAtual.ordenada !== p.ordenada) {
+        fecharLista();
+        listaAtual = { itens: [], ordenada: p.ordenada };
+      }
+      listaAtual.itens.push(p.texto);
+    } else {
+      fecharLista();
+      blocos.push(
+        comAparencia({
+          id: '',
+          type: 'texto',
+          data: {
+            texto: p.texto,
+            ...(p.negrito ? { negrito: true } : {}),
+            ...(p.italico ? { italico: true } : {}),
+          },
+        }),
+      );
+    }
+  }
+  fecharLista();
+  return blocos;
+}
+
+function ehDecoracaoDescartavel(bounds: BoundsPptx | null): boolean {
+  if (!bounds) return false;
+  // Linhas finas / divisórias
+  if (bounds.w < 0.015 || bounds.h < 0.015) return true;
+  // Micro-ícones decorativos nos cantos/rodapé
+  const nosCantos = bounds.y < 0.08 || bounds.y + bounds.h > 0.92;
+  if (nosCantos && bounds.w < 0.05 && bounds.h < 0.05) return true;
+  return false;
+}
+
+function extrairAparenciaShape(spXml: string, tema: TemaCoresPptx): BlockAppearance | undefined {
+  const spPr = /<p:spPr\b[^>]*>([\s\S]*?)<\/p:spPr>/i.exec(spXml)?.[1] ?? '';
+  const aparencia: BlockAppearance = {};
+  const fill = extrairSolidFill(spPr, tema);
+  if (fill && fill.alpha > 0.15) aparencia.corFundo = fill.hex;
+  const borda = extrairCorBorda(spPr, tema);
+  if (borda) aparencia.borda = borda;
+  const corTexto = extrairCorTextoShape(spXml, tema);
+  if (corTexto) aparencia.corTexto = corTexto;
+  const alinhamento = extrairAlinhamentoShape(spXml);
+  if (alinhamento) aparencia.alinhamento = alinhamento;
+  return Object.keys(aparencia).length ? aparencia : undefined;
+}
+
+function extrairElementosSlidePptx(params: {
+  slideXml: string;
+  rels: Map<string, RelPptx>;
+  arquivos: Record<string, Uint8Array>;
+  indiceSlide: number;
+  tamanhoSlide: { cx: number; cy: number };
+  placeholdersLayout: MapaPlaceholdersLayout;
+  ctx: ContextoPptx;
+}): { elementos: ElementoSlidePptx[]; decorativos: RetanguloDecorativoPptx[] } {
+  const { slideXml, rels, arquivos, indiceSlide, tamanhoSlide, placeholdersLayout, ctx } = params;
   const elementos: ElementoSlidePptx[] = [];
+  const decorativos: RetanguloDecorativoPptx[] = [];
   let elementoTitulo: ElementoSlidePptx | null = null;
   let blocoTitulo: Extract<Block, { type: 'titulo' }> | null = null;
-  let ordem = 0;
+  let zOrder = 0;
 
-  for (const match of slideXml.matchAll(/<(p:sp|p:pic|p:graphicFrame|a:tbl)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
-    const tag = match[1]!.toLowerCase();
-    const corpo = match[2]!;
-    const bounds = extrairBoundsElemento(corpo, tamanhoSlide.cx, tamanhoSlide.cy);
+  const spTree = /<p:spTree\b[^>]*>([\s\S]*?)<\/p:spTree>/i.exec(slideXml)?.[1] ?? slideXml;
 
-    if (tag === 'p:sp') {
-      const phType = /<p:ph\b[^>]*\btype="([^"]+)"/i.exec(corpo)?.[1]?.toLowerCase() ?? '';
-      if (PLACEHOLDERS_IGNORADOS.has(phType)) continue;
+  function visitarContainer(containerXml: string, grupos: TransformacaoGrupo[]) {
+    for (const no of listarNosArvorePptx(containerXml)) {
+      if (no.tag === 'p:grpsp') {
+        const grpSpPr = /<p:grpSpPr\b[^>]*>([\s\S]*?)<\/p:grpSpPr>/i.exec(no.corpo)?.[1] ?? '';
+        const tx = extrairTransformacaoGrupo(grpSpPr);
+        visitarContainer(no.corpo, tx ? [...grupos, tx] : grupos);
+        continue;
+      }
 
-      const paragrafos = extrairParagrafosShape(corpo);
-      if (!paragrafos.length) continue;
+      const bruto = extrairXfrmBruto(no.corpo);
+      let bounds: BoundsPptx | null = bruto
+        ? projetarXfrmNoSlide(bruto, grupos, tamanhoSlide.cx, tamanhoSlide.cy)
+        : null;
 
-      if (phType === 'title' || phType === 'ctrtitle') {
-        const textoTitulo = paragrafos.map((p) => p.texto).join(' ');
-        if (!blocoTitulo) {
-          blocoTitulo = { id: '', type: 'titulo', data: { titulo: textoTitulo, subtitulo: '' } };
-          elementoTitulo = {
-            blocos: [blocoTitulo],
-            bounds,
-            ehTituloPrincipal: true,
-            ordemOriginal: ordem++,
-          };
-          elementos.push(elementoTitulo);
-        } else {
+      if (no.tag === 'p:sp') {
+        const phTag = /<p:ph\b([^>]+)\/?\s*>/i.exec(no.corpo)?.[1] ?? '';
+        const phType = /\btype="([^"]+)"/i.exec(phTag)?.[1]?.toLowerCase() ?? '';
+        const phIdx = /\bidx="([^"]+)"/i.exec(phTag)?.[1] ?? '';
+        if (PLACEHOLDERS_IGNORADOS.has(phType)) continue;
+
+        if (!bounds && phTag) {
+          bounds = resolverPlaceholderBounds(placeholdersLayout, phType, phIdx);
+        }
+
+        const paragrafos = extrairParagrafosShape(no.corpo);
+        const spPr = /<p:spPr\b[^>]*>([\s\S]*?)<\/p:spPr>/i.exec(no.corpo)?.[1] ?? '';
+
+        // Shape sem texto com imagem (`a:blipFill`) → trata como figura / candidata a fundo.
+        if (!paragrafos.length && /<a:blipFill\b/i.test(spPr)) {
+          if (ehDecoracaoDescartavel(bounds)) continue;
+          const imagem = extrairAssetDeBlip(spPr, rels, 'ppt/slides', arquivos, indiceSlide, ctx);
+          if (imagem) {
+            const nomeShape = /<p:cNvPr\b[^>]*\bname="([^"]+)"/i.exec(no.corpo)?.[1];
+            elementos.push({
+              blocos: [
+                criarBlocoFigura({ imagem, alt: decodificarEntidades(nomeShape || `Imagem ${ctx.contadorImagens}`) }),
+              ],
+              bounds,
+              ehTituloPrincipal: false,
+              imagemFundoCandidata: imagem,
+              zOrder: zOrder++,
+            });
+          }
+          continue;
+        }
+
+        // Shape sem texto com preenchimento ou borda → possível card ou véu de fundo.
+        if (!paragrafos.length) {
+          if (bounds && !ehDecoracaoDescartavel(bounds)) {
+            const fill = extrairSolidFill(spPr, ctx.tema);
+            const borda = extrairCorBorda(spPr, ctx.tema);
+            if (fill || borda) {
+              decorativos.push({
+                bounds,
+                corFundo: fill?.hex,
+                alphaFundo: fill?.alpha ?? 1,
+                borda: borda ?? undefined,
+                zOrder: zOrder++,
+              });
+            }
+          }
+          continue;
+        }
+
+        const aparencia = extrairAparenciaShape(no.corpo, ctx.tema);
+
+        if (phType === 'title' || phType === 'ctrtitle') {
+          const textoTitulo = paragrafos.map((p) => p.texto).join(' ');
+          if (!blocoTitulo) {
+            blocoTitulo = {
+              id: '',
+              type: 'titulo',
+              data: { titulo: textoTitulo, subtitulo: '' },
+              ...(aparencia ? { aparencia } : {}),
+            };
+            elementoTitulo = {
+              blocos: [blocoTitulo],
+              bounds,
+              ehTituloPrincipal: true,
+              ehCapaCentral: phType === 'ctrtitle',
+              zOrder: zOrder++,
+            };
+            elementos.push(elementoTitulo);
+          } else {
+            elementos.push({
+              blocos: [{ id: '', type: 'texto', data: { texto: textoTitulo }, ...(aparencia ? { aparencia } : {}) }],
+              bounds,
+              ehTituloPrincipal: false,
+              zOrder: zOrder++,
+            });
+          }
+          continue;
+        }
+
+        if (phType === 'subtitle' && blocoTitulo && !blocoTitulo.data.subtitulo) {
+          blocoTitulo.data.subtitulo = paragrafos.map((p) => p.texto).join(' ');
+          if (elementoTitulo?.bounds && bounds) {
+            const topo = Math.min(elementoTitulo.bounds.y, bounds.y);
+            const base = Math.max(elementoTitulo.bounds.y + elementoTitulo.bounds.h, bounds.y + bounds.h);
+            elementoTitulo.bounds = {
+              x: Math.min(elementoTitulo.bounds.x, bounds.x),
+              y: topo,
+              w: Math.max(elementoTitulo.bounds.w, bounds.w),
+              h: Math.min(1, base - topo),
+            };
+          }
+          continue;
+        }
+
+        const blocosShape = agruparParagrafosEmBlocos(
+          paragrafos,
+          phType === 'body' && paragrafos.length > 1,
+          aparencia,
+        );
+        if (blocosShape.length) {
           elementos.push({
-            blocos: [{ id: '', type: 'texto', data: { texto: textoTitulo } }],
+            blocos: blocosShape,
             bounds,
             ehTituloPrincipal: false,
-            ordemOriginal: ordem++,
+            zOrder: zOrder++,
           });
         }
         continue;
       }
 
-      if (phType === 'subtitle' && blocoTitulo && !blocoTitulo.data.subtitulo) {
-        blocoTitulo.data.subtitulo = paragrafos.map((p) => p.texto).join(' ');
-        if (elementoTitulo?.bounds && bounds) {
-          const topo = Math.min(elementoTitulo.bounds.y, bounds.y);
-          const base = Math.max(elementoTitulo.bounds.y + elementoTitulo.bounds.h, bounds.y + bounds.h);
-          elementoTitulo.bounds = {
-            x: Math.min(elementoTitulo.bounds.x, bounds.x),
-            y: topo,
-            w: Math.max(elementoTitulo.bounds.w, bounds.w),
-            h: Math.min(1, base - topo),
-          };
+      if (no.tag === 'p:graphicframe' || no.tag === 'a:tbl') {
+        const blocosTabela: Block[] = [];
+        if (no.tag === 'a:tbl') {
+          const tab = extrairTabelaPptx(no.corpo);
+          if (tab) blocosTabela.push({ id: '', type: 'tabela', data: tab });
+        } else {
+          for (const tblMatch of no.corpo.matchAll(/<a:tbl\b[^>]*>([\s\S]*?)<\/a:tbl>/gi)) {
+            const tab = extrairTabelaPptx(tblMatch[1]!);
+            if (tab) blocosTabela.push({ id: '', type: 'tabela', data: tab });
+          }
+        }
+        if (blocosTabela.length) {
+          elementos.push({
+            blocos: blocosTabela,
+            bounds,
+            ehTituloPrincipal: false,
+            zOrder: zOrder++,
+          });
         }
         continue;
       }
 
-      const blocosShape = agruparParagrafosEmBlocos(paragrafos, phType === 'body' && paragrafos.length > 1);
-      if (blocosShape.length) {
-        elementos.push({
-          blocos: blocosShape,
-          bounds,
-          ehTituloPrincipal: false,
-          ordemOriginal: ordem++,
-        });
-      }
-      continue;
-    }
-
-    if (tag === 'p:graphicframe' || tag === 'a:tbl') {
-      const blocosTabela: Block[] = [];
-      if (tag === 'a:tbl') {
-        const tab = extrairTabelaPptx(corpo);
-        if (tab) blocosTabela.push({ id: '', type: 'tabela', data: tab });
-      } else {
-        for (const tblMatch of corpo.matchAll(/<a:tbl\b[^>]*>([\s\S]*?)<\/a:tbl>/gi)) {
-          const tab = extrairTabelaPptx(tblMatch[1]!);
-          if (tab) blocosTabela.push({ id: '', type: 'tabela', data: tab });
+      if (no.tag === 'p:pic') {
+        if (ehDecoracaoDescartavel(bounds)) continue;
+        const imagem = extrairAssetDeBlip(no.corpo, rels, 'ppt/slides', arquivos, indiceSlide, ctx);
+        if (imagem) {
+          const descr = /<p:cNvPr\b[^>]*\bdescr="([^"]+)"/i.exec(no.corpo)?.[1];
+          const nomeShape = /<p:cNvPr\b[^>]*\bname="([^"]+)"/i.exec(no.corpo)?.[1];
+          elementos.push({
+            blocos: [
+              criarBlocoFigura({
+                imagem,
+                alt: decodificarEntidades(descr || nomeShape || `Imagem ${ctx.contadorImagens}`),
+              }),
+            ],
+            bounds,
+            ehTituloPrincipal: false,
+            imagemFundoCandidata: imagem,
+            zOrder: zOrder++,
+          });
         }
       }
-      if (blocosTabela.length) {
-        elementos.push({
-          blocos: blocosTabela,
-          bounds,
-          ehTituloPrincipal: false,
-          ordemOriginal: ordem++,
-        });
-      }
-      continue;
-    }
-
-    if (tag === 'p:pic') {
-      const fig = extrairImagemDePicXml(corpo, rels, arquivos, indiceSlide, ctx);
-      if (fig) {
-        elementos.push({
-          blocos: [fig],
-          bounds,
-          ehTituloPrincipal: false,
-          ordemOriginal: ordem++,
-        });
-      }
     }
   }
 
-  return elementos;
-}
-
-function sobreposicaoIntervalo(aInicio: number, aTam: number, bInicio: number, bTam: number): number {
-  return Math.max(0, Math.min(aInicio + aTam, bInicio + bTam) - Math.max(aInicio, bInicio));
-}
-
-function normalizarPesos(valores: readonly number[], minimo: number): number[] {
-  const ajustados = valores.map((v) => Math.max(minimo, v));
-  const soma = ajustados.reduce((acc, v) => acc + v, 0) || 1;
-  return ajustados.map((v) => Math.round((v / soma) * 100) / 100);
-}
-
-function agruparEmFaixas(elementos: readonly ElementoSlidePptx[]): ElementoSlidePptx[][] {
-  const ordenados = [...elementos].sort((a, b) => {
-    if (!a.bounds || !b.bounds) return a.ordemOriginal - b.ordemOriginal;
-    if (Math.abs(a.bounds.y - b.bounds.y) > 0.04) return a.bounds.y - b.bounds.y;
-    return a.bounds.x - b.bounds.x;
-  });
-
-  const faixas: ElementoSlidePptx[][] = [];
-  for (const el of ordenados) {
-    const faixaAtual = faixas.at(-1);
-    const ehCabecalhoLargo = el.ehTituloPrincipal && (!el.bounds || el.bounds.w >= 0.72);
-    if (!faixaAtual || !el.bounds || ehCabecalhoLargo) {
-      faixas.push([el]);
-      continue;
-    }
-
-    const faixaTemCabecalho = faixaAtual.some(
-      (item) => item.ehTituloPrincipal && (!item.bounds || item.bounds.w >= 0.72),
-    );
-    const itensComBounds = faixaAtual.filter((item): item is ElementoSlidePptx & { bounds: BoundsPptx } =>
-      Boolean(item.bounds),
-    );
-    if (faixaTemCabecalho || !itensComBounds.length) {
-      faixas.push([el]);
-      continue;
-    }
-
-    const faixaTopo = Math.min(...itensComBounds.map((i) => i.bounds.y));
-    const faixaBase = Math.max(...itensComBounds.map((i) => i.bounds.y + i.bounds.h));
-    const faixaAltura = Math.max(0.01, faixaBase - faixaTopo);
-    const overlapY = sobreposicaoIntervalo(faixaTopo, faixaAltura, el.bounds.y, el.bounds.h);
-    const mesmoNivelVertical = overlapY / Math.min(faixaAltura, el.bounds.h) >= 0.35;
-    const semSobreposicaoHorizontal = itensComBounds.every((item) => {
-      const overlapX = sobreposicaoIntervalo(item.bounds.x, item.bounds.w, el.bounds!.x, el.bounds!.w);
-      return overlapX / Math.min(item.bounds.w, el.bounds!.w) < 0.2;
-    });
-
-    if (mesmoNivelVertical && semSobreposicaoHorizontal && faixaAtual.length < 4) {
-      faixaAtual.push(el);
-    } else {
-      faixas.push([el]);
-    }
-  }
-
-  for (const faixa of faixas) {
-    faixa.sort((a, b) => {
-      if (!a.bounds || !b.bounds) return a.ordemOriginal - b.ordemOriginal;
-      return a.bounds.x - b.bounds.x;
-    });
-  }
-  return faixas;
-}
-
-function distribuirColunas(qtdItens: number, totalCols: number): number[] {
-  const base = Math.floor(totalCols / qtdItens);
-  const resto = totalCols % qtdItens;
-  return Array.from({ length: qtdItens }, (_, i) => base + (i < resto ? 1 : 0));
-}
-
-function montarSlideComGeometriaPptx(params: { id: number; elementos: ElementoSlidePptx[]; notas?: string }): Slide {
-  const temGeometria = params.elementos.some((el) => el.bounds !== null);
-  if (!temGeometria) {
-    return montarSlideEmColuna({
-      id: params.id,
-      blocos: params.elementos.flatMap((el) => el.blocos),
-      notas: params.notas,
-    });
-  }
-
-  const faixas = agruparEmFaixas(params.elementos);
-  const maxCols = Math.max(1, ...faixas.map((f) => f.length));
-
-  // Atribui IDs estáveis na ordem de leitura (cima → baixo, esquerda → direita).
-  let contadorBlocos = 0;
-  const todosBlocos: Block[] = [];
-  const faixasComIds = faixas.map((faixa) =>
-    faixa.map((el) => {
-      const blocosComId = el.blocos.map((b) => {
-        contadorBlocos += 1;
-        const bloco = { ...b, id: b.id || `b${contadorBlocos}` } as Block;
-        todosBlocos.push(bloco);
-        return bloco;
-      });
-      return { ...el, blocos: blocosComId };
-    }),
-  );
-
-  // Slide em coluna única: mantém layout 'coluna' com rolagem, agora na ordem vertical real.
-  if (maxCols === 1) {
-    return montarSlideEmColuna({
-      id: params.id,
-      blocos: todosBlocos,
-      notas: params.notas,
-    });
-  }
-
-  // Slide multi-coluna (2+ colunas lado a lado): constrói grade 2D proporcional.
-  const faixaRefCols = faixasComIds.find((f) => f.length === maxCols)!;
-  const largurasRef = faixaRefCols.map((el) => el.bounds?.w ?? 1 / maxCols);
-  const colunas = normalizarPesos(largurasRef, 0.2);
-
-  const areas: string[][] = [];
-  const pesosLinhasBrutos: number[] = [];
-
-  for (const faixa of faixasComIds) {
-    const alturaFaixa = Math.max(...faixa.map((el) => el.bounds?.h ?? 0.3));
-    if (faixa.length === 1) {
-      const item = faixa[0]!;
-      const subAltura = alturaFaixa / item.blocos.length;
-      for (const bloco of item.blocos) {
-        areas.push(Array<string>(maxCols).fill(bloco.id));
-        pesosLinhasBrutos.push(subAltura);
-      }
-      continue;
-    }
-
-    const spans = distribuirColunas(faixa.length, maxCols);
-    const maxSubLinhas = Math.max(...faixa.map((el) => el.blocos.length));
-    const subAltura = alturaFaixa / maxSubLinhas;
-    for (let sub = 0; sub < maxSubLinhas; sub += 1) {
-      const linhaArea: string[] = [];
-      for (let colIdx = 0; colIdx < faixa.length; colIdx += 1) {
-        const item = faixa[colIdx]!;
-        const bloco = item.blocos[Math.min(sub, item.blocos.length - 1)]!;
-        for (let s = 0; s < spans[colIdx]!; s += 1) {
-          linhaArea.push(bloco.id);
-        }
-      }
-      areas.push(linhaArea);
-      pesosLinhasBrutos.push(subAltura);
-    }
-  }
-
-  const linhas = normalizarPesos(pesosLinhasBrutos, 0.16);
-  const layout: LayoutKey = maxCols === 2 ? 'split' : 'columns';
-  const temTitulo = todosBlocos.some((b) => b.type === 'titulo');
-  const category = temTitulo ? '' : `Slide ${params.id}`;
-
-  return {
-    id: params.id,
-    number: String(params.id).padStart(2, '0'),
-    category,
-    footer: '',
-    credit: '',
-    square: false,
-    layout,
-    grid: {
-      colunas,
-      linhas,
-      areas,
-      rolagem: false,
-    },
-    blocks: todosBlocos,
-    ...(params.notas?.trim() ? { notes: params.notas.trim() } : {}),
-  };
+  visitarContainer(spTree, []);
+  return { elementos, decorativos };
 }
 
 export function converterPptx(
@@ -582,6 +592,7 @@ export function converterPptx(
     contadorImagens: 0,
     assetsExtraidos: {},
     diagnosticos: [],
+    tema: extrairTemaCoresPptx(arquivos),
   };
   const slides: Slide[] = [];
 
@@ -592,10 +603,39 @@ export function converterPptx(
     const slideFile = slidePath.split('/').pop()!;
     const rels = parsearRels(lerTextoXml(arquivos, `ppt/slides/_rels/${slideFile}.rels`));
     const notas = extrairNotasSlidePptx(arquivos, rels);
-    const elementosBrutos = extrairElementosSlidePptx(slideXml, rels, arquivos, slides.length + 1, tamanhoSlide, ctx);
+    const { layoutPath, layoutXml, layoutRels, masterPath, masterXml, masterRels } = resolverLayoutEMaster(
+      arquivos,
+      rels,
+    );
+    const placeholdersLayout = indexarPlaceholdersLayout(layoutXml, tamanhoSlide.cx, tamanhoSlide.cy);
+
+    const fundoExplicito =
+      extrairFundoDeXml(slideXml, rels, 'ppt/slides', arquivos, slides.length + 1, ctx) ??
+      (layoutPath
+        ? extrairFundoDeXml(layoutXml, layoutRels, diretorioDoCaminho(layoutPath), arquivos, slides.length + 1, ctx)
+        : undefined) ??
+      (masterPath
+        ? extrairFundoDeXml(masterXml, masterRels, diretorioDoCaminho(masterPath), arquivos, slides.length + 1, ctx)
+        : undefined);
+
+    const { elementos: elementosBrutos, decorativos } = extrairElementosSlidePptx({
+      slideXml,
+      rels,
+      arquivos,
+      indiceSlide: slides.length + 1,
+      tamanhoSlide,
+      placeholdersLayout,
+      ctx,
+    });
+
+    const { elementos: elementosCompostos, fundo } = resolverSobreposicoesEFundo({
+      elementos: elementosBrutos,
+      decorativos,
+      fundoExplicito,
+    });
 
     const elementosResolvidos: ElementoSlidePptx[] = [];
-    for (const el of elementosBrutos) {
+    for (const el of elementosCompostos) {
       const blocosResolvidos = resolverDiretivasEmBlocos(el.blocos, {
         filename,
         diagnosticos: ctx.diagnosticos,
@@ -606,7 +646,14 @@ export function converterPptx(
     }
 
     if (elementosResolvidos.length) {
-      slides.push(montarSlideComGeometriaPptx({ id: slides.length + 1, elementos: elementosResolvidos, notas }));
+      slides.push(
+        montarSlideComGeometriaPptx({
+          id: slides.length + 1,
+          elementos: elementosResolvidos,
+          fundo,
+          notas,
+        }),
+      );
     }
   }
 
