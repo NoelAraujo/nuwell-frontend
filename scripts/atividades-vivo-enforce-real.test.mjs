@@ -274,6 +274,8 @@ test(
     assert.equal(dados.students[0].optionId, 'b');
 
     await encerrar();
+    await alunoA.locator('[data-tela-aula]').waitFor({ timeout: 15000 });
+    await alunoA.getByRole('button', { name: 'Ver resultado da atividade' }).click();
     await alunoA.locator('.escolha-botao.is-correta').waitFor({ timeout: 15000 });
     assert.equal(await alunoA.locator('.escolha-botao.is-correta .escolha-letra').innerText(), 'A');
   },
@@ -345,6 +347,9 @@ test('enquete real: os dois alunos votam e veem o resultado (360 px)', { timeout
     { timeout: 15000 },
   );
   await encerrar();
+  await alunoA.locator('[data-tela-aula]').waitFor({ timeout: 15000 });
+  await alunoA.getByText('A aula está acontecendo').waitFor({ timeout: 15000 });
+  await alunoA.getByRole('button', { name: 'Ver resultado da atividade' }).click();
   await alunoA.locator('.escolha-resultado[data-resultado="encerrada"]').waitFor({ timeout: 15000 });
   assert.match(await alunoA.locator('.escolha-botao.is-marcada .escolha-numero').innerText(), /50%/);
   assert.equal(await alunoA.locator('.escolha-botao.is-correta').count(), 0, 'votação não tem correta');

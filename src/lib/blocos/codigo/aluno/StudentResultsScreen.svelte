@@ -104,7 +104,7 @@
   </div>
 
   <div class="results-footer">
-    <button type="button" class="btn-return" onclick={onreturn}> Aguardar próxima atividade </button>
+    <button type="button" class="btn-return" onclick={onreturn}> Voltar para a aula </button>
   </div>
 </section>
 

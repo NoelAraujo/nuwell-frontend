@@ -69,6 +69,9 @@
   let joinedStudentName = $state('');
   let authToken = $state<string | null>(null);
   let temAtividadeInterativa = $state(false);
+  let temResultadoInterativa = $state(false);
+  let atividadeInterativaRef = $state<AtividadeInterativaAluno | null>(null);
+  let mostrarResultadoCodigo = $state(false);
   let joining = $state(shouldAutoJoinInitial);
   let autoJoining = $state(shouldAutoJoinInitial);
   let joinError = $state<string | null>(null);
@@ -98,7 +101,17 @@
 
   const isJoined = $derived(Boolean(joinedSessionId && authToken));
 
-  const isActivityVisible = $derived(Boolean(activeActivity && activeActivity.id !== dismissedActivityId));
+  const isActivityEndedByHost = $derived(Boolean(activeActivity && activeActivity.status === 'ended'));
+
+  const isActivityVisible = $derived(
+    Boolean(
+      activeActivity && activeActivity.id !== dismissedActivityId && (!isActivityEndedByHost || mostrarResultadoCodigo),
+    ),
+  );
+
+  const temResultadoEncerrada = $derived(
+    temResultadoInterativa || Boolean(isActivityEndedByHost && !mostrarResultadoCodigo),
+  );
 
   const isActivityExpired = $derived(atividadeExpirada(activeActivity, nowMs));
 
@@ -199,6 +212,7 @@
 
     if (isNewActivity || fromStartedEvent) {
       dismissedActivityId = '';
+      mostrarResultadoCodigo = false;
       resetActivityMetrics(next);
     }
 
@@ -226,6 +240,7 @@
     }
     if (atualizacao.fase === 'ended') {
       activeActivity = atualizacao.progresso.activity;
+      mostrarResultadoCodigo = false;
       return;
     }
     if (atualizacao.fase === 'progress') {
@@ -537,6 +552,7 @@
     authToken = null;
     activeActivity = null;
     dismissedActivityId = '';
+    mostrarResultadoCodigo = false;
     completedActivityId = '';
     if (typeof window !== 'undefined' && (window.location.pathname !== '/join' || window.location.search)) {
       window.history.replaceState(null, '', '/join');
@@ -544,8 +560,19 @@
   }
 
   function handleReturnToWaiting() {
-    if (activeActivity) {
+    mostrarResultadoCodigo = false;
+    if (activeActivity && activeActivity.status !== 'ended') {
       dismissedActivityId = activeActivity.id;
+    }
+  }
+
+  function abrirResultadoEncerrada() {
+    if (temResultadoInterativa) {
+      atividadeInterativaRef?.abrirResultadoEncerrada();
+      return;
+    }
+    if (isActivityEndedByHost) {
+      mostrarResultadoCodigo = true;
     }
   }
 
@@ -578,6 +605,14 @@
 </script>
 
 <div class="student-shell">
+  <div class="student-bg" aria-hidden="true">
+    <span class="student-bg-glyph glyph-sum">∑</span>
+    <span class="student-bg-glyph glyph-int">∫</span>
+    <span class="student-bg-glyph glyph-pi">π</span>
+    <span class="student-bg-glyph glyph-lambda">λ</span>
+    <span class="student-bg-glyph glyph-delta">Δ</span>
+    <span class="student-bg-glyph glyph-inf">∞</span>
+  </div>
   {#if !isJoined}
     {#if autoJoining}
       <main class="student-main">
@@ -622,12 +657,14 @@
       {#if !isActivityVisible || !activeActivity || isActivityFinished}
         <!-- Quiz, votação e resposta aberta: permanece montado quando não há atividade de código ativa para não perder eventos. -->
         <AtividadeInterativaAluno
+          bind:this={atividadeInterativaRef}
           sessionId={joinedSessionId}
           {studentId}
           studentName={joinedStudentName}
           token={authToken!}
           agoraMs={nowMs}
           bind:temAtividade={temAtividadeInterativa}
+          bind:temResultadoEncerrada={temResultadoInterativa}
           onautherror={() => {
             joinError = 'Sessão expirada ou inválida. Entre novamente.';
             void leaveSession();
@@ -636,13 +673,24 @@
       {/if}
       {#if !temAtividadeInterativa}
         {#if !isActivityVisible || !activeActivity}
-          <section class="waiting-card" aria-live="polite">
+          <section class="waiting-card" aria-live="polite" data-tela-aula>
             <div class="waiting-pulse" aria-hidden="true"></div>
-            <h2 class="waiting-title">Aguardando o professor iniciar a atividade...</h2>
-            <p class="waiting-subtitle">
-              Você está conectado à sessão <strong>{joinedSessionId}</strong> como
-              <strong>{joinedStudentName}</strong>. A atividade aparecerá automaticamente aqui.
+            {#if temResultadoEncerrada}
+              <span class="waiting-badge">Atividade encerrada</span>
+            {/if}
+            <h2 class="waiting-title">A aula está acontecendo</h2>
+            <p class="waiting-lead">
+              Olhe para a aula. Voltamos para a atividade assim que o professor liberar novamente.
             </p>
+            <p class="waiting-subtitle">
+              Conectado à sessão <strong>{formatarCodigoAcesso(joinedSessionId)}</strong> como
+              <strong>{joinedStudentName}</strong>.
+            </p>
+            {#if temResultadoEncerrada}
+              <button type="button" class="waiting-result-btn" onclick={abrirResultadoEncerrada}>
+                Ver resultado da atividade
+              </button>
+            {/if}
           </section>
         {:else if isActivityFinished}
           <StudentResultsScreen
@@ -686,12 +734,93 @@
     position: fixed;
     inset: 0;
     z-index: var(--layer-window);
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     background: var(--canvas);
     color: var(--ink);
     font-family: var(--font-ui);
     overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .student-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+    background-image: radial-gradient(color-mix(in srgb, var(--accent) 26%, transparent) 1.25px, transparent 1.25px);
+    background-size: 24px 24px;
+  }
+
+  .student-bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      circle at 50% 50%,
+      color-mix(in srgb, var(--canvas) 76%, transparent) 0%,
+      color-mix(in srgb, var(--canvas) 22%, transparent) 46%,
+      transparent 78%
+    );
+  }
+
+  .student-bg-glyph {
+    position: absolute;
+    font-family: 'Cambria Math', 'STIX Two Text', Georgia, 'Times New Roman', serif;
+    color: var(--accent);
+    opacity: 0.088;
+    line-height: 0.9;
+    user-select: none;
+  }
+
+  .glyph-sum {
+    top: 8%;
+    left: 6%;
+    font-size: clamp(92px, 12vw, 170px);
+  }
+
+  .glyph-int {
+    bottom: 6%;
+    left: 8%;
+    font-size: clamp(98px, 13vw, 180px);
+  }
+
+  .glyph-pi {
+    top: 10%;
+    right: 7%;
+    font-size: clamp(90px, 12vw, 165px);
+  }
+
+  .glyph-lambda {
+    bottom: 8%;
+    right: 8%;
+    font-size: clamp(88px, 11.5vw, 160px);
+  }
+
+  .glyph-delta {
+    top: 46%;
+    left: 16%;
+    font-size: clamp(54px, 6.5vw, 92px);
+  }
+
+  .glyph-inf {
+    top: 48%;
+    right: 16%;
+    font-size: clamp(54px, 6.5vw, 92px);
+  }
+
+  .student-shell > :global(:not(.student-bg)) {
+    position: relative;
+    z-index: 1;
+  }
+
+  @media (max-width: 640px) {
+    .glyph-delta,
+    .glyph-inf {
+      display: none;
+    }
   }
 
   .student-header {
@@ -820,10 +949,26 @@
     }
   }
 
+  .waiting-badge {
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--marked-bg);
+    color: var(--marked-ink);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+
   .waiting-title {
     margin: 0;
-    font-size: 19px;
+    font-size: 20px;
     color: var(--ink);
+  }
+
+  .waiting-lead {
+    margin: 0;
+    font-size: 15px;
+    color: var(--ink);
+    line-height: 1.5;
   }
 
   .waiting-subtitle {
@@ -831,6 +976,22 @@
     font-size: var(--font-size-md);
     color: var(--muted);
     line-height: 1.5;
+  }
+
+  .waiting-result-btn {
+    margin-top: 6px;
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: var(--font-size-md);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .waiting-result-btn:hover {
+    background: var(--surface-hover);
   }
 
   .session-paused-banner {

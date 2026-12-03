@@ -36,8 +36,10 @@
     token: string;
     /** Relógio compartilhado do contêiner (`/join`) para evitar dois timers de 1s. */
     agoraMs?: number;
-    /** `true` quando há atividade (ativa ou encerrada ainda não dispensada) para mostrar: o contêiner esconde a tela de espera. */
+    /** `true` quando há atividade visível na tela (ativa ou resultado aberto): o contêiner esconde a tela da aula. */
     temAtividade?: boolean;
+    /** `true` quando a atividade foi encerrada pelo professor e o resultado pode ser consultado. */
+    temResultadoEncerrada?: boolean;
     /** Disparado quando o servidor recusa o token do aluno (`401`/`403`). */
     onautherror?: () => void;
   }
@@ -48,11 +50,13 @@
     token,
     agoraMs,
     temAtividade = $bindable(false),
+    temResultadoEncerrada = $bindable(false),
     onautherror,
   }: Props = $props();
 
   let progresso = $state<InteractiveActivityProgress | null>(null);
   let dispensadas = $state<string[]>([]);
+  let resultadoAbertoId = $state('');
   let agoraInterno = $state(Date.now());
   let escolhida = $state<string | undefined>();
   let enviado = $state(false);
@@ -69,16 +73,29 @@
   const agora = $derived(agoraMs ?? agoraInterno);
   const atividade = $derived(progresso?.activity ?? null);
   const modalidade = $derived(modalidadeDoProgresso(progresso));
-  const visivel = $derived(Boolean(atividade && !dispensadas.includes(atividade.id)));
+  const encerradaPeloProfessor = $derived(atividade?.status === 'ended');
+  const mostrandoResultado = $derived(
+    Boolean(atividade && encerradaPeloProfessor && resultadoAbertoId === atividade.id),
+  );
+  const visivel = $derived(
+    Boolean(atividade && (encerradaPeloProfessor ? mostrandoResultado : !dispensadas.includes(atividade.id))),
+  );
   const expirada = $derived(atividadeExpirada(atividade, agora));
-  const finalizada = $derived(atividade?.status === 'ended' || expirada);
+  const finalizada = $derived(encerradaPeloProfessor || expirada);
   const restante = $derived(calcularSegundosRestantes(atividade, agora));
   const avisoPausa = $derived(
     idioma.atual === 'en-US' ? 'Session paused by the teacher' : 'Sessão pausada pelo professor',
   );
   $effect(() => {
     temAtividade = visivel;
+    temResultadoEncerrada = Boolean(atividade && encerradaPeloProfessor && !mostrandoResultado);
   });
+
+  export function abrirResultadoEncerrada() {
+    if (atividade && atividade.status === 'ended') {
+      resultadoAbertoId = atividade.id;
+    }
+  }
 
   function aplicar(proximo: InteractiveActivityProgress, iniciou = false) {
     const nova = proximo.activity.id !== atividadeLocal;
@@ -87,6 +104,7 @@
     tipoConhecido = proximo.activity.kind;
     if (nova || iniciou) {
       atividadeLocal = proximo.activity.id;
+      resultadoAbertoId = '';
       escolhida = undefined;
       enviado = false;
       textoInicial = '';
@@ -274,7 +292,8 @@
   }
 
   function voltar() {
-    if (atividade) dispensadas = [...dispensadas, atividade.id];
+    resultadoAbertoId = '';
+    if (atividade && atividade.status !== 'ended') dispensadas = [...dispensadas, atividade.id];
   }
 
   let desinscrever: (() => void) | null = null;
@@ -358,7 +377,7 @@
         >
           {formatarDuracao(restante)}
         </span>
-      {:else}<button type="button" class="atv-aluno-voltar" onclick={voltar}>Voltar à espera</button>{/if}
+      {:else}<button type="button" class="atv-aluno-voltar" onclick={voltar}>Voltar para a aula</button>{/if}
     </header>
     {#if pausada && !finalizada}
       <p class="atv-aluno-pausa" role="status" data-sessao-pausada>{avisoPausa}</p>

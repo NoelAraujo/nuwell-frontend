@@ -267,13 +267,16 @@ test(
       assert.match(await monitor.locator('.lam-barras li').nth(1).innerText(), /1 · 100%/);
 
       await monitor.getByRole('button', { name: 'Encerrar atividade' }).click();
+      await aluno.locator('[data-tela-aula]').waitFor({ timeout: 15000 });
+      await aluno.getByText('A aula está acontecendo').waitFor();
+      await aluno.getByRole('button', { name: 'Ver resultado da atividade' }).click();
       await aluno.locator('.escolha-botao.is-correta').waitFor({ timeout: 15000 });
       assert.equal(await aluno.locator('.escolha-botao.is-correta .escolha-letra').innerText(), 'A');
       assert.equal(await aluno.locator('.escolha-botao.is-errada').count(), 1);
       assert.equal(await aluno.locator('.escolha-resultado').getAttribute('data-resultado'), 'errou');
       await professor.locator('#main-preview [data-block="q"] .atividade-opcao.is-correta').waitFor();
-      await aluno.getByRole('button', { name: 'Voltar à espera' }).click();
-      await aluno.getByText('Aguardando o professor iniciar a atividade').waitFor();
+      await aluno.getByRole('button', { name: 'Voltar para a aula' }).click();
+      await aluno.getByText('A aula está acontecendo').waitFor();
       await monitor.getByRole('button', { name: 'Fechar', exact: true }).click();
 
       // ---------- Votação ----------
@@ -290,10 +293,12 @@ test(
         { timeout: 15000 },
       );
       await monitor.getByRole('button', { name: 'Encerrar atividade' }).click();
+      await aluno.locator('[data-tela-aula]').waitFor({ timeout: 15000 });
+      await aluno.getByRole('button', { name: 'Ver resultado da atividade' }).click();
       await aluno.locator('.escolha-resultado[data-resultado="encerrada"]').waitFor({ timeout: 15000 });
       assert.match(await aluno.locator('.escolha-botao.is-marcada .escolha-numero').innerText(), /100%/);
       assert.equal(await aluno.locator('.escolha-botao.is-correta').count(), 0, 'votação não tem correta');
-      await aluno.getByRole('button', { name: 'Voltar à espera' }).click();
+      await aluno.getByRole('button', { name: 'Voltar para a aula' }).click();
       await monitor.getByRole('button', { name: 'Fechar', exact: true }).click();
 
       // ---------- Resposta aberta: texto + foto (compactada para WebP no cliente) ----------
@@ -345,6 +350,8 @@ test(
       await professor.locator('.lam-lightbox img').waitFor();
       await professor.keyboard.press('Escape');
       await monitor.getByRole('button', { name: 'Encerrar atividade' }).click();
+      await aluno.locator('[data-tela-aula]').waitFor({ timeout: 15000 });
+      await aluno.getByRole('button', { name: 'Ver resultado da atividade' }).click();
       await aluno.getByText(/Atividade encerrada\. Sua resposta foi enviada/).waitFor({ timeout: 15000 });
 
       // ---------- A mesma janela dentro da apresentação (dialog modal) ----------
