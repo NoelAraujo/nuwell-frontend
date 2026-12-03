@@ -175,27 +175,94 @@
     return slide;
   }
 
+  function nomeBaseArquivo(caminho: string): string {
+    const limpo = caminho.trim().split(/[?#]/, 1)[0] ?? '';
+    const partes = limpo.replace(/\\/g, '/').split('/');
+    return (partes[partes.length - 1] ?? '').trim().toLowerCase();
+  }
+
+  function lerArquivoComoDataUrl(arquivo: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const leitor = new FileReader();
+      leitor.onload = () => resolve(typeof leitor.result === 'string' ? leitor.result : '');
+      leitor.onerror = () => reject(leitor.error ?? new Error('Não foi possível ler a imagem.'));
+      leitor.readAsDataURL(arquivo);
+    });
+  }
+
   /** Imagens e Markdown soltos na mesa viram slides na posição da soltura. */
   async function criarSlidesDosArquivos(arquivos: readonly File[], indice: number): Promise<void> {
     const projeto = autossave.nome || slugDoTitulo(editor.title);
     let cursor = indice;
     let criados = 0;
     let recusados = 0;
-    try {
-      for (const arquivo of arquivos) {
-        if (/\.(md|markdown)$/i.test(arquivo.name)) {
-          try {
-            const { converterMarkdown } = await import('../importacao/markdown');
-            const resultado = converterMarkdown(await arquivo.text(), { filename: arquivo.name, idioma: idioma.atual });
-            const ids = editor.insertSlidesAt(cursor, resultado.deck.slides);
-            cursor += ids.length;
-            criados += ids.length;
-          } catch {
-            // Conversão recusada: o arquivo não vira slide e o aviso final conta o descarte.
-            recusados++;
-          }
-          continue;
+
+    const markdowns: File[] = [];
+    const demais: File[] = [];
+    const imagensPorNome: Record<string, File> = Object.create(null);
+    for (const arquivo of arquivos) {
+      if (/\.(md|markdown)$/i.test(arquivo.name)) {
+        markdowns.push(arquivo);
+      } else {
+        demais.push(arquivo);
+        if (extensaoDeImagem(arquivo)) {
+          imagensPorNome[nomeBaseArquivo(arquivo.name)] = arquivo;
         }
+      }
+    }
+
+    const imagensConsumidas: File[] = [];
+    const urlsResolvidas: Array<{ arquivo: File; url: string }> = [];
+
+    async function resolverImagemSolta(arquivo: File): Promise<string> {
+      const jaResolvida = urlsResolvidas.find((item) => item.arquivo === arquivo);
+      if (jaResolvida) return jaResolvida.url;
+      const extensao = extensaoDeImagem(arquivo) ?? 'png';
+      let url: string;
+      if (autossave.nome) {
+        const nome = `fig-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}.${extensao}`;
+        url = await salvarImagemProjeto(projeto, nome, arquivo);
+        await pastaLocal.espelharImagem(projeto, nome, arquivo);
+      } else {
+        url = await lerArquivoComoDataUrl(arquivo);
+      }
+      urlsResolvidas.push({ arquivo, url });
+      return url;
+    }
+
+    async function vincularImagensDoSlide(slides: Slide[]): Promise<void> {
+      if (Object.keys(imagensPorNome).length === 0) return;
+      for (const slide of slides) {
+        for (const bloco of slide.blocks) {
+          if (bloco.type === 'figura' && typeof bloco.data.imagem === 'string' && bloco.data.imagem.trim()) {
+            const ref = bloco.data.imagem.trim();
+            if (/^(?:https?:|data:|blob:|\/)/i.test(ref)) continue;
+            const arquivo = imagensPorNome[nomeBaseArquivo(ref)];
+            if (!arquivo) continue;
+            bloco.data.imagem = await resolverImagemSolta(arquivo);
+            if (!imagensConsumidas.includes(arquivo)) imagensConsumidas.push(arquivo);
+          }
+        }
+      }
+    }
+
+    try {
+      for (const arquivo of markdowns) {
+        try {
+          const { converterMarkdown } = await import('../importacao/markdown');
+          const resultado = converterMarkdown(await arquivo.text(), { filename: arquivo.name, idioma: idioma.atual });
+          await vincularImagensDoSlide(resultado.deck.slides);
+          const ids = editor.insertSlidesAt(cursor, resultado.deck.slides);
+          cursor += ids.length;
+          criados += ids.length;
+        } catch {
+          // Conversão recusada: o arquivo não vira slide e o aviso final conta o descarte.
+          recusados++;
+        }
+      }
+
+      for (const arquivo of demais) {
+        if (imagensConsumidas.includes(arquivo)) continue;
         const extensao = extensaoDeImagem(arquivo);
         if (!extensao) {
           recusados++;
@@ -205,9 +272,7 @@
           recusados++;
           continue;
         }
-        const nome = `fig-${Date.now().toString(36)}.${extensao}`;
-        const imagem = await salvarImagemProjeto(projeto, nome, arquivo);
-        await pastaLocal.espelharImagem(projeto, nome, arquivo);
+        const imagem = await resolverImagemSolta(arquivo);
         const base = editor.slides[Math.max(0, cursor - 1)] ?? editor.slide;
         const ids = editor.insertSlidesAt(cursor, [slideComFigura(imagem, arquivo.name.replace(/\.[^.]+$/, ''), base)]);
         cursor += ids.length;
