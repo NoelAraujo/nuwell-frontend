@@ -12,7 +12,18 @@ import assert from 'node:assert/strict';
 import { TIPOS, blocoNovo } from '../src/lib/deck/catalogo.ts';
 import { renumerar } from '../src/lib/deck/editar.ts';
 import { PRESETS } from '../src/lib/deck/presets.ts';
-import { FORMATO, VERSAO, abrir, idDeSlide, paraNDJSON, parsear, serializar, validar } from '../src/lib/deck/ndjson.ts';
+import {
+  FORMATO,
+  VERSAO,
+  abrir,
+  abrirDocumento,
+  idDeSlide,
+  paraNDJSON,
+  parsear,
+  serializar,
+  validar,
+} from '../src/lib/deck/ndjson.ts';
+import { transacao } from '../src/lib/deck/operacoes.ts';
 
 /** Um slide de uma coluna: um bloco por linha, e o slide rola. */
 function slide(paresTipoId, { id = 1, layout = 'coluna', rolagem = true } = {}) {
@@ -41,6 +52,25 @@ const vazio = () => ({
 });
 
 const textoDe = (itens) => itens.map((item) => JSON.stringify(item)).join('\n') + '\n';
+
+test('edição em memória preserva imagens grandes e as regras de leitura do NDJSON', () => {
+  const pagina = slide([
+    ['figura', 'foto'],
+    ['texto', 'corpo'],
+  ]);
+  const imagem = 'data:image/png;base64,' + 'AAAA'.repeat(10_000);
+  pagina.blocks[0].data.imagem = imagem;
+  pagina.blocks[1].data.texto = '\u0000nuwell:0';
+  const deck = { titulo: 'PPTX', slides: [pagina] };
+  const original = abrirDocumento(deck);
+  assert.deepEqual(original, abrir(paraNDJSON(deck)));
+  assert.equal(original.ok, true);
+  const editado = transacao(original.deck, [{ op: 'set', s: idDeSlide(1), i: 'corpo', d: { texto: 'Revisado' } }]);
+  assert.equal(editado.ok, true);
+  assert.equal(editado.deck.slides[0].blocks[0].data.imagem, imagem);
+  assert.equal(editado.deck.slides[0].blocks[1].data.texto, 'Revisado');
+  assert.equal(original.deck.slides[0].blocks[1].data.texto, '\u0000nuwell:0');
+});
 const cabecalho = { f: FORMATO, v: VERSAO, t: 'Teste' };
 const linhaDeSlide = {
   i: idDeSlide(1),

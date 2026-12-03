@@ -20,6 +20,7 @@ declare const self: DedicatedWorkerGlobalScope;
 export interface PedidoImportacaoWorker {
   entradas: Array<EntradaImportacao | File>;
   principal?: string;
+  referenciarAssets?: boolean;
 }
 
 export interface ErroImportacaoSerializado {
@@ -63,6 +64,7 @@ self.onmessage = (evento: MessageEvent<PedidoImportacaoWorker>) => {
     try {
       const preparada = await prepararImportacaoNavegadorCore(pedido.entradas, {
         ...(pedido.principal && { principal: pedido.principal }),
+        ...(pedido.referenciarAssets && { referenciarAssets: true }),
         onprogresso: (progresso) => {
           const resposta: RespostaImportacaoWorker = { tipo: 'progresso', progresso };
           self.postMessage(resposta);

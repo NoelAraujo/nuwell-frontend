@@ -25,9 +25,9 @@ navegador, quais são os limites e o que ficou de fora.
 5. As imagens referenciadas por blocos `figura` são resolvidas no pacote (inclusive
    `\graphicspath` e referência sem extensão). Cada imagem vira:
    - um binário no IndexedDB (`bancoNavegador.gravarImagem`);
-   - uma `data:image/...;base64,...` no campo `imagem` do deck, para continuar
-     visível depois de recarregar o site, no modo apresentação e na exportação
-     `.ndjson`, sem depender de rota.
+   - uma referência persistente `imagens/<hash>.<ext>` no deck gravado. Ao abrir,
+     o editor resolve a imagem localmente. Projetos com 64 MB ou mais de imagens
+     usam URLs temporárias dos blobs na aba para evitar cópias em Base64.
 6. Os arquivos originais do pacote vão para o IndexedDB em `origem/`
    (`bancoNavegador.gravarOrigem`), que é o equivalente ao diretório `origem/` do
    modo servidor. A gravação no IndexedDB continua na thread principal.
@@ -35,8 +35,9 @@ navegador, quais são os limites e o que ficou de fora.
    transação lógica do workspace (`bancoNavegador`), cria ou substitui a
    apresentação, e o importador chama `adotar-apresentacao` para vinculá-la ao
    projeto/pasta de destino. A UI então abre o projeto.
-8. Mídia de PPTX/ODP **nunca sobe**: ela é extraída do pacote no navegador, fica no
-   IndexedDB e é embutida no deck como data URL.
+8. Mídia de PPTX/ODP **nunca sobe**: ela é extraída do pacote no navegador e fica
+   no IndexedDB. A exportação `.ndjson` embute as imagens para abrir em outra aba
+   ou navegador.
 
 O banco do navegador passou à versão 2 para acrescentar o store `origens`; os
 stores `meta`, `decks` e `assets` continuam iguais.
@@ -45,8 +46,8 @@ stores `meta`, `decks` e `assets` continuam iguais.
 
 Os limites de conversão espelham `vite/importacao.ts`:
 
-- **24 MB** de pacote descompactado no total (`LIMITE_IMPORTACAO`);
-- **24 MB** por arquivo individual (comprimido e descompactado);
+- **240 MB** de pacote descompactado no total (`LIMITE_IMPORTACAO`);
+- **240 MB** por arquivo individual (comprimido e descompactado);
 - **500 arquivos** de entrada e **500 entradas** por arquivo (ZIP/PPTX/ODP);
 - nomes de entrada são validados contra path traversal (absoluto, `..`, `.`,
   unidade `C:`, `__assets__/` reservado e duplicatas);
@@ -57,7 +58,7 @@ A descompactação (`src/lib/importacao/zipSeguro.ts`) conta o tamanho **real**
 durante o inflate, em blocos de 4 KB, e aborta antes de acumular a próxima
 entrada. O orçamento é compartilhado entre ZIPs aninhados:
 
-- teto **total** e teto **por entrada** de 24 MB;
+- teto **total** e teto **por entrada** de 240 MB;
 - razão de compressão real máxima de **500:1** por entrada (o cabeçalho pode
   mentir; a razão é conferida com o tamanho comprimido do diretório central);
 - até **500 entradas**, contando todos os níveis;

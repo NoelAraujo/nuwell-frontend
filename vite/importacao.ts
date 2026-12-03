@@ -21,6 +21,7 @@ import { abrir, paraNDJSON } from '../src/lib/deck/ndjson.ts';
 import { slugDoTitulo, arquivoValido, nomeValido, urlDaImagem } from '../src/lib/deck/projetos.ts';
 import {
   LIMITE_IMPORTACAO,
+  LIMITE_IMPORTACAO_MB,
   type DiagnosticoImportacao,
   type PedidoImportacao,
   type PreviaImportacao,
@@ -68,7 +69,7 @@ export function abrirArquivos(pedido: PedidoImportacao): Map<string, Uint8Array>
     if (files.has(clean)) throw new Error(`Arquivo repetido: ${clean}`);
     total += bytes.byteLength;
     if (total > LIMITE_IMPORTACAO || files.size >= LIMITE_ARQUIVOS) {
-      throw new Error(`O pacote descompactado excede 24 MB ou ${LIMITE_ARQUIVOS} arquivos.`);
+      throw new Error(`O pacote descompactado excede ${LIMITE_IMPORTACAO_MB} MB ou ${LIMITE_ARQUIVOS} arquivos.`);
     }
     files.set(clean, bytes);
   }
@@ -78,7 +79,7 @@ export function abrirArquivos(pedido: PedidoImportacao): Map<string, Uint8Array>
       throw new Error('Arquivo de importação inválido.');
     }
     const bytes = Buffer.from(file.base64, 'base64');
-    if (bytes.byteLength > LIMITE_IMPORTACAO) throw new Error('Arquivo excede 24 MB.');
+    if (bytes.byteLength > LIMITE_IMPORTACAO) throw new Error(`Arquivo excede ${LIMITE_IMPORTACAO_MB} MB.`);
     if (/\.zip$/i.test(file.nome)) {
       let declared = 0;
       let count = 0;

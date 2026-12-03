@@ -19,6 +19,7 @@
 import { idioma, t } from '../state/idioma.svelte';
 import { slugDoTitulo } from '../deck/projetos';
 import { abrir, paraNDJSON } from '../deck/ndjson';
+import { clonarJson } from '../deck/clonarJson';
 import { copiarImagensComparacaoNoDeck } from '../blocos/comparacao/arquivos';
 import { copiarImagensVazadoNoDeck } from '../blocos/vazado/copia';
 import { copiarAssetsObjeto3dNoDeck } from '../blocos/objeto3d/arquivos';
@@ -202,7 +203,7 @@ class Autossave {
    * manda" e a de "arquivo ilegível não substitui a tela" valem para os três.
    */
   async aplicarDoDisco(nome: string, origem: Origem): Promise<boolean> {
-    const projeto = await lerProjeto(nome);
+    const projeto = await lerProjeto(nome, { paraEditor: true });
     if (!projeto) return false;
     const resultado = editor.abrirNDJSON(projeto.texto);
     if (!resultado.ok) {
@@ -485,7 +486,7 @@ class Autossave {
       if (typeof evento.revisao === 'string' && evento.revisao === this.#revisao) return;
       if (!this.pronto) return;
       if (editor.paraNDJSON() !== this.#ultimoSalvo) {
-        void lerProjeto(nomeEvento).then(projeto => {
+        void lerProjeto(nomeEvento, { paraEditor: true }).then(projeto => {
           if (projeto) this.#marcarConflito('O arquivo mudou enquanto havia uma edição local pendente. Escolha qual versão manter.', { nome: nomeEvento, texto: projeto.texto, revisao: projeto.revisao });
         }).catch(erro => this.#avisar('erro', String(erro)));
         return;
@@ -546,13 +547,29 @@ class Autossave {
   /** A cada mudança do deck, agenda uma gravação. */
   #gravarComAtraso() {
     $effect(() => {
-      let texto: string;
-      try { texto = editor.paraNDJSON(); }
-      catch (erro) { clearTimeout(this.#timer); this.#semServidor(erro); return; }
-      if (!this.pronto || this.#bloqueadoPorConflito || this.#pausadoParaDashboard || monitorFonte.ativo || texto === this.#ultimoSalvo) return;
+      let documento: ReturnType<typeof editor.documentoAtual>;
+      try {
+        documento = clonarJson(editor.documentoAtual());
+      } catch (erro) {
+        clearTimeout(this.#timer);
+        this.#semServidor(erro);
+        return;
+      }
+      if (!this.pronto || this.#bloqueadoPorConflito || this.#pausadoParaDashboard || monitorFonte.ativo) return;
       clearTimeout(this.#timer);
-      this.estado = 'salvando';
-      this.#timer = setTimeout(() => { void this.#salvar(texto); }, ATRASO);
+      this.#timer = setTimeout(() => {
+        if (!this.pronto || this.#bloqueadoPorConflito || this.#pausadoParaDashboard || monitorFonte.ativo) return;
+        let texto: string;
+        try {
+          texto = paraNDJSON(documento);
+        } catch (erro) {
+          this.#semServidor(erro);
+          return;
+        }
+        if (texto === this.#ultimoSalvo) return;
+        this.estado = 'salvando';
+        void this.#salvar(texto);
+      }, ATRASO);
       return () => clearTimeout(this.#timer);
     });
   }
@@ -584,7 +601,7 @@ class Autossave {
         return;
       }
       if (saida.conflito) {
-        const atual = await lerProjeto(nome);
+        const atual = await lerProjeto(nome, { paraEditor: true });
         // "Salvo" após 409 cujo conteúdo do disco é igual ao nosso (outra sessão
         // gravou o mesmo): usa a revisão do DISCO e não espelha, pois nada novo foi escrito.
         if (atual && atual.texto.trim() === texto.trim()) {
@@ -660,7 +677,7 @@ class Autossave {
       }
       const salvo = await salvarProjeto(conflito.nome, textoLocal, conflito.revisao);
       if (!salvo.ok) {
-        const atual = await lerProjeto(conflito.nome);
+        const atual = await lerProjeto(conflito.nome, { paraEditor: true });
         if (atual) this.#marcarConflito(`${salvo.erro} O arquivo mudou de novo; escolha novamente qual versão manter.`, { nome: conflito.nome, texto: atual.texto, revisao: atual.revisao });
         else this.#marcarConflito(salvo.erro);
         return;

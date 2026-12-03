@@ -40,8 +40,10 @@ export async function listarProjetosComConfig(): Promise<ListaDeProjetosComConfi
 }
 
 /** O deck do projeto, ou `null` quando não existe (404). Outro erro sobe. */
-export async function lerProjeto(nome: string): Promise<ProjetoNoDisco | null> {
-  if (modoArmazenamento.ehNavegador) return bancoNavegador.lerProjeto(nome);
+export async function lerProjeto(nome: string, opcoes?: { paraEditor?: boolean }): Promise<ProjetoNoDisco | null> {
+  if (modoArmazenamento.ehNavegador) {
+    return opcoes?.paraEditor ? bancoNavegador.lerProjetoParaEditor(nome) : bancoNavegador.lerProjeto(nome);
+  }
   const resposta = await fetch(urlDoProjeto(nome));
   if (resposta.status === 404) return null;
   if (!resposta.ok) throw new Error(`Ler "${nome}" falhou (${resposta.status}).`);

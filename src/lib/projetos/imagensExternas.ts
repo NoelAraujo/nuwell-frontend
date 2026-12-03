@@ -4,12 +4,13 @@
 // projeto fazia o deck pesar dezenas de MB (30 fotos = 31 MB): cada autosave regravava tudo no
 // IndexedDB, e o arquivo sincronizado com o disco ficava ilegível para o `nuwell.py` e para
 // agentes. Aqui o texto GUARDADO troca cada `data:` por `imagens/<sha256>.<ext>` e o binário vai
-// como asset do projeto; ao LER, a referência volta a ser o `data:` original. O editor continua
-// vendo só `data:`: nada acima da camada de gravação precisa saber disso.
+// como asset do projeto; ao ler, a referência vira uma URL de imagem. No editor,
+// projetos grandes usam URLs temporárias dos blobs para evitar reconstruir o Base64.
 import { assetValido } from '../deck/projetos.ts';
 
 const DATA_IMAGEM = /data:image\/(png|jpeg|webp|gif|avif|svg\+xml);base64,[A-Za-z0-9+/=]{400,}/g;
 const REFERENCIA = /imagens\/[a-z0-9][a-z0-9._-]*\.(?:png|jpe?g|webp|gif|avif|svg)/gi;
+const URL_BLOB = /blob:[^"\s<>()]+/g;
 const EXTENSAO: Readonly<Record<string, string>> = {
   png: 'png',
   jpeg: 'jpg',
@@ -38,6 +39,8 @@ export interface ImagemExterna {
 const nomePorDataUrl = new Map<string, { arquivo: string; tipo: string }>();
 /** Cache `projeto/arquivo` -> `data:` (evita reler o blob a cada leitura do deck). */
 const dataUrlPorChave = new Map<string, string>();
+const urlLocalPorChave = new Map<string, string>();
+const imagemPorUrlLocal = new Map<string, { projeto: string; arquivo: string; blob: Blob }>();
 let bytesNoCache = 0;
 
 function bytesDeBase64(base64: string): Uint8Array {
@@ -73,6 +76,12 @@ export function esquecerImagensDoProjeto(projeto: string): void {
     if (!chave.startsWith(prefixo)) continue;
     bytesNoCache -= dataUrlPorChave.get(chave)!.length;
     dataUrlPorChave.delete(chave);
+  }
+  for (const [chave, url] of urlLocalPorChave) {
+    if (!chave.startsWith(prefixo)) continue;
+    URL.revokeObjectURL(url);
+    urlLocalPorChave.delete(chave);
+    imagemPorUrlLocal.delete(url);
   }
 }
 
@@ -110,6 +119,14 @@ export async function externalizarImagens(
 }
 
 async function blobParaDataUrl(blob: Blob, tipo: string): Promise<string> {
+  if (typeof FileReader !== 'undefined') {
+    return new Promise((resolve, reject) => {
+      const leitor = new FileReader();
+      leitor.onload = () => resolve(String(leitor.result));
+      leitor.onerror = () => reject(leitor.error ?? new Error('Não foi possível ler a imagem do projeto.'));
+      leitor.readAsDataURL(blob.type === tipo ? blob : blob.slice(0, blob.size, tipo));
+    });
+  }
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let binario = '';
   for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -121,6 +138,7 @@ export async function internalizarImagens(
   projeto: string,
   texto: string,
   lerAsset: (arquivo: string) => Promise<Blob | null>,
+  usarUrlLocal = false,
 ): Promise<string> {
   const referencias = new Set(texto.match(REFERENCIA) ?? []);
   if (!referencias.size) return texto;
@@ -129,6 +147,18 @@ export async function internalizarImagens(
     const arquivo = referencia.slice('imagens/'.length);
     if (!assetValido('imagens', arquivo)) continue;
     const chave = `${projeto}/${arquivo}`;
+    if (usarUrlLocal) {
+      let url = urlLocalPorChave.get(chave);
+      if (!url) {
+        const blob = await lerAsset(arquivo);
+        if (!blob) continue;
+        url = URL.createObjectURL(blob);
+        urlLocalPorChave.set(chave, url);
+        imagemPorUrlLocal.set(url, { projeto, arquivo, blob });
+      }
+      trocas.set(referencia, url);
+      continue;
+    }
     let dataUrl = dataUrlPorChave.get(chave);
     if (!dataUrl) {
       const blob = await lerAsset(arquivo);
@@ -139,4 +169,31 @@ export async function internalizarImagens(
     trocas.set(referencia, dataUrl);
   }
   return trocas.size ? texto.replace(REFERENCIA, (referencia) => trocas.get(referencia) ?? referencia) : texto;
+}
+
+/** Converte só URLs temporárias criadas aqui em referências que sobrevivem ao reload. */
+export async function persistirUrlsLocais(
+  texto: string,
+  gravar: (arquivo: string, blob: Blob, origem: string) => Promise<void>,
+): Promise<string> {
+  if (imagemPorUrlLocal.size === 0) return texto;
+  for (const url of new Set(texto.match(URL_BLOB) ?? [])) {
+    const imagem = imagemPorUrlLocal.get(url);
+    if (imagem) await gravar(imagem.arquivo, imagem.blob, imagem.projeto);
+  }
+  return texto.replace(URL_BLOB, (url) => {
+    const imagem = imagemPorUrlLocal.get(url);
+    return imagem ? `imagens/${imagem.arquivo}` : url;
+  });
+}
+
+/** Reembute as imagens para as exportações que precisam funcionar fora da aba. */
+export async function embutirUrlsLocais(texto: string): Promise<string> {
+  if (imagemPorUrlLocal.size === 0) return texto;
+  const trocas = new Map<string, string>();
+  for (const url of new Set(texto.match(URL_BLOB) ?? [])) {
+    const imagem = imagemPorUrlLocal.get(url);
+    if (imagem) trocas.set(url, await blobParaDataUrl(imagem.blob, imagem.blob.type));
+  }
+  return trocas.size ? texto.replace(URL_BLOB, (url) => trocas.get(url) ?? url) : texto;
 }

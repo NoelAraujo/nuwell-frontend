@@ -53,7 +53,7 @@ mitigação de CSRF/DNS rebinding.
 | GET | `/api/projetos/:nome/contexto` (`vite/servico.ts:321-358`) | lê `deck.ndjson`, devolve resumo/revisão e seleção de slide/bloco | nenhuma; `nomeValido`, 404/422 | **só local**; ferramenta de agente. No site, o cliente já tem o deck; contexto de agente só faz sentido no serviço local |
 | GET | `/api/status` (`vite/servico.ts:359-366`) | devolve `{servico:'nuwell', pasta, pastaPadrao}` | nenhuma; vaza caminho absoluto | **só local**; `src/main.ts:59` usa como sonda. No build público, trocar por flag de build (`import.meta.env`) em vez de `fetch` |
 | GET/PUT | `/api/projetos-config` (`vite/servico.ts:367-379`) | lê/define a pasta absoluta de projetos; `mkdir` | nenhuma; `pasta` string; `isAbsolute/resolve` (`projetos.ts:85-95`) | **só local**; no navegador, pasta é o IndexedDB/`showDirectoryPicker` |
-| POST | `/api/importar/beamer` (`vite/servico.ts:380-382`) | recebe arquivos base64, descompacta ZIP, roda conversores Beamer/Markdown/PPTX/ODP/Jupyter/Reveal/Org/código/imagem; mantém rascunho em memória por 15 min (máx. 8) | nenhuma; `LIMITE_IMPORTACAO` 24 MB, 500 arquivos, `caminhoSeguro()` contra `..`/absoluto/`C:` (`vite/importacao.ts:35-46`), limite do ZIP descompactado (`:85-96`) | **substituir no cliente**: conversores são TS puro (`src/lib/importacao/`), executar em Web Worker e gravar no IndexedDB. **Hoje o site bloqueia tudo que não é `.ndjson/.json`** (`DashboardDialogs.svelte:82-83,446-451`) |
+| POST | `/api/importar/beamer` (`vite/servico.ts:380-382`) | recebe arquivos base64, descompacta ZIP, roda conversores Beamer/Markdown/PPTX/ODP/Jupyter/Reveal/Org/código/imagem; mantém rascunho em memória por 15 min (máx. 8) | nenhuma; `LIMITE_IMPORTACAO` 240 MB, 500 arquivos, `caminhoSeguro()` contra `..`/absoluto/`C:` (`vite/importacao.ts:35-46`), limite do ZIP descompactado (`:85-96`) | **substituir no cliente**: conversores são TS puro (`src/lib/importacao/`), executar em Web Worker e gravar no IndexedDB. **Hoje o site bloqueia tudo que não é `.ndjson/.json`** (`DashboardDialogs.svelte:82-83,446-451`) |
 | POST/DELETE | `/api/importar/beamer/:token` (`vite/servico.ts:383-397`) | grava a importação em `projetos/<nome>`/substitui projeto; `DELETE` cancela o rascunho | nenhuma; `nomeValido`, colisão de nome, gravação atômica | **só local**; a gravação passa a ser IndexedDB/OPFS no cliente |
 | GET/POST/PATCH | `/api/projetos/:nome/monitor` (`vite/servico.ts:398-426`) | estado do Modo Fonte ao Vivo; ativa/atualiza monitor, pausa, recompila | nenhuma; `nomeValido`; corpo opcional | **só local**; ler/escrever `origem/` exige disco. No site, só com `showDirectoryPicker` explícito (fora do escopo padrão) |
 | POST | `/api/projetos/:nome/monitor/converter` (`vite/servico.ts:424-426`) | converte fonte viva em projeto editável, grava vínculo | nenhuma; `nomeValido` | **só local** |
@@ -249,7 +249,7 @@ retenção de métricas é de 400 dias. O `STORAGE_TYPE` decide entre `/tmp` loc
   `/api/assets/*` e `/api/mock/*`. `GET /api/protected` tem auth, mas é rota de
   teste e deve sair.
 - Uploads: JSON global 10 MB; multer 10 MB (upload/live) e 25 MB × 50
-  (builder); PDF local 48 MB; importação local 24 MB/500 arquivos.
+  (builder); PDF local 48 MB; importação local 240 MB/500 arquivos.
 - Rate limiting: global 1000/15 min; auth 20/min; live 120/min + 20/min no
   start + 20/min no upload; code session 30/min; stats 120/min. **Builder,
   upload, lesson, assets e mock não têm limite específico** — só o global.

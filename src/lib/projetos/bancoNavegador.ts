@@ -7,7 +7,7 @@
  */
 
 import { abrir, paraNDJSON } from '../deck/ndjson.ts';
-import { esquecerImagensDoProjeto, externalizarImagens, internalizarImagens } from './imagensExternas.ts';
+import { esquecerImagensDoProjeto, externalizarImagens, internalizarImagens, persistirUrlsLocais } from './imagensExternas.ts';
 import {
   arquivoValido,
   assetValido,
@@ -35,6 +35,7 @@ const STORE_DECKS = 'decks';
 const STORE_ASSETS = 'assets';
 const STORE_ORIGENS = 'origens';
 const CHAVE_WORKSPACE = 'workspace';
+const LIMIAR_URLS_LOCAIS_EDITOR = 64 * 1024 * 1024;
 
 export const PASTA_NAVEGADOR_ID = 'navegador';
 export const PROJETO_GERAL_ID = 'geral';
@@ -447,6 +448,24 @@ export class BancoNavegador {
     return { nome: deck.nome, revisao: deck.revisao, texto: deck.texto };
   }
 
+  /** Abre decks com mídias grandes sem reconstruir todo o Base64 para o editor. */
+  async lerProjetoParaEditor(nome: string): Promise<ProjetoNoDisco | null> {
+    if (!nomeValido(nome)) return null;
+    const deck = await this.#backend.lerDeckBruto(nome);
+    if (!deck) return null;
+    if (!deck.texto.includes('imagens/') || typeof URL.createObjectURL !== 'function') {
+      return this.lerProjeto(nome);
+    }
+    const registros = (await this.#backend.listarAssets?.(nome))?.filter((asset) => asset.pasta === 'imagens') ?? [];
+    // Base64 e parsing do deck criam várias cópias do volume de imagens.
+    if (registros.reduce((total, asset) => total + asset.blob.size, 0) < LIMIAR_URLS_LOCAIS_EDITOR) {
+      return this.lerProjeto(nome);
+    }
+    const imagens = new Map(registros.map(({ arquivo, blob }) => [arquivo, blob]));
+    const texto = await internalizarImagens(nome, deck.texto, async (arquivo) => imagens.get(arquivo) ?? null, true);
+    return { nome: deck.nome, revisao: deck.revisao, texto };
+  }
+
   async salvarProjeto(nome: string, texto: string, revisao: string | null): Promise<ResultadoDoSalvamento> {
     if (!nomeValido(nome)) {
       return { ok: false, conflito: false, erro: `Nome de projeto inválido: "${nome}".`, revisao: null };
@@ -460,6 +479,9 @@ export class BancoNavegador {
         revisao: existente.revisao,
       };
     }
+    texto = await persistirUrlsLocais(texto, async (arquivo, blob, origem) => {
+      if (origem !== nome) await this.gravarImagem(nome, arquivo, blob);
+    });
     const novaRevisao = hashTexto(texto);
     const resumo = resumirTextoDeck(nome, texto);
     const modificadoEm = new Date().toISOString();
@@ -581,8 +603,7 @@ export class BancoNavegador {
   }
 
   /**
-   * Grava uma imagem já validada sem gerar URL de leitura: o importador do cliente
-   * embute a própria data URL no deck e só precisa do binário persistido.
+   * Grava o binário referenciado pelo deck importado sem gerar URL de leitura.
    */
   async gravarImagem(projeto: string, arquivo: string, blob: Blob): Promise<void> {
     if (!nomeValido(projeto)) throw new Error('Nome de projeto inválido.');

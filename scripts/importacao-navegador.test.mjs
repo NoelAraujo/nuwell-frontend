@@ -79,12 +79,16 @@ test('Beamer simples com imagens ao lado vira deck com data URLs e grava imagens
   const resultado = await importarNoNavegador({
     arquivos,
     projetoId: PROJETO_GERAL_ID,
+    devolverTextoComImagens: false,
     banco,
     ceder: async () => {},
   });
 
   assert.ok(resultado.id, 'a apresentação precisa ser criada no workspace');
   assert.ok(resultado.slides > 0);
+  assert.match(resultado.texto, /imagens\/[0-9a-f]+\.jpg/);
+  assert.doesNotMatch(resultado.texto, /data:image\/jpeg;base64,/);
+  assert.match((await backend.lerDeck(resultado.id)).texto, /imagens\/[0-9a-f]+\.jpg/);
   assert.ok(chamadas.assets.length > 0, 'as imagens precisam ir para o IndexedDB (memória no teste)');
   assert.ok(chamadas.assets.every((asset) => asset.pasta === 'imagens'));
   assert.ok(chamadas.assets.every((asset) => asset.projeto === resultado.id));

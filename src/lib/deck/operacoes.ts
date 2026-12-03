@@ -1,5 +1,6 @@
 /** Operações canônicas: JSON puro, transações atômicas e IDs estáveis. */
 import { CAMPOS_DE_APARENCIA, idDeSlide, validar, validarAparencia, type Deck } from './ndjson.ts';
+import { clonarJson as clone } from './clonarJson.ts';
 import { limparReferenciasAtividade } from '../blocos/atividade/ligacao.ts';
 import { renumerar } from './editar.ts';
 import { remover, type Grade } from './grade.ts';
@@ -20,7 +21,6 @@ export type Operacao =
   | { op: 'remove-slide'; s: string }
   | { op: 'move-slide'; s: string; depois: string | null };
 export type ResultadoTransacao = { ok: true; deck: Deck } | { ok: false; erro: string };
-const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const objeto = (valor: unknown): valor is Record<string, unknown> =>
   typeof valor === 'object' && valor !== null && !Array.isArray(valor);
 const CAMPOS_EDITAVEIS_DO_SLIDE = [

@@ -33,20 +33,24 @@ function responder(res: ServerResponse, status: number, data: unknown) {
   res.end(JSON.stringify(data));
 }
 
-async function lerTextoRequisicao(req: IncomingMessage): Promise<string> {
+const LIMITE_CORPO_PADRAO = Math.ceil(24 * 1024 * 1024 * 1.4);
+// Base64 ocupa 4 bytes a cada 3 bytes do arquivo, além do envelope JSON.
+const LIMITE_CORPO_IMPORTACAO = Math.ceil(LIMITE_IMPORTACAO * 1.4);
+
+async function lerTextoRequisicao(req: IncomingMessage, limite = LIMITE_CORPO_PADRAO): Promise<string> {
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
-    const data = Buffer.from(chunk);
+    const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += data.byteLength;
-    if (size > LIMITE_IMPORTACAO * 1.4) throw new Error('Pedido excede 32 MB.');
+    if (size > limite) throw new Error(`Pedido excede ${Math.floor(limite / (1024 * 1024))} MB.`);
     chunks.push(data);
   }
   return Buffer.concat(chunks).toString('utf8');
 }
 
-async function corpo(req: IncomingMessage): Promise<unknown> {
-  return JSON.parse(await lerTextoRequisicao(req));
+async function corpo(req: IncomingMessage, limite?: number): Promise<unknown> {
+  return JSON.parse(await lerTextoRequisicao(req, limite));
 }
 
 async function corpoOpcional(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -381,7 +385,8 @@ export async function criarServico(
           return responder(res, result.status, result.status === 200 ? result : { erro: result.erro });
         }
         if (path === '/api/importar/beamer' && req.method === 'POST') {
-          return responder(res, 200, await importador.preparar((await corpo(req)) as PedidoImportacao));
+          const pedido = (await corpo(req, LIMITE_CORPO_IMPORTACAO)) as PedidoImportacao;
+          return responder(res, 200, await importador.preparar(pedido));
         }
         const token = /^\/api\/importar\/beamer\/([a-f0-9-]+)$/.exec(path)?.[1];
         if (token && req.method === 'POST') {

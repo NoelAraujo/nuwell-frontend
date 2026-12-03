@@ -4,6 +4,7 @@
   import { slugDoTitulo } from '../deck/projetos';
   import { deckParaMarkdown, type ModoMarkdown } from '../markdown';
   import { autossave } from '../projetos/autossave.svelte';
+  import { embutirUrlsLocais } from '../projetos/imagensExternas';
   import { exportarPacoteNuwellBlob, importarPacoteNuwellArquivo } from '../projetos/pacoteNuwell';
   import { editor } from '../state/editor.svelte';
   import { idioma, t } from '../state/idioma.svelte';
@@ -334,7 +335,7 @@
     try {
       const projeto = autossave.nome || slugDoTitulo(editor.title);
       const { blob, assetsIncluidos, assetsFalharam } = await exportarPacoteNuwellBlob({
-        ndjson: editor.paraNDJSON(),
+        ndjson: await embutirUrlsLocais(editor.paraNDJSON()),
         titulo: editor.title,
         projeto,
       });
@@ -386,18 +387,27 @@
     else await abrirPacoteNuwell(file);
   }
 
-  function downloadNdjson() {
+  async function downloadNdjson() {
     fileMenuOpen = false;
-    const text = editor.paraNDJSON();
-    baixarBlob(
-      new Blob([text], { type: 'application/x-ndjson;charset=utf-8' }),
-      `${autossave.nome || slugDoTitulo(editor.title)}.ndjson`,
-    );
+    try {
+      const text = await embutirUrlsLocais(editor.paraNDJSON());
+      baixarBlob(
+        new Blob([text], { type: 'application/x-ndjson;charset=utf-8' }),
+        `${autossave.nome || slugDoTitulo(editor.title)}.ndjson`,
+      );
+    } catch {
+      editor.notificar(label('Não foi possível exportar o arquivo .ndjson', 'Could not export the .ndjson file'));
+    }
   }
 
-  function downloadMarkdown() {
+  async function downloadMarkdown() {
     fileMenuOpen = false;
-    const parsed = abrir(editor.paraNDJSON());
+    const textoDeck = await embutirUrlsLocais(editor.paraNDJSON()).catch(() => null);
+    if (textoDeck === null) {
+      editor.notificar(label('Não foi possível exportar o arquivo Markdown', 'Could not export the Markdown file'));
+      return;
+    }
+    const parsed = abrir(textoDeck);
     if (!parsed.ok) {
       editor.notificar(parsed.erro);
       return;

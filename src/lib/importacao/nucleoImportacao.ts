@@ -10,7 +10,7 @@
  * PPTX/ODP usam o mesmo caminho antes de entregar as entradas aos conversores.
  */
 
-import { abrir, paraNDJSON, type Deck } from '../deck/ndjson.ts';
+import { abrirDocumento, paraNDJSON, type Deck } from '../deck/ndjson.ts';
 import { arquivoValido, tipoDaImagem } from '../deck/projetos.ts';
 import { converterBeamer } from './beamer.ts';
 import { converterJupyter } from './jupyter.ts';
@@ -77,6 +77,7 @@ export interface ProgressoImportacaoNavegador {
 
 export interface OpcoesPrepararImportacao {
   principal?: string;
+  referenciarAssets?: boolean;
   signal?: AbortSignal;
   ceder?: () => Promise<void>;
   onprogresso?: (progresso: ProgressoImportacaoNavegador) => void;
@@ -202,7 +203,7 @@ function criarColetor(): ColetorPacote {
     const limpo = caminhoSeguro(nome);
     if (limpo.startsWith('__assets__/')) throw new Error('Pasta __assets__ é reservada ao importador.');
     if (arquivos.has(limpo)) throw new Error(`Arquivo repetido: ${limpo}`);
-    if (bytes.byteLength > LIMITE_IMPORTACAO) throw new Error('Arquivo excede 24 MB.');
+    if (bytes.byteLength > LIMITE_IMPORTACAO) throw new Error(`Arquivo excede ${formatarLimite(LIMITE_IMPORTACAO)}.`);
     if (arquivos.size >= LIMITE_ARQUIVOS_NAVEGADOR) {
       throw new Error(
         `O pacote descompactado excede ${formatarLimite(LIMITE_ARQUIVOS_DESCOMPACTADOS)} ou ${LIMITE_ARQUIVOS_NAVEGADOR} arquivos.`,
@@ -212,7 +213,8 @@ function criarColetor(): ColetorPacote {
   }
 
   function adicionarSimples(entrada: EntradaImportacao): void {
-    if (entrada.bytes.byteLength > LIMITE_IMPORTACAO) throw new Error('Arquivo excede 24 MB.');
+    if (entrada.bytes.byteLength > LIMITE_IMPORTACAO)
+      throw new Error(`Arquivo excede ${formatarLimite(LIMITE_IMPORTACAO)}.`);
     orcamento.entradas += 1;
     if (orcamento.entradas > LIMITE_ARQUIVOS_NAVEGADOR) {
       throw new Error(`Selecione até ${LIMITE_ARQUIVOS_NAVEGADOR} arquivos da apresentação.`);
@@ -242,7 +244,8 @@ function validarEntradas(entradas: ReadonlyArray<EntradaImportacao>): void {
     if (!entrada || typeof entrada.nome !== 'string' || !(entrada.bytes instanceof Uint8Array)) {
       throw new Error('Arquivo de importação inválido.');
     }
-    if (entrada.bytes.byteLength > LIMITE_IMPORTACAO) throw new Error('Arquivo excede 24 MB.');
+    if (entrada.bytes.byteLength > LIMITE_IMPORTACAO)
+      throw new Error(`Arquivo excede ${formatarLimite(LIMITE_IMPORTACAO)}.`);
   }
 }
 
@@ -486,6 +489,7 @@ async function resolverImagensDosSlides(params: {
   principal: string;
   graphicPaths: string[];
   diagnosticos: DiagnosticoImportacao[];
+  referenciarAssets?: boolean;
   signal?: AbortSignal;
   ceder?: () => Promise<void>;
   onprogresso?: (progresso: ProgressoImportacaoNavegador) => void;
@@ -493,6 +497,7 @@ async function resolverImagensDosSlides(params: {
   const { slides, arquivos, principal, graphicPaths, diagnosticos } = params;
   const dirPrincipal = dirname(principal);
   const assets = new Map<string, AssetNavegador>();
+  const referenciasPorBytes = new Map<Uint8Array, { extensao: string; referencia: string }>();
   const ceder = params.ceder ?? cederPadrao;
   let indice = 0;
 
@@ -524,6 +529,11 @@ async function resolverImagensDosSlides(params: {
       const caminho = candidatos[0]!;
       const bytes = arquivos.get(caminho)!;
       const ext = extensao(caminho);
+      const existente = referenciasPorBytes.get(bytes);
+      if (existente?.extensao === ext) {
+        block.data.imagem = existente.referencia;
+        continue;
+      }
       const arquivo = `${await nomeDoAsset(bytes)}.${ext}`;
       if (!arquivoValido(arquivo)) {
         diagnosticos.push({
@@ -537,7 +547,9 @@ async function resolverImagensDosSlides(params: {
 
       const tipo = tipoDaImagem(arquivo)!;
       assets.set(arquivo, { arquivo, bytes, tipo });
-      block.data.imagem = bytesParaDataUrl(bytes, tipo);
+      const referenciaFinal = params.referenciarAssets ? `imagens/${arquivo}` : bytesParaDataUrl(bytes, tipo);
+      referenciasPorBytes.set(bytes, { extensao: ext, referencia: referenciaFinal });
+      block.data.imagem = referenciaFinal;
     }
     indice += 1;
     params.onprogresso?.({
@@ -562,6 +574,9 @@ export async function prepararImportacaoNavegadorCore(
   for (const entrada of entradas) {
     lancarSeAbortado(opcoes.signal);
     if (ehArquivo(entrada)) {
+      if (entrada.size > LIMITE_IMPORTACAO) {
+        throw new Error(`Arquivo excede ${formatarLimite(LIMITE_IMPORTACAO)}.`);
+      }
       opcoes.onprogresso?.({
         estagio: 'prepare',
         fase: 'lendo',
@@ -614,9 +629,10 @@ export async function prepararImportacaoNavegadorCore(
   await ceder();
   lancarSeAbortado(opcoes.signal);
 
+  const arquivosParaResolver = opcoes.referenciarAssets ? new Map(arquivos) : arquivos;
   if (resultado.assetsExtraidos) {
     for (const [caminho, bytes] of Object.entries(resultado.assetsExtraidos)) {
-      if (!arquivos.has(caminho)) arquivos.set(caminho, bytes);
+      if (!arquivosParaResolver.has(caminho)) arquivosParaResolver.set(caminho, bytes);
     }
   }
   if (!resultado.deck.slides.length) throw new Error('A apresentação não contém slides importáveis.');
@@ -625,10 +641,11 @@ export async function prepararImportacaoNavegadorCore(
 
   const assets = await resolverImagensDosSlides({
     slides: resultado.deck.slides,
-    arquivos,
+    arquivos: arquivosParaResolver,
     principal,
     graphicPaths: extrairCaminhosGraficos(textos),
     diagnosticos: resultado.diagnosticos,
+    ...(opcoes.referenciarAssets && { referenciarAssets: true }),
     ...(opcoes.signal && { signal: opcoes.signal }),
     ceder,
     ...(opcoes.onprogresso && { onprogresso: opcoes.onprogresso }),
@@ -637,9 +654,9 @@ export async function prepararImportacaoNavegadorCore(
   lancarSeAbortado(opcoes.signal);
 
   opcoes.onprogresso?.({ estagio: 'prepare', fase: 'validando', detalhe: principal });
-  const texto = paraNDJSON(resultado.deck);
-  const validado = abrir(texto);
+  const validado = abrirDocumento(resultado.deck);
   if (!validado.ok) throw new Error(`Conversão inválida: ${validado.erro}`);
+  const texto = paraNDJSON(resultado.deck);
 
   return {
     deck: resultado.deck,

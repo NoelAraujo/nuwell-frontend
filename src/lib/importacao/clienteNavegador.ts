@@ -82,6 +82,8 @@ export interface OpcoesImportarNoNavegador extends OpcoesPrepararImportacao {
   pastaId?: string;
   titulo?: string;
   substituirId?: string;
+  /** O dashboard reabre o projeto pelo ID e dispensa hidratar o texto ao concluir. */
+  devolverTextoComImagens?: boolean;
   onprogress?: (estagio: EstagioImportacaoNavegador) => void;
   /** Injeção para testes; o app usa o singleton `bancoNavegador`. */
   banco?: BancoNavegador;
@@ -208,6 +210,7 @@ function prepararComWorker(
       worker.postMessage({
         entradas: [...entradas],
         ...(opcoes.principal && { principal: opcoes.principal }),
+        ...(opcoes.referenciarAssets && { referenciarAssets: true }),
       });
     } catch (erro) {
       falhaDoWorker('O navegador não conseguiu enviar os arquivos ao Worker de importação.', erro);
@@ -233,6 +236,7 @@ export async function prepararImportacaoNavegador(
   if (opcoes.signal?.aborted) throw erroAbortado();
   const opcoesCore: OpcoesPrepararImportacaoCore = {
     ...(opcoes.principal && { principal: opcoes.principal }),
+    ...(opcoes.referenciarAssets && { referenciarAssets: true }),
     ...(opcoes.signal && { signal: opcoes.signal }),
     ...(opcoes.ceder && { ceder: opcoes.ceder }),
     ...(opcoes.onprogresso && { onprogresso: opcoes.onprogresso }),
@@ -242,17 +246,28 @@ export async function prepararImportacaoNavegador(
 
 /**
  * Prepara, grava no IndexedDB e adota a apresentação no workspace ativo.
- * Mídia de PPTX/ODP nunca sobe: as imagens viram assets do navegador e data URLs no deck.
+ * Mídia de PPTX/ODP fica no IndexedDB e só é embutida quando o deck é lido.
  */
 export async function importarNoNavegador(opcoes: OpcoesImportarNoNavegador): Promise<ResultadoImportacaoNavegador> {
   const banco = opcoes.banco ?? bancoNavegador;
   const ceder = opcoes.ceder ?? cederPadrao;
 
   opcoes.onprogress?.('prepare');
-  const preparada = await prepararImportacaoNavegador(opcoes.arquivos, opcoes);
+  const preparada = await prepararImportacaoNavegador(opcoes.arquivos, { ...opcoes, referenciarAssets: true });
   lancarSeAbortado(opcoes.signal);
 
   opcoes.onprogress?.('commit');
+  async function gravarAssets(id: string): Promise<number> {
+    let gravados = 0;
+    for (const asset of preparada.assets) {
+      lancarSeAbortado(opcoes.signal);
+      await banco.gravarImagem(id, asset.arquivo, blobDeBytes(asset.bytes, asset.tipo));
+      gravados++;
+      await ceder();
+    }
+    return gravados;
+  }
+  let assetsGravados = opcoes.substituirId ? await gravarAssets(opcoes.substituirId) : 0;
   const gravada = await gravarDeckImportadoNoCliente({
     texto: preparada.texto,
     projetoId: opcoes.projetoId,
@@ -262,16 +277,17 @@ export async function importarNoNavegador(opcoes: OpcoesImportarNoNavegador): Pr
     banco,
   });
   if (!gravada.id) throw new Error('Não foi possível criar a apresentação no navegador.');
-  lancarSeAbortado(opcoes.signal);
+  if (!opcoes.substituirId) {
+    try {
+      assetsGravados = await gravarAssets(gravada.id);
+    } catch (erro) {
+      await banco.excluirProjeto(gravada.id);
+      throw erro;
+    }
+  }
 
-  let assetsGravados = 0;
   let origemGravada = 0;
   try {
-    for (const asset of preparada.assets) {
-      await banco.gravarImagem(gravada.id, asset.arquivo, blobDeBytes(asset.bytes, asset.tipo));
-      assetsGravados++;
-      await ceder();
-    }
     for (const [nome, bytes] of preparada.arquivos) {
       if (nome.startsWith('__assets__/')) continue;
       await banco.gravarOrigem(gravada.id, nome, blobDeBytes(bytes, 'application/octet-stream'));
@@ -281,7 +297,7 @@ export async function importarNoNavegador(opcoes: OpcoesImportarNoNavegador): Pr
   } catch (erro) {
     preparada.diagnosticos.push({
       nivel: 'aviso',
-      mensagem: `As imagens/originais não puderam ser gravados no navegador: ${
+      mensagem: `Os arquivos originais não puderam ser gravados no navegador: ${
         erro instanceof Error ? erro.message : String(erro)
       }`,
       arquivo: preparada.principal,
@@ -297,7 +313,7 @@ export async function importarNoNavegador(opcoes: OpcoesImportarNoNavegador): Pr
     ...(opcoes.pastaId && { pastaId: opcoes.pastaId }),
   });
 
-  const salvo = await banco.lerProjeto(gravada.id);
+  const salvo = opcoes.devolverTextoComImagens === false ? null : await banco.lerProjeto(gravada.id);
   const textoFinal = salvo?.texto ?? gravada.texto;
   const aberto = abrir(textoFinal);
   return {

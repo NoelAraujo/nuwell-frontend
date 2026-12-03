@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { strToU8, zipSync } from 'fflate';
 import { abrirArquivosNavegador, prepararImportacaoNavegador } from '../src/lib/importacao/clienteNavegador.ts';
-import { ErroZipSeguro } from '../src/lib/importacao/zipSeguro.ts';
+import { LIMITE_IMPORTACAO } from '../src/lib/importacao/pacote.ts';
+import { ErroZipSeguro, validarZipSeguro } from '../src/lib/importacao/zipSeguro.ts';
 
 const MB = 1024 * 1024;
 
@@ -34,7 +35,7 @@ function erroBomba(erro) {
 }
 
 /**
- * 30 MB com compressão moderada (~2:1): o ZIP continua abaixo de 24 MB e a
+ * 30 MB com compressão moderada (~2:1): o ZIP continua abaixo do teto reduzido e a
  * razão fica longe do teto, forçando o limite por entrada/total a agir.
  * Cada bloco de 8 KB tem 4 KB pseudoaleatórios repetidos na segunda metade.
  */
@@ -58,7 +59,7 @@ test('ZIP que declara 1 KB e descompacta 30 MB é abortado pelo tamanho real', (
   const zip = declararDescompactadoPequeno(zipSync({ 'enorme.bin': payloadModerado() }, { level: 9 }));
   assert.ok(zip.length < 24 * MB, `o pacote comprimido precisa caber em 24 MB (${zip.length} bytes)`);
   assert.throws(
-    () => abrirArquivosNavegador([{ nome: 'mentiroso.zip', bytes: zip }]),
+    () => validarZipSeguro(zip, { rotulo: 'mentiroso.zip', limiteTotal: 24 * MB, limitePorEntrada: 24 * MB }),
     (erro) =>
       erroBomba(erro) &&
       /limite descompactado|24 MB/.test(erro.message) &&
@@ -66,7 +67,7 @@ test('ZIP que declara 1 KB e descompacta 30 MB é abortado pelo tamanho real', (
   );
 });
 
-test('razão de compressão real acima do teto aborta mesmo abaixo de 24 MB', () => {
+test('razão de compressão real acima do teto aborta mesmo abaixo do limite em bytes', () => {
   const zip = zipSync({ 'zeros.txt': new Uint8Array(4 * MB) }, { level: 9 });
   assert.ok(zip.length < 64 * 1024, 'o conteúdo comprime muito');
   assert.throws(
@@ -86,12 +87,26 @@ test('ZIP aninhado com cabeçalho mentiroso não escapa do orçamento compartilh
   );
   assert.ok(externa.length < 24 * MB);
   assert.throws(
-    () => abrirArquivosNavegador([{ nome: 'aninhado.zip', bytes: externa }]),
+    () =>
+      validarZipSeguro(externa, {
+        rotulo: 'aninhado.zip',
+        expandirAninhados: true,
+        limiteTotal: 24 * MB,
+        limitePorEntrada: 24 * MB,
+      }),
     (erro) =>
       erroBomba(erro) &&
       /limite descompactado|24 MB/.test(erro.message) &&
       /proteção contra ZIP bomb/.test(erro.message),
   );
+});
+
+test('o orçamento da importação aceita 240 MB e recusa um byte a mais', () => {
+  assert.equal(LIMITE_IMPORTACAO, 240 * MB);
+  const bytes = new Uint8Array(LIMITE_IMPORTACAO + 1);
+  const noLimite = bytes.subarray(0, LIMITE_IMPORTACAO);
+  assert.equal(abrirArquivosNavegador([{ nome: 'grande.pptx', bytes: noLimite }]).get('grande.pptx'), noLimite);
+  assert.throws(() => abrirArquivosNavegador([{ nome: 'grande.pptx', bytes }]), /240 MB/);
 });
 
 test('ZIP aninhado legítimo é expandido com prefixo de caminho', () => {

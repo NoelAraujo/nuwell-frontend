@@ -28,6 +28,7 @@
 // ⚠️ Os imports de runtime levam `.ts` de propósito (é o que o Node exige no teste).
 
 import { tirarPadroesCodigo, validarDadosCodigo } from '../blocos/codigo/modelo.ts';
+import { clonarJson } from './clonarJson.ts';
 import {
   completarDadosTabela,
   tirarPadroesTabela,
@@ -788,6 +789,10 @@ export function parsear(texto: string): Resultado {
     }
   }
 
+  return parsearItens(itens);
+}
+
+function parsearItens(itens: unknown[]): Resultado {
   const erroCabecalho = erroDoCabecalho(itens[0]);
   if (erroCabecalho) return { ok: false, erro: erroCabecalho };
   const cabecalho = itens[0] as Cabecalho & Record<string, unknown>;
@@ -1142,7 +1147,15 @@ export function validar(deck: Deck): { ok: boolean; erros: string[] } {
  * problema (é a leitura estrita do F1). Nada é devolvido pela metade.
  */
 export function abrir(texto: string): Resultado {
-  const lido = parsear(texto);
+  return validarLeitura(parsear(texto));
+}
+
+/** Usa as mesmas regras do arquivo para normalizar e validar um deck em memória. */
+export function abrirDocumento(deck: Deck): Resultado {
+  return validarLeitura(parsearItens(clonarJson(serializar(deck))));
+}
+
+function validarLeitura(lido: Resultado): Resultado {
   if (!lido.ok) return lido;
   const conferido = validar(lido.deck);
   if (!conferido.ok) return { ok: false, erro: conferido.erros[0]! };

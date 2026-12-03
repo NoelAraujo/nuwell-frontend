@@ -564,6 +564,7 @@
       if (modoArmazenamento.ehNavegador) {
         const resLocal = await importarNoNavegador({
           arquivos: importFiles,
+          devolverTextoComImagens: false,
           principal: arquivosPrincipaisImport.length > 1 ? importPrincipal || undefined : undefined,
           projetoId: importProjetoId,
           pastaId: pastaHerdadaImport?.id,

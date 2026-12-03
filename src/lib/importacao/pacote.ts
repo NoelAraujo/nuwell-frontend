@@ -20,22 +20,19 @@ export interface PreviaImportacao {
   diagnosticos: DiagnosticoImportacao[];
   texto?: string;
 }
-export const LIMITE_IMPORTACAO = 24 * 1024 * 1024;
+export const LIMITE_IMPORTACAO_MB = 240;
+export const LIMITE_IMPORTACAO = LIMITE_IMPORTACAO_MB * 1024 * 1024;
 
 export async function arquivoParaBase64(file: File): Promise<string> {
-  let buffer: ArrayBuffer;
-  try {
-    buffer = await file.arrayBuffer();
-  } catch {
-    // O arquivo pode ter sido movido/excluído entre a seleção e a leitura.
-    throw new Error(`Não foi possível ler o arquivo "${file.name}".`);
-  }
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 8192) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  }
-  return btoa(binary);
+  return new Promise((resolve, reject) => {
+    const leitor = new FileReader();
+    leitor.onerror = () => reject(new Error(`Não foi possível ler o arquivo "${file.name}".`));
+    leitor.onload = () => {
+      const url = String(leitor.result);
+      resolve(url.slice(url.indexOf(',') + 1));
+    };
+    leitor.readAsDataURL(file);
+  });
 }
 
 export function formatarTamanhoArquivo(bytes: number): string {

@@ -10,6 +10,7 @@
   import { LAYOUTS } from '../data/layouts';
   import { slideAs } from '../data/slides';
   import { retangulos, type Grade } from '../deck/grade';
+  import { clonarJson } from '../deck/clonarJson';
   import type { DiagramRect, LayoutKey, LayoutMeasure, Measurement, Slide } from '../types';
 
   let { slide, onmeasure }: { slide: Slide; onmeasure: (measurement: Measurement) => void } = $props();
@@ -56,7 +57,7 @@
   }
 
   $effect(() => {
-    void $state.snapshot(slide);
+    void clonarJson(slide);
     onmeasure(measure());
   });
 </script>

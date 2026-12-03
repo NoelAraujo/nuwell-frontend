@@ -12,6 +12,7 @@
     arquivoParaBase64,
     formatarTamanhoArquivo,
     LIMITE_IMPORTACAO,
+    LIMITE_IMPORTACAO_MB,
     type PedidoImportacao,
     type PreviaImportacao,
   } from '../importacao/pacote';
@@ -164,7 +165,10 @@
       return;
     }
     if (totalBytes > LIMITE_IMPORTACAO) {
-      error = label('Selecione até 24 MB de arquivos.', 'Select up to 24 MB of files.');
+      error = label(
+        `Selecione até ${LIMITE_IMPORTACAO_MB} MB de arquivos.`,
+        `Select up to ${LIMITE_IMPORTACAO_MB} MB of files.`,
+      );
       return;
     }
     busy = true;

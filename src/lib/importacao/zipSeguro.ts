@@ -7,8 +7,8 @@
  * entregue pelo inflate, abortando antes de guardar o próximo.
  *
  * Limites (todos compartilhados entre ZIPs aninhados):
- * - orçamento total de bytes descompactados (padrão 24 MB);
- * - teto por entrada (padrão 24 MB);
+ * - orçamento total de bytes descompactados (padrão LIMITE_IMPORTACAO);
+ * - teto por entrada (padrão LIMITE_IMPORTACAO);
  * - razão de compressão real por entrada (padrão 500:1);
  * - número máximo de entradas (padrão 500).
  *

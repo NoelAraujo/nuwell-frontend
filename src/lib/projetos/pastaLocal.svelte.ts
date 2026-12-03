@@ -8,7 +8,7 @@
  * deck.schema.json), além de permitir configurar o caminho da pasta no servidor local.
  */
 
-import { externalizarImagens } from './imagensExternas.ts';
+import { externalizarImagens, persistirUrlsLocais } from './imagensExternas.ts';
 import { ARQUIVOS_DO_AGENTE, conteudoDoArquivoDoAgente } from './pacoteAgente.ts';
 
 const BANCO = 'nuwell-pasta-local';
@@ -166,7 +166,14 @@ class ControlePastaLocal {
       const projeto = await this.handle.getDirectoryHandle(nomeProjeto, { create: true });
       // Imagens locais (`data:`) vão para `imagens/<hash>` e o deck do disco guarda só a referência:
       // legível para o nuwell.py e para agentes, e sem MBs de base64 a cada autosave.
-      const { texto: textoDoDisco, novas } = await externalizarImagens(texto, (arquivo) =>
+      const textoComReferencias = await persistirUrlsLocais(texto, async (arquivo, blob) => {
+        const chave = `${nomeProjeto}/${arquivo}`;
+        if (this.#imagensEspelhadas.has(chave)) return;
+        const pastaImagens = await projeto.getDirectoryHandle('imagens', { create: true });
+        await this.#gravarArquivo(pastaImagens, arquivo, blob);
+        this.#imagensEspelhadas.add(chave);
+      });
+      const { texto: textoDoDisco, novas } = await externalizarImagens(textoComReferencias, (arquivo) =>
         this.#imagensEspelhadas.has(`${nomeProjeto}/${arquivo}`),
       );
       if (novas.length) {

@@ -4,7 +4,7 @@ import './exigir-limite-memoria.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, truncate, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
@@ -382,10 +382,15 @@ test(
 
       await abrirProjetos(page, origem);
       dialog = await abrirImportacao(page);
-      const msgEnorme = await importarComFalha(page, dialog, [
-        { name: 'enorme.md', mimeType: 'text/markdown', buffer: Buffer.alloc(24 * 1024 * 1024 + 1, 'a') },
-      ]);
-      assert.match(msgEnorme, /24(\.0)? MB|limite|excede/i, `mensagem fraca para arquivo enorme: ${msgEnorme}`);
+      const enorme = join(temporario, 'enorme.md');
+      await writeFile(enorme, '');
+      await truncate(enorme, 240 * 1024 * 1024 + 1);
+      const msgEnorme = await importarComFalha(page, dialog, enorme);
+      assert.match(
+        msgEnorme,
+        /240\.0 MB.*limite|limite.*240\.0 MB/i,
+        `mensagem fraca para arquivo enorme: ${msgEnorme}`,
+      );
 
       assert.deepEqual(requisicoesApiProjetos, [], 'o modo navegador não pode chamar /api/projetos*');
       assert.deepEqual(erros, [], 'sem erro de página/console');

@@ -11,6 +11,42 @@ import {
   PROJETO_GERAL_ID,
 } from '../src/lib/projetos/bancoNavegador.ts';
 
+test('deck com mídia grande abre com URL temporária e mantém a referência binária no IndexedDB', async () => {
+  const backend = criarBackendMemoria();
+  const banco = new BancoNavegador(backend);
+  const texto =
+    [
+      { f: 'nuwell/deck/1', v: 3, t: 'Grande' },
+      {
+        i: 's0000001',
+        T: 'slide',
+        d: { categoria: 'Capa', rodape: '', cantosRetos: false },
+        g: { base: 'coluna', colunas: [1], linhas: [1], areas: [['foto']], rolagem: true },
+      },
+      { i: 'foto', T: 'figura', d: { imagem: 'imagens/foto.png', alt: 'Capa' } },
+    ]
+      .map(JSON.stringify)
+      .join('\n') + '\n';
+  const { id } = await banco.workspaceCommand({
+    acao: 'criar-apresentacao',
+    titulo: 'Grande',
+    projetoId: PROJETO_GERAL_ID,
+    texto,
+  });
+  const imagem = new Blob([new Uint8Array(64 * 1024 * 1024)], { type: 'image/png' });
+  await banco.gravarImagem(id, 'foto.png', imagem);
+
+  const aberto = await banco.lerProjetoParaEditor(id);
+  assert.match(aberto.texto, /blob:/);
+  const editado = aberto.texto.replace('"categoria":"Capa"', '"categoria":"Capa revisada"');
+  const salvo = await banco.salvarProjeto(id, editado, aberto.revisao);
+  assert.equal(salvo.ok, true);
+  const persistido = await backend.lerDeck(id);
+  assert.match(persistido.texto, /imagens\/foto\.png/);
+  assert.doesNotMatch(persistido.texto, /blob:/);
+  assert.match((await banco.lerProjetoParaEditor(id)).texto, /Capa revisada/);
+});
+
 test('BancoNavegador inicializa pasta e projeto padrão e cria/edita apresentações', async () => {
   const banco = new BancoNavegador(criarBackendMemoria());
 
