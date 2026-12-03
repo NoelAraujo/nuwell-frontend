@@ -11,7 +11,6 @@
 import type { BlockDevice, KernelHandle } from 'unkernel/web';
 import type { OutputBlock, RunResult } from './outputBlocks';
 import type { RunLanguage } from './runCodeLanguages.ts';
-import { obterDistroLocalBytes } from './unkernelDistroStore';
 
 const UNKERNEL_TIMEOUT_MS = 20_000;
 
@@ -58,7 +57,8 @@ const RECIPES: Record<RunLanguage, UnkernelRecipe> = {
     ext: 'go',
     requiresDistro: true,
     tool: 'go',
-    buildShellCommand: (file) => `go run "${file}"`,
+    timeoutMs: 60_000,
+    buildShellCommand: (file) => `GOCACHE=/tmp/gocache go run "${file}"`,
   },
   rust: {
     ext: 'rs',
@@ -82,6 +82,7 @@ const RECIPES: Record<RunLanguage, UnkernelRecipe> = {
     ext: 'java',
     requiresDistro: true,
     tool: 'javac',
+    timeoutMs: 45_000,
     buildShellCommand: (file) => `javac -d /tmp/nuwell_run "${file}" && java -cp /tmp/nuwell_run Main`,
   },
   csharp: {
@@ -106,7 +107,7 @@ const RECIPES: Record<RunLanguage, UnkernelRecipe> = {
     ext: 'm',
     requiresDistro: true,
     tool: 'octave',
-    buildShellCommand: (file) => `octave --quiet --no-gui "${file}"`,
+    buildShellCommand: (file) => `XDG_RUNTIME_DIR=/tmp octave --quiet --no-gui "${file}"`,
   },
   julia: {
     ext: 'jl',
@@ -201,6 +202,7 @@ async function obterKernel(distroUrl: string): Promise<KernelHandle> {
 
     let handle: KernelHandle;
     if (distroUrl.startsWith('idb://')) {
+      const { obterDistroLocalBytes } = await import('./unkernelDistroStore');
       const local = await obterDistroLocalBytes();
       if (!local) {
         throw new Error('UNKERNEL_MISSING_DISTRO:Imagem local não encontrada no cache do navegador.');

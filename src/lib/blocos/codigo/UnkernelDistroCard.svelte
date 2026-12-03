@@ -32,12 +32,31 @@
   let inputArquivoEl = $state<HTMLInputElement | null>(null);
   let controller: AbortController | null = null;
 
+  const URL_IMAGEM_COMPILADORES = '/api/unkernel/distros/nuwell-compilers.erofs';
+  const usandoStreamingCompiladores = $derived(execucaoCodigo.unkernelDistroUrl === URL_IMAGEM_COMPILADORES);
   const ocupado = $derived(baixandoId !== null || importando);
   const porcentagem = $derived.by(() => {
     if (!progresso || !progresso.total || progresso.total <= 0) return null;
     return Math.min(100, Math.round((progresso.carregado / progresso.total) * 100));
   });
   const pt = $derived(idioma.atual === 'pt-BR');
+
+  async function ativarStreamingCompiladores() {
+    if (ocupado) return;
+    erro = null;
+    if (!execucaoCodigo.unkernelAtivo) {
+      execucaoCodigo.setUnkernelAtivo(true);
+    }
+    execucaoCodigo.setUnkernelDistroUrl(URL_IMAGEM_COMPILADORES);
+    await limparCacheUnkernel();
+    onpronto?.();
+  }
+
+  async function desativarStreaming() {
+    if (ocupado) return;
+    execucaoCodigo.setUnkernelDistroUrl('');
+    await limparCacheUnkernel();
+  }
 
   onMount(() => {
     void carregarMeta();
@@ -135,7 +154,24 @@
     </p>
   </div>
 
-  {#if metaLocal && execucaoCodigo.unkernelDistroUrl.startsWith('idb://')}
+  {#if usandoStreamingCompiladores}
+    <div class="unkernel-distro-status" role="status">
+      <div class="unkernel-distro-status-info">
+        <span class="unkernel-distro-badge">
+          <Icon name="check" />
+          <span>{pt ? 'Streaming sob demanda' : 'On-demand streaming'}</span>
+        </span>
+        <span class="unkernel-distro-name">nuwell-compilers.erofs</span>
+        <span class="unkernel-distro-size">
+          {pt ? 'C/C++, Go, Rust, Java, C#, Ruby, PHP, R, Fortran, Octave, Julia' : 'All compilers via HTTP Range'}
+        </span>
+      </div>
+      <button type="button" class="unkernel-distro-remove" onclick={desativarStreaming} disabled={ocupado}>
+        <Icon name="close" />
+        <span>{pt ? 'Desativar' : 'Disable'}</span>
+      </button>
+    </div>
+  {:else if metaLocal && execucaoCodigo.unkernelDistroUrl.startsWith('idb://')}
     <div class="unkernel-distro-status" role="status">
       <div class="unkernel-distro-status-info">
         <span class="unkernel-distro-badge">
@@ -180,11 +216,26 @@
   {/if}
 
   <div class="unkernel-distro-actions">
+    <button
+      type="button"
+      class="unkernel-distro-btn"
+      class:is-primary={!usandoStreamingCompiladores}
+      disabled={ocupado}
+      title={pt
+        ? 'Usa a imagem completa do Nuwell sob demanda (HTTP Range) sem baixar o arquivo inteiro.'
+        : 'Uses the full Nuwell compiler image on demand (HTTP Range) without downloading the full file.'}
+      onclick={ativarStreamingCompiladores}
+    >
+      <Icon name="play" />
+      <span>
+        {pt ? 'Usar todos os compiladores (online)' : 'Use all compilers (online)'}
+      </span>
+    </button>
+
     {#each DISTROS_OFICIAIS as distro (distro.id)}
       <button
         type="button"
         class="unkernel-distro-btn"
-        class:is-primary={distro.id === 'alpine' && !metaLocal}
         disabled={ocupado}
         title={pt ? distro.descricaoPt : distro.descricaoEn}
         onclick={() => baixar(distro.id)}
