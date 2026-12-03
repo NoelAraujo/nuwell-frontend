@@ -7,7 +7,6 @@
   import { inserirTabNoTextarea } from './textareaTab';
   import type { RunResult } from './execucao/outputBlocks';
   import { normalizeRunLanguage } from './execucao/runCodeLanguages';
-  import UnkernelDistroCard from './UnkernelDistroCard.svelte';
 
   let {
     open = false,
@@ -296,9 +295,6 @@
               <pre>{block.text}</pre>
             </div>
           {/each}
-          {#if result.meta === 'remote-disabled' || result.meta === 'unkernel-missing-distro' || result.meta === 'unkernel-missing-tool'}
-            <UnkernelDistroCard compacto onpronto={() => void run()} />
-          {/if}
         {/if}
       </div>
     </section>

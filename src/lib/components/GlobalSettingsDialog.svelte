@@ -20,7 +20,6 @@
   import { centralizar } from '../windows/retangulo';
   import Icon from './Icon.svelte';
   import SettingsSlider from './SettingsSlider.svelte';
-  import UnkernelDistroCard from '../blocos/codigo/UnkernelDistroCard.svelte';
   import {
     ESPACO_MAXIMO_DOS_BLOCOS,
     ESPACO_PADRAO_DOS_BLOCOS,
@@ -1280,65 +1279,13 @@
               <small>{t('settings.executionCodeHelp')}</small>
             </summary>
             <div class="settings-collapsible-body">
-              <div id="global-unkernel-code-row" class="settings-row">
-                <div>
-                  <b>
-                    {idioma.atual === 'pt-BR'
-                      ? 'Execução local via Linux no navegador (unkernel)'
-                      : 'Local browser Linux runtime (unkernel)'}
-                  </b>
-                  <p>
-                    {idioma.atual === 'pt-BR'
-                      ? 'Executa scripts Shell localmente no BusyBox embutido (WebAssembly) e permite compilar outras linguagens localmente usando uma imagem ARM64 (.erofs).'
-                      : 'Runs Shell scripts locally via built-in BusyBox (WebAssembly) and compiles other languages locally when an ARM64 (.erofs) image is configured.'}
-                  </p>
-                </div>
-                <button
-                  class="settings-switch"
-                  type="button"
-                  id="global-unkernel-code"
-                  role="switch"
-                  aria-label={idioma.atual === 'pt-BR'
-                    ? 'Execução local via Linux no navegador (unkernel)'
-                    : 'Local browser Linux runtime (unkernel)'}
-                  aria-checked={execucaoCodigo.unkernelAtivo}
-                  onclick={() => execucaoCodigo.alternarUnkernel()}
-                >
-                  <span></span>
-                </button>
-              </div>
-
-              {#if execucaoCodigo.unkernelAtivo}
-                <UnkernelDistroCard />
-
-                <label class="global-field" for="global-unkernel-distro">
-                  <span>
-                    {idioma.atual === 'pt-BR'
-                      ? 'Ou informe uma URL personalizada (.erofs)'
-                      : 'Or enter a custom .erofs URL'}
-                  </span>
-                  <input
-                    id="global-unkernel-distro"
-                    type="text"
-                    placeholder="/api/unkernel/distros/alpine.erofs"
-                    value={execucaoCodigo.unkernelDistroUrl}
-                    onchange={(event) => execucaoCodigo.setUnkernelDistroUrl(event.currentTarget.value)}
-                  />
-                  <small>
-                    {idioma.atual === 'pt-BR'
-                      ? 'Deixe vazio para usar apenas o BusyBox embutido (sh/bash), baixe acima para cache offline (idb://) ou informe uma URL HTTP/local de uma imagem ARM64 .erofs.'
-                      : 'Leave blank for built-in BusyBox (sh/bash) only, download above for offline cache (idb://), or enter an HTTP/local URL to an ARM64 .erofs image.'}
-                  </small>
-                </label>
-              {/if}
-
               <div id="global-remote-code-row" class="settings-row">
                 <div>
                   <b>{idioma.atual === 'pt-BR' ? 'Execução remota de código' : 'Remote code execution'}</b>
                   <p>
                     {idioma.atual === 'pt-BR'
-                      ? 'Fallback opcional para compilar linguagens sem imagem local via Judge0/Wandbox (JS, C, Python e Shell já rodam localmente).'
-                      : 'Optional fallback to compile languages without a local image via Judge0/Wandbox (JS, C, Python, and Shell run locally).'}
+                      ? 'Permite compilar outras linguagens via serviço externo (Python, JavaScript e C já rodam localmente no navegador).'
+                      : 'Allows compiling other languages via an external service (Python, JavaScript, and C already run locally in the browser).'}
                   </p>
                 </div>
                 <button

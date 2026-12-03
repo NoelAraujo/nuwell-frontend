@@ -10,7 +10,7 @@ import { runPython } from './pythonRuntime.ts';
 import { runRemote } from './remoteProviders.ts';
 import { runUnkernel } from './unkernelRuntime.ts';
 import type { RunResult } from './outputBlocks';
-import { getRuntimeStrategy, normalizeRunLanguage } from './runCodeLanguages.ts';
+import { getRuntimeStrategy, isNativeBrowserLanguage, normalizeRunLanguage } from './runCodeLanguages.ts';
 import { detectStdinReads, formatStdinDiagnostic } from './stdinDetector.ts';
 import { editorViewPreferences } from '../../../state/editorViewPreferences.ts';
 
@@ -40,13 +40,7 @@ const strings = {
 };
 
 export function canRunLocally(language: string): boolean {
-  const normalized = normalizeRunLanguage(language);
-  if (!normalized) return false;
-  if (normalized === 'javascript' || normalized === 'c' || normalized === 'python' || normalized === 'shell') {
-    return true;
-  }
-  const prefs = editorViewPreferences.ler();
-  return prefs.unkernelAtivo && Boolean(prefs.unkernelDistroUrl);
+  return isNativeBrowserLanguage(language);
 }
 
 export async function runCode(code: string, language: string, options: RunCodeOptions = {}): Promise<RunResult> {
@@ -78,7 +72,8 @@ export async function runCode(code: string, language: string, options: RunCodeOp
   }
   const prefs = editorViewPreferences.ler();
   const allowRemote = options.allowRemote ?? prefs.execucaoRemotaCodigo;
-  const useUnkernel = options.useUnkernel ?? prefs.unkernelAtivo;
+  // unkernel mantido no repositório para uso futuro, mas desativado por padrão no app
+  const useUnkernel = options.useUnkernel ?? false;
   const distroUrl = options.unkernelDistroUrl ?? prefs.unkernelDistroUrl;
 
   const escalateToRemote = async (): Promise<RunResult> => {
@@ -88,7 +83,7 @@ export async function runCode(code: string, language: string, options: RunCodeOp
           {
             kind: 'build',
             label: 'Execução remota desativada',
-            text: 'Configure uma imagem Linux ARM64 (.erofs) no unkernel para rodar localmente no navegador, ou ative "Execução remota de código" nas Configurações Globais.',
+            text: 'Python, JavaScript e C rodam diretamente no navegador. Para outras linguagens, ative "Execução remota de código" nas Configurações Globais.',
           },
         ],
         failed: true,

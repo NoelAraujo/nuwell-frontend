@@ -98,7 +98,7 @@ const DEFAULTS: EditorViewPreferences = {
   acento: 'petroleo',
   tema: 'light',
   execucaoRemotaCodigo: false,
-  unkernelAtivo: true,
+  unkernelAtivo: false,
   unkernelDistroUrl: '',
   autoEmbedUrls: true,
   pdfNormalizarZoom: true,

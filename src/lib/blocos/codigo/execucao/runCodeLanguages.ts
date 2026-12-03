@@ -109,6 +109,17 @@ export function normalizeRunLanguage(language: string | null | undefined): RunLa
 }
 
 /**
+ * Linguagens que rodam nativamente e sem fricção no navegador:
+ * - JavaScript (Web Worker, ~1 ms)
+ * - Python (Pyodide WASM)
+ * - C (PicoC WASM, ~30 ms)
+ */
+export function isNativeBrowserLanguage(language: string | null | undefined): boolean {
+  const normalized = normalizeRunLanguage(language);
+  return normalized === 'javascript' || normalized === 'python' || normalized === 'c';
+}
+
+/**
  * Por onde a linguagem executa. C, Python e JavaScript rodam local; o resto vai
  * para a rede.
  *

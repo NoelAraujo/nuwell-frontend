@@ -5,7 +5,8 @@
   import { groupCodeLinesIntoBlocks } from '../slides/codeBlockGrouping';
   import { t } from '../block-studio/i18n';
   import { contrastText, parseColor } from '../block-studio/cores';
-  import { normalizeRunLanguage } from '../blocos/codigo/execucao/runCodeLanguages';
+  import { isNativeBrowserLanguage, normalizeRunLanguage } from '../blocos/codigo/execucao/runCodeLanguages';
+  import { execucaoCodigo } from '../state/execucaoCodigo.svelte';
   import { tema } from '../state/tema.svelte';
   import Icon from './Icon.svelte';
 
@@ -68,7 +69,11 @@
   const useSoftWrap = $derived(softWrapOverride ?? softWrap);
   const highlightedLineNumbers = $derived(new Set(pinnedLines));
   const canRun = $derived(
-    interactive && executar !== false && Boolean(onrun) && normalizeRunLanguage(language) !== null,
+    interactive &&
+      executar !== false &&
+      Boolean(onrun) &&
+      (isNativeBrowserLanguage(language) ||
+        (execucaoCodigo.remotaPermitida && normalizeRunLanguage(language) !== null)),
   );
   const hasExplicitBackground = $derived(Boolean(backgroundColor && parseColor(backgroundColor)));
   const explicitIsDark = $derived(

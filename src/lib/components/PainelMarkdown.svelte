@@ -2748,7 +2748,7 @@
   }
 
   .md-gutter {
-    padding: 12px 0;
+    padding: 12px 0 36px;
     overflow: hidden;
     background: var(--surface-sunken);
     border-right: 1px solid var(--line-soft);
@@ -2821,7 +2821,7 @@
   .md-backdrop {
     position: absolute;
     inset: 0;
-    padding: 12px 0;
+    padding: 12px 0 36px;
     overflow: hidden;
     pointer-events: none;
     user-select: none;
@@ -2872,7 +2872,7 @@
   .md-badges-layer {
     position: absolute;
     inset: 0;
-    padding: 12px 0;
+    padding: 12px 0 36px;
     overflow: hidden;
     pointer-events: none;
     z-index: var(--layer-menu-inline);
@@ -3072,7 +3072,7 @@
     position: absolute;
     inset: 0;
     margin: 0;
-    padding: 12px 16px;
+    padding: 12px 36px 36px 16px;
     border: 0;
     background: transparent;
     color: var(--ink);
@@ -3117,6 +3117,11 @@
   .md-textarea.is-wrapped {
     white-space: pre-wrap;
     overflow-wrap: break-word;
+    scrollbar-gutter: stable;
+  }
+
+  .md-highlight-layer.is-wrapped {
+    padding-right: 16px;
   }
 
   .md-find-bar {
