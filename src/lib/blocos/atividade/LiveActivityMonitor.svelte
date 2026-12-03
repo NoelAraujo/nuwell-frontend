@@ -25,6 +25,14 @@
     rotuloModalidadeAtividade,
   } from './formatacao';
   import { ControlePausaSessao } from './pausaSessao.svelte';
+  import {
+    baixarCsv,
+    construirRodadaDoProgresso,
+    gerarCsvRodada,
+    nomeArquivoCsv,
+    salvarRodadaNoHistorico,
+  } from './historicoRodadas';
+  import { autossave } from '../../projetos/autossave.svelte';
 
   const en = $derived(idioma.atual === 'en-US');
   const txt = (pt: string, inglês: string) => (en ? inglês : pt);
@@ -158,6 +166,14 @@
   }
   const nomeDaOpcao = (id: string) => opcoes.find((opcao) => opcao.id === id)?.text ?? id;
   const porcentagem = (id: string) => calcularPorcentagemOpcao(contagens, id, totalRespondido);
+
+  function exportarCsvAtual() {
+    if (!progresso) return;
+    const salva =
+      salvarRodadaNoHistorico(autossave.nome || 'padrao', progresso, codigo) ??
+      construirRodadaDoProgresso(progresso, 1, codigo);
+    baixarCsv(gerarCsvRodada(salva), nomeArquivoCsv(salva.modalidade, salva.numero));
+  }
 </script>
 
 <aside
@@ -421,6 +437,9 @@
                 ? ` · correta: ${nomeDaOpcao(idCorreta)}`
                 : ''}
             </span>
+            <button type="button" class="lam-csv" onclick={exportarCsvAtual}>
+              {txt('Baixar CSV', 'Download CSV')}
+            </button>
             <button type="button" onclick={() => liveActivityStore.dismissMonitor()}>Fechar</button>
           {/if}
         </footer>

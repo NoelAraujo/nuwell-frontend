@@ -21,6 +21,18 @@
   import { idLivre } from '../../deck/editar';
   import { idioma } from '../../state/idioma.svelte';
   import { lerPreferenciasAtividade, salvarPreferenciasAtividade } from '../../state/preferenciasAtividade';
+  import { autossave } from '../../projetos/autossave.svelte';
+  import { liveActivityStore } from '../../backend/liveActivityStore.svelte';
+  import {
+    baixarCsv,
+    gerarCsvRodada,
+    gerarCsvRodadas,
+    limparHistoricoDoBloco,
+    listarRodadasDoBloco,
+    nomeArquivoCsv,
+    removerRodadaDoHistorico,
+    type RodadaAtividade,
+  } from '../../blocos/atividade/historicoRodadas';
   import type { Block, BlockAppearance, BlockType } from '../../types';
   import { colorsMatch, contrastText, palette } from '../cores';
   import { t } from '../i18n';
@@ -29,6 +41,7 @@
     dados,
     aparencia = {},
     ferramenta,
+    chaveBloco = '',
     atualizar,
     atualizarAparencia,
     irmaos,
@@ -39,6 +52,8 @@
     dados: DadosAtividade;
     aparencia?: BlockAppearance;
     ferramenta: string;
+    /** Identificador `${slideId}:${blockId}` usado para listar rodadas salvas desta atividade. */
+    chaveBloco?: string;
     atualizar: (patch: Record<string, unknown>, unset?: string[]) => void;
     atualizarAparencia?: (patch: Partial<BlockAppearance> | null) => void;
     /** Os outros blocos do slide (já existentes), na ordem de leitura. */
@@ -268,6 +283,42 @@
     if (valor === PADRAO_ALUNOS) atualizar({}, ['maxStudents']);
     else atualizar({ maxStudents: valor });
   }
+
+  let revisaoHistorico = $state(0);
+  const rodadasHistorico = $derived.by(() => {
+    void revisaoHistorico;
+    void liveActivityStore.historicoVersao;
+    return listarRodadasDoBloco(autossave.nome || 'padrao', chaveBloco);
+  });
+
+  function formatarDataRodada(ms: number): string {
+    return new Date(ms).toLocaleString(en ? 'en-US' : 'pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  function baixarRodada(rodada: RodadaAtividade) {
+    baixarCsv(gerarCsvRodada(rodada), nomeArquivoCsv(rodada.modalidade, rodada.numero));
+  }
+
+  function baixarTodasRodadas() {
+    if (!rodadasHistorico.length) return;
+    baixarCsv(gerarCsvRodadas(rodadasHistorico), nomeArquivoCsv(rodadasHistorico[0]!.modalidade));
+  }
+
+  function apagarRodada(id: string) {
+    removerRodadaDoHistorico(autossave.nome || 'padrao', chaveBloco, id);
+    revisaoHistorico += 1;
+  }
+
+  function limparHistorico() {
+    limparHistoricoDoBloco(autossave.nome || 'padrao', chaveBloco);
+    revisaoHistorico += 1;
+  }
+
   const CAMPOS_COR = $derived([
     { chave: 'corFundo', rotulo: palavras.corFundo, tipo: 'background', padrao: '#ffffff' },
     { chave: 'corTexto', rotulo: palavras.corTexto, tipo: 'text', padrao: '#111827' },
@@ -594,6 +645,62 @@ Qual é o valor da integral?
         </p>
       {/if}
     </div>
+
+    <div class="settings-subsection atv-historico" data-historico-rodadas>
+      <div class="atv-historico-topo">
+        <span class="studio-field-label">{en ? 'Round history (CSV)' : 'Histórico de rodadas (CSV)'}</span>
+        {#if rodadasHistorico.length > 0}
+          <div class="atv-historico-acoes">
+            <button type="button" class="atv-hist-btn" onclick={baixarTodasRodadas}>
+              {en ? 'Download all (CSV)' : 'Baixar todas (CSV)'}
+            </button>
+            <button type="button" class="atv-hist-btn is-sutil" onclick={limparHistorico}>
+              {en ? 'Clear' : 'Limpar'}
+            </button>
+          </div>
+        {/if}
+      </div>
+      {#if rodadasHistorico.length === 0}
+        <p class="atv-dica">
+          {en
+            ? 'Each ended round of this activity is saved here so you can export student answers as CSV.'
+            : 'Cada rodada encerrada desta atividade fica salva aqui para baixar as respostas em CSV.'}
+        </p>
+      {:else}
+        <ul class="atv-historico-lista">
+          {#each [...rodadasHistorico].reverse() as rodada (rodada.id)}
+            <li class="atv-historico-item">
+              <div class="atv-historico-info">
+                <strong>
+                  {en ? `Round ${rodada.numero}` : `Rodada ${rodada.numero}`}
+                  {#if rodada.sessao}· {rodada.sessao}{/if}
+                </strong>
+                <span>
+                  {formatarDataRodada(rodada.encerradaEm || rodada.iniciadaEm)}
+                  · {rodada.totalRespondidos}/{rodada.totalParticipantes}
+                  {en ? 'answered' : 'responderam'}
+                  {#if typeof rodada.totalAcertos === 'number' && rodada.totalRespondidos > 0}
+                    · {rodada.totalAcertos}
+                    {en ? 'correct' : 'acertos'} ({Math.round((rodada.totalAcertos / rodada.totalRespondidos) * 100)}%)
+                  {/if}
+                </span>
+              </div>
+              <div class="atv-historico-acoes">
+                <button type="button" class="atv-hist-btn" onclick={() => baixarRodada(rodada)}>CSV</button>
+                <button
+                  type="button"
+                  class="atv-hist-btn is-sutil"
+                  aria-label={en ? `Delete round ${rodada.numero}` : `Remover rodada ${rodada.numero}`}
+                  onclick={() => apagarRodada(rodada.id)}
+                >
+                  ✕
+                </button>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
   {:else if ferramenta === 'activityAppearance'}
     <div class="settings-subsection">
       {#each CAMPOS_COR as campo (campo.chave)}
@@ -833,5 +940,72 @@ Qual é o valor da integral?
     margin: 2px 0 0;
     color: var(--muted);
     font-size: 0.88em;
+  }
+  .atv-historico {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .atv-historico-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .atv-historico-acoes {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .atv-historico-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .atv-historico-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--ink) 2.5%, transparent);
+  }
+  .atv-historico-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    font-size: 0.86em;
+  }
+  .atv-historico-info span {
+    color: var(--muted);
+    font-size: 0.92em;
+  }
+  .atv-hist-btn {
+    padding: 4px 9px;
+    border: 1px solid var(--line-strong, var(--line));
+    border-radius: 5px;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.82em;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .atv-hist-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .atv-hist-btn.is-sutil {
+    color: var(--muted);
   }
 </style>

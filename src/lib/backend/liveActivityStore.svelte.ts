@@ -18,6 +18,8 @@ import {
   type InteractiveActivityProgress,
   type StartInteractiveActivityRequest,
 } from './liveActivity';
+import { autossave } from '../projetos/autossave.svelte';
+import { salvarRodadaNoHistorico } from '../blocos/atividade/historicoRodadas';
 
 export type LiveActivityStoreStatus = 'idle' | 'starting' | 'active' | 'ending' | 'ended' | 'error';
 
@@ -35,6 +37,8 @@ export class LiveActivityStore {
   /** Avisos não bloqueantes do preparo da atividade (ex.: figura que não coube no enunciado). */
   avisos = $state<string[]>([]);
   lastUpdatedAt = $state<number | null>(null);
+  /** Incrementa sempre que uma rodada encerrada é gravada no histórico local. */
+  historicoVersao = $state(0);
 
   get hasActivity(): boolean {
     return this.activeProgress !== null;
@@ -54,6 +58,14 @@ export class LiveActivityStore {
     this.status = progresso.activity.status === 'ended' ? 'ended' : 'active';
     if (progresso.activity.sessionCode && !sessionStore.accessCode) {
       sessionStore.setAccessCode(progresso.activity.sessionCode);
+    }
+    if (progresso.activity.status === 'ended') {
+      const salva = salvarRodadaNoHistorico(
+        autossave.nome || 'padrao',
+        progresso,
+        sessionStore.accessCode || sessionStore.sessionId,
+      );
+      if (salva) this.historicoVersao += 1;
     }
     this.ajustarPolling();
   }

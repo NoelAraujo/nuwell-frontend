@@ -1127,6 +1127,7 @@
                             dados={bloco.data}
                             aparencia={bloco.aparencia ?? {}}
                             ferramenta={estadoEstudio.ferramentaAtiva}
+                            chaveBloco={sessaoEstudio.slide ? `${sessaoEstudio.slide.id}:${bloco.id}` : ''}
                             atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
                             atualizarAparencia={(patch) => sessaoEstudio.atualizarAparencia(patch)}
                             irmaos={sessaoEstudio.slide?.blocks.filter((item) => item.id !== bloco.id) ?? []}
