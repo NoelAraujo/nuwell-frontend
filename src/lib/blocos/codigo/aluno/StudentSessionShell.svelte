@@ -61,6 +61,7 @@
 
   const initialCode = readInitialCodeFromUrl();
   const initialIdentity = initialCode ? readSessionIdentity(initialCode) : null;
+  const shouldAutoJoinInitial = normalizarCodigoAcesso(initialCode).length >= 3;
 
   let accessCodeInput = $state(initialCode || sessionStore.accessCode || '');
   let studentId = $state(initialIdentity?.studentId || getStableStudentId());
@@ -68,7 +69,8 @@
   let joinedStudentName = $state('');
   let authToken = $state<string | null>(null);
   let temAtividadeInterativa = $state(false);
-  let joining = $state(false);
+  let joining = $state(shouldAutoJoinInitial);
+  let autoJoining = $state(shouldAutoJoinInitial);
   let joinError = $state<string | null>(null);
   let sessionPaused = $state(false);
 
@@ -470,6 +472,7 @@
           : 'Não foi possível conectar ao servidor da atividade.';
     } finally {
       joining = false;
+      autoJoining = false;
     }
   }
 
@@ -535,6 +538,9 @@
     activeActivity = null;
     dismissedActivityId = '';
     completedActivityId = '';
+    if (typeof window !== 'undefined' && (window.location.pathname !== '/join' || window.location.search)) {
+      window.history.replaceState(null, '', '/join');
+    }
   }
 
   function handleReturnToWaiting() {
@@ -554,7 +560,7 @@
     };
     window.addEventListener('pagehide', onPageHide);
 
-    if (initialCode && initialIdentity?.joined && initialIdentity.studentName) {
+    if (shouldAutoJoinInitial) {
       void joinSession();
     }
 
@@ -573,7 +579,19 @@
 
 <div class="student-shell">
   {#if !isJoined}
-    <StudentJoinForm bind:accessCodeInput {joining} {joinError} onsubmit={joinSession} />
+    {#if autoJoining}
+      <main class="student-main">
+        <section class="waiting-card" aria-live="polite" aria-busy="true">
+          <div class="waiting-pulse" aria-hidden="true"></div>
+          <h2 class="waiting-title">Entrando na sessão...</h2>
+          <p class="waiting-subtitle">
+            Conectando à sessão <strong>{formatarCodigoAcesso(normalizarCodigoAcesso(accessCodeInput))}</strong>.
+          </p>
+        </section>
+      </main>
+    {:else}
+      <StudentJoinForm bind:accessCodeInput {joining} {joinError} onsubmit={joinSession} />
+    {/if}
   {:else}
     <header class="student-header">
       <div class="header-left">

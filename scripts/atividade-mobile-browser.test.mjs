@@ -227,7 +227,6 @@ async function abrirAluno(contexto) {
   const erros = [];
   pagina.on('pageerror', (erro) => erros.push(erro.stack || erro.message));
   await pagina.goto(`${base}/join?code=${CODIGO}`, { waitUntil: 'domcontentloaded' });
-  await pagina.getByLabel('Código da sessão').waitFor({ timeout: 30_000 });
   await entrarComoAluno(pagina, 'Ada');
   return { pagina, erros };
 }

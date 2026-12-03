@@ -170,14 +170,12 @@ test('aluno entra por /join/<código> e renomeia pelo backend real', { timeout: 
     const codigo = (await monitor.locator('.lam-codigo').innerText()).trim().replace(/-/g, '');
     assert.match(codigo, /^[A-Z0-9]{8}$/);
 
-    // Entrada pelo CAMINHO `/join/<código>` (não pela query string): o código
-    // deve vir preenchido do pathname e o aluno deve entrar na mesma sessão.
+    // Entrada pelo CAMINHO `/join/<código>` (não pela query string): entra
+    // automaticamente na sessão sem pedir um segundo clique em "Entrar na sessão".
     await aluno.goto(`${base}/join/${codigo}`, { waitUntil: 'domcontentloaded' });
-    const campoCodigo = aluno.getByLabel('Código da sessão');
-    await campoCodigo.waitFor({ timeout: 15000 });
-    assert.equal(await campoCodigo.inputValue(), codigo, '/join/<código> preenche o código da sessão');
     assert.equal(new URL(aluno.url()).pathname, `/join/${codigo}`);
     await entrarComoAluno(aluno, 'Ana');
+    assert.equal(await aluno.getByRole('button', { name: 'Entrar na sessão' }).count(), 0);
 
     await aluno.locator('.atv-aluno[data-modalidade="quiz"]').waitFor({ timeout: 15000 });
     await aluno.locator('.student-header .nome', { hasText: 'Ana' }).waitFor({ timeout: 15000 });

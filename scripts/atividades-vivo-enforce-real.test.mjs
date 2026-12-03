@@ -97,10 +97,6 @@ async function esperarAluno(pagina, seletor) {
 
 async function entrarAluno(pagina) {
   await pagina.goto(`${base}/join/${codigo}`, { waitUntil: 'domcontentloaded' });
-  const campo = pagina.getByLabel('Código da sessão');
-  await campo.waitFor({ timeout: 20000 });
-  assert.equal(await campo.inputValue(), codigo, 'o código vem preenchido do caminho /join/<código>');
-  await pagina.getByRole('button', { name: 'Entrar na sessão' }).click();
   await pagina.locator('.student-header .nome').waitFor({ timeout: 20000 });
   return (await pagina.locator('.student-header .nome').innerText()).trim();
 }

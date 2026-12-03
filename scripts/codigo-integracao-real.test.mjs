@@ -291,9 +291,8 @@ test(
       assert.match(sessionCode, /^[A-Z0-9]{8}$/);
 
       await verificarLateraisEArrasto(teacherPage, monitor);
-      // Aluno entra pelo /join?code=...
+      // Aluno entra direto pelo /join?code=...
       await studentPage.goto(`${baseUrl}/join?code=${sessionCode}`, { waitUntil: 'domcontentloaded' });
-      await studentPage.getByLabel('Código da sessão').waitFor({ timeout: 15000 });
       await entrarComoAluno(studentPage, 'Carlos');
       try {
         await studentPage.locator('.typing-activity').waitFor({ timeout: 10000 });

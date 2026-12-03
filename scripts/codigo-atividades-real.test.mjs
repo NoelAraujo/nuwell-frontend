@@ -208,7 +208,6 @@ test('atividades de código reais: digitação e reconstrução, professor × al
     );
 
     await aluno.goto(`${base}/join?code=${codigoDigitacao}`, { waitUntil: 'domcontentloaded' });
-    await aluno.getByLabel('Código da sessão').waitFor({ timeout: 15000 });
     await entrarComoAluno(aluno, 'Carlos');
     await esperarAluno('.typing-activity');
 

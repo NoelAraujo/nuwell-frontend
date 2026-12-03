@@ -1,13 +1,13 @@
-// Entrada do aluno nos testes de navegador. O formulário de entrada não pede mais nome: o servidor
-// atribui um animal e o aluno pode trocá-lo depois. Este auxiliar entra na sessão e, se um nome for
-// dado, usa a própria troca de nome da tela (assim a troca também é exercitada).
+// Entrada do aluno nos testes de navegador. Quando a URL já traz o código (`/join?code=...` ou
+// `/join/<código>`), o aluno entra automaticamente sem passar pelo formulário. O servidor atribui
+// um animal e o aluno pode trocá-lo depois; se um nome for dado, este auxiliar usa a troca de nome.
 
 /**
- * @param {import('playwright').Page} pagina aluno já em /join, com o campo de código preenchido
+ * @param {import('playwright').Page} pagina aluno já navegando para `/join?code=...` ou `/join/<código>`
  * @param {string} [nome] nome desejado (omitido = fica com o animal)
  */
 export async function entrarComoAluno(pagina, nome) {
-  await pagina.getByRole('button', { name: 'Entrar na sessão' }).click();
+  await pagina.locator('.student-header .nome').waitFor({ timeout: 20000 });
   if (!nome) return;
   await pagina.getByRole('button', { name: 'Trocar nome' }).click({ timeout: 15000 });
   await pagina.getByLabel('Novo nome').fill(nome);

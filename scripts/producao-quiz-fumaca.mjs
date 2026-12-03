@@ -49,7 +49,6 @@ try {
     ws.on('socketerror', (e) => console.log('[aluno] websocket erro:', e));
   });
   await aluno.goto(`${base}/join/${codigo}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await aluno.getByRole('button', { name: 'Entrar na sessão' }).click();
   await aluno.locator('.student-header .nome').waitFor({ timeout: 30000 });
   console.log('aluno entrou como:', (await aluno.locator('.student-header .nome').innerText()).trim());
   const opcao = aluno.locator('[data-opcao]').first();
