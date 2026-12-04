@@ -1,8 +1,11 @@
 <script lang="ts">
   import NumberValueInput from '../../components/NumberValueInput.svelte';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
+  import { HEATMAP_PALETTES } from '../../../../vendor/equation-engine/origem/src/lib/math/shared/heatmap-palettes';
+  import EquacaoPaletaDropdown from './EquacaoPaletaDropdown.svelte';
   import SeletorConfig from './SeletorConfig.svelte';
   import type { ConfigField } from './graficos/tipos';
+  import type { OpcaoPaleta } from './paletas';
   import './controles.css';
 
   /**
@@ -21,16 +24,12 @@
     onchange: (chave: string, valor: unknown) => void;
   } = $props();
 
-  const PALETA_PADRAO = [
-    { value: 'bicolor', label: 'Duas cores' },
-    { value: 'monochrome', label: 'Monocromática' },
-    { value: 'viridis', label: 'Viridis' },
-    { value: 'plasma', label: 'Plasma' },
-    { value: 'inferno', label: 'Inferno' },
-    { value: 'magma', label: 'Magma' },
-    { value: 'cividis', label: 'Cividis' },
-    { value: 'turbo', label: 'Turbo' },
-  ];
+  function paletasDoCampo(field: ConfigField): OpcaoPaleta[] {
+    if (!field.choices?.length) return HEATMAP_PALETTES;
+    const permitidas = new Set(field.choices.map((item) => item.value));
+    const filtradas = HEATMAP_PALETTES.filter((item) => permitidas.has(item.key));
+    return filtradas.length ? filtradas : HEATMAP_PALETTES;
+  }
   function fieldId(key: string) {
     return `eq-config-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
   }
@@ -108,16 +107,28 @@
   />
 {/snippet}
 
+{#snippet campoPaleta(field: ConfigField)}
+  <div class="studio-control-field">
+    <EquacaoPaletaDropdown
+      paletas={paletasDoCampo(field)}
+      valor={String(valor(field.key) ?? 'bicolor')}
+      rotulo={field.label}
+      onchange={(value) => onchange(field.key, value)}
+    />
+    {#if field.hint}<small class="studio-control-note">{field.hint}</small>{/if}
+  </div>
+{/snippet}
+
 {#snippet campoTexto(field: ConfigField)}
   {@const id = fieldId(field.key)}
   <label class="studio-control-field" for={id}>
     <span id={`${id}-label`}>{field.label}</span>
-    {#if field.type === 'choice' || field.type === 'palette'}
+    {#if field.type === 'choice'}
       <SeletorConfig
         {id}
         rotuloId={`${id}-label`}
         valor={String(valor(field.key))}
-        opcoes={field.choices ?? PALETA_PADRAO}
+        opcoes={field.choices ?? []}
         onchange={(value) => onchange(field.key, value)}
       />
     {:else}
@@ -156,6 +167,8 @@
     {@render campoInterruptor(field)}
   {:else if field.type === 'range'}
     {@render campoFaixa(field)}
+  {:else if field.type === 'palette'}
+    {@render campoPaleta(field)}
   {:else if field.type === 'number'}
     {@render campoNumerico(field)}
   {:else}

@@ -36,6 +36,9 @@
     largura = $state(0),
     paraCima = $state(false);
 
+  const categoriasDisponiveis = $derived(
+    CATEGORIAS_PALETA.filter((cat) => paletas.some((item) => categoriaDaPaleta(item.key) === cat)),
+  );
   const visiveis = $derived(paletas.filter((item) => categoriaDaPaleta(item.key) === categoria));
   const faixa = (cores: string[]) => (invertido ? [...cores].reverse() : cores);
   const gravar = (proxima: string, inverter = invertido) => onchange(proxima + (inverter ? '_reversed' : ''));
@@ -43,9 +46,10 @@
   function posicionar() {
     if (!gatilho || !lista) return;
     const caixa = gatilho.getBoundingClientRect();
+    const larguraPopover = Math.max(caixa.width, 260);
     const abaixo = window.innerHeight - caixa.bottom;
     paraCima = abaixo < 320 && caixa.top > abaixo;
-    esquerda = caixa.left;
+    esquerda = Math.max(8, Math.min(caixa.left, window.innerWidth - larguraPopover - 8));
     largura = caixa.width;
     topo = paraCima ? Math.max(8, caixa.top - lista.offsetHeight - 4) : caixa.bottom + 4;
   }
@@ -84,9 +88,29 @@
     };
   });
 
-  // O estúdio é um <dialog> modal (camada de topo): um popover no <body> ficaria atrás dele. Monta dentro do próprio dialog.
+  // Promove o popover para a camada de topo nativa (`popover="manual"` + `showPopover()`),
+  // escapando tanto de `<dialog:modal>` quanto de `overflow: hidden` / `transform` em `JanelaFlutuante`.
   function montar(no: HTMLElement) {
-    const raiz = (gatilho?.closest('dialog') as HTMLElement | null) ?? document.body;
+    if (typeof no.showPopover === 'function') {
+      try {
+        no.showPopover();
+        return {
+          destroy() {
+            try {
+              if (no.matches(':popover-open')) no.hidePopover();
+            } catch {
+              // Ignora se o nó já saiu do DOM.
+            }
+          },
+        };
+      } catch {
+        // Fallback para ambientes sem suporte a Popover API.
+      }
+    }
+    const raiz =
+      (gatilho?.closest('dialog:modal') as HTMLElement | null) ??
+      (document.fullscreenElement as HTMLElement | null) ??
+      document.body;
     raiz.appendChild(no);
     return {
       destroy() {
@@ -130,6 +154,7 @@
   <div
     use:montar
     bind:this={lista}
+    popover="manual"
     class="paleta-popover"
     class:para-cima={paraCima}
     style:left="{esquerda}px"
@@ -149,7 +174,7 @@
       </label>
     </div>
     <div class="paleta-abas" role="tablist">
-      {#each CATEGORIAS_PALETA as item (item)}
+      {#each categoriasDisponiveis as item (item)}
         <button
           type="button"
           role="tab"
@@ -256,9 +281,13 @@
   }
   .paleta-popover {
     position: fixed;
-    z-index: var(--layer-menu, 2100);
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    z-index: calc(var(--layer-window, 11000) + 100);
     box-sizing: border-box;
     background: var(--panel);
+    color: var(--ink);
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
