@@ -174,8 +174,8 @@ export const ESQUEMA_GRADE = {
     linhas: { type: 'array', minItems: 1, items: { type: 'number', exclusiveMinimum: 0 } },
     areas: { type: 'array', minItems: 1, items: lista },
     rolagem: { type: 'boolean' },
-    vagas: {
     unificacoes: { type: 'array', items: { ...lista, minItems: 2, uniqueItems: true } },
+    vagas: {
       type: 'array',
       items: {
         type: 'object',

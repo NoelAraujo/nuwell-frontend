@@ -522,12 +522,6 @@ const aparenciaDoArquivo = (aparencia?: BlockAppearance): BlockAppearance | unde
 
 const ehGrade = (valor: unknown): valor is Grade => {
   if (!objeto(valor)) return false;
-  if (valor.rolagem !== undefined && typeof valor.rolagem !== 'boolean') return false;
-  if (
-    valor.vagas !== undefined &&
-    !(
-      Array.isArray(valor.vagas) &&
-      valor.vagas.every(
   if (
     valor.unificacoes !== undefined &&
     !(
@@ -542,6 +536,12 @@ const ehGrade = (valor: unknown): valor is Grade => {
     )
   )
     return false;
+  if (valor.rolagem !== undefined && typeof valor.rolagem !== 'boolean') return false;
+  if (
+    valor.vagas !== undefined &&
+    !(
+      Array.isArray(valor.vagas) &&
+      valor.vagas.every(
         (vaga) =>
           objeto(vaga) &&
           Object.keys(vaga).length === 4 &&
@@ -793,13 +793,13 @@ function slideDoItem(id: number, d: Record<string, unknown>, bruto: GradeDoArqui
       linhas: [...bruto.linhas],
       areas: bruto.areas.map((linha) => [...linha]),
       ...(bruto.rolagem && { rolagem: true }),
+      ...(bruto.unificacoes && { unificacoes: bruto.unificacoes.map((grupo) => [...grupo]) }),
       ...(bruto.vagas && { vagas: bruto.vagas.map((vaga) => ({ ...vaga })) }),
     },
   };
 }
 
 /**
-      ...(bruto.unificacoes && { unificacoes: bruto.unificacoes.map((grupo) => [...grupo]) }),
  * O texto do arquivo como `Deck`. Recusa no primeiro problema, com a LINHA do
  * arquivo na mensagem. Aqui é só a forma (JSON, cabeçalho, item, `g`); o que é
  * semântica (grade que desenha, id repetido, campo faltando) é o `validar`.
