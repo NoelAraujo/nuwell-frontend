@@ -322,13 +322,13 @@ function removerLinhas(grade: Grade, id: string, caixa: Retangulo): Grade {
   return nova;
 }
 
-/** Na grade com rolagem, o bloco novo ganha uma linha inteira, antes ou depois da do vizinho. */
-function inserirLinha(grade: Grade, novo: string, vizinho: string | null, depois: boolean): Grade {
+/** Insere o bloco novo em uma linha inteira, antes ou depois da do vizinho. */
+export function inserirLinha(grade: Grade, novo: string, vizinho: string | null, depois: boolean, peso = 1): Grade {
   const nova = copiar(grade);
   const caixa = vizinho ? retangulos(nova).get(vizinho) : undefined;
   const indice = caixa ? (depois ? caixa.l1 : caixa.l0) : nova.linhas.length;
   if (!nova.colunas.length) nova.colunas = [1];
-  nova.linhas.splice(indice, 0, 1);
+  nova.linhas.splice(indice, 0, peso > 0 ? peso : 1);
   nova.areas.splice(
     indice,
     0,

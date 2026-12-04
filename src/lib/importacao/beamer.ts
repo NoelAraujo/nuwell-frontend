@@ -1051,13 +1051,13 @@ export function converterBeamer(source: string, options: OpcoesBeamer = {}): Res
       ...(secao && { secao }),
       ...(subsecao && { subsecao }),
       origem: { arquivo: origem.arquivo, linha: linhaOrigem },
-      layout: 'coluna',
+      layout: colunas.length > 1 ? 'columns' : 'stack',
       square: false,
       category: secao || `Slide ${id}`,
       number: String(id).padStart(2, '0'),
       footer: '',
       blocks,
-      grid: { colunas, linhas: linhas.map(() => 1), areas: linhas, rolagem: true },
+      grid: { colunas, linhas: linhas.map(() => 1), areas: linhas },
     } satisfies Slide);
   }
   if (!deck.slides.length && /\\documentclass(?:\[[^\]]*\])?\s*\{standalone\}/i.test(src)) {
@@ -1068,7 +1068,7 @@ export function converterBeamer(source: string, options: OpcoesBeamer = {}): Res
       deck.slides.push({
         id: 1,
         origem: { arquivo: options.filename ?? 'main.tex', linha: 1 },
-        layout: 'coluna',
+        layout: 'stack',
         square: false,
         category: 'Slide 1',
         number: '01',
@@ -1087,7 +1087,7 @@ export function converterBeamer(source: string, options: OpcoesBeamer = {}): Res
             },
           },
         ],
-        grid: { colunas: [1], linhas: [1, 1], areas: [['b-1'], ['b-2']], rolagem: true },
+        grid: { colunas: [1], linhas: [0.35, 1.4], areas: [['b-1'], ['b-2']] },
       });
     }
   }

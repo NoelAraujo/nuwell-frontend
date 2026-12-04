@@ -28,7 +28,7 @@ export function montarSlideEmBranco(id: number, base: Slide): Slide {
   return {
     id,
     ...(base.secao !== undefined && { secao: base.secao }),
-    layout: 'center',
+    layout: 'stack',
     square: base.square,
     ...(base.spacing && { spacing: base.spacing }),
     category: base.category,
@@ -36,7 +36,7 @@ export function montarSlideEmBranco(id: number, base: Slide): Slide {
     footer: base.footer,
     ...(base.credit !== undefined && { credit: base.credit }),
     blocks: [],
-    grid: { colunas: [1], linhas: [1], areas: [['.']], rolagem: true },
+    grid: { colunas: [1], linhas: [1], areas: [['.']] },
   };
 }
 

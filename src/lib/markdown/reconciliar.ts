@@ -11,7 +11,17 @@
 import { completarPadroes, validar, type Deck } from '../deck/ndjson.ts';
 import { diferenciarDecks, transacao } from '../deck/operacoes.ts';
 import { idLivre, renumerar } from '../deck/editar.ts';
-import { VAZIO, distribuir, inserirJunto, ordemDeLeitura, remover, retangulos, type Grade } from '../deck/grade.ts';
+import {
+  PESO_INTRINSECO_BLOCO,
+  VAZIO,
+  distribuir,
+  inserirJunto,
+  inserirLinha,
+  ordemDeLeitura,
+  remover,
+  retangulos,
+  type Grade,
+} from '../deck/grade.ts';
 import { ajustarFormatacao } from '../blocos/titulo/texto.ts';
 import { reconciliarDocumentoAnotacoes } from '../math/annotations/reconcile.ts';
 import { reconciliarLinhasDestacadasCodigo } from '../blocos/codigo/modelo.ts';
@@ -29,7 +39,7 @@ import type {
 
 const clonar = <T>(valor: T): T => JSON.parse(JSON.stringify(valor)) as T;
 
-const gradeVazia = (): Grade => ({ colunas: [1], linhas: [1], areas: [[VAZIO]], rolagem: true });
+const gradeVazia = (): Grade => ({ colunas: [1], linhas: [1], areas: [[VAZIO]] });
 
 function proximoIdSlide(usados: ReadonlySet<number>): number {
   let candidato = 1;
@@ -471,14 +481,17 @@ function mesclarDadosBlocoLimpo(anterior: Block, novoData: Record<string, unknow
   }
 }
 
-/** Constrói grade padrão de coluna única para um slide novo sem grade explícita. */
-function gradePadraoParaBlocos(idsVisiveis: readonly BlockId[]): Grade {
+/** Constrói grade padrão empilhada (`stack`) para um slide novo sem grade explícita. */
+function gradePadraoParaBlocos(idsVisiveis: readonly BlockId[], blocos?: readonly Block[]): Grade {
   if (!idsVisiveis.length) return gradeVazia();
+  const porId = blocos ? new Map(blocos.map((b) => [b.id, b.type])) : null;
   return {
     colunas: [1],
-    linhas: idsVisiveis.map(() => 1),
+    linhas: idsVisiveis.map((id) => {
+      const tipo = porId?.get(id);
+      return tipo ? (PESO_INTRINSECO_BLOCO[tipo] ?? 1) : 1;
+    }),
     areas: idsVisiveis.map((id) => [id]),
-    rolagem: true,
   };
 }
 
@@ -488,7 +501,7 @@ function reconciliarSlideLimpo(anterior: Slide | null, parseado: SlideParseado, 
     ? clonar(anterior)
     : {
         id: idSlide,
-        layout: 'coluna',
+        layout: 'stack',
         square: false,
         category: '',
         number: '',
@@ -550,10 +563,25 @@ function reconciliarSlideLimpo(anterior: Slide | null, parseado: SlideParseado, 
   novosVisiveis.forEach((bloco, idx) => {
     if (!idsNaGradeAgora.has(bloco.id)) {
       const vizinho = idx > 0 ? novosVisiveis[idx - 1]!.id : null;
-      novaGrade =
-        idsNaGradeAgora.size === 0 && !novaGrade.vagas
-          ? { colunas: [1], linhas: [1], areas: [[bloco.id]], rolagem: novaGrade.rolagem ?? base.layout === 'coluna' }
-          : inserirJunto(novaGrade, bloco.id, vizinho && idsNaGradeAgora.has(vizinho) ? vizinho : null, true);
+      const peso = PESO_INTRINSECO_BLOCO[bloco.type] ?? 1;
+      if (idsNaGradeAgora.size === 0 && !novaGrade.vagas) {
+        novaGrade = {
+          colunas: [1],
+          linhas: [peso],
+          areas: [[bloco.id]],
+          ...(novaGrade.rolagem || base.layout === 'coluna' ? { rolagem: true } : {}),
+        };
+      } else if (base.layout === 'stack' && !novaGrade.vagas?.length && novaGrade.colunas.length === 1) {
+        novaGrade = inserirLinha(
+          novaGrade,
+          bloco.id,
+          vizinho && idsNaGradeAgora.has(vizinho) ? vizinho : null,
+          true,
+          peso,
+        );
+      } else {
+        novaGrade = inserirJunto(novaGrade, bloco.id, vizinho && idsNaGradeAgora.has(vizinho) ? vizinho : null, true);
+      }
       idsNaGradeAgora.add(bloco.id);
     }
   });
@@ -633,11 +661,11 @@ function reconciliarSlideCompleto(anterior: Slide | null, parseado: SlideParsead
     ? clonar(parseado.grid)
     : anterior && !parseado.temDiretivaSlide
       ? clonar(anterior.grid)
-      : gradePadraoParaBlocos(idsVisiveis);
+      : gradePadraoParaBlocos(idsVisiveis, blocos);
 
   return {
     id: idSlide,
-    layout: parseado.layout ?? anterior?.layout ?? 'coluna',
+    layout: parseado.layout ?? anterior?.layout ?? 'stack',
     square: parseado.square ?? false,
     category: parseado.category ?? '',
     number: '',
@@ -710,7 +738,7 @@ export function reconciliarMarkdownNoDeck(
     ? [
         {
           id: deckAtual.slides[0]?.id ?? 1,
-          layout: 'coluna',
+          layout: 'stack',
           square: false,
           category: '',
           number: '01',

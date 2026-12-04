@@ -15,6 +15,7 @@ import {
   VAZIO,
   inserirEmDirecao,
   inserirJunto,
+  inserirLinha,
   remover,
   retangulos,
   type DirecaoInsercao,
@@ -41,7 +42,12 @@ export function idLivre(usados: Iterable<BlockId>, base: BlockId): BlockId {
  * slide que ficou vazio depois de apagar o último bloco (uma célula `.`, porque
  * grade sem linha nenhuma é inválida — ver `validarGrade`).
  */
-const gradeDeUmaCelula = (nome: BlockId): Grade => ({ colunas: [1], linhas: [1], areas: [[nome]], rolagem: true });
+const gradeDeUmaCelula = (nome: BlockId, rolagem = false): Grade => ({
+  colunas: [1],
+  linhas: [1],
+  areas: [[nome]],
+  ...(rolagem && { rolagem: true }),
+});
 
 /**
  * Cópia profunda dos dados. É `JSON` de propósito: o que chega do editor é um
@@ -91,9 +97,13 @@ export function criarBloco(
   if (direcao && depois && vizinho && retangulos(slide.grid).has(depois)) {
     grade = inserirEmDirecao(slide.grid, id, depois, direcao, pesos.novo);
   } else if (slide.blocks.length || slide.grid.vagas) {
-    grade = inserirJunto(slide.grid, id, depois, depois !== null, vaga, pesos);
+    if (slide.layout === 'stack' && !slide.grid.vagas?.length && slide.grid.colunas.length === 1) {
+      grade = inserirLinha(slide.grid, id, depois, depois !== null, pesos.novo);
+    } else {
+      grade = inserirJunto(slide.grid, id, depois, depois !== null, vaga, pesos);
+    }
   } else {
-    grade = gradeDeUmaCelula(id);
+    grade = gradeDeUmaCelula(id, slide.layout === 'coluna' || Boolean(slide.grid.rolagem));
   }
   return { slide: { ...slide, blocks: [...slide.blocks, bloco], grid: grade }, id };
 }
