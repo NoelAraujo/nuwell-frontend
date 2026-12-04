@@ -554,3 +554,82 @@ test('arquivo que grava os padrões explicitamente continua válido', () => {
   const eq = JSON.parse(paraNDJSON(lido.deck).trimEnd().split('\n')[2]);
   assert.deepEqual(eq.d, { latex: '' }, 'latex vazio fica (distingue a equação nova da legada); legenda vazia sai');
 });
+
+test('configurações globais do deck (cfg) sobrevivem ida e volta e são omitidas quando padrão', () => {
+  const slideBase = {
+    id: 1,
+    layout: 'stack',
+    square: false,
+    category: 'A',
+    number: '01',
+    footer: '',
+    blocks: [{ id: 'title', type: 'titulo', data: { titulo: 'Deck A', subtitulo: '' } }],
+    grid: { colunas: [1], linhas: [1], areas: [['title']] },
+  };
+  const deckPadrao = {
+    titulo: 'Padrao',
+    slides: [slideBase],
+    config: {
+      tema: 'light',
+      acento: 'petroleo',
+      escalaConteudo: 1,
+      alturaAcompanha: true,
+      transicao: 'fade',
+      velocidadeTransicao: 1,
+      proporcao: 'tela',
+      rolarAntesDeAvancar: false,
+      mostrarContador: true,
+      mostrarRotulos: false,
+      entropia: true,
+      autoEmbed: true,
+      pdfNormalizarZoom: true,
+    },
+  };
+  const cabPadrao = JSON.parse(paraNDJSON(deckPadrao).split('\n')[0]);
+  assert.equal(cabPadrao.cfg, undefined, 'tudo no padrão não grava cfg');
+
+  const deckCustom = {
+    titulo: 'Custom',
+    slides: [slideBase],
+    config: {
+      tema: 'dark',
+      acento: 'purple',
+      escalaConteudo: 1.25,
+      alturaAcompanha: false,
+      transicao: 'slide',
+      velocidadeTransicao: 1.5,
+      proporcao: 'slide',
+      rolarAntesDeAvancar: true,
+      mostrarContador: false,
+      mostrarRotulos: true,
+      entropia: false,
+      entorno: { intensidade: 40, tamanhoImagem: 18, opacidadeImagem: 60, posicaoImagem: 'bottom-left' },
+      cronometro: { ativo: true, avancarAuto: true, segundos: 600, modo: 'end-time', horarioFim: '18:30' },
+      execucaoCodigo: { remota: true, unkernel: true, distroUrl: '/distros/alpine.erofs' },
+      autoEmbed: false,
+      pdfNormalizarZoom: false,
+    },
+  };
+  const ndjson = paraNDJSON(deckCustom);
+  const reaberto = abrir(ndjson);
+  assert.equal(reaberto.ok, true, reaberto.ok ? '' : reaberto.erro);
+  assert.deepEqual(reaberto.deck.config, deckCustom.config);
+});
+
+test('cfg inválido no cabeçalho é recusado pela leitura estrita', () => {
+  const texto =
+    [
+      { f: FORMATO, v: VERSAO, t: 'Inválido', cfg: { tema: 'neon' } },
+      {
+        i: 's0000001',
+        T: 'slide',
+        d: { categoria: 'A' },
+        g: { base: 'stack', colunas: [1], linhas: [1], areas: [['title']] },
+      },
+      { i: 'title', T: 'titulo', d: { titulo: 'Oi' } },
+    ]
+      .map((l) => JSON.stringify(l))
+      .join('\n') + '\n';
+  const res = abrir(texto);
+  assert.equal(res.ok, false);
+});

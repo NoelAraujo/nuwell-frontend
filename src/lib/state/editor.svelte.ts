@@ -22,9 +22,11 @@ import {
   abrirDocumento,
   paraNDJSON as paraNDJSONDoDeck,
   idDeSlide,
+  CONFIG_DECK_PADRAO,
   ESPACO_PADRAO_DOS_BLOCOS,
   MARGEM_PADRAO_DO_SLIDE,
   RAIO_PADRAO_DOS_BLOCOS,
+  type ConfiguracoesDoDeck,
   type Deck,
 } from '../deck/ndjson';
 import { clonarJson } from '../deck/clonarJson';
@@ -43,8 +45,16 @@ import {
   slidesSemOsSelecionados,
 } from './operacoesDeSlides';
 import { editorViewPreferences } from './editorViewPreferences';
-import { armazenamentoLocal } from '../windows/armazenamento';
 import { idioma, t } from './idioma.svelte';
+import { tema } from './tema.svelte';
+import { accent } from './accent.svelte';
+import { execucaoCodigo } from './execucaoCodigo.svelte';
+import { autoEmbed } from './autoEmbed.svelte';
+import { pdfPreferencias } from './pdfPreferencias.svelte';
+import { presentationSurround } from './presentationSurround.svelte';
+import { presentationProportion } from './presentationProportion.svelte';
+import { presentationNavigation } from '../presentation/presentationNavigation.svelte';
+import { contentScale } from '../zoom/contentScale.svelte';
 import {
   clampMotionSpeed,
   normalizeAnimationSettings,
@@ -61,11 +71,6 @@ import { clampZoom } from '../zoom/zoomLimits';
 /** Teto da pilha de desfazer: um deck inteiro por gesto não pode crescer sem fim. */
 const LIMITE_DO_HISTORICO = 40;
 const preferenciasIniciais = editorViewPreferences.ler();
-const ENTROPY_ENABLED_KEY = 'nuwell-novo-frontend:entropy-enabled';
-const armazenamentoEntropia = armazenamentoLocal();
-function lerEntropyEnabled(): boolean {
-  return armazenamentoEntropia.ler(ENTROPY_ENABLED_KEY) !== 'false';
-}
 const TITULO_INICIAL = tituloInicial();
 type SnapshotEditor = {
   title: string;
@@ -113,14 +118,14 @@ class Editor {
   metadados = $state<Deck['metadados']>();
   zoom = $state(preferenciasIniciais.zoom);
   filmstripCollapsed = $state(preferenciasIniciais.filmstripCollapsed);
-  timerEnabled = $state(preferenciasIniciais.timerEnabled);
-  timerAutoAdvance = $state(preferenciasIniciais.timerEnabled && preferenciasIniciais.timerAutoAdvance);
-  showSlideCounter = $state(preferenciasIniciais.showSlideCounter);
-  showSlideLabels = $state(preferenciasIniciais.showSlideLabels);
-  entropyEnabled = $state(lerEntropyEnabled());
-  timerSeconds = $state(preferenciasIniciais.timerSeconds);
-  timerMode = $state(preferenciasIniciais.timerMode);
-  timerEndTime = $state(preferenciasIniciais.timerEndTime);
+  timerEnabled = $state<boolean>(CONFIG_DECK_PADRAO.cronometro.ativo);
+  timerAutoAdvance = $state<boolean>(CONFIG_DECK_PADRAO.cronometro.avancarAuto);
+  showSlideCounter = $state<boolean>(CONFIG_DECK_PADRAO.mostrarContador);
+  showSlideLabels = $state<boolean>(CONFIG_DECK_PADRAO.mostrarRotulos);
+  entropyEnabled = $state<boolean>(CONFIG_DECK_PADRAO.entropia);
+  timerSeconds = $state<number>(CONFIG_DECK_PADRAO.cronometro.segundos);
+  timerMode = $state<'duration' | 'end-time'>(CONFIG_DECK_PADRAO.cronometro.modo);
+  timerEndTime = $state<string>(CONFIG_DECK_PADRAO.cronometro.horarioFim);
   slideUnit = $state(preferenciasIniciais.slideUnit);
   slideWidthPx = $state(DEFAULT_SLIDE_WIDTH_PX);
   slideHeightPx = $state(DEFAULT_SLIDE_HEIGHT_PX);
@@ -264,13 +269,78 @@ class Editor {
     this.flash = null;
   }
 
-  /** Adota o tamanho de slide do deck lido, com o padrão quando o arquivo não declara. */
+  /** Adota o tamanho de slide e as configurações globais do deck lido (ou padrão quando ausentes). */
   #adotarTamanhoDoDeck(deck: Deck) {
     this.slideWidthPx = deck.slideSize?.widthPx ?? DEFAULT_SLIDE_WIDTH_PX;
     this.slideHeightPx = deck.slideSize?.heightPx ?? DEFAULT_SLIDE_HEIGHT_PX;
     this.raioBlocos = deck.aparencia?.raio ?? RAIO_PADRAO_DOS_BLOCOS;
     this.espacoBlocos = deck.aparencia?.espaco ?? ESPACO_PADRAO_DOS_BLOCOS;
     this.margemSlide = deck.aparencia?.margem ?? MARGEM_PADRAO_DO_SLIDE;
+    this.#adotarConfiguracoesDoDeck(deck.config);
+  }
+
+  #coletarConfiguracoesDoDeck(): ConfiguracoesDoDeck {
+    return {
+      tema: tema.value,
+      acento: accent.value,
+      escalaConteudo: contentScale.value,
+      alturaAcompanha: contentScale.alturaAcompanha,
+      transicao: presentationMotion.transition,
+      velocidadeTransicao: presentationMotion.transitionSpeed,
+      animacao: presentationMotion.animation,
+      entorno: {
+        intensidade: presentationSurround.intensity,
+        imagem: presentationSurround.image,
+        tamanhoImagem: presentationSurround.imageSize,
+        opacidadeImagem: presentationSurround.imageOpacity,
+        posicaoImagem: presentationSurround.imagePosition,
+      },
+      proporcao: presentationProportion.mode,
+      rolarAntesDeAvancar: presentationNavigation.scrollBeforeAdvance,
+      mostrarContador: this.showSlideCounter,
+      mostrarRotulos: this.showSlideLabels,
+      entropia: this.entropyEnabled,
+      cronometro: {
+        ativo: this.timerEnabled,
+        avancarAuto: this.timerAutoAdvance,
+        segundos: this.timerSeconds,
+        modo: this.timerMode,
+        horarioFim: this.timerEndTime,
+      },
+      execucaoCodigo: {
+        remota: execucaoCodigo.remotaPermitida,
+        unkernel: execucaoCodigo.unkernelAtivo,
+        distroUrl: execucaoCodigo.unkernelDistroUrl,
+      },
+      autoEmbed: autoEmbed.ativo,
+      pdfNormalizarZoom: pdfPreferencias.normalizarZoom,
+    };
+  }
+
+  #adotarConfiguracoesDoDeck(cfg?: ConfiguracoesDoDeck) {
+    tema.aplicarDoDeck(cfg?.tema);
+    accent.aplicarDoDeck(cfg?.acento);
+    contentScale.aplicarDoDeck(cfg?.escalaConteudo, cfg?.alturaAcompanha);
+    presentationMotion.aplicarDoDeck({
+      transicao: cfg?.transicao,
+      velocidadeTransicao: cfg?.velocidadeTransicao,
+      animacao: cfg?.animacao,
+    });
+    presentationSurround.aplicarDoDeck(cfg?.entorno);
+    presentationProportion.aplicarDoDeck(cfg?.proporcao);
+    presentationNavigation.aplicarDoDeck(cfg?.rolarAntesDeAvancar);
+    execucaoCodigo.aplicarDoDeck(cfg?.execucaoCodigo);
+    autoEmbed.aplicarDoDeck(cfg?.autoEmbed);
+    pdfPreferencias.aplicarDoDeck(cfg?.pdfNormalizarZoom);
+    this.showSlideCounter = cfg?.mostrarContador ?? CONFIG_DECK_PADRAO.mostrarContador;
+    this.showSlideLabels = cfg?.mostrarRotulos ?? CONFIG_DECK_PADRAO.mostrarRotulos;
+    this.entropyEnabled = cfg?.entropia ?? CONFIG_DECK_PADRAO.entropia;
+    this.timerEnabled = cfg?.cronometro?.ativo ?? CONFIG_DECK_PADRAO.cronometro.ativo;
+    this.timerAutoAdvance =
+      this.timerEnabled && (cfg?.cronometro?.avancarAuto ?? CONFIG_DECK_PADRAO.cronometro.avancarAuto);
+    this.timerSeconds = cfg?.cronometro?.segundos ?? CONFIG_DECK_PADRAO.cronometro.segundos;
+    this.timerMode = cfg?.cronometro?.modo ?? CONFIG_DECK_PADRAO.cronometro.modo;
+    this.timerEndTime = cfg?.cronometro?.horarioFim ?? CONFIG_DECK_PADRAO.cronometro.horarioFim;
   }
 
   /**
@@ -864,6 +934,7 @@ class Editor {
       slides: this.slides,
       slideSize: { widthPx: this.slideWidthPx, heightPx: this.slideHeightPx },
       aparencia: { raio: this.raioBlocos, espaco: this.espacoBlocos, margem: this.margemSlide },
+      config: this.#coletarConfiguracoesDoDeck(),
     };
   }
 
@@ -1456,14 +1527,14 @@ class Editor {
     this.slides = [
       {
         id: 1,
-        layout: 'coluna',
+        layout: 'stack',
         square: base?.square ?? false,
         category: 'SLIDE 1',
         number: '01',
         footer: base?.footer ?? '',
         ...(base?.credit !== undefined && { credit: base.credit }),
         blocks: [{ id: 'title', type: 'titulo', data: { titulo: this.title || 'Nova apresentação', subtitulo: '' } }],
-        grid: { colunas: [1], linhas: [1], areas: [['title']], rolagem: true },
+        grid: { colunas: [1], linhas: [1], areas: [['title']] },
       },
     ];
     this.active = 0;
@@ -1485,6 +1556,7 @@ class Editor {
     this.raioBlocos = RAIO_PADRAO_DOS_BLOCOS;
     this.espacoBlocos = ESPACO_PADRAO_DOS_BLOCOS;
     this.margemSlide = MARGEM_PADRAO_DO_SLIDE;
+    this.#adotarConfiguracoesDoDeck(undefined);
     this.active = 0;
     this.clearSwapSource();
     this.swapActive = false;
@@ -1500,16 +1572,22 @@ class Editor {
     const cleanTitle = titulo.trim() || (idioma.atual === 'pt-BR' ? 'Nova apresentação' : 'New presentation');
     this.title = cleanTitle;
     this.metadados = undefined;
+    this.slideWidthPx = DEFAULT_SLIDE_WIDTH_PX;
+    this.slideHeightPx = DEFAULT_SLIDE_HEIGHT_PX;
+    this.raioBlocos = RAIO_PADRAO_DOS_BLOCOS;
+    this.espacoBlocos = ESPACO_PADRAO_DOS_BLOCOS;
+    this.margemSlide = MARGEM_PADRAO_DO_SLIDE;
+    this.#adotarConfiguracoesDoDeck(undefined);
     this.slides = [
       {
         id: 1,
-        layout: 'coluna',
+        layout: 'stack',
         square: false,
         category: 'SLIDE 1',
         number: '01',
         footer: '',
         blocks: [{ id: 'title', type: 'titulo', data: { titulo: cleanTitle, subtitulo: '' } }],
-        grid: { colunas: [1], linhas: [1], areas: [['title']], rolagem: true },
+        grid: { colunas: [1], linhas: [1], areas: [['title']] },
       },
     ];
     this.active = 0;
@@ -1530,13 +1608,6 @@ $effect.root(() => {
       zoom: editor.zoom,
       filmstripCollapsed: editor.filmstripCollapsed,
       selectionHighlight: editor.selectionHighlight,
-      timerEnabled: editor.timerEnabled,
-      timerAutoAdvance: editor.timerAutoAdvance,
-      showSlideCounter: editor.showSlideCounter,
-      showSlideLabels: editor.showSlideLabels,
-      timerSeconds: editor.timerSeconds,
-      timerMode: editor.timerMode,
-      timerEndTime: editor.timerEndTime,
       slideUnit: editor.slideUnit,
     });
   });
@@ -1569,12 +1640,6 @@ $effect.root(() => {
     editorViewPreferences.atualizar({
       ultimoSlide: slide ? { projeto: slugDoTitulo(editor.title), slideId: slide.id, indice: editor.active } : null,
     });
-  });
-});
-
-$effect.root(() => {
-  $effect(() => {
-    armazenamentoEntropia.gravar(ENTROPY_ENABLED_KEY, String(editor.entropyEnabled));
   });
 });
 

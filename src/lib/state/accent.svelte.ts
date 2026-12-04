@@ -1,19 +1,24 @@
 /**
- * Cor de destaque do editor: preferência de visualização, como o zoom — vale
- * para o chrome inteiro (botões, seleção, foco, medição), não entra no deck.
- * As escalas são as do nuwell-frontend; `App.svelte` aplica `data-accent` no
- * `<html>` e o `tokens.css` resolve o resto.
+ * Cor de destaque da apresentação atual (salva em `deck.ndjson` → `cfg.acento`,
+ * isolada por apresentação). `App.svelte` aplica `data-accent` no `<html>`.
  */
-import { editorViewPreferences, type AcentoEditor } from './editorViewPreferences';
+import { ACENTO_OPCOES, type AcentoEditor } from './editorViewPreferences';
 
-const initialPreferences = editorViewPreferences.ler();
+function validarAcento(value: unknown): AcentoEditor {
+  return value === 'petroleo' || ACENTO_OPCOES.some((opcao) => opcao.value === value)
+    ? (value as AcentoEditor)
+    : 'petroleo';
+}
 
 class Accent {
-  value = $state<AcentoEditor>(initialPreferences.acento);
+  value = $state<AcentoEditor>('petroleo');
 
   set(value: AcentoEditor) {
-    this.value = value;
-    editorViewPreferences.atualizar({ acento: value });
+    this.value = validarAcento(value);
+  }
+
+  aplicarDoDeck(value?: string) {
+    this.value = validarAcento(value);
   }
 }
 

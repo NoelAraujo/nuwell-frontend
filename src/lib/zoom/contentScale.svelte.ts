@@ -1,20 +1,16 @@
 /**
- * Tamanho do conteúdo dos blocos: preferência de visualização, igual ao `slidesZoom`
- * do nuwell-frontend. Vale para o palco e a apresentação, não entra no deck.
+ * Tamanho do conteúdo dos blocos da apresentação atual (salvo em `deck.ndjson` →
+ * `cfg.escalaConteudo` e `cfg.alturaAcompanha`, isolado por apresentação).
  */
 import { ZOOM_DEFAULT, ZOOM_STEP, clampZoom } from './zoomLimits';
-import { editorViewPreferences } from '../state/editorViewPreferences';
-
-const initialPreferences = editorViewPreferences.ler();
 
 class ContentScale {
-  value = $state(initialPreferences.contentScale);
+  value = $state(ZOOM_DEFAULT);
 
   /** Permite crescimento vertical e rolagem. Desligada, limita todos os layouts
    * à área do slide, independentemente da escala global ou local do conteúdo.
-   * A chave persistida é mantida para preservar a preferência existente.
    */
-  alturaAcompanha = $state(initialPreferences.alturaAcompanha);
+  alturaAcompanha = $state(true);
 
   /** Valor para a variável CSS `--deck-content-scale`. */
   get css(): string {
@@ -23,7 +19,6 @@ class ContentScale {
 
   set(value: number) {
     this.value = clampZoom(value);
-    editorViewPreferences.atualizar({ contentScale: this.value });
   }
 
   zoomIn() {
@@ -40,7 +35,11 @@ class ContentScale {
 
   toggleAltura() {
     this.alturaAcompanha = !this.alturaAcompanha;
-    editorViewPreferences.atualizar({ alturaAcompanha: this.alturaAcompanha });
+  }
+
+  aplicarDoDeck(escala?: number, alturaAcompanha?: boolean) {
+    this.value = typeof escala === 'number' && Number.isFinite(escala) ? clampZoom(escala) : ZOOM_DEFAULT;
+    this.alturaAcompanha = alturaAcompanha ?? true;
   }
 }
 

@@ -1,17 +1,16 @@
 /**
- * Preferência global para auto-embed de URLs soltas de imagem, GIF e vídeo
- * em blocos de texto. Padrão: ativado.
+ * Preferência da apresentação atual para auto-embed de URLs soltas de imagem,
+ * GIF e vídeo em blocos de texto (salva em `deck.ndjson` → `cfg.autoEmbed`).
  */
-import { editorViewPreferences } from './editorViewPreferences';
-
-const initialPreferences = editorViewPreferences.ler();
-
 class AutoEmbed {
-  ativo = $state<boolean>(initialPreferences.autoEmbedUrls);
+  ativo = $state<boolean>(true);
 
   setAtivo(value: boolean) {
-    this.ativo = value;
-    editorViewPreferences.atualizar({ autoEmbedUrls: value });
+    this.ativo = Boolean(value);
+  }
+
+  aplicarDoDeck(value?: boolean) {
+    this.ativo = value ?? true;
   }
 
   alternar() {

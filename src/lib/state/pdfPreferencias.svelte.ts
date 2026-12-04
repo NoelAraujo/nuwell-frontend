@@ -1,18 +1,16 @@
 /**
- * Preferências de exportação para PDF.
- * Por padrão normaliza a escala de conteúdo para 100% na impressão para evitar
- * cortes e barras de rolagem; o usuário pode desativar para imprimir no zoom atual.
+ * Preferências de exportação para PDF da apresentação atual (salvas em `deck.ndjson` →
+ * `cfg.pdfNormalizarZoom`). Por padrão normaliza a escala para 100% na impressão.
  */
-import { editorViewPreferences } from './editorViewPreferences';
-
-const initialPreferences = editorViewPreferences.ler();
-
 class PdfPreferencias {
-  normalizarZoom = $state<boolean>(initialPreferences.pdfNormalizarZoom);
+  normalizarZoom = $state<boolean>(true);
 
   setNormalizarZoom(value: boolean) {
-    this.normalizarZoom = value;
-    editorViewPreferences.atualizar({ pdfNormalizarZoom: value });
+    this.normalizarZoom = Boolean(value);
+  }
+
+  aplicarDoDeck(value?: boolean) {
+    this.normalizarZoom = value ?? true;
   }
 
   alternarNormalizarZoom() {

@@ -1,23 +1,16 @@
 /**
- * Preferências de execução de código nos slides:
- * - `unkernelAtivo`: executa shell (BusyBox integrado) e, quando há imagem ARM64
- *   `.erofs` configurada em `unkernelDistroUrl`, compila/executa linguagens
- *   adicionais localmente no navegador via Linux em WebAssembly (`unkernel`).
- * - `remotaPermitida`: opt-in para compiladores remotos (Judge0 / Wandbox).
- *   Padrão: desativado (local-first).
+ * Preferências de execução de código da apresentação atual (salvas em `deck.ndjson` →
+ * `cfg.execucaoCodigo`, isoladas por apresentação).
  */
-import { editorViewPreferences } from './editorViewPreferences';
-
-const initialPreferences = editorViewPreferences.ler();
+import type { ExecucaoCodigoDoDeck } from '../deck/configuracoesDeck';
 
 class ExecucaoCodigo {
-  remotaPermitida = $state<boolean>(initialPreferences.execucaoRemotaCodigo);
-  unkernelAtivo = $state<boolean>(initialPreferences.unkernelAtivo);
-  unkernelDistroUrl = $state<string>(initialPreferences.unkernelDistroUrl);
+  remotaPermitida = $state<boolean>(false);
+  unkernelAtivo = $state<boolean>(false);
+  unkernelDistroUrl = $state<string>('');
 
   setRemotaPermitida(value: boolean) {
-    this.remotaPermitida = value;
-    editorViewPreferences.atualizar({ execucaoRemotaCodigo: value });
+    this.remotaPermitida = Boolean(value);
   }
 
   alternarRemota() {
@@ -25,8 +18,7 @@ class ExecucaoCodigo {
   }
 
   setUnkernelAtivo(value: boolean) {
-    this.unkernelAtivo = value;
-    editorViewPreferences.atualizar({ unkernelAtivo: value });
+    this.unkernelAtivo = Boolean(value);
   }
 
   alternarUnkernel() {
@@ -34,8 +26,13 @@ class ExecucaoCodigo {
   }
 
   setUnkernelDistroUrl(url: string) {
-    const updated = editorViewPreferences.atualizar({ unkernelDistroUrl: url });
-    this.unkernelDistroUrl = updated.unkernelDistroUrl;
+    this.unkernelDistroUrl = typeof url === 'string' ? url.trim() : '';
+  }
+
+  aplicarDoDeck(cfg?: ExecucaoCodigoDoDeck) {
+    this.remotaPermitida = Boolean(cfg?.remota);
+    this.unkernelAtivo = Boolean(cfg?.unkernel);
+    this.unkernelDistroUrl = typeof cfg?.distroUrl === 'string' ? cfg.distroUrl.trim() : '';
   }
 }
 

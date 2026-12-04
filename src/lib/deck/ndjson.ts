@@ -92,6 +92,14 @@ import {
 import { validarFiguraModelo } from '../tikz/proprio/modelo.ts';
 import { validarOpcoesLista } from '../blocos/lista/opcoes.ts';
 import { migrarConfiguracaoHeatmapLegada } from '../block-studio/equacao/heatmap/tipos.ts';
+import {
+  CONFIG_DECK_PADRAO,
+  configuracoesDoDeckNoArquivo,
+  erroDasConfiguracoesDoDeck,
+  type ConfiguracoesDoDeck,
+} from './configuracoesDeck.ts';
+
+export { CONFIG_DECK_PADRAO, type ConfiguracoesDoDeck };
 
 /** O cabeçalho do formato; o leitor recusa qualquer outro. */
 export const FORMATO = 'nuwell/deck/1';
@@ -114,6 +122,8 @@ export interface Deck {
   slideSize?: { widthPx: number; heightPx: number };
   /** Aparência dos blocos em todo o deck (em % da largura do slide). Ausente = padrão (cantos retos, espaço de 0,7%). */
   aparencia?: AparenciaDoDeck;
+  /** Configurações globais isoladas desta apresentação (tema, transições, entorno, cronômetro, etc.). */
+  config?: ConfiguracoesDoDeck;
 }
 
 /** Cantos e espaço entre blocos, em `cqw` (1% da largura do slide). */
@@ -139,6 +149,7 @@ export interface Cabecalho {
   sw?: number;
   sh?: number;
   ap?: AparenciaDoDeck;
+  cfg?: ConfiguracoesDoDeck;
 }
 
 /** O `d` do slide: só o que é do slide, nunca o que é derivado. */
@@ -407,6 +418,8 @@ export function serializar(deck: Deck): ItemDoDeck[] {
   }
   const aparencia = aparenciaDoDeckNoArquivo(deck.aparencia);
   if (aparencia) cabecalho.ap = aparencia;
+  const config = configuracoesDoDeckNoArquivo(deck.config);
+  if (config) cabecalho.cfg = config;
   const itens: ItemDoDeck[] = [cabecalho];
   for (const slide of deck.slides) {
     itens.push({ i: idDeSlide(slide.id), T: 'slide', d: dadosDoSlide(slide), g: gradeDoArquivo(slide) });
@@ -555,7 +568,7 @@ function erroDaAparencia(ap: unknown): string | null {
   return null;
 }
 
-const CAMPOS_DO_CABECALHO_V3 = ['f', 'v', 't', 'm', 'sw', 'sh', 'ap'];
+const CAMPOS_DO_CABECALHO_V3 = ['f', 'v', 't', 'm', 'sw', 'sh', 'ap', 'cfg'];
 const CAMPOS_DO_SLIDE_V3 = ['i', 'T', 'd', 'g'];
 const CAMPOS_DO_BLOCO_V3 = ['i', 'T', 'd', 'aparencia'];
 const CAMPOS_DO_FUNDO_SLIDE = [
@@ -683,7 +696,11 @@ function erroDoCabecalho(cabecalho: unknown): string | null {
   if (temLargura && !(dimensaoValida(cabecalho.sw) && dimensaoValida(cabecalho.sh))) {
     return `Linha 1: as dimensões do slide devem estar entre 1 e ${MAX_SLIDE_DIMENSION_PX} px.`;
   }
-  if (cabecalho.ap !== undefined) return erroDaAparencia(cabecalho.ap);
+  if (cabecalho.ap !== undefined) {
+    const erroAp = erroDaAparencia(cabecalho.ap);
+    if (erroAp) return erroAp;
+  }
+  if (cabecalho.cfg !== undefined) return erroDasConfiguracoesDoDeck(cabecalho.cfg);
   return null;
 }
 
@@ -918,6 +935,7 @@ function parsearItens(itens: unknown[]): Resultado {
       slides: renumerar(slides),
       ...(temLargura ? { slideSize: { widthPx: cabecalho.sw as number, heightPx: cabecalho.sh as number } } : {}),
       ...(cabecalho.ap !== undefined ? { aparencia: cabecalho.ap as AparenciaDoDeck } : {}),
+      ...(cabecalho.cfg !== undefined ? { config: cabecalho.cfg as ConfiguracoesDoDeck } : {}),
     },
   };
 }

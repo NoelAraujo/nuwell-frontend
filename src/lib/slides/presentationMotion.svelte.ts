@@ -1,6 +1,5 @@
-/** Port adaptado das preferências de transição e revelação do nuwell-frontend. */
+/** Preferências de transição e revelação da apresentação atual (salvas em `deck.ndjson` → `cfg`). */
 
-import { armazenamentoLocal } from '../windows/armazenamento';
 import {
   clampMotionSpeed,
   DEFAULT_ANIMATION_SETTINGS,
@@ -38,43 +37,12 @@ export type {
   SlideAnimationSettings,
 } from './presentationMotionConfig';
 
-const TRANSITION_KEY = 'nuwellSlidesTransition';
-const TRANSITION_SPEED_KEY = 'nuwellSlidesTransitionSpeed';
-const ANIMATION_KEY = 'nuwellSlideAnimations';
 const DEFAULT_TRANSITION: SlideTransition = 'fade';
-const preferencias = armazenamentoLocal();
-
-function loadTransition(): SlideTransition {
-  try {
-    const raw = preferencias.ler(TRANSITION_KEY);
-    return TRANSITIONS.some((option) => option.id === raw) ? (raw as SlideTransition) : DEFAULT_TRANSITION;
-  } catch {
-    return DEFAULT_TRANSITION;
-  }
-}
-
-function loadSpeed(key: string): number {
-  try {
-    const raw = preferencias.ler(key);
-    return raw === null || raw === undefined ? 1 : clampMotionSpeed(JSON.parse(raw));
-  } catch {
-    return 1;
-  }
-}
-
-function loadAnimationSettings(): SlideAnimationSettings {
-  try {
-    const raw = preferencias.ler(ANIMATION_KEY);
-    return raw ? normalizeAnimationSettings(JSON.parse(raw)) : DEFAULT_ANIMATION_SETTINGS;
-  } catch {
-    return DEFAULT_ANIMATION_SETTINGS;
-  }
-}
 
 class PresentationMotion {
-  transition = $state<SlideTransition>(loadTransition());
-  transitionSpeed = $state(loadSpeed(TRANSITION_SPEED_KEY));
-  animation = $state<SlideAnimationSettings>(loadAnimationSettings());
+  transition = $state<SlideTransition>(DEFAULT_TRANSITION);
+  transitionSpeed = $state(1);
+  animation = $state<SlideAnimationSettings>(DEFAULT_ANIMATION_SETTINGS);
   #globalListeners = new Set<(kind: 'transition' | 'animation') => void>();
 
   onGlobalChange(listener: (kind: 'transition' | 'animation') => void): () => void {
@@ -90,24 +58,32 @@ class PresentationMotion {
 
   setTransition(value: SlideTransition) {
     this.transition = value;
-    preferencias.gravar(TRANSITION_KEY, value);
     this.#notifyGlobal('transition');
   }
 
   setTransitionSpeed(value: number) {
     this.transitionSpeed = clampMotionSpeed(value);
-    preferencias.gravar(TRANSITION_SPEED_KEY, JSON.stringify(this.transitionSpeed));
     this.#notifyGlobal('transition');
   }
 
   updateAnimation<K extends keyof SlideAnimationSettings>(key: K, value: SlideAnimationSettings[K]) {
     this.animation = normalizeAnimationSettings({ ...this.animation, [key]: value });
-    preferencias.gravar(ANIMATION_KEY, JSON.stringify(this.animation));
     this.#notifyGlobal('animation');
   }
 
   updateGranularity<K extends keyof FragmentGranularity>(key: K, value: FragmentGranularity[K]) {
     this.updateAnimation('granularity', { ...this.animation.granularity, [key]: value });
+  }
+
+  aplicarDoDeck(opcoes?: {
+    transicao?: SlideTransition;
+    velocidadeTransicao?: number;
+    animacao?: SlideAnimationSettings;
+  }) {
+    this.transition =
+      opcoes?.transicao && TRANSITIONS.some((t) => t.id === opcoes.transicao) ? opcoes.transicao : DEFAULT_TRANSITION;
+    this.transitionSpeed = opcoes?.velocidadeTransicao !== undefined ? clampMotionSpeed(opcoes.velocidadeTransicao) : 1;
+    this.animation = opcoes?.animacao ? normalizeAnimationSettings(opcoes.animacao) : DEFAULT_ANIMATION_SETTINGS;
   }
 }
 

@@ -1,20 +1,20 @@
-import { armazenamentoLocal } from '../windows/armazenamento';
-import { persistScrollBeforeAdvance, readScrollBeforeAdvance } from './presentationNavigationPreferences';
+/** Preferência de navegação da apresentação atual (salva em `deck.ndjson` → `cfg.rolarAntesDeAvancar`). */
 export { persistScrollBeforeAdvance, readScrollBeforeAdvance } from './presentationNavigationPreferences';
 
-const storage = armazenamentoLocal();
-
 class PresentationNavigation {
-  scrollBeforeAdvance = $state(readScrollBeforeAdvance(storage));
+  scrollBeforeAdvance = $state(false);
 
   setScrollBeforeAdvance(value: boolean) {
     if (this.scrollBeforeAdvance === value) return;
-    this.scrollBeforeAdvance = value;
-    persistScrollBeforeAdvance(storage, this.scrollBeforeAdvance);
+    this.scrollBeforeAdvance = Boolean(value);
   }
 
   toggleScrollBeforeAdvance() {
     this.setScrollBeforeAdvance(!this.scrollBeforeAdvance);
+  }
+
+  aplicarDoDeck(value?: boolean) {
+    this.scrollBeforeAdvance = Boolean(value);
   }
 }
 

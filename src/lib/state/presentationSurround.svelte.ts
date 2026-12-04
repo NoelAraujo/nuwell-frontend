@@ -1,4 +1,5 @@
-import { armazenamentoLocal, type Armazenamento } from '../windows/armazenamento';
+import type { Armazenamento } from '../windows/armazenamento';
+import type { EntornoDoDeck } from '../deck/configuracoesDeck';
 
 const PREFERENCES_KEY = 'nuwell-novo-frontend:presentation-surround';
 const IMAGE_KEY = 'nuwell-novo-frontend:presentation-surround-image';
@@ -54,11 +55,14 @@ function readSettings(storage: Armazenamento): PresentationSurroundSettings {
   }
 }
 
-function readImage(storage: Armazenamento): string | null {
-  const value = storage.ler(IMAGE_KEY);
-  return value !== null && value.length <= MAX_IMAGE_DATA_URL_LENGTH && IMAGE_DATA_URL_PATTERN.test(value)
+function validarImagem(value: unknown): string | null {
+  return typeof value === 'string' && value.length <= MAX_IMAGE_DATA_URL_LENGTH && IMAGE_DATA_URL_PATTERN.test(value)
     ? value
     : null;
+}
+
+function readImage(storage: Armazenamento): string | null {
+  return validarImagem(storage.ler(IMAGE_KEY));
 }
 
 export class PresentationSurroundPreferences {
@@ -68,13 +72,15 @@ export class PresentationSurroundPreferences {
   imagePosition = $state<PresentationImagePosition>(DEFAULTS.imagePosition);
   image = $state<string | null>(null);
 
-  constructor(private readonly storage: Armazenamento = armazenamentoLocal()) {
-    const settings = readSettings(storage);
-    this.intensity = settings.intensity;
-    this.imageSize = settings.imageSize;
-    this.imageOpacity = settings.imageOpacity;
-    this.imagePosition = settings.imagePosition;
-    this.image = readImage(storage);
+  constructor(private readonly storage: Armazenamento | null = null) {
+    if (storage) {
+      const settings = readSettings(storage);
+      this.intensity = settings.intensity;
+      this.imageSize = settings.imageSize;
+      this.imageOpacity = settings.imageOpacity;
+      this.imagePosition = settings.imagePosition;
+      this.image = readImage(storage);
+    }
   }
 
   get color() {
@@ -102,10 +108,20 @@ export class PresentationSurroundPreferences {
     if (value !== null && (value.length > MAX_IMAGE_DATA_URL_LENGTH || !IMAGE_DATA_URL_PATTERN.test(value))) {
       throw new Error('Invalid presentation image');
     }
-    if (value === null) this.storage.remover(IMAGE_KEY);
-    else this.storage.gravar(IMAGE_KEY, value);
-    if (this.storage.ler(IMAGE_KEY) !== value) throw new Error('Could not persist presentation image');
+    if (this.storage) {
+      if (value === null) this.storage.remover(IMAGE_KEY);
+      else this.storage.gravar(IMAGE_KEY, value);
+      if (this.storage.ler(IMAGE_KEY) !== value) throw new Error('Could not persist presentation image');
+    }
     this.image = value;
+  }
+
+  aplicarDoDeck(cfg?: EntornoDoDeck) {
+    this.intensity = boundedInteger(cfg?.intensidade, 0, 100, DEFAULTS.intensity);
+    this.imageSize = boundedInteger(cfg?.tamanhoImagem, 4, 30, DEFAULTS.imageSize);
+    this.imageOpacity = boundedInteger(cfg?.opacidadeImagem, 0, 100, DEFAULTS.imageOpacity);
+    this.imagePosition = isPosition(cfg?.posicaoImagem) ? cfg.posicaoImagem : DEFAULTS.imagePosition;
+    this.image = validarImagem(cfg?.imagem ?? null);
   }
 
   private update(patch: Partial<PresentationSurroundSettings>) {
@@ -115,9 +131,11 @@ export class PresentationSurroundPreferences {
       imageOpacity: patch.imageOpacity ?? this.imageOpacity,
       imagePosition: patch.imagePosition ?? this.imagePosition,
     };
-    const encoded = JSON.stringify(next);
-    this.storage.gravar(PREFERENCES_KEY, encoded);
-    if (this.storage.ler(PREFERENCES_KEY) !== encoded) throw new Error('Could not persist presentation settings');
+    if (this.storage) {
+      const encoded = JSON.stringify(next);
+      this.storage.gravar(PREFERENCES_KEY, encoded);
+      if (this.storage.ler(PREFERENCES_KEY) !== encoded) throw new Error('Could not persist presentation settings');
+    }
     this.intensity = next.intensity;
     this.imageSize = next.imageSize;
     this.imageOpacity = next.imageOpacity;
@@ -126,7 +144,7 @@ export class PresentationSurroundPreferences {
 }
 
 export function createPresentationSurroundPreferences(storage?: Armazenamento) {
-  return new PresentationSurroundPreferences(storage);
+  return new PresentationSurroundPreferences(storage ?? null);
 }
 
 export const presentationSurround = createPresentationSurroundPreferences();
