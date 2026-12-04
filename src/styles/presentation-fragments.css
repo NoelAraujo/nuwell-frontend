@@ -68,7 +68,9 @@
 /* Blocos revelados por partes (caixas Beamer com moldura/sombra, blocos com
    fundo/borda, tabelas, código): enquanto todas as partes internas ainda são
    futuras, oculta o invólucro inteiro para não mostrar bordas ou cartões vazios. */
-.deck-slide[data-presentation-mode='reveal'] .deck-content > [data-block]:not([data-fragment]):has([data-fragment]) {
+.deck-slide[data-presentation-mode='reveal']
+  :is(.deck-content, .deck-area-unificada)
+  > [data-block]:not([data-fragment]):has([data-fragment]) {
   transition-property: opacity, filter;
   transition-duration: var(--fragment-duration, var(--motion-slow));
   transition-timing-function: var(--motion-ease-standard, ease);

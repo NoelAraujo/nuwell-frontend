@@ -1,3 +1,4 @@
+import type { SelecaoDeComposicao } from '../deck/composicaoExperimental';
 // Tipos públicos do slide: as props do componente e o estado da troca de
 // posições usada pelo palco. Só interfaces — nenhum código de runtime.
 
@@ -17,6 +18,9 @@ export interface SwapView {
 }
 
 export interface Props {
+  ajustandoDivisorias?: boolean;
+  selecaoExperimental?: SelecaoDeComposicao | null;
+  mostrarVagasDaPrevia?: boolean;
   slide: Slide;
   slidesDaTimeline?: readonly Slide[];
   /** Projeto desta apresentação: necessário para assets relativos do comparador. */

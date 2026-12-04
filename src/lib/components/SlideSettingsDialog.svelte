@@ -32,24 +32,39 @@
   } from './globalSettingsData';
   import JanelaFlutuante from '../windows/JanelaFlutuante.svelte';
   import { janela } from '../windows/janelas.svelte';
+  import type { Grade } from '../deck/grade';
+  import type { SelecaoDeComposicao } from '../deck/composicaoExperimental';
+  import SlideExperimentalPanel from './SlideExperimentalPanel.svelte';
   import LayoutPicker from './LayoutPicker.svelte';
   import SlideBackgroundPanel from './SlideBackgroundPanel.svelte';
   import SettingsSlider from './SettingsSlider.svelte';
   import Icon from './Icon.svelte';
   import { idioma, t } from '../state/idioma.svelte';
 
-  type Section = 'composition' | 'background' | 'motion' | 'labels';
-  const SECOES: readonly Section[] = ['composition', 'background', 'motion', 'labels'];
+  type Section = 'composition' | 'background' | 'motion' | 'labels' | 'experimental';
+  const SECOES: readonly Section[] = ['composition', 'background', 'motion', 'labels', 'experimental'];
 
   interface Props {
     slide: Slide;
     measurement: Measurement | null;
     onapply: (layout: LayoutKey) => void;
+    onpreview: (preview: { slideId: number; grade: Grade } | null) => void;
+    onselecao: (selecao: SelecaoDeComposicao | null) => void;
+    onajustardivisorias: () => void;
     onkeepslots: (manter: boolean) => void;
     /** Abre as configurações globais direto na seção de movimento. */
     onopenglobalmotion?: () => void;
   }
-  let { slide, measurement, onapply, onkeepslots, onopenglobalmotion }: Props = $props();
+  let {
+    slide,
+    measurement,
+    onapply,
+    onkeepslots,
+    onpreview,
+    onselecao,
+    onajustardivisorias,
+    onopenglobalmotion,
+  }: Props = $props();
 
   let section = $state<Section>('composition');
   let categoriesOpen = $state(false);
@@ -169,6 +184,15 @@
         >
           <Icon name="layers" />{t('slideSettings.labels')}
         </button>
+        <button
+          class="settings-nav-item"
+          class:is-active={section === 'experimental'}
+          type="button"
+          aria-pressed={section === 'experimental'}
+          onclick={() => chooseSection('experimental')}
+        >
+          <Icon name="grid" />Experimental
+        </button>
       </div>
     </nav>
     <div class="settings-panels">
@@ -184,7 +208,9 @@
                 ? pt
                   ? 'Transição e animação'
                   : 'Transition & animation'
-                : t('slideSettings.labels')}
+                : section === 'experimental'
+                  ? 'Experimental'
+                  : t('slideSettings.labels')}
         </h3>
         <p>
           {section === 'composition'
@@ -197,7 +223,9 @@
                 ? pt
                   ? 'Personalize a transição e a animação só deste slide. Mudar o padrão global não altera este slide.'
                   : 'Customize transition and animation for this slide only. Changing global settings does not change this slide.'
-                : t('slideSettings.labelsHelp')}
+                : section === 'experimental'
+                  ? ''
+                  : t('slideSettings.labelsHelp')}
         </p>
       </div>
       {#if section === 'composition'}
@@ -223,6 +251,12 @@
             <span></span>
           </button>
         </div>
+      {:else if section === 'experimental'}
+        {#if memoria.aberta}
+          {#key slide.id}
+            <SlideExperimentalPanel {slide} {onpreview} {onselecao} {onajustardivisorias} />
+          {/key}
+        {/if}
       {:else if section === 'background'}
         <SlideBackgroundPanel {slide} />
       {:else if section === 'motion'}

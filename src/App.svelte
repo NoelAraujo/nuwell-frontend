@@ -37,7 +37,8 @@
   import { animarEntradaDoSlide } from '$lib/estrutura/transicaoSlide';
   import { idioma, t } from '$lib/state/idioma.svelte';
   import type { BlockId, Measurement } from '$lib/types';
-  import type { DirecaoInsercao } from '$lib/deck/grade';
+  import type { SelecaoDeComposicao } from '$lib/deck/composicaoExperimental';
+  import type { DirecaoInsercao, Grade } from '$lib/deck/grade';
   import { editarCampo } from '$lib/components/editarCampo';
   import { SobDemanda } from '$lib/windows/sobDemanda.svelte';
   import { monitorFonte } from '$lib/projetos/monitorFonte.svelte';
@@ -161,6 +162,10 @@
     window.addEventListener('pointerup', parar);
     window.addEventListener('pointercancel', parar);
   }
+  let previaExperimental = $state.raw<{ slideId: number; grade: Grade } | null>(null);
+  let slideAjustandoDivisorias = $state<number | null>(null);
+  const ajustandoDivisorias = $derived(slideAjustandoDivisorias === editor.slide.id);
+  let selecaoExperimental = $state.raw<SelecaoDeComposicao | null>(null);
   let settings = $state<SlideSettingsDialogComponent>();
   let globalSettings = $state<GlobalSettingsDialogComponent>();
   let presentation = $state<PresentationDialogComponent>();
@@ -370,6 +375,7 @@
   });
 
   function navegarParaSlide(index: number) {
+    slideAjustandoDivisorias = null;
     if (!Number.isInteger(index) || index < 0 || index >= editor.slides.length || index === editor.active) return;
     if (estrutura) {
       estrutura.navegarParaSlide(index);
@@ -384,7 +390,15 @@
     editorViewPreferences.atualizar({ estruturaAberta, estruturaFixada });
   });
 
+  function concluirDivisorias() {
+    slideAjustandoDivisorias = null;
+    void tick().then(() =>
+      document.querySelector<HTMLElement>('#slide-settings-trigger')?.focus({ preventScroll: true }),
+    );
+  }
+
   async function openSlideSettings() {
+    slideAjustandoDivisorias = null;
     if (editor.swapActive) editor.setSwapMode(false);
     if (globalSettings?.isOpen()) globalSettings.close();
     if (await pronto(SlideSettingsDialog, 'as configurações do slide')) void settings?.open();
@@ -520,6 +534,11 @@
     if (event.key !== 'Escape' || document.querySelector('dialog:modal')) return;
     if (event.target instanceof Element && event.target.closest('.mesa-slides,.slide-context-menu,.slide-notes-card'))
       return;
+    if (ajustandoDivisorias) {
+      event.preventDefault();
+      concluirDivisorias();
+      return;
+    }
     if (editor.swapSource) {
       event.preventDefault();
       editor.clearSwapSource();
@@ -682,6 +701,10 @@
         oninlineedit={editarCampoNoPalco}
         onselectslide={navegarParaSlide}
         {estruturaAberta}
+        previaExperimental={previaExperimental?.slideId === editor.slide.id ? previaExperimental.grade : null}
+        {selecaoExperimental}
+        {ajustandoDivisorias}
+        onconcluirdivisorias={concluirDivisorias}
       />
       <Filmstrip onselectslide={navegarParaSlide} oncodigodrop={abrirCodigoLoteEditor} />
     </div>
@@ -694,6 +717,17 @@
       {measurement}
       onapply={(layout) => editor.applyLayout(layout)}
       onkeepslots={(manter) => editor.setKeepSlots(manter)}
+      onpreview={(previa) => (previaExperimental = previa)}
+      onselecao={(selecao) => (selecaoExperimental = selecao)}
+      onajustardivisorias={() => {
+        settings?.close();
+        slideAjustandoDivisorias = editor.slide.id;
+        void tick().then(() => {
+          document
+            .querySelector<HTMLElement>('#main-preview .deck-divisorias [role="separator"]:not([hidden])')
+            ?.focus({ preventScroll: true });
+        });
+      }}
       onopenglobalmotion={openGlobalMotionFromSlide}
     />
   {/if}

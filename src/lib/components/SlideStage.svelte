@@ -32,6 +32,8 @@
   import { pastaLocal } from '../projetos/pastaLocal.svelte';
   import { TIPOS_DE_IMAGEM, slugDoTitulo } from '../deck/projetos';
   import { ehArquivoCodigo, extensaoDoArquivo, linguagemPorExtensao } from '../blocos/codigo/codigoExtensoes';
+  import type { Grade } from '../deck/grade';
+  import type { SelecaoDeComposicao } from '../deck/composicaoExperimental';
   import type { LayoutKey } from '../types';
 
   // Componentes que aparecem só sob demanda (toolbar de bloco, cronômetro,
@@ -56,6 +58,10 @@
     onselectslide,
     estruturaAberta = false,
     somenteLeitura = false,
+    previaExperimental = null,
+    selecaoExperimental = null,
+    ajustandoDivisorias = false,
+    onconcluirdivisorias,
   }: {
     onsettings?: () => void;
     onswap?: () => void;
@@ -72,6 +78,10 @@
     estruturaAberta?: boolean;
     /** Oculta controles de edição por bloco e estúdios (usado no Modo Fonte ao Vivo). */
     somenteLeitura?: boolean;
+    previaExperimental?: Grade | null;
+    selecaoExperimental?: SelecaoDeComposicao | null;
+    ajustandoDivisorias?: boolean;
+    onconcluirdivisorias?: () => void;
   } = $props();
 
   const emSangria = $derived(Boolean(sangriaDoSlide(editor.slide)));
@@ -274,8 +284,8 @@
   function aceitarArquivosNoPalco(evento: DragEvent) {
     if (somenteLeitura || !arrastaArquivos(evento)) return;
     evento.preventDefault();
-    if (evento.dataTransfer) evento.dataTransfer.dropEffect = 'copy';
-    arquivosArrastando = true;
+    if (evento.dataTransfer) evento.dataTransfer.dropEffect = ajustandoDivisorias ? 'none' : 'copy';
+    arquivosArrastando = !ajustandoDivisorias;
   }
 
   function sairDoArrastoDeArquivos(evento: DragEvent) {
@@ -289,13 +299,14 @@
     if (somenteLeitura || !arrastaArquivos(evento)) return;
     evento.preventDefault();
     arquivosArrastando = false;
+    if (ajustandoDivisorias) return;
     const arquivos = Array.from(evento.dataTransfer?.files ?? []);
     if (arquivos.length) void inserirArquivos(arquivos);
   }
 
   /** Ctrl+V de imagem fora de campo de texto; o restante da colagem segue normal. */
   function colarArquivos(evento: ClipboardEvent) {
-    if (somenteLeitura || evento.defaultPrevented) return;
+    if (somenteLeitura || ajustandoDivisorias || evento.defaultPrevented) return;
     const alvo = evento.target;
     if (
       alvo instanceof Element &&
@@ -679,7 +690,7 @@
   ondrop={soltarArquivosNoPalco}
 >
   <div class="slide-frame" class:has-entropy={editor.entropyEnabled} class:has-timer={editor.timerEnabled}>
-    {#if editor.entropyEnabled}
+    {#if editor.entropyEnabled && !ajustandoDivisorias}
       <EntropyBadge
         slide={editor.slide}
         projeto={autossave.nome || ''}
@@ -735,36 +746,65 @@
       <DeckSlide
         projeto={autossave.nome || ''}
         bind:this={slideView}
-        slide={editor.slide}
+        slide={previaExperimental ? { ...editor.slide, grid: previaExperimental } : editor.slide}
+        {selecaoExperimental}
+        {ajustandoDivisorias}
         equationNumbers={numeracaoEquacoes}
-        swap={!somenteLeitura && editor.swapActive ? swap : null}
-        onvaga={somenteLeitura || editMode ? undefined : vagaNoPalco}
-        onblockselect={somenteLeitura ? undefined : selectForTools}
-        onblockedit={somenteLeitura ? undefined : editBlockOnDoubleClick}
-        onblockconfigure={somenteLeitura ? undefined : configurarBloco}
+        swap={!somenteLeitura &&
+        !previaExperimental &&
+        !selecaoExperimental &&
+        !ajustandoDivisorias &&
+        editor.swapActive
+          ? swap
+          : null}
+        onvaga={somenteLeitura || editMode || previaExperimental || selecaoExperimental || ajustandoDivisorias
+          ? undefined
+          : vagaNoPalco}
+        mostrarVagasDaPrevia={Boolean(previaExperimental)}
+        onblockselect={somenteLeitura || previaExperimental || ajustandoDivisorias ? undefined : selectForTools}
+        onblockedit={somenteLeitura || previaExperimental || ajustandoDivisorias ? undefined : editBlockOnDoubleClick}
+        onblockconfigure={somenteLeitura || previaExperimental || selecaoExperimental || ajustandoDivisorias
+          ? undefined
+          : configurarBloco}
         onstartcodeactivity={handleStageCodeActivity}
         onstartactivity={handleStageActivity}
         onendactivity={handleStageEndActivity}
-        editMode={!somenteLeitura && editMode}
+        editMode={!somenteLeitura && !ajustandoDivisorias && editMode}
         animarBlocos
         persistCodeView={!somenteLeitura}
-        inlineEditBlock={somenteLeitura ? null : inlineEditBlock}
+        inlineEditBlock={somenteLeitura || ajustandoDivisorias ? null : inlineEditBlock}
         oninlineedit={somenteLeitura ? undefined : oninlineedit}
-        highlight={entropyHighlight ?? (somenteLeitura || contornoDispensado ? null : editor.highlight)}
-        selected={somenteLeitura || contornoDispensado
+        highlight={ajustandoDivisorias
+          ? null
+          : (entropyHighlight ?? (somenteLeitura || contornoDispensado ? null : editor.highlight))}
+        selected={somenteLeitura || ajustandoDivisorias || contornoDispensado
           ? null
           : (toolBlock?.id ??
             (destaqueAtivo && editor.selectedBlock?.slideId === editor.slide.id ? editor.selectedBlock.blockId : null))}
         dragging={somenteLeitura ? null : editor.dragBlock}
         alturaAcompanha={deveRolarConteudo}
         showLabels={editor.showSlideLabels}
-        onresizegrid={somenteLeitura || emSangria ? undefined : redimensionarGrade}
+        onresizegrid={somenteLeitura || emSangria || previaExperimental || selecaoExperimental
+          ? undefined
+          : redimensionarGrade}
         flashing={editor.flash?.slide === editor.slide.id ? editor.flash.block : null}
       />
     </div>
     {#if editor.timerEnabled && TimerReadoutLoader.componente}{@const TimerReadout =
         TimerReadoutLoader.componente}<TimerReadout />{/if}
-    {#if !somenteLeitura}
+    {#if ajustandoDivisorias}
+      <div class="stage-floating-pill">
+        <span class="divisorias-instrucao" role="status">
+          {idioma.atual === 'pt-BR'
+            ? 'Arraste as alças. Duplo clique para igualar.'
+            : 'Drag the handles. Double-click to equalize.'}
+        </span>
+        <button type="button" class="icon-control is-primary divisorias-concluir" onclick={onconcluirdivisorias}>
+          <Icon name="check" />
+          {idioma.atual === 'pt-BR' ? 'Concluir ajuste' : 'Done adjusting'}
+        </button>
+      </div>
+    {:else if !somenteLeitura}
       <div
         class="stage-floating-pill"
         role="toolbar"
@@ -920,7 +960,7 @@
       />
     </div>
   {/if}
-  {#if arquivosArrastando && !somenteLeitura}
+  {#if arquivosArrastando && !somenteLeitura && !ajustandoDivisorias}
     <div class="stage-file-drop" role="status">
       <Icon name="upload" />
       <strong>{idioma.atual === 'pt-BR' ? 'Solte no palco' : 'Drop on the stage'}</strong>
@@ -935,13 +975,17 @@
     <SlideBlockInserter
       {preview}
       slideId={editor.slide.id}
-      disabled={emSangria || editMode || editor.swapActive || !!editor.dragBlock}
+      disabled={Boolean(previaExperimental || selecaoExperimental || ajustandoDivisorias) ||
+        emSangria ||
+        editMode ||
+        editor.swapActive ||
+        !!editor.dragBlock}
       oninsert={(ancora, depois, direcao) => oninserir(ancora, depois, undefined, direcao)}
     />
   {/if}
 </main>
 
-{#if !somenteLeitura && toolBlock && toolTarget && !editMode && !editor.swapActive && BlockToolsLoader.componente}{@const BlockTools =
+{#if !somenteLeitura && !ajustandoDivisorias && toolBlock && toolTarget && !editMode && !editor.swapActive && BlockToolsLoader.componente}{@const BlockTools =
     BlockToolsLoader.componente}<BlockTools
     block={toolBlock}
     anchor={toolTarget.anchor}
@@ -968,6 +1012,22 @@
     CodeActivityMonitorLoader.componente}<CodeActivityMonitor />{/if}
 
 <style>
+  .slide-frame .stage-floating-pill .divisorias-concluir {
+    width: auto;
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+  .divisorias-instrucao {
+    padding-inline: 6px;
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+  }
+  @media (max-width: 520px) {
+    .divisorias-instrucao {
+      display: none;
+    }
+  }
+
   .stage-edit-banner {
     position: absolute;
     inset-block-start: 8px;

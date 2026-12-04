@@ -87,7 +87,9 @@
       return;
     }
     const frame = preview.getBoundingClientRect();
-    const blocks = [...preview.querySelectorAll<HTMLElement>('.deck-content > [data-block]:not([hidden])')];
+    const blocks = [
+      ...preview.querySelectorAll<HTMLElement>(':is(.deck-content, .deck-area-unificada) > [data-block]:not([hidden])'),
+    ];
     let alvo: { rect: DOMRect; id: BlockId; lado: DirecaoInsercao; distancia: number } | null = null;
     for (const block of blocks) {
       const rect = block.getBoundingClientRect();

@@ -82,6 +82,7 @@
     type Grade,
     type Retangulo,
   } from '../deck/grade';
+  import { areasDeComposicao } from '../deck/composicaoExperimental';
   import { sangriaDoSlide } from '../deck/sangria';
   import { figureGeometry } from '../deck/figureGeometry';
   import { PRESETS, TIPO_DA_VAGA } from '../deck/presets';
@@ -96,6 +97,9 @@
 
   let {
     slide,
+    selecaoExperimental = null,
+    ajustandoDivisorias = false,
+    mostrarVagasDaPrevia = false,
     slidesDaTimeline,
     projeto = '',
     previewBlockId,
@@ -148,6 +152,12 @@
   const editingBlock = (blockId: BlockId) => editMode || inlineEditBlock === blockId;
 
   const areas = $derived(retangulos(slide.grid));
+  const areasCompostas = $derived(
+    slide.grid.unificacoes?.length || selecaoExperimental ? areasDeComposicao(slide.grid) : [],
+  );
+  const grupos = $derived(areasCompostas.filter((area) => area.membros.length > 1));
+  const grupoPorMembro = $derived(new Map(grupos.flatMap((area) => area.membros.map((id) => [id, area] as const))));
+  const blocosPorId = $derived(new Map(slide.blocks.map((bloco) => [bloco.id, bloco])));
   const temVisualizacao = $derived(
     slide.blocks.some(
       (block) =>
@@ -176,29 +186,78 @@
   });
 
   const rolagem = $derived(!sangria && !visualizacaoUnica && alturaAcompanha);
-  const rolagemDaGrade = $derived(slide.grid.rolagem ?? (slide.layout === 'coluna' && !slide.grid.vagas?.length));
+  const rolagemDaGrade = $derived(slide.grid.rolagem ?? (slide.layout === 'coluna' && slide.grid.vagas === undefined));
   const linhasAutomaticas = $derived(rolagem && rolagemDaGrade);
   const grid = $derived(cssDaGrade({ ...slide.grid, rolagem: linhasAutomaticas }, rolagem));
   /** Divisórias arrastáveis da grade: só no palco editável, fora de sangria e apresentação. */
   let gradeElement = $state<HTMLElement>();
-  const podeRedimensionar = $derived(Boolean(onresizegrid) && !sangria && !presentation && !swap);
-  /** Posições (%) das divisórias entre faixas vizinhas, pela soma dos pesos. */
-  const posicoesDasDivisorias = (pesos: readonly number[]): number[] => {
-    const total = pesos.reduce((soma, peso) => soma + peso, 0);
-    if (!(total > 0)) return [];
-    const posicoes: number[] = [];
-    let acumulado = 0;
-    for (let i = 0; i < pesos.length - 1; i++) {
-      acumulado += pesos[i]!;
-      posicoes.push((acumulado / total) * 100);
-    }
-    return posicoes;
-  };
-  const divisoesColunas = $derived(podeRedimensionar ? posicoesDasDivisorias(slide.grid.colunas) : []);
-  // Com `max-content` as linhas têm a altura do conteúdo e o peso não vale: sem divisória.
-  const divisoesLinhas = $derived(
-    podeRedimensionar && !linhasAutomaticas && !slide.grid.rolagem ? posicoesDasDivisorias(slide.grid.linhas) : [],
+  const podeRedimensionar = $derived(
+    ajustandoDivisorias && Boolean(onresizegrid) && !sangria && !presentation && !swap,
   );
+  interface GeometriaDivisorias {
+    x: number;
+    y: number;
+    largura: number;
+    altura: number;
+    colunas: number[];
+    linhas: number[];
+  }
+  let geometriaDivisorias = $state.raw<GeometriaDivisorias>();
+
+  function posicoesDasDivisorias(faixas: string, espaco: string, margem: string, rolagem: number) {
+    const tamanhos = faixas.trim().split(/\s+/).map(parseFloat);
+    if (tamanhos.some((tamanho) => !Number.isFinite(tamanho))) return [];
+    const intervalo = parseFloat(espaco) || 0;
+    let posicao = (parseFloat(margem) || 0) - rolagem - intervalo / 2;
+    return tamanhos.slice(0, -1).map((tamanho) => (posicao += tamanho + intervalo));
+  }
+
+  function medirDivisorias(elemento: HTMLElement) {
+    const estilo = getComputedStyle(elemento);
+    geometriaDivisorias = {
+      x: elemento.offsetLeft + elemento.clientLeft,
+      y: elemento.offsetTop + elemento.clientTop,
+      largura: elemento.clientWidth,
+      altura: elemento.clientHeight,
+      colunas: posicoesDasDivisorias(
+        estilo.gridTemplateColumns,
+        estilo.columnGap,
+        estilo.paddingLeft,
+        elemento.scrollLeft,
+      ),
+      linhas: posicoesDasDivisorias(estilo.gridTemplateRows, estilo.rowGap, estilo.paddingTop, elemento.scrollTop),
+    };
+  }
+
+  $effect(() => {
+    const elemento = gradeElement;
+    if (!elemento || !podeRedimensionar) {
+      geometriaDivisorias = undefined;
+      return;
+    }
+    const medir = () => medirDivisorias(elemento);
+    const observador = new ResizeObserver(medir);
+    observador.observe(elemento);
+    for (const bloco of elemento.querySelectorAll('[data-block]:not([hidden])')) observador.observe(bloco);
+    elemento.addEventListener('scroll', medir, { passive: true });
+    return () => {
+      observador.disconnect();
+      elemento.removeEventListener('scroll', medir);
+    };
+  });
+
+  $effect(() => {
+    // As novas faixas já estão no DOM quando o efeito lê o layout calculado.
+    void grid;
+    if (gradeElement && podeRedimensionar) medirDivisorias(gradeElement);
+  });
+
+  function percentualDaDivisoria(pesos: number[], indice: number) {
+    const total = pesos.reduce((soma, peso) => soma + peso, 0);
+    const antes = pesos.slice(0, indice + 1).reduce((soma, peso) => soma + peso, 0);
+    return Math.round((antes / total) * 100);
+  }
+
   interface ArrastoDeGrade {
     eixo: EixoDaGrade;
     indice: number;
@@ -210,6 +269,10 @@
     iniciado: boolean;
   }
   let arrastoDeGrade = $state<ArrastoDeGrade | null>(null);
+
+  $effect(() => {
+    if (!ajustandoDivisorias) terminarArrastoDeGrade();
+  });
 
   function iniciarArrastoDeGrade(event: PointerEvent, eixo: EixoDaGrade, indice: number) {
     if (!onresizegrid || event.button !== 0) return;
@@ -648,6 +711,7 @@
       class: classes.join(' '),
       style: estiloDoBloco(block),
       hidden: !visible,
+      inert: ajustandoDivisorias || undefined,
       'data-block': id,
       'data-block-type': block.type,
       ...(block.type === 'titulo' && block.data.descricao && { 'aria-description': block.data.descricao }),
@@ -679,6 +743,7 @@
       }),
       ...(!view &&
         !editingBlock(block.id) &&
+        !selecaoExperimental &&
         onblockselect && {
           role: tipoComGrupo && selected === id ? 'group' : 'button',
           tabindex: 0,
@@ -823,6 +888,7 @@
     <div
       class="deck-content"
       bind:this={gradeElement}
+      data-ajustando-divisorias={ajustandoDivisorias || undefined}
       data-linhas-automaticas={linhasAutomaticas || undefined}
       data-rolagem={rolagem ? '' : undefined}
       data-altura-fixa={!rolagem ? '' : undefined}
@@ -848,7 +914,7 @@
       }}
       use:loading={{ wait: ['fonts'], mode: 'content', enabled: skeleton }}
     >
-      {#each slide.blocks as block (block.id)}
+      {#snippet renderBloco(block: Block)}
         {@const blockGranularity = presentation?.granularity}
         {@const blockEditing = editingBlock(block.id)}
         {#if blockPreview && block.id === previewBlockId}
@@ -1652,7 +1718,53 @@
             </cite>
           </blockquote>
         {/if}
+      {/snippet}
+      {#each slide.blocks as block (block.id)}
+        {@const area = grupoPorMembro.get(block.id)}
+        {#if !area}
+          {@render renderBloco(block)}
+        {:else if area.id === block.id}
+          <div
+            class="deck-area-unificada"
+            style:grid-column={`${area.caixa.c0 + 1} / ${area.caixa.c1 + 1}`}
+            style:grid-row={`${area.caixa.l0 + 1} / ${area.caixa.l1 + 1}`}
+          >
+            {#each area.membros as id (id)}
+              {@const membro = blocosPorId.get(id)}
+              {#if membro}{@render renderBloco(membro)}{/if}
+            {/each}
+          </div>
+        {/if}
       {/each}
+      {#if selecaoExperimental}
+        {#each areasCompostas as area (area.id)}
+          <button
+            type="button"
+            class="deck-selecao-experimental"
+            class:marcada={selecaoExperimental.selecionados.includes(area.id)}
+            aria-pressed={selecaoExperimental.selecionados.includes(area.id)}
+            aria-label={area.membros
+              .map((id) => {
+                const bloco = blocosPorId.get(id);
+                return bloco ? swapLabel(bloco) : id;
+              })
+              .join(' · ')}
+            style:grid-column={`${area.caixa.c0 + 1} / ${area.caixa.c1 + 1}`}
+            style:grid-row={`${area.caixa.l0 + 1} / ${area.caixa.l1 + 1}`}
+            onclick={() => selecaoExperimental?.alternar(area.id)}
+          ></button>
+        {/each}
+      {/if}
+      {#if mostrarVagasDaPrevia && !sangria}
+        {#each slide.grid.vagas ?? [] as vaga (`${vaga.l0}:${vaga.c0}`)}
+          <div
+            class="deck-vaga-previa"
+            aria-hidden="true"
+            style:grid-column={`${vaga.c0 + 1} / ${vaga.c1 + 1}`}
+            style:grid-row={`${vaga.l0 + 1} / ${vaga.l1 + 1}`}
+          ></div>
+        {/each}
+      {/if}
       {#each vagas as { vaga, sugestao }, indice (`${vaga.l0}:${vaga.c0}`)}
         {@const destino = Boolean(swap?.source)}
         <button
@@ -1672,17 +1784,26 @@
           <span class="deck-vaga-nome">{destino ? 'Mover para cá' : (sugestao ?? 'Área vazia')}</span>
         </button>
       {/each}
-      {#if divisoesColunas.length}
-        {#each divisoesColunas as posicao, indice (indice)}
+    </div>
+    {#if podeRedimensionar && geometriaDivisorias}
+      <div
+        class="deck-divisorias"
+        style:left={`${geometriaDivisorias.x}px`}
+        style:top={`${geometriaDivisorias.y}px`}
+        style:width={`${geometriaDivisorias.largura}px`}
+        style:height={`${geometriaDivisorias.altura}px`}
+      >
+        {#each geometriaDivisorias.colunas as posicao, indice (indice)}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (WAI splitter: divisória ajustável por teclado e ponteiro.) -->
           <div
             class="deck-divisoria deck-divisoria--coluna"
-            style:left={`${posicao}%`}
+            style:left={`${posicao}px`}
+            hidden={posicao < 0 || posicao > geometriaDivisorias.largura}
             role="separator"
             aria-orientation="vertical"
             aria-valuemin="0"
             aria-valuemax="100"
-            aria-valuenow={Math.round(posicao)}
+            aria-valuenow={percentualDaDivisoria(slide.grid.colunas, indice)}
             aria-label={t('stage.resizeColumns', { index: indice + 1, next: indice + 2 })}
             title={t('stage.resetColumns')}
             tabindex="0"
@@ -1690,35 +1811,44 @@
             onpointermove={moverArrastoDeGrade}
             onpointerup={terminarArrastoDeGrade}
             onpointercancel={terminarArrastoDeGrade}
+            onlostpointercapture={terminarArrastoDeGrade}
             ondblclick={() => igualarDivisoria('coluna', indice)}
             onkeydown={(event) => ajustarDivisoriaPorTeclado(event, 'coluna', indice)}
-          ></div>
+          >
+            <span class="deck-divisoria-alca" aria-hidden="true"></span>
+            <span class="deck-divisoria-alca" aria-hidden="true"></span>
+          </div>
         {/each}
-      {/if}
-      {#if divisoesLinhas.length}
-        {#each divisoesLinhas as posicao, indice (indice)}
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (WAI splitter: divisória ajustável por teclado e ponteiro.) -->
-          <div
-            class="deck-divisoria deck-divisoria--linha"
-            style:top={`${posicao}%`}
-            role="separator"
-            aria-orientation="horizontal"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            aria-valuenow={Math.round(posicao)}
-            aria-label={t('stage.resizeRows', { index: indice + 1, next: indice + 2 })}
-            title={t('stage.resetRows')}
-            tabindex="0"
-            onpointerdown={(event) => iniciarArrastoDeGrade(event, 'linha', indice)}
-            onpointermove={moverArrastoDeGrade}
-            onpointerup={terminarArrastoDeGrade}
-            onpointercancel={terminarArrastoDeGrade}
-            ondblclick={() => igualarDivisoria('linha', indice)}
-            onkeydown={(event) => ajustarDivisoriaPorTeclado(event, 'linha', indice)}
-          ></div>
-        {/each}
-      {/if}
-    </div>
+        {#if !linhasAutomaticas && !slide.grid.rolagem}
+          {#each geometriaDivisorias.linhas as posicao, indice (indice)}
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (WAI splitter: divisória ajustável por teclado e ponteiro.) -->
+            <div
+              class="deck-divisoria deck-divisoria--linha"
+              style:top={`${posicao}px`}
+              hidden={posicao < 0 || posicao > geometriaDivisorias.altura}
+              role="separator"
+              aria-orientation="horizontal"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow={percentualDaDivisoria(slide.grid.linhas, indice)}
+              aria-label={t('stage.resizeRows', { index: indice + 1, next: indice + 2 })}
+              title={t('stage.resetRows')}
+              tabindex="0"
+              onpointerdown={(event) => iniciarArrastoDeGrade(event, 'linha', indice)}
+              onpointermove={moverArrastoDeGrade}
+              onpointerup={terminarArrastoDeGrade}
+              onpointercancel={terminarArrastoDeGrade}
+              onlostpointercapture={terminarArrastoDeGrade}
+              ondblclick={() => igualarDivisoria('linha', indice)}
+              onkeydown={(event) => ajustarDivisoriaPorTeclado(event, 'linha', indice)}
+            >
+              <span class="deck-divisoria-alca" aria-hidden="true"></span>
+              <span class="deck-divisoria-alca" aria-hidden="true"></span>
+            </div>
+          {/each}
+        {/if}
+      </div>
+    {/if}
     {#if slide.referencias?.length}
       <aside class="slide-ref-bar" aria-label="Referências deste slide">
         {#each slide.referencias as ref (ref.chave)}<div class="ref-entry" class:ref-entry--missing={ref.ausente}>
@@ -2109,56 +2239,31 @@
   .deck-content {
     position: relative;
   }
-  /* Divisórias arrastáveis entre colunas/linhas: um fio sutil que só aparece com o
-     slide sob o ponteiro (ou no foco), para não competir com o conteúdo. */
-  .deck-divisoria {
+  .deck-divisorias {
     position: absolute;
     z-index: var(--layer-slide-detail);
+    pointer-events: none;
+  }
+  .deck-divisoria {
+    position: absolute;
     display: flex;
     align-items: center;
-    justify-content: center;
-    opacity: 0;
+    justify-content: space-between;
+    pointer-events: auto;
     touch-action: none;
-    transition: opacity var(--motion-fast) var(--motion-ease);
+  }
+  .deck-divisoria[hidden] {
+    display: none;
   }
   .deck-divisoria::before {
     content: '';
     position: absolute;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--deck-ink, var(--ink)) 22%, transparent);
-    transition: background-color var(--motion-fast) var(--motion-ease);
-  }
-  .deck-divisoria--coluna {
-    top: 0;
-    bottom: 0;
-    width: 12px;
-    transform: translateX(-50%);
-    cursor: col-resize;
-  }
-  .deck-divisoria--coluna::before {
-    top: 4%;
-    bottom: 4%;
-    width: 2px;
-  }
-  .deck-divisoria--linha {
-    left: 0;
-    right: 0;
-    height: 12px;
-    transform: translateY(-50%);
-    cursor: row-resize;
-  }
-  .deck-divisoria--linha::before {
-    left: 4%;
-    right: 4%;
-    height: 2px;
-  }
-  .deck-slide:hover .deck-divisoria,
-  .deck-divisoria:hover,
-  .deck-divisoria:focus-visible {
-    opacity: 1;
+    background: color-mix(in srgb, var(--accent) 72%, var(--panel));
   }
   .deck-divisoria:hover::before,
-  .deck-divisoria:focus-visible::before {
+  .deck-divisoria:focus-visible::before,
+  .deck-divisoria:active::before {
     background: var(--accent);
   }
   .deck-divisoria:focus-visible {
@@ -2166,10 +2271,86 @@
     outline-offset: 1px;
     border-radius: var(--radius-sm);
   }
-  @media (prefers-reduced-motion: reduce) {
-    .deck-divisoria,
-    .deck-divisoria::before {
-      transition: none;
-    }
+  .deck-divisoria--coluna {
+    inset-block: 0;
+    width: 16px;
+    flex-direction: column;
+    transform: translateX(-50%);
+    cursor: col-resize;
+  }
+  .deck-divisoria--coluna::before {
+    inset-block: 8px;
+    width: 2px;
+  }
+  .deck-divisoria--linha {
+    inset-inline: 0;
+    height: 16px;
+    transform: translateY(-50%);
+    cursor: row-resize;
+  }
+  .deck-divisoria--linha::before {
+    inset-inline: 8px;
+    height: 2px;
+  }
+  .deck-divisoria-alca {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
+    margin: 3px;
+    border: 1.5px solid var(--accent-ink);
+    border-radius: 50%;
+    background: var(--panel);
+    pointer-events: none;
+  }
+  .deck-divisoria:hover .deck-divisoria-alca,
+  .deck-divisoria:focus-visible .deck-divisoria-alca,
+  .deck-divisoria:active .deck-divisoria-alca {
+    background: var(--accent-ink);
+  }
+  .deck-area-unificada {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: var(--deck-radius);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+    gap: calc(var(--deck-gap) * 0.25);
+  }
+  .deck-area-unificada > :global([data-block]) {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    margin: 0;
+  }
+  .deck-content[data-linhas-automaticas] .deck-area-unificada > :global([data-block]) {
+    flex-basis: auto;
+  }
+  .deck-content > .deck-selecao-experimental {
+    position: relative;
+    z-index: var(--layer-slide-detail);
+    align-self: stretch;
+    min-height: 0;
+    min-width: 0;
+    padding: 0;
+    background: transparent;
+    border: 1px dashed var(--accent);
+    border-radius: var(--deck-radius);
+    cursor: pointer;
+  }
+  .deck-content > .deck-selecao-experimental:hover,
+  .deck-content > .deck-selecao-experimental.marcada {
+    border-style: solid;
+    box-shadow: inset 0 0 0 2px var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  .deck-vaga-previa {
+    min-height: 0;
+    min-width: 0;
+    border: 1px dashed var(--accent);
+    border-radius: var(--deck-radius);
+    pointer-events: none;
   }
 </style>

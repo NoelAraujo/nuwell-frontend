@@ -36,7 +36,9 @@ export function markSlideFlowPieces(
   clearSlideFlowPieces(scene);
   const targets = [
     ...scene.querySelectorAll<HTMLElement>(
-      granularity === 'blocks' ? '.deck-content > [data-block]' : '[data-flow-fragment]',
+      granularity === 'blocks'
+        ? '.deck-content > [data-block], .deck-area-unificada > [data-block]'
+        : '[data-flow-fragment]',
     ),
   ].filter(
     (element) =>
