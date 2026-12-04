@@ -29,7 +29,9 @@ dialog.janela-flutuante {
 }
 
 dialog.janela-flutuante[open] {
-  animation: janela-entrando 180ms var(--motion-ease) both;
+  /* `backwards` (e não `both`) evita manter `transform: scale(1)` após a entrada,
+     o que transformaria a janela em containing block de filhos `position: fixed`. */
+  animation: janela-entrando 180ms var(--motion-ease) backwards;
 }
 
 /* A alça é o cabeçalho inteiro, como em todo gerenciador de janelas. */
@@ -167,7 +169,7 @@ dialog.janela-flutuante.global-settings .janela-redimensionar.borda-se::after {
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: none;
   }
 }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import { popoverTopo, posicionarPopover } from '../../actions/popoverTopo';
   import { t } from '../i18n';
   import {
     CATEGORIAS_PALETA,
@@ -45,13 +46,11 @@
 
   function posicionar() {
     if (!gatilho || !lista) return;
-    const caixa = gatilho.getBoundingClientRect();
-    const larguraPopover = Math.max(caixa.width, 260);
-    const abaixo = window.innerHeight - caixa.bottom;
-    paraCima = abaixo < 320 && caixa.top > abaixo;
-    esquerda = Math.max(8, Math.min(caixa.left, window.innerWidth - larguraPopover - 8));
-    largura = caixa.width;
-    topo = paraCima ? Math.max(8, caixa.top - lista.offsetHeight - 4) : caixa.bottom + 4;
+    const pos = posicionarPopover(gatilho, lista);
+    paraCima = pos.paraCima;
+    esquerda = pos.esquerda;
+    largura = pos.largura;
+    topo = pos.topo;
   }
 
   async function alternar() {
@@ -87,37 +86,6 @@
       document.removeEventListener('keydown', tecla, true);
     };
   });
-
-  // Promove o popover para a camada de topo nativa (`popover="manual"` + `showPopover()`),
-  // escapando tanto de `<dialog:modal>` quanto de `overflow: hidden` / `transform` em `JanelaFlutuante`.
-  function montar(no: HTMLElement) {
-    if (typeof no.showPopover === 'function') {
-      try {
-        no.showPopover();
-        return {
-          destroy() {
-            try {
-              if (no.matches(':popover-open')) no.hidePopover();
-            } catch {
-              // Ignora se o nó já saiu do DOM.
-            }
-          },
-        };
-      } catch {
-        // Fallback para ambientes sem suporte a Popover API.
-      }
-    }
-    const raiz =
-      (gatilho?.closest('dialog:modal') as HTMLElement | null) ??
-      (document.fullscreenElement as HTMLElement | null) ??
-      document.body;
-    raiz.appendChild(no);
-    return {
-      destroy() {
-        no.remove();
-      },
-    };
-  }
 </script>
 
 <div class="paleta">
@@ -152,7 +120,7 @@
 
 {#if aberto}
   <div
-    use:montar
+    use:popoverTopo={{ ancora: gatilho }}
     bind:this={lista}
     popover="manual"
     class="paleta-popover"
