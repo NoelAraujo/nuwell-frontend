@@ -2,6 +2,7 @@
   import { onDestroy, tick } from 'svelte';
   import '../../styles/sintaxe-fonte.css';
   import Icon from './Icon.svelte';
+  import ColorControl from './ColorControl.svelte';
   import {
     classificarBlocosPorLinha,
     destacarMarkdownNuwell,
@@ -46,6 +47,7 @@
   } from './markdownComodidades';
   import { listarAssetsProjeto } from './assetsProjeto';
   import {
+    calcularScrollTopParaLinha,
     desindentarSelecaoComEspacos,
     faixaDaLinhaNoTexto,
     indentarSelecaoComEspacos,
@@ -63,6 +65,12 @@
   import { salvarImagemProjeto } from '../projetos/api';
   import { abrir, parsear, type Deck } from '../deck/ndjson';
   import { abreviarImagensLocais, restaurarImagensLocais, type TabelaImagensLocais } from '../markdown/imagensLocais';
+  import { aplicarCorNoTrecho, paletaMarcadorInteligente, type AcaoCorInline } from '../math/coresInline';
+  import { accent } from '../state/accent.svelte';
+  import { ACENTO_OPCOES } from '../state/editorViewPreferences';
+  import { tema } from '../state/tema.svelte';
+  import { lerCorHarmonica } from '../coresHarmonicas';
+  import { accent as corDestaqueAtual, palette as paletaHarmonica } from '../block-studio/cores';
   import {
     deckParaMarkdown,
     reconciliarMarkdownNoDeck,
@@ -239,7 +247,28 @@
   let badgesEl = $state<HTMLDivElement>();
   let highlightEl = $state<HTMLPreElement>();
   let popoverEl = $state<HTMLDivElement>();
+  let corMenuEl = $state<HTMLDivElement>();
+  let corMenuAberto = $state(false);
+  let corTextoMd = $state('#dc2626');
+  let corMarcadorMd = $state('#fde047');
   let slidePopoverIdx = $state<number | null>(null);
+
+  const sugestoesMarcadorMd = $derived.by(() => {
+    const id = accent.value;
+    const opcao = ACENTO_OPCOES.find((item) => item.value === id);
+    const base = opcao && opcao.amostra.startsWith('#') ? opcao.amostra : corDestaqueAtual();
+    const fundo = editor.slide?.fundo;
+    let corFundo = tema.value === 'dark' ? '#171f23' : '#ffffff';
+    if (fundo?.tipo === 'cor' && fundo.cor) {
+      const vinculo = lerCorHarmonica(fundo.cor);
+      corFundo = vinculo ? (paletaHarmonica(vinculo.tipo, base)[vinculo.indice]?.color ?? corFundo) : fundo.cor;
+    } else if (fundo?.tipo === 'imagem' && fundo.texto === 'claro') {
+      corFundo = '#111c22';
+    } else if (fundo?.tipo === 'imagem' && fundo.texto === 'escuro') {
+      corFundo = '#ffffff';
+    }
+    return paletaMarcadorInteligente({ destaque: base, fundo: corFundo });
+  });
   let popoverPos = $state<{ top: number; left: number }>({ top: 0, left: 0 });
 
   const blocosPorLinha = $derived(classificarBlocosPorLinha(conteudo, 'markdown'));
@@ -247,9 +276,13 @@
   let timerDebounce: ReturnType<typeof setTimeout> | undefined;
   let timerDestaque: ReturnType<typeof setTimeout> | undefined;
   let timerLinha: ReturnType<typeof setTimeout> | undefined;
+  let rafManterScroll: number | undefined;
+  let rafRolagem: number | undefined;
+  let tokenRolagem = 0;
   let limparHighlightAtual: (() => void) | null = null;
   let ultimoNdjsonVisto = '';
   let ultimoModoVisto: ModoMarkdown | null = null;
+  let ultimoSlideSincronizado = -1;
   let ultimoBlocoSelecionadoKey = '';
 
   const erros = $derived(diagnosticos.filter((d) => d.nivel === 'erro'));
@@ -347,17 +380,42 @@
     else if (campo === 'square') editor.toggleSquare();
   }
 
+  function aplicarCorMarkdown(acao: AcaoCorInline) {
+    if (!textareaEl) return;
+    if (acao.tipo === 'cor') corTextoMd = acao.cor;
+    else if (acao.tipo === 'marcador') corMarcadorMd = acao.cor;
+    const res = aplicarCorNoTrecho(conteudo, textareaEl.selectionStart, textareaEl.selectionEnd, acao);
+    conteudo = res.texto;
+    void tick().then(() => {
+      if (!textareaEl) return;
+      textareaEl.focus({ preventScroll: true });
+      textareaEl.setSelectionRange(res.selecaoInicio, res.selecaoFim);
+      sincronizarScroll();
+    });
+    aoDigitar();
+  }
+
   function aoClicarForaPopover(event: PointerEvent) {
-    if (slidePopoverIdx === null) return;
     const alvo = event.target as Node | null;
+    if (corMenuAberto) {
+      const dentroCor =
+        (alvo && corMenuEl?.contains(alvo)) ||
+        (alvo instanceof Element &&
+          Boolean(
+            alvo.closest('.md-color-trigger, .nuwell-color-picker, [data-nuwell-color-picker], .color-picker-popover'),
+          ));
+      if (!dentroCor) corMenuAberto = false;
+    }
+    if (slidePopoverIdx === null) return;
     if (alvo && popoverEl?.contains(alvo)) return;
     if (alvo instanceof Element && alvo.closest('.md-slide-badge')) return;
     slidePopoverIdx = null;
   }
 
   function aoTeclarJanela(event: KeyboardEvent) {
-    if (event.key === 'Escape' && slidePopoverIdx !== null) {
-      slidePopoverIdx = null;
+    if (event.key === 'Escape') {
+      if (corMenuAberto) corMenuAberto = false;
+      if (slidePopoverIdx !== null) slidePopoverIdx = null;
     }
   }
 
@@ -420,13 +478,35 @@
     estado = 'sincronizado';
     diagnosticos = lido.aviso ? [{ nivel: 'aviso', mensagem: lido.aviso }] : [];
     if (manterScroll && textareaEl) {
-      requestAnimationFrame(() => {
+      if (rafManterScroll !== undefined) cancelAnimationFrame(rafManterScroll);
+      rafManterScroll = requestAnimationFrame(() => {
+        rafManterScroll = undefined;
         if (textareaEl) {
           textareaEl.scrollTop = scrollAnterior;
           sincronizarScroll();
         }
       });
     }
+  }
+
+  function agendarRolagemParaLinha(linha: number) {
+    if (rafManterScroll !== undefined) {
+      cancelAnimationFrame(rafManterScroll);
+      rafManterScroll = undefined;
+    }
+    if (rafRolagem !== undefined) {
+      cancelAnimationFrame(rafRolagem);
+      rafRolagem = undefined;
+    }
+    const token = ++tokenRolagem;
+    void tick().then(() => {
+      if (token !== tokenRolagem) return;
+      rafRolagem = requestAnimationFrame(() => {
+        rafRolagem = undefined;
+        if (token !== tokenRolagem) return;
+        rolarParaLinha(linha, false);
+      });
+    });
   }
 
   // Palco / Undo / WebSocket -> Markdown (não sobrescreve durante digitação própria)
@@ -437,19 +517,30 @@
     serializarDoEditor(modoAtual, ultimoModoVisto === modoAtual);
   });
 
+  // Ao abrir o painel Markdown ou trocar de slide fora do textarea, rola até o slide atual
+  $effect(() => {
+    const indice = editor.active;
+    const faixa = faixaSlideAtivo;
+    if (!conteudo || !faixa || !textareaEl) return;
+    if (indice === ultimoSlideSincronizado) return;
+    const primeiraAbertura = ultimoSlideSincronizado === -1;
+    ultimoSlideSincronizado = indice;
+    if (!primeiraAbertura && document.activeElement === textareaEl) return;
+    agendarRolagemParaLinha(faixa.linhaInicio);
+  });
+
   // Seleção cruzada: clicar em bloco no palco rola o painel Markdown até a faixa dele (sem roubar foco)
   $effect(() => {
     const sel = editor.selectedBlock;
-    if (!sel || !textareaEl) return;
+    if (!sel || !conteudo || !textareaEl) return;
     const key = `${sel.slideId}:${sel.blockId}`;
     if (key === ultimoBlocoSelecionadoKey) return;
-    ultimoBlocoSelecionadoKey = key;
-    if (document.activeElement === textareaEl) return;
     const faixaSlide = mapa.slides.find((s) => s.slideId === sel.slideId);
     const faixaBloco = faixaSlide?.blocos.find((b) => b.blockId === sel.blockId);
-    if (faixaBloco) {
-      rolarParaLinha(faixaBloco.linhaInicio, false);
-    }
+    if (!faixaBloco) return;
+    ultimoBlocoSelecionadoKey = key;
+    if (document.activeElement === textareaEl) return;
+    agendarRolagemParaLinha(faixaBloco.linhaInicio);
   });
 
   function sincronizarScroll() {
@@ -469,7 +560,13 @@
     const linhaSegura = Math.max(1, Math.min(linha, totalLinhas));
     const estilo = getComputedStyle(textareaEl);
     const alturaLinha = parseFloat(estilo.lineHeight) || 20;
-    textareaEl.scrollTop = Math.max(0, (linhaSegura - 3) * alturaLinha);
+    textareaEl.scrollTop = calcularScrollTopParaLinha(
+      linhaSegura,
+      totalLinhas,
+      alturaLinha,
+      mapaLinhasVisuais?.deslocamentos,
+      2,
+    );
     sincronizarScroll();
     linhaDestacada = linhaSegura;
     clearTimeout(timerLinha);
@@ -504,7 +601,10 @@
     }
     if (idx >= 0) {
       const global = indiceGlobalDeVisivel(idx);
-      if (global !== editor.active) onselectslide(global);
+      if (global !== editor.active) {
+        ultimoSlideSincronizado = global;
+        onselectslide(global);
+      }
     }
   }
 
@@ -1274,6 +1374,9 @@
   }
 
   onDestroy(() => {
+    tokenRolagem += 1;
+    if (rafManterScroll !== undefined) cancelAnimationFrame(rafManterScroll);
+    if (rafRolagem !== undefined) cancelAnimationFrame(rafRolagem);
     clearTimeout(timerDebounce);
     if (estado === 'aplicando') aplicarAgora();
     clearTimeout(timerDestaque);
@@ -1344,6 +1447,66 @@
         <span class="md-status-pill is-ok">{t('markdown.synced')}</span>
       {/if}
 
+      <div class="md-color-anchor">
+        <button
+          type="button"
+          class="md-icon-btn md-color-trigger"
+          class:is-active={corMenuAberto}
+          aria-haspopup="dialog"
+          aria-expanded={corMenuAberto}
+          aria-pressed={corMenuAberto}
+          onmousedown={(event) => event.preventDefault()}
+          onclick={() => {
+            corMenuAberto = !corMenuAberto;
+          }}
+          title={pt ? 'Cor do texto e marca-texto' : 'Text color and highlight'}
+          aria-label={pt ? 'Cor do texto e marca-texto' : 'Text color and highlight'}
+        >
+          <span class="md-color-glyph" aria-hidden="true">A</span>
+        </button>
+        {#if corMenuAberto}
+          <div
+            bind:this={corMenuEl}
+            class="md-color-popover"
+            role="dialog"
+            tabindex="-1"
+            aria-label={pt ? 'Cor do texto selecionado' : 'Selected text color'}
+            onmousedown={(event) => {
+              if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+            }}
+          >
+            <div class="md-color-section">
+              <div class="md-color-head">
+                <span>{pt ? 'Cor da letra' : 'Text color'}</span>
+                <button type="button" class="md-color-clear" onclick={() => aplicarCorMarkdown({ tipo: 'limpar' })}>
+                  {pt ? 'Limpar' : 'Clear'}
+                </button>
+              </div>
+              <ColorControl
+                label={pt ? 'Cor da letra' : 'Text color'}
+                value={corTextoMd}
+                kind="text"
+                allowAlpha={false}
+                linkHarmony={true}
+                oninput={(val) => aplicarCorMarkdown({ tipo: 'cor', cor: val })}
+              />
+            </div>
+            <div class="md-color-section">
+              <div class="md-color-head">
+                <span>{pt ? 'Marca-texto' : 'Highlight'}</span>
+              </div>
+              <ColorControl
+                label={pt ? 'Marca-texto' : 'Highlight'}
+                value={corMarcadorMd}
+                kind="background"
+                items={sugestoesMarcadorMd}
+                allowAlpha={true}
+                oninput={(val) => aplicarCorMarkdown({ tipo: 'marcador', cor: val })}
+              />
+            </div>
+          </div>
+        {/if}
+      </div>
       <button
         type="button"
         class="md-icon-btn"
@@ -3472,5 +3635,62 @@
     text-align: left;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .md-color-anchor {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .md-color-glyph {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    padding-bottom: 1px;
+    border-bottom: 2.5px solid #dc2626;
+  }
+
+  .md-color-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: var(--layer-menu);
+    min-width: 268px;
+    padding: 10px 12px;
+    border-radius: var(--radius-control, 10px);
+    background: var(--panel, #ffffff);
+    color: var(--ink, #111c22);
+    border: 1px solid var(--line, var(--border));
+    box-shadow: var(--shadow-popover, 0 10px 28px rgba(15, 23, 42, 0.16));
+    display: grid;
+    gap: 10px;
+  }
+
+  .md-color-section {
+    display: grid;
+    gap: 6px;
+  }
+
+  .md-color-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .md-color-clear {
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0 2px;
+  }
+
+  .md-color-clear:hover {
+    text-decoration: underline;
   }
 </style>

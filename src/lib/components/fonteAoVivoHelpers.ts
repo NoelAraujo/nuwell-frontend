@@ -40,6 +40,24 @@ export function faixaDaLinhaNoTexto(texto: string, linha: number): { inicio: num
   return { inicio, fim: inicio + (linhas[linha - 1]?.length ?? 0) };
 }
 
+/**
+ * Calcula o `scrollTop` alvo para posicionar uma linha (1-based) perto do topo
+ * do editor, respeitando linhas quebradas quando `deslocamentosVisuais` existe.
+ */
+export function calcularScrollTopParaLinha(
+  linha: number,
+  totalLinhas: number,
+  alturaLinha: number,
+  deslocamentosVisuais?: readonly number[],
+  margemLinhas = 2,
+): number {
+  const totalSeguro = Math.max(1, totalLinhas);
+  const linhaSegura = Math.max(1, Math.min(linha, totalSeguro));
+  const linhaVisual = deslocamentosVisuais?.[linhaSegura - 1] ?? linhaSegura - 1;
+  const alturaSegura = Number.isFinite(alturaLinha) && alturaLinha > 0 ? alturaLinha : 20;
+  return Math.max(0, (linhaVisual - margemLinhas) * alturaSegura);
+}
+
 /** Tab nos editores: insere dois espaços no lugar da seleção e deixa o cursor depois deles. */
 export function indentarSelecaoComEspacos(
   texto: string,

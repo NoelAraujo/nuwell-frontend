@@ -91,7 +91,7 @@
   import { scheduleFragments } from '../slides/fragmentSchedule';
   import { collectSlideFragments } from '../slides/slideFragments';
   import { splitText } from '../slides/textFragments';
-  import { groupCodeLine, lerTextoDoCampo } from './deckSlideTexto';
+  import { groupCodeLine, lerTextoDoCampo, textoParaHtmlEditavel } from './deckSlideTexto';
   import { textMorphSegments, groupTextMorphSegments } from '../slides/equationMorph/equationMorphUtils';
 
   let {
@@ -759,7 +759,9 @@
         }}
         onkeydown={handleInlineKeydown}
       >
-        {cleanValue}
+        <!-- eslint-disable svelte/no-at-html-tags -- texto escapado por textoParaHtmlEditavel -->{@html textoParaHtmlEditavel(
+          cleanValue,
+        )}<!-- eslint-enable svelte/no-at-html-tags -->
       </span>{/key}
   {:else}<span><MathText text={value} {hyphenate} /></span>{/if}
 {/snippet}
@@ -833,7 +835,8 @@
         if (
           !element ||
           (!editMode && element.dataset.inlineBlock !== inlineEditBlock) ||
-          element.contains(event.relatedTarget as Node | null)
+          element.contains(event.relatedTarget as Node | null) ||
+          (event.relatedTarget instanceof Element && event.relatedTarget.closest('[data-inline-color-bar]'))
         )
           return;
         const nextField =

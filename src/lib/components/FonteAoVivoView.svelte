@@ -409,9 +409,9 @@
   $effect(() => {
     const indice = editor.active;
     const faixa = faixaSlideAtivo;
+    if (!faixa || !textareaEl || layoutMode !== 'dividido') return;
     if (indice === ultimoSlideSincronizado) return;
     ultimoSlideSincronizado = indice;
-    if (!faixa || !textareaEl || layoutMode !== 'dividido') return;
     if (document.activeElement === textareaEl) return;
     const estilo = getComputedStyle(textareaEl);
     const alturaLinha = parseFloat(estilo.lineHeight) || 19.375;

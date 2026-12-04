@@ -13,6 +13,7 @@
   import EntropyBadge from './EntropyBadge.svelte';
   import { numerarEquacoes } from '../math/equationNumbering';
   import Icon from './Icon.svelte';
+  import InlineTextColorBar from './InlineTextColorBar.svelte';
   import SlideBlockInserter from './SlideBlockInserter.svelte';
   import { idioma, t } from '../state/idioma.svelte';
   import { slideNotes } from '../state/slideNotes.svelte';
@@ -960,6 +961,7 @@
       toolTarget = { slideId: editor.slide.id, blockId, anchor };
     }}
   />{/if}
+<InlineTextColorBar ativo={!somenteLeitura && (editMode || inlineEditBlock !== null)} />
 {#if showStageLiveMonitor && LiveActivityMonitorLoader.componente}{@const LiveActivityMonitor =
     LiveActivityMonitorLoader.componente}<LiveActivityMonitor />{/if}
 {#if showStageCodeMonitor && CodeActivityMonitorLoader.componente}{@const CodeActivityMonitor =

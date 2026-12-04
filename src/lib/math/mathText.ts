@@ -35,10 +35,12 @@ export const FORMATOS_DE_TEXTO = {
   underline: 'sublinhado',
   texttt: 'codigo',
 } as const;
-export type FormatoDeTexto = (typeof FORMATOS_DE_TEXTO)[keyof typeof FORMATOS_DE_TEXTO];
-export type RichTextPart = MathTextPart | { formato: FormatoDeTexto; partes: RichTextPart[]; text: string };
+export type FormatoDeTexto = (typeof FORMATOS_DE_TEXTO)[keyof typeof FORMATOS_DE_TEXTO] | 'cor' | 'marcador';
+export type RichTextPart =
+  MathTextPart | { formato: FormatoDeTexto; cor?: string; partes: RichTextPart[]; text: string };
 
 const COMANDO_DE_FORMATO = /^\\(textbf|emph|textit|underline|texttt)\s*\{/;
+const COMANDO_DE_COR = /^\\(textcolor|colorbox)\s*\{([^{}\n]+)\}\s*\{/;
 
 function barrasAntes(texto: string, indice: number): number {
   let barras = 0;
@@ -48,14 +50,16 @@ function barrasAntes(texto: string, indice: number): number {
 
 interface Grupo {
   formato: FormatoDeTexto;
+  cor?: string;
   partes: RichTextPart[];
   profundidade: number;
   inicio: string;
 }
 
 /**
- * Texto com matemática e formatação: `\textbf{…}`, `\emph{…}`, `\textit{…}` e
- * `\underline{…}`, aninhados e com fórmulas dentro. Fórmulas são reconhecidas antes
+ * Texto com matemática e formatação: `\textbf{…}`, `\emph{…}`, `\textit{…}`,
+ * `\underline{…}`, `\texttt{…}`, `\textcolor{cor}{…}` e `\colorbox{cor}{…}`,
+ * aninhados e com fórmulas dentro. Fórmulas são reconhecidas antes
  * (chaves dentro de `$…$` não contam). Comando sem a chave de fechamento fica como
  * texto, como antes. O `text` de cada parte é o trecho original: juntos, refazem a fonte.
  */
@@ -76,8 +80,9 @@ export function parseRichText(text: string): RichTextPart[] {
     }
     const trecho = parte.text;
     for (let i = 0; i < trecho.length; i++) {
-      const comando =
-        trecho[i] === '\\' && barrasAntes(trecho, i) % 2 === 0 ? COMANDO_DE_FORMATO.exec(trecho.slice(i)) : null;
+      const podeComando = trecho[i] === '\\' && barrasAntes(trecho, i) % 2 === 0;
+      const resto = podeComando ? trecho.slice(i) : '';
+      const comando = podeComando ? COMANDO_DE_FORMATO.exec(resto) : null;
       if (comando) {
         descarregar();
         pilha.push({
@@ -89,6 +94,19 @@ export function parseRichText(text: string): RichTextPart[] {
         i += comando[0].length - 1;
         continue;
       }
+      const comandoCor = podeComando ? COMANDO_DE_COR.exec(resto) : null;
+      if (comandoCor) {
+        descarregar();
+        pilha.push({
+          formato: comandoCor[1] === 'textcolor' ? 'cor' : 'marcador',
+          cor: comandoCor[2]!.trim(),
+          partes: [],
+          profundidade: 0,
+          inicio: comandoCor[0],
+        });
+        i += comandoCor[0].length - 1;
+        continue;
+      }
       const escapado = barrasAntes(trecho, i) % 2 === 1;
       const grupo = pilha.at(-1);
       if (grupo && !escapado && trecho[i] === '{') grupo.profundidade++;
@@ -98,7 +116,12 @@ export function parseRichText(text: string): RichTextPart[] {
           descarregar();
           pilha.pop();
           const fonte = grupo.inicio + grupo.partes.map((p) => p.text).join('') + '}';
-          destino().push({ formato: grupo.formato, partes: grupo.partes, text: fonte });
+          destino().push({
+            formato: grupo.formato,
+            ...(grupo.cor ? { cor: grupo.cor } : {}),
+            partes: grupo.partes,
+            text: fonte,
+          });
           continue;
         }
       }

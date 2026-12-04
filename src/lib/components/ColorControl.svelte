@@ -11,6 +11,7 @@
     label,
     value,
     kind = 'text',
+    items: customItems,
     allowAlpha = true,
     linkHarmony = false,
     oninput,
@@ -18,6 +19,7 @@
     label: string;
     value: string;
     kind?: PaletteKind;
+    items?: { label: string; color: string; value?: string }[];
     allowAlpha?: boolean;
     linkHarmony?: boolean;
     oninput: (value: string) => void;
@@ -25,6 +27,7 @@
   let host: HTMLDivElement;
   const suggestions = $derived.by(() => {
     void accent.value;
+    if (customItems?.length) return customItems;
     return linkHarmony || kind === 'annotation' ? palette(kind) : titlePalette(kind);
   });
   // O DOM do input permanece estável enquanto a roda publica mudanças contínuas.
@@ -35,8 +38,11 @@
       kind,
       items: suggestions,
       inputAttrs: `data-color-control-input data-color-alpha="${allowAlpha}"`,
-      swatchAttrs: (item, index) =>
-        `data-color-control-value="${linkHarmony ? referenciaCorHarmonica(kind, index) : item.color}"`,
+      swatchAttrs: (item, index) => {
+        const customVal = (item as { value?: string }).value;
+        const val = customVal ?? (linkHarmony ? referenciaCorHarmonica(kind, index) : item.color);
+        return `data-color-control-value="${val}"`;
+      },
     }),
   );
 
@@ -61,9 +67,10 @@
     const hex = host.querySelector('output');
     if (hex) hex.textContent = linkHarmony ? (input?.value.toUpperCase() ?? '') : current.toUpperCase();
     host.querySelectorAll<HTMLButtonElement>('[data-color-control-value]').forEach((button, index) => {
-      const item = items?.[index];
+      const item = items?.[index] as { label: string; color: string; value?: string } | undefined;
       if (item) {
-        button.dataset.colorControlValue = linkHarmony ? referenciaCorHarmonica(kind, index) : item.color;
+        button.dataset.colorControlValue =
+          item.value ?? (linkHarmony ? referenciaCorHarmonica(kind, index) : item.color);
         button.style.setProperty('--studio-swatch-color', item.color);
       }
       button.setAttribute(

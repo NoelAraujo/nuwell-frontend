@@ -168,6 +168,11 @@
     return resolverCorPreview(block.aparencia?.corFundo);
   });
 
+  const corTextoAtualPreview = $derived.by(() => {
+    void accent.value;
+    return resolverCorPreview(block.aparencia?.corTexto);
+  });
+
   const contrasteManualBaixo = $derived.by(() => {
     void accent.value;
     const texto = resolverCorPreview(block.aparencia?.corTexto);
@@ -362,7 +367,7 @@
     if (layer?.contains(target) || anchorEl?.contains(target)) return;
     if (
       target instanceof Element &&
-      target.closest('.nuwell-color-picker, [data-nuwell-color-picker], .color-picker-popover')
+      target.closest('.nuwell-color-picker, [data-nuwell-color-picker], .color-picker-popover, [data-inline-color-bar]')
     )
       return;
     const dentroDeBloco = target instanceof Element && target.closest('[data-block]') !== null;
@@ -499,8 +504,8 @@
         >
           <span
             class="block-tools-color-dot"
-            class:is-empty={!corFundoAtualPreview}
-            style:background={corFundoAtualPreview ?? undefined}
+            class:is-empty={!corFundoAtualPreview && !corTextoAtualPreview}
+            style:background={corFundoAtualPreview ?? corTextoAtualPreview ?? undefined}
             aria-hidden="true"
           ></span>
           {label('Cor', 'Color')}
@@ -597,26 +602,7 @@
 
       <div class="block-color-section">
         <div class="block-color-head">
-          <span>{label('Fundo (com opacidade)', 'Background (with opacity)')}</span>
-          {#if block.aparencia?.corFundo}
-            <button type="button" class="block-color-reset" onclick={() => aplicarCorBloco({ corFundo: undefined })}>
-              {label('Sem fundo', 'None')}
-            </button>
-          {/if}
-        </div>
-        <ColorControl
-          label={label('Cor de fundo do bloco', 'Block background color')}
-          value={block.aparencia?.corFundo ?? '#ffffff'}
-          kind="background"
-          allowAlpha={true}
-          linkHarmony={true}
-          oninput={(val) => aplicarCorBloco({ corFundo: val })}
-        />
-      </div>
-
-      <div class="block-color-section">
-        <div class="block-color-head">
-          <span>{label('Texto', 'Text')}</span>
+          <span>{label('Cor do texto', 'Text color')}</span>
           {#if block.aparencia?.corTexto}
             <button type="button" class="block-color-reset" onclick={() => aplicarCorBloco({ corTexto: undefined })}>
               {label('Automático', 'Auto')}
@@ -644,6 +630,25 @@
             </button>
           </div>
         {/if}
+      </div>
+
+      <div class="block-color-section">
+        <div class="block-color-head">
+          <span>{label('Fundo (com opacidade)', 'Background (with opacity)')}</span>
+          {#if block.aparencia?.corFundo}
+            <button type="button" class="block-color-reset" onclick={() => aplicarCorBloco({ corFundo: undefined })}>
+              {label('Sem fundo', 'None')}
+            </button>
+          {/if}
+        </div>
+        <ColorControl
+          label={label('Cor de fundo do bloco', 'Block background color')}
+          value={block.aparencia?.corFundo ?? '#ffffff'}
+          kind="background"
+          allowAlpha={true}
+          linkHarmony={true}
+          oninput={(val) => aplicarCorBloco({ corFundo: val })}
+        />
       </div>
 
       <div class="block-color-section">

@@ -300,6 +300,19 @@ function destacarInlineMarkdown(texto: string): string {
         continue;
       }
     }
+    // Comandos inline de cor: \textcolor{cor}{...} e \colorbox{cor}{...}
+    if (ch === '\\') {
+      const mCor = /^(\\(?:textcolor|colorbox))(\{)([^{}\n]+)(\})(\{)/.exec(texto.slice(i));
+      if (mCor) {
+        out +=
+          `<span class="syn-cmd">${escaparHtml(mCor[1]!)}</span>` +
+          `<span class="syn-punct">${escaparHtml(mCor[2]!)}</span>` +
+          `<span class="syn-str">${escaparHtml(mCor[3]!)}</span>` +
+          `<span class="syn-punct">${escaparHtml(mCor[4]! + mCor[5]!)}</span>`;
+        i += mCor[0].length;
+        continue;
+      }
+    }
     // Imagem ![alt](url) ou link [texto](url)
     if (ch === '!' || ch === '[') {
       const mLink = /^(!?\[[^\]\n]*\])(\([^)\n]*\))/.exec(texto.slice(i));

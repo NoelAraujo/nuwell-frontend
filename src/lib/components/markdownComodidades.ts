@@ -299,17 +299,7 @@ const CAMPOS_DIRETIVA: Readonly<Record<string, readonly string[]>> = {
   video: ['url', 'legenda', 'poster', 'loop', 'mudo'],
   relogio: ['modo', 'titulo', 'duracao', 'mostrarSegundos', 'mostrarData', 'formato12h'],
   timeline: ['linha', 'visualLinha', 'transicao', 'orientacao', 'escala', 'detalhe', 'marcador', 'estilo'],
-  dispositivo: [
-    'aparelho',
-    'orientacao',
-    'cor',
-    'fundo',
-    'imagem',
-    'alt',
-    'tamanho',
-    'rotacao',
-    'inclinacao',
-  ],
+  dispositivo: ['aparelho', 'orientacao', 'cor', 'fundo', 'imagem', 'alt', 'tamanho', 'rotacao', 'inclinacao'],
   objeto3d: ['arquivo', 'nome', 'escala', 'autor', 'licenca', 'fonte', 'luz', 'fundo', 'rotacao', 'eixo', 'velocidade'],
   dinamico: ['titulo', 'subtitulo', 'estilo', 'paleta', 'alinhamento', 'velocidade', 'animacao'],
   vazado: [
@@ -446,17 +436,18 @@ export function sugerirCamposDiretiva(diretiva: string, chave: string, filtro: s
   const termo = filtro.trim().toLowerCase();
   if (valores) {
     return valores.filter(
-      (item) =>
-        !termo || item.valor.toLowerCase().includes(termo) || item.rotulo.toLowerCase().includes(termo),
+      (item) => !termo || item.valor.toLowerCase().includes(termo) || item.rotulo.toLowerCase().includes(termo),
     );
   }
   const campos = CAMPOS_DIRETIVA[diretiva] ?? [];
   if (campos.includes(chave)) {
     if (chave.startsWith('permite') || ['loop', 'mudo', 'animacao', 'rolagem', 'maiusculas'].includes(chave)) {
-      return (VALORES_CAMPO[chave] ?? [
-        { valor: 'true', rotulo: 'Sim' },
-        { valor: 'false', rotulo: 'Não' },
-      ]).filter((item) => !termo || item.valor.includes(termo) || item.rotulo.toLowerCase().includes(termo));
+      return (
+        VALORES_CAMPO[chave] ?? [
+          { valor: 'true', rotulo: 'Sim' },
+          { valor: 'false', rotulo: 'Não' },
+        ]
+      ).filter((item) => !termo || item.valor.includes(termo) || item.rotulo.toLowerCase().includes(termo));
     }
   }
   return [];
@@ -679,7 +670,13 @@ export interface MacroLatex {
   descricao?: string;
 }
 
-const MACRO = (comando: string, insercao: string, glifo: string, cursor = insercao.length, descricao?: string): MacroLatex => ({
+const MACRO = (
+  comando: string,
+  insercao: string,
+  glifo: string,
+  cursor = insercao.length,
+  descricao?: string,
+): MacroLatex => ({
   comando,
   insercao,
   glifo,
@@ -689,6 +686,8 @@ const MACRO = (comando: string, insercao: string, glifo: string, cursor = inserc
 
 /** Macros pedagógicas mais usadas em fórmulas, com glifo Unicode de prévia. */
 export const MACROS_LATEX: readonly MacroLatex[] = [
+  MACRO('textcolor', '\\textcolor{#dc2626}{}', 'A', 20, 'Cor da letra no texto'),
+  MACRO('colorbox', '\\colorbox{#fde04788}{}', 'A', 21, 'Marca-texto (fundo da palavra)'),
   MACRO('frac', '\\frac{}{}', '½', 6, 'Fração'),
   MACRO('dfrac', '\\dfrac{}{}', '½', 7, 'Fração em display'),
   MACRO('sum', '\\sum_{}^{}', '∑', 6, 'Somatório'),
@@ -847,9 +846,7 @@ export function filtrarMacrosLatex(filtro: string): MacroLatex[] {
   const termo = filtro.replace(/^\\/, '').toLowerCase();
   if (!termo) return [...MACROS_LATEX];
   return MACROS_LATEX.filter(
-    (macro) =>
-      macro.comando.toLowerCase().includes(termo) ||
-      (macro.descricao ?? '').toLowerCase().includes(termo),
+    (macro) => macro.comando.toLowerCase().includes(termo) || (macro.descricao ?? '').toLowerCase().includes(termo),
   );
 }
 
@@ -1154,12 +1151,7 @@ function dentroDeCerca(texto: string, linhaIndice: number): boolean {
 }
 
 /** `true` quando `marca` envolve exatamente a faixa `[inicio, fim)`. */
-function marcadorEnvolve(
-  texto: string,
-  inicio: number,
-  fim: number,
-  marca: string,
-): boolean {
+function marcadorEnvolve(texto: string, inicio: number, fim: number, marca: string): boolean {
   if (inicio < marca.length || fim > texto.length - marca.length) return false;
   if (!texto.startsWith(marca, inicio - marca.length) || !texto.startsWith(marca, fim)) return false;
   // `*` não pode casar com um `**` de negrito.
@@ -1235,10 +1227,7 @@ export function alternarEnvolucaoMarkdown(
  * Continua uma lista Markdown ao pressionar Enter:
  * `- item` → `- `, `1. item` → `2. `. Item vazio remove o marcador.
  */
-export function continuarListaAoEnter(
-  texto: string,
-  cursor: number,
-): { texto: string; cursor: number } | null {
+export function continuarListaAoEnter(texto: string, cursor: number): { texto: string; cursor: number } | null {
   const pos = Math.max(0, Math.min(cursor, texto.length));
   const inicioLinha = texto.lastIndexOf('\n', pos - 1) + 1;
   const fimLinhaBruto = texto.indexOf('\n', pos);

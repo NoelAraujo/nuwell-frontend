@@ -12,6 +12,7 @@ import {
   inserirNovoSlideAbaixo,
   nomeArquivoImagemColada,
 } from '../src/lib/components/markdownComodidades.ts';
+import { calcularScrollTopParaLinha } from '../src/lib/components/fonteAoVivoHelpers.ts';
 import {
   classificarBlocosPorLinha,
   destacarBibtex,
@@ -200,4 +201,17 @@ test('comodidades Markdown: autocomplete ::: ou /, auto-fechamento, atalhos e no
   // #5 Nome de imagem seguro
   const nome = nomeArquivoImagemColada('image/png', 'Captura de Tela 01.PNG');
   assert.match(nome, /^[a-z0-9_-]+\.png$/);
+});
+
+test('calcularScrollTopParaLinha posiciona a linha alvo com e sem quebra de linha', () => {
+  // Sem word wrap: linha 10 -> deslocamento 9 -> margem 2 -> 7 * 20 = 140
+  assert.equal(calcularScrollTopParaLinha(10, 50, 20), 140);
+  // Primeiras linhas nunca retornam scroll negativo
+  assert.equal(calcularScrollTopParaLinha(1, 50, 20), 0);
+  assert.equal(calcularScrollTopParaLinha(2, 50, 20), 0);
+  // Com word wrap: usa o deslocamento visual acumulado da linha
+  const deslocamentos = [0, 3, 6, 10, 11];
+  assert.equal(calcularScrollTopParaLinha(4, 5, 20, deslocamentos), 160);
+  // Clampa linhas acima do total
+  assert.equal(calcularScrollTopParaLinha(99, 5, 20, deslocamentos), 180);
 });
