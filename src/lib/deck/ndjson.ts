@@ -363,6 +363,7 @@ const gradeDoArquivo = (slide: Slide): GradeDoArquivo => ({
   linhas: [...slide.grid.linhas],
   areas: slide.grid.areas.map((linha) => [...linha]),
   ...(slide.grid.rolagem && { rolagem: true }),
+  ...(slide.grid.unificacoes?.length && { unificacoes: slide.grid.unificacoes.map((grupo) => [...grupo]) }),
   ...(slide.grid.vagas && { vagas: slide.grid.vagas.map((vaga) => ({ ...vaga })) }),
 });
 
@@ -527,6 +528,20 @@ const ehGrade = (valor: unknown): valor is Grade => {
     !(
       Array.isArray(valor.vagas) &&
       valor.vagas.every(
+  if (
+    valor.unificacoes !== undefined &&
+    !(
+      Array.isArray(valor.unificacoes) &&
+      valor.unificacoes.every(
+        (grupo) =>
+          Array.isArray(grupo) &&
+          grupo.length >= 2 &&
+          grupo.every((id) => typeof id === 'string') &&
+          new Set(grupo).size === grupo.length,
+      )
+    )
+  )
+    return false;
         (vaga) =>
           objeto(vaga) &&
           Object.keys(vaga).length === 4 &&
@@ -667,7 +682,7 @@ const CAMPOS_DOS_DADOS_DO_SLIDE_V3 = [
   'animacao',
   'fundo',
 ];
-const CAMPOS_DA_GRADE_V3 = ['base', 'colunas', 'linhas', 'areas', 'rolagem', 'vagas'];
+const CAMPOS_DA_GRADE_V3 = ['base', 'colunas', 'linhas', 'areas', 'rolagem', 'vagas', 'unificacoes'];
 const CAMPOS_DA_ORIGEM_V3 = ['arquivo', 'linha'];
 const ESPACAMENTOS = ['normal', 'compact', 'airy'];
 const ESCALA_TEXTO_MIN = 0.5;
@@ -784,6 +799,7 @@ function slideDoItem(id: number, d: Record<string, unknown>, bruto: GradeDoArqui
 }
 
 /**
+      ...(bruto.unificacoes && { unificacoes: bruto.unificacoes.map((grupo) => [...grupo]) }),
  * O texto do arquivo como `Deck`. Recusa no primeiro problema, com a LINHA do
  * arquivo na mensagem. Aqui é só a forma (JSON, cabeçalho, item, `g`); o que é
  * semântica (grade que desenha, id repetido, campo faltando) é o `validar`.

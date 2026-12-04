@@ -121,7 +121,9 @@ Use `alterar --slide S --grade-arquivo grade.json` para mesclar `colunas`, `linh
 (pesos positivos), `areas` (matriz de IDs de bloco, `"."` = vazio), `base` (preset de
 layout), `rolagem` (`true`/`false`) e `vagas` (`[{"c0":1,"c1":2,"l0":0,"l1":1}]`, fim
 exclusivo sobre células `"."`); `null` apaga a chave. Cada ID em `areas` precisa existir
-no slide e formar um retângulo. Para criar blocos e grade juntos use `aplicar`.
+no slide e formar um retângulo. `unificacoes` lista grupos de IDs cujas áreas
+juntas formam um retângulo. Cada membro conserva sua área em `areas` para poder
+ser separado. Para criar blocos e grade juntos use `aplicar`.
 
 **26 presets de `g.base`:**
 - **Simples:** `coluna`, `stack`, `center`, `columns`, `three-columns`, `four-columns`, `two-bands`, `three-bands`, `four-bands`

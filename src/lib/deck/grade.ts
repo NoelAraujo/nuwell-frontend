@@ -34,6 +34,8 @@ export interface Grade {
    * só guarda a escolha, para a próxima composição em grade já vir com as áreas.
    */
   vagas?: Retangulo[];
+  /** Grupos de blocos que compartilham uma área quando formam um retângulo. */
+  unificacoes?: string[][];
 }
 
 /** Retângulo de células: início inclusivo, fim exclusivo, a partir de 0. */
@@ -95,6 +97,7 @@ const copiar = (grade: Grade): Grade => ({
   linhas: [...grade.linhas],
   areas: grade.areas.map((linha) => [...linha]),
   ...(grade.rolagem && { rolagem: true }),
+  ...(grade.unificacoes && { unificacoes: grade.unificacoes.map((grupo) => [...grupo]) }),
   ...(grade.vagas && { vagas: grade.vagas.map((vaga) => ({ ...vaga })) }),
 });
 
@@ -248,7 +251,7 @@ export function remover(grade: Grade, id: string): Grade {
   const buraco = retangulos(grade).get(id);
   if (!buraco) return copiar(grade);
   if (grade.rolagem) return removerLinhas(grade, id, buraco);
-  const nova = copiar(grade);
+  const nova = semMembroUnificado(grade, id);
   pintar(nova, buraco, VAZIO);
   // Mantendo a composição, a área fica reservada para o próximo bloco.
   if (nova.vagas) {
@@ -304,9 +307,19 @@ export function moverParaVaga(grade: Grade, id: string, indice: number): Grade {
   return nova;
 }
 
+function semMembroUnificado(grade: Grade, id: string): Grade {
+  const nova = copiar(grade);
+  if (nova.unificacoes) {
+    nova.unificacoes = nova.unificacoes
+      .map((grupo) => grupo.filter((membro) => membro !== id))
+      .filter((grupo) => grupo.length > 1);
+  }
+  return nova;
+}
+
 /** Na grade com rolagem, a linha que só tinha o bloco some (as de baixo sobem). */
 function removerLinhas(grade: Grade, id: string, caixa: Retangulo): Grade {
-  const nova = copiar(grade);
+  const nova = semMembroUnificado(grade, id);
   for (let l = caixa.l1 - 1; l >= caixa.l0; l--) {
     if (nova.areas[l]!.every((nome) => nome === id || nome === VAZIO)) {
       nova.areas.splice(l, 1);
@@ -580,6 +593,7 @@ export function simplificarGrade(grade: Grade): Grade {
     areas,
     ...(grade.rolagem && { rolagem: true }),
     ...(vagas && { vagas: fundirVagas(vagas) }),
+    ...(grade.unificacoes && { unificacoes: grade.unificacoes.map((grupo) => [...grupo]) }),
   };
 }
 
