@@ -192,7 +192,8 @@ def linhas_para_arvore(linhas, subitens_numerados=False):
 
 def tamanho_visivel(texto):
     """Como opcoes.ts: sem $, chaves, ^ e _; cada comando LaTeX conta como um caractere."""
-    texto = re.sub(r"\\(?:textbf|emph|textit|underline)\s*\{", "{", texto)
+    texto = re.sub(r"\\(?:textcolor|colorbox)\s*\{[^{}]*\}\s*\{", "{", texto)
+    texto = re.sub(r"\\(?:textbf|emph|textit|underline|texttt)\s*\{", "{", texto)
     texto = re.sub(r"\\[a-zA-Z]+", "x", texto)
     texto = re.sub(r"[${}^_]", "", texto)
     return len(re.sub(r"\s+", " ", texto).strip())
@@ -718,6 +719,176 @@ def opcoes_de_slide(parser):
     parser.add_argument("--animacao-arquivo", type=Path, help="JSON mesclado em d.animacao (ex.: granularity).")
 
 
+COR_HEX_INLINE = re.compile(r"^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$", re.I)
+SLOTS_MARCADOR_INLINE = {
+    "marcador:destaque",
+    "marcador:amarelo",
+    "marcador:complementar",
+    "marcador:analogo",
+    "marcador:contraste",
+}
+NOMES_COR_INLINE = {
+    "accent", "acento", "primary",
+    "red", "vermelho", "crimson", "orange", "laranja", "amber", "ambar", "yellow", "amarelo",
+    "green", "verde", "emerald", "teal", "cyan", "ciano", "blue", "azul", "indigo",
+    "purple", "violet", "roxo", "magenta", "pink", "rosa", "brown", "marrom",
+    "gray", "grey", "cinza", "black", "preto", "white", "branco",
+}
+
+
+def cor_inline_valida(valor, marcador=False):
+    if not isinstance(valor, str):
+        return False
+    limpa = valor.strip()
+    if not limpa:
+        return False
+    if COR_HEX_INLINE.match(limpa) or COR_HARMONIA.match(limpa):
+        return True
+    chave = limpa.lower()
+    if marcador and chave in SLOTS_MARCADOR_INLINE:
+        return True
+    return chave in NOMES_COR_INLINE
+
+
+def remover_cores_inline(trecho):
+    atual = trecho
+    for _ in range(6):
+        proximo = re.sub(r"\\(?:textcolor|colorbox)\s*\{[^{}]*\}\s*\{([^{}]*)\}", r"\1", atual)
+        if proximo == atual:
+            break
+        atual = proximo
+    return atual
+
+
+def substituir_ocorrencia(texto, alvo, substituto, ocorrencia=1):
+    if not alvo:
+        falhar("O trecho para formatação não pode ser vazio.")
+    if ocorrencia == 0:
+        if alvo not in texto:
+            falhar("Trecho não encontrado no texto: \"%s\"." % alvo)
+        return texto.replace(alvo, substituto)
+    if ocorrencia < 1:
+        falhar("--ocorrencia precisa ser 0 (todas) ou inteiro >= 1.")
+    inicio = 0
+    pos = -1
+    for _ in range(ocorrencia):
+        pos = texto.find(alvo, inicio)
+        if pos < 0:
+            falhar("Ocorrência %d do trecho \"%s\" não encontrada no texto." % (ocorrencia, alvo))
+        inicio = pos + len(alvo)
+    return texto[:pos] + substituto + texto[pos + len(alvo):]
+
+
+def limpar_cor_do_trecho(texto, alvo, ocorrencia=1):
+    # Primeiro tenta desembrulhar \textcolor{...}{alvo} ou \colorbox{...}{alvo}
+    padrao = re.compile(r"\\(?:textcolor|colorbox)\s*\{[^{}]*\}\s*\{" + re.escape(alvo) + r"\}")
+    matches = list(padrao.finditer(texto))
+    if matches:
+        if ocorrencia == 0:
+            return padrao.sub(alvo, texto)
+        if ocorrencia > len(matches):
+            falhar("Ocorrência %d de cor em \"%s\" não encontrada." % (ocorrencia, alvo))
+        m = matches[ocorrencia - 1]
+        return texto[:m.start()] + alvo + texto[m.end():]
+    # Caso contrário, limpa qualquer comando de cor dentro do trecho literal
+    limpo = remover_cores_inline(alvo)
+    return substituir_ocorrencia(texto, alvo, limpo, ocorrencia)
+
+
+def montar_texto(args, dados=None, aparencia=None):
+    dados = dict(dados or {})
+    aparencia = dict(aparencia or {})
+    campo = args.campo or "texto"
+
+    if args.arquivo and args.conteudo is not None:
+        falhar("Use --conteudo ou --arquivo, não ambos.")
+    if args.arquivo:
+        dados[campo] = ler_texto(args.arquivo)
+    elif args.conteudo is not None:
+        dados[campo] = args.conteudo
+
+    precisa_texto = any([
+        args.colorir, args.marcar, args.negrito, args.italico,
+        args.sublinhado, args.codigo, args.limpar_cor, args.limpar_todas_cores,
+    ])
+    if precisa_texto:
+        atual = dados.get(campo)
+        if not isinstance(atual, str):
+            falhar("O campo \"%s\" precisa ser texto (string) para aplicar formatação inline." % campo)
+        ocorrencia = args.ocorrencia if args.ocorrencia is not None else 1
+        if args.limpar_todas_cores:
+            atual = remover_cores_inline(atual)
+        for trecho in args.limpar_cor or []:
+            atual = limpar_cor_do_trecho(atual, trecho, ocorrencia)
+        for trecho, cor in args.colorir or []:
+            if not cor_inline_valida(cor, marcador=False):
+                falhar("Cor de texto inválida: \"%s\". Use #hex, nome (ex.: red, azul, accent) ou var(--harmonia-text-0..3)." % cor)
+            atual = substituir_ocorrencia(atual, trecho, "\\textcolor{%s}{%s}" % (cor.strip(), trecho), ocorrencia)
+        for trecho, cor in args.marcar or []:
+            if not cor_inline_valida(cor, marcador=True):
+                falhar("Cor de marca-texto inválida: \"%s\". Use marcador:destaque|amarelo|complementar|analogo|contraste, #hex ou nome." % cor)
+            atual = substituir_ocorrencia(atual, trecho, "\\colorbox{%s}{%s}" % (cor.strip(), trecho), ocorrencia)
+        for cmd, lista_trechos in (
+            ("textbf", args.negrito),
+            ("emph", args.italico),
+            ("underline", args.sublinhado),
+            ("texttt", args.codigo),
+        ):
+            for trecho in lista_trechos or []:
+                atual = substituir_ocorrencia(atual, trecho, "\\%s{%s}" % (cmd, trecho), ocorrencia)
+        dados[campo] = atual
+
+    if not args.slide and campo not in dados:
+        falhar("Para gerar um bloco texto offline, informe --conteudo ou --arquivo.")
+
+    for chave, valor in (("corTexto", args.cor_texto), ("corFundo", args.cor_fundo), ("borda", args.borda)):
+        if valor is not None:
+            if valor == "":
+                aparencia.pop(chave, None)
+            else:
+                if not cor_css_ou_harmonia(valor):
+                    falhar("%s precisa ser uma cor CSS (#rrggbb, rgb(), hsl()) ou token var(--harmonia-...)." % chave)
+                aparencia[chave] = valor
+    if args.alinhamento is not None:
+        if args.alinhamento == "":
+            aparencia.pop("alinhamento", None)
+        else:
+            aparencia["alinhamento"] = args.alinhamento
+    if args.espaco is not None:
+        if args.espaco < 0:
+            aparencia.pop("espaco", None)
+        else:
+            numero_ou_falha(args.espaco, "espaco", 0, 2)
+            aparencia["espaco"] = args.espaco
+
+    return dados, aparencia
+
+
+def opcoes_de_texto(parser):
+    parser.add_argument("--slide", help="ID do slide. Sem --slide, gera o registro JSON offline.")
+    parser.add_argument("--bloco", required=True, help="ID do bloco (novo no modo offline ou existente com --slide).")
+    parser.add_argument("--campo", default="texto", help="Campo textual de d a editar (padrão: texto; ex.: titulo, subtitulo, legenda).")
+    parser.add_argument("--conteudo", help="Define o texto completo do campo.")
+    parser.add_argument("--arquivo", type=Path, help="Lê o texto completo do campo de um arquivo UTF-8.")
+    parser.add_argument("--colorir", nargs=2, action="append", metavar=("TRECHO", "COR"),
+                        help="Aplica \\textcolor{COR}{TRECHO} (repetível). Aceita var(--harmonia-text-0..3), #hex ou nome.")
+    parser.add_argument("--marcar", nargs=2, action="append", metavar=("TRECHO", "COR"),
+                        help="Aplica \\colorbox{COR}{TRECHO} (repetível). Aceita marcador:destaque|amarelo|complementar|analogo|contraste, #hex ou nome.")
+    parser.add_argument("--negrito", action="append", metavar="TRECHO", help="Aplica \\textbf{TRECHO} (repetível).")
+    parser.add_argument("--italico", action="append", metavar="TRECHO", help="Aplica \\emph{TRECHO} (repetível).")
+    parser.add_argument("--sublinhado", action="append", metavar="TRECHO", help="Aplica \\underline{TRECHO} (repetível).")
+    parser.add_argument("--codigo", action="append", metavar="TRECHO", help="Aplica \\texttt{TRECHO} (repetível).")
+    parser.add_argument("--limpar-cor", action="append", metavar="TRECHO", help="Remove \\textcolor/\\colorbox do trecho (repetível).")
+    parser.add_argument("--limpar-todas-cores", action="store_true", help="Remove todas as cores e marca-textos inline do campo.")
+    parser.add_argument("--ocorrencia", type=int, default=1, help="Qual ocorrência do trecho formatar (1 = primeira; 0 = todas).")
+    parser.add_argument("--cor-texto", help="Cor do texto do bloco inteiro (aparencia.corTexto; \"\" volta ao tema).")
+    parser.add_argument("--cor-fundo", help="Cor de fundo do bloco (aparencia.corFundo; \"\" remove fundo).")
+    parser.add_argument("--borda", help="Cor da borda do bloco (aparencia.borda; \"\" remove borda).")
+    parser.add_argument("--alinhamento", choices=("", "left", "center", "right", "justify"),
+                        help="Alinhamento do texto no bloco (\"\" volta ao padrão).")
+    parser.add_argument("--espaco", type=float, help="Espaço interno do bloco em em, 0 a 2 (-1 volta ao padrão).")
+
+
 def linha_json(item, linha_original):
     fim = "\r\n" if linha_original.endswith("\r\n") else "\n"
     return json.dumps(item, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + fim
@@ -760,10 +931,12 @@ def main():
     opcoes_de_lista(lista)
     timeline = comandos.add_parser("timeline", help="Gera ou altera uma linha do tempo (compacta ou repartida entre slides).")
     opcoes_de_timeline(timeline)
+    texto_cmd = comandos.add_parser("texto", help="Gera ou edita texto, cores inline (\\textcolor/\\colorbox), formatação e aparência do bloco.")
+    opcoes_de_texto(texto_cmd)
     for comando in [alterar, aplicar, deck, slide]:
         comando.add_argument("--base", required=True, help="SHA-256 recebido em listar ou ler.")
         comando.add_argument("--simular", action="store_true", help="Valida sem gravar o deck ou criar backup.")
-    for comando in [lista, timeline]:
+    for comando in [lista, timeline, texto_cmd]:
         comando.add_argument("--base", help="SHA-256 recebido em listar ou ler (obrigatório com --slide).")
         comando.add_argument("--simular", action="store_true", help="Valida sem gravar o deck ou criar backup.")
     args = parser.parse_args()
@@ -781,6 +954,12 @@ def main():
             falhar("ID de bloco inválido: use [a-z][a-z0-9-]*.")
         dados, avisos = montar_timeline(args)
         return {"ok": True, "registro": {"i": args.bloco, "T": "timeline", "d": dados}, "avisos": avisos}
+    if args.comando == "texto" and not args.slide:
+        if not re.fullmatch(r"[a-z][a-z0-9-]*", args.bloco):
+            falhar("ID de bloco inválido: use [a-z][a-z0-9-]*.")
+        dados, aparencia = montar_texto(args)
+        registro = {"i": args.bloco, "T": "texto", "d": dados, **({"aparencia": aparencia} if aparencia else {})}
+        return {"ok": True, "registro": registro}
     texto = ler_texto(DECK)
     linhas, itens = registros(texto)
     base = revisao(texto)
@@ -801,7 +980,7 @@ def main():
     if args.comando == "conferir":
         validado = pedido(args.servidor, "/api/deck/validar", {"texto": ler_texto(args.arquivo)})
         return {**resultado, "validacao": validado}
-    if args.comando in ("lista", "timeline") and not args.base:
+    if args.comando in ("lista", "timeline", "texto") and not args.base:
         falhar("Com --slide, informe --base (a revisão lida em listar ou ler).")
     if args.base != base:
         falhar("A revisão mudou. Leia o deck atual antes de preparar outra alteração.")
@@ -818,6 +997,18 @@ def main():
         if item.get("T") != "lista":
             falhar("O bloco %s é do tipo %s, não lista." % (args.bloco, item.get("T")))
         dados, aparencia, avisos = montar_lista(args, item.get("d"), item.get("aparencia"))
+        item["d"] = dados
+        if aparencia:
+            item["aparencia"] = aparencia
+        else:
+            item.pop("aparencia", None)
+        linhas[indice] = linha_json(item, linhas[indice])
+        proposto = "".join(linhas)
+    elif args.comando == "texto":
+        indice, item = selecionar(itens, args.slide, args.bloco)
+        if not isinstance(item.get("d"), dict):
+            falhar("O bloco %s não possui dados textuais editáveis." % args.bloco)
+        dados, aparencia = montar_texto(args, item.get("d"), item.get("aparencia"))
         item["d"] = dados
         if aparencia:
             item["aparencia"] = aparencia

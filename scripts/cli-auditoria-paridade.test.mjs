@@ -234,3 +234,113 @@ test('atualizarArquivosDoAgente atualiza arquivos gerenciados e preserva persona
   const forcados = await atualizarArquivosDoAgente(root, 'demo', { forcar: true });
   assert.deepEqual(forcados, ['nuwell.py']);
 });
+
+test('nuwell.py texto: colorir, marcar com slots inteligentes, formatar, limpar e aparência do bloco', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'nuwell-cli-texto-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const script = join(root, 'nuwell.py');
+  await copyFile(new URL('../vite/templates/nuwell.py', import.meta.url), script);
+
+  const run = async (args) => {
+    try {
+      const { stdout } = await exec('python3', [script, ...args], { cwd: root });
+      return JSON.parse(stdout);
+    } catch (error) {
+      if (error.stdout) return JSON.parse(error.stdout);
+      throw error;
+    }
+  };
+
+  // 1. Offline: gera bloco texto com cor harmônica, marca-texto inteligente, negrito e aparência
+  const offline = await run([
+    'texto',
+    '--bloco',
+    'resumo',
+    '--conteudo',
+    'Conceitos de álgebra linear e otimização aplicados.',
+    '--colorir',
+    'álgebra linear',
+    'var(--harmonia-text-0)',
+    '--marcar',
+    'otimização',
+    'marcador:destaque',
+    '--negrito',
+    'aplicados',
+    '--cor-texto',
+    'var(--harmonia-text-1)',
+    '--alinhamento',
+    'left',
+  ]);
+  assert.equal(offline.ok, true, JSON.stringify(offline));
+  assert.equal(
+    offline.registro.d.texto,
+    'Conceitos de \\textcolor{var(--harmonia-text-0)}{álgebra linear} e \\colorbox{marcador:destaque}{otimização} \\textbf{aplicados}.',
+  );
+  assert.deepEqual(offline.registro.aparencia, { corTexto: 'var(--harmonia-text-1)', alinhamento: 'left' });
+
+  // 2. Validação: rejeita cor inválida e trecho ausente
+  const corRuim = await run(['texto', '--bloco', 'x', '--conteudo', 'Oi', '--colorir', 'Oi', 'red;url(x)']);
+  assert.equal(corRuim.ok, false);
+  const trechoAusente = await run([
+    'texto',
+    '--bloco',
+    'x',
+    '--conteudo',
+    'Oi',
+    '--marcar',
+    'nada',
+    'marcador:amarelo',
+  ]);
+  assert.equal(trechoAusente.ok, false);
+
+  // 3. Online (--simular): edita bloco existente e limpa cores
+  const deckOriginal =
+    [
+      JSON.stringify({ f: 'nuwell/deck/1', v: 3, t: 'Texto CLI' }),
+      JSON.stringify({
+        i: 's0000001',
+        T: 'slide',
+        d: { categoria: 'Aula' },
+        g: { base: 'coluna', colunas: [1], linhas: [1], areas: [['intro']] },
+      }),
+      JSON.stringify({
+        i: 'intro',
+        T: 'texto',
+        d: { texto: 'Texto \\textcolor{#dc2626}{vermelho} e \\colorbox{marcador:amarelo}{marcado}.' },
+      }),
+    ].join('\n') + '\n';
+  await writeFile(join(root, 'deck.ndjson'), deckOriginal);
+  const base = sha(deckOriginal);
+
+  const recebidos = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      recebidos.push(JSON.parse(body));
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}`;
+
+  const limpo = await run([
+    '--servidor',
+    url,
+    'texto',
+    '--slide',
+    's0000001',
+    '--bloco',
+    'intro',
+    '--limpar-cor',
+    'marcado',
+    '--base',
+    base,
+    '--simular',
+  ]);
+  assert.equal(limpo.ok, true, JSON.stringify(limpo));
+  const blocoProposto = recebidos.at(-1).texto.trim().split('\n').map(JSON.parse)[2];
+  assert.equal(blocoProposto.d.texto, 'Texto \\textcolor{#dc2626}{vermelho} e marcado.');
+});

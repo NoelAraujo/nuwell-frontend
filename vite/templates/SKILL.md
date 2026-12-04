@@ -3,7 +3,7 @@ name: editar-apresentacao-nuwell
 description: Editar o deck.ndjson desta apresentação Nuwell com a CLI Python local, preservando IDs, composição e revisões do editor.
 ---
 
-Use [nuwell.py](nuwell.py) para gerar e editar esta apresentação — **nunca escreva `deck.ndjson` diretamente à mão sem passar pelo `nuwell.py`**. O script usa Python 3.9+ sem pacotes externos. `listar`, `ler`, `monitor` e a geração offline de `lista`/`timeline` (sem `--slide`) funcionam sem conexão; conferir e gravar usam o Nuwell local aberto em `http://127.0.0.1:5190`.
+Use [nuwell.py](nuwell.py) para gerar e editar esta apresentação — **nunca escreva `deck.ndjson` diretamente à mão sem passar pelo `nuwell.py`**. O script usa Python 3.9+ sem pacotes externos. `listar`, `ler`, `monitor` e a geração offline de `texto`/`lista`/`timeline` (sem `--slide`) funcionam sem conexão; conferir e gravar usam o Nuwell local aberto em `http://127.0.0.1:5190`.
 
 **Padrão de resolução e layout:** antes de montar ou redimensionar slides, descubra a resolução do monitor atual com `python3 nuwell.py monitor` ou aplique direto com `python3 nuwell.py deck --monitor --base REVISAO`. Para slides em coluna única, prefira `"base": "coluna"` com `"rolagem": true` (em vez de `"stack"`).
 
@@ -144,6 +144,47 @@ Use `alterar --slide S --bloco B --aparencia-arquivo visual.json` (`null` apaga 
 
 ## Blocos com subcomando dedicado
 
+### Bloco de texto, cores inline e marca-texto (`nuwell.py texto`)
+
+`texto` edita o conteúdo, aplica formatação/cores em trechos específicos (`\textcolor{cor}{…}`,
+`\colorbox{cor}{…}`, `\textbf{…}`, `\emph{…}`, `\underline{…}`, `\texttt{…}`) e ajusta a aparência
+do bloco inteiro (`corTexto`, `corFundo`, `borda`, `alinhamento`, `espaco`). Funciona em blocos
+`texto` e também em qualquer bloco com campo textual (via `--campo titulo`, `--campo legenda`, etc.).
+
+```bash
+# Colorir e marcar trechos específicos em um bloco existente (acompanha cor de destaque e tema claro/escuro):
+python3 nuwell.py texto --slide s0000001 --bloco intro \
+  --colorir 'álgebra linear' 'var(--harmonia-text-0)' \
+  --marcar 'otimização' 'marcador:destaque' \
+  --negrito 'astronomia' --base REVISAO --simular
+
+# Trocar texto completo, definir cor do bloco inteiro ou limpar cores inline:
+python3 nuwell.py texto --slide s0000001 --bloco intro --arquivo texto.txt \
+  --cor-texto 'var(--harmonia-text-1)' --alinhamento left --base REVISAO
+python3 nuwell.py texto --slide s0000001 --bloco intro --limpar-cor 'otimização' --base REVISAO
+python3 nuwell.py texto --slide s0000001 --bloco intro --limpar-todas-cores --base REVISAO
+
+# Offline (gera o registro JSON para colar numa proposta):
+python3 nuwell.py texto --bloco resumo --conteudo 'Conceito central e exemplo prático.' \
+  --colorir 'Conceito central' 'var(--harmonia-text-0)' --marcar 'exemplo prático' 'marcador:amarelo'
+```
+
+| Opção | Campo | Valores |
+| --- | --- | --- |
+| `--campo` | `d[campo]` | nome do campo textual (padrão **`texto`**; ex.: `titulo`, `subtitulo`, `legenda`) |
+| `--conteudo` / `--arquivo` | `d[campo]` | define o texto completo (inline ou lido de arquivo UTF-8) |
+| `--colorir TRECHO COR` | `\textcolor{COR}{TRECHO}` | repetível; prefira `var(--harmonia-text-0..3)` para acompanhar a cor de destaque do deck (aceita também `#hex` e nomes como `red`, `azul`, `accent`) |
+| `--marcar TRECHO COR` | `\colorbox{COR}{TRECHO}` | repetível; prefira os 5 slots inteligentes **`marcador:destaque`**, **`marcador:amarelo`**, **`marcador:complementar`**, **`marcador:analogo`**, **`marcador:contraste`** — eles adaptam automaticamente ao tema claro/escuro e à cor de destaque mantendo contraste WCAG ≥ 4.5 (aceita também `#hex` e nomes) |
+| `--negrito` / `--italico` / `--sublinhado` / `--codigo` | `\textbf` / `\emph` / `\underline` / `\texttt` | repetível; envolve `TRECHO` na marcação inline correspondente |
+| `--limpar-cor TRECHO` / `--limpar-todas-cores` | remove `\textcolor`/`\colorbox` | remove cor/marca-texto de um trecho ou do campo inteiro |
+| `--ocorrencia` | alvo da substituição | inteiro `>= 1` (padrão **`1`** = primeira ocorrência) ou `0` (todas) |
+| `--cor-texto` / `--cor-fundo` / `--borda` | `aparencia.*` | cor CSS ou `var(--harmonia-{text,background,annotation}-{0..3})`; `""` volta ao tema |
+| `--alinhamento` / `--espaco` | `aparencia.*` | `left`, `center`, `right`, `justify` (`""` remove); espaço `0..2` em (`-1` remove) |
+
+**Boas práticas de cores no texto:**
+- Use `var(--harmonia-text-0..3)` em `\textcolor` e `marcador:destaque|amarelo|complementar|analogo|contraste` em `\colorbox` sempre que quiser que o texto acompanhe automaticamente mudanças de cor de destaque e alternância entre tema claro e tema escuro.
+- A mesma sintaxe inline (`\textcolor{...}{...}` e `\colorbox{...}{...}`) também funciona dentro de `lista`, `caixa`, `citacao`, `tabela`, `timeline` e `atividade`.
+
 ### Bloco de lista (`nuwell.py lista`)
 
 `lista` monta os dados com as mesmas regras do estúdio: `itens` e `estrutura` saem
@@ -151,7 +192,7 @@ coerentes, escolher o padrão apaga a chave e valores inválidos são recusados 
 gravar. Esboço (`--itens-arquivo`): um item por linha; recuo (2 espaços ou tab) vira
 subitem (até 3 níveis); `- `, `1.`, `a)` somem; `[Termo] texto` põe termo antes do item;
 `> resposta` logo abaixo é a solução do item. Aceita matemática (`$…$`, `\(…\)`, `$$…$$`,
-`\[…\]`) e `\textbf{…}`, `\emph{…}`, `\textit{…}`, `\underline{…}`.
+`\[…\]`) e `\textbf{…}`, `\emph{…}`, `\textit{…}`, `\underline{…}`, `\texttt{…}`, `\textcolor{cor}{…}`, `\colorbox{cor}{…}`.
 
 ```bash
 python3 nuwell.py lista --slide s0000001 --bloco passos --itens-arquivo itens.txt \
@@ -213,7 +254,7 @@ python3 nuwell.py timeline --slide s0000001 --bloco cronologia --base REVISAO \
 
 ### Texto, título, caixa, indicador, citação e fonte
 - **`titulo`**: `titulo` e `subtitulo` aceitam string ou array de rich runs `(string | {t, a: {bold?, color?, accent?, highlight?, font?, script?: "super"|"sub"}})[]` (`font`: `inter`, `roboto`, `open-sans`, `montserrat`, `lato`, `lora`, `merriweather`, `playfair-display`). **Nunca grave `d.formatacao` no NDJSON** (é recusado). Opcionais: `tipoVisual` (`"Título"`\|`"Texto"`\|`"Caixa"`), `semSubtitulo` (`boolean`), `descricao` (`string`). Estilo visual vai em `aparencia.titulo`.
-- **`texto`**: `texto` (string com markup `$...$` e `\textbf`, `\emph`, `\textit`, `\underline`).
+- **`texto`**: `texto` (string com markup `$...$`, `\textbf`, `\emph`, `\textit`, `\underline`, `\texttt`, `\textcolor{cor}{...}` e `\colorbox{cor}{...}`; prefira `nuwell.py texto`).
 - **`caixa`**: `titulo`, `texto`, `estilo` (**`normal`**, `alerta`, `exemplo`), `visual` (**`moldura`**, `sublinhado`, `sombra`), `conteudo?` (array de `{tipo:"texto",texto}`, `{tipo:"equacao",latex}` ou `{tipo:"lista",estrutura,ordenada}`).
 - **`indicador`**: `valor` (string), `unidade` (string, ex. `" min"`), `legenda` (string).
 - **`citacao`**: `texto` (string), `fonte` (string).
