@@ -32,7 +32,7 @@ Paralelismo autorizado pelo usuário (2026-11-15): `TEST_CONCURRENCY=2 npm test 
 
 ## Apresentações de exemplo e edição de decks
 
-- **Sempre use `nuwell.py`** (`vite/templates/nuwell.py` / `projetos/<nome>/nuwell.py`) para criar ou editar `deck.ndjson` — não escreva `deck.ndjson` diretamente à mão sem passar pela validação/aplicação do script Python.
+- **Sempre use `nuwell.py`** (`vite/templates/nuwell.py` / `projetos/<nome>/nuwell.py`) para criar ou editar `deck.ndjson` — não escreva `deck.ndjson` diretamente à mão sem passar pela validação/aplicação do script Python. Ele roda offline por padrão (`--servidor URL` ou `NUWELL_URL` usa o editor); regra nova no codec precisa entrar em `src/lib/deck/esquema.ts` ou nas funções `erro_*` do script, e `scripts/nuwell-offline.test.mjs` confere a paridade.
 - **Layout padrão de 1 coluna:** prefira `"base": "coluna"` com `"rolagem": true` (em vez de `"stack"`) para slides em coluna única; no editor, `alturaAcompanha` (rolagem de slides) vem ativado por padrão.
 - **Padrão de resolução:** descubra a resolução do monitor atual com `python3 nuwell.py monitor` (ou `python3 nuwell.py deck --monitor --base REVISAO`) para dimensionar `sw`/`sh` dos slides para a tela do usuário.
 

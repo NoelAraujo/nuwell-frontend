@@ -9,7 +9,10 @@ import { ESQUEMA_DADOS_VAZADO } from '../blocos/vazado/esquema.ts';
 import { ESQUEMA_DADOS_OBJETO3D } from '../blocos/objeto3d/esquema.ts';
 import { ESQUEMA_DADOS_DISPOSITIVO } from '../blocos/dispositivo/esquema.ts';
 import { LAYOUTS } from '../data/layouts.ts';
+import { coresDaPaleta, PALETAS_DINAMICO, type PaletaNomeadaDinamico } from '../blocos/dinamico/modelo.ts';
+import { criarDadosObjeto3d } from '../blocos/objeto3d/modelo.ts';
 import { TRANSITIONS } from '../slides/presentationMotionConfig.ts';
+import { ZOOM_MAX, ZOOM_MIN } from '../zoom/zoomLimits.ts';
 /** Schema compartilhável com agentes. Derivado do catálogo usado pelo codec;
  * validação semântica de IDs, referências e grade continua em validar(). */
 import { CAMPOS_DO_BLOCO, FORMATO, VERSAO } from './ndjson.ts';
@@ -18,6 +21,36 @@ import { DEFAULT_TITLE_STYLE } from '../blocos/titulo/ndjson.ts';
 import { LIMITES_ANOTACOES } from '../math/annotations/document.ts';
 import { ESQUEMA_FIGURA_MODELO } from '../tikz/proprio/schema.ts';
 const texto = { type: 'string' };
+/** Cor CSS aceita em `aparencia` (igual a `validarAparencia`) ou referência harmônica. */
+const COR_HARMONICA = 'var\\(--harmonia-(?:text|background|annotation)-[0-3]\\)';
+const corDeAparencia = {
+  type: 'string',
+  pattern: `^(?:\\s*(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:[rR][gG][bB]|[hH][sS][lL])[aA]?\\([0-9.,%\\s]+\\))\\s*|${COR_HARMONICA})$`,
+};
+const corDeMarcador = {
+  type: 'string',
+  pattern: `^(?:#[0-9a-fA-F]{3,8}|(?:[rR][gG][bB]|[hH][sS][lL])[aA]?\\([\\s0-9.,%degDEG]+\\)|${COR_HARMONICA})$`,
+};
+/** Igual a `erroDasConfiguracoesDoDeck`: só o que o codec confere. */
+const configuracoes = {
+  type: 'object',
+  properties: {
+    tema: { enum: ['light', 'dark', 'system'] },
+    acento: texto,
+    escalaConteudo: { type: 'number', minimum: ZOOM_MIN, maximum: ZOOM_MAX },
+    transicao: { enum: TRANSITIONS.map((t) => t.id) },
+    velocidadeTransicao: { type: 'number' },
+    animacao: { type: 'object' },
+    entorno: {
+      type: 'object',
+      properties: { posicaoImagem: { enum: ['top-left', 'top-right', 'bottom-left', 'bottom-right'] } },
+    },
+    proporcao: { enum: ['tela', 'slide'] },
+    cronometro: { type: 'object' },
+    execucaoCodigo: { type: 'object' },
+  },
+  additionalProperties: true,
+};
 const lista = { type: 'array', items: texto };
 const origem = {
   type: 'object',
@@ -110,7 +143,7 @@ const titleStyle = {
                     type: 'string',
                     pattern:
                       k === 'accentColor' || k === 'highlightColor'
-                        ? '^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$|^$'
+                        ? '^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$'
                         : '^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$|^$',
                   }
                 : texto,
@@ -155,10 +188,10 @@ const slideAnimacao = {
 const aparencia = {
   type: 'object',
   properties: {
-    corTexto: texto,
-    corSecundaria: texto,
-    corFundo: texto,
-    borda: texto,
+    corTexto: corDeAparencia,
+    corSecundaria: corDeAparencia,
+    corFundo: corDeAparencia,
+    borda: corDeAparencia,
     alinhamento: { enum: ['left', 'center', 'right', 'justify'] },
     alinhamentoVertical: { enum: ['top', 'center', 'bottom'] },
     espaco: { type: 'number', minimum: 0, maximum: 2 },
@@ -197,6 +230,8 @@ export const ESQUEMA_REGISTROS = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'https://nuwell.app/schemas/deck-record-v3.json',
   title: 'Registro NDJSON Nuwell v3',
+  /** Versão das marcas `x-nuwell-*` que a validação offline do nuwell.py lê. */
+  'x-nuwell-offline': 1,
   description:
     'Primeiro registro cabeçalho; slides seguidos de seus blocos. IDs de bloco locais ao slide. Texto usa markup suportado pelo renderizador, matemática mantém LaTeX. Nunca incluir HTML renderizado, medidas ou miniaturas.',
   $defs: {
@@ -435,6 +470,7 @@ export const ESQUEMA_REGISTROS = {
         f: { const: FORMATO },
         v: { const: VERSAO },
         t: texto,
+        cfg: configuracoes,
         sw: { type: 'number', minimum: 1, maximum: MAX_SLIDE_DIMENSION_PX },
         sh: { type: 'number', minimum: 1, maximum: MAX_SLIDE_DIMENSION_PX },
         ap: {
@@ -569,7 +605,7 @@ export const ESQUEMA_REGISTROS = {
         properties.estiloNumero = { enum: ['1.', '1)', 'a)', 'A.', 'i.'] };
         properties.inicio = { type: 'integer', minimum: 0, maximum: 999 };
         properties.marcador = { enum: ['ponto', 'traco', 'seta', 'check', 'nenhum'] };
-        properties.corMarcador = texto;
+        properties.corMarcador = corDeMarcador;
         properties.espacoTitulo = { type: 'number', minimum: 0, maximum: 2 };
         properties.colunas = { enum: [1, 2] };
         properties.disposicao = { enum: ['vertical', 'horizontal'] };
@@ -748,7 +784,7 @@ export const ESQUEMA_REGISTROS = {
                   : tipo === 'relogio'
                     ? ESQUEMA_DADOS_RELOGIO
                     : tipo === 'objeto3d'
-                      ? ESQUEMA_DADOS_OBJETO3D
+                      ? { ...ESQUEMA_DADOS_OBJETO3D, 'x-nuwell-camera': criarDadosObjeto3d().camera }
                       : tipo === 'vazado'
                         ? ESQUEMA_DADOS_VAZADO
                         : tipo === 'dispositivo'
@@ -756,7 +792,15 @@ export const ESQUEMA_REGISTROS = {
                           : tipo === 'comparacao'
                             ? ESQUEMA_DADOS_COMPARACAO
                             : tipo === 'dinamico'
-                              ? ESQUEMA_DADOS_DINAMICO
+                              ? {
+                                  ...ESQUEMA_DADOS_DINAMICO,
+                                  'x-nuwell-paletas': Object.fromEntries(
+                                    PALETAS_DINAMICO.filter((nome) => nome !== 'custom').map((nome) => [
+                                      nome,
+                                      coresDaPaleta(nome as PaletaNomeadaDinamico),
+                                    ]),
+                                  ),
+                                }
                               : {
                                   type: 'object',
                                   properties:

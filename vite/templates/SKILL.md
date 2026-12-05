@@ -3,7 +3,7 @@ name: editar-apresentacao-nuwell
 description: Editar o deck.ndjson desta apresentação Nuwell com a CLI Python local, preservando IDs, composição e revisões do editor.
 ---
 
-Use [nuwell.py](nuwell.py) para gerar e editar esta apresentação — **nunca escreva `deck.ndjson` diretamente à mão sem passar pelo `nuwell.py`**. O script usa Python 3.9+ sem pacotes externos. `listar`, `ler`, `monitor` e a geração offline de `texto`/`lista`/`timeline` (sem `--slide`) funcionam sem conexão; conferir e gravar usam o Nuwell local aberto em `http://127.0.0.1:5190`.
+Use [nuwell.py](nuwell.py) para gerar e editar esta apresentação — **nunca escreva `deck.ndjson` diretamente à mão sem passar pelo `nuwell.py`**. O script usa Python 3.9+ sem pacotes externos. Tudo funciona **offline por padrão**, direto no disco: ler, conferir, simular e gravar. O editor não precisa estar aberto. A validação offline usa o `deck.schema.json` desta pasta. Com `--servidor URL` (ou `NUWELL_URL`) a validação e a gravação passam pelo editor.
 
 **Padrão de resolução e layout:** antes de montar ou redimensionar slides, descubra a resolução do monitor atual com `python3 nuwell.py monitor` ou aplique direto com `python3 nuwell.py deck --monitor --base REVISAO`. Para slides em coluna única, prefira `"base": "coluna"` com `"rolagem": true` (em vez de `"stack"`).
 
@@ -297,15 +297,30 @@ python3 nuwell.py timeline --slide s0000001 --bloco cronologia --base REVISAO \
 
 ## Validação, conflitos e preservação de arquivos
 
-A gravação passa pelo mesmo codec do editor, verifica revisão e cria
-`deck.ndjson.backup`. O editor observa a mudança. Após gravar, use a nova revisão
-retornada para a próxima operação.
+Toda gravação exige `--base`, relê o arquivo e compara o SHA-256 antes de trocar,
+cria `deck.ndjson.backup` e grava por arquivo temporário e rename. Após gravar, use a
+nova revisão retornada. O campo `modo` da resposta diz `offline` ou `servidor`.
+
+O editor aberto observa o arquivo e atualiza a tela. Se ele tiver alterações ainda
+não salvas, mostra um conflito e espera o usuário escolher qual versão manter.
+
+### O que a validação offline não confere
+
+- **Alvos de anotação de equação** (`d.anotacoesEquacao.alvos`) novos ou alterados,
+  inclusive por mudança do `latex`: saber se o trecho é um nó da equação (ou as
+  dimensões de uma matriz) exige o editor. A gravação offline é recusada; use
+  `--servidor`. Ao `conferir` o próprio `deck.ndjson`, os alvos existentes não são
+  reavaliados.
+- Offline é mais rígido em alguns campos que o editor corrige sozinho (ajustes fora
+  do schema em transição, animação e tabela). Ajuste o campo indicado no erro.
+- `deck.schema.json` e `nuwell.py` precisam ser da mesma versão; atualize os dois juntos.
 
 Se houver conflito, leia e reconcilie a alteração com o arquivo atual; não troque
 apenas a revisão para forçar uma proposta antiga. Erros retornam JSON com
 `ok: false` e código de saída diferente de zero.
 
-Em outra porta, coloque `--servidor http://127.0.0.1:PORTA` antes do comando,
-ou defina `NUWELL_URL`. Preserve `imagens/`, `modelos/`, `origem/`, campos não editados,
+Para validar e gravar pelo editor aberto, coloque `--servidor http://127.0.0.1:PORTA`
+antes do comando, ou defina `NUWELL_URL`. Se o servidor informado falhar, o comando
+termina com erro: não há troca silenciosa para offline. Preserve `imagens/`, `modelos/`, `origem/`, campos não editados,
 diagnósticos e a origem de conteúdo convertido. As edições são no deck;
 não reescrevem automaticamente o Beamer importado.

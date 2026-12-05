@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """Edite o deck desta pasta usando a validação e as revisões do Nuwell local.
 
-Campos novos e retrocompatíveis do schema (por exemplo `mermaid` numa figura)
-passam pelo merge de `alterar`/`aplicar`; a validação final continua sendo o
-schema do editor, então este script não mantém lista própria de campos.
+Por padrão tudo roda OFFLINE, direto no disco. Com --servidor URL (ou NUWELL_URL),
+a validação e a gravação passam pelo editor; se o servidor falhar, o comando falha.
+
+A validação offline lê `deck.schema.json` (gerado do codec do editor) e acrescenta
+as regras que o schema não expressa. Campo novo do editor entra pelo schema.
 """
 
 import argparse
+import contextlib
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 import tempfile
 from urllib.error import HTTPError, URLError
@@ -20,6 +25,10 @@ from urllib.request import Request, urlopen
 
 PASTA = Path(__file__).resolve().parent
 DECK = PASTA / "deck.ndjson"
+ESQUEMA = PASTA / "deck.schema.json"
+TRAVA = PASTA / ".deck.lock"
+# Versão mínima das marcas `x-nuwell-*` que a validação offline precisa no schema.
+VERSAO_DO_ESQUEMA_OFFLINE = 1
 MAX_BYTES = 8 * 1024 * 1024
 FORMATO = "nuwell/deck/1"
 VERSAO = 3
@@ -44,15 +53,21 @@ def revisao(texto):
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()
 
 
+def separar_linhas(texto):
+    partes = texto.split("\n")
+    linhas = [parte + "\n" for parte in partes[:-1]]
+    return linhas + [partes[-1]] if partes[-1] else linhas
+
+
 def registros(texto):
-    linhas = texto.splitlines(keepends=True)
+    linhas = separar_linhas(texto)
     itens = []
     for indice, linha in enumerate(linhas):
         if not linha.strip():
             if any(resto.strip() for resto in linhas[indice + 1:]):
                 falhar("Linha em branco no meio do deck.")
             continue
-        item = ler_json(linha)
+        item = ler_json(linha.lstrip("\ufeff") if indice == 0 else linha)
         if not isinstance(item, dict):
             falhar("Cada linha deve ser um objeto JSON.")
         itens.append((indice, item))
@@ -91,22 +106,520 @@ def pedido(servidor, caminho, dados=None, metodo=None):
             detalhe = str(erro)
         falhar("HTTP %s: %s" % (erro.code, detalhe))
     except URLError as erro:
-        falhar("Abra o Nuwell local ou informe --servidor URL. %s" % erro.reason)
+        falhar("O servidor %s não respondeu (%s). Abra o Nuwell local, ou retire --servidor/NUWELL_URL para gravar offline."
+               % (servidor, erro.reason))
 
 
-def backup(texto):
+def gravar_atomico(destino, texto, modo, antes_de_trocar=None):
+    """Temporário na mesma pasta, fsync e rename: o leitor vê o arquivo antigo ou o novo."""
     temporario = None
     try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="",
-                                         dir=PASTA, prefix=".deck-backup-", delete=False) as arquivo:
+        with tempfile.NamedTemporaryFile(mode="wb", dir=destino.parent, prefix=".deck-tmp-", delete=False) as arquivo:
             temporario = arquivo.name
-            arquivo.write(texto)
+            arquivo.write(texto.encode("utf-8"))
             arquivo.flush()
             os.fsync(arquivo.fileno())
-        os.replace(temporario, str(DECK) + ".backup")
+        os.chmod(temporario, modo)
+        if antes_de_trocar:
+            antes_de_trocar()
+        os.replace(temporario, destino)
+        temporario = None
+        if os.name == "posix":
+            pasta = os.open(destino.parent, os.O_RDONLY)
+            try:
+                os.fsync(pasta)
+            finally:
+                os.close(pasta)
     finally:
         if temporario and os.path.exists(temporario):
             os.unlink(temporario)
+
+
+def backup(texto):
+    gravar_atomico(Path(str(DECK) + ".backup"), texto, stat.S_IMODE(os.stat(DECK).st_mode))
+
+
+@contextlib.contextmanager
+def trava():
+    """Serializa duas execuções do script. O editor não usa esta trava: contra ele vale a revisão."""
+    with open(TRAVA, "a+b") as arquivo:
+        if os.name == "nt":
+            import msvcrt
+            arquivo.seek(0)
+            msvcrt.locking(arquivo.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                arquivo.seek(0)
+                msvcrt.locking(arquivo.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(arquivo.fileno(), fcntl.LOCK_EX)
+            yield
+
+
+def gravar_offline(proposto, base):
+    destino = Path(os.path.realpath(DECK))
+    with trava():
+        def conferir_revisao():
+            if revisao(ler_texto(destino)) != base:
+                falhar("A revisão mudou. Leia o deck atual antes de preparar outra alteração.")
+        atual = ler_texto(destino)
+        conferir_revisao()
+        backup(atual)
+        gravar_atomico(destino, proposto, stat.S_IMODE(os.stat(destino).st_mode), conferir_revisao)
+    return revisao(proposto)
+
+
+# --- Validação offline ------------------------------------------------------
+# 1. `deck.schema.json` cobre forma, tipos, enums, limites e campos desconhecidos.
+# 2. As funções abaixo cobrem o que o schema não expressa (src/lib/deck/ndjson.ts,
+#    `parsear` e `validar`, e os `validarDados*` dos blocos).
+# scripts/nuwell-offline.test.mjs compara as duas validações por mutação.
+
+CHAVES_DO_ESQUEMA = {
+    "$schema", "$id", "$defs", "$ref", "$comment", "title", "description", "type", "required",
+    "properties", "additionalProperties", "dependentRequired", "enum", "const", "pattern",
+    "minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "items", "prefixItems",
+    "minItems", "maxItems", "uniqueItems", "oneOf", "allOf", "if", "then",
+}
+
+
+def eh_numero(valor):
+    return isinstance(valor, (int, float)) and not isinstance(valor, bool)
+
+
+def eh_inteiro(valor):
+    return eh_numero(valor) and (isinstance(valor, int) or valor.is_integer())
+
+
+TIPOS_JSON = {
+    "object": lambda v: isinstance(v, dict),
+    "array": lambda v: isinstance(v, list),
+    "string": lambda v: isinstance(v, str),
+    "boolean": lambda v: isinstance(v, bool),
+    "number": eh_numero,
+    "integer": eh_inteiro,
+    "null": lambda v: v is None,
+}
+NOMES_DOS_TIPOS = {"object": "um objeto", "array": "uma lista", "string": "texto", "boolean": "booleano",
+                   "number": "número", "integer": "número inteiro", "null": "null"}
+
+
+def regex_do_esquema(padrao):
+    """`$` do JavaScript é o fim do texto; o do Python também aceitaria antes de um \n final."""
+    saida, na_classe, indice = [], False, 0
+    while indice < len(padrao):
+        letra = padrao[indice]
+        if letra == "\\":
+            par = padrao[indice:indice + 2]
+            # `\d` do JavaScript é só ASCII.
+            saida.append(("0-9" if na_classe else "[0-9]") if par == "\\d" else par)
+            indice += 2
+            continue
+        if letra == "[":
+            na_classe = True
+        elif letra == "]":
+            na_classe = False
+        saida.append("\\Z" if letra == "$" and not na_classe else letra)
+        indice += 1
+    return "".join(saida)
+
+
+def mesmo_valor(a, b):
+    return isinstance(a, bool) == isinstance(b, bool) and a == b
+
+
+def erro_do_esquema(valor, regra, raiz, caminho):
+    """Primeiro problema de `valor` segundo o subconjunto de JSON Schema usado, ou None."""
+    estranhas = [chave for chave in regra if chave not in CHAVES_DO_ESQUEMA and not chave.startswith("x-")]
+    if estranhas:
+        falhar("deck.schema.json usa \"%s\", que este nuwell.py não sabe conferir. Atualize o nuwell.py "
+               "ou use --servidor URL." % estranhas[0])
+    if "$id" in regra:  # um subesquema com $id próprio resolve os $ref a partir de si
+        raiz = regra
+    if "$ref" in regra:
+        alvo = raiz
+        for parte in regra["$ref"].lstrip("#/").split("/"):
+            alvo = alvo[parte]
+        erro = erro_do_esquema(valor, alvo, raiz, caminho)
+        if erro:
+            return erro
+    tipo = regra.get("type")
+    if tipo and not TIPOS_JSON[tipo](valor):
+        return "%s precisa ser %s." % (caminho, NOMES_DOS_TIPOS[tipo])
+    if "const" in regra and not mesmo_valor(valor, regra["const"]):
+        return "%s precisa ser %s." % (caminho, json.dumps(regra["const"], ensure_ascii=False))
+    if "enum" in regra and not any(mesmo_valor(valor, item) for item in regra["enum"]):
+        return "%s precisa ser um de: %s." % (caminho, ", ".join(json.dumps(v, ensure_ascii=False) for v in regra["enum"]))
+    if isinstance(valor, str):
+        if "minLength" in regra and len(valor) < regra["minLength"]:
+            return "%s precisa ter ao menos %d caracteres." % (caminho, regra["minLength"])
+        if "maxLength" in regra and len(valor) > regra["maxLength"]:
+            return "%s aceita no máximo %d caracteres." % (caminho, regra["maxLength"])
+        if "pattern" in regra and not re.search(regex_do_esquema(regra["pattern"]), valor):
+            return "%s está fora do formato aceito." % caminho
+    if eh_numero(valor):
+        if "minimum" in regra and valor < regra["minimum"]:
+            return "%s precisa ser no mínimo %s." % (caminho, regra["minimum"])
+        if "maximum" in regra and valor > regra["maximum"]:
+            return "%s precisa ser no máximo %s." % (caminho, regra["maximum"])
+        if "exclusiveMinimum" in regra and valor <= regra["exclusiveMinimum"]:
+            return "%s precisa ser maior que %s." % (caminho, regra["exclusiveMinimum"])
+    if isinstance(valor, list):
+        if "minItems" in regra and len(valor) < regra["minItems"]:
+            return "%s precisa ter ao menos %d itens." % (caminho, regra["minItems"])
+        if "maxItems" in regra and len(valor) > regra["maxItems"]:
+            return "%s aceita no máximo %d itens." % (caminho, regra["maxItems"])
+        if regra.get("uniqueItems") and len({json.dumps(v, sort_keys=True) for v in valor}) != len(valor):
+            return "%s não pode repetir itens." % caminho
+        prefixo = regra.get("prefixItems", [])
+        for indice, item in enumerate(valor):
+            sub = prefixo[indice] if indice < len(prefixo) else regra.get("items")
+            if sub is not None:
+                erro = erro_do_esquema(item, sub, raiz, "%s[%d]" % (caminho, indice))
+                if erro:
+                    return erro
+    if isinstance(valor, dict):
+        for campo in regra.get("required", []):
+            if campo not in valor:
+                return "falta o campo %s.%s." % (caminho, campo)
+        for campo, exigidos in regra.get("dependentRequired", {}).items():
+            if campo in valor and any(outro not in valor for outro in exigidos):
+                return "%s.%s exige também: %s." % (caminho, campo, ", ".join(exigidos))
+        propriedades = regra.get("properties", {})
+        extras = regra.get("additionalProperties", True)
+        for campo, item in valor.items():
+            sub = propriedades.get(campo)
+            if sub is None:
+                if extras is False:
+                    return "campo desconhecido: %s.%s." % (caminho, campo)
+                sub = extras if isinstance(extras, dict) else None
+            if sub is not None:
+                erro = erro_do_esquema(item, sub, raiz, "%s.%s" % (caminho, campo))
+                if erro:
+                    return erro
+    if "oneOf" in regra:
+        erros = [erro_do_esquema(valor, sub, raiz, caminho) for sub in regra["oneOf"]]
+        if erros.count(None) != 1:
+            # A mensagem mais comprida costuma ser a da alternativa que foi mais fundo.
+            detalhes = [e for e in erros if e]
+            return max(detalhes, key=len) if None not in erros else "%s combina com mais de uma forma aceita." % caminho
+    for sub in regra.get("allOf", []):
+        erro = erro_do_esquema(valor, sub, raiz, caminho)
+        if erro:
+            return erro
+    if "if" in regra and erro_do_esquema(valor, regra["if"], raiz, caminho) is None and "then" in regra:
+        return erro_do_esquema(valor, regra["then"], raiz, caminho)
+    return None
+
+
+def carregar_esquema():
+    try:
+        esquema = ler_json(ler_texto(ESQUEMA))
+    except FileNotFoundError:
+        falhar("deck.schema.json não está ao lado do nuwell.py; sem ele não há validação offline.")
+    if esquema.get("x-nuwell-offline", 0) < VERSAO_DO_ESQUEMA_OFFLINE:
+        falhar("deck.schema.json é antigo demais para validar offline. Atualize o pacote da apresentação "
+               "(nuwell.py e deck.schema.json juntos) ou use --servidor URL.")
+    por_tipo = {}
+    for ramo in esquema["oneOf"]:
+        tipo = ramo.get("properties", {}).get("T", {}).get("const")
+        por_tipo[tipo] = ramo  # None é o cabeçalho
+    return esquema, por_tipo
+
+
+def conferir_valores(valor, caminho, profundidade=0):
+    """Número infinito (1e999) e surrogate solto passam pelo json do Python e quebrariam o editor."""
+    if profundidade > 100:
+        return "%s tem aninhamento demais." % caminho
+    if isinstance(valor, float) and not math.isfinite(valor):
+        return "%s precisa ser um número finito." % caminho
+    if isinstance(valor, str) and any("\ud800" <= letra <= "\udfff" for letra in valor):
+        return "%s contém surrogate isolado." % caminho
+    if isinstance(valor, (dict, list)):
+        pares = valor.items() if isinstance(valor, dict) else enumerate(valor)
+        for chave, item in pares:
+            erro = conferir_valores(item, "%s.%s" % (caminho, chave), profundidade + 1)
+            if erro:
+                return erro
+    return None
+
+
+def erro_da_grade(grade, blocos):
+    colunas, linhas, areas = grade["colunas"], grade["linhas"], grade["areas"]
+    if len(areas) != len(linhas):
+        return "g.areas tem %d linhas, mas g.linhas tem %d." % (len(areas), len(linhas))
+    for indice, linha in enumerate(areas):
+        if len(linha) != len(colunas):
+            return "g.areas[%d] tem %d nomes; são %d colunas." % (indice, len(linha), len(colunas))
+    caixas = {}
+    for l, linha in enumerate(areas):
+        for c, nome in enumerate(linha):
+            if nome != ".":
+                caixa = caixas.setdefault(nome, [c, c + 1, l, l + 1])
+                caixa[0], caixa[1] = min(caixa[0], c), max(caixa[1], c + 1)
+                caixa[2], caixa[3] = min(caixa[2], l), max(caixa[3], l + 1)
+    for nome, (c0, c1, l0, l1) in caixas.items():
+        if any(areas[l][c] != nome for l in range(l0, l1) for c in range(c0, c1)):
+            return "g.areas: o bloco \"%s\" não forma um retângulo." % nome
+        if nome not in blocos:
+            return "g.areas usa \"%s\", que não é bloco deste slide." % nome
+    vagas = grade.get("vagas", [])
+    for i, vaga in enumerate(vagas):
+        if len(vaga) != 4 or vaga["c1"] <= vaga["c0"] or vaga["l1"] <= vaga["l0"] \
+                or vaga["c1"] > len(colunas) or vaga["l1"] > len(linhas):
+            return "g.vagas[%d] fica fora da grade." % i
+        if any(areas[int(l)][int(c)] != "." for l in range(int(vaga["l0"]), int(vaga["l1"]))
+               for c in range(int(vaga["c0"]), int(vaga["c1"]))):
+            return "g.vagas[%d] cobre uma célula ocupada." % i
+        if any(o["c0"] < vaga["c1"] and vaga["c0"] < o["c1"] and o["l0"] < vaga["l1"] and vaga["l0"] < o["l1"]
+               for o in vagas[:i]):
+            return "g.vagas[%d] se sobrepõe a outra." % i
+    if vagas and grade.get("rolagem"):
+        return "g.vagas: grade com rolagem não tem áreas reservadas."
+    return None
+
+
+def profundidade_dos_itens(itens, nivel=0):
+    return nivel > 16 or any(profundidade_dos_itens(i["filhos"], nivel + 1) for i in itens if "filhos" in i)
+
+
+def erro_atividade(d, ident):
+    modalidade = d.get("modalidade")
+    if ident in d.get("referencias", []):
+        return "d.referencias não pode referenciar o próprio bloco."
+    if modalidade in ("quiz", "votacao"):
+        if "opcoes" not in d:
+            return "falta o campo d.opcoes."
+        if modalidade == "quiz" and not 0 <= d.get("indiceCorreto", -1) < len(d["opcoes"]):
+            return "d.indiceCorreto precisa ser um índice de d.opcoes."
+        proibidos = ["permiteTexto", "permiteImagem", "maxCaracteres"] + (["indiceCorreto"] if modalidade == "votacao" else [])
+    else:
+        proibidos = ["opcoes", "indiceCorreto"]
+        if d.get("permiteTexto") is False and d.get("permiteImagem") is not True:
+            return "d precisa permitir texto ou imagem."
+    for campo in proibidos:
+        if campo in d:
+            return "d.%s não existe na modalidade %s." % (campo, modalidade)
+    return None
+
+
+def erro_figura_modelo(modelo):
+    camera = modelo["camera"]
+    direcao = [a - p for a, p in zip(camera["alvo"], camera["posicao"])]
+    cima = camera["cima"]
+    cruz = [direcao[1] * cima[2] - direcao[2] * cima[1], direcao[2] * cima[0] - direcao[0] * cima[2],
+            direcao[0] * cima[1] - direcao[1] * cima[0]]
+    if any(math.hypot(*v) < 1e-8 for v in (direcao, cima, cruz)):
+        return "d.figuraModelo.camera não define uma vista válida."
+    ids, total = set(), 0
+    for indice, elemento in enumerate(modelo["elementos"]):
+        onde = "d.figuraModelo.elementos[%d]" % indice
+        if elemento["id"] in ids:
+            return onde + ".id está repetido."
+        ids.add(elemento["id"])
+        origem = elemento.get("origem")
+        if origem and origem[1] < origem[0]:
+            return onde + ".origem está invertida."
+        if elemento["tipo"] == "traco":
+            pontos = [p for trecho in elemento["trechos"] for p in trecho["pontos"]]
+            total += len(pontos)
+        else:
+            pontos = [elemento["pos"]] if "pos" in elemento else []
+        if modelo["dimensao"] == 2:
+            if elemento["tipo"] == "esfera":
+                return onde + ": esferas exigem uma figura 3D."
+            if any(abs(p[2]) > 1e-8 for p in pontos + ([elemento["desloc"]] if "desloc" in elemento else [])):
+                return onde + ": geometria 2D precisa ficar em z=0."
+    if total > 10000:
+        return "d.figuraModelo passa do limite total de pontos."
+    return None
+
+
+def alvos_conhecidos(texto):
+    """Alvos de anotação que o editor já tinha aceitado no deck atual."""
+    conhecidos = set()
+    for _, item in registros(texto)[1][1:]:
+        try:
+            for alvo in item["d"]["anotacoesEquacao"]["alvos"]:
+                conhecidos.add(chave_do_alvo(item["d"].get("latex", ""), alvo))
+        except (KeyError, TypeError):
+            continue
+    return conhecidos
+
+
+def chave_do_alvo(latex, alvo):
+    return json.dumps([latex, alvo.get("seletor")], sort_keys=True)
+
+
+def erro_anotacoes(documento, latex, conhecidos, pendencias):
+    ids, alvos = set(), {}
+    for indice, alvo in enumerate(documento["alvos"]):
+        onde = "d.anotacoesEquacao.alvos[%d]" % indice
+        if alvo["id"] in ids:
+            return onde + ".id está repetido."
+        ids.add(alvo["id"])
+        alvos[alvo["id"]] = alvo
+    for indice, alvo in enumerate(documento["alvos"]):
+        onde = "d.anotacoesEquacao.alvos[%d].seletor" % indice
+        seletor = alvo.get("seletor")
+        if seletor is None:
+            return "falta o campo %s." % onde
+        tipo = seletor["tipo"]
+        if tipo == "pendente":
+            if not seletor["motivo"].strip():
+                return onde + ".motivo precisa ter texto."
+            continue
+        if tipo in ("trecho", "matriz"):
+            inicio, fim = int(seletor["inicio"]), int(seletor["fim"])
+            if not 0 <= inicio < fim <= len(latex):
+                return onde + ": inicio/fim fora do latex."
+            if latex[inicio:fim] != seletor["latex"]:
+                return onde + ".latex não corresponde ao intervalo inicio/fim da fonte."
+        else:
+            matriz = alvos.get(seletor["matriz"])
+            if not matriz or matriz.get("seletor", {}).get("tipo") != "matriz":
+                return onde + ".matriz precisa referenciar um alvo do tipo matriz."
+            if any(not eixo[0] < eixo[1] for eixo in (seletor["linhas"], seletor["colunas"])):
+                return onde + ": intervalo de linhas ou colunas inválido."
+        if conhecidos is not None and chave_do_alvo(latex, alvo) not in conhecidos:
+            pendencias.append(onde)
+    for grupo in ("comentarios", "marcas"):
+        for indice, item in enumerate(documento.get(grupo, [])):
+            onde = "d.anotacoesEquacao.%s[%d]" % (grupo, indice)
+            if item["id"] in ids:
+                return onde + ".id está repetido."
+            ids.add(item["id"])
+            if item["alvo"] not in alvos:
+                return onde + ".alvo não referencia um alvo existente."
+            if item.get("tipo") == "rotulo" and not item.get("rotulo", "").strip():
+                return onde + ".rotulo é obrigatório."
+    return None
+
+
+def erro_semantico(item, ramo, conhecidos, pendencias):
+    """Regras de um bloco (já aprovado pelo schema) que o schema não expressa."""
+    tipo, d = item["T"], item["d"]
+    if tipo == "tabela" and ("cabecalhos" in d or "linhas" in d):
+        largura = len(d.get("cabecalhos", []))
+        linhas = d.get("linhas", [])
+        if linhas and not largura:
+            return "d.linhas exige d.cabecalhos."
+        for indice, linha in enumerate(linhas):
+            if len(linha) != largura:
+                return "d.linhas[%d] tem %d colunas; o cabeçalho tem %d." % (indice, len(linha), largura)
+    if tipo == "codigo":
+        total = len(d.get("codigo", "").split("\n"))
+        if any(linha > total for linha in d.get("linhasDestacadas", [])):
+            return "d.linhasDestacadas precisa conter inteiros entre 1 e %d." % total
+    if tipo == "atividade":
+        return erro_atividade(d, item["i"])
+    if tipo == "timeline" and d.get("destaque", 0) > max(0, len(d.get("eventos", [])) - 1):
+        return "d.destaque passa do último evento."
+    if tipo == "titulo" and "formatacao" in d:
+        return "d.formatacao é interno do editor e não vai ao arquivo."
+    if tipo == "lista" and profundidade_dos_itens(d.get("estrutura", [])):
+        return "d.estrutura excede 16 níveis."
+    if tipo == "caixa" and any(profundidade_dos_itens(p.get("estrutura", [])) for p in d.get("conteudo", [])):
+        return "d.conteudo excede 16 níveis."
+    if tipo == "comparacao":
+        ids = [a["id"] for a in d.get("anotacoes", [])]
+        if len(set(ids)) != len(ids):
+            return "d.anotacoes repete um id."
+    if tipo == "dinamico":
+        paletas = ramo["properties"]["d"].get("x-nuwell-paletas", {})
+        nome = d.get("paleta", "aurora")
+        if "cores" in d and nome != "custom":
+            cores = d["cores"]
+            lidas = {"fundo": cores["fundo"].lower(), "manchas": [c.lower() for c in cores["manchas"]]}
+            if lidas != paletas.get(nome):
+                return "d.cores diverge da paleta \"%s\"; use a paleta \"custom\" para cores próprias." % nome
+    if tipo == "objeto3d":
+        camera = {**ramo["properties"]["d"].get("x-nuwell-camera", {}), **d.get("camera", {})}
+        if not camera["zoomMin"] <= camera["distancia"] <= camera["zoomMax"]:
+            return "d.camera: é preciso zoomMin <= distancia <= zoomMax."
+        ids = [r.get("id") for r in d.get("rotulos", [])]
+        if len(set(ids)) != len(ids):
+            return "d.rotulos repete um id."
+    if tipo == "dispositivo" and "secundaria" in d.get("telas", {}) and d.get("aparelho") != "conjunto":
+        return "d.telas.secundaria só é aceita no aparelho conjunto."
+    if tipo == "figura":
+        if len(d.get("mermaid", "").encode("utf-16-le")) > 100000:
+            return "d.mermaid aceita no máximo 50000 caracteres."
+        if "figuraModelo" in d:
+            return erro_figura_modelo(d["figuraModelo"])
+    if tipo == "equacao" and "anotacoesEquacao" in d:
+        return erro_anotacoes(d["anotacoesEquacao"], d.get("latex", ""), conhecidos, pendencias)
+    return None
+
+
+def validar_offline(texto, conhecidos=None):
+    """Valida um deck inteiro. `conhecidos` são os alvos de anotação do deck atual: alvo novo ou
+    alterado é recusado, porque só o editor sabe se ele é um nó selecionável da equação.
+    Sem `conhecidos` (conferir o próprio deck), os alvos não são cobrados."""
+    esquema, por_tipo = carregar_esquema()
+    linhas = separar_linhas(texto.lstrip("\ufeff"))
+    while linhas and not linhas[-1].strip():
+        linhas.pop()
+    if not linhas:
+        falhar("O arquivo está vazio: falta o cabeçalho.")
+    itens = []
+    for numero, linha in enumerate(linhas, 1):
+        if not linha.strip():
+            falhar("Linha %d: linha em branco no meio do arquivo." % numero)
+        try:
+            item = ler_json(linha)
+        except (ValueError, RecursionError) as erro:
+            falhar("Linha %d: não é JSON (%s)." % (numero, erro))
+        if not isinstance(item, dict):
+            falhar("Linha %d: cada linha precisa ser um objeto." % numero)
+        itens.append(item)
+
+    def exigir(erro, onde):
+        if erro:
+            falhar("%s: %s" % (onde, erro))
+
+    cabecalho = itens[0]
+    versao = cabecalho.get("v")
+    if cabecalho.get("f") != FORMATO:
+        falhar("Linha 1, campo f: esperava \"%s\"." % FORMATO)
+    if not eh_inteiro(versao) or versao != VERSAO:
+        falhar("Linha 1, campo v: só a v%d é aceita; o deck declara %s." % (VERSAO, json.dumps(versao)))
+    exigir(conferir_valores(cabecalho, "cabeçalho") or erro_do_esquema(cabecalho, por_tipo[None], esquema, "cabeçalho"),
+           "Linha 1")
+
+    slides, pendencias = [], []
+    for numero, item in enumerate(itens[1:], 2):
+        tipo, ident = item.get("T"), item.get("i")
+        if not isinstance(tipo, str) or not isinstance(ident, str) or not ident:
+            falhar("Linha %d: todo item precisa dos textos \"T\" e \"i\"." % numero)
+        if tipo not in por_tipo:
+            falhar("Linha %d, bloco \"%s\", campo T: tipo de bloco desconhecido (\"%s\")." % (numero, ident, tipo))
+        if tipo == "slide":
+            onde = "Linha %d, slide %s" % (numero, ident)
+            if ident == "s0000000" or any(s["i"] == ident for s in slides):
+                falhar(onde + ", campo i: id de slide inválido ou repetido.")
+        else:
+            if not slides:
+                falhar("Linha %d: bloco \"%s\" antes de qualquer slide." % (numero, ident))
+            onde = "Linha %d, slide %s, bloco \"%s\"" % (numero, slides[-1]["i"], ident)
+        exigir(conferir_valores(item, "item") or erro_do_esquema(item, por_tipo[tipo], esquema, "item"), onde)
+        if tipo == "slide":
+            slides.append({"i": ident, "g": item["g"], "onde": onde, "blocos": set()})
+            continue
+        if ident in slides[-1]["blocos"]:
+            falhar(onde + ", campo i: id de bloco repetido no slide.")
+        slides[-1]["blocos"].add(ident)
+        exigir(erro_semantico(item, por_tipo[tipo], conhecidos, pendencias), onde)
+        if pendencias:
+            falhar("%s, campo %s: alvo de anotação novo ou alterado; a validação offline não confere se ele é um "
+                   "nó da equação. Use --servidor URL." % (onde, pendencias[0]))
+    if not slides:
+        falhar("O deck precisa de ao menos um slide.")
+    for slide in slides:
+        exigir(erro_da_grade(slide["g"], slide["blocos"]), slide["onde"])
+    return {"ok": True, "titulo": cabecalho["t"], "slides": len(slides)}
 
 
 # --- Bloco de lista ---------------------------------------------------------
@@ -897,20 +1410,25 @@ def opcoes_de_texto(parser):
 
 
 def linha_json(item, linha_original):
-    fim = "\r\n" if linha_original.endswith("\r\n") else "\n"
-    return json.dumps(item, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + fim
+    fim = "\r\n" if linha_original.endswith("\r\n") else "\n" if linha_original.endswith("\n") else ""
+    inicio = "\ufeff" if linha_original.startswith("\ufeff") else ""
+    return inicio + json.dumps(item, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + fim
+
+
+MODO = {}  # preenchido após ler os argumentos; acompanha sucesso e erro
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--servidor", default=os.environ.get("NUWELL_URL", "http://127.0.0.1:5190"))
+    parser.add_argument("--servidor", default=os.environ.get("NUWELL_URL") or None,
+                        help="URL do editor local (ou variável NUWELL_URL). Sem ela, tudo roda offline, no disco.")
     comandos = parser.add_subparsers(dest="comando", required=True)
     comandos.add_parser("listar", help="Mostra slides, blocos e a revisão atual; funciona sem o editor.")
     comandos.add_parser("monitor", help="Descobre a resolução do monitor atual para redimensionar os slides (sw/sh).")
     ler = comandos.add_parser("ler", help="Lê o cabeçalho (sem --slide), um slide ou um bloco, sem modificar o arquivo.")
     ler.add_argument("--slide")
     ler.add_argument("--bloco")
-    conferir = comandos.add_parser("conferir", help="Valida o arquivo com o codec do editor local.")
+    conferir = comandos.add_parser("conferir", help="Valida o arquivo (offline por padrão; com --servidor, pelo codec do editor).")
     conferir.add_argument("--arquivo", type=Path, default=DECK)
     alterar = comandos.add_parser("alterar", help="Altera um slide (campos `d` e grade `g`) ou um bloco (dados `d` e `aparencia`).")
     alterar.add_argument("--slide", required=True)
@@ -947,6 +1465,11 @@ def main():
         comando.add_argument("--base", help="SHA-256 recebido em listar ou ler (obrigatório com --slide).")
         comando.add_argument("--simular", action="store_true", help="Valida sem gravar o deck ou criar backup.")
     args = parser.parse_args()
+    MODO["modo"] = "servidor" if args.servidor else "offline"
+    return {**executar(args), **MODO}
+
+
+def executar(args):
     if args.comando == "monitor":
         largura, altura, fonte = detectar_resolucao_monitor()
         return {"ok": True, "largura": largura, "altura": altura, "fonte": fonte}
@@ -985,7 +1508,12 @@ def main():
         _, item = selecionar(itens, args.slide, args.bloco)
         return {**resultado, "registro": item}
     if args.comando == "conferir":
-        validado = pedido(args.servidor, "/api/deck/validar", {"texto": ler_texto(args.arquivo)})
+        proposta = ler_texto(args.arquivo)
+        if args.servidor:
+            validado = pedido(args.servidor, "/api/deck/validar", {"texto": proposta})
+        else:
+            proprio = os.path.realpath(args.arquivo) == os.path.realpath(DECK)
+            validado = validar_offline(proposta, None if proprio else alvos_conhecidos(texto))
         return {**resultado, "validacao": validado}
     if args.comando in ("lista", "timeline", "texto") and not args.base:
         falhar("Com --slide, informe --base (a revisão lida em listar ou ler).")
@@ -1057,16 +1585,23 @@ def main():
         proposto = "".join(linhas)
     else:
         proposto = ler_texto(args.arquivo)
-    pedido(args.servidor, "/api/deck/validar", {"texto": proposto})
+    if args.servidor:
+        pedido(args.servidor, "/api/deck/validar", {"texto": proposto})
+    else:
+        validar_offline(proposto, alvos_conhecidos(texto))
     if avisos:
         resultado["avisos"] = avisos
     if args.simular:
         return {**resultado, "simulacao": True, "revisaoProposta": revisao(proposto)}
+    if not args.servidor:
+        nova = gravar_offline(proposto, base)
+        return {**resultado, "revisao": nova, "backup": str(DECK) + ".backup"}
     caminho = "/api/projetos/" + quote(PASTA.name, safe="")
     atual = pedido(args.servidor, caminho)
     if atual.get("revisao") != base or revisao(ler_texto(DECK)) != base:
         falhar("A revisão mudou no editor. Leia novamente antes de aplicar.")
-    backup(texto)
+    with trava():
+        backup(texto)
     salvo = pedido(args.servidor, caminho, {"texto": proposto, "revisao": base}, "PUT")
     return {**resultado, "revisao": salvo["revisao"], "backup": str(DECK) + ".backup"}
 
@@ -1074,6 +1609,6 @@ def main():
 if __name__ == "__main__":
     try:
         print(json.dumps(main(), ensure_ascii=False, allow_nan=False))
-    except (ValueError, OSError, KeyError) as erro:
-        print(json.dumps({"ok": False, "erro": str(erro)}, ensure_ascii=False))
+    except (ValueError, OSError, KeyError, RecursionError) as erro:
+        print(json.dumps({"ok": False, "erro": str(erro), **MODO}, ensure_ascii=False))
         sys.exit(1)

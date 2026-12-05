@@ -16,7 +16,7 @@ function arquivoGerenciadoPeloNuwell(arquivo: string, existente: string): boolea
   if (arquivo === 'AGENTS.md') return existente.startsWith('# Editar esta apresentação Nuwell\n');
   if (arquivo === 'SKILL.md') return existente.startsWith('---\nname: editar-apresentacao-nuwell\n');
   if (arquivo === 'nuwell.py')
-    return existente.includes('"""Edite o deck desta pasta usando a validação e as revisões do Nuwell local."""');
+    return existente.includes('"""Edite o deck desta pasta usando a validação e as revisões do Nuwell local.');
   if (arquivo === 'deck.schema.json') return existente.includes('https://nuwell.app/schemas/deck-record-v3.json');
   return false;
 }
