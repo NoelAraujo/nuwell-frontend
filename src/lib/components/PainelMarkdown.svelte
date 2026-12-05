@@ -102,6 +102,9 @@
   let { modo, onchangemodo, onclose, onselectslide, onopensettings }: Props = $props();
 
   const armazenamento = armazenamentoLocal();
+  /** Altura fixa da linha no editor Markdown (sincronizada com CSS, calha e badges). */
+  const MD_LINE_HEIGHT = 25;
+
   /** `nuwell-local:<id>` -> `data:` original; só o texto do painel usa as referências curtas. */
   const imagensLocais: TabelaImagensLocais = new Map();
 
@@ -559,7 +562,7 @@
     if (!textareaEl) return;
     const linhaSegura = Math.max(1, Math.min(linha, totalLinhas));
     const estilo = getComputedStyle(textareaEl);
-    const alturaLinha = parseFloat(estilo.lineHeight) || 20;
+    const alturaLinha = parseFloat(estilo.lineHeight) || MD_LINE_HEIGHT;
     textareaEl.scrollTop = calcularScrollTopParaLinha(
       linhaSegura,
       totalLinhas,
@@ -818,7 +821,7 @@
     if (!total) return 12;
     const el = textareaEl;
     const estilo = el ? getComputedStyle(el) : null;
-    const alturaLinha = (estilo ? parseFloat(estilo.lineHeight) : NaN) || 20;
+    const alturaLinha = (estilo ? parseFloat(estilo.lineHeight) : NaN) || MD_LINE_HEIGHT;
     const paddingTop = (estilo ? parseFloat(estilo.paddingTop) : NaN) || 12;
     const alturaVisivel = el?.clientHeight || 400;
     const alturaMenu = autoMenuEl?.offsetHeight || Math.min(280, total * 42 + 48);
@@ -1090,7 +1093,7 @@
     if (!buscaFocada) textareaEl.focus({ preventScroll: true });
     const linha = conteudo.slice(0, alvo.inicio).split('\n').length;
     const estilo = getComputedStyle(textareaEl);
-    const alturaLinha = parseFloat(estilo.lineHeight) || 20;
+    const alturaLinha = parseFloat(estilo.lineHeight) || MD_LINE_HEIGHT;
     textareaEl.scrollTop = Math.max(0, (linha - 4) * alturaLinha);
     sincronizarScroll();
   }
@@ -1961,7 +1964,7 @@
           {@const fimSlide = Boolean(faixaSlideAtivo && num === faixaSlideAtivo.linhaFim)}
           <div
             class="md-gutter-line"
-            style:height={mapaLinhasVisuais ? `${(mapaLinhasVisuais.alturas[i] ?? 1) * 20}px` : undefined}
+            style:height={mapaLinhasVisuais ? `${(mapaLinhasVisuais.alturas[i] ?? 1) * MD_LINE_HEIGHT}px` : undefined}
             class:is-active-slide={noSlide}
             class:is-dimmed={Boolean(faixaSlideAtivo && !noSlide)}
             class:is-slide-start={inicioSlide}
@@ -1989,7 +1992,7 @@
             {@const blocoLinha = blocosPorLinha.get(num)}
             <div
               class="md-backdrop-line syn-blk-band"
-              style:height={mapaLinhasVisuais ? `${(mapaLinhasVisuais.alturas[i] ?? 1) * 20}px` : undefined}
+              style:height={mapaLinhasVisuais ? `${(mapaLinhasVisuais.alturas[i] ?? 1) * MD_LINE_HEIGHT}px` : undefined}
               data-blk-tipo={blocoLinha?.tipo}
               class:is-blk-start={blocoLinha?.inicio}
               class:is-blk-end={blocoLinha?.fim}
@@ -2225,7 +2228,10 @@
           </div>
         {/if}
         <div class="md-badges-layer" bind:this={badgesEl}>
-          <div class="md-badges-canvas" style:height={`${(mapaLinhasVisuais?.totalVisuais ?? totalLinhas) * 20}px`}>
+          <div
+            class="md-badges-canvas"
+            style:height={`${(mapaLinhasVisuais?.totalVisuais ?? totalLinhas) * MD_LINE_HEIGHT}px`}
+          >
             {#each faixasVivasSlides as faixa, idxVisivel (idxVisivel)}
               {@const idx = indiceGlobalDeVisivel(idxVisivel)}
               {@const slideItem = editor.slides[idx]}
@@ -2237,7 +2243,7 @@
                 class="md-slide-badge"
                 class:is-active={idx === editor.active}
                 class:is-open={slidePopoverIdx === idx}
-                style:top={`${linhaVisualInicio * 20 + 1}px`}
+                style:top={`${linhaVisualInicio * MD_LINE_HEIGHT + 2}px`}
                 aria-haspopup="dialog"
                 aria-expanded={slidePopoverIdx === idx}
                 title={pt
@@ -2905,7 +2911,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-columns: 48px minmax(0, 1fr);
     overflow: hidden;
     background: var(--panel);
   }
@@ -2917,8 +2923,8 @@
     border-right: 1px solid var(--line-soft);
     user-select: none;
     font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-    font-size: 12px;
-    line-height: 20px;
+    font-size: clamp(12.5px, 11.5px + 0.1vw, 14px);
+    line-height: 25px;
     font-variant-numeric: tabular-nums;
     color: var(--muted);
     text-align: right;
@@ -2926,7 +2932,7 @@
 
   .md-gutter-line {
     padding: 0 8px 0 4px;
-    height: 20px;
+    height: 25px;
     box-sizing: border-box;
     border-left: 3px solid transparent;
   }
@@ -2993,7 +2999,7 @@
 
   .md-backdrop-line {
     position: relative;
-    height: 20px;
+    height: 25px;
     margin: 0 8px;
     box-sizing: border-box;
   }
@@ -3240,8 +3246,8 @@
     background: transparent;
     color: var(--ink);
     font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-    font-size: 13px;
-    line-height: 20px;
+    font-size: clamp(14.5px, 13px + 0.14vw, 16.5px);
+    line-height: 25px;
     tab-size: 2;
     white-space: pre;
     overflow: hidden;
@@ -3263,8 +3269,8 @@
     -webkit-text-fill-color: transparent;
     caret-color: var(--ink);
     font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-    font-size: 13px;
-    line-height: 20px;
+    font-size: clamp(14.5px, 13px + 0.14vw, 16.5px);
+    line-height: 25px;
     tab-size: 2;
     white-space: pre;
     overflow: auto;
