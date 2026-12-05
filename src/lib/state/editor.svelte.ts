@@ -34,7 +34,7 @@ import { transacao, type Operacao } from '../deck/operacoes';
 import { slugDoTitulo } from '../deck/projetos';
 import { hiddenBlocks, initialSlides, padNumber, readingOrder, tituloInicial } from '../data/slides';
 import { CHAVE_I18N_DO_TIPO, NOME_DO_TIPO, type OpcoesDeBloco } from '../deck/catalogo';
-import type { BlockId, BlockType, LayoutKey, Slide, Spacing } from '../types';
+import { DEFAULT_SLIDE_CREDIT, type BlockId, type BlockType, type LayoutKey, type Slide, type Spacing } from '../types';
 import {
   duplicarSlidesSelecionados,
   ID_MAXIMO_DE_SLIDE,
@@ -281,7 +281,7 @@ class Editor {
 
   #coletarConfiguracoesDoDeck(): ConfiguracoesDoDeck {
     return {
-      tema: tema.value,
+      tema: tema.modo,
       acento: accent.value,
       escalaConteudo: contentScale.value,
       alturaAcompanha: contentScale.alturaAcompanha,
@@ -1310,6 +1310,21 @@ class Editor {
     if (!slide || slide[field] === value) return;
     this.#registrar();
     slide[field] = value;
+  }
+
+  /**
+   * Atualiza um rótulo (categoria, rodapé ou crédito) em TODOS os slides do deck,
+   * sobrescrevendo inclusive slides personalizados localmente. Desfazível com Ctrl+Z.
+   */
+  setGlobalSlideLabel(field: 'category' | 'footer' | 'credit', value: string) {
+    if (!this.slides.length) return;
+    const fallback = field === 'credit' ? DEFAULT_SLIDE_CREDIT : '';
+    const allEqual = this.slides.every((slide) => (slide[field] ?? fallback) === value);
+    if (allEqual) return;
+    this.#registrar();
+    for (const slide of this.slides) {
+      slide[field] = value;
+    }
   }
 
   setSlideFundo(slideId: number, fundo: Slide['fundo']) {

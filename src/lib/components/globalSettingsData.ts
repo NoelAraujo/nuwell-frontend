@@ -6,6 +6,7 @@ import type { PresentationMode } from '../slides/presentationMotionConfig';
 export const SECTIONS = [
   'dimensions',
   'blocks',
+  'labels',
   'projection',
   'surround',
   'transition',
@@ -42,6 +43,7 @@ export function resolveSection(value: unknown): Section | undefined {
 export const CATEGORY_LABEL_KEYS: Record<Section, string> = {
   dimensions: 'settings.tabDimensions',
   blocks: 'settings.tabBlocks',
+  labels: 'settings.tabLabels',
   projection: 'settings.tabProjection',
   surround: 'settings.tabSurround',
   transition: 'settings.tabTransition',
@@ -158,14 +160,15 @@ export function buildSearchIndex({
       {
         dimensions:
           'apresentação presentation metadados dimensões formato largura altura unidade monitor presets perfis',
-        blocks: 'blocos margem curvatura cantos raio espaçamento contador rótulos identificação rodapé crédito',
+        blocks: 'blocos margem curvatura cantos raio espaçamento',
+        labels: 'rótulos labels contador identificação categoria rodapé crédito category footer credit',
         projection: 'projeção proporção tela cheia fullscreen rolagem scroll overflow altura avançar',
         surround: 'moldura surround tela cheia fundo imagem logo marca opacidade intensidade',
         transition: 'transição transições movimento troca mudança slide velocidade',
         animation: 'animação animações passos etapas revelar spotlight destaque equações morph granularidade',
         timer: 'cronômetro timer relógio autoavanço tempo duração horário término',
         live: 'sessão ao vivo live session pausar retomar código alunos',
-        theme: 'aparência tema claro escuro accent cor destaque idioma language',
+        theme: 'aparência tema claro escuro sistema system automático accent cor destaque idioma language',
         workspace: 'editor área edição zoom mesa slides filmstrip miniaturas entropia densidade',
         advanced:
           'avançado advanced sobre about versão version pdf normalizar auto-embed execução código unkernel erofs judge0 changelog licença',
@@ -228,16 +231,34 @@ export function buildSearchIndex({
       terms: 'margem borda bordas slide padding espaço afastamento margin edge',
     },
     {
-      section: 'blocks',
+      section: 'labels',
       label: t('settings.slideCounter'),
       target: 'global-slide-counter',
       terms: 'contador número slide slides apresentação counter number',
     },
     {
-      section: 'blocks',
+      section: 'labels',
       label: t('settings.slideLabels'),
       target: 'global-slide-labels',
       terms: 'rótulo rótulos categoria número rodapé crédito labels category number footer credits',
+    },
+    {
+      section: 'labels',
+      label: t('slideSettings.category'),
+      target: 'global-label-category',
+      terms: 'rótulo rótulos categoria seção topo cabeçalho category header',
+    },
+    {
+      section: 'labels',
+      label: t('slideSettings.footer'),
+      target: 'global-label-footer',
+      terms: 'rótulo rótulos rodapé texto baixo footer bottom',
+    },
+    {
+      section: 'labels',
+      label: t('slideSettings.credit'),
+      target: 'global-label-credit',
+      terms: 'rótulo rótulos crédito marca assinatura credit brand',
     },
     {
       section: 'transition',

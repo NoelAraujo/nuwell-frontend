@@ -8,6 +8,7 @@ import type { Section } from './globalSettingsData';
 export const FIRST_CONTROL_SELECTOR: Record<Section, string> = {
   dimensions: '#global-deck-metadata',
   blocks: '#global-block-radius',
+  labels: '#global-slide-counter',
   projection: '#presentation-proportion',
   surround: '#presentation-surround-intensity',
   transition: '#global-transition select',

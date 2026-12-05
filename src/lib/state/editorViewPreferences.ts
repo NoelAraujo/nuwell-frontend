@@ -28,7 +28,7 @@ export const ACENTO_OPCOES = [
 ] as const;
 
 export type AcentoEditor = (typeof ACENTO_OPCOES)[number]['value'] | 'petroleo';
-export type TemaEditor = 'light' | 'dark';
+export type TemaEditor = 'light' | 'dark' | 'system';
 
 function validarAcento(value: unknown): AcentoEditor {
   return value === 'petroleo' || ACENTO_OPCOES.some((opcao) => opcao.value === value)
@@ -37,7 +37,8 @@ function validarAcento(value: unknown): AcentoEditor {
 }
 
 function validarTema(value: unknown): TemaEditor {
-  return value === 'dark' ? 'dark' : 'light';
+  if (value === 'dark' || value === 'system') return value;
+  return 'light';
 }
 
 /** Onde a sessão anterior parou: o slide é encontrado por id; o índice é a reserva. */

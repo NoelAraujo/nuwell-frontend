@@ -14,7 +14,7 @@ import {
 } from '../slides/presentationMotionConfig.ts';
 import { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from '../zoom/zoomLimits.ts';
 
-export type TemaDoDeck = 'light' | 'dark';
+export type TemaDoDeck = 'light' | 'dark' | 'system';
 export type PosicaoImagemEntorno = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export type ProporcaoApresentacao = 'tela' | 'slide';
 
@@ -107,7 +107,7 @@ function ehObjeto(valor: unknown): valor is Record<string, unknown> {
 /** Valida `cabecalho.cfg` na leitura estrita do `deck.ndjson`. */
 export function erroDasConfiguracoesDoDeck(valor: unknown): string | null {
   if (!ehObjeto(valor)) return 'Linha 1: cfg precisa ser um objeto.';
-  if (valor.tema !== undefined && valor.tema !== 'light' && valor.tema !== 'dark') {
+  if (valor.tema !== undefined && valor.tema !== 'light' && valor.tema !== 'dark' && valor.tema !== 'system') {
     return 'Linha 1: cfg.tema inválido.';
   }
   if (valor.acento !== undefined && typeof valor.acento !== 'string') {

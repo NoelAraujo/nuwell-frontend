@@ -527,6 +527,9 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
   border-radius: 9px;
   background: var(--surface-sunken);
 }
+.global-settings .settings-choices--segmented-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .global-settings .settings-choices--segmented .settings-choice,
 .global-settings .timer-mode-choices .settings-choice {
   justify-content: center;

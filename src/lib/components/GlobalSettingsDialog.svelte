@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DEFAULT_SLIDE_CREDIT } from '../types';
   import { accent } from '../state/accent.svelte';
   import { tema } from '../state/tema.svelte';
   import { execucaoCodigo } from '../state/execucaoCodigo.svelte';
@@ -85,6 +86,31 @@
     () => import('./DeckMetadataDialog.svelte'),
   );
   let metadataDialog = $state<DeckMetadataDialogComponent>();
+
+  type SlideLabelField = 'category' | 'footer' | 'credit';
+  function resumoRotuloGlobal(field: SlideLabelField): { valor: string; misto: boolean } {
+    const fallback = field === 'credit' ? DEFAULT_SLIDE_CREDIT : '';
+    const valores = editor.slides.map((slide) => slide[field] ?? fallback);
+    if (!valores.length) return { valor: fallback, misto: false };
+    const primeiro = valores[0]!;
+    const misto = valores.some((item) => item !== primeiro);
+    return { valor: misto ? '' : primeiro, misto };
+  }
+  const resumoCategoria = $derived(resumoRotuloGlobal('category'));
+  const resumoRodape = $derived(resumoRotuloGlobal('footer'));
+  const resumoCredito = $derived(resumoRotuloGlobal('credit'));
+  let globalCategoryDraft = $state('');
+  let globalFooterDraft = $state('');
+  let globalCreditDraft = $state<string>(DEFAULT_SLIDE_CREDIT);
+  let rotulosGlobaisChave = '';
+  $effect(() => {
+    const chave = JSON.stringify([resumoCategoria, resumoRodape, resumoCredito]);
+    if (chave === rotulosGlobaisChave) return;
+    rotulosGlobaisChave = chave;
+    globalCategoryDraft = resumoCategoria.valor;
+    globalFooterDraft = resumoRodape.valor;
+    globalCreditDraft = resumoCredito.valor;
+  });
 
   async function editDeckMetadata() {
     try {
@@ -638,6 +664,17 @@
             onclick={() => chooseSection('blocks')}
           >
             <span class="settings-nav-label"><Icon name="grid" />{t('settings.tabBlocks')}</span>
+            <span class="settings-nav-count" aria-hidden="true">3</span>
+          </button>
+          <button
+            class="settings-nav-item"
+            class:is-active={section === 'labels'}
+            type="button"
+            data-global-section="labels"
+            aria-pressed={section === 'labels'}
+            onclick={() => chooseSection('labels')}
+          >
+            <span class="settings-nav-label"><Icon name="layers" />{t('settings.tabLabels')}</span>
             <span class="settings-nav-count" aria-hidden="true">5</span>
           </button>
           <button
@@ -924,6 +961,12 @@
               onreset={() => (editor.margemSlide = MARGEM_PADRAO_DO_SLIDE)}
             />
           </fieldset>
+        </section>
+        <section id="global-labels" class="project-settings-section" hidden={section !== 'labels'}>
+          <div class="settings-section-heading">
+            <h3>{t('settings.tabLabels')}</h3>
+            <p>{t('settings.tabLabelsDesc')}</p>
+          </div>
           <fieldset class="settings-subsection">
             <legend>{t('settings.slideIdentification')}</legend>
             <div id="global-slide-counter-row" class="settings-row">
@@ -960,6 +1003,49 @@
                 <span></span>
               </button>
             </div>
+          </fieldset>
+          <fieldset class="settings-subsection">
+            <legend>{t('settings.globalLabelsTextTitle')}</legend>
+            <p class="settings-card-help">{t('settings.globalLabelsTextHelp')}</p>
+            <label class="global-field" for="global-label-category">
+              <span>{t('slideSettings.category')}</span>
+              <input
+                id="global-label-category"
+                type="text"
+                maxlength="120"
+                placeholder={resumoCategoria.misto ? t('settings.globalLabelsMixed') : ''}
+                bind:value={globalCategoryDraft}
+                onchange={() => editor.setGlobalSlideLabel('category', globalCategoryDraft)}
+                onkeydown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+              />
+              <small>{t('slideSettings.categoryHelp')}</small>
+            </label>
+            <label class="global-field" for="global-label-footer">
+              <span>{t('slideSettings.footer')}</span>
+              <input
+                id="global-label-footer"
+                type="text"
+                maxlength="160"
+                placeholder={resumoRodape.misto ? t('settings.globalLabelsMixed') : ''}
+                bind:value={globalFooterDraft}
+                onchange={() => editor.setGlobalSlideLabel('footer', globalFooterDraft)}
+                onkeydown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+              />
+              <small>{t('slideSettings.footerHelp')}</small>
+            </label>
+            <label class="global-field" for="global-label-credit">
+              <span>{t('slideSettings.credit')}</span>
+              <input
+                id="global-label-credit"
+                type="text"
+                maxlength="100"
+                placeholder={resumoCredito.misto ? t('settings.globalLabelsMixed') : ''}
+                bind:value={globalCreditDraft}
+                onchange={() => editor.setGlobalSlideLabel('credit', globalCreditDraft)}
+                onkeydown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+              />
+              <small>{t('slideSettings.creditHelp')}</small>
+            </label>
           </fieldset>
         </section>
         <section id="global-projection" class="project-settings-section" hidden={section !== 'projection'}>
@@ -1030,7 +1116,7 @@
             <legend>{t('settings.theme')}</legend>
             <div
               id="global-theme-options"
-              class="settings-choices settings-choices--segmented"
+              class="settings-choices settings-choices--segmented settings-choices--segmented-3"
               role="radiogroup"
               aria-label={t('settings.theme')}
             >
@@ -1038,9 +1124,9 @@
                 id="global-theme-light"
                 type="button"
                 class="settings-choice"
-                class:is-active={tema.value === 'light'}
+                class:is-active={tema.modo === 'light'}
                 role="radio"
-                aria-checked={tema.value === 'light'}
+                aria-checked={tema.modo === 'light'}
                 onclick={() => tema.set('light')}
               >
                 <span class="settings-choice-lead">
@@ -1054,9 +1140,9 @@
                 id="global-theme-dark"
                 type="button"
                 class="settings-choice"
-                class:is-active={tema.value === 'dark'}
+                class:is-active={tema.modo === 'dark'}
                 role="radio"
-                aria-checked={tema.value === 'dark'}
+                aria-checked={tema.modo === 'dark'}
                 onclick={() => tema.set('dark')}
               >
                 <span class="settings-choice-lead">
@@ -1064,6 +1150,23 @@
                   'pt-BR'
                     ? 'Escuro'
                     : 'Dark'}
+                </span>
+              </button>
+              <button
+                id="global-theme-system"
+                type="button"
+                class="settings-choice"
+                class:is-active={tema.modo === 'system'}
+                role="radio"
+                aria-checked={tema.modo === 'system'}
+                onclick={() => tema.set('system')}
+              >
+                <span class="settings-choice-lead">
+                  <span
+                    class="settings-choice-dot"
+                    style="--swatch:linear-gradient(135deg, #f8fafb 50%, #161f24 50%)"
+                    aria-hidden="true"
+                  ></span>{idioma.atual === 'pt-BR' ? 'Sistema' : 'System'}
                 </span>
               </button>
             </div>
