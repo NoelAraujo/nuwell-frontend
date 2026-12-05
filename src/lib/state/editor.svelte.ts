@@ -1315,7 +1315,7 @@ class Editor {
   setSlideFundo(slideId: number, fundo: Slide['fundo']) {
     const slide = this.slides.find((item) => item.id === slideId);
     if (!slide) return;
-    const next = fundo ? structuredClone(fundo) : undefined;
+    const next = fundo ? structuredClone($state.snapshot(fundo)) : undefined;
     if (JSON.stringify(slide.fundo ?? null) === JSON.stringify(next ?? null)) return;
     this.#registrar();
     if (next) slide.fundo = next;
@@ -1323,7 +1323,7 @@ class Editor {
   }
 
   applySlideFundoToAll(fundo: Slide['fundo']) {
-    const next = fundo ? structuredClone(fundo) : undefined;
+    const next = fundo ? structuredClone($state.snapshot(fundo)) : undefined;
     this.#registrar();
     for (const slide of this.slides) {
       if (next) slide.fundo = structuredClone(next);
