@@ -23,9 +23,9 @@ export const HF_RAW_BASE = 'https://huggingface.co/noelAraujoMoreira/nuwell-char
 
 // Fallback: backend Railway (rota /model/:filename, guard de 2GB).
 const API_BASE =
-  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL
+  typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL
     ? String(import.meta.env.VITE_API_URL).replace(/\/+$/, '')
-    : '');
+    : '';
 export const RAILWAY_BASE = `${API_BASE}/api/assets/model/`;
 
 // Ordem de tentativa p/ os modelos custom. Para JSONs, tenta raw/main que não bloqueia CORS.

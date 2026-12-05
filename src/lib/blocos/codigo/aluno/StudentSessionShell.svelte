@@ -790,7 +790,7 @@
   .student-bg {
     position: fixed;
     inset: 0;
-    z-index: -1;
+    z-index: var(--layer-student-background);
     pointer-events: none;
     overflow: hidden;
     background-image: radial-gradient(color-mix(in srgb, var(--accent) 26%, transparent) 1.25px, transparent 1.25px);
@@ -856,7 +856,7 @@
 
   .student-shell > :global(:not(.student-bg)) {
     position: relative;
-    z-index: 1;
+    z-index: var(--layer-student-content);
   }
 
   @media (max-width: 640px) {

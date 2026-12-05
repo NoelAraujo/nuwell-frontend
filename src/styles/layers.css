@@ -37,4 +37,7 @@
   --layer-layout-picker: 200;
   --layer-drag-preview: 10000;
   --layer-window: 11000;
+  /* Locais à tela do aluno (contexto isolado): fundo decorativo atrás do conteúdo. */
+  --layer-student-background: -1;
+  --layer-student-content: 1;
 }

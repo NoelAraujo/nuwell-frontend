@@ -5,6 +5,8 @@
  * arquivo continua portátil. Quem inicia a atividade usa a preferência
  * quando o bloco não define o campo.
  */
+import { armazenamentoLocal } from '../windows/armazenamento.ts';
+
 export interface PreferenciasAtividade {
   durationSeconds?: number;
   maxStudents?: number;
@@ -24,9 +26,8 @@ function numeroValido(campo: keyof typeof LIMITES, valor: unknown): number | und
 }
 
 export function lerPreferenciasAtividade(): PreferenciasAtividade {
-  if (typeof localStorage === 'undefined') return {};
   try {
-    const bruto = localStorage.getItem(CHAVE);
+    const bruto = armazenamentoLocal().ler(CHAVE);
     if (!bruto) return {};
     const lido = JSON.parse(bruto) as Record<string, unknown>;
     if (!lido || typeof lido !== 'object') return {};
@@ -42,12 +43,6 @@ export function lerPreferenciasAtividade(): PreferenciasAtividade {
 }
 
 export function salvarPreferenciasAtividade(patch: PreferenciasAtividade): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    const atuais = lerPreferenciasAtividade();
-    const proximas: PreferenciasAtividade = { ...atuais, ...patch };
-    localStorage.setItem(CHAVE, JSON.stringify(proximas));
-  } catch {
-    /* armazenamento indisponível (navegação privada, cota): a próxima abertura usa o padrão */
-  }
+  const proximas: PreferenciasAtividade = { ...lerPreferenciasAtividade(), ...patch };
+  armazenamentoLocal().gravar(CHAVE, JSON.stringify(proximas));
 }
