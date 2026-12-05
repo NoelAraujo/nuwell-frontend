@@ -270,13 +270,19 @@ test('nuwell.py texto: colorir, marcar com slots inteligentes, formatar, limpar 
     'var(--harmonia-text-1)',
     '--alinhamento',
     'left',
+    '--alinhamento-vertical',
+    'top',
   ]);
   assert.equal(offline.ok, true, JSON.stringify(offline));
   assert.equal(
     offline.registro.d.texto,
     'Conceitos de \\textcolor{var(--harmonia-text-0)}{álgebra linear} e \\colorbox{marcador:destaque}{otimização} \\textbf{aplicados}.',
   );
-  assert.deepEqual(offline.registro.aparencia, { corTexto: 'var(--harmonia-text-1)', alinhamento: 'left' });
+  assert.deepEqual(offline.registro.aparencia, {
+    corTexto: 'var(--harmonia-text-1)',
+    alinhamento: 'left',
+    alinhamentoVertical: 'top',
+  });
 
   // 2. Validação: rejeita cor inválida e trecho ausente
   const corRuim = await run(['texto', '--bloco', 'x', '--conteudo', 'Oi', '--colorir', 'Oi', 'red;url(x)']);

@@ -474,6 +474,7 @@ export const CAMPOS_DE_APARENCIA = [
   'corFundo',
   'borda',
   'alinhamento',
+  'alinhamentoVertical',
   'espaco',
   'titulo',
 ] as const;
@@ -495,6 +496,11 @@ export function validarAparencia(valor: unknown): string | null {
     (typeof valor.alinhamento !== 'string' || !['left', 'center', 'right', 'justify'].includes(valor.alinhamento))
   )
     return 'alinhamento inválido.';
+  if (
+    valor.alinhamentoVertical !== undefined &&
+    (typeof valor.alinhamentoVertical !== 'string' || !['top', 'center', 'bottom'].includes(valor.alinhamentoVertical))
+  )
+    return 'alinhamentoVertical inválido.';
   if (
     valor.espaco !== undefined &&
     (typeof valor.espaco !== 'number' || !Number.isFinite(valor.espaco) || valor.espaco < 0 || valor.espaco > 2)

@@ -139,6 +139,7 @@ Use `alterar --slide S --bloco B --aparencia-arquivo visual.json` (`null` apaga 
 | --- | --- |
 | `corTexto`, `corSecundaria`, `corFundo`, `borda` | cor CSS (`#rgb`, `#rrggbb`, `rgb()`, `hsl()`) ou token harmônico `var(--harmonia-{text,background,annotation}-{0..3})` |
 | `alinhamento` | `left`, `center`, `right`, `justify` |
+| `alinhamentoVertical` | `top`, `center`, `bottom` (blocos textuais: `texto`, `lista`, `caixa`, `citacao`, `indicador`) |
 | `espaco` | 0–2 (em): espaço interno entre as partes do bloco |
 | `titulo` | só no bloco `titulo`: `titleColor`, `subtitleColor`, `background`, `bgAlpha` (0–100), `align`, `vertical` (`start`\|`center`\|`end`), `gap` (0–2), `padding` (0–80), `lineHeight` (1–1.6), `subtitleLineHeight` (1.1–2), `balanced` (bool), `opacity` (30–100), `radius` (0–32), `border`, `accentColor`, `highlightColor` |
 
@@ -181,7 +182,7 @@ python3 nuwell.py texto --bloco resumo --conteudo 'Conceito central e exemplo pr
 | `--limpar-cor TRECHO` / `--limpar-todas-cores` | remove `\textcolor`/`\colorbox` | remove cor/marca-texto de um trecho ou do campo inteiro |
 | `--ocorrencia` | alvo da substituição | inteiro `>= 1` (padrão **`1`** = primeira ocorrência) ou `0` (todas) |
 | `--cor-texto` / `--cor-fundo` / `--borda` | `aparencia.*` | cor CSS ou `var(--harmonia-{text,background,annotation}-{0..3})`; `""` volta ao tema |
-| `--alinhamento` / `--espaco` | `aparencia.*` | `left`, `center`, `right`, `justify` (`""` remove); espaço `0..2` em (`-1` remove) |
+| `--alinhamento` / `--alinhamento-vertical` / `--espaco` | `aparencia.*` | horizontal: `left`, `center`, `right`, `justify`; vertical: `top`, `center`, `bottom` (`""` remove); espaço `0..2` em (`-1` remove) |
 
 **Boas práticas de cores no texto:**
 - Use `var(--harmonia-text-0..3)` em `\textcolor` e `marcador:destaque|amarelo|complementar|analogo|contraste` em `\colorbox` sempre que quiser que o texto acompanhe automaticamente mudanças de cor de destaque e alternância entre tema claro e tema escuro.

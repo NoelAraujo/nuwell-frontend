@@ -102,6 +102,11 @@
   const alinhamento = $derived(
     aparencia.alinhamento === 'center' || aparencia.alinhamento === 'right' ? aparencia.alinhamento : 'left',
   );
+  const alinhamentoVertical = $derived(
+    aparencia.alinhamentoVertical === 'center' || aparencia.alinhamentoVertical === 'bottom'
+      ? aparencia.alinhamentoVertical
+      : 'top',
+  );
   const marcador = $derived<MarcadorLista>(dados?.marcador ?? 'ponto');
   /** Na horizontal só com itens curtos e sem subitens; o motivo aparece quando não cabe. */
   const motivoHorizontal = $derived(dados ? motivoSemHorizontal(dados) : null);
@@ -721,6 +726,32 @@
         </button>
       </div>
       {#if !direitaPermitida}<p class="muted">{t('list.rightNeedsNone')}</p>{/if}
+    </section>
+    <section class="lista-secao">
+      <span class="field-label">{t('field.verticalAlignment')}</span>
+      <div class="segments lista-segmentos" role="group" aria-label={t('field.verticalAlignment')}>
+        <button
+          type="button"
+          aria-pressed={alinhamentoVertical === 'top'}
+          onclick={() => sessaoEstudio.atualizarAparencia({ alinhamentoVertical: 'top' })}
+        >
+          {t('opt.top')}
+        </button>
+        <button
+          type="button"
+          aria-pressed={alinhamentoVertical === 'center'}
+          onclick={() => sessaoEstudio.atualizarAparencia({ alinhamentoVertical: 'center' })}
+        >
+          {t('opt.center')}
+        </button>
+        <button
+          type="button"
+          aria-pressed={alinhamentoVertical === 'bottom'}
+          onclick={() => sessaoEstudio.atualizarAparencia({ alinhamentoVertical: 'bottom' })}
+        >
+          {t('opt.bottom')}
+        </button>
+      </div>
     </section>
   {/if}
 </div>

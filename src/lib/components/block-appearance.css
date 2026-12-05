@@ -280,3 +280,19 @@
 .deck-slide .d-box[data-box-visual='sombra'].blk-has-borda {
   box-shadow: var(--sombra) var(--sombra) 0 var(--blk-borda);
 }
+
+/* Alinhamento vertical explícito para blocos textuais (topo / centro / base). */
+.deck-slide :is(.d-intro, .d-list, .d-box, .d-quote, .d-metric).blk-has-valign {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.deck-slide :is(.d-intro, .d-list, .d-box, .d-quote, .d-metric).blk-valign-top {
+  justify-content: flex-start;
+}
+.deck-slide :is(.d-intro, .d-list, .d-box, .d-quote, .d-metric).blk-valign-center {
+  justify-content: center;
+}
+.deck-slide :is(.d-intro, .d-list, .d-box, .d-quote, .d-metric).blk-valign-bottom {
+  justify-content: flex-end;
+}

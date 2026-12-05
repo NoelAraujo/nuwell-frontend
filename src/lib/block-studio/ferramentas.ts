@@ -132,6 +132,11 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
           ['right', t('opt.right')],
           ['justify', t('opt.justify')],
         ]),
+        escolhas(t('field.verticalAlignment'), 'alinhamentoVertical', ap.alinhamentoVertical ?? 'center', [
+          ['top', t('opt.top')],
+          ['center', t('opt.center')],
+          ['bottom', t('opt.bottom')],
+        ]),
         campoNumero(t('field.lineHeight'), 'espaco', ap.espaco ?? 0, 0, 3, 0.1),
       );
     case 'texto:convert':
@@ -178,6 +183,11 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
           ['left', t('opt.left')],
           ['center', t('opt.center')],
           ['right', t('opt.right')],
+        ]),
+        escolhas(t('field.verticalAlignment'), 'alinhamentoVertical', ap.alinhamentoVertical ?? 'center', [
+          ['top', t('opt.top')],
+          ['center', t('opt.center')],
+          ['bottom', t('opt.bottom')],
         ]),
       );
 
@@ -229,6 +239,17 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
           ['quoteDecorative', t('opt.quoteDecorative')],
           ['sideBand', t('opt.sideBand')],
           ['simple', t('opt.simple')],
+        ]),
+        escolhas(t('field.alignment'), 'alinhamento', ap.alinhamento ?? 'left', [
+          ['left', t('opt.left')],
+          ['center', t('opt.center')],
+          ['right', t('opt.right')],
+          ['justify', t('opt.justify')],
+        ]),
+        escolhas(t('field.verticalAlignment'), 'alinhamentoVertical', ap.alinhamentoVertical ?? 'top', [
+          ['top', t('opt.top')],
+          ['center', t('opt.center')],
+          ['bottom', t('opt.bottom')],
         ]),
       );
     case 'citacao:textColors':
@@ -328,7 +349,20 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
         paletaCampo(t('field.borderColor'), 'borda', ap.borda, { kind: 'annotation' }),
       );
     case 'caixa:padding':
-      return pilha(campoNumero(t('field.spacing'), 'espaco', ap.espaco ?? 0, 0, 2, 0.1));
+      return pilha(
+        escolhas(t('field.alignment'), 'alinhamento', ap.alinhamento ?? 'left', [
+          ['left', t('opt.left')],
+          ['center', t('opt.center')],
+          ['right', t('opt.right')],
+          ['justify', t('opt.justify')],
+        ]),
+        escolhas(t('field.verticalAlignment'), 'alinhamentoVertical', ap.alinhamentoVertical ?? 'top', [
+          ['top', t('opt.top')],
+          ['center', t('opt.center')],
+          ['bottom', t('opt.bottom')],
+        ]),
+        campoNumero(t('field.spacing'), 'espaco', ap.espaco ?? 0, 0, 2, 0.1),
+      );
     case 'caixa:convert':
       return pilha(
         escolhaConverterPara(d.converterPara, [
@@ -358,7 +392,7 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
   }
 }
 
-const CHAVES_DE_APARENCIA_ESCOLHA = new Set(['alinhamento', 'espaco']);
+const CHAVES_DE_APARENCIA_ESCOLHA = new Set(['alinhamento', 'alinhamentoVertical', 'espaco']);
 
 /** Grava um campo `data-k` no rascunho. */
 function aplicarCampo(elemento: HTMLElement, valor: string | boolean | number) {

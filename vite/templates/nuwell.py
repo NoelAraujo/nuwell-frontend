@@ -854,6 +854,11 @@ def montar_texto(args, dados=None, aparencia=None):
             aparencia.pop("alinhamento", None)
         else:
             aparencia["alinhamento"] = args.alinhamento
+    if getattr(args, "alinhamento_vertical", None) is not None:
+        if args.alinhamento_vertical == "":
+            aparencia.pop("alinhamentoVertical", None)
+        else:
+            aparencia["alinhamentoVertical"] = args.alinhamento_vertical
     if args.espaco is not None:
         if args.espaco < 0:
             aparencia.pop("espaco", None)
@@ -886,6 +891,8 @@ def opcoes_de_texto(parser):
     parser.add_argument("--borda", help="Cor da borda do bloco (aparencia.borda; \"\" remove borda).")
     parser.add_argument("--alinhamento", choices=("", "left", "center", "right", "justify"),
                         help="Alinhamento do texto no bloco (\"\" volta ao padrão).")
+    parser.add_argument("--alinhamento-vertical", choices=("", "top", "center", "bottom"),
+                        help="Alinhamento vertical do texto no bloco (top, center, bottom; \"\" volta ao padrão).")
     parser.add_argument("--espaco", type=float, help="Espaço interno do bloco em em, 0 a 2 (-1 volta ao padrão).")
 
 

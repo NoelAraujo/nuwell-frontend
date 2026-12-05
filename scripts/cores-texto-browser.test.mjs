@@ -196,6 +196,20 @@ test('cores em trechos de texto (palco + Markdown) e cor do bloco inteiro', { ti
     const bgMarcaDepois = await markNormal.evaluate((el) => getComputedStyle(el).backgroundColor);
     assert.notEqual(corTextoDepois, corTextoAntes, 'cor do texto vinculada ao destaque deve atualizar');
     assert.notEqual(bgMarcaDepois, bgMarcaAntes, 'cor do marca-texto vinculada ao destaque deve atualizar');
+
+    // 6. Alinhamento vertical no bloco de texto (Topo -> justify-content: flex-start)
+    await page.evaluate(async () => {
+      const { editor } = await import('/src/lib/state/editor.svelte.ts');
+      editor.setBlockAppearance(editor.slide.id, 'intro', { alinhamentoVertical: 'top' });
+    });
+    const valignTop = await intro.evaluate((el) => ({
+      hasClass: el.classList.contains('blk-valign-top'),
+      justifyContent: getComputedStyle(el).justifyContent,
+      flexDirection: getComputedStyle(el).flexDirection,
+    }));
+    assert.equal(valignTop.hasClass, true);
+    assert.equal(valignTop.flexDirection, 'column');
+    assert.equal(valignTop.justifyContent, 'flex-start');
   } finally {
     if (browser) await browser.close();
     if (server) await server.close();

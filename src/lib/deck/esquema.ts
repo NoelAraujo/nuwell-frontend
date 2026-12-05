@@ -160,6 +160,7 @@ const aparencia = {
     corFundo: texto,
     borda: texto,
     alinhamento: { enum: ['left', 'center', 'right', 'justify'] },
+    alinhamentoVertical: { enum: ['top', 'center', 'bottom'] },
     espaco: { type: 'number', minimum: 0, maximum: 2 },
     titulo: titleStyle,
   },

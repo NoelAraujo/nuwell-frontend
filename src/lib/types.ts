@@ -193,6 +193,7 @@ export interface BlockAppearance {
   corFundo?: string;
   borda?: string;
   alinhamento?: 'left' | 'center' | 'right' | 'justify';
+  alinhamentoVertical?: 'top' | 'center' | 'bottom';
   espaco?: number;
   titulo?: Partial<TitleStyle>;
 }

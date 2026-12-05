@@ -651,6 +651,9 @@
     if (block.aparencia?.alinhamento !== undefined) classes.push('blk-has-align');
     if (block.aparencia?.alinhamento === 'center') classes.push('blk-align-center');
     if (block.aparencia?.alinhamento === 'right') classes.push('blk-align-right');
+    if (block.aparencia?.alinhamentoVertical !== undefined) {
+      classes.push('blk-has-valign', `blk-valign-${block.aparencia.alinhamentoVertical}`);
+    }
     if (block.type === 'lista') classes.push(...classesDaLista(block.data));
     if (block.aparencia?.espaco !== undefined) classes.push('blk-has-espaco');
     if (block.type === 'equacao' && (block.data.grafico?.ativo === true || block.data.heatmap?.ativo === true))
