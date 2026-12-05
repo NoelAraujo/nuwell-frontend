@@ -24,6 +24,8 @@
   import ReconstructionActivityView, { type ReconstructionProgressUpdate } from './ReconstructionActivityView.svelte';
   import StudentResultsScreen from './StudentResultsScreen.svelte';
   import TypingActivityView, { type TypingProgressUpdate } from './TypingActivityView.svelte';
+  import FreeCodeActivityView from './FreeCodeActivityView.svelte';
+  import { ehAtividadeCodigoLivre } from '../atividades/codigoLivre';
   import StudentNameEditor from './StudentNameEditor.svelte';
   import StudentJoinForm from './StudentJoinForm.svelte';
   import AtividadeInterativaAluno from '../../atividade/aluno/AtividadeInterativaAluno.svelte';
@@ -119,6 +121,9 @@
     if (!activeActivity) return false;
     return completedActivityId === activeActivity.id || activeActivity.status === 'ended' || isActivityExpired;
   });
+
+  /** A edição livre usa o editor colaborativo e mantém os modos guiados no fluxo atual. */
+  const isFreeCodeActivity = $derived(ehAtividadeCodigoLivre(activeActivity));
 
   // Consulta o estado de pausa da sessão enquanto há atividade de código ativa.
   $effect(() => {
@@ -235,7 +240,10 @@
   function handleRealtimeUpdate(atualizacao: AtualizacaoCodigo) {
     if (atualizacao.fase === 'started') {
       applyActivitySnapshot(atualizacao.progresso, true);
-      void sendProgressNow('typing');
+      // A edição livre só precisa avisar o monitor de que o aluno entrou; o
+      // progresso guiado continua exclusivo de digitação/reconstrução.
+      if (ehAtividadeCodigoLivre(atualizacao.progresso.activity)) void reportarEntradaAtividadeLivre();
+      else void sendProgressNow('typing');
       return;
     }
     if (atualizacao.fase === 'ended') {
@@ -278,7 +286,8 @@
       // Como o endpoint GET /progress higieniza `students: []` para o papel `student`,
       // reportamos presença imediatamente ao entrar em uma atividade ativa pela primeira vez.
       if (snapshot.activity.status === 'active' && snapshot.activity.id !== previousId && completedUnits === 0) {
-        await sendProgressNow('typing');
+        if (ehAtividadeCodigoLivre(snapshot.activity)) await reportarEntradaAtividadeLivre();
+        else await sendProgressNow('typing');
       }
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
@@ -354,6 +363,26 @@
     pendingProgressPayload = null;
     const payload = buildCurrentProgressPayload(overrideStatus);
     if (payload) await sendProgressPayload(payload);
+  }
+
+  /**
+   * Presença para a edição livre: reporta apenas que o aluno abriu a atividade,
+   * sem avançar linhas/caracteres nem marcar conclusão. É o mínimo para o
+   * monitor listar o aluno; o texto em si chega pelo rascunho (`/draft`).
+   */
+  async function reportarEntradaAtividadeLivre(): Promise<void> {
+    if (!activeActivity) return;
+    await sendProgressPayload({
+      activityId: activeActivity.id,
+      linesCompleted: 0,
+      totalLines: Math.max(1, totalLines),
+      completedUnits: 0,
+      totalUnits: Math.max(1, totalUnits),
+      unit: progressUnit,
+      tabCount: 0,
+      progressPercent: 0,
+      status: 'typing',
+    });
   }
 
   function scheduleProgressReport(immediate = false) {
@@ -709,6 +738,20 @@
             endedByHost={activeActivity.status === 'ended'}
             onreturn={handleReturnToWaiting}
           />
+        {:else if isFreeCodeActivity}
+          {#if sessionPaused}
+            <p class="session-paused-banner" role="status" data-sessao-pausada>Sessão pausada pelo professor</p>
+          {/if}
+          <div class="code-activity-wrap" class:is-paused={sessionPaused} inert={sessionPaused}>
+            {#key activeActivity.id}
+              <FreeCodeActivityView
+                activity={activeActivity}
+                sessionId={joinedSessionId}
+                {studentId}
+                token={authToken ?? ''}
+              />
+            {/key}
+          </div>
         {:else if activeActivity.mode === 'typing'}
           {#if sessionPaused}
             <p class="session-paused-banner" role="status" data-sessao-pausada>Sessão pausada pelo professor</p>

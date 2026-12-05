@@ -8,6 +8,58 @@ de lógica. Não importam o projeto irmão nem React/Zustand. Os casos originais
 foram portados para `scripts/codigo-motores.test.mjs` usando `node:test`.
 Isso prepara a integração; copiar motores não conecta uma atividade ao backend.
 
+## Edição livre (rascunho colaborativo)
+
+`draft/controladorDraftCodigo.svelte.ts` concentra o estado do rascunho usado
+pelo aluno (`aluno/FreeCodeActivityView.svelte`) e pelo professor
+(`TeacherDraftPanel.svelte`, dentro do `CodeActivityMonitor`). Ele agrupa a
+digitação em debounce curto, mantém no máximo um PATCH em voo, usa a revisão
+devolvida pelo servidor e, em conflito, recarrega a versão remota sem apagar o
+texto local. A persistência é sempre do backend (`/draft` e evento
+`code:draft:changed`); não há armazenamento local simulando o servidor.
+
+A UI entra em cena quando a atividade tem `mode: 'free'` (ou `kind:
+'code.free'`). O menu do bloco de código, no palco e na apresentação, oferece
+“Iniciar edição livre”: o pedido leva `mode: 'free'`, usa o código do bloco como
+`sourceCode` inicial e conta `totalLines` pelas linhas da fonte, sem passar pelo
+motor de digitação guiada. Ao abrir, o aluno reporta apenas presença (progresso
+zerado), para o monitor listar quem entrou sem simular avanço guiado.
+
+### Autoria visual (fundo suave)
+
+`draft/autoriaCodigo.ts` calcula autoria por token e `draft/EditorCodigoAutoria.svelte`
+desenha um `pre` espelhado, `aria-hidden` e sem eventos de ponteiro, atrás do
+`textarea` editável. O `textarea` continua sendo a fonte da verdade: foco, caret,
+seleção, fonte, `tab-size` e rolagem são dele; o `pre` só acompanha
+`scrollLeft`/`scrollTop`. O texto entra como texto DOM (nunca `{@html}`). A
+legenda compacta `LegendaAutoria.svelte` identifica **Professor** (azul suave,
+`#294c9a`/`#eaf0ff`) e **Aluno** (verde suave, `#08654f`/`#e1f5ec`).
+
+Estados suportados nesta sessão:
+
+- GET inicial: documento aberto **sem marca** — o servidor não envia histórico.
+- Aluno ou professor altera tokens: os tokens alterados recebem a cor do autor;
+  tokens inalterados preservam a marca anterior.
+- `assumir`/`devolver`/entrega sem mudança de código: as marcas não mudam.
+- Troca de aluno: o estado de autoria é resetado antes de carregar o novo
+  documento; nenhuma marca do aluno anterior é herdada.
+- A digitação local também mantém o overlay alinhado durante o debounce; o
+  documento confirmado e os eventos realtime reconciliam as marcas.
+
+Limitação conhecida: a autoria **não é persistida pelo servidor**. Ao recarregar
+ou reabrir um documento cujo texto mudou fora dos eventos observados nesta
+sessão, as marcas são reiniciadas em vez de atribuir as diferenças a um autor.
+Reconexão que só reenvia o mesmo texto preserva as marcas; uma versão remota
+diferente carregada pelo GET começa sem marca. Não há promessa de histórico
+entre abas, recarregamentos ou participantes.
+
+Verificação pura: `npm test -- scripts/autoria-codigo.test.mjs`.
+
+O backend aceita `free` em `CodeActivityModeSchema` e
+`StartCodeActivitySchema`, e o contrato do frontend foi sincronizado a partir
+dele. Nos modos guiados, o painel do professor fica recolhido e a digitação
+continua usando `TypingActivityView`.
+
 ## Execução local
 
 A pasta `execucao` reaproveita do frontend antigo os modelos de saída, detector

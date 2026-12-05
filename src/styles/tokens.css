@@ -157,6 +157,12 @@
   --code-default-border: #cbd5e1;
   --code-default-hl: #dbeafe;
 
+  /* ── Autoria inline no editor de código (mockup: fundo suave) ─────────── */
+  --autoria-professor-tinta: #294c9a;
+  --autoria-professor-fundo: #eaf0ff;
+  --autoria-aluno-tinta: #08654f;
+  --autoria-aluno-fundo: #e1f5ec;
+
   /* ── Semânticos: slide marcado (faixa, menu de contexto) ────────────── */
   --marked-bg: #fff0c9;
   --marked-line: #d4ae62;
@@ -279,6 +285,11 @@ html[data-theme='dark'] {
   --code-default-fg: #e6edf3;
   --code-default-border: #2a394b;
   --code-default-hl: #32445a;
+
+  --autoria-professor-tinta: #b9ccf5;
+  --autoria-professor-fundo: color-mix(in srgb, #294c9a 42%, var(--code-default-bg));
+  --autoria-aluno-tinta: #99d8c2;
+  --autoria-aluno-fundo: color-mix(in srgb, #08654f 40%, var(--code-default-bg));
 
   --toast-bg: var(--panel);
   --toast-ink: var(--ink);

@@ -1,9 +1,4 @@
-import type {
-  ActivityProgressUnit,
-  CodeActivity,
-  CodeActivityMode,
-  CodeActivityStudentStatus,
-} from '../../../backend/codeActivity';
+import type { ActivityProgressUnit, CodeActivity, CodeActivityStudentStatus } from '../../../backend/codeActivity';
 import type { SocketConnectionStatus } from '../../../backend/socketStore.svelte';
 
 /** Formata segundos inteiros em `mm:ss` ou `h:mm:ss` quando há horas cheias. */
@@ -17,7 +12,8 @@ export function formatarDuracao(seconds: number): string {
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-export function rotuloModoAtividade(mode: CodeActivityMode): string {
+export function rotuloModoAtividade(mode: string): string {
+  if (mode === 'free' || mode === 'livre') return 'Edição livre';
   return mode === 'reconstruction' ? 'Reconstrução' : 'Digitação';
 }
 

@@ -1,4 +1,5 @@
 import type { Block, Slide } from '../../../types';
+import type { CodeActivityMode } from '../../../backend/codeActivity';
 import { titleText } from '../../../data/slides';
 import { codeActivityStore, type CodeActivityStore } from '../../../backend/codeActivityStore.svelte';
 import { liveActivityStore } from '../../../backend/liveActivityStore.svelte';
@@ -17,7 +18,7 @@ export function iniciarAtividadeDoBloco({
   slides: readonly Slide[];
   fallbackSlide: Slide;
   block: Extract<Block, { type: 'codigo' }>;
-  mode: 'typing' | 'reconstruction';
+  mode: CodeActivityMode;
 }): CodeActivityStore {
   const targetSlide = slides.find((item) => item.id === slideId) ?? fallbackSlide;
   const slideTitle =

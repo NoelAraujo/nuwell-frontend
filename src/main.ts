@@ -21,11 +21,13 @@ diagnostico.iniciar();
 const caminhoInicial = window.location.pathname.replace(/\/+$/, '') || '/';
 const ehDashboardInicial =
   caminhoInicial === '/projetos' || new URLSearchParams(window.location.search).get('tela') === 'projetos';
+/** A janela do professor não depende do projeto nem da animação de abertura do palco. */
+const ehAcompanhamentoInicial = caminhoInicial === '/teacher-code';
 
 /** Monta o app; uma falha de boot é registrada e não vira rejeição perdida. */
 async function montar() {
-  // No dashboard não há abertura de pêndulo (ela é exclusiva do palco de slides).
-  const veu = ehDashboardInicial ? null : await encerrarAbertura().catch(() => null);
+  // No dashboard e no acompanhamento não há abertura de pêndulo (ela é exclusiva do palco de slides).
+  const veu = ehDashboardInicial || ehAcompanhamentoInicial ? null : await encerrarAbertura().catch(() => null);
   try {
     // O esqueleto estático do index.html sai no mesmo instante em que o app entra.
     for (const node of document.querySelectorAll('[data-shell]')) node.remove();
@@ -40,7 +42,7 @@ async function montar() {
 }
 
 function esperarProjeto() {
-  if (ehDashboardInicial) return Promise.resolve();
+  if (ehDashboardInicial || ehAcompanhamentoInicial) return Promise.resolve();
   return Promise.race([
     autossave.primeiraLeitura,
     new Promise((resolve) => setTimeout(resolve, ESPERA_MAXIMA_DO_PROJETO)),

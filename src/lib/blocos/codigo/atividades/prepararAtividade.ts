@@ -1,4 +1,4 @@
-import type { StartCodeActivityRequest } from '../../../backend/codeActivity.ts';
+import type { CodeActivityMode, StartCodeActivityRequest } from '../../../backend/codeActivity.ts';
 import { splitSourceLines } from './codeReconstructionEngine.ts';
 import { createTypingSessionModel, stripCommentsForTyping } from './studentTypingEngine.ts';
 
@@ -8,7 +8,7 @@ export interface OpcoesInicioAtividadeCodigo {
   slideTitle?: string;
   language?: string;
   sourceCode: string;
-  mode: 'typing' | 'reconstruction';
+  mode: CodeActivityMode;
   durationSeconds?: number;
   maxStudents?: number;
 }
@@ -17,17 +17,21 @@ export interface OpcoesInicioAtividadeCodigo {
 export function montarPedidoInicioAtividadeCodigo(opcoes: OpcoesInicioAtividadeCodigo): StartCodeActivityRequest {
   const linguagem = (opcoes.language ?? '').trim() || 'plaintext';
   const displayTextContent = opcoes.sourceCode;
-  const typingTextContent =
-    opcoes.mode === 'typing' ? stripCommentsForTyping(displayTextContent, linguagem) : displayTextContent;
+  let typingTextContent = displayTextContent;
+  let totalLines: number;
 
-  const totalLines =
-    opcoes.mode === 'reconstruction'
-      ? Math.max(1, splitSourceLines(displayTextContent).length)
-      : Math.max(
-          1,
-          createTypingSessionModel(displayTextContent, typingTextContent).executionPlan.filter((line) => line.canType)
-            .length,
-        );
+  if (opcoes.mode === 'typing') {
+    typingTextContent = stripCommentsForTyping(displayTextContent, linguagem);
+    totalLines = Math.max(
+      1,
+      createTypingSessionModel(displayTextContent, typingTextContent).executionPlan.filter((line) => line.canType)
+        .length,
+    );
+  } else {
+    // Reconstrução e edição livre contam as linhas da fonte diretamente; a
+    // edição livre não passa pelo motor de digitação guiada.
+    totalLines = Math.max(1, splitSourceLines(displayTextContent).length);
+  }
 
   return {
     sessionId: opcoes.sessionId,

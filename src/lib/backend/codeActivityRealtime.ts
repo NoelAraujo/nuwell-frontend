@@ -1,4 +1,5 @@
 import { ActivityRealtimeUpdateEnvelopeSchema, CodeActivityProgressSchema } from './contratos/liveActivity.contract';
+import { CodeDraftDocumentSchema, type CodeDraftDocument } from './contratos/codeDraft.contract';
 import type { CodeActivityProgress } from './codeActivity';
 
 export type FaseAtividadeTempoReal = 'started' | 'progress' | 'ended';
@@ -20,6 +21,37 @@ export function lerAtualizacaoCodigo(mensagem: unknown, sessionId: string): Atua
   const progresso = CodeActivityProgressSchema.safeParse(payload);
   if (!fase || !progresso.success || progresso.data.activity.sessionId !== sessionId) return null;
   return { fase, progresso: progresso.data };
+}
+
+export type EventoDraftCodigo = {
+  activityId: string;
+  studentId: string;
+  documento: CodeDraftDocument;
+};
+
+/**
+ * Valida o evento `code:draft:changed`. O backend o emite fora do envelope
+ * `update`; aceitamos também o envelope canônico para não quebrar durante a
+ * transição do contrato.
+ */
+export function lerEventoDraftCodigo(mensagem: unknown): EventoDraftCodigo | null {
+  if (!mensagem || typeof mensagem !== 'object') return null;
+  const registro = mensagem as Record<string, unknown>;
+  const dados =
+    registro.success === true && registro.data && typeof registro.data === 'object'
+      ? (registro.data as Record<string, unknown>)
+      : registro;
+
+  if (typeof dados.activityId !== 'string' || !dados.activityId) return null;
+  if (typeof dados.studentId !== 'string' || !dados.studentId) return null;
+  const documento = CodeDraftDocumentSchema.safeParse(dados.documento);
+  if (!documento.success) return null;
+
+  return {
+    activityId: dados.activityId,
+    studentId: dados.studentId,
+    documento: documento.data,
+  };
 }
 
 /** Lê notificações `session:lifecycle` (`ended` ou `restarted`) emitidas pelo backend na sala da sessão. */

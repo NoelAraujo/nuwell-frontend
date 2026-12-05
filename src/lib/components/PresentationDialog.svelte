@@ -56,7 +56,6 @@
   import { iniciarAtividadeDoBloco } from '../blocos/codigo/atividades/sessaoAtividadeCodigo';
   import type { Block, Slide } from '../types';
   import type { SlideTransition } from '../slides/presentationMotionConfig';
-  import CodeActivityMonitor from '../blocos/codigo/CodeActivityMonitor.svelte';
   import LiveActivityMonitor from '../blocos/atividade/LiveActivityMonitor.svelte';
   import { liveActivityStore } from '../backend/liveActivityStore.svelte';
   import {
@@ -225,7 +224,7 @@
   function handleStartCodeActivity(
     targetSlideId: number,
     block: Extract<Block, { type: 'codigo' }>,
-    mode: 'typing' | 'reconstruction',
+    mode: 'typing' | 'reconstruction' | 'free',
   ) {
     iniciarAtividadeDoBloco({
       slideId: targetSlideId,
@@ -1565,9 +1564,6 @@
   {/if}
   {#if presentationOpen}
     <PresentationLoupeOverlay ativo={lupaAtiva} container={viewport} />
-  {/if}
-  {#if presentationOpen && codeActivityStore.monitorVisivel}
-    <CodeActivityMonitor />
   {/if}
   {#if presentationOpen && liveActivityStore.monitorVisivel}
     <LiveActivityMonitor />

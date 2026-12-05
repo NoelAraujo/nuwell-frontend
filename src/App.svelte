@@ -54,6 +54,11 @@
   const caminhoAtual = typeof window !== 'undefined' ? window.location.pathname : '';
   const isStatsRoute = caminhoAtual === '/stats' || caminhoAtual === '/stats/';
   const isStatusRoute = caminhoAtual === '/status' || caminhoAtual === '/status/';
+  /**
+   * Janela privada do professor: não é o editor nem a apresentação. Ela lê a
+   * sessão do `sessionStorage` e a atividade pelas APIs autenticadas.
+   */
+  const isTeacherCodeRoute = caminhoAtual === '/teacher-code' || caminhoAtual === '/teacher-code/';
 
   const isStudentJoinRoute =
     typeof window !== 'undefined' &&
@@ -62,10 +67,13 @@
       new URLSearchParams(window.location.search).has('join'));
 
   /**
-   * A tela do editor é o que sobra: `/join`, `/stats` e `/status` também
-   * respondem `tela === 'editor'`, então as rotas públicas ficam de fora.
+   * A tela do editor é o que sobra: `/join`, `/stats`, `/status` e
+   * `/teacher-code` também respondem `tela === 'editor'`, então as rotas
+   * próprias ficam de fora.
    */
-  const exibeEditor = $derived(!isStudentJoinRoute && !isStatsRoute && !isStatusRoute && navegacao.tela === 'editor');
+  const exibeEditor = $derived(
+    !isStudentJoinRoute && !isTeacherCodeRoute && !isStatsRoute && !isStatusRoute && navegacao.tela === 'editor',
+  );
 
   /**
    * As janelas e a apresentação ficam FORA do bundle inicial (`SobDemanda`): o
@@ -240,7 +248,11 @@
   $effect(() => {
     document.documentElement.lang = idioma.atual;
     document.documentElement.dataset.lang = idioma.atual;
-    document.title = isStudentJoinRoute ? 'nuwell.studio · Entrar na sessão' : t('app.title');
+    document.title = isStudentJoinRoute
+      ? 'nuwell.studio · Entrar na sessão'
+      : isTeacherCodeRoute
+        ? 'nuwell.studio · Acompanhamento do professor'
+        : t('app.title');
   });
 
   $effect(() => {
@@ -275,7 +287,7 @@
   });
 
   $effect(() => {
-    if (isStudentJoinRoute) return;
+    if (isStudentJoinRoute || isTeacherCodeRoute) return;
     navegacao.iniciar();
     if (navegacao.tela === 'dashboard') {
       void DashboardProjetos.pedir();
@@ -289,7 +301,7 @@
   });
 
   $effect(() => {
-    if (isStudentJoinRoute || import.meta.env.DEV) return;
+    if (isStudentJoinRoute || isTeacherCodeRoute || import.meta.env.DEV) return;
     const baixar = () => {
       PresentationDialog.pedir().catch(() => {
         /* o clique tenta de novo */
@@ -610,6 +622,19 @@
   {:catch}
     <div style="padding:24px;font-family:var(--font-ui);color:var(--danger)" role="alert">
       Não foi possível carregar a página de status.
+    </div>
+  {/await}
+{:else if isTeacherCodeRoute}
+  {#await import('$lib/blocos/codigo/TeacherCodeWindow.svelte')}
+    <div style="padding:24px;font-family:var(--font-ui);color:var(--ink)" role="status">
+      Carregando o acompanhamento do professor...
+    </div>
+  {:then mod}
+    {@const TeacherCodeWindow = mod.default}
+    <TeacherCodeWindow />
+  {:catch}
+    <div style="padding:24px;font-family:var(--font-ui);color:var(--danger)" role="alert">
+      Não foi possível carregar o acompanhamento do professor.
     </div>
   {/await}
 {:else if isStudentJoinRoute}

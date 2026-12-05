@@ -159,6 +159,7 @@ test.before(async () => {
     raiz: process.env.NUWELL_PROJECT_ROOT,
     proxy: process.env.NUWELL_BACKEND_PROXY,
     habilitado: process.env.VITE_BACKEND_ENABLED,
+    url: process.env.VITE_API_URL,
   };
   const portaVite = await portaLivre();
   pilha = await subirPilhaBackend(`http://127.0.0.1:${portaVite},http://localhost:${portaVite}`);
@@ -166,6 +167,7 @@ test.before(async () => {
   process.env.NUWELL_PROJECT_ROOT = raiz;
   process.env.NUWELL_BACKEND_PROXY = pilha.backendUrl;
   process.env.VITE_BACKEND_ENABLED = 'true';
+  process.env.VITE_API_URL = pilha.backendUrl;
   await mkdir(join(raiz, 'projetos', 'demo'), { recursive: true });
   await writeFile(
     join(raiz, 'projetos', 'demo', 'deck.ndjson'),
@@ -189,6 +191,8 @@ test.before(async () => {
   navegador = await chromium.launch({ channel: 'chrome', headless: true });
   professor = await navegador.newPage({ viewport: { width: 1440, height: 1000 } });
   const contextoA = await navegador.newContext({ viewport: { width: 360, height: 800 } });
+  // O aluno A mantém o HTTP disponível enquanto a rede recusa o WebSocket.
+  await contextoA.routeWebSocket(/\/socket\.io\//, (rota) => rota.close());
   alunoA = await contextoA.newPage();
   alunoB = await navegador.newPage({ viewport: { width: 390, height: 844 } });
   professor.on('pageerror', (e) => erros.push(`professor: ${e.stack || e.message}`));
@@ -206,6 +210,7 @@ test.after(async () => {
     ['NUWELL_PROJECT_ROOT', anteriorAmbiente?.raiz],
     ['NUWELL_BACKEND_PROXY', anteriorAmbiente?.proxy],
     ['VITE_BACKEND_ENABLED', anteriorAmbiente?.habilitado],
+    ['VITE_API_URL', anteriorAmbiente?.url],
   ]) {
     if (valor === undefined) delete process.env[chave];
     else process.env[chave] = valor;
@@ -230,7 +235,17 @@ test(
   { timeout: 120000 },
   async () => {
     codigo = await iniciar('q');
+    const pollingDireto = alunoA.waitForResponse((resposta) => {
+      const url = new URL(resposta.url());
+      return (
+        url.origin === pilha.backendUrl &&
+        url.pathname === '/socket.io/' &&
+        url.searchParams.get('transport') === 'polling' &&
+        resposta.ok()
+      );
+    });
     const nomeA = await entrarAluno(alunoA);
+    await pollingDireto;
     const nomeB = await entrarAluno(alunoB);
 
     const { ANIMAL_NAMES } = await import(pathToFileURL(join(diretorioBackend(), 'src', 'lib', 'animalNames.js')).href);
@@ -241,6 +256,16 @@ test(
 
     await esperarAluno(alunoA, '.atv-aluno[data-modalidade="quiz"]');
     await esperarAluno(alunoB, '.atv-aluno[data-modalidade="quiz"]');
+    const esperarTransporte = (pagina, esperado) =>
+      pagina.waitForFunction(
+        async (transporte) => {
+          const { socketStore } = await import('/src/lib/backend/socketStore.svelte.ts');
+          return socketStore.isConnected && socketStore.socket?.io.engine?.transport.name === transporte;
+        },
+        esperado,
+        { timeout: 15000 },
+      );
+    await Promise.all([esperarTransporte(alunoA, 'polling'), esperarTransporte(alunoB, 'websocket')]);
     await conferirSemOverflow(alunoA, 360, 'quiz 360px');
     assert.equal(await alunoA.locator('.escolha-botao').count(), 3);
 

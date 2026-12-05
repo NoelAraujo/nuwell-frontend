@@ -187,7 +187,14 @@ export class CodeActivityStore {
     }
   }
 
-  async refreshProgress(options?: { silent?: boolean }): Promise<CodeActivityProgress | null> {
+  async refreshProgress(options?: {
+    silent?: boolean;
+    /**
+     * A janela do professor distingue "não há atividade nesta sessão" (404)
+     * de uma falha de rede/servidor. O monitor do editor mantém o padrão.
+     */
+    notFoundIsEmpty?: boolean;
+  }): Promise<CodeActivityProgress | null> {
     const sessionId = sessionStore.sessionId.trim();
     if (!sessionId || !hasCodeActivityBackend()) return null;
 
@@ -199,6 +206,9 @@ export class CodeActivityStore {
       return progress;
     } catch (err) {
       descartarTokenRecusado(err);
+      if (options?.notFoundIsEmpty && err instanceof ApiError && err.status === 404) {
+        return null;
+      }
       if (!options?.silent) {
         this.error = formatarErroAtividade(err, 'Não foi possível atualizar o progresso da atividade.');
       }

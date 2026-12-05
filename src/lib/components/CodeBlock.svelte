@@ -43,7 +43,7 @@
     executar?: boolean;
     backgroundColor?: string;
     onrun?: () => void;
-    onstartactivity?: (mode: 'typing' | 'reconstruction') => void;
+    onstartactivity?: (mode: 'typing' | 'reconstruction' | 'free') => void;
     /** Persiste as preferências de visualização no bloco; ausente = ajuste só desta exibição. */
     onviewchange?: (patch: {
       numeracao?: boolean;
@@ -555,6 +555,18 @@
           }}
         >
           <Icon name="arrow-up-down" /><span>{t('code.startReconstruction')}</span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          disabled={!onstartactivity}
+          title={!onstartactivity ? 'Disponível no modo Apresentar' : undefined}
+          onclick={() => {
+            closeMenu(false);
+            onstartactivity?.('free');
+          }}
+        >
+          <Icon name="edit" /><span>{t('code.startFree')}</span>
         </button>
       {/if}
     </div>

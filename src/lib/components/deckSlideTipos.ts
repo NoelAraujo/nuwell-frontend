@@ -53,7 +53,7 @@ export interface Props {
   onstartcodeactivity?: (
     slideId: number,
     block: Extract<Block, { type: 'codigo' }>,
-    mode: 'typing' | 'reconstruction',
+    mode: 'typing' | 'reconstruction' | 'free',
   ) => void;
   /** Atividade interativa: só o palco e a apresentação passam; sem isso o bloco não mostra os botões ao vivo. */
   onstartactivity?: (slideId: number, block: Extract<Block, { type: 'atividade' }>) => void;

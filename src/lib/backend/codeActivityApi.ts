@@ -1,6 +1,10 @@
 import { temBackend } from './configuracao';
 import { z } from 'zod';
-import type { CodeActivityProgress, ReportCodeActivityProgressRequest, StartCodeActivityRequest } from './codeActivity';
+import {
+  type CodeActivityProgress,
+  type ReportCodeActivityProgressRequest,
+  type StartCodeActivityRequest,
+} from './codeActivity';
 import {
   CodeActivityProgressSchema,
   EndCodeActivitySchema,

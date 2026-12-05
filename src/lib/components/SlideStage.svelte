@@ -470,7 +470,7 @@
   async function handleStageCodeActivity(
     slideId: number,
     block: Extract<import('../types').Block, { type: 'codigo' }>,
-    mode: 'typing' | 'reconstruction',
+    mode: 'typing' | 'reconstruction' | 'free',
   ) {
     const [, { iniciarAtividadeDoBloco }] = await Promise.all([
       CodeActivityMonitorLoader.pedir().catch(avisarFalhaDeCarga('CodeActivityMonitor')),

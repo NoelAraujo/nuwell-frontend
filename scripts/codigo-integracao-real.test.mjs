@@ -275,22 +275,8 @@ test(
       assert.ok(boxAfterResize.width > boxAfterDrag.width + 30, 'Janela do monitor deve poder ser redimensionada');
 
       await verificarLateraisEArrasto(teacherPage, stageMonitor);
-      await stageMonitor.getByRole('button', { name: 'Encerrar atividade' }).click();
-      await stageMonitor.getByRole('button', { name: 'Fechar', exact: true }).click();
+      const sessionCode = stageSessionCode;
 
-      // Professor abre apresentação e inicia digitação
-      await teacherPage.getByRole('button', { name: 'Apresentar' }).click();
-      const presentDialog = teacherPage.locator('#presentation-dialog[open]');
-      await presentDialog.waitFor();
-      await presentDialog.locator('.deck-code-menu-trigger').click();
-      await presentDialog.getByRole('menuitem', { name: 'Iniciar digitação' }).click();
-
-      const monitor = presentDialog.locator('.code-activity-monitor');
-      await monitor.waitFor();
-      const sessionCode = (await monitor.locator('.cam-session-code').innerText()).trim().replace(/-/g, '');
-      assert.match(sessionCode, /^[A-Z0-9]{8}$/);
-
-      await verificarLateraisEArrasto(teacherPage, monitor);
       // Aluno entra direto pelo /join?code=...
       await studentPage.goto(`${baseUrl}/join?code=${sessionCode}`, { waitUntil: 'domcontentloaded' });
       await entrarComoAluno(studentPage, 'Carlos');
@@ -310,7 +296,7 @@ test(
       // O nome digitado pelo aluno ("Carlos", e não um nome de animal sorteado) deve aparecer no monitor logo ao entrar
       await teacherPage.waitForFunction(
         () => {
-          const row = document.querySelector('#presentation-dialog .code-activity-monitor tbody tr');
+          const row = document.querySelector('aside.code-activity-monitor tbody tr');
           return row && row.textContent?.includes('Carlos');
         },
         undefined,
@@ -322,11 +308,11 @@ test(
       await typingInput.focus();
       await studentPage.keyboard.type('let a = 1;');
       await teacherPage.waitForFunction(
-        () => document.querySelectorAll('#presentation-dialog .code-activity-monitor tbody tr').length >= 1,
+        () => document.querySelectorAll('aside.code-activity-monitor tbody tr').length >= 1,
         undefined,
         { timeout: 10000 },
       );
-      const monitoredName = (await monitor.locator('.cam-student-name-text').first().innerText()).trim();
+      const monitoredName = (await stageMonitor.locator('.cam-student-name-text').first().innerText()).trim();
       assert.equal(
         monitoredName,
         'Carlos',
@@ -334,17 +320,31 @@ test(
       );
 
       // Professor encerra atividade -> aluno vê resultados
-      await monitor.getByRole('button', { name: 'Encerrar atividade' }).click();
-      await studentPage.getByRole('button', { name: 'Aguardar próxima atividade' }).waitFor({ timeout: 10000 });
-      await monitor.getByRole('button', { name: 'Ocultar' }).click();
+      await stageMonitor.getByRole('button', { name: 'Encerrar atividade' }).click();
+      await studentPage.getByRole('button', { name: 'Ver resultado da atividade' }).waitFor({ timeout: 10000 });
+      await studentPage.getByRole('button', { name: 'Ver resultado da atividade' }).click();
+      await studentPage.locator('.results-card').waitFor({ timeout: 10000 });
+      await studentPage.getByRole('button', { name: 'Voltar para a aula' }).click();
+      await stageMonitor.getByRole('button', { name: 'Fechar', exact: true }).click();
 
       // Repete para reconstrução
-      await presentDialog.locator('.deck-code-menu-trigger').click();
-      await presentDialog.getByRole('menuitem', { name: 'Iniciar reconstrução' }).click();
+      await teacherPage.locator('#main-preview .deck-code-menu-trigger').click();
+      await teacherPage.getByRole('menuitem', { name: 'Iniciar reconstrução' }).click();
+      await stageMonitor.waitFor();
       await studentPage.locator('.reconstruction-activity').waitFor({ timeout: 10000 });
       await studentPage.getByRole('button', { name: 'Verificar' }).click();
-      await monitor.getByRole('button', { name: 'Mostrar' }).click();
-      await monitor.getByRole('button', { name: 'Encerrar atividade' }).click();
+      await stageMonitor.getByRole('button', { name: 'Encerrar atividade' }).click();
+      await studentPage.getByRole('button', { name: 'Ver resultado da atividade' }).waitFor({ timeout: 10000 });
+      await studentPage.getByRole('button', { name: 'Ver resultado da atividade' }).click();
+      await studentPage.locator('.results-card').waitFor({ timeout: 10000 });
+      await studentPage.getByRole('button', { name: 'Voltar para a aula' }).click();
+      await stageMonitor.getByRole('button', { name: 'Fechar', exact: true }).click();
+
+      // A apresentação não deve projetar o monitor de acompanhamento do professor.
+      await teacherPage.getByRole('button', { name: 'Apresentar' }).click();
+      const presentDialog = teacherPage.locator('#presentation-dialog[open]');
+      await presentDialog.waitFor();
+      assert.equal(await presentDialog.locator('.code-activity-monitor').count(), 0);
     } finally {
       await browser?.close();
       await viteServer?.close();

@@ -15,6 +15,8 @@
     rotuloModoAtividade,
   } from './atividades/formatacao';
   import MonitorListaAlunos from './monitor/MonitorListaAlunos.svelte';
+  import TeacherDraftPanel from './TeacherDraftPanel.svelte';
+  import { ehAtividadeCodigoLivre } from './atividades/codigoLivre';
   import { BORDAS_JANELA, NOME_BORDA_JANELA, criarJanelaMonitor } from './monitor/monitorJanela.svelte';
   import { formatarCodigoAcesso } from '../../backend/codigoAcesso';
   import { ControlePausaSessao } from '../atividade/pausaSessao.svelte';
@@ -29,6 +31,7 @@
   let copiedJoin = $state(false);
   let copiedCode = $state(false);
   let copyError = $state<string | null>(null);
+  let openWindowError = $state<string | null>(null);
 
   onMount(() => {
     janela.sincronizarViewport();
@@ -64,6 +67,19 @@
   const remainingSeconds = $derived(calcularSegundosRestantes(activity, nowMs));
   const remainingTimePercent = $derived(calcularPercentualTempoRestante(activity, remainingSeconds));
   const formattedRemaining = $derived(formatarDuracao(remainingSeconds));
+
+  const isFreeCodeActivity = $derived(ehAtividadeCodigoLivre(activity));
+  let draftOpen = $state(false);
+  let draftActivityId = '';
+
+  // A edição livre abre sozinha quando a atividade já é desse modo; nos modos
+  // guiados fica recolhida para não interferir na digitação/reconstrução.
+  $effect(() => {
+    const id = activity?.id ?? '';
+    if (id === draftActivityId) return;
+    draftActivityId = id;
+    draftOpen = isFreeCodeActivity;
+  });
 
   $effect(() => {
     if (activity?.status !== 'active') return;
@@ -129,6 +145,29 @@
     } catch {
       copiedJoin = false;
       copyError = txt('Não foi possível copiar o link.', 'Could not copy the link.');
+    }
+  }
+
+  /**
+   * Abre a superfície privada em outra janela. Sem `noopener`: o navegador
+   * copia o `sessionStorage` da sessão para a nova janela, e é só por ele que a
+   * rota descobre a atividade. Código e documentos nunca entram na URL.
+   */
+  function openTeacherWindow() {
+    openWindowError = null;
+    if (typeof window === 'undefined') return;
+    const janela = window.open('/teacher-code', '_blank');
+    if (!janela) {
+      openWindowError = txt(
+        'O navegador bloqueou a nova janela. Permita pop-ups para este site e tente novamente.',
+        'The browser blocked the new window. Allow pop-ups for this site and try again.',
+      );
+      return;
+    }
+    try {
+      janela.focus();
+    } catch {
+      // Alguns navegadores não deixam focar; a janela já foi aberta.
     }
   }
 </script>
@@ -329,6 +368,41 @@
             <strong class="cam-stat-value">{Math.round(summary.averageProgress)}%</strong>
           </div>
         </div>
+
+        {#if isActive}
+          <div class="cam-draft-bar">
+            <button
+              type="button"
+              class="cam-draft-toggle"
+              aria-expanded={draftOpen}
+              onclick={() => {
+                draftOpen = !draftOpen;
+              }}
+            >
+              {draftOpen ? 'Ocultar edição livre' : 'Edição livre do aluno'}
+            </button>
+            {#if isFreeCodeActivity}
+              <span class="cam-draft-hint">Atividade livre</span>
+            {/if}
+            <button type="button" class="cam-draft-window" onclick={openTeacherWindow}>
+              <span aria-hidden="true">↗</span>
+              Abrir acompanhamento em outra janela
+            </button>
+          </div>
+          {#if openWindowError}
+            <p class="cam-window-error" role="alert">{openWindowError}</p>
+          {/if}
+          {#if draftOpen}
+            {#key activity.id}
+              <TeacherDraftPanel
+                sessionId={activity.sessionId || sessionStore.sessionId}
+                activityId={activity.id}
+                {students}
+                linguagem={activity.language}
+              />
+            {/key}
+          {/if}
+        {/if}
 
         <MonitorListaAlunos {students} stacked={isCompactStudentsView} />
 
@@ -821,6 +895,70 @@
     gap: 8px;
     min-width: 0;
     flex-shrink: 0;
+  }
+
+  .cam-draft-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  .cam-draft-toggle {
+    padding: 5px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 0.88em;
+    font-weight: 600;
+  }
+
+  .cam-draft-toggle:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .cam-draft-hint {
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+    font-size: 0.78em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .cam-draft-window {
+    margin-inline-start: auto;
+    padding: 5px 10px;
+    border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+    color: var(--accent);
+    font-size: 0.82em;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .cam-draft-window:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 13%, var(--panel));
+  }
+
+  .cam-window-error {
+    margin: 0;
+    padding: 6px 8px;
+    border: 1px solid color-mix(in srgb, var(--danger) 42%, var(--line));
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--danger) 8%, var(--panel));
+    color: var(--ink);
+    font-size: 0.8em;
+    line-height: 1.4;
   }
 
   .cam-stat {
