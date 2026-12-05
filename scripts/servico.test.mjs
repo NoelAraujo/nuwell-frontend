@@ -3,7 +3,7 @@
 import './exigir-limite-memoria.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
@@ -39,10 +39,24 @@ Texto de exemplo.
 \begin{figure}\includegraphics[width=.7\textwidth]{imagem.png}\caption{Legenda de teste}\end{figure}
 \end{frame}
 \end{document}`;
-async function setup(t) {
+async function setup(t, { isolateWorkspace = false } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'nuwell-servico-'));
   await mkdir(join(root, 'projetos', 'demo'), { recursive: true });
   await writeFile(join(root, 'projetos', 'demo', 'deck.ndjson'), paraNDJSON(fixture()));
+  if (isolateWorkspace) {
+    const alternateFolder = join(root, 'biblioteca');
+    await mkdir(alternateFolder);
+    await mkdir(join(root, '.nuwell'));
+    await writeFile(
+      join(root, '.nuwell', 'workspace.json'),
+      JSON.stringify({
+        pastas: [{ id: 'biblioteca', nome: 'Biblioteca', caminho: alternateFolder, padrao: true }],
+        pastaPadrao: 'biblioteca',
+        projetos: [],
+        apresentacoes: [],
+      }),
+    );
+  }
   let service;
   const server = createServer((req, res) => {
     void service.atender(req, res, () => {
@@ -416,6 +430,28 @@ test('assinante novo recebe snapshot primeiro mesmo com edição externa pendent
   assert.equal(first.type, 'snapshot');
   assert.equal(abrir(first.texto).deck.titulo, 'Pendente');
 });
+
+test('watcher publica substituição atômica do deck para o WebSocket ativo', async (t) => {
+  const env = await setup(t, { isolateWorkspace: true });
+  const client = await env.client();
+  client.send({ type: 'subscribe', nome: 'demo' });
+  const snapshot = await client.next();
+  assert.equal(snapshot.type, 'snapshot');
+
+  const updated = fixture();
+  updated.titulo = 'Alterado por substituição atômica';
+  const path = join(env.root, 'projetos', 'demo', 'deck.ndjson');
+  const temporary = join(env.root, 'projetos', 'demo', 'deck.tmp');
+  await writeFile(temporary, paraNDJSON(updated));
+  await rename(temporary, path);
+
+  const patch = await client.next();
+  assert.equal(patch.type, 'patch');
+  assert.equal(patch.base, snapshot.revisao);
+  assert.equal(patch.ops[0].d.titulo, updated.titulo);
+  assert.equal(abrir(await readFile(path, 'utf8')).ok, true);
+});
+
 test('falha de publicação preserva destino existente e remove staging', async (t) => {
   const env = await setup(t);
   const preview = await env.request('/api/importar/beamer', {

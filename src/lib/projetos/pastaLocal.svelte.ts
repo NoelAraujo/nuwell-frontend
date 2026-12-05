@@ -10,7 +10,6 @@
 
 import { externalizarImagens, internalizarImagens, persistirUrlsLocais } from './imagensExternas.ts';
 import { ARQUIVOS_DO_AGENTE, conteudoDoArquivoDoAgente } from './pacoteAgente.ts';
-import { debugSync } from '../debugSync';
 
 const BANCO = 'nuwell-pasta-local';
 const LOJA = 'handles';
@@ -133,22 +132,12 @@ class ControlePastaLocal {
     if (!suportaPastaLocal() || typeof indexedDB === 'undefined') return;
     try {
       const salvo = (await naLoja<HandlePastaLocal | undefined>('readonly', loja => loja.get(CHAVE))) ?? null;
-      if (!salvo) {
-        debugSync('mirror:restore-empty');
-        return;
-      }
+      if (!salvo) return;
       this.handle = salvo;
       this.permissaoConcedida = await verificarPermissao(salvo, false);
-      debugSync('mirror:restored', {
-        folderName: salvo.name,
-        permission: this.permissaoConcedida,
-      });
-    } catch (erro) {
+    } catch {
       this.handle = null;
       this.permissaoConcedida = false;
-      debugSync('mirror:restore-failed', {
-        error: erro instanceof Error ? erro.message : String(erro),
-      });
     }
   }
 
@@ -160,7 +149,6 @@ class ControlePastaLocal {
       const permitido = await verificarPermissao(escolhido, true);
       this.handle = escolhido;
       this.permissaoConcedida = permitido;
-      debugSync('mirror:selected', { folderName: escolhido.name, permission: permitido });
       try {
         await naLoja('readwrite', loja => loja.put(escolhido, CHAVE));
       } catch { /* sem IndexedDB */ }
@@ -272,19 +260,9 @@ class ControlePastaLocal {
   ): Promise<ResultadoEspelhamento> {
     if (!this.handle || !this.permissaoConcedida || !nomeProjeto) {
       const erro = 'A pasta local não está conectada ou a permissão de gravação foi revogada.';
-      debugSync('mirror:skipped', {
-        nomeProjeto,
-        hasFolder: Boolean(this.handle),
-        permission: this.permissaoConcedida,
-      });
       return { ok: false, revisao: null, erro };
     }
     const raiz = this.handle;
-    debugSync('mirror:write-start', {
-      relativePath: `${nomeProjeto}/deck.ndjson`,
-      folderName: raiz.name,
-      bytes: texto.length,
-    });
     try {
       if (revisaoArquivoEsperada !== undefined) {
         const atual = await this.#lerDeckBruto(nomeProjeto);
@@ -331,18 +309,8 @@ class ControlePastaLocal {
         await this.registrarSincronizacaoDeck(nomeProjeto, revisaoArmazenamento, revisao);
       }
       await this.#completarPacoteDoAgente(projeto, nomeProjeto);
-      debugSync('mirror:write-done', {
-        relativePath: `${nomeProjeto}/deck.ndjson`,
-        folderName: raiz.name,
-        bytes: textoDoDisco.length,
-      });
       return { ok: true, revisao };
     } catch (erro) {
-      debugSync('mirror:write-failed', {
-        relativePath: `${nomeProjeto}/deck.ndjson`,
-        folderName: raiz.name,
-        error: erro instanceof Error ? erro.message : String(erro),
-      });
       console.warn(`[nuwell:pasta-local] Falha ao espelhar "${nomeProjeto}/deck.ndjson":`, erro);
       return {
         ok: false,

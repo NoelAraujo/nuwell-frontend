@@ -33,7 +33,6 @@ import { pastaLocal } from './pastaLocal.svelte';
 import { monitorFonte } from './monitorFonte.svelte';
 import { Sincronizacao } from './sincronizacao';
 import { armazenamentoLocal } from '../windows/armazenamento';
-import { debugSync } from '../debugSync';
 
 export type EstadoDoSalvamento = 'inicial' | 'salvando' | 'salvo' | 'conflito' | 'sem-servidor';
 
@@ -173,19 +172,11 @@ class Autossave {
   }
 
   /** Grava qualquer edição pendente antes de uma operação externa trocar o deck. */
-  async flush(motivo = 'manual'): Promise<boolean> {
+  async flush(): Promise<boolean> {
     clearTimeout(this.#timer);
     if (!this.pronto || this.#bloqueadoPorConflito) return false;
     const texto = this.#textoAtual();
     if (texto === null) return false;
-    debugSync('editor:flush', {
-      motivo,
-      nome: this.nome,
-      storage: modoArmazenamento.ehNavegador ? 'indexeddb' : 'api-local',
-      revisao: this.#revisao,
-      pendente: texto !== this.#ultimoSalvo,
-      bytes: texto.length,
-    });
     while (this.#gravando) await new Promise(resolve => setTimeout(resolve, 25));
     await this.#salvar(texto);
     return this.estado !== 'sem-servidor' && this.estado !== 'conflito';
@@ -224,16 +215,8 @@ class Autossave {
    * manda" e a de "arquivo ilegível não substitui a tela" valem para os três.
    */
   async aplicarDoDisco(nome: string, origem: Origem): Promise<boolean> {
-    debugSync('editor:load-start', {
-      nome,
-      origem,
-      storage: modoArmazenamento.ehNavegador ? 'indexeddb' : 'api-local',
-    });
     const projeto = await lerProjeto(nome, { paraEditor: true });
-    if (!projeto) {
-      debugSync('editor:load-missing', { nome, origem });
-      return false;
-    }
+    if (!projeto) return false;
     const resultado = editor.abrirNDJSON(projeto.texto);
     if (!resultado.ok) {
       this.problema = resultado.erro;
@@ -250,13 +233,6 @@ class Autossave {
     this.#ultimoSalvo = editor.paraNDJSON();
     this.estado = 'salvo';
     this.problema = '';
-    debugSync('editor:load-done', {
-      nome,
-      origem,
-      revisao: projeto.revisao,
-      bytes: projeto.texto.length,
-      slides: editor.slides.length,
-    });
     if (origem !== 'inicial') {
       this.#avisar('ok', origem === 'evento'
         ? `O arquivo mudou: a tela mostra o que está em ${this.caminho}.`
@@ -290,7 +266,7 @@ class Autossave {
   /** Suspende autosave e fecha o WebSocket ao entrar no Dashboard dedicado. */
   async pausarParaDashboard(): Promise<void> {
     if (this.pronto && !this.#pausadoParaDashboard && !this.#bloqueadoPorConflito && this.nome) {
-      await this.flush('dashboard-exit');
+      await this.flush();
     }
     this.#pausadoParaDashboard = true;
     clearTimeout(this.#timer);
@@ -666,13 +642,6 @@ class Autossave {
         if (this.#bloqueadoPorConflito && this.conflito?.origem !== 'pasta-local') return;
 
         this.#ultimaRevisaoPasta.set(nome, revisaoArquivo);
-        debugSync('folder:change-detected', {
-          nome,
-          revisaoArquivo,
-          revisaoArmazenamento: this.#revisao,
-          revisaoArquivoBase: sincronizado?.revisaoArquivo ?? null,
-          revisaoArmazenamentoBase: sincronizado?.revisaoArmazenamento ?? null,
-        });
         if (this.#bloqueadoPorConflito) {
           this.#conflitarComPasta(
             this.#rotulo(
@@ -751,11 +720,6 @@ class Autossave {
         deck: { texto: string; revisao: string } | null,
         revisaoArmazenamento: string,
       ) {
-        debugSync('folder:conflict', {
-          nome,
-          revisaoArquivo: deck?.revisao ?? null,
-          revisaoArmazenamento,
-        });
         this.#marcarConflito(mensagem, {
           nome,
           texto: deck?.texto ?? '',
@@ -767,7 +731,6 @@ class Autossave {
 
       async #sincronizarPastaAposSalvar(nome: string, texto: string, revisaoArmazenamento: string) {
         if (!pastaLocal.ativa) return;
-        debugSync('folder:mirror-check', { nome, revisaoArmazenamento, bytes: texto.length });
         if (!modoArmazenamento.ehNavegador) {
           const resultado = await pastaLocal.espelharDeck(nome, texto);
           if (!resultado.ok) this.#avisar('erro', `Salvo no servidor, mas não foi possível espelhar a pasta local: ${resultado.erro}`);
@@ -817,7 +780,6 @@ class Autossave {
             this.#conflitarComPasta(resultado.erro, nome, atualizado, revisaoArmazenamento);
             return;
           }
-          debugSync('folder:mirror-accepted', { nome, revisaoArmazenamento, revisaoArquivo: resultado.revisao });
           this.#ultimaRevisaoPasta.set(nome, resultado.revisao);
         } catch (erro) {
           this.#avisar(
@@ -916,13 +878,6 @@ class Autossave {
     this.#gravando = true;
     const geracao = this.#geracao;
     const nome = this.#nomeDoProjeto();
-    debugSync('editor:save-start', {
-      nome,
-      storage: modoArmazenamento.ehNavegador ? 'indexeddb' : this.#sync?.pronta ? 'websocket-local' : 'api-local',
-      revisaoBase: this.#revisao,
-      pendente: texto !== this.#ultimoSalvo,
-      bytes: texto.length,
-    });
     try {
       const saida = this.#sync?.pronta ? await this.#sync.salvar(texto) : await salvarProjeto(nome, texto, this.#revisao);
       if (geracao !== this.#geracao) return;
@@ -934,7 +889,6 @@ class Autossave {
         this.nome = nome;
         this.#definirProjetoAtivo(nome);
         this.#conectar(nome, texto, saida.revisao);
-        debugSync('editor:save-accepted', { nome, revisao: saida.revisao, bytes: texto.length });
         this.em = Date.now();
         this.problema = '';
         this.estado = 'salvo';
@@ -942,7 +896,6 @@ class Autossave {
         return;
       }
       if (saida.conflito) {
-        debugSync('editor:save-conflict', { nome, revisaoBase: this.#revisao, error: saida.erro });
         const atual = await lerProjeto(nome, { paraEditor: true });
         // "Salvo" após 409 cujo conteúdo do disco é igual ao nosso (outra sessão
         // gravou o mesmo): usa a revisão do DISCO e não espelha, pois nada novo foi escrito.
@@ -988,12 +941,6 @@ class Autossave {
 
   async #resolverConflitoPasta(conflito: Conflito, escolha: 'disco' | 'local') {
     const textoEditorInicial = editor.paraNDJSON();
-    debugSync('folder:conflict-resolution-start', {
-      nome: conflito.nome,
-      escolha,
-      revisaoArquivo: conflito.revisaoPasta ?? null,
-      revisaoArmazenamento: conflito.revisao,
-    });
     const arquivo = await pastaLocal.lerDeck(conflito.nome);
     if ((arquivo?.revisao ?? null) !== conflito.revisaoPasta) {
       this.#conflitarComPasta(

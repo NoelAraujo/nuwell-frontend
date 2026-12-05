@@ -280,6 +280,7 @@ export async function criarServico(
   }
 
   function syncStorageWatchers() {
+    watchStorage(nucleo.pasta);
     for (const folder of workspace.snapshot().pastas) watchStorage(folder.caminho);
   }
   syncStorageWatchers();
@@ -382,6 +383,7 @@ export async function criarServico(
           const body = await corpoOpcional(req);
           const novaPasta = typeof body.pasta === 'string' ? body.pasta : null;
           const result = await nucleo.definirPasta(novaPasta);
+          if (result.status === 200) syncStorageWatchers();
           return responder(res, result.status, result.status === 200 ? result : { erro: result.erro });
         }
         if (path === '/api/importar/beamer' && req.method === 'POST') {

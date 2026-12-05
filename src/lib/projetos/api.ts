@@ -6,7 +6,6 @@ import { diagnostico } from '../diagnostico/diagnostico.svelte';
 import { urlDoAsset, type PastaAsset, urlDaImagem, urlDeImagemPorEndereco, urlDoProjeto, urlDosProjetos, type ProjetoNoDisco, type ResumoDeProjeto } from '../deck/projetos.ts';
 import { bancoNavegador } from './bancoNavegador';
 import { modoArmazenamento } from './modoArmazenamento.svelte';
-import { debugSync } from '../debugSync';
 
 export type ResultadoDoSalvamento =
   | { ok: true; revisao: string }
@@ -42,37 +41,13 @@ export async function listarProjetosComConfig(): Promise<ListaDeProjetosComConfi
 
 /** O deck do projeto, ou `null` quando não existe (404). Outro erro sobe. */
 export async function lerProjeto(nome: string, opcoes?: { paraEditor?: boolean }): Promise<ProjetoNoDisco | null> {
-  const origem = modoArmazenamento.ehNavegador ? 'indexeddb' : 'api-local';
-  debugSync('project:read-start', { nome, origem, paraEditor: Boolean(opcoes?.paraEditor) });
   if (modoArmazenamento.ehNavegador) {
-    const projeto = opcoes?.paraEditor
-      ? await bancoNavegador.lerProjetoParaEditor(nome)
-      : await bancoNavegador.lerProjeto(nome);
-    debugSync('project:read-done', {
-      nome,
-      origem,
-      encontrado: Boolean(projeto),
-      revisao: projeto?.revisao ?? null,
-      bytes: projeto?.texto.length ?? 0,
-    });
-    return projeto;
+    return opcoes?.paraEditor ? bancoNavegador.lerProjetoParaEditor(nome) : bancoNavegador.lerProjeto(nome);
   }
   const resposta = await fetch(urlDoProjeto(nome));
-  if (resposta.status === 404) {
-    debugSync('project:read-done', { nome, origem, status: 404, encontrado: false });
-    return null;
-  }
+  if (resposta.status === 404) return null;
   if (!resposta.ok) throw new Error(`Ler "${nome}" falhou (${resposta.status}).`);
-  const projeto = await resposta.json() as ProjetoNoDisco;
-  debugSync('project:read-done', {
-    nome,
-    origem,
-    status: resposta.status,
-    encontrado: true,
-    revisao: projeto.revisao,
-    bytes: projeto.texto.length,
-  });
-  return projeto;
+  return await resposta.json() as ProjetoNoDisco;
 }
 
 /** Quanto esperar o PUT do deck. Sem prazo, um servidor mudo prende o autosave e o `flush` para sempre. */
@@ -83,22 +58,12 @@ const PRAZO_DO_PUT_MS = 15000;
 const LIMITE_KEEPALIVE = 60_000;
 
 export async function salvarProjeto(nome: string, texto: string, revisao: string | null): Promise<ResultadoDoSalvamento> {
-  const origem = modoArmazenamento.ehNavegador ? 'indexeddb' : 'api-local';
-  debugSync('project:write-start', { nome, origem, revisaoBase: revisao, bytes: texto.length });
   if (modoArmazenamento.ehNavegador) {
     const inicio = performance.now();
     try {
       const res = await bancoNavegador.salvarProjeto(nome, texto, revisao);
       void modoArmazenamento.atualizarCota();
       const ms = Math.round(performance.now() - inicio);
-      debugSync('project:write-done', {
-        nome,
-        origem,
-        ok: res.ok,
-        revisao: res.revisao,
-        conflito: res.ok ? false : res.conflito,
-        ms,
-      });
       if (!res.ok) diagnostico.registrar('error', 'armazenamento', `Falha ao gravar projeto (IndexedDB): ${res.erro}`, { bytes: texto.length, ms });
       else if (ms > 500) diagnostico.registrar('warn', 'armazenamento', `Gravação lenta (IndexedDB): ${ms} ms`, { bytes: texto.length, ms });
       return res;
@@ -118,19 +83,7 @@ export async function salvarProjeto(nome: string, texto: string, revisao: string
     signal: AbortSignal.timeout(PRAZO_DO_PUT_MS),
   });
   const corpo = await resposta.json().catch(() => ({})) as { revisao?: string; erro?: string };
-  if (resposta.ok && typeof corpo.revisao === 'string') {
-    debugSync('project:write-done', { nome, origem, status: resposta.status, ok: true, revisao: corpo.revisao });
-    return { ok: true, revisao: corpo.revisao };
-  }
-  debugSync('project:write-done', {
-    nome,
-    origem,
-    status: resposta.status,
-    ok: false,
-    conflito: resposta.status === 409,
-    revisao: corpo.revisao ?? null,
-    error: corpo.erro ?? `O servidor respondeu ${resposta.status}.`,
-  });
+  if (resposta.ok && typeof corpo.revisao === 'string') return { ok: true, revisao: corpo.revisao };
   return {
     ok: false,
     conflito: resposta.status === 409,
