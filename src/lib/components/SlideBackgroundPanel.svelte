@@ -121,36 +121,39 @@
     onchange={aoEscolherArquivo}
   />
 
-  <div class="slide-bg-modes" role="tablist" aria-label={txt('Tipo de fundo do slide', 'Slide background type')}>
-    <button
-      type="button"
-      role="tab"
-      aria-selected={modo === 'padrao'}
-      class:is-active={modo === 'padrao'}
-      onclick={() => escolherModo('padrao')}
-    >
-      {txt('Padrão', 'Default')}
-    </button>
-    <button
-      type="button"
-      role="tab"
-      aria-selected={modo === 'cor'}
-      class:is-active={modo === 'cor'}
-      onclick={() => escolherModo('cor')}
-    >
-      {txt('Cor', 'Color')}
-    </button>
-    <button
-      type="button"
-      role="tab"
-      aria-selected={modo === 'imagem'}
-      class:is-active={modo === 'imagem'}
-      onclick={() => escolherModo('imagem')}
-    >
-      <Icon name="image" />
-      {txt('Imagem', 'Image')}
-    </button>
-  </div>
+  <section class="slide-bg-card">
+    <h4>{txt('Tipo de fundo', 'Background type')}</h4>
+    <div class="slide-bg-modes" role="tablist" aria-label={txt('Tipo de fundo do slide', 'Slide background type')}>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={modo === 'padrao'}
+        class:is-active={modo === 'padrao'}
+        onclick={() => escolherModo('padrao')}
+      >
+        {txt('Padrão', 'Default')}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={modo === 'cor'}
+        class:is-active={modo === 'cor'}
+        onclick={() => escolherModo('cor')}
+      >
+        {txt('Cor', 'Color')}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={modo === 'imagem'}
+        class:is-active={modo === 'imagem'}
+        onclick={() => escolherModo('imagem')}
+      >
+        <Icon name="image" />
+        {txt('Imagem', 'Image')}
+      </button>
+    </div>
+  </section>
 
   {#if erroUpload}
     <p class="slide-bg-error" role="alert">{erroUpload}</p>
@@ -396,16 +399,16 @@
   .slide-bg-panel {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
     padding-bottom: 16px;
   }
   .slide-bg-modes {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
-    padding: 4px;
+    padding: 3px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-control);
+    border-radius: 9px;
     background: var(--surface-sunken);
   }
   .slide-bg-modes button {
@@ -413,29 +416,32 @@
     background: transparent;
     color: var(--muted);
     min-height: 32px;
-    border-radius: var(--radius-sm);
-    font-size: 12px;
-    font-weight: 500;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
   }
   .slide-bg-modes button.is-active {
     background: var(--panel);
-    color: var(--ink);
+    color: var(--accent-ink);
     font-weight: 600;
-    box-shadow: var(--shadow-control);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
   }
   .slide-bg-card {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 16px;
+    padding: 14px 16px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    background: var(--surface-sunken, var(--panel));
+    border-radius: 12px;
+    background: var(--panel);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
   .slide-bg-card h4 {
     margin: 0;
-    font-size: 12px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
     color: var(--muted);
   }
   .slide-bg-swatches {
@@ -506,39 +512,42 @@
   }
   .slide-bg-scrim-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    font-size: 12px;
-    font-weight: 500;
+    gap: 8px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
     color: var(--ink);
   }
   .slide-bg-inline-group {
     display: inline-flex;
     gap: 4px;
-    padding: 2px;
+    padding: 3px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--panel);
+    border-radius: 8px;
+    background: var(--surface-sunken);
   }
   .slide-bg-inline-group button {
     min-height: 28px;
     padding: 4px 10px;
     border: 0;
-    border-radius: var(--radius-sm);
+    border-radius: 6px;
     background: transparent;
     color: var(--muted);
     font-size: 12px;
+    font-weight: 600;
   }
   .slide-bg-inline-group button.is-active {
-    background: var(--selected);
-    color: var(--accent);
+    background: var(--panel);
+    color: var(--accent-ink);
     font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
   }
   .slide-bg-focus-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px 16px;
   }
   .slide-bg-empty {
     align-items: flex-start;
@@ -564,6 +573,12 @@
   .slide-bg-clear {
     color: var(--danger);
     border-color: var(--danger-line);
+  }
+  @container composition-settings (max-width: 640px) {
+    .slide-bg-preview-row,
+    .slide-bg-focus-grid {
+      grid-template-columns: 1fr;
+    }
   }
   @media (max-width: 560px) {
     .slide-bg-preview-row,

@@ -245,27 +245,29 @@
       </button>
     </div>
   {/if}
-  <div class="modos" role="group" aria-label={pt ? 'Ferramentas de composição' : 'Composition tools'}>
-    <button type="button" aria-pressed={modo === 'passe'} disabled={Boolean(sangria)} onclick={() => abrir('passe')}>
-      <Icon name="grid" /><span>{pt ? 'Passe e clique' : 'Hover and click'}</span>
-    </button>
-    <button
-      type="button"
-      aria-pressed={modo === 'desenho'}
-      disabled={!areas.length || Boolean(sangria)}
-      onclick={() => abrir('desenho')}
-    >
-      <Icon name="edit" /><span>{pt ? 'Desenhar áreas' : 'Draw areas'}</span>
-    </button>
-    <button
-      type="button"
-      aria-pressed={modo === 'unir'}
-      disabled={!areas.length || Boolean(sangria)}
-      onclick={() => abrir('unir')}
-    >
-      <Icon name="organize" /><span>{pt ? 'Unificar e separar' : 'Merge and split'}</span>
-    </button>
-  </div>
+  <section class="modos-card">
+    <div class="modos" role="group" aria-label={pt ? 'Ferramentas de composição' : 'Composition tools'}>
+      <button type="button" aria-pressed={modo === 'passe'} disabled={Boolean(sangria)} onclick={() => abrir('passe')}>
+        <Icon name="grid" /><span>{pt ? 'Passe e clique' : 'Hover and click'}</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={modo === 'desenho'}
+        disabled={!areas.length || Boolean(sangria)}
+        onclick={() => abrir('desenho')}
+      >
+        <Icon name="edit" /><span>{pt ? 'Desenhar áreas' : 'Draw areas'}</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={modo === 'unir'}
+        disabled={!areas.length || Boolean(sangria)}
+        onclick={() => abrir('unir')}
+      >
+        <Icon name="organize" /><span>{pt ? 'Unificar e separar' : 'Merge and split'}</span>
+      </button>
+    </div>
+  </section>
 
   {#if !sangria}
     <div class="ferramenta">
@@ -558,11 +560,13 @@
     display: none;
   }
   .ferramenta,
-  .aviso {
-    padding: 14px;
+  .aviso,
+  .modos-card {
+    padding: 14px 16px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
+    border-radius: 12px;
     background: var(--panel);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
   .aviso {
     display: flex;
@@ -573,19 +577,21 @@
   .modos {
     display: flex;
     flex-wrap: wrap;
-    gap: 3px;
+    gap: 4px;
     padding: 3px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
+    border-radius: 9px;
     background: var(--surface-sunken);
   }
   .modos button {
     flex: 1 1 auto;
-    padding-inline: 9px;
+    min-height: 32px;
+    padding-inline: 10px;
     border-color: transparent;
+    border-radius: 6px;
     background: transparent;
     color: var(--muted);
-    font-size: var(--font-size-sm);
+    font-size: 12.5px;
     font-weight: 600;
   }
   .experimental button {
@@ -598,8 +604,9 @@
   }
   .modos button[aria-pressed='true'] {
     color: var(--accent-ink);
-    border-color: var(--line);
+    border-color: transparent;
     background: var(--panel);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
   }
   .commands {
     display: flex;
