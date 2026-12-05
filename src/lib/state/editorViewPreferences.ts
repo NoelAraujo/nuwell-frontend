@@ -15,7 +15,7 @@ const VERSION = 1;
  * e nas ações; no padrão, a amostra é a própria escala base (`--accent`).
  */
 export const ACENTO_OPCOES = [
-  { value: 'petroleo', rotulo: 'Padrão', amostra: 'var(--accent)' },
+  { value: 'petroleo', rotulo: 'Padrão', amostra: '#356fd1' },
   { value: 'blue', rotulo: 'Azul', amostra: '#326fd2' },
   { value: 'teal', rotulo: 'Turquesa', amostra: '#0e8073' },
   { value: 'green', rotulo: 'Verde', amostra: '#17833f' },

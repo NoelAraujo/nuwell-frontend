@@ -116,6 +116,26 @@ async function abrirGlobais(pagina, secao) {
   await pagina.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
+test('submenus de animação mantêm o título perto do botão de voltar', async () => {
+  const { contexto, pagina } = await abrirEditor();
+  try {
+    await abrirGlobais(pagina, 'animation');
+    const voltar = pagina.locator('.settings-subpage-back');
+    const titulo = pagina.locator('#global-animation-page-title');
+    for (const secao of ['steps', 'equations']) {
+      await pagina.locator(`#global-animation-${secao}-link`).click();
+      await voltar.waitFor();
+      const botao = await voltar.boundingBox();
+      const cabecalho = await titulo.boundingBox();
+      const vao = cabecalho.y - botao.y - botao.height;
+      assert.ok(vao >= 0 && vao <= 8, `distância entre botão e título: ${vao}px`);
+      await voltar.click();
+    }
+  } finally {
+    await contexto.close();
+  }
+});
+
 test('A1: mexer nas configurações globais de transição/animação não apaga as sobrescritas por slide', async () => {
   const { contexto, pagina, erros, estado } = await abrirEditor();
   try {

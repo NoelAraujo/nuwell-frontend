@@ -15,7 +15,6 @@
   import type DeckMetadataDialogComponent from './DeckMetadataDialog.svelte';
   import { SobDemanda } from '../windows/sobDemanda.svelte';
   import { tick } from 'svelte';
-  import MorphEquation from '../slides/equationMorph/MorphEquation.svelte';
   import { janela } from '../windows/janelas.svelte';
   import { centralizar } from '../windows/retangulo';
   import Icon from './Icon.svelte';
@@ -56,7 +55,6 @@
     SLIDE_DIMENSION_PRESETS,
   } from '../presentation/slideDimensions';
   import { normalizeGlobalSettingsQuery, searchGlobalSettings } from '../settings/globalSettings';
-  import { splitText } from '../slides/textFragments';
   import '../block-studio/estilos/controles.css';
   import '../../styles/global-settings.css';
   import {
@@ -69,14 +67,7 @@
     CODE_GRANULARITIES,
     EQUATION_MORPH_COMPLETION,
     EQUATION_MORPH_STYLES,
-    EQUATION_PREVIEW_LATEX,
-    EQUATION_PREVIEW_ROWS,
     LIST_GRANULARITIES,
-    PREVIEW_CATEGORY_LABEL_KEYS,
-    PREVIEW_EQUATIONS_INTERVAL_MS,
-    PREVIEW_EQUATION_ROW_COUNT,
-    PREVIEW_STEPS_INTERVAL_MS,
-    PREVIEW_TITLE_KEYS,
     SEARCH_HIT_HIGHLIGHT_MS,
     SECTIONS,
     SPOTLIGHT_STYLES,
@@ -85,10 +76,8 @@
     buildSearchIndex,
     resolveSection,
   } from './globalSettingsData';
-  import type { AnimationPage, PreviewAnimationCategory, SearchEntry, Section } from './globalSettingsData';
+  import type { AnimationPage, SearchEntry, Section } from './globalSettingsData';
   import { AULA_PRESETS, aplicarPresetDeAula, type AulaPresetId } from './globalSettingsPresets';
-  import { UNIDADES_DA_PREVIA, previewText } from './globalSettingsPreviaAnimacao';
-  import { rotuloDaProporcao } from './globalSettingsDimensoes';
   import { readImageAsDataUrl, SURROUND_IMAGE_POSITIONS } from './globalSettingsMidia';
   import { FIRST_CONTROL_SELECTOR } from './globalSettingsFocoSecoes';
 
@@ -107,7 +96,6 @@
     }
   }
   let animationPage = $state<AnimationPage>('overview');
-  let previewAnimationCategory = $state<PreviewAnimationCategory>('text');
   /**
    * Como a janela do slide, esta lembra posição, tamanho, aba e se estava
    * aberta (`docs/JANELAS.md`). `modal: true` preserva o recorte que ela sempre
@@ -147,48 +135,11 @@
     const query = normalizeGlobalSettingsQuery(settingsSearch);
     return query ? searchGlobalSettings(searchIndex, settingsSearch) : [];
   });
-  const section = $derived.by((): Section => resolveSection(memoria.visao.secao) ?? 'presentation');
-  let previewAnimationStep = $state(0);
-  $effect(() => {
-    if (!memoria.aberta || section !== 'motion' || typeof window === 'undefined') return;
-    if (
-      presentationMotion.animation.mode === 'static' ||
-      (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-    ) {
-      previewAnimationStep = 0;
-      return;
-    }
-    const count = animationPage === 'steps' ? previewAnimationUnitCount : PREVIEW_EQUATION_ROW_COUNT;
-    const intervalMs = animationPage === 'steps' ? PREVIEW_STEPS_INTERVAL_MS : PREVIEW_EQUATIONS_INTERVAL_MS;
-    const interval = window.setInterval(() => {
-      previewAnimationStep = (previewAnimationStep + 1) % count;
-    }, intervalMs);
-    return () => window.clearInterval(interval);
-  });
-  // As partes do texto de prévia podem repetir; a chave do {#each} é o índice posicional.
-  const previewTextParts = $derived(
-    presentationMotion.animation.granularity.text === 'block'
-      ? [previewText]
-      : splitText(previewText, presentationMotion.animation.granularity.text),
-  );
-  const previewAnimationUnitCount = $derived(
-    presentationMotion.animation.mode === 'static'
-      ? 1
-      : UNIDADES_DA_PREVIA[previewAnimationCategory](presentationMotion.animation.granularity, previewTextParts.length),
-  );
-  $effect(() => {
-    if (animationPage === 'steps' && previewAnimationStep >= previewAnimationUnitCount) previewAnimationStep = 0;
-  });
-  const previewTitle = $derived(t(PREVIEW_TITLE_KEYS[section]));
+  const section = $derived.by((): Section => resolveSection(memoria.visao.secao) ?? 'dimensions');
   let presentationImageInput = $state<HTMLInputElement>();
   let presentationImageError = $state('');
   let presentationProportionError = $state('');
   const selectedDimensionPreset = $derived(rotuloPreset(editor.slideWidthPx, editor.slideHeightPx));
-  const slideRatio = $derived(editor.slideWidthPx / editor.slideHeightPx);
-  const slideRatioLabel = $derived(rotuloDaProporcao(slideRatio, idioma.atual));
-  const slideSizeLabel = $derived(
-    `${dimensaoNaUnidade(editor.slideWidthPx, editor.slideUnit)} × ${dimensaoNaUnidade(editor.slideHeightPx, editor.slideUnit)} ${editor.slideUnit}`,
-  );
   let slideWidthDraft = $state(String(dimensaoNaUnidade(editor.slideWidthPx, editor.slideUnit)));
   let slideHeightDraft = $state(String(dimensaoNaUnidade(editor.slideHeightPx, editor.slideUnit)));
   let slideWidthFocused = $state(false);
@@ -423,15 +374,6 @@
     target?.focus({ preventScroll: true });
   }
 
-  function previewFragmentState(index: number): 'past' | 'current' | 'future' {
-    return index < previewAnimationStep ? 'past' : index === previewAnimationStep ? 'current' : 'future';
-  }
-
-  function selectGranularityPreview(category: PreviewAnimationCategory) {
-    previewAnimationCategory = category;
-    previewAnimationStep = 0;
-  }
-
   function openSearchEntry(entry: SearchEntry) {
     chooseSection(entry.section);
     animationPage = entry.animationPage ?? 'overview';
@@ -440,7 +382,7 @@
       if (!entry.target) return;
       const target =
         document.getElementById(entry.target) ??
-        (entry.section === 'motion' ? document.getElementById('global-animation-options') : null);
+        (entry.section === 'animation' ? document.getElementById('global-animation-options') : null);
       const control = target?.querySelector<HTMLElement>('select, input, button') ?? target;
       control?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -678,24 +620,73 @@
           <span>{t('settings.scopePresentation')}</span>
           <button
             class="settings-nav-item"
-            class:is-active={section === 'presentation'}
+            class:is-active={section === 'dimensions'}
             type="button"
-            data-global-section="presentation"
-            aria-pressed={section === 'presentation'}
-            onclick={() => chooseSection('presentation')}
+            data-global-section="dimensions"
+            aria-pressed={section === 'dimensions'}
+            onclick={() => chooseSection('dimensions')}
           >
-            <Icon name="presentation" />{t('settings.presentationAndLayout')}
+            <span class="settings-nav-label"><Icon name="presentation" />{t('settings.tabDimensions')}</span>
+            <span class="settings-nav-count" aria-hidden="true">4</span>
           </button>
           <button
             class="settings-nav-item"
-            class:is-active={section === 'motion'}
+            class:is-active={section === 'blocks'}
             type="button"
-            data-global-section="motion"
-            aria-pressed={section === 'motion'}
-            onclick={() => chooseSection('motion')}
+            data-global-section="blocks"
+            aria-pressed={section === 'blocks'}
+            onclick={() => chooseSection('blocks')}
           >
-            <Icon name="steps" />{t('settings.motionAndSteps')}
+            <span class="settings-nav-label"><Icon name="grid" />{t('settings.tabBlocks')}</span>
+            <span class="settings-nav-count" aria-hidden="true">5</span>
           </button>
+          <button
+            class="settings-nav-item"
+            class:is-active={section === 'projection'}
+            type="button"
+            data-global-section="projection"
+            aria-pressed={section === 'projection'}
+            onclick={() => chooseSection('projection')}
+          >
+            <span class="settings-nav-label"><Icon name="fit" />{t('settings.tabProjection')}</span>
+            <span class="settings-nav-count" aria-hidden="true">3</span>
+          </button>
+          <button
+            class="settings-nav-item"
+            class:is-active={section === 'surround'}
+            type="button"
+            data-global-section="surround"
+            aria-pressed={section === 'surround'}
+            onclick={() => chooseSection('surround')}
+          >
+            <span class="settings-nav-label"><Icon name="image" />{t('settings.tabSurround')}</span>
+            <span class="settings-nav-count" aria-hidden="true">5</span>
+          </button>
+          <button
+            class="settings-nav-item"
+            class:is-active={section === 'transition'}
+            type="button"
+            data-global-section="transition"
+            aria-pressed={section === 'transition'}
+            onclick={() => chooseSection('transition')}
+          >
+            <span class="settings-nav-label"><Icon name="swap" />{t('settings.tabTransition')}</span>
+            <span class="settings-nav-count" aria-hidden="true">2</span>
+          </button>
+          <button
+            class="settings-nav-item"
+            class:is-active={section === 'animation'}
+            type="button"
+            data-global-section="animation"
+            aria-pressed={section === 'animation'}
+            onclick={() => chooseSection('animation')}
+          >
+            <span class="settings-nav-label"><Icon name="steps" />{t('settings.tabAnimation')}</span>
+            <span class="settings-nav-count" aria-hidden="true">3</span>
+          </button>
+        </div>
+        <div class="settings-nav-group">
+          <span>{t('settings.scopeLiveAndTime')}</span>
           <button
             class="settings-nav-item"
             class:is-active={section === 'timer'}
@@ -704,7 +695,8 @@
             aria-pressed={section === 'timer'}
             onclick={() => chooseSection('timer')}
           >
-            <Icon name="clock" />{t('settings.timerAndNavigation')}
+            <span class="settings-nav-label"><Icon name="clock" />{t('settings.tabTimer')}</span>
+            <span class="settings-nav-count" aria-hidden="true">4</span>
           </button>
           <button
             class="settings-nav-item"
@@ -714,20 +706,33 @@
             aria-pressed={section === 'live'}
             onclick={() => chooseSection('live')}
           >
-            <Icon name="play" />{t('settings.liveSession')}
+            <span class="settings-nav-label"><Icon name="play" />{t('settings.liveSession')}</span>
+            <span class="settings-nav-count" aria-hidden="true">3</span>
           </button>
         </div>
         <div class="settings-nav-group">
           <span>{t('settings.scopePreferences')}</span>
           <button
             class="settings-nav-item"
-            class:is-active={section === 'appearance'}
+            class:is-active={section === 'theme'}
             type="button"
-            data-global-section="appearance"
-            aria-pressed={section === 'appearance'}
-            onclick={() => chooseSection('appearance')}
+            data-global-section="theme"
+            aria-pressed={section === 'theme'}
+            onclick={() => chooseSection('theme')}
           >
-            <Icon name="highlight" />{t('settings.appearanceAndEditor')}
+            <span class="settings-nav-label"><Icon name="highlight" />{t('settings.tabTheme')}</span>
+            <span class="settings-nav-count" aria-hidden="true">3</span>
+          </button>
+          <button
+            class="settings-nav-item"
+            class:is-active={section === 'workspace'}
+            type="button"
+            data-global-section="workspace"
+            aria-pressed={section === 'workspace'}
+            onclick={() => chooseSection('workspace')}
+          >
+            <span class="settings-nav-label"><Icon name="sliders" />{t('settings.tabWorkspace')}</span>
+            <span class="settings-nav-count" aria-hidden="true">3</span>
           </button>
           <button
             class="settings-nav-item"
@@ -737,15 +742,16 @@
             aria-pressed={section === 'advanced'}
             onclick={() => chooseSection('advanced')}
           >
-            <Icon name="settings" />{t('settings.advancedAndAbout')}
+            <span class="settings-nav-label"><Icon name="settings" />{t('settings.advancedAndAbout')}</span>
+            <span class="settings-nav-count" aria-hidden="true">3</span>
           </button>
         </div>
       </nav>
       <div class="settings-panels">
-        <section id="global-presentation" class="project-settings-section" hidden={section !== 'presentation'}>
+        <section id="global-presentation" class="project-settings-section" hidden={section !== 'dimensions'}>
           <div class="settings-section-heading">
-            <h3>{t('settings.presentationAndLayout')}</h3>
-            <p>{t('settings.presentationDescription')}</p>
+            <h3>{t('settings.tabDimensions')}</h3>
+            <p>{t('settings.tabDimensionsDesc')}</p>
           </div>
 
           <div class="settings-presets" aria-label={t('settings.presetsTitle')}>
@@ -873,22 +879,12 @@
               />
             </label>
           </div>
-          <fieldset class="settings-subsection" id="global-presentation-proportion">
-            <legend>{t('settings.projection')}</legend>
-            {@render choiceMenu(
-              t('settings.proportion'),
-              [
-                { id: 'tela', label: t('settings.proportionTela'), labelEn: t('settings.proportionTela') },
-                { id: 'slide', label: t('settings.proportionSlide'), labelEn: t('settings.proportionSlide') },
-              ],
-              presentationProportion.mode,
-              (value) => updatePresentationProportion(() => presentationProportion.setMode(value)),
-              'presentation-proportion',
-            )}
-            {#if presentationProportionError}<p class="settings-surround-error" role="alert">
-                {presentationProportionError}
-              </p>{/if}
-          </fieldset>
+        </section>
+        <section id="global-blocks" class="project-settings-section" hidden={section !== 'blocks'}>
+          <div class="settings-section-heading">
+            <h3>{t('settings.tabBlocks')}</h3>
+            <p>{t('settings.tabBlocksDesc')}</p>
+          </div>
           <fieldset class="settings-subsection">
             <legend>{t('settings.blocksAppearance')}</legend>
             <SettingsSlider
@@ -966,14 +962,78 @@
             </div>
           </fieldset>
         </section>
-        <section id="global-appearance" class="appearance-panel" hidden={section !== 'appearance'}>
+        <section id="global-projection" class="project-settings-section" hidden={section !== 'projection'}>
           <div class="settings-section-heading">
-            <h3>{t('settings.appearanceAndEditor')}</h3>
-            <p>{t('settings.appearanceAndEditorDescription')}</p>
+            <h3>{t('settings.tabProjection')}</h3>
+            <p>{t('settings.tabProjectionDesc')}</p>
+          </div>
+          <fieldset class="settings-subsection" id="global-presentation-proportion">
+            <legend>{t('settings.projection')}</legend>
+            {@render choiceMenu(
+              t('settings.proportion'),
+              [
+                { id: 'tela', label: t('settings.proportionTela'), labelEn: t('settings.proportionTela') },
+                { id: 'slide', label: t('settings.proportionSlide'), labelEn: t('settings.proportionSlide') },
+              ],
+              presentationProportion.mode,
+              (value) => updatePresentationProportion(() => presentationProportion.setMode(value)),
+              'presentation-proportion',
+            )}
+            {#if presentationProportionError}<p class="settings-surround-error" role="alert">
+                {presentationProportionError}
+              </p>{/if}
+          </fieldset>
+          <fieldset class="settings-subsection">
+            <legend>{t('settings.contentNavigation')}</legend>
+            <div id="global-text-height-row" class="settings-row">
+              <div>
+                <b>{t('settings.textHeight')}</b>
+                <p>{t('settings.textHeightHelp')}</p>
+              </div>
+              <button
+                class="settings-switch"
+                type="button"
+                id="global-altura-acompanha"
+                role="switch"
+                aria-label={t('settings.textHeight')}
+                aria-checked={contentScale.alturaAcompanha}
+                onclick={() => contentScale.toggleAltura()}
+              >
+                <span></span>
+              </button>
+            </div>
+            <div id="global-scroll-before-advance-row" class="settings-row">
+              <div>
+                <b>{t('settings.scrollBeforeAdvance')}</b>
+                <p>{t('settings.scrollBeforeAdvanceHelp')}</p>
+              </div>
+              <button
+                class="settings-switch"
+                type="button"
+                id="global-scroll-before-advance"
+                role="switch"
+                aria-label={t('settings.scrollBeforeAdvance')}
+                aria-checked={presentationNavigation.scrollBeforeAdvance}
+                onclick={() => presentationNavigation.toggleScrollBeforeAdvance()}
+              >
+                <span></span>
+              </button>
+            </div>
+          </fieldset>
+        </section>
+        <section id="global-appearance" class="appearance-panel" hidden={section !== 'theme'}>
+          <div class="settings-section-heading">
+            <h3>{t('settings.tabTheme')}</h3>
+            <p>{t('settings.tabThemeDesc')}</p>
           </div>
           <fieldset class="settings-subsection" id="global-theme">
             <legend>{t('settings.theme')}</legend>
-            <div id="global-theme-options" class="settings-choices" role="radiogroup" aria-label={t('settings.theme')}>
+            <div
+              id="global-theme-options"
+              class="settings-choices settings-choices--segmented"
+              role="radiogroup"
+              aria-label={t('settings.theme')}
+            >
               <button
                 id="global-theme-light"
                 type="button"
@@ -989,7 +1049,6 @@
                     ? 'Claro'
                     : 'Light'}
                 </span>
-                {#if tema.value === 'light'}<Icon name="check" />{/if}
               </button>
               <button
                 id="global-theme-dark"
@@ -1006,13 +1065,44 @@
                     ? 'Escuro'
                     : 'Dark'}
                 </span>
-                {#if tema.value === 'dark'}<Icon name="check" />{/if}
               </button>
             </div>
           </fieldset>
-          <div id="global-language" class="global-field project-settings-language" tabindex="-1">
-            <span>{t('language.label')}</span>
-            <div class="settings-choices language-choices" role="radiogroup" aria-label={t('language.label')}>
+          <fieldset class="settings-subsection">
+            <legend>{t('settings.accent')}</legend>
+            <div
+              id="global-accent-options"
+              class="settings-choices settings-choices--swatches"
+              role="radiogroup"
+              aria-label={t('settings.accent')}
+            >
+              {#each ACENTO_OPCOES.filter((o) => o.value !== 'petroleo') as opcao (opcao.value)}
+                {@const nomeCor = idioma.atual === 'pt-BR' ? opcao.rotulo : t(`accent.${opcao.value}`)}
+                {@const ativo = accent.value === opcao.value || (opcao.value === 'blue' && accent.value === 'petroleo')}
+                <button
+                  id={`global-accent-${opcao.value}`}
+                  type="button"
+                  class="settings-accent-swatch"
+                  class:is-active={ativo}
+                  style={`--swatch:${opcao.amostra}`}
+                  role="radio"
+                  aria-checked={ativo}
+                  aria-label={nomeCor}
+                  title={nomeCor}
+                  data-tooltip={nomeCor}
+                  onclick={() => accent.set(opcao.value)}
+                ></button>
+              {/each}
+            </div>
+            <small class="settings-card-help">{t('settings.accentDescription')}</small>
+          </fieldset>
+          <fieldset id="global-language" class="settings-subsection project-settings-language" tabindex="-1">
+            <legend>{t('language.label')}</legend>
+            <div
+              class="settings-choices settings-choices--segmented language-choices"
+              role="radiogroup"
+              aria-label={t('language.label')}
+            >
               <button
                 type="button"
                 class="settings-choice"
@@ -1034,7 +1124,6 @@
                     />
                   </svg>{t('language.portuguese')}
                 </span>
-                {#if idioma.atual === 'pt-BR'}<Icon name="check" />{/if}
               </button>
               <button
                 type="button"
@@ -1053,39 +1142,16 @@
                     /><path d="M0 0h8v5.5H0z" fill="#3c3b6e" />
                   </svg>{t('language.english')}
                 </span>
-                {#if idioma.atual === 'en-US'}<Icon name="check" />{/if}
               </button>
             </div>
-            <small>{t('settings.languageHelp')}</small>
-          </div>
-          <fieldset class="settings-subsection">
-            <legend>{t('settings.accent')}</legend>
-            <div
-              id="global-accent-options"
-              class="settings-choices"
-              role="radiogroup"
-              aria-label={t('settings.accent')}
-            >
-              {#each ACENTO_OPCOES as opcao (opcao.value)}
-                <button
-                  id={`global-accent-${opcao.value}`}
-                  type="button"
-                  class="settings-choice"
-                  class:is-active={accent.value === opcao.value}
-                  role="radio"
-                  aria-checked={accent.value === opcao.value}
-                  onclick={() => accent.set(opcao.value)}
-                >
-                  <span class="settings-choice-lead">
-                    <span class="settings-choice-dot" style={`--swatch:${opcao.amostra}`} aria-hidden="true"
-                    ></span>{idioma.atual === 'pt-BR' ? opcao.rotulo : t(`accent.${opcao.value}`)}
-                  </span>
-                  {#if accent.value === opcao.value}<Icon name="check" />{/if}
-                </button>
-              {/each}
-            </div>
-            <small>{t('settings.accentDescription')}</small>
+            <small class="settings-card-help">{t('settings.languageHelp')}</small>
           </fieldset>
+        </section>
+        <section id="global-workspace-section" class="appearance-panel" hidden={section !== 'workspace'}>
+          <div class="settings-section-heading">
+            <h3>{t('settings.tabWorkspace')}</h3>
+            <p>{t('settings.tabWorkspaceDesc')}</p>
+          </div>
           <fieldset class="settings-subsection" id="global-workspace">
             <legend>{t('settings.editingArea')}</legend>
             <SettingsSlider
@@ -1135,6 +1201,12 @@
               </button>
             </div>
           </fieldset>
+        </section>
+        <section id="global-surround" class="appearance-panel" hidden={section !== 'surround'}>
+          <div class="settings-section-heading">
+            <h3>{t('settings.tabSurround')}</h3>
+            <p>{t('settings.tabSurroundDesc')}</p>
+          </div>
           <fieldset class="settings-subsection" id="global-presentation-surround">
             <legend>{t('settings.surroundTitle')}</legend>
             <SettingsSlider
@@ -1329,10 +1401,10 @@
             <a href={URL_REPOSITORIO} target="_blank" rel="noopener noreferrer">{t('settings.aboutRepository')}</a>
           </p>
         </section>
-        <section id="global-motion" class="appearance-panel" hidden={section !== 'motion'}>
+        <section id="global-transition" class="appearance-panel" hidden={section !== 'transition'}>
           <div class="settings-section-heading">
-            <h3>{t('settings.motionAndSteps')}</h3>
-            <p>{t('settings.motionDescription')}</p>
+            <h3>{t('settings.tabTransition')}</h3>
+            <p>{t('settings.tabTransitionDesc')}</p>
           </div>
           <div class="settings-subsection settings-motion-block">
             <h4>{t('settings.transition')}</h4>
@@ -1353,13 +1425,19 @@
               oninput={(value) => presentationMotion.setTransitionSpeed(value)}
             />
           </div>
+        </section>
+        <section id="global-motion" class="appearance-panel" hidden={section !== 'animation'}>
+          <div class="settings-section-heading">
+            <h3>{t('settings.tabAnimation')}</h3>
+            <p>{t('settings.tabAnimationDesc')}</p>
+          </div>
           <div class="settings-subsection settings-motion-block">
-            {#if animationPage !== 'overview'}
-              <button type="button" class="settings-subpage-back" onclick={() => showAnimationPage('overview')}>
-                <Icon name="chevron-left" />{t('settings.motionAndSteps')}
-              </button>
-            {/if}
             <div class="settings-section-heading settings-subheading">
+              {#if animationPage !== 'overview'}
+                <button type="button" class="settings-subpage-back" onclick={() => showAnimationPage('overview')}>
+                  <Icon name="chevron-left" />{t('settings.tabAnimation')}
+                </button>
+              {/if}
               <h4 id="global-animation-page-title" tabindex="-1">{t(ANIMATION_PAGE_TITLE_KEYS[animationPage])}</h4>
               <p>{t(ANIMATION_PAGE_HELP_KEYS[animationPage])}</p>
             </div>
@@ -1446,7 +1524,6 @@
                   TEXT_GRANULARITIES,
                   presentationMotion.animation.granularity.text,
                   (id) => {
-                    selectGranularityPreview('text');
                     presentationMotion.updateGranularity(
                       'text',
                       id as typeof presentationMotion.animation.granularity.text,
@@ -1460,7 +1537,6 @@
                   LIST_GRANULARITIES,
                   presentationMotion.animation.granularity.list,
                   (id) => {
-                    selectGranularityPreview('list');
                     presentationMotion.updateGranularity(
                       'list',
                       id as typeof presentationMotion.animation.granularity.list,
@@ -1474,7 +1550,6 @@
                   TABLE_GRANULARITIES,
                   presentationMotion.animation.granularity.table,
                   (id) => {
-                    selectGranularityPreview('table');
                     presentationMotion.updateGranularity(
                       'table',
                       id as typeof presentationMotion.animation.granularity.table,
@@ -1488,7 +1563,6 @@
                   CODE_GRANULARITIES,
                   presentationMotion.animation.granularity.code,
                   (id) => {
-                    selectGranularityPreview('code');
                     presentationMotion.updateGranularity(
                       'code',
                       id as typeof presentationMotion.animation.granularity.code,
@@ -1502,7 +1576,6 @@
                   BLOCK_GRANULARITIES,
                   presentationMotion.animation.granularity.block,
                   (id) => {
-                    selectGranularityPreview('block');
                     presentationMotion.updateGranularity(
                       'block',
                       id as typeof presentationMotion.animation.granularity.block,
@@ -1560,8 +1633,8 @@
         </section>
         <section id="global-timer" class="appearance-panel" hidden={section !== 'timer'}>
           <div class="settings-section-heading">
-            <h3>{t('settings.timerAndNavigation')}</h3>
-            <p>{t('settings.timerAndNavigationDescription')}</p>
+            <h3>{t('settings.tabTimer')}</h3>
+            <p>{t('settings.tabTimerDesc')}</p>
           </div>
           <div class="settings-row" id="global-timer-enabled-row">
             <div>
@@ -1681,43 +1754,6 @@
               <Icon name="reset" />{t('settings.timerReset')}
             </button>
           </div>
-          <fieldset class="settings-subsection">
-            <legend>{t('settings.contentNavigation')}</legend>
-            <div id="global-text-height-row" class="settings-row">
-              <div>
-                <b>{t('settings.textHeight')}</b>
-                <p>{t('settings.textHeightHelp')}</p>
-              </div>
-              <button
-                class="settings-switch"
-                type="button"
-                id="global-altura-acompanha"
-                role="switch"
-                aria-label={t('settings.textHeight')}
-                aria-checked={contentScale.alturaAcompanha}
-                onclick={() => contentScale.toggleAltura()}
-              >
-                <span></span>
-              </button>
-            </div>
-            <div id="global-scroll-before-advance-row" class="settings-row">
-              <div>
-                <b>{t('settings.scrollBeforeAdvance')}</b>
-                <p>{t('settings.scrollBeforeAdvanceHelp')}</p>
-              </div>
-              <button
-                class="settings-switch"
-                type="button"
-                id="global-scroll-before-advance"
-                role="switch"
-                aria-label={t('settings.scrollBeforeAdvance')}
-                aria-checked={presentationNavigation.scrollBeforeAdvance}
-                onclick={() => presentationNavigation.toggleScrollBeforeAdvance()}
-              >
-                <span></span>
-              </button>
-            </div>
-          </fieldset>
         </section>
         <section id="global-live-session" class="appearance-panel" hidden={section !== 'live'}>
           <div class="settings-section-heading">
@@ -1848,277 +1884,6 @@
             </p>{/if}
         </section>
       </div>
-      <aside class="global-settings-preview" aria-label={t('settings.contextPreview')}>
-        <div class="global-settings-preview-heading">
-          <div><span>{previewTitle}</span><small>{t('settings.previewLive')}</small></div>
-          <span class="preview-live-dot" aria-hidden="true"></span>
-        </div>
-        {#if section === 'presentation'}
-          <div class="preview-dimensions-stage">
-            <div class="preview-dimensions-sheet" style:--preview-slide-ratio={slideRatio}>
-              <small>nuwell.studio</small><strong>Aa</strong><i></i><i></i>
-            </div>
-          </div>
-          <div class="preview-dimensions-summary">
-            <span>{t('settings.dimensionFormat')}</span><strong>
-              {t(
-                SLIDE_DIMENSION_PRESETS.find((preset) => preset.id === selectedDimensionPreset)?.labelKey ??
-                  'settings.presetCustom',
-              )}
-            </strong><small>{slideSizeLabel} · {t('settings.previewAspectRatio', { ratio: slideRatioLabel })}</small>
-          </div>
-          <div class="preview-state">
-            <span>{t('settings.proportion')}</span><span>
-              {t(presentationProportion.mode === 'slide' ? 'settings.proportionSlide' : 'settings.proportionTela')}
-            </span>
-          </div>
-          <p class="preview-caption">{t('settings.previewSlideDimensionsCaption')}</p>
-        {:else if section === 'motion'}
-          {#if animationPage === 'steps'}
-            <div
-              class="preview-animation-stage preview-animation-stage--detail"
-              data-mode={presentationMotion.animation.mode}
-              data-appear={presentationMotion.animation.appearStyle}
-              data-spotlight={presentationMotion.animation.spotlightStyle}
-              style={`--preview-fragment-duration:${220 / presentationMotion.animation.speed}ms;--preview-flash-duration:${900 / presentationMotion.animation.speed}ms`}
-            >
-              <div class="preview-animation-demo-head">
-                <small>{t(PREVIEW_CATEGORY_LABEL_KEYS[previewAnimationCategory])}</small><span>
-                  {presentationMotion.animation.mode === 'static'
-                    ? t('settings.previewAllAtOnce')
-                    : `${Math.min(previewAnimationStep + 1, previewAnimationUnitCount)} / ${previewAnimationUnitCount}`}
-                </span>
-              </div>
-              {#if previewAnimationCategory === 'text'}
-                <p class="preview-text-units">
-                  {#each previewTextParts as part, index (index)}<span
-                      class="preview-animation-fragment"
-                      data-fragment
-                      data-fragment-state={previewFragmentState(index)}
-                    >
-                      {part}
-                    </span>{/each}
-                </p>
-              {:else if previewAnimationCategory === 'list'}
-                {#if presentationMotion.animation.granularity.list === 'block'}<ul
-                    class="preview-list-units preview-animation-fragment"
-                    data-fragment
-                    data-fragment-state={previewFragmentState(0)}
-                  >
-                    <li>Definir a pergunta</li>
-                    <li>Organizar os dados</li>
-                    <li>Comparar os resultados</li>
-                  </ul>
-                {:else}<ul class="preview-list-units">
-                    {#each ['Definir a pergunta', 'Organizar os dados', 'Comparar os resultados'] as item, index (item)}<li
-                        class="preview-animation-fragment"
-                        data-fragment
-                        data-fragment-state={previewFragmentState(index)}
-                      >
-                        {item}
-                      </li>{/each}
-                  </ul>{/if}
-              {:else if previewAnimationCategory === 'table'}
-                <table
-                  class="preview-table"
-                  class:preview-animation-fragment={presentationMotion.animation.granularity.table === 'table'}
-                  data-fragment={presentationMotion.animation.granularity.table === 'table' ? '' : undefined}
-                  data-fragment-state={presentationMotion.animation.granularity.table === 'table'
-                    ? previewFragmentState(0)
-                    : undefined}
-                >
-                  <thead>
-                    <tr
-                      class:preview-animation-fragment={presentationMotion.animation.granularity.table === 'row'}
-                      data-fragment={presentationMotion.animation.granularity.table === 'row' ? '' : undefined}
-                      data-fragment-state={presentationMotion.animation.granularity.table === 'row'
-                        ? previewFragmentState(0)
-                        : undefined}
-                    >
-                      {#each ['Item', 'Antes', 'Depois'] as cell, cellIndex (cell)}<th
-                          scope="col"
-                          class:preview-animation-fragment={presentationMotion.animation.granularity.table === 'cell'}
-                          data-fragment={presentationMotion.animation.granularity.table === 'cell' ? '' : undefined}
-                          data-fragment-state={presentationMotion.animation.granularity.table === 'cell'
-                            ? previewFragmentState(cellIndex)
-                            : undefined}
-                        >
-                          {cell}
-                        </th>{/each}
-                    </tr>
-                  </thead><tbody>
-                    {#each [['A', '12', '18'], ['B', '9', '14']] as row, rowIndex (row[0])}<tr
-                        class:preview-animation-fragment={presentationMotion.animation.granularity.table === 'row'}
-                        data-fragment={presentationMotion.animation.granularity.table === 'row' ? '' : undefined}
-                        data-fragment-state={presentationMotion.animation.granularity.table === 'row'
-                          ? previewFragmentState(rowIndex + 1)
-                          : undefined}
-                      >
-                        {#each row as cell, cellIndex (cell)}<td
-                            class:preview-animation-fragment={presentationMotion.animation.granularity.table === 'cell'}
-                            data-fragment={presentationMotion.animation.granularity.table === 'cell' ? '' : undefined}
-                            data-fragment-state={presentationMotion.animation.granularity.table === 'cell'
-                              ? previewFragmentState((rowIndex + 1) * 3 + cellIndex)
-                              : undefined}
-                          >
-                            {cell}
-                          </td>{/each}
-                      </tr>{/each}
-                  </tbody>
-                </table>
-              {:else if previewAnimationCategory === 'code'}
-                <pre
-                  class="preview-code-units"
-                  class:preview-animation-fragment={presentationMotion.animation.granularity.code === 'block'}
-                  data-fragment={presentationMotion.animation.granularity.code === 'block' ? '' : undefined}
-                  data-fragment-state={presentationMotion.animation.granularity.code === 'block'
-                    ? previewFragmentState(0)
-                    : undefined}>{#each ['// calcula a força', 'const f = m * a', '// retorna o resultado', 'return f'] as line, index (line)}<span
-                      class:preview-animation-fragment={presentationMotion.animation.granularity.code !== 'block'}
-                      data-fragment={presentationMotion.animation.granularity.code !== 'block' ? '' : undefined}
-                      data-fragment-state={presentationMotion.animation.granularity.code === 'line'
-                        ? previewFragmentState(index)
-                        : presentationMotion.animation.granularity.code === 'group'
-                          ? previewFragmentState(Math.floor(index / 2))
-                          : undefined}>{line}</span
-                    >{/each}</pre>
-              {:else if presentationMotion.animation.granularity.block === 'parts'}
-                <div class="preview-complex-block">
-                  <strong
-                    class="preview-animation-fragment"
-                    data-fragment
-                    data-fragment-state={previewFragmentState(0)}
-                  >
-                    Teorema
-                  </strong>
-                  <p class="preview-animation-fragment" data-fragment data-fragment-state={previewFragmentState(1)}>
-                    A relação entre os lados do triângulo retângulo.
-                  </p>
-                  <b class="preview-animation-fragment" data-fragment data-fragment-state={previewFragmentState(2)}>
-                    a² + b² = c²
-                  </b>
-                </div>
-              {:else}
-                <div
-                  class="preview-complex-block preview-animation-fragment"
-                  data-fragment
-                  data-fragment-state={previewFragmentState(0)}
-                >
-                  <strong>Teorema</strong>
-                  <p>A relação entre os lados do triângulo retângulo.</p>
-                  <b>a² + b² = c²</b>
-                </div>
-              {/if}
-              <span>
-                {presentationMotion.animation.mode === 'static'
-                  ? t('settings.previewAllAtOnce')
-                  : presentationMotion.animation.mode === 'spotlight'
-                    ? t('settings.previewSpotlightStep')
-                    : t('settings.previewStepByStep')}
-              </span>
-            </div>
-          {:else if animationPage === 'overview'}
-            <div
-              class="preview-animation-stage"
-              data-mode={presentationMotion.animation.mode}
-              data-appear={presentationMotion.animation.appearStyle}
-              data-spotlight={presentationMotion.animation.spotlightStyle}
-              style={`--preview-fragment-duration:${220 / presentationMotion.animation.speed}ms;--preview-flash-duration:${900 / presentationMotion.animation.speed}ms`}
-            >
-              <small>01 · 03</small><strong>F = m · a</strong>
-              <div class="preview-animation-steps">
-                <div class="preview-animation-fragment first" data-fragment-state={previewFragmentState(0)}>
-                  <i></i><i></i>
-                </div>
-                <div class="preview-animation-fragment current" data-fragment-state={previewFragmentState(1)}>
-                  <i></i><i></i>
-                </div>
-                <div class="preview-animation-fragment last" data-fragment-state={previewFragmentState(2)}>
-                  <i></i><i></i>
-                </div>
-              </div>
-              <span>
-                {presentationMotion.animation.mode === 'static'
-                  ? t('settings.previewAllAtOnce')
-                  : presentationMotion.animation.mode === 'spotlight'
-                    ? t('settings.previewSpotlightStep')
-                    : t('settings.previewStepByStep')}
-              </span>
-            </div>
-          {/if}
-          {#if animationPage === 'equations'}
-            <div class="preview-equation-morph">
-              <small>{t('settings.previewEquationMorph')}</small><MorphEquation
-                rows={EQUATION_PREVIEW_ROWS}
-                staticLatex={EQUATION_PREVIEW_LATEX}
-                startStep={0}
-                currentStep={previewAnimationStep}
-                mode={presentationMotion.animation.equationMorph ? 'reveal' : 'static'}
-                style={presentationMotion.animation.equationMorphStyle}
-                completionView={presentationMotion.animation.equationMorphCompletionView}
-                speedFactor={1 / presentationMotion.animation.speed}
-              />
-            </div>
-          {/if}
-          <p class="preview-caption">{t('settings.previewAnimationCaption')}</p>
-        {:else if section === 'timer'}
-          <div
-            class="preview-timer-stage"
-            data-enabled={editor.timerEnabled}
-            data-state={presentationTimer.snapshot.finished || presentationTimer.snapshot.secondsLeft <= 0
-              ? 'finished'
-              : presentationTimer.snapshot.running
-                ? 'running'
-                : 'paused'}
-          >
-            <div class="preview-timer-slide"><small>01</small><strong>Aa</strong><i></i><i></i></div>
-            <div class="preview-timer-readout">
-              <span>
-                {presentationTimer.snapshot.finished || presentationTimer.snapshot.secondsLeft <= 0
-                  ? t('timer.finished')
-                  : presentationTimer.snapshot.running
-                    ? t('timer.remaining')
-                    : t('timer.paused')}
-              </span><strong><Icon name="clock" />{formatTimerClock(presentationTimer.snapshot.secondsLeft)}</strong>
-            </div>
-          </div>
-          <p class="preview-caption">{t('settings.previewTimerCaption')}</p>
-        {:else if section === 'live'}
-          <div class="preview-live-session" data-state={livePaused ? 'paused' : 'active'}>
-            <small>{t('settings.liveSession')}</small>
-            <strong class="preview-live-session-code">
-              {sessionStore.accessCode || sessionStore.sessionId || '---- ----'}
-            </strong>
-            <div class="preview-state">
-              <span>{livePaused ? t('settings.liveSessionPaused') : t('settings.liveSessionActive')}</span>
-              <span>{t('settings.liveSessionCode')}</span>
-            </div>
-          </div>
-          <p class="preview-caption">{t('settings.liveSessionDescription')}</p>
-        {:else if section === 'appearance'}
-          <div class="preview-workspace-stage">
-            <div class="preview-workspace-toolbar"><i></i><span>{editor.zoom}%</span><i></i></div>
-            <div class="preview-workspace-body">
-              <div class="preview-workspace-rail"><i></i><i></i><i class="active"></i><i></i></div>
-              <div class="preview-workspace-slide" style:transform={`scale(${editor.zoom / 100})`}>
-                {#if editor.showSlideLabels}<small>CATEGORIA · 03</small>{/if}<strong>Aa</strong><i></i><i
-                ></i>{#if editor.showSlideLabels}<span class="preview-workspace-slide-footer">
-                    RODAPÉ · CRÉDITO
-                  </span>{/if}{#if editor.showSlideCounter}<span class="preview-workspace-slide-counter">
-                    3 / 16
-                  </span>{/if}
-              </div>
-            </div>
-            <div class="preview-workspace-filmstrip" class:collapsed={editor.filmstripCollapsed}>
-              <i></i><i></i><i></i>
-            </div>
-          </div>
-          <p class="preview-caption">{t('settings.previewWorkspaceCaption')}</p>
-        {:else if section === 'advanced'}
-          <div class="preview-about"><strong>Nuwell</strong><small>v{VERSAO_NUWELL}</small></div>
-          <p class="preview-caption">{t('settings.aboutDescription')}</p>
-        {/if}
-      </aside>
     </div>
   </div>
 </JanelaFlutuante>

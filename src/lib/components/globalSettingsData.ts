@@ -3,23 +3,32 @@ import { t, type Idioma } from '../state/idioma.svelte';
 import type { PresentationMode } from '../slides/presentationMotionConfig';
 
 /** A lista é a fonte da união: incluir uma seção aqui já a exige nos `Record<Section, …>` abaixo. */
-export const SECTIONS = ['presentation', 'motion', 'timer', 'live', 'appearance', 'advanced'] as const;
+export const SECTIONS = [
+  'dimensions',
+  'blocks',
+  'projection',
+  'surround',
+  'transition',
+  'animation',
+  'timer',
+  'live',
+  'theme',
+  'workspace',
+  'advanced',
+] as const;
 export type Section = (typeof SECTIONS)[number];
 
 /**
  * Seções antigas que ainda podem estar gravadas na memória da janela ou ser
- * chamadas por código existente. O mapa mantém `open('dimensions')` e afins
- * funcionando depois da reorganização em seis seções.
+ * chamadas por código existente. O mapa mantém `open('presentation')`, `open('motion')`
+ * e afins funcionando depois da reorganização em onze seções curtas.
  */
 export const SECTION_ALIASES: Record<string, Section> = {
-  project: 'presentation',
-  dimensions: 'presentation',
-  transition: 'motion',
-  animation: 'motion',
-  timer: 'timer',
-  live: 'live',
-  workspace: 'appearance',
-  accent: 'appearance',
+  presentation: 'dimensions',
+  project: 'dimensions',
+  motion: 'transition',
+  appearance: 'theme',
+  accent: 'theme',
   about: 'advanced',
 };
 
@@ -31,24 +40,20 @@ export function resolveSection(value: unknown): Section | undefined {
 }
 
 export const CATEGORY_LABEL_KEYS: Record<Section, string> = {
-  presentation: 'settings.presentationAndLayout',
-  motion: 'settings.motionAndSteps',
-  timer: 'settings.timerAndNavigation',
+  dimensions: 'settings.tabDimensions',
+  blocks: 'settings.tabBlocks',
+  projection: 'settings.tabProjection',
+  surround: 'settings.tabSurround',
+  transition: 'settings.tabTransition',
+  animation: 'settings.tabAnimation',
+  timer: 'settings.tabTimer',
   live: 'settings.liveSession',
-  appearance: 'settings.appearanceAndEditor',
+  theme: 'settings.tabTheme',
+  workspace: 'settings.tabWorkspace',
   advanced: 'settings.advancedAndAbout',
-};
-export const PREVIEW_TITLE_KEYS: Record<Section, string> = {
-  presentation: 'settings.previewPresentation',
-  motion: 'settings.previewMotion',
-  timer: 'settings.previewTimer',
-  live: 'settings.previewProjection',
-  appearance: 'settings.previewWorkspace',
-  advanced: 'settings.previewAbout',
 };
 
 export type AnimationPage = 'overview' | 'steps' | 'equations';
-export type PreviewAnimationCategory = 'text' | 'list' | 'table' | 'code' | 'block';
 
 export const ANIMATION_PAGE_TITLE_KEYS: Record<AnimationPage, string> = {
   overview: 'settings.animation',
@@ -59,13 +64,6 @@ export const ANIMATION_PAGE_HELP_KEYS: Record<AnimationPage, string> = {
   overview: 'settings.animationOverviewHelp',
   steps: 'settings.animationStepsHelp',
   equations: 'settings.animationEquationsHelp',
-};
-export const PREVIEW_CATEGORY_LABEL_KEYS: Record<PreviewAnimationCategory, string> = {
-  text: 'settings.longText',
-  list: 'settings.lists',
-  table: 'settings.tableGranularity',
-  code: 'settings.codeGranularity',
-  block: 'settings.complexBlocks',
 };
 
 export type SearchEntry = {
@@ -136,14 +134,7 @@ export const EQUATION_MORPH_COMPLETION = [
   { id: 'all', label: 'Todas as linhas', labelEn: 'All lines' },
 ];
 
-/** Passo da prévia animada: etapas do conteúdo avançam mais rápido que as linhas da equação. */
-export const PREVIEW_STEPS_INTERVAL_MS = 650;
-export const PREVIEW_EQUATIONS_INTERVAL_MS = 1400;
-export const PREVIEW_EQUATION_ROW_COUNT = 3;
 export const SEARCH_HIT_HIGHLIGHT_MS = 1600;
-
-export const EQUATION_PREVIEW_ROWS = ['2x + 4 &= 10', '2x &= 6', 'x &= 3'];
-export const EQUATION_PREVIEW_LATEX = String.raw`\begin{aligned}2x + 4 &= 10 \\ 2x &= 6 \\ x &= 3\end{aligned}`;
 
 /** Estado reativo lido pelo índice: o chamador lê dentro de um `$derived` para manter a dependência. */
 interface SearchIndexState {
@@ -165,13 +156,17 @@ export function buildSearchIndex({
     kind: 'category',
     terms: (
       {
-        presentation:
-          'apresentação presentation layout metadados dimensões formato proporção projeção blocos margem curvatura contador rótulos identificação presets perfis',
-        motion: 'movimento motion transição animation animação etapas velocidades equações morph granularidade',
-        timer: 'cronômetro timer relógio autoavanço tempo rolagem scroll navegação avançar',
+        dimensions:
+          'apresentação presentation metadados dimensões formato largura altura unidade monitor presets perfis',
+        blocks: 'blocos margem curvatura cantos raio espaçamento contador rótulos identificação rodapé crédito',
+        projection: 'projeção proporção tela cheia fullscreen rolagem scroll overflow altura avançar',
+        surround: 'moldura surround tela cheia fundo imagem logo marca opacidade intensidade',
+        transition: 'transição transições movimento troca mudança slide velocidade',
+        animation: 'animação animações passos etapas revelar spotlight destaque equações morph granularidade',
+        timer: 'cronômetro timer relógio autoavanço tempo duração horário término',
         live: 'sessão ao vivo live session pausar retomar código alunos',
-        appearance:
-          'aparência appearance editor tema claro escuro accent cor destaque idioma language zoom mesa slides filmstrip densidade marca logo tela cheia',
+        theme: 'aparência tema claro escuro accent cor destaque idioma language',
+        workspace: 'editor área edição zoom mesa slides filmstrip miniaturas entropia densidade',
         advanced:
           'avançado advanced sobre about versão version pdf normalizar auto-embed execução código unkernel erofs judge0 changelog licença',
       } satisfies Record<Section, string>
@@ -179,85 +174,85 @@ export function buildSearchIndex({
   }));
   const settings = [
     {
-      section: 'presentation',
+      section: 'dimensions',
       label: language === 'pt-BR' ? 'Metadados da apresentação' : 'Presentation metadata',
       target: 'global-deck-metadata',
       terms: 'autor instituição assunto referências metadata author institution subject references',
     },
     {
-      section: 'presentation',
+      section: 'dimensions',
       label: t('settings.dimensionFormat'),
       target: 'global-slide-format',
       terms: 'formato predefinido predefinição preset hd full hd 2.5k 4k a4',
     },
     {
-      section: 'presentation',
+      section: 'dimensions',
       label: t('settings.dimensionUnit'),
       target: 'global-slide-unit',
       terms: 'unidade pixels px centímetros cm medida',
     },
     {
-      section: 'presentation',
+      section: 'dimensions',
       label: t('settings.slideWidth'),
       target: 'global-slide-width',
       terms: 'largura width horizontal',
     },
     {
-      section: 'presentation',
+      section: 'dimensions',
       label: t('settings.slideHeight'),
       target: 'global-slide-height',
       terms: 'altura height vertical',
     },
     {
-      section: 'presentation',
+      section: 'projection',
       label: t('settings.proportion'),
       target: 'presentation-proportion',
       terms: 'proporção proporcao proporcional aspecto aspect ratio tela cheia fullscreen preencher fill slide',
     },
     {
-      section: 'presentation',
+      section: 'blocks',
       label: t('settings.blockRadius'),
       target: 'global-block-radius',
       terms: 'curvatura borda bordas cantos arredondado raio radius corner rounded retos',
     },
     {
-      section: 'presentation',
+      section: 'blocks',
       label: t('settings.blockSpacing'),
       target: 'global-block-spacing',
       terms: 'espaçamento espaço padding gap margem entre blocos distância spacing',
     },
     {
-      section: 'presentation',
+      section: 'blocks',
       label: t('settings.slideMargin'),
       target: 'global-slide-margin',
       terms: 'margem borda bordas slide padding espaço afastamento margin edge',
     },
     {
-      section: 'presentation',
+      section: 'blocks',
       label: t('settings.slideCounter'),
       target: 'global-slide-counter',
       terms: 'contador número slide slides apresentação counter number',
     },
     {
-      section: 'presentation',
+      section: 'blocks',
       label: t('settings.slideLabels'),
       target: 'global-slide-labels',
       terms: 'rótulo rótulos categoria número rodapé crédito labels category number footer credits',
     },
     {
-      section: 'motion',
+      section: 'transition',
       label: t('settings.transitionBetween'),
       target: 'global-transition-options',
       terms: 'transição troca mudança slide',
     },
     {
-      section: 'motion',
+      section: 'transition',
       label: t('settings.speed'),
       target: 'slide-transition-speed',
       terms: 'velocidade duração rápida lenta transição',
     },
     {
-      section: 'motion',
+      section: 'animation',
       label: t('settings.animationContent'),
       target: 'global-animation-options',
       terms: 'animação conteúdo aparecer',
@@ -265,7 +260,7 @@ export function buildSearchIndex({
     ...(animationMode === 'reveal'
       ? [
           {
-            section: 'motion' as Section,
+            section: 'animation' as Section,
             label: t('settings.fragments'),
             target: 'global-animation-appear-style',
             terms: 'fragmentos etapas entrada',
@@ -275,7 +270,7 @@ export function buildSearchIndex({
     ...(animationMode === 'spotlight'
       ? [
           {
-            section: 'motion' as Section,
+            section: 'animation' as Section,
             label: t('settings.highlightStyle'),
             target: 'global-animation-spotlight-style',
             terms: 'destaque estilo foco',
@@ -285,7 +280,7 @@ export function buildSearchIndex({
     ...(animationMode !== 'static'
       ? [
           {
-            section: 'motion' as Section,
+            section: 'animation' as Section,
             label: t('settings.appearSpeed'),
             target: 'fragment-speed',
             terms: 'velocidade duração rápida lenta animação',
@@ -293,56 +288,56 @@ export function buildSearchIndex({
         ]
       : []),
     {
-      section: 'motion',
+      section: 'animation',
       animationPage: 'steps',
       label: t('settings.animationSteps'),
       target: 'global-animation-page-title',
       terms: 'etapas conteúdo granularidade content steps granularity',
     },
     {
-      section: 'motion',
+      section: 'animation',
       animationPage: 'equations',
       label: t('settings.animationEquations'),
       target: 'global-animation-page-title',
       terms: 'equações formulas equations latex morph',
     },
     {
-      section: 'motion',
+      section: 'animation',
       animationPage: 'steps',
       label: t('settings.complexBlocks'),
       target: 'global-animation-blocks',
       terms: 'blocos complexos partes',
     },
     {
-      section: 'motion',
+      section: 'animation',
       animationPage: 'steps',
       label: t('settings.tableGranularity'),
       target: 'global-animation-table',
       terms: 'tabela tabelas linha célula table row cell',
     },
     {
-      section: 'motion',
+      section: 'animation',
       animationPage: 'steps',
       label: t('settings.codeGranularity'),
       target: 'global-animation-code',
       terms: 'código bloco linha grupo code block line group',
     },
     {
-      section: 'motion',
+      section: 'animation',
       animationPage: 'steps',
       label: t('settings.longText'),
       target: 'global-animation-text',
       terms: 'texto sentença trecho',
     },
     {
-      section: 'motion',
+      section: 'animation',
       animationPage: 'steps',
       label: t('settings.lists'),
       target: 'global-animation-list',
       terms: 'lista item',
     },
     {
-      section: 'motion',
+      section: 'animation',
       animationPage: 'equations',
       label: t('settings.equationMorph'),
       target: 'global-equation-morph',
@@ -351,14 +346,14 @@ export function buildSearchIndex({
     ...(equationMorph
       ? [
           {
-            section: 'motion' as Section,
+            section: 'animation' as Section,
             animationPage: 'equations' as AnimationPage,
             label: t('settings.equationMorphStyle'),
             target: 'global-equation-morph-style',
             terms: 'equação morph estilo efeito caixa deslizar zoom',
           },
           {
-            section: 'motion' as Section,
+            section: 'animation' as Section,
             animationPage: 'equations' as AnimationPage,
             label: t('settings.equationMorphCompletion'),
             target: 'global-equation-morph-completion',
@@ -412,13 +407,13 @@ export function buildSearchIndex({
       terms: 'modo horário final end time mode termina termina às fim apresentação deadline hora',
     },
     {
-      section: 'timer',
+      section: 'projection',
       label: t('settings.textHeight'),
       target: 'global-altura-acompanha',
       terms: 'rolagem scroll overflow conteúdo altura permitir',
     },
     {
-      section: 'timer',
+      section: 'projection',
       label: t('settings.scrollBeforeAdvance'),
       target: 'global-scroll-before-advance',
       terms: 'rolar scroll rolagem avançar passar slide etapa setas teclado overflow',
@@ -448,67 +443,67 @@ export function buildSearchIndex({
       terms: 'desconectar alunos disconnect students sessão ao vivo',
     },
     {
-      section: 'appearance',
+      section: 'theme',
       label: t('settings.searchTheme'),
       target: 'global-theme-light',
       terms: 'tema theme claro escuro light dark aparência',
     },
     ...ACENTO_OPCOES.map((opcao) => ({
-      section: 'appearance' as Section,
+      section: 'theme' as Section,
       label: language === 'pt-BR' ? opcao.rotulo : t(`accent.${opcao.value}`),
       target: `global-accent-${opcao.value}`,
       terms: `${opcao.value} cor destaque accent color padrão default`,
     })),
     {
-      section: 'appearance',
+      section: 'theme',
       label: t('language.label'),
       target: 'global-language',
       terms: 'idioma language português english interface',
     },
     {
-      section: 'appearance',
+      section: 'workspace',
       label: t('settings.slideZoom'),
       target: 'zoom',
       terms: 'zoom tamanho escala ampliar reduzir',
     },
     {
-      section: 'appearance',
+      section: 'workspace',
       label: t('settings.filmstrip'),
       target: 'global-filmstrip',
       terms: 'miniaturas slides faixa thumbnails mesa',
     },
     {
-      section: 'appearance',
+      section: 'workspace',
       label: t('settings.entropyAlerts'),
       target: 'global-entropy-alerts',
       terms: 'entropia entropy densidade visual alertas red flag sobrecarga carga visual density alerts overload',
     },
     {
-      section: 'appearance',
+      section: 'surround',
       label: t('settings.surroundIntensity'),
       target: 'presentation-surround-intensity',
       terms: 'intensidade saturação saturacao fundo background intensity saturation',
     },
     {
-      section: 'appearance',
+      section: 'surround',
       label: t('settings.surroundImage'),
       target: 'presentation-surround-image-button',
       terms: 'imagem image logo logomarca ícone icone icon marca capivara instituição institution upload',
     },
     {
-      section: 'appearance',
+      section: 'surround',
       label: t('settings.surroundImagePosition'),
       target: 'presentation-surround-image-position',
       terms: 'posição posicao canto position corner',
     },
     {
-      section: 'appearance',
+      section: 'surround',
       label: t('settings.surroundImageSize'),
       target: 'presentation-surround-image-size',
       terms: 'tamanho size dimensões dimensions',
     },
     {
-      section: 'appearance',
+      section: 'surround',
       label: t('settings.surroundImageOpacity'),
       target: 'presentation-surround-image-opacity',
       terms: 'opacidade opacity transparência transparency',

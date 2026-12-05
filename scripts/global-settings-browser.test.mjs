@@ -132,6 +132,13 @@ test(
               parseFloat(getComputedStyle(frame).paddingBottom),
           };
         });
+      await t.test('as configurações ocupam o espaço à direita da navegação', async () => {
+        await nav('dimensions');
+        assert.equal(await dialog.locator('.global-settings-preview').count(), 0);
+        const corpo = await dialog.locator('.composition-settings-body').boundingBox();
+        const campos = await dialog.locator('.settings-panels').boundingBox();
+        near(campos.x + campos.width, corpo.x + corpo.width);
+      });
       await t.test('zoom 100% ocupa o espaço útil; 60% altera quadro e moldura; reset restaura', async () => {
         await nav('workspace');
         const full = await geometry();
@@ -143,10 +150,6 @@ test(
         near(small.frame, small.width);
         assert.equal(small.scale, 'none');
         assert.equal((await state()).zoom, 60);
-        const previewScale = await page
-          .locator('.preview-workspace-slide')
-          .evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a);
-        near(previewScale, 0.6, 0.001);
         await dialog.locator('.janela-alca .janela-acoes > button').last().click();
         await settle();
         near((await geometry()).width, full.width * 0.6);
@@ -205,7 +208,7 @@ test(
         },
       );
       await t.test('rótulos saem do DOM, contador e altura/rolagem respondem aos switches', async () => {
-        await nav('workspace');
+        await nav('blocks');
         await page.locator('#global-slide-labels').click();
         await settle();
         assert.equal(
@@ -217,6 +220,7 @@ test(
           0,
         );
         await page.locator('#global-slide-counter').click();
+        await nav('projection');
         await page.locator('#global-altura-acompanha').click();
         await page.locator('#global-scroll-before-advance').click();
         await settle();
@@ -340,16 +344,16 @@ test(
         await page.locator('#global-timer-seconds').fill('600');
       });
       await t.test('nome, metadados, idioma e cores alteram os consumidores reais', async () => {
-        await nav('project');
+        await nav('dimensions');
         await page.locator('#project-title').fill('Título atualizado pela auditoria');
         await page.locator('#global-deck-metadata').click();
         await page.locator('#deck-metadata-author').fill('Autora de teste');
         await page.locator('.deck-metadata-dialog button[type="submit"]').click();
         assert.equal((await state()).metadata.autor, 'Autora de teste');
         assert.equal((await state()).title, 'Título atualizado pela auditoria');
+        await nav('theme');
         await page.locator('#global-language [role="radio"]').nth(1).click();
         assert.equal(await page.locator('html').getAttribute('lang'), 'en-US');
-        await nav('accent');
         for (const button of await page.locator('[id^="global-accent-"][role="radio"]').all()) {
           const expected = (await button.getAttribute('id')).replace('global-accent-', '');
           await button.click();
@@ -362,7 +366,7 @@ test(
         }
       });
       await t.test('fundo e marca da apresentação são ajustáveis, pesquisáveis e persistem', async () => {
-        await nav('accent');
+        await nav('surround');
         await page.locator('#global-settings-search').fill('logo');
         await page.getByRole('option', { name: 'Image or logo Setting' }).click();
         await settle();
@@ -383,7 +387,10 @@ test(
             'base64',
           ),
         });
-        await page.locator('.preview-surround-stage .surround-image-mark').waitFor();
+        await page.waitForFunction(async () => {
+          const { presentationSurround } = await import('/src/lib/state/presentationSurround.svelte.ts');
+          return Boolean(presentationSurround.image);
+        });
         const settings = await state();
         assert.deepEqual(settings.surround, {
           intensity: 55,
@@ -400,7 +407,6 @@ test(
           const dialog = document.querySelector('#presentation-dialog'),
             mark = dialog.querySelector('.presentation-surround-image img');
           return {
-            background: getComputedStyle(dialog).backgroundColor,
             width: getComputedStyle(mark).width,
             viewportWidth: window.innerWidth,
             opacity: getComputedStyle(mark).opacity,
@@ -410,17 +416,13 @@ test(
         assert.equal(preview.position, 'bottom-left');
         assert.equal(preview.opacity, '0.65');
         near(parseFloat(preview.width), preview.viewportWidth * 0.18);
-        assert.equal(
-          preview.background,
-          await page.locator('.preview-surround-stage').evaluate((el) => getComputedStyle(el).backgroundColor),
-        );
         await page.keyboard.press('Escape');
         await page.locator('#presentation-dialog').waitFor({ state: 'hidden' });
       });
       await t.test('preferências e dimensões sobrevivem ao F5 e reabrem a categoria ativa', async () => {
         await nav('workspace');
         await page.locator('#zoom').fill('73');
-        await nav('accent');
+        await nav('theme');
         const before = await state();
         await page.evaluate(async () => {
           const { autossave } = await import('/src/lib/projetos/autossave.svelte.ts');
@@ -454,7 +456,7 @@ test(
         ])
           assert.deepEqual(after[key], before[key], key);
         assert.equal(await page.locator('html').getAttribute('lang'), 'en-US');
-        assert.equal(await page.locator('[data-global-section="accent"]').getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.locator('[data-global-section="theme"]').getAttribute('aria-pressed'), 'true');
         near(
           (await geometry()).width,
           Math.min((await geometry()).availableWidth, ((await geometry()).availableHeight * 16) / 9) * 0.73,
@@ -475,7 +477,8 @@ test(
         await nav('dimensions');
         await page.locator('#global-slide-format').selectOption('4k');
         await settle();
-        assert.match(await page.locator('.preview-dimensions-summary small').textContent(), /3840\s*×\s*2160 px.*16:9/);
+        assert.equal(await page.locator('#global-slide-width').inputValue(), '3840');
+        assert.equal(await page.locator('#global-slide-height').inputValue(), '2160');
         await page.keyboard.press('Escape');
         await dialog.waitFor({ state: 'hidden' });
         await page.locator('#file-menu-trigger').click();
