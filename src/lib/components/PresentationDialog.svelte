@@ -109,6 +109,10 @@
   let launchError = $state('');
   let timerHoldExpanded = $state(false);
   let notasVisiveis = $state(false);
+  let notasHoldAtivo = $state(false);
+  const NOTES_HOLD_THRESHOLD_MS = 220;
+  let notasKeyDownAt: number | null = null;
+  let notasAntesDaTecla = false;
   let lupaAtiva = $state(false);
   /** Tela apagada do apresentador: preta (B) ou branca (W). */
   let telaApagada = $state<'preta' | 'branca' | null>(null);
@@ -181,6 +185,18 @@
   const codigoDaSessao = $derived(sessionStore.accessCode || sessionStore.sessionId);
   const codigoFormatado = $derived(formatarCodigoAcesso(codigoDaSessao || '--------'));
   const podeMostrarSessao = $derived(temBackend() || Boolean(codigoDaSessao));
+  const temAtividadeNoSlide = $derived(
+    slide.blocks.some(
+      (b) =>
+        b.type === 'atividade' ||
+        (b.type === 'codigo' &&
+          Boolean(b.data.atividades) &&
+          (b.data.atividades?.typing !== false || b.data.atividades?.reconstruction !== false)),
+    ) ||
+      Boolean(liveActivityStore.activeProgress) ||
+      Boolean(codeActivityStore.activeProgress),
+  );
+  const podeMostrarBotaoSessao = $derived(podeMostrarSessao && temAtividadeNoSlide);
   const caminhoDeEntrada = $derived(`/join?code=${encodeURIComponent(codigoDaSessao)}`);
   const urlDeEntrada = $derived(
     typeof window === 'undefined' ? caminhoDeEntrada : `${window.location.origin}${caminhoDeEntrada}`,
@@ -581,6 +597,29 @@
       if (fragmentScroll === controller) fragmentScroll = null;
     }
   }
+
+  /**
+   * Esconde a barra de rolagem vertical fantasma quando todo o conteúdo VISÍVEL
+   * cabe na tela (ex.: blocos futuros ainda ocultos com `opacity: 0` no modo revelar).
+   */
+  $effect(() => {
+    if (!presentationOpen) return;
+    void slideIndex;
+    void currentStep;
+    void slideAnimation.mode;
+    void contentScale.value;
+    void larguraJanela;
+    void alturaJanela;
+    void deveRolarConteudo;
+    const frame = requestAnimationFrame(() => {
+      const scroller = activeSlideScroller();
+      if (!scroller) return;
+      const semRolagemVisivel = visibleSlideScrollLimit(scroller) <= 4;
+      scroller.toggleAttribute('data-sem-rolagem-visivel', semRolagemVisivel);
+      if (semRolagemVisivel && scroller.scrollTop > 0) scroller.scrollTop = 0;
+    });
+    return () => cancelAnimationFrame(frame);
+  });
 
   /** Rola o conteúdo excedente; a navegação retoma quando chega à borda. */
   function scrollWithinSlide(direction: 1 | -1, event: KeyboardEvent): boolean {
@@ -1024,7 +1063,10 @@
       }
       if (k === 'n' && notasDoSlide) {
         event.preventDefault();
-        notasVisiveis = !notasVisiveis;
+        if (event.repeat) return;
+        notasKeyDownAt = Date.now();
+        notasAntesDaTecla = notasVisiveis;
+        if (!notasVisiveis) notasHoldAtivo = true;
         return;
       }
       if (k === 'l' && temImagemNoSlide) {
@@ -1063,11 +1105,21 @@
   }
 
   function onKeyup(event: KeyboardEvent) {
-    if (event.key.toLowerCase() === 't') timerHoldExpanded = false;
+    const k = event.key.toLowerCase();
+    if (k === 't') timerHoldExpanded = false;
+    if (k === 'n' && notasKeyDownAt !== null) {
+      const segurou = Date.now() - notasKeyDownAt >= NOTES_HOLD_THRESHOLD_MS;
+      notasKeyDownAt = null;
+      notasHoldAtivo = false;
+      if (segurou) notasVisiveis = false;
+      else notasVisiveis = !notasAntesDaTecla;
+    }
   }
 
   function onWindowBlur() {
     timerHoldExpanded = false;
+    notasHoldAtivo = false;
+    notasKeyDownAt = null;
   }
 
   function togglePresentationTimer() {
@@ -1099,6 +1151,8 @@
     presentationOpen = false;
     timerHoldExpanded = false;
     notasVisiveis = false;
+    notasHoldAtivo = false;
+    notasKeyDownAt = null;
     lupaAtiva = false;
     telaApagada = null;
     gradeAberta = false;
@@ -1341,29 +1395,7 @@
           ↓
         </button>
       {/if}
-      <span
-        class="present-tool-wrap"
-        title={notasDoSlide
-          ? idioma.atual === 'pt-BR'
-            ? 'Notas do apresentador (N)'
-            : 'Speaker notes (N)'
-          : idioma.atual === 'pt-BR'
-            ? 'Este slide não tem anotações'
-            : 'This slide has no notes'}
-      >
-        <button
-          type="button"
-          class="present-tool-btn"
-          class:is-active={notasVisiveis}
-          aria-pressed={notasVisiveis}
-          disabled={!notasDoSlide}
-          aria-label={idioma.atual === 'pt-BR' ? 'Notas do apresentador (N)' : 'Speaker notes (N)'}
-          onclick={() => (notasVisiveis = !notasVisiveis)}
-        >
-          <Icon name="paragraph" /><span>{idioma.atual === 'pt-BR' ? 'Notas' : 'Notes'}</span>
-        </button>
-      </span>
-      {#if podeMostrarSessao}
+      {#if podeMostrarBotaoSessao}
         <button
           type="button"
           class="present-tool-btn"
@@ -1509,7 +1541,7 @@
       {/if}
     </div>
   {/if}
-  {#if presentationOpen && notasVisiveis && notasDoSlide}
+  {#if presentationOpen && (notasVisiveis || notasHoldAtivo) && notasDoSlide}
     <aside
       class="present-speaker-notes"
       aria-label={idioma.atual === 'pt-BR' ? 'Notas do apresentador' : 'Speaker notes'}
@@ -1520,7 +1552,10 @@
           type="button"
           class="icon-control"
           aria-label={idioma.atual === 'pt-BR' ? 'Fechar notas' : 'Close notes'}
-          onclick={() => (notasVisiveis = false)}
+          onclick={() => {
+            notasVisiveis = false;
+            notasHoldAtivo = false;
+          }}
         >
           <Icon name="close" />
         </button>
@@ -1597,9 +1632,9 @@
 
   .present-speaker-notes {
     position: fixed;
-    inset-inline-start: max(16px, env(safe-area-inset-left));
-    inset-block-end: max(72px, calc(env(safe-area-inset-bottom) + 64px));
-    width: min(420px, calc(100vw - 32px));
+    inset-inline-end: max(16px, env(safe-area-inset-right));
+    inset-block-end: max(68px, calc(env(safe-area-inset-bottom) + 66px));
+    width: min(460px, calc(100vw - 32px));
     max-height: min(38vh, 300px);
     display: flex;
     flex-direction: column;
@@ -1664,18 +1699,6 @@
     .present-tool-btn {
       transition: none;
     }
-  }
-  .present-tool-wrap {
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .present-tool-wrap .present-tool-btn:disabled {
-    pointer-events: none;
-  }
-
-  .present-tool-wrap:has(.present-tool-btn:disabled) {
-    cursor: not-allowed;
   }
 
   .present-screen-blank {

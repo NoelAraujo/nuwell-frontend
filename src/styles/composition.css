@@ -2598,6 +2598,10 @@
   scrollbar-gutter: stable;
   padding-right: 0.4cqw;
 }
+#presentation-dialog .deck-content[data-rolagem][data-sem-rolagem-visivel] {
+  overflow-y: hidden;
+  scrollbar-gutter: auto;
+}
 .deck-content[data-rolagem] > * {
   min-height: 5cqw;
 }
