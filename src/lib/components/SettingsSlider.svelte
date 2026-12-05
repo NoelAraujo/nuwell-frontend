@@ -63,3 +63,66 @@
     <span>{minLabel ?? format(min)}</span><span>{maxLabel ?? format(max)}</span>
   </div>
 </div>
+
+<style>
+  .settings-slider-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 14px;
+    min-width: 0;
+  }
+  .settings-slider-row > div:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .settings-slider-row label {
+    display: block;
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .settings-slider-value {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .settings-slider-value .icon-control {
+    width: 28px;
+    min-height: 28px;
+    padding: 4px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+  }
+  .settings-slider-value :global(svg) {
+    width: 16px;
+    height: 16px;
+  }
+  .settings-slider-row > input {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .settings-slider-limits {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    margin-top: -4px;
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

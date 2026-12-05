@@ -436,6 +436,13 @@
     background: var(--panel);
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   }
+  .slide-bg-card :global(.settings-slider-row) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
   .slide-bg-card h4 {
     margin: 0;
     font-size: 11px;
