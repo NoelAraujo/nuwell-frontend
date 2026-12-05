@@ -9,6 +9,8 @@
 // - `#ouvirOArquivo`: no evento do watcher, LÊ e PÕE NA TELA — é isto que faz
 //   "escrever no ndjson" aparecer sem recarga. Arquivo que não abre NÃO substitui a
 //   tela, e o aviso diz por quê (o plano: "arquivo ilegível não substitui o deck").
+// - `#monitorarPastaLocal`: no modo navegador, verifica a pasta conectada e resolve
+//   divergências por revisão antes de espelhar qualquer lado.
 //
 // Regra de quem manda: o ARQUIVO. Quando ele muda por fora, a gravação pendente é
 // cancelada e a tela se dobra ao disco — a mesma regra do 409 no `PUT`.
@@ -31,11 +33,19 @@ import { pastaLocal } from './pastaLocal.svelte';
 import { monitorFonte } from './monitorFonte.svelte';
 import { Sincronizacao } from './sincronizacao';
 import { armazenamentoLocal } from '../windows/armazenamento';
+import { debugSync } from '../debugSync';
 
 export type EstadoDoSalvamento = 'inicial' | 'salvando' | 'salvo' | 'conflito' | 'sem-servidor';
 
 /** De onde veio a leitura do disco. Muda só o que o aviso diz. */
 type Origem = 'inicial' | 'evento' | 'conflito';
+type Conflito = {
+  nome: string;
+  texto: string;
+  revisao: string;
+  origem: 'armazenamento' | 'pasta-local';
+  revisaoPasta?: string | null;
+};
 
 /** O atraso do autosave: o bastante para não gravar a cada tecla. */
 const ATRASO = 800;
@@ -65,18 +75,20 @@ class Autossave {
   pronto = $state(false);
   /** O aviso VISÍVEL de que a tela mudou por causa do arquivo (ou de que ele foi recusado). */
   aviso = $state<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
-  conflito = $state<{ nome: string; texto: string; revisao: string } | null>(null);
+  conflito = $state<Conflito | null>(null);
 
   #revisao: string | null = null;
   #sync: Sincronizacao | null = null;
   #gravando = false;
   #bloqueadoPorConflito = false;
-  #pausadoParaDashboard = false;
+  #pausadoParaDashboard = $state(false);
   #geracao = 0;
   #ultimoSalvo = '';
   #timer: ReturnType<typeof setTimeout> | undefined;
   #iniciado = false;
   #tokenDoAviso = 0;
+  #ultimaRevisaoPasta = new Map<string, string | null>();
+  #avisouPermissaoPasta = false;
   #avisarPrimeiraLeitura!: () => void;
   /**
    * Resolve quando a primeira leitura do disco termina — achando projeto ou não.
@@ -117,6 +129,7 @@ class Autossave {
     $effect.root(() => {
       this.#abrirOQueJaExiste();
       this.#gravarComAtraso();
+      this.#monitorarPastaLocal();
     });
   }
 
@@ -160,11 +173,19 @@ class Autossave {
   }
 
   /** Grava qualquer edição pendente antes de uma operação externa trocar o deck. */
-  async flush(): Promise<boolean> {
+  async flush(motivo = 'manual'): Promise<boolean> {
     clearTimeout(this.#timer);
     if (!this.pronto || this.#bloqueadoPorConflito) return false;
     const texto = this.#textoAtual();
     if (texto === null) return false;
+    debugSync('editor:flush', {
+      motivo,
+      nome: this.nome,
+      storage: modoArmazenamento.ehNavegador ? 'indexeddb' : 'api-local',
+      revisao: this.#revisao,
+      pendente: texto !== this.#ultimoSalvo,
+      bytes: texto.length,
+    });
     while (this.#gravando) await new Promise(resolve => setTimeout(resolve, 25));
     await this.#salvar(texto);
     return this.estado !== 'sem-servidor' && this.estado !== 'conflito';
@@ -203,8 +224,16 @@ class Autossave {
    * manda" e a de "arquivo ilegível não substitui a tela" valem para os três.
    */
   async aplicarDoDisco(nome: string, origem: Origem): Promise<boolean> {
+    debugSync('editor:load-start', {
+      nome,
+      origem,
+      storage: modoArmazenamento.ehNavegador ? 'indexeddb' : 'api-local',
+    });
     const projeto = await lerProjeto(nome, { paraEditor: true });
-    if (!projeto) return false;
+    if (!projeto) {
+      debugSync('editor:load-missing', { nome, origem });
+      return false;
+    }
     const resultado = editor.abrirNDJSON(projeto.texto);
     if (!resultado.ok) {
       this.problema = resultado.erro;
@@ -221,6 +250,13 @@ class Autossave {
     this.#ultimoSalvo = editor.paraNDJSON();
     this.estado = 'salvo';
     this.problema = '';
+    debugSync('editor:load-done', {
+      nome,
+      origem,
+      revisao: projeto.revisao,
+      bytes: projeto.texto.length,
+      slides: editor.slides.length,
+    });
     if (origem !== 'inicial') {
       this.#avisar('ok', origem === 'evento'
         ? `O arquivo mudou: a tela mostra o que está em ${this.caminho}.`
@@ -247,14 +283,14 @@ class Autossave {
     this.fecharAviso();
     this.#conectar(projeto.nome, projeto.texto, projeto.revisao);
     if (modoArmazenamento.ehServidor) void monitorFonte.carregar(projeto.nome);
-    void pastaLocal.espelharDeck(projeto.nome, this.#ultimoSalvo);
+    void this.#sincronizarPastaAposSalvar(projeto.nome, this.#ultimoSalvo, projeto.revisao);
     this.#sincronizarUrlProjeto(projeto.nome);
   }
 
   /** Suspende autosave e fecha o WebSocket ao entrar no Dashboard dedicado. */
   async pausarParaDashboard(): Promise<void> {
     if (this.pronto && !this.#pausadoParaDashboard && !this.#bloqueadoPorConflito && this.nome) {
-      await this.flush();
+      await this.flush('dashboard-exit');
     }
     this.#pausadoParaDashboard = true;
     clearTimeout(this.#timer);
@@ -340,7 +376,7 @@ class Autossave {
       this.em = Date.now();
       this.fecharAviso();
       this.#conectar(slug, texto, revisao);
-      void pastaLocal.espelharDeck(slug, texto);
+      void this.#sincronizarPastaAposSalvar(slug, texto, revisao);
       this.#sincronizarUrlProjeto(slug);
       return { ok: true, nome: slug };
     } catch (erro) {
@@ -555,6 +591,7 @@ class Autossave {
         this.#semServidor(erro);
         return;
       }
+
       if (!this.pronto || this.#bloqueadoPorConflito || this.#pausadoParaDashboard || monitorFonte.ativo) return;
       clearTimeout(this.#timer);
       this.#timer = setTimeout(() => {
@@ -574,6 +611,302 @@ class Autossave {
     });
   }
 
+      #monitorarPastaLocal() {
+        $effect(() => {
+          const nome = this.nome;
+          const pronto = this.pronto;
+          const navegador = modoArmazenamento.ehNavegador;
+          const pastaAtiva = pastaLocal.ativa;
+          const permissao = pastaLocal.permissaoConcedida;
+          const pausado = this.#pausadoParaDashboard;
+          if (!navegador || !pronto || !nome || !pastaAtiva || pausado) return;
+
+          this.#ultimaRevisaoPasta.delete(nome);
+          let vivo = true;
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          const verificar = async () => {
+            if (!vivo) return;
+            if (!permissao) {
+              if (!this.#avisouPermissaoPasta) {
+                this.#avisouPermissaoPasta = true;
+                this.#avisar('erro', 'A permissão da pasta local expirou. Reconecte a pasta para retomar a sincronização.');
+              }
+            } else {
+              this.#avisouPermissaoPasta = false;
+              if (!pastaLocal.escrevendo && !this.#gravando) {
+                try {
+                  await this.#verificarPastaLocal(nome);
+                } catch (erro) {
+                  this.#avisar(
+                    'erro',
+                    `Não foi possível verificar ${pastaLocal.nome}${nome}/deck.ndjson: ${mensagemDoErro(erro)}`,
+                  );
+                }
+              }
+            }
+            if (vivo) timer = setTimeout(() => { void verificar(); }, 1200);
+          };
+          void verificar();
+          return () => {
+            vivo = false;
+            if (timer) clearTimeout(timer);
+          };
+        });
+      }
+
+      async #verificarPastaLocal(nome: string) {
+        if (!this.pronto || this.#pausadoParaDashboard || this.#gravando || !this.#revisao) return;
+        const [deck, sincronizado] = await Promise.all([
+          pastaLocal.lerDeck(nome),
+          pastaLocal.lerSincronizacaoDeck(nome),
+        ]);
+        const revisaoArquivo = deck?.revisao ?? null;
+        const anterior = this.#ultimaRevisaoPasta.get(nome);
+        if (this.#ultimaRevisaoPasta.has(nome) && anterior === revisaoArquivo) return;
+        if (this.#bloqueadoPorConflito && this.conflito?.origem !== 'pasta-local') return;
+
+        this.#ultimaRevisaoPasta.set(nome, revisaoArquivo);
+        debugSync('folder:change-detected', {
+          nome,
+          revisaoArquivo,
+          revisaoArmazenamento: this.#revisao,
+          revisaoArquivoBase: sincronizado?.revisaoArquivo ?? null,
+          revisaoArmazenamentoBase: sincronizado?.revisaoArmazenamento ?? null,
+        });
+        if (this.#bloqueadoPorConflito) {
+          this.#conflitarComPasta(
+            this.#rotulo(
+              'O arquivo mudou novamente enquanto o conflito aguardava resolução. Escolha de novo qual versão manter.',
+              'The file changed again while the conflict was awaiting resolution. Choose again which version to keep.',
+            ),
+            nome,
+            deck,
+            this.#revisao,
+          );
+          return;
+        }
+        const textoAtual = editor.paraNDJSON();
+        const edicaoPendente = textoAtual !== this.#ultimoSalvo;
+
+        if (!deck) {
+          if (sincronizado) {
+            this.#conflitarComPasta(
+              this.#rotulo(
+                'O deck foi removido da pasta local. Escolha se quer recriá-lo com a versão do editor.',
+                'The deck was removed from the connected folder. Choose whether to recreate it from the editor version.',
+              ),
+              nome,
+              null,
+              this.#revisao,
+            );
+          } else {
+              await this.#sincronizarPastaAposSalvar(nome, this.#ultimoSalvo, this.#revisao);
+          }
+          return;
+        }
+
+        const arquivoMudou = !sincronizado || revisaoArquivo !== sincronizado.revisaoArquivo;
+        const armazenamentoMudou = !sincronizado || this.#revisao !== sincronizado.revisaoArmazenamento;
+        if (!sincronizado && deck.texto === this.#ultimoSalvo) {
+          await pastaLocal.registrarSincronizacaoDeck(nome, this.#revisao, deck.revisao);
+          return;
+        }
+        if (!arquivoMudou && !armazenamentoMudou) return;
+        if (!arquivoMudou && armazenamentoMudou && !edicaoPendente) {
+          await this.#sincronizarPastaAposSalvar(nome, textoAtual, this.#revisao);
+          return;
+        }
+        if (arquivoMudou && sincronizado && !armazenamentoMudou && !edicaoPendente) {
+          const aberto = abrir(deck.texto);
+          if (aberto.ok) {
+            await this.#adotarDeckDaPasta(nome, deck, this.#revisao);
+            return;
+          }
+          this.#conflitarComPasta(
+            this.#rotulo(
+              `O deck da pasta local não é válido: ${aberto.erro}`,
+              `The deck in the connected folder is invalid: ${aberto.erro}`,
+            ),
+            nome,
+            deck,
+            this.#revisao,
+          );
+          return;
+        }
+
+        this.#conflitarComPasta(
+          this.#rotulo(
+            'O deck da pasta local e a versão do navegador mudaram. Escolha qual versão manter.',
+            'The connected-folder deck and browser version both changed. Choose which version to keep.',
+          ),
+          nome,
+          deck,
+          this.#revisao,
+        );
+      }
+
+      #conflitarComPasta(
+        mensagem: string,
+        nome: string,
+        deck: { texto: string; revisao: string } | null,
+        revisaoArmazenamento: string,
+      ) {
+        debugSync('folder:conflict', {
+          nome,
+          revisaoArquivo: deck?.revisao ?? null,
+          revisaoArmazenamento,
+        });
+        this.#marcarConflito(mensagem, {
+          nome,
+          texto: deck?.texto ?? '',
+          revisao: revisaoArmazenamento,
+          origem: 'pasta-local',
+          revisaoPasta: deck?.revisao ?? null,
+        });
+      }
+
+      async #sincronizarPastaAposSalvar(nome: string, texto: string, revisaoArmazenamento: string) {
+        if (!pastaLocal.ativa) return;
+        debugSync('folder:mirror-check', { nome, revisaoArmazenamento, bytes: texto.length });
+        if (!modoArmazenamento.ehNavegador) {
+          const resultado = await pastaLocal.espelharDeck(nome, texto);
+          if (!resultado.ok) this.#avisar('erro', `Salvo no servidor, mas não foi possível espelhar a pasta local: ${resultado.erro}`);
+          return;
+        }
+        try {
+          const sincronizado = await pastaLocal.lerSincronizacaoDeck(nome);
+          const atual = await pastaLocal.lerDeck(nome);
+          if (sincronizado && (atual?.revisao ?? null) !== sincronizado.revisaoArquivo) {
+            this.#conflitarComPasta(
+              this.#rotulo(
+                'A pasta local mudou antes de receber o salvamento. Nenhuma versão foi sobrescrita.',
+                'The connected folder changed before this save could be mirrored. Neither version was overwritten.',
+              ),
+              nome,
+              atual,
+              revisaoArmazenamento,
+            );
+            return;
+          }
+          if (!sincronizado && atual) {
+            if (atual.texto === texto) {
+              await pastaLocal.registrarSincronizacaoDeck(nome, revisaoArmazenamento, atual.revisao);
+              this.#ultimaRevisaoPasta.set(nome, atual.revisao);
+              return;
+            }
+            this.#conflitarComPasta(
+              this.#rotulo(
+                'Já existe um deck diferente na pasta conectada. Escolha qual versão manter.',
+                'A different deck already exists in the connected folder. Choose which version to keep.',
+              ),
+              nome,
+              atual,
+              revisaoArmazenamento,
+            );
+            return;
+          }
+
+          const resultado = await pastaLocal.espelharDeck(
+            nome,
+            texto,
+            revisaoArmazenamento,
+            sincronizado?.revisaoArquivo ?? null,
+          );
+          if (!resultado.ok) {
+            const atualizado = await pastaLocal.lerDeck(nome);
+            this.#conflitarComPasta(resultado.erro, nome, atualizado, revisaoArmazenamento);
+            return;
+          }
+          debugSync('folder:mirror-accepted', { nome, revisaoArmazenamento, revisaoArquivo: resultado.revisao });
+          this.#ultimaRevisaoPasta.set(nome, resultado.revisao);
+        } catch (erro) {
+          this.#avisar(
+            'erro',
+            this.#rotulo(
+              `Salvo no navegador, mas não foi possível sincronizar a pasta local: ${mensagemDoErro(erro)}`,
+              `Saved in the browser, but could not sync the connected folder: ${mensagemDoErro(erro)}`,
+            ),
+          );
+        }
+      }
+
+      async #adotarDeckDaPasta(
+        nome: string,
+        deck: { texto: string; revisao: string },
+        revisaoBase: string,
+      ) {
+        const textoEditorInicial = editor.paraNDJSON();
+        clearTimeout(this.#timer);
+        this.#gravando = true;
+        try {
+          const salvo = await salvarProjeto(nome, deck.texto, revisaoBase);
+          if (!salvo.ok) {
+            const atual = await lerProjeto(nome, { paraEditor: true });
+            this.#conflitarComPasta(
+              `${salvo.erro} ${this.#rotulo('Escolha novamente qual versão manter.', 'Choose again which version to keep.')}`,
+              nome,
+              await pastaLocal.lerDeck(nome),
+              atual?.revisao ?? revisaoBase,
+            );
+            return;
+          }
+
+          this.#revisao = salvo.revisao;
+          const arquivoAtual = await pastaLocal.lerDeck(nome);
+          if (!arquivoAtual || arquivoAtual.revisao !== deck.revisao) {
+            this.#conflitarComPasta(
+              this.#rotulo(
+                'O arquivo mudou novamente durante a sincronização. Escolha qual versão manter.',
+                'The file changed again during synchronization. Choose which version to keep.',
+              ),
+              nome,
+              arquivoAtual,
+              salvo.revisao,
+            );
+            return;
+          }
+          if (editor.paraNDJSON() !== textoEditorInicial) {
+            this.#conflitarComPasta(
+              this.#rotulo(
+                'O editor mudou durante a sincronização. Escolha qual versão manter.',
+                'The editor changed during synchronization. Choose which version to keep.',
+              ),
+              nome,
+              arquivoAtual,
+              salvo.revisao,
+            );
+            return;
+          }
+
+          const aplicado = editor.aplicarDocumentoRemoto(deck.texto);
+          if (!aplicado.ok) {
+            this.#conflitarComPasta(aplicado.erro, nome, arquivoAtual, salvo.revisao);
+            return;
+          }
+          this.#revisao = salvo.revisao;
+          this.#ultimoSalvo = editor.paraNDJSON();
+          this.#conectar(nome, deck.texto, salvo.revisao);
+          await pastaLocal.registrarSincronizacaoDeck(nome, salvo.revisao, deck.revisao);
+          this.estado = 'salvo';
+          this.problema = '';
+          this.#avisar('ok', this.#rotulo(
+            'O deck da pasta conectada foi atualizado no navegador.',
+            'The connected-folder deck was updated in the browser.',
+          ));
+        } catch (erro) {
+          this.#conflitarComPasta(
+            this.#rotulo(
+              `Não foi possível aplicar a alteração da pasta local: ${mensagemDoErro(erro)}`,
+              `Could not apply the connected-folder change: ${mensagemDoErro(erro)}`,
+            ),
+            nome,
+            deck,
+            this.#revisao || revisaoBase,
+          );
+        } finally {
+          this.#gravando = false;
+        }
+      }
   async #salvar(texto: string) {
     if (this.#bloqueadoPorConflito) return;
     if (this.#gravando) {
@@ -583,6 +916,13 @@ class Autossave {
     this.#gravando = true;
     const geracao = this.#geracao;
     const nome = this.#nomeDoProjeto();
+    debugSync('editor:save-start', {
+      nome,
+      storage: modoArmazenamento.ehNavegador ? 'indexeddb' : this.#sync?.pronta ? 'websocket-local' : 'api-local',
+      revisaoBase: this.#revisao,
+      pendente: texto !== this.#ultimoSalvo,
+      bytes: texto.length,
+    });
     try {
       const saida = this.#sync?.pronta ? await this.#sync.salvar(texto) : await salvarProjeto(nome, texto, this.#revisao);
       if (geracao !== this.#geracao) return;
@@ -594,13 +934,15 @@ class Autossave {
         this.nome = nome;
         this.#definirProjetoAtivo(nome);
         this.#conectar(nome, texto, saida.revisao);
-        void pastaLocal.espelharDeck(nome, texto);
+        debugSync('editor:save-accepted', { nome, revisao: saida.revisao, bytes: texto.length });
         this.em = Date.now();
         this.problema = '';
         this.estado = 'salvo';
+        await this.#sincronizarPastaAposSalvar(nome, texto, saida.revisao);
         return;
       }
       if (saida.conflito) {
+        debugSync('editor:save-conflict', { nome, revisaoBase: this.#revisao, error: saida.erro });
         const atual = await lerProjeto(nome, { paraEditor: true });
         // "Salvo" após 409 cujo conteúdo do disco é igual ao nosso (outra sessão
         // gravou o mesmo): usa a revisão do DISCO e não espelha, pois nada novo foi escrito.
@@ -635,13 +977,168 @@ class Autossave {
     }
   }
 
-  #marcarConflito(mensagem: string, conflito?: { nome: string; texto: string; revisao: string }) {
+  #marcarConflito(mensagem: string, conflito?: Omit<Conflito, 'origem'> & { origem?: Conflito['origem'] }) {
     clearTimeout(this.#timer);
     this.#bloqueadoPorConflito = true;
-    this.conflito = conflito ?? null;
+    this.conflito = conflito ? { ...conflito, origem: conflito.origem ?? 'armazenamento' } : null;
     this.estado = 'conflito';
     this.problema = mensagem;
     this.#avisar('erro', mensagem);
+  }
+
+  async #resolverConflitoPasta(conflito: Conflito, escolha: 'disco' | 'local') {
+    const textoEditorInicial = editor.paraNDJSON();
+    debugSync('folder:conflict-resolution-start', {
+      nome: conflito.nome,
+      escolha,
+      revisaoArquivo: conflito.revisaoPasta ?? null,
+      revisaoArmazenamento: conflito.revisao,
+    });
+    const arquivo = await pastaLocal.lerDeck(conflito.nome);
+    if ((arquivo?.revisao ?? null) !== conflito.revisaoPasta) {
+      this.#conflitarComPasta(
+        this.#rotulo(
+          'O arquivo mudou novamente. Confira a versão atual e escolha de novo.',
+          'The file changed again. Review the current version and choose again.',
+        ),
+        conflito.nome,
+        arquivo,
+        conflito.revisao,
+      );
+      return;
+    }
+
+    if (escolha === 'disco') {
+      if (!arquivo) {
+        this.#marcarConflito(
+          this.#rotulo(
+            'O arquivo não existe na pasta. Escolha “Salvar minha versão” para recriá-lo.',
+            'The file is missing from the folder. Choose “Save my version” to recreate it.',
+          ),
+          conflito,
+        );
+        return;
+      }
+      const aberto = abrir(arquivo.texto);
+      if (!aberto.ok) {
+        this.#marcarConflito(
+          this.#rotulo(
+            `A versão da pasta não é válida: ${aberto.erro}`,
+            `The folder version is invalid: ${aberto.erro}`,
+          ),
+          conflito,
+        );
+        return;
+      }
+
+      const salvo = await salvarProjeto(conflito.nome, arquivo.texto, conflito.revisao);
+      if (!salvo.ok) {
+        const [atual, arquivoAtual] = await Promise.all([
+          lerProjeto(conflito.nome, { paraEditor: true }),
+          pastaLocal.lerDeck(conflito.nome),
+        ]);
+        this.#conflitarComPasta(
+          `${salvo.erro} ${this.#rotulo('Escolha novamente qual versão manter.', 'Choose again which version to keep.')}`,
+          conflito.nome,
+          arquivoAtual,
+          atual?.revisao ?? conflito.revisao,
+        );
+        return;
+      }
+
+      this.#revisao = salvo.revisao;
+      const arquivoAtual = await pastaLocal.lerDeck(conflito.nome);
+      if (!arquivoAtual || arquivoAtual.revisao !== arquivo.revisao) {
+        this.#conflitarComPasta(
+          this.#rotulo(
+            'O arquivo mudou durante a resolução. Escolha novamente qual versão manter.',
+            'The file changed during conflict resolution. Choose again which version to keep.',
+          ),
+          conflito.nome,
+          arquivoAtual,
+          salvo.revisao,
+        );
+        return;
+      }
+      if (editor.paraNDJSON() !== textoEditorInicial) {
+        this.#conflitarComPasta(
+          this.#rotulo(
+            'O editor mudou durante a resolução. Escolha novamente qual versão manter.',
+            'The editor changed during resolution. Choose again which version to keep.',
+          ),
+          conflito.nome,
+          arquivoAtual,
+          salvo.revisao,
+        );
+        return;
+      }
+
+      const aplicado = editor.aplicarDocumentoRemoto(arquivo.texto);
+      if (!aplicado.ok) {
+        this.#conflitarComPasta(aplicado.erro, conflito.nome, arquivoAtual, salvo.revisao);
+        return;
+      }
+      this.#ultimoSalvo = editor.paraNDJSON();
+      this.#conectar(conflito.nome, arquivo.texto, salvo.revisao);
+      try {
+        await pastaLocal.registrarSincronizacaoDeck(conflito.nome, salvo.revisao, arquivo.revisao);
+      } catch (erro) {
+        this.#avisar(
+          'erro',
+          this.#rotulo(
+            `Versão aplicada, mas não foi possível registrar a revisão da pasta: ${mensagemDoErro(erro)}`,
+            `Version applied, but could not record the folder revision: ${mensagemDoErro(erro)}`,
+          ),
+        );
+      }
+      this.#ultimaRevisaoPasta.set(conflito.nome, arquivo.revisao);
+      this.#bloqueadoPorConflito = false;
+      this.conflito = null;
+      this.estado = 'salvo';
+      this.problema = '';
+      this.fecharAviso();
+      return;
+    }
+
+    const textoLocal = textoEditorInicial;
+    const salvo = await salvarProjeto(conflito.nome, textoLocal, conflito.revisao);
+    if (!salvo.ok) {
+      const [atual, arquivoAtual] = await Promise.all([
+        lerProjeto(conflito.nome, { paraEditor: true }),
+        pastaLocal.lerDeck(conflito.nome),
+      ]);
+      this.#conflitarComPasta(
+        `${salvo.erro} ${this.#rotulo('Escolha novamente qual versão manter.', 'Choose again which version to keep.')}`,
+        conflito.nome,
+        arquivoAtual,
+        atual?.revisao ?? conflito.revisao,
+      );
+      return;
+    }
+
+    this.#revisao = salvo.revisao;
+    this.#ultimoSalvo = textoLocal;
+    this.nome = conflito.nome;
+    this.#definirProjetoAtivo(conflito.nome);
+    this.em = Date.now();
+    const espelhado = await pastaLocal.espelharDeck(
+      conflito.nome,
+      textoLocal,
+      salvo.revisao,
+      conflito.revisaoPasta ?? null,
+    );
+    if (!espelhado.ok) {
+      const arquivoAtual = await pastaLocal.lerDeck(conflito.nome);
+      this.#conflitarComPasta(espelhado.erro, conflito.nome, arquivoAtual, salvo.revisao);
+      return;
+    }
+    this.#ultimaRevisaoPasta.set(conflito.nome, espelhado.revisao);
+    this.#conectar(conflito.nome, textoLocal, salvo.revisao);
+    this.#bloqueadoPorConflito = false;
+    this.conflito = null;
+    this.estado = 'salvo';
+    this.problema = '';
+    this.fecharAviso();
   }
 
   async resolverConflito(escolha: 'disco' | 'local') {
@@ -649,6 +1146,10 @@ class Autossave {
     if (!conflito) return;
     try {
       clearTimeout(this.#timer);
+      if (conflito.origem === 'pasta-local') {
+        await this.#resolverConflitoPasta(conflito, escolha);
+        return;
+      }
       const textoLocal = editor.paraNDJSON();
       if (escolha === 'disco') {
         const aberto = abrir(conflito.texto);

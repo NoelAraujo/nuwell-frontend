@@ -8,12 +8,22 @@
  * deck.schema.json), além de permitir configurar o caminho da pasta no servidor local.
  */
 
-import { externalizarImagens, persistirUrlsLocais } from './imagensExternas.ts';
+import { externalizarImagens, internalizarImagens, persistirUrlsLocais } from './imagensExternas.ts';
 import { ARQUIVOS_DO_AGENTE, conteudoDoArquivoDoAgente } from './pacoteAgente.ts';
+import { debugSync } from '../debugSync';
 
 const BANCO = 'nuwell-pasta-local';
 const LOJA = 'handles';
 const CHAVE = 'pasta-projetos';
+const PREFIXO_REVISAO = 'revisao-deck:';
+
+async function revisarTexto(texto: string): Promise<string> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error('SHA-256 não está disponível neste navegador.');
+  const bytes = new TextEncoder().encode(texto);
+  const digest = new Uint8Array(await subtle.digest('SHA-256', bytes));
+  return [...digest].map(valor => valor.toString(16).padStart(2, '0')).join('');
+}
 
 export interface ArquivoLocalEscrita {
   write(dados: string | Blob | BufferSource): Promise<void>;
@@ -33,6 +43,20 @@ export interface HandlePastaLocal {
   queryPermission?(opcoes: { mode: 'readwrite' }): Promise<PermissionState>;
   requestPermission?(opcoes: { mode: 'readwrite' }): Promise<PermissionState>;
 }
+
+export interface DeckDaPastaLocal {
+  texto: string;
+  revisao: string;
+}
+
+export interface SincronizacaoDeckLocal {
+  revisaoArquivo: string;
+  revisaoArmazenamento: string;
+}
+
+export type ResultadoEspelhamento =
+  | { ok: true; revisao: string }
+  | { ok: false; revisao: string | null; erro: string };
 
 type JanelaComDirectoryPicker = typeof globalThis & {
   showDirectoryPicker?(opcoes?: { id?: string; mode?: 'readwrite'; startIn?: string }): Promise<HandlePastaLocal>;
@@ -85,15 +109,20 @@ class ControlePastaLocal {
    * fora de ordem (a antiga, maior, vence). Cada operação espera a anterior terminar.
    */
   #fila: Promise<void> = Promise.resolve();
+  #escritasAtivas = $state(0);
 
-  #enfileirar(operacao: () => Promise<void>): Promise<void> {
+  #enfileirar<T>(operacao: () => Promise<T>): Promise<T> {
     const vez = this.#fila.then(operacao);
-    this.#fila = vez.catch(() => {});
+    this.#fila = vez.then(() => undefined, () => undefined);
     return vez;
   }
 
   get ativa(): boolean {
     return this.handle !== null;
+  }
+
+  get escrevendo(): boolean {
+    return this.#escritasAtivas > 0;
   }
 
   get nome(): string {
@@ -104,12 +133,22 @@ class ControlePastaLocal {
     if (!suportaPastaLocal() || typeof indexedDB === 'undefined') return;
     try {
       const salvo = (await naLoja<HandlePastaLocal | undefined>('readonly', loja => loja.get(CHAVE))) ?? null;
-      if (!salvo) return;
+      if (!salvo) {
+        debugSync('mirror:restore-empty');
+        return;
+      }
       this.handle = salvo;
       this.permissaoConcedida = await verificarPermissao(salvo, false);
-    } catch {
+      debugSync('mirror:restored', {
+        folderName: salvo.name,
+        permission: this.permissaoConcedida,
+      });
+    } catch (erro) {
       this.handle = null;
       this.permissaoConcedida = false;
+      debugSync('mirror:restore-failed', {
+        error: erro instanceof Error ? erro.message : String(erro),
+      });
     }
   }
 
@@ -121,6 +160,7 @@ class ControlePastaLocal {
       const permitido = await verificarPermissao(escolhido, true);
       this.handle = escolhido;
       this.permissaoConcedida = permitido;
+      debugSync('mirror:selected', { folderName: escolhido.name, permission: permitido });
       try {
         await naLoja('readwrite', loja => loja.put(escolhido, CHAVE));
       } catch { /* sem IndexedDB */ }
@@ -148,8 +188,72 @@ class ControlePastaLocal {
     }
   }
 
-  espelharDeck(nomeProjeto: string, texto: string): Promise<void> {
-    return this.#enfileirar(() => this.#espelharDeck(nomeProjeto, texto));
+  espelharDeck(
+    nomeProjeto: string,
+    texto: string,
+    revisaoArmazenamento?: string,
+    revisaoArquivoEsperada?: string | null,
+  ): Promise<ResultadoEspelhamento> {
+    this.#escritasAtivas++;
+    return this.#enfileirar(() => this.#espelharDeck(nomeProjeto, texto, revisaoArmazenamento, revisaoArquivoEsperada))
+      .finally(() => { this.#escritasAtivas--; });
+  }
+
+  async lerDeck(nomeProjeto: string): Promise<DeckDaPastaLocal | null> {
+    const bruto = await this.#lerDeckBruto(nomeProjeto);
+    if (!bruto) return null;
+    const raiz = this.handle;
+    if (!raiz) throw new Error('A pasta local foi desconectada.');
+    const projeto = await raiz.getDirectoryHandle(nomeProjeto);
+    const texto = await internalizarImagens(nomeProjeto, bruto.texto, async arquivo => {
+      try {
+        const imagens = await projeto.getDirectoryHandle('imagens');
+        const handle = await imagens.getFileHandle(arquivo);
+        return await handle.getFile();
+      } catch (erro) {
+        if ((erro as DOMException)?.name === 'NotFoundError') return null;
+        throw erro;
+      }
+    });
+    return { texto, revisao: bruto.revisao };
+  }
+
+  async lerSincronizacaoDeck(nomeProjeto: string): Promise<SincronizacaoDeckLocal | null> {
+    return (await naLoja<SincronizacaoDeckLocal | undefined>(
+      'readonly',
+      loja => loja.get(`${PREFIXO_REVISAO}${nomeProjeto}`),
+    )) ?? null;
+  }
+
+  async registrarSincronizacaoDeck(
+    nomeProjeto: string,
+    revisaoArmazenamento: string,
+    revisaoArquivo: string,
+  ): Promise<void> {
+    await naLoja('readwrite', loja => loja.put(
+      { revisaoArmazenamento, revisaoArquivo } satisfies SincronizacaoDeckLocal,
+      `${PREFIXO_REVISAO}${nomeProjeto}`,
+    ));
+  }
+
+  async #lerDeckBruto(nomeProjeto: string): Promise<{ texto: string; revisao: string } | null> {
+    const raiz = this.handle;
+    if (!raiz || !this.permissaoConcedida) {
+      throw new Error('A pasta local não está conectada ou a permissão de leitura foi revogada.');
+    }
+    if (raiz.queryPermission && (await raiz.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+      this.permissaoConcedida = false;
+      throw new Error('A permissão da pasta local foi revogada.');
+    }
+    try {
+      const projeto = await raiz.getDirectoryHandle(nomeProjeto);
+      const handle = await projeto.getFileHandle('deck.ndjson');
+      const texto = await (await handle.getFile()).text();
+      return { texto, revisao: await revisarTexto(texto) };
+    } catch (erro) {
+      if ((erro as DOMException)?.name === 'NotFoundError') return null;
+      throw erro;
+    }
   }
 
   /** Grava (ou substitui) um arquivo dentro de um diretório já aberto. */
@@ -160,10 +264,39 @@ class ControlePastaLocal {
     await writer.close();
   }
 
-  async #espelharDeck(nomeProjeto: string, texto: string): Promise<void> {
-    if (!this.handle || !this.permissaoConcedida || !nomeProjeto) return;
+  async #espelharDeck(
+    nomeProjeto: string,
+    texto: string,
+    revisaoArmazenamento?: string,
+    revisaoArquivoEsperada?: string | null,
+  ): Promise<ResultadoEspelhamento> {
+    if (!this.handle || !this.permissaoConcedida || !nomeProjeto) {
+      const erro = 'A pasta local não está conectada ou a permissão de gravação foi revogada.';
+      debugSync('mirror:skipped', {
+        nomeProjeto,
+        hasFolder: Boolean(this.handle),
+        permission: this.permissaoConcedida,
+      });
+      return { ok: false, revisao: null, erro };
+    }
+    const raiz = this.handle;
+    debugSync('mirror:write-start', {
+      relativePath: `${nomeProjeto}/deck.ndjson`,
+      folderName: raiz.name,
+      bytes: texto.length,
+    });
     try {
-      const projeto = await this.handle.getDirectoryHandle(nomeProjeto, { create: true });
+      if (revisaoArquivoEsperada !== undefined) {
+        const atual = await this.#lerDeckBruto(nomeProjeto);
+        if ((atual?.revisao ?? null) !== revisaoArquivoEsperada) {
+          return {
+            ok: false,
+            revisao: atual?.revisao ?? null,
+            erro: 'O deck da pasta mudou novamente; a gravação foi cancelada para preservar essa versão.',
+          };
+        }
+      }
+      const projeto = await raiz.getDirectoryHandle(nomeProjeto, { create: true });
       // Imagens locais (`data:`) vão para `imagens/<hash>` e o deck do disco guarda só a referência:
       // legível para o nuwell.py e para agentes, e sem MBs de base64 a cada autosave.
       const textoComReferencias = await persistirUrlsLocais(texto, async (arquivo, blob) => {
@@ -193,9 +326,29 @@ class ControlePastaLocal {
         }
       }
       await this.#gravarArquivo(projeto, 'deck.ndjson', textoDoDisco);
+      const revisao = await revisarTexto(textoDoDisco);
+      if (revisaoArmazenamento) {
+        await this.registrarSincronizacaoDeck(nomeProjeto, revisaoArmazenamento, revisao);
+      }
       await this.#completarPacoteDoAgente(projeto, nomeProjeto);
+      debugSync('mirror:write-done', {
+        relativePath: `${nomeProjeto}/deck.ndjson`,
+        folderName: raiz.name,
+        bytes: textoDoDisco.length,
+      });
+      return { ok: true, revisao };
     } catch (erro) {
+      debugSync('mirror:write-failed', {
+        relativePath: `${nomeProjeto}/deck.ndjson`,
+        folderName: raiz.name,
+        error: erro instanceof Error ? erro.message : String(erro),
+      });
       console.warn(`[nuwell:pasta-local] Falha ao espelhar "${nomeProjeto}/deck.ndjson":`, erro);
+      return {
+        ok: false,
+        revisao: null,
+        erro: erro instanceof Error ? erro.message : String(erro),
+      };
     }
   }
 
@@ -257,8 +410,10 @@ class ControlePastaLocal {
     } catch (erro) {
       if ((erro as DOMException)?.name !== 'NotFoundError') {
         console.warn(`[nuwell:pasta-local] Falha ao remover "${nomeProjeto}":`, erro);
+        return;
       }
     }
+    await naLoja('readwrite', loja => loja.delete(`${PREFIXO_REVISAO}${nomeProjeto}`));
   }
 }
 

@@ -1005,16 +1005,26 @@
                   <h3>{txt('Espelhamento no navegador (Pasta Local)', 'Browser mirroring (Local Folder)')}</h3>
                   <p>
                     {pastaLocal.ativa
-                      ? txt(
-                          `Conectado a ${pastaLocal.nome} via File System Access API.`,
-                          `Connected to ${pastaLocal.nome} via File System Access API.`,
-                        )
+                      ? modoArmazenamento.ehNavegador
+                        ? txt(
+                            `Conectado a ${pastaLocal.nome}. A apresentação aberta é monitorada; conflitos aguardam sua escolha.`,
+                            `Connected to ${pastaLocal.nome}. The open presentation is monitored; conflicts wait for your choice.`,
+                          )
+                        : txt(
+                            `Conectado a ${pastaLocal.nome} via File System Access API.`,
+                            `Connected to ${pastaLocal.nome} via File System Access API.`,
+                          )
                       : txt(
-                          'Opcional em Chrome/Edge: conecte uma pasta do computador para espelhar decks automaticamente.',
-                          'Optional in Chrome/Edge: connect a computer folder to mirror decks automatically.',
+                          'Opcional em Chrome/Edge: conecte uma pasta para espelhar decks. No modo navegador, alterações externas são detectadas e conflitos pedem confirmação.',
+                          'Optional in Chrome/Edge: connect a folder to mirror decks. In browser mode, external changes are detected and conflicts require confirmation.',
                         )}
                   </p>
                   {#if pastaLocal.ativa}
+                    {#if !pastaLocal.permissaoConcedida}
+                      <button type="button" class="dash-btn" onclick={() => void pastaLocal.pedirPermissao()}>
+                        {txt('Restaurar acesso à pasta', 'Restore folder access')}
+                      </button>
+                    {/if}
                     <button type="button" class="dash-btn" onclick={() => void pastaLocal.voltarParaServidor()}>
                       {txt('Desconectar pasta local', 'Disconnect local folder')}
                     </button>
