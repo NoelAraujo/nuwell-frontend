@@ -1,7 +1,7 @@
 import type { Block, BlockId, Slide } from '../../types.ts';
 import { normalizarPalavraLexical, pesoLexicalPalavra } from './lexicoFrequencia.ts';
 import { latexVisivelEquacao } from './modelo.ts';
-import { limparFormatacaoInline } from './texto.ts';
+import { analisarLinhasCodigo, limparFormatacaoInline } from './texto.ts';
 
 const TITULOS_VAGOS = new Set([
   'resultados',
@@ -320,14 +320,14 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
       case 'codigo': {
         palavrasTotais += contarPalavras(block.data.titulo);
         if (block.data.compacto) break;
-        const linhas = (block.data.codigo ?? '').split('\n').filter((l) => l.trim().length > 0);
-        linhasCodigo += linhas.length;
+        const analise = analisarLinhasCodigo(block.data.codigo ?? '');
+        linhasCodigo += analise.linhasEfetivas;
         const destaques = block.data.linhasDestacadas;
         if (
-          linhas.length >= 3 &&
+          analise.linhasBrutas >= 3 &&
           Array.isArray(destaques) &&
           destaques.length >= 1 &&
-          destaques.length <= Math.ceil(linhas.length * 0.45)
+          destaques.length <= Math.ceil(analise.linhasBrutas * 0.45)
         ) {
           creditoSinalizacaoBruto += 12;
         }

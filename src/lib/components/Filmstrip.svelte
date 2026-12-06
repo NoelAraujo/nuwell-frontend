@@ -12,7 +12,7 @@
   import { filmstripCollapsedInitially, filmstripPreferences as prefs } from '../state/filmstripPreferences.svelte';
   import { slideNotes } from '../state/slideNotes.svelte';
   import { contentScale } from '../zoom/contentScale.svelte';
-  import { avaliarEntropiaSlide, type NivelAlertaEntropia } from '../deck/entropia/index';
+  import { acumularVocabularioAnterior, avaliarEntropiaSlide, type NivelAlertaEntropia } from '../deck/entropia/index';
   import './mesa-slides.css';
   import type Sortable from 'sortablejs';
   import { carregarSortable } from '../estrutura/sortable';
@@ -92,8 +92,10 @@
     if (!editor.entropyEnabled) return mapa;
     const lang = idioma.atual;
     const escala = contentScale.value;
-    for (const slide of editor.slides) {
-      const nivel = avaliarEntropiaSlide(slide, { idioma: lang, escalaConteudo: escala }).nivel;
+    for (let idx = 0; idx < editor.slides.length; idx++) {
+      const slide = editor.slides[idx]!;
+      const vocabularioAnterior = idx > 0 ? acumularVocabularioAnterior(editor.slides, idx) : undefined;
+      const nivel = avaliarEntropiaSlide(slide, { idioma: lang, escalaConteudo: escala, vocabularioAnterior }).nivel;
       if (nivel !== 'ok') mapa.set(slide.id, nivel);
     }
     return mapa;

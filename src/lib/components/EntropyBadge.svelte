@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import {
+    acumularVocabularioAnterior,
     avaliarEntropiaSlide,
     LIMIARES_POR_ARQUETIPO,
     type ContribuicaoBloco,
@@ -206,12 +207,20 @@
     return alterou ? { ...slide, blocks: blocos } : slide;
   });
 
+  function vocabularioAnteriorDoSlide(idSlide: number): ReadonlyMap<string, number> | undefined {
+    const lista = editor.slides;
+    const idx = lista.findIndex((s) => s.id === idSlide);
+    if (idx <= 0) return undefined;
+    return acumularVocabularioAnterior(lista, idx);
+  }
+
   let resultado = $state<ResultadoEntropiaSlide>(
     untrack(() =>
       avaliarEntropiaSlide(slide, {
         idioma: idioma.atual,
         escalaConteudo: contentScale.value,
         somenteLeitura,
+        vocabularioAnterior: vocabularioAnteriorDoSlide(slide.id),
       }),
     ),
   );
@@ -228,6 +237,7 @@
         metricasImagem,
         escalaConteudo: contentScale.value,
         somenteLeitura,
+        vocabularioAnterior: vocabularioAnteriorDoSlide(atual.id),
       });
       slideAvaliado = atual.id;
     });

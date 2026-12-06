@@ -14,6 +14,7 @@ import {
 } from './modelo.ts';
 import { gerarSugestoes } from './sugestoes.ts';
 import { calcularEntropiaTextoBloco, calcularLixTexto, limparFormatacaoInline } from './texto.ts';
+import { normalizarPalavraLexical } from './lexicoFrequencia.ts';
 
 export * from './modelo.ts';
 export * from './texto.ts';
@@ -49,19 +50,37 @@ function coletarTermosSlide(slide: Slide): Map<string, number> {
     else if (b.type === 'caixa') textos.push(b.data.titulo, b.data.texto);
     else if (b.type === 'citacao') textos.push(b.data.texto);
     else if (b.type === 'equacao' || b.type === 'figura') textos.push(b.data.legenda);
+    else if (b.type === 'tabela') {
+      textos.push(...(b.data.cabecalhos ?? []), ...(b.data.linhas ?? []).flat());
+    }
   }
   const limpo = limparFormatacaoInline(
     textos
       .filter(Boolean)
       .join(' ')
       .replace(/\$[^$]+\$/g, ' '),
-  )
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ');
-  for (const w of limpo.split(/\s+/)) {
-    if (w.length >= 4 && !/^\d+$/.test(w)) mapa.set(w, (mapa.get(w) ?? 0) + 1);
+  ).replace(/[^\p{L}\p{N}]+/gu, ' ');
+  for (const raw of limpo.split(/\s+/)) {
+    const w = normalizarPalavraLexical(raw);
+    if (w.length >= 3) mapa.set(w, (mapa.get(w) ?? 0) + 1);
   }
   return mapa;
+}
+
+/**
+ * Acumula o vocabulário normalizado de todos os slides anteriores (`0 .. indiceAtual - 1`)
+ * de um deck, para uso em novidade inter-slide ($D_{\mathrm{JS}}$) e *priming* de código.
+ */
+export function acumularVocabularioAnterior(slides: readonly Slide[], indiceAtual: number): Map<string, number> {
+  const acumulado = new Map<string, number>();
+  const limite = Math.min(indiceAtual, slides.length);
+  for (let i = 0; i < limite; i++) {
+    const termos = coletarTermosSlide(slides[i]!);
+    for (const [w, qtd] of termos) {
+      acumulado.set(w, (acumulado.get(w) ?? 0) + qtd);
+    }
+  }
+  return acumulado;
 }
 
 /**
@@ -114,9 +133,17 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
   // Imagem sozinha (capa ou foco-unico) tem peso visual reduzido porque é o único foco de atenção
   const fatorImagemFocoUnico = arquetipo === 'capa' || arquetipo === 'foco-unico' ? 0.55 : 1.0;
 
+  // Termos já ancorados na aula (slides anteriores) ou no próprio slide (título, caixas, tabelas...)
+  const termosFamiliares = new Set<string>(coletarTermosSlide(slide).keys());
+  if (opcoes.vocabularioAnterior) {
+    for (const w of opcoes.vocabularioAnterior.keys()) {
+      termosFamiliares.add(normalizarPalavraLexical(w));
+    }
+  }
+
   for (const bloco of slide.blocks) {
     const areaRelativa = geometria.areaPorBloco.get(bloco.id);
-    const resTexto = calcularEntropiaTextoBloco(bloco);
+    const resTexto = calcularEntropiaTextoBloco(bloco, termosFamiliares);
     // Impedância contínua de canal (Shannon–Hartley / Legge 1987):
     // sob contraste r < 4.5:1, a capacidade de leitura cai como log2(r) / log2(4.5),
     // multiplicando o custo efetivo de decodificação de cada bit textual desse bloco.

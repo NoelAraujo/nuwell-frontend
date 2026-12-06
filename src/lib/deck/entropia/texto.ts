@@ -1,5 +1,5 @@
 import type { Block } from '../../types.ts';
-import { fatorDificuldadeLexical } from './lexicoFrequencia.ts';
+import { fatorDificuldadeLexical, normalizarPalavraLexical, pesoLexicalPalavra } from './lexicoFrequencia.ts';
 import { entropiaShannon, latexVisivelEquacao } from './modelo.ts';
 
 export interface ResultadoEntropiaTextoBloco {
@@ -130,8 +130,198 @@ export function calcularLixTexto(texto: string): number {
   return Number((palavras.length / nFrases + (100 * longas) / palavras.length).toFixed(1));
 }
 
+const PALAVRAS_CHAVE_CODIGO = new Set([
+  'for',
+  'while',
+  'if',
+  'else',
+  'elif',
+  'def',
+  'return',
+  'import',
+  'from',
+  'class',
+  'const',
+  'let',
+  'var',
+  'function',
+  'print',
+  'true',
+  'false',
+  'none',
+  'null',
+  'undefined',
+  'items',
+  'keys',
+  'values',
+  'len',
+  'range',
+  'self',
+  'this',
+  'int',
+  'float',
+  'str',
+  'string',
+  'number',
+  'boolean',
+  'void',
+  'public',
+  'private',
+  'async',
+  'await',
+  'try',
+  'catch',
+  'except',
+  'finally',
+  'break',
+  'continue',
+  'and',
+  'or',
+  'not',
+  'in',
+  'is',
+  'as',
+  'with',
+  'pass',
+  'lambda',
+  'yield',
+  'new',
+  'export',
+  'default',
+  'switch',
+  'case',
+  'console',
+  'log',
+]);
+
+const REGEX_CONTROLE_CODIGO =
+  /\b(?:if|else|elif|for|while|def|function|class|return|import|from|try|except|catch|switch|case|match|await|yield|throw|raise)\b/;
+
+/**
+ * Classifica cada linha não vazia de um bloco de código para estimar as **linhas efetivas**
+ * (compressibilidade estrutural / *chunking* de Miller & Sweller):
+ * - Delimitador isolado (`}`, `]`, `)`): peso 0.20;
+ * - Comentário isolado (`#`, `//`, `*`, `--`): peso 0.65;
+ * - Entradas homogêneas de dados literais (ex.: `"Mercúrio": 0.387,`, `"Vênus": 0.723,`):
+ *   1ª ocorrência do esqueleto sintático = 1.00; repetições idênticas = 0.35;
+ * - Linhas de lógica/controle/expressão: peso integral 1.00.
+ */
+export function analisarLinhasCodigo(codigo: string): {
+  linhasBrutas: number;
+  linhasEfetivas: number;
+  linhasDadosRepetidas: number;
+} {
+  const linhas = codigo
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  const esqueletosDados = new Map<string, number>();
+  let efetivas = 0;
+  let dadosRepetidas = 0;
+
+  for (const linha of linhas) {
+    if (/^[}\])]+[,;]?$/.test(linha)) {
+      efetivas += 0.2;
+      continue;
+    }
+    if (/^(?:#|\/\/|\/\*|\*|--)/.test(linha)) {
+      efetivas += 0.65;
+      continue;
+    }
+    // Entrada literal de dados (dicionário/JSON/array/tupla sem controle de fluxo nem atribuição `=`)
+    const ehEntradaDados =
+      !REGEX_CONTROLE_CODIGO.test(linha) &&
+      !linha.includes('=') &&
+      !/[a-zA-Z_]\w*\s*\(/.test(linha) &&
+      /^(?:(?:"[^"]*"|'[^']*'|[a-zA-Z_]\w*)\s*:\s*)?(?:"[^"]*"|'[^']*'|-?\d+(?:\.\d+)?|true|false|null|None|\[[^\]]*\]|\([^)]*\))[,;]?$/.test(
+        linha,
+      );
+
+    if (ehEntradaDados) {
+      const esqueleto = linha
+        .replace(/"[^"]*"|'[^']*'/g, 'S')
+        .replace(/-?\d+(?:\.\d+)?/g, 'N')
+        .replace(/\b(?:true|false|null|None)\b/g, 'B')
+        .replace(/[a-zA-Z_]\w*/g, 'I')
+        .replace(/\s+/g, '');
+      const qtd = esqueletosDados.get(esqueleto) ?? 0;
+      esqueletosDados.set(esqueleto, qtd + 1);
+      if (qtd === 0) {
+        efetivas += 1;
+      } else if (qtd <= 7) {
+        efetivas += 0.45;
+        dadosRepetidas += 1;
+      } else {
+        // Acima de 8 entradas literais, o bloco volta a crescer como parede de dados em projeção
+        efetivas += 0.75;
+        dadosRepetidas += 1;
+      }
+      continue;
+    }
+
+    efetivas += 1;
+  }
+
+  return {
+    linhasBrutas: linhas.length,
+    linhasEfetivas: Number(efetivas.toFixed(2)),
+    linhasDadosRepetidas: dadosRepetidas,
+  };
+}
+
+/**
+ * Calcula o modulador de familiaridade semântica e *priming* (0.78..1.08) para um bloco de código
+ * a partir das palavras extraídas de identificadores (`snake_case`/`camelCase`) e literais de texto:
+ * - Termos já introduzidos na aula (`termosFamiliares`: slides anteriores + título/contexto do slide) → 0.62;
+ * - Vocabulário comum PT/EN (`pesoLexicalPalavra <= 0.85`) → 0.80;
+ * - Identificador padrão curto/médio → 1.00;
+ * - Identificador técnico longo ou alfanumérico críptico (ex.: `rk4`, `jacobian`) → 1.12.
+ */
+export function fatorFamiliaridadeCodigo(
+  codigo: string,
+  termosFamiliares?: ReadonlySet<string>,
+): { fator: number; taxaFamiliares: number; totalPalavras: number } {
+  const semComentarios = codigo.replace(/(?:#|\/\/).*$/gm, ' ');
+  const brutos = semComentarios.replace(/([a-zà-öø-ÿ])([A-ZÀ-ÖØ-Þ])/g, '$1 $2').match(/[\p{L}]+[\p{L}\d]*/gu);
+  if (!brutos || brutos.length === 0) return { fator: 1, taxaFamiliares: 0, totalPalavras: 0 };
+
+  let soma = 0;
+  let total = 0;
+  let familiares = 0;
+
+  for (const raw of brutos) {
+    const temDigito = /\d/.test(raw);
+    const norm = normalizarPalavraLexical(raw);
+    if (norm.length < 3 || PALAVRAS_CHAVE_CODIGO.has(norm)) continue;
+
+    total += 1;
+    if (termosFamiliares?.has(norm)) {
+      soma += 0.62;
+      familiares += 1;
+    } else if (!temDigito && pesoLexicalPalavra(norm) <= 0.85) {
+      soma += 0.8;
+      familiares += 1;
+    } else if (temDigito || norm.length >= 9) {
+      soma += 1.12;
+    } else {
+      soma += 1.0;
+    }
+  }
+
+  if (total < 3) return { fator: 1, taxaFamiliares: 0, totalPalavras: total };
+  const media = soma / total;
+  return {
+    fator: Number(Math.max(0.86, Math.min(1.08, media)).toFixed(3)),
+    taxaFamiliares: Number((familiares / total).toFixed(2)),
+    totalPalavras: total,
+  };
+}
+
 /** Estima a carga textual/simbólica de um bloco individual em nuwell-bits. */
-export function calcularEntropiaTextoBloco(block: Block): ResultadoEntropiaTextoBloco {
+export function calcularEntropiaTextoBloco(
+  block: Block,
+  termosFamiliares?: ReadonlySet<string>,
+): ResultadoEntropiaTextoBloco {
   switch (block.type) {
     case 'titulo': {
       const texto = [block.data.titulo, block.data.subtitulo, block.data.descricao].filter(Boolean).join(' ');
@@ -262,11 +452,14 @@ export function calcularEntropiaTextoBloco(block: Block): ResultadoEntropiaTexto
       }
       const tokens = codigo.split(/[^a-zA-Z0-9_]+/).filter(Boolean);
       const h = entropiaDosTokens(tokens);
-      const excessoLinhas = linhas.length > 14 ? (linhas.length - 14) * 11 : 0;
+      const analiseLinhas = analisarLinhasCodigo(codigo);
+      const linhasEf = analiseLinhas.linhasEfetivas;
+      const excessoLinhas = linhasEf > 14 ? (linhasEf - 14) * 11 : 0;
       const maxComprimentoLinha = linhas.reduce((m, l) => Math.max(m, l.length), 0);
       const linhasLongas = linhas.filter((l) => l.length > 65).length;
       const penalidadeLargura = maxComprimentoLinha > 65 ? (maxComprimentoLinha - 65) * 0.45 + linhasLongas * 2.5 : 0;
-      let bits = linhas.length * 7.5 + Math.min(40, h * 5) + excessoLinhas + penalidadeLargura;
+      const familiaridade = fatorFamiliaridadeCodigo(codigo, termosFamiliares);
+      let bits = (linhasEf * 7.5 + Math.min(40, h * 5) + excessoLinhas + penalidadeLargura) * familiaridade.fator;
 
       // Crédito leve (sinalização / Mayer) quando há linhas destacadas seletivamente.
       // `destaques` é o nome legado do campo: decks antigos ainda podem trazê-lo.
@@ -279,8 +472,10 @@ export function calcularEntropiaTextoBloco(block: Block): ResultadoEntropiaTexto
       }
 
       const extras: string[] = [];
+      if (analiseLinhas.linhasDadosRepetidas > 0) extras.push(`${linhasEf.toFixed(1)} efetivas`);
       if (maxComprimentoLinha > 65) extras.push(`máx ${maxComprimentoLinha} col`);
       if (qtdDestaques > 0) extras.push(`${qtdDestaques} destaque${qtdDestaques > 1 ? 's' : ''}`);
+      if (familiaridade.fator <= 0.9) extras.push('termos familiares');
       return {
         shannonPorToken: h,
         tokens: tokens.length,
