@@ -21,6 +21,7 @@
 import { idioma, t } from '../state/idioma.svelte';
 import { slugDoTitulo } from '../deck/projetos';
 import { abrir, paraNDJSON } from '../deck/ndjson';
+import { externalizarImagens } from './imagensExternas';
 import { clonarJson } from '../deck/clonarJson';
 import { copiarImagensComparacaoNoDeck } from '../blocos/comparacao/arquivos';
 import { copiarImagensVazadoNoDeck } from '../blocos/vazado/copia';
@@ -60,6 +61,11 @@ function lerProjetoAtivo(): string | null {
 
 function mensagemDoErro(erro: unknown): string {
   return erro instanceof Error ? erro.message : String(erro);
+}
+
+/** O texto lido do disco já traz as imagens como `data:`; o validador só conhece `imagens/<arquivo>`. */
+async function abrirTextoDoDisco(texto: string) {
+  return abrir((await externalizarImagens(texto, () => true)).texto);
 }
 
 class Autossave {
@@ -686,7 +692,7 @@ class Autossave {
           return;
         }
         if (arquivoMudou && sincronizado && !armazenamentoMudou && !edicaoPendente) {
-          const aberto = abrir(deck.texto);
+          const aberto = await abrirTextoDoDisco(deck.texto);
           if (aberto.ok) {
             await this.#adotarDeckDaPasta(nome, deck, this.#revisao);
             return;
@@ -966,7 +972,7 @@ class Autossave {
         );
         return;
       }
-      const aberto = abrir(arquivo.texto);
+      const aberto = await abrirTextoDoDisco(arquivo.texto);
       if (!aberto.ok) {
         this.#marcarConflito(
           this.#rotulo(
@@ -1099,7 +1105,7 @@ class Autossave {
       }
       const textoLocal = editor.paraNDJSON();
       if (escolha === 'disco') {
-        const aberto = abrir(conflito.texto);
+        const aberto = await abrirTextoDoDisco(conflito.texto);
         if (!aberto.ok) {
           this.#marcarConflito(`A versão do disco não é válida: ${aberto.erro}`, conflito);
           return;
