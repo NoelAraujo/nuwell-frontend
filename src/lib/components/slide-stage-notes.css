@@ -77,7 +77,7 @@
 
 .slide-notes-layer {
   position: absolute;
-  z-index: var(--layer-editor-mobile);
+  z-index: calc(var(--layer-slide-chrome) + 1); /* acima do selo de entropia (slide-chrome) */
   inset: 0;
   pointer-events: none;
 }
