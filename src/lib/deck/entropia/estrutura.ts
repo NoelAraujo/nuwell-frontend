@@ -214,7 +214,8 @@ export function calcularEntropiaEstrutura(
     const largura = larguraPorBloco.get(b.id) ?? 1;
     const bitsBloco = opcoes.bitsPorBloco?.get(b.id) ?? (blocoEhPesado(b) ? 65 : 0);
 
-    if (bitsBloco > 0) {
+    const codigoCompactado = b.type === 'codigo' && Boolean(b.data.compacto);
+    if (bitsBloco > 0 && !codigoCompactado) {
       itensKL.push({ bits: bitsBloco, area: Math.max(0.04, area) });
     }
 

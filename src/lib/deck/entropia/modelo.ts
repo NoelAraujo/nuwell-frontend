@@ -249,6 +249,7 @@ export function blocoEhPesado(block: Block): boolean {
       return (block.data.linhas?.length ?? 0) * (block.data.cabecalhos?.length ?? 0) >= 12;
     }
     case 'codigo':
+      if (block.data.compacto) return false;
       return (block.data.codigo?.split('\n').length ?? 0) >= 10;
     case 'texto':
       return (block.data.texto?.trim().split(/\s+/).filter(Boolean).length ?? 0) >= 45;

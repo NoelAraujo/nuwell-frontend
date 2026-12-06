@@ -135,9 +135,10 @@ function blocoEhProtagonista(block: Block): boolean {
     case 'dispositivo':
     case 'comparacao':
     case 'tabela':
-    case 'codigo':
     case 'atividade':
       return true;
+    case 'codigo':
+      return !block.data.compacto;
     case 'figura':
       return !figuraEhDecorativa(block);
     case 'equacao':
@@ -317,9 +318,10 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
       }
 
       case 'codigo': {
+        palavrasTotais += contarPalavras(block.data.titulo);
+        if (block.data.compacto) break;
         const linhas = (block.data.codigo ?? '').split('\n').filter((l) => l.trim().length > 0);
         linhasCodigo += linhas.length;
-        palavrasTotais += contarPalavras(block.data.titulo);
         const destaques = block.data.linhasDestacadas;
         if (
           linhas.length >= 3 &&

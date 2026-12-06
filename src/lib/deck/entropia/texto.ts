@@ -248,6 +248,18 @@ export function calcularEntropiaTextoBloco(block: Block): ResultadoEntropiaTexto
     case 'codigo': {
       const codigo = block.data.codigo ?? '';
       const linhas = codigo.split('\n').filter((l) => l.trim().length > 0);
+      // Código compactado (`compacto: true`) fica oculto sob demanda (ex.: solução de exercício);
+      // apenas o cabeçalho do cartão entra na carga de leitura instantânea.
+      if (block.data.compacto) {
+        const tokensTitulo = tokenizarTexto(block.data.titulo ?? '');
+        const { h: hTitulo, bits: bitsTitulo } = informacaoDeTokens(tokensTitulo, 0.7);
+        return {
+          shannonPorToken: hTitulo,
+          tokens: tokensTitulo.length,
+          bits: bitsTitulo + 6,
+          detalhe: `código compactado (${linhas.length} linhas ocultas)`,
+        };
+      }
       const tokens = codigo.split(/[^a-zA-Z0-9_]+/).filter(Boolean);
       const h = entropiaDosTokens(tokens);
       const excessoLinhas = linhas.length > 14 ? (linhas.length - 14) * 11 : 0;

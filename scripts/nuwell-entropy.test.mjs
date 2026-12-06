@@ -566,3 +566,75 @@ test('revelação por linhas em equação aligned reduz entropia proporcionalmen
     `detalhe deve informar fração visível (recebeu: ${contribEq?.detalhe})`,
   );
 });
+
+test('código compactado (compacto=true) não conta linhas ocultas nem disputa protagonismo', () => {
+  const codigo14 = [
+    '# Terceira lei: T = a ** 1.5 (T em anos, a em UA)',
+    'planetas = {',
+    '    "Mercúrio": 0.387,',
+    '    "Vênus": 0.723,',
+    '    "Terra": 1.000,',
+    '    "Marte": 1.524,',
+    '    "Júpiter": 5.203,',
+    '    "Saturno": 9.537,',
+    '}',
+    '',
+    'for nome, a in planetas.items():',
+    '    T = a ** 1.5',
+    '    print(f"{nome:9s} a={a:5.3f} UA  T={T:6.2f} anos")',
+  ].join('\n');
+
+  const montarSlide = (compactarSolucao) => ({
+    id: 503,
+    layout: 'duas-colunas',
+    square: false,
+    category: '',
+    number: '1',
+    footer: '',
+    grid: {
+      colunas: [1, 1],
+      linhas: [0.18, 1],
+      areas: [
+        ['t1', 't1'],
+        ['c1', 'c2'],
+      ],
+    },
+    blocks: [
+      { id: 't1', type: 'titulo', data: { titulo: 'Calcular períodos com uma potência', subtitulo: '' } },
+      {
+        id: 'c1',
+        type: 'codigo',
+        data: { titulo: 'periodos.py', linguagem: 'python', codigo: codigo14, compacto: compactarSolucao },
+      },
+      {
+        id: 'c2',
+        type: 'codigo',
+        data: { titulo: 'periodos.py', linguagem: 'python', codigo: codigo14, compacto: false },
+      },
+    ],
+  });
+
+  const ambosAbertos = avaliarEntropiaSlide(montarSlide(false));
+  const umCompactado = avaliarEntropiaSlide(montarSlide(true));
+
+  assert.equal(ambosAbertos.nivel, 'red-flag', `dois códigos abertos devem estourar (score=${ambosAbertos.score})`);
+  assert.equal(
+    umCompactado.nivel,
+    'ok',
+    `com 1 código compactado deve ficar sob controle (score=${umCompactado.score})`,
+  );
+  assert.ok(umCompactado.score < ambosAbertos.score * 0.6, 'compactar deve reduzir fortemente o score');
+  assert.ok(
+    (umCompactado.tempoVarreduraSeg ?? 0) < (ambosAbertos.tempoVarreduraSeg ?? 0) - 5,
+    'linhas ocultas não devem somar ao tempo de varredura',
+  );
+  assert.ok(
+    !umCompactado.sugestoes.some((s) => s.codigo === 'separar-protagonistas'),
+    'código compactado não deve disparar guerra de protagonistas',
+  );
+  const contribOculto = umCompactado.contribuintes.find((c) => c.blockId === 'c1');
+  assert.ok(
+    contribOculto?.detalhe.includes('código compactado'),
+    `detalhe deve sinalizar compactação (recebeu: ${contribOculto?.detalhe})`,
+  );
+});
