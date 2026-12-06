@@ -4,6 +4,7 @@
   import { PADROES_DISPOSITIVO } from './modelo';
   import type { DadosDispositivo } from './modelo';
   import { urlImagemDispositivo } from './arquivos';
+  import { imagemLocalReativa } from '../../projetos/imagemLocalReativa.svelte';
   import {
     deslocamentoDoArrasto,
     flutuacao,
@@ -79,7 +80,10 @@
     [dados.telas.principal.alt, dados.telas.secundaria?.alt].filter(Boolean).join('. ') || 'Dispositivo',
   );
   const manual = $derived(editavel || ((apresentacao || interagir) && !dados.comportamento.travar));
-  const posterPersistido = $derived(dados.poster?.imagem ? urlImagemDispositivo(dados.poster.imagem, projeto) : '');
+  const posterLocal = imagemLocalReativa(() => ({ projeto, referencia: dados.poster?.imagem ?? '' }));
+  const posterPersistido = $derived(
+    dados.poster?.imagem ? posterLocal.resolver(urlImagemDispositivo(dados.poster.imagem, projeto)) : '',
+  );
   const poster = $derived(somentePoster && posterMemoria ? posterMemoria : posterPersistido);
   const TOLERANCIA_PROPORCAO_POSTER = 0.015;
   /** O poster só vale na proporção em que foi gerado. Fora dela, mostrá-lo (com `contain`) o deixava pequeno e miúdo até a cena ao vivo ocupar o bloco e "pular". */

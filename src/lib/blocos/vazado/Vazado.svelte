@@ -8,6 +8,7 @@
   import { contentScale } from '../../zoom/contentScale.svelte';
   import { converterLaTeXParaSvg, type MathJaxSvg } from '../../math/mathJaxSvg';
   import { urlImagemVazado } from './arquivos';
+  import { imagemLocalReativa } from '../../projetos/imagemLocalReativa.svelte';
   import { desenharImagemMovimento } from './imagemMovimento';
   import { medirContrasteVazado } from './medicaoContraste';
   import type { ResultadoContrasteVazado } from './contraste';
@@ -74,10 +75,14 @@
       latexDeLinhaVazado(linha) || !dados.visual.maiusculas ? linha : linha.toUpperCase(),
     ),
   );
+  const imagemLocal = imagemLocalReativa(() => ({
+    projeto,
+    referencia: dados.fundo.tipo === 'imagem' ? dados.fundo.imagem : '',
+  }));
   const fonte = $derived.by(() => {
     if (dados.fundo.tipo !== 'imagem' || !dados.fundo.imagem) return { url: '', erro: '' };
     try {
-      return { url: urlImagemVazado(dados.fundo.imagem, projeto), erro: '' };
+      return { url: imagemLocal.resolver(urlImagemVazado(dados.fundo.imagem, projeto)), erro: '' };
     } catch (erro) {
       return { url: '', erro: erro instanceof Error ? erro.message : 'Referência de imagem inválida.' };
     }

@@ -1,3 +1,4 @@
+import { urlImagemLocal } from '../../projetos/imagemLocal.ts';
 import { decodificarImagemVazado } from './assets.ts';
 import { urlImagemVazado } from './arquivos.ts';
 
@@ -40,8 +41,19 @@ export async function amostrarImagemVazado(
     ? AbortSignal.any([opcoes.signal, AbortSignal.timeout(15000)])
     : AbortSignal.timeout(15000);
   signal.throwIfAborted();
-  const resposta = await fetch(url, { signal, redirect: 'error' });
-  if (!resposta.ok) throw new Error('Não foi possível ler a imagem para medir o contraste.');
+  let resposta = await fetch(url, { signal, redirect: 'error' }).catch(() => null);
+  if (!resposta?.ok && referencia.startsWith('imagens/')) {
+    // Sem servidor de projetos (site publicado): a imagem está na pasta ou no banco do navegador.
+    const local = await urlImagemLocal(projeto, referencia.slice('imagens/'.length));
+    if (local) {
+      try {
+        resposta = await fetch(local, { signal });
+      } finally {
+        URL.revokeObjectURL(local);
+      }
+    }
+  }
+  if (!resposta?.ok) throw new Error('Não foi possível ler a imagem para medir o contraste.');
   const blob = await resposta.blob();
   return decodificarImagemVazado(
     blob,

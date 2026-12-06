@@ -580,6 +580,12 @@ export class BancoNavegador {
     return url;
   }
 
+  /** O binário de uma imagem do projeto, ou `null` quando não existe. */
+  async lerImagem(projeto: string, arquivo: string): Promise<Blob | null> {
+    if (!nomeValido(projeto) || !assetValido('imagens', arquivo)) return null;
+    return (await this.#backend.lerAsset?.(`${projeto}/imagens/${arquivo}`))?.blob ?? null;
+  }
+
   /** Lista os assets já gravados do projeto com uma URL de leitura para cada um. */
   async listarAssets(projeto: string): Promise<Array<{ pasta: PastaAsset; arquivo: string; url: string }>> {
     if (!nomeValido(projeto)) return [];

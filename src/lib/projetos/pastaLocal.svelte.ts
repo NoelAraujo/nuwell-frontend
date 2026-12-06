@@ -348,6 +348,20 @@ class ControlePastaLocal {
     }
   }
 
+  /** O binário de `imagens/<arquivo>` na pasta conectada, ou `null` se não existe. */
+  async lerImagem(nomeProjeto: string, arquivo: string): Promise<Blob | null> {
+    const raiz = this.handle;
+    if (!raiz) return null;
+    try {
+      const projeto = await raiz.getDirectoryHandle(nomeProjeto);
+      const imagens = await projeto.getDirectoryHandle('imagens');
+      return await (await imagens.getFileHandle(arquivo)).getFile();
+    } catch (erro) {
+      if ((erro as DOMException)?.name === 'NotFoundError') return null;
+      throw erro;
+    }
+  }
+
   espelharImagem(nomeProjeto: string, arquivo: string, blob: Blob): Promise<void> {
     return this.#enfileirar(() => this.#espelharImagem(nomeProjeto, arquivo, blob));
   }

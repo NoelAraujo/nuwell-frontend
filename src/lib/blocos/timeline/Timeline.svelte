@@ -2,6 +2,7 @@
   import { flushSync, onMount } from 'svelte';
   import MathText from '../../components/MathText.svelte';
   import { urlImagemTimeline } from './arquivos';
+  import { imagemLocalReativa } from '../../projetos/imagemLocalReativa.svelte';
   import { calcularGeometriaTimeline } from './geometria';
   import type { DadosTimeline } from './modelo';
 
@@ -70,6 +71,7 @@
     if (etapaDaEscolha !== etapa) escolha = undefined;
   });
   const eventoAtual = $derived(dados.eventos[atual]);
+  const imagemLocal = imagemLocalReativa(() => ({ projeto, referencia: eventoAtual?.imagem ?? '' }));
   const continuidade = $derived(Boolean(anterior || seguinte));
   const geometria = $derived(
     calcularGeometriaTimeline({
@@ -332,7 +334,9 @@
       {/if}
     {/each}
     {#if eventoAtual && dados.detalhe !== false}
-      {@const imagemUrl = eventoAtual.imagem ? urlImagemTimeline(eventoAtual.imagem, projeto) : ''}
+      {@const imagemUrl = eventoAtual.imagem
+        ? imagemLocal.resolver(urlImagemTimeline(eventoAtual.imagem, projeto))
+        : ''}
       <div
         class="detalhe"
         class:animar-detalhe={detalheAnimado}

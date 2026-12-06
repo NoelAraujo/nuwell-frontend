@@ -10,6 +10,8 @@ import { construirAparelhos, aplicarTextura } from './aparelhos';
 import { enquadramentoReferencia, janelaViewOffset, zoomDoTamanho } from './geometria';
 import { criarTexturaTela } from './textura-tela';
 import { urlImagemDispositivo } from './arquivos';
+import { urlImagemLocal } from '../../projetos/imagemLocal';
+import { modoArmazenamento } from '../../projetos/modoArmazenamento.svelte';
 import type { DadosDispositivo } from './modelo';
 
 let cenasAtivas = 0,
@@ -101,11 +103,18 @@ export async function criarMotor(
     const operacao = AbortSignal.any([signal, abortarTelas.signal]);
     const avisosLocais: string[] = [];
     const feitas: THREE.Texture[] = [];
+    const urlsLocais: string[] = [];
     try {
       for (const tela of aparelho.telas) {
         const conf = novos.telas[tela.lado]!;
+        // Sem servidor de projetos (site publicado) a imagem vem da pasta/banco como `blob:`.
+        const local =
+          conf.imagem && modoArmazenamento.ehNavegador && conf.imagem.startsWith('imagens/')
+            ? await urlImagemLocal(projeto, conf.imagem.slice('imagens/'.length)).catch(() => null)
+            : null;
+        if (local) urlsLocais.push(local);
         const opcoes = {
-          imagem: conf.imagem ? urlImagemDispositivo(conf.imagem, projeto) : '',
+          imagem: local ?? (conf.imagem ? urlImagemDispositivo(conf.imagem, projeto) : ''),
           largura: tela.largura,
           altura: tela.altura,
           girar: tela.girar,
@@ -134,6 +143,8 @@ export async function criarMotor(
     } catch (erro) {
       feitas.forEach((t) => t.dispose());
       throw erro;
+    } finally {
+      urlsLocais.forEach((url) => URL.revokeObjectURL(url));
     }
   }
   function desenhar(
