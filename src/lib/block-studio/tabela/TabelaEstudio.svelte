@@ -499,7 +499,7 @@
 {/snippet}
 
 {#snippet previaTabela()}
-  {#if vistaEfetiva === 'heatmap' && calor?.ativo && legendaCalor}
+  {#if vistaEfetiva === 'heatmap' && calor?.ativo && calor.legenda === true && legendaCalor}
     <div class="tbl-heat-title">
       <span>Escala ({legendaCalor.escala})</span>
       <span>
@@ -639,6 +639,7 @@
               {@const align = alinhamentoDaColuna(estilo, j)}
               <td
                 class:is-col-selected={tabelaUi.colunaSelecionada === j}
+                class:is-heat-hidden={Boolean(cellHeat && calor?.ocultarValores)}
                 style:background={cellHeat?.background}
                 style:color={cellHeat?.color}
                 style:text-align={align}

@@ -246,6 +246,9 @@
   );
   border-radius: var(--radius-lg);
 }
+.tbl-table td.is-heat-hidden input:not(:focus) {
+  color: transparent;
+}
 .tbl-heat-title {
   display: flex;
   justify-content: space-between;
