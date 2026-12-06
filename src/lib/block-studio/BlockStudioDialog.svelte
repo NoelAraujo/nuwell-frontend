@@ -24,6 +24,9 @@
   import DeckSlide from '../components/DeckSlide.svelte';
   import ComparacaoEstudio from './comparacao/ComparacaoEstudio.svelte';
   import TimelineEstudio from './timeline/TimelineEstudio.svelte';
+  import FormasControles from './formas/FormasControles.svelte';
+  import FormasPalco from './formas/FormasPalco.svelte';
+  import { validarDadosFormas } from '../blocos/formas/modelo';
   import VideoEstudio from './video/VideoEstudio.svelte';
   import RelogioEstudio from './relogio/RelogioEstudio.svelte';
   import { BORDAS_JANELA, NOME_BORDA_JANELA, criarJanelaMonitor } from '../blocos/codigo/monitor/monitorJanela.svelte';
@@ -477,6 +480,13 @@
       estadoEstudio.mensagem = uiEquacao.erro || 'Aguarde a geração do gráfico antes de aplicar.';
       return;
     }
+    if (bloco?.type === 'formas') {
+      const erro = validarDadosFormas(bloco.data);
+      if (erro) {
+        estadoEstudio.mensagem = erro;
+        return;
+      }
+    }
     if (bloco?.type === 'timeline') {
       const erro = validarDadosTimeline(bloco.data);
       if (erro) {
@@ -656,6 +666,7 @@
   });
 
   const TIPOS_ESTUDIO_SVELTE = new Set([
+    'formas',
     'timeline',
     'video',
     'relogio',
@@ -968,6 +979,8 @@
                           unlabelled
                           skeleton={false}
                         />
+                      {:else if estadoEstudio.vista === 'bloco' && bloco.type === 'formas'}
+                        <FormasPalco onferramenta={abrirFerramenta} />
                       {:else if estadoEstudio.vista === 'bloco' && bloco.type === 'objeto3d'}
                         <DeckSlide
                           projeto={autossave.nome || ''}
@@ -1211,7 +1224,9 @@
                         data-tool-slot
                         bind:this={controlsEl}
                       >
-                        {#if bloco.type === 'timeline'}
+                        {#if bloco.type === 'formas'}
+                          <FormasControles ferramenta={estadoEstudio.ferramentaAtiva} onferramenta={abrirFerramenta} />
+                        {:else if bloco.type === 'timeline'}
                           <TimelineEstudio
                             dados={bloco.data}
                             atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}

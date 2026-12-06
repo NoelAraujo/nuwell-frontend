@@ -21,6 +21,11 @@ export function resumoDoBloco(bloco: Block): string {
   switch (bloco.type) {
     case 'atividade':
       return umaLinha(bloco.data.pergunta || bloco.data.titulo || t('structure.summary.activity'));
+    case 'formas':
+      return bloco.data.formas
+        .map((f) => f.base.rotulo.replace(/\n/g, ' '))
+        .filter(Boolean)
+        .join(', ');
     case 'timeline':
       return umaLinha(
         bloco.data.eventos.map((evento) => `${evento.quando} ${evento.titulo}`).join(' · ') ||

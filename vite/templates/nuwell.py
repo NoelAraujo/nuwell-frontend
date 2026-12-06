@@ -498,6 +498,30 @@ def erro_anotacoes(documento, latex, conhecidos, pendencias):
     return None
 
 
+def erro_formas(d):
+    """Referências entre elementos e índices de passo do bloco formas."""
+    passos, ids, formas = d.get("passos", 1), set(), set()
+    for campo in ("formas", "ligacoes"):
+        for indice, item in enumerate(d.get(campo, [])):
+            onde = "d.%s[%d]" % (campo, indice)
+            if item["id"] in ids:
+                return "%s.id repetido." % onde
+            ids.add(item["id"])
+            if campo == "formas":
+                formas.add(item["id"])
+                base = item.get("base", {})
+                if base.get("forma") == "livre" and "desenho" not in base:
+                    return "%s: desenho livre precisa de desenho." % onde
+            elif item["de"] not in formas or item["para"] not in formas:
+                return '%s: "de" e "para" precisam apontar para formas existentes.' % onde
+            if item.get("nasce", 0) >= passos:
+                return "%s.nasce fora dos passos." % onde
+            for chave in item.get("mud", {}):
+                if not re.fullmatch(r"[1-9][0-9]?", chave) or int(chave) >= passos:
+                    return '%s.mud: passo "%s" inválido.' % (onde, chave)
+    return None
+
+
 def erro_semantico(item, ramo, conhecidos, pendencias):
     """Regras de um bloco (já aprovado pelo schema) que o schema não expressa."""
     tipo, d = item["T"], item["d"]
@@ -517,6 +541,10 @@ def erro_semantico(item, ramo, conhecidos, pendencias):
         return erro_atividade(d, item["i"])
     if tipo == "timeline" and d.get("destaque", 0) > max(0, len(d.get("eventos", [])) - 1):
         return "d.destaque passa do último evento."
+    if tipo == "formas":
+        erro = erro_formas(d)
+        if erro:
+            return erro
     if tipo == "titulo" and "formatacao" in d:
         return "d.formatacao é interno do editor e não vai ao arquivo."
     if tipo == "lista" and profundidade_dos_itens(d.get("estrutura", [])):

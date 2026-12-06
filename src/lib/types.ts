@@ -7,6 +7,7 @@ import type { DadosCodigo } from './blocos/codigo/modelo';
 import type { DadosTabela, EstiloTabela, GraficoTabela, MapaCalorTabela } from './blocos/tabela/modelo';
 import type { DadosTimeline } from './blocos/timeline/modelo';
 import type { DadosVideo } from './blocos/video/modelo';
+import type { DadosFormas } from './blocos/formas/modelo';
 import type { DadosRelogio } from './blocos/relogio/modelo';
 import type { DadosAtividade } from './blocos/atividade/modelo';
 import type { DadosDinamico } from './blocos/dinamico/modelo';
@@ -51,6 +52,7 @@ export type BlockType =
   | 'vazado'
   | 'objeto3d'
   | 'timeline'
+  | 'formas'
   | 'atividade'
   | 'video'
   | 'relogio';
@@ -71,6 +73,7 @@ export type FundoLegenda = 'padrao' | 'vidro' | 'solido' | 'sombra';
 /** Os dados de cada tipo. Nos textos, quebras de linha (`\n`) viram `<br>`. */
 export interface BlockData {
   timeline: DadosTimeline;
+  formas: DadosFormas;
   video: DadosVideo;
   relogio: DadosRelogio;
   atividade: DadosAtividade;

@@ -6,6 +6,7 @@ import type { BlockType } from '../types';
 /** Classe de cada tipo de bloco: o CSS dos layouts continua valendo (`.d-title`, `.d-metric`…). */
 export const BLOCK_CLASS: Readonly<Record<BlockType, string>> = {
   timeline: 'd-timeline',
+  formas: 'd-formas',
   video: 'd-video',
   relogio: 'd-relogio',
   atividade: 'd-activity',

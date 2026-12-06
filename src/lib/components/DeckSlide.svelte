@@ -40,6 +40,7 @@
   import FundoDinamico from '../blocos/dinamico/FundoDinamico.svelte';
   import Comparacao from '../blocos/comparacao/Comparacao.svelte';
   import Timeline from '../blocos/timeline/Timeline.svelte';
+  import Formas from '../blocos/formas/Formas.svelte';
   import VideoBloco from '../blocos/video/VideoBloco.svelte';
   import RelogioBloco from '../blocos/relogio/RelogioBloco.svelte';
   import { accent } from '../state/accent.svelte';
@@ -417,6 +418,19 @@
     if (!presentation || presentation.mode === 'static' || presentation.timelineInitial) return;
     const inicio = fragmentIndexes.get(`${id}:evento:0`);
     return inicio === undefined ? undefined : Math.max(0, presentation.step - inicio);
+  }
+
+  /** Passo da animação de formas: quantos dos seus cliques já aconteceram. */
+  function etapaFormas(bloco: Extract<Block, { type: 'formas' }>): number {
+    if (!presentation) return 0;
+    if (presentation.mode === 'static') return bloco.data.passos - 1;
+    let etapa = 0;
+    while (etapa < bloco.data.passos - 1) {
+      const inicio = fragmentIndexes.get(`${bloco.id}:passo:${etapa + 1}`);
+      if (inicio === undefined || inicio > presentation.step) break;
+      etapa++;
+    }
+    return etapa;
   }
 
   /** Opções do encaixe de conteúdo (`limitarConteudo`) do bloco, no regime de altura do slide. */
@@ -1118,6 +1132,18 @@
                     : Boolean(onblockselect) && selected !== block.id)}
                 animar={Boolean(presentation && presentation.active !== false && presentation.mode !== 'static')}
                 idioma={idioma.atual}
+              />
+            {/if}
+          </section>
+        {:else if block.type === 'formas'}
+          <section {...blockAttributes(block)}>
+            {#if areas.has(block.id)}
+              <Formas
+                dados={block.data}
+                etapa={etapaFormas(block)}
+                animar={Boolean(
+                  presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
+                )}
               />
             {/if}
           </section>
@@ -1887,6 +1913,18 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
+  }
+  .d-formas {
+    container-type: normal;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    align-self: stretch;
+    justify-self: stretch;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
   }
   .d-timeline {
     position: relative;

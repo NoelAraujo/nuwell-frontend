@@ -226,6 +226,20 @@ python3 nuwell.py lista --bloco trig --titulo 'Funções' --itens-arquivo curta.
 
 Para sublistas heterogêneas ou mais de 3 níveis (até 16), edite `d.estrutura` (`{texto, rotulo?, solucao?, ordenadaFilhos?, filhos?}`) via `alterar --dados-arquivo`.
 
+### Bloco de formas (`T: "formas"`)
+
+Formas, textos soltos e ligações animados em passos, num palco de 960×540. Edite com `alterar --dados-arquivo`.
+
+```json
+{"passos": 3,
+ "formas": [{"id": "a", "base": {"forma": "circulo", "x": 400, "y": 270, "rx": 145, "ry": 145, "rotulo": "A"},
+             "mud": {"1": {"amorfo": 0.7}, "2": {"blur": 28}}},
+            {"id": "nota", "nasce": 1, "base": {"forma": "texto", "x": 480, "y": 480, "rotulo": "Interseção", "tam": 32}}],
+ "ligacoes": [{"id": "l1", "de": "a", "para": "nota", "nasce": 1, "base": {"rotulo": "ver"}}]}
+```
+
+`base` é o estado em que o elemento nasce (`nasce`, padrão 0); `mud["k"]` guarda só o que muda a partir do passo `k`. Cada clique da apresentação avança um passo. `fundo`: **`transparente`**, `claro`, `escuro`; `misturar` (**`true`**); `duracao` em ms (**900**). `cor` aceita `#rrggbb` ou `auto` (cor do texto do tema).
+
 ### Bloco de linha do tempo (`nuwell.py timeline`)
 
 `eventos.json` é um array de `{quando (<=200), titulo (<=500), texto? (<=4000), imagem? (imagens/...), alt? (<=500), valor? (número finito)}`. `[]` esvazia o bloco.

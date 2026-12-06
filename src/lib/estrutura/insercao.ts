@@ -4,6 +4,7 @@ import type { BlockType } from '../types';
 /** Ícone de cada tipo de bloco nos menus de inserir. */
 export const ICONE_DO_TIPO: Readonly<Record<BlockType, IconName>> = {
   timeline: 'list',
+  formas: 'layers',
   atividade: 'check',
   video: 'play',
   relogio: 'clock',
@@ -68,7 +69,7 @@ export const CATEGORIAS_DE_INSERCAO: Readonly<Record<CategoriaDeInsercao, Catego
   },
   midia: {
     icone: 'layers',
-    tipos: ['video', 'objeto3d', 'dispositivo', 'comparacao', 'vazado', 'dinamico'],
+    tipos: ['formas', 'video', 'objeto3d', 'dispositivo', 'comparacao', 'vazado', 'dinamico'],
     nome: { pt: 'Mídia e visual', en: 'Media and visual' },
     descricao: {
       pt: 'Vídeo, objeto 3D, dispositivo, comparação e efeitos',

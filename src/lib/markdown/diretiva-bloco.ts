@@ -2,6 +2,7 @@
  * Parser das diretivas de bloco (`:::titulo`, `:::equacao`, `:::caixa`, `:::quiz` etc.),
  * com os campos, aparências e sub-blocos aceitos por cada tipo.
  */
+import { completarDadosFormas, validarDadosFormas } from '../blocos/formas/modelo.ts';
 import {
   parsearDiretivaComparacao,
   parsearDiretivaDinamico,
@@ -611,6 +612,21 @@ export function parsearDiretivaBloco(
     if (Array.isArray(json?.conteudo)) data.conteudo = json.conteudo;
     return [
       { idExplicito, type: 'caixa', data, aparencia: apFinal, oculto, modoDiretiva: true, linhaInicio, linhaFim },
+    ];
+  }
+
+  // formas: a cena vai inteira num bloco JSON
+  if (nome === 'formas' || nome === 'shapes') {
+    const {
+      json,
+      aparencia: apFinal,
+      oculto,
+    } = lerCorpoDeDiretiva(corpo, linhaInicio, { json: ['cena', 'aparenciaTitulo'], tipo: [] }, erros);
+    const cena = (json?.cena ?? { passos: 1 }) as Record<string, unknown>;
+    // Cena inválida segue crua, para o validador apontar o campo em vez de descartá-lo.
+    const data = validarDadosFormas(cena) ? cena : (completarDadosFormas(cena) as unknown as Record<string, unknown>);
+    return [
+      { idExplicito, type: 'formas', data, aparencia: apFinal, oculto, modoDiretiva: true, linhaInicio, linhaFim },
     ];
   }
 

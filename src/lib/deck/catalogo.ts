@@ -11,6 +11,7 @@
 
 import type { Block, BlockId, BlockType } from '../types.ts';
 import { criarDadosAtividade } from '../blocos/atividade/modelo.ts';
+import { criarDadosFormas } from '../blocos/formas/modelo.ts';
 import { criarDadosTimeline } from '../blocos/timeline/modelo.ts';
 import { criarDadosVideo } from '../blocos/video/modelo.ts';
 import { criarDadosRelogio } from '../blocos/relogio/modelo.ts';
@@ -39,6 +40,7 @@ export const TIPOS: readonly BlockType[] = [
   'vazado',
   'objeto3d',
   'timeline',
+  'formas',
   'atividade',
   'video',
   'relogio',
@@ -61,6 +63,7 @@ export const CAPACIDADE_SANGRIA = {
 /** O nome do tipo na interface. */
 export const NOME_DO_TIPO: Readonly<Record<BlockType, string>> = {
   timeline: 'Linha do tempo',
+  formas: 'Formas',
   video: 'Vídeo',
   relogio: 'Cronômetro',
   atividade: 'Atividade interativa',
@@ -85,6 +88,7 @@ export const NOME_DO_TIPO: Readonly<Record<BlockType, string>> = {
 /** Uma linha sobre o tipo, para quem escolhe no menu (e, no F1, para a IA). */
 export const DESCRICAO_DO_TIPO: Readonly<Record<BlockType, string>> = {
   timeline: 'Eventos em ordem, com datas, títulos e destaque progressivo',
+  formas: 'Diagramas e formas que se transformam passo a passo',
   video: 'Vídeo local (.mp4/.webm) ou incorporado (YouTube, Vimeo, Dailymotion)',
   relogio: 'Relógio ao vivo ou cronômetro regressivo para intervalos e provas',
   atividade: 'Quiz, votação ou resposta aberta, respondida pelos alunos ao vivo',
@@ -109,6 +113,7 @@ export const DESCRICAO_DO_TIPO: Readonly<Record<BlockType, string>> = {
 /** Tipo de bloco -> sufixo da chave i18n `structure.type.*` (nomes em inglês). */
 export const CHAVE_I18N_DO_TIPO = {
   timeline: 'timeline',
+  formas: 'shapes',
   video: 'video',
   relogio: 'clock',
   atividade: 'activity',
@@ -133,6 +138,7 @@ export const CHAVE_I18N_DO_TIPO = {
 /** `DESCRICAO_DO_TIPO` em inglês. */
 export const DESCRICAO_EN_DO_TIPO: Readonly<Record<BlockType, string>> = {
   timeline: 'Ordered events with dates, titles and progressive focus',
+  formas: 'Diagrams and shapes that transform step by step',
   video: 'Local video (.mp4/.webm) or privacy-preserving embed (YouTube, Vimeo, Dailymotion)',
   relogio: 'Live clock or countdown timer for breaks and exams',
   atividade: 'Quiz, poll or open response answered live by students',
@@ -224,6 +230,8 @@ export function blocoNovo(
   switch (tipo) {
     case 'atividade':
       return { id, type: 'atividade', data: criarDadosAtividade('quiz', idioma) };
+    case 'formas':
+      return { id, type: 'formas', data: criarDadosFormas(idioma) };
     case 'timeline':
       return { id, type: 'timeline', data: criarDadosTimeline(idioma) };
     case 'video':

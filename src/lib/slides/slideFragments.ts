@@ -23,6 +23,9 @@ function blockParts(block: Block, granularity: FragmentGranularity, _equationMor
   // o componente apresenta os marcos. A divisão estrutural continua atômica:
   // dividir.ts move o bloco inteiro; isto só cria etapas de apresentação.
   if (block.type === 'timeline') return block.data.eventos.map((_, indice) => `evento:${indice}`);
+  // O bloco chega no primeiro estado; cada clique seguinte é um passo da animação.
+  if (block.type === 'formas')
+    return ['$block', ...Array.from({ length: block.data.passos - 1 }, (_, i) => `passo:${i + 1}`)];
   if (block.type === 'video') return [];
   if (block.type === 'relogio') return [];
   // O gráfico ou mapa de calor ocupa o lugar da fórmula e entra como uma única figura.
@@ -171,6 +174,8 @@ export function collectSlideFragments(
     // resposta de exercício nunca aparece antes do clique. A lista é o passo da
     // chegada (o primeiro passo já vem mostrado); as soluções, os seguintes.
     if (slide.autoFragment === false) {
+      if (block.type === 'formas' && block.data.passos > 1)
+        return blockParts(block, granularity, equationMorph).map((part) => ({ blockId: id, part }));
       const solucoes =
         block.type === 'lista' ? solutionParts(block.data.estrutura ?? [], block.data.solucoes ?? 'cada') : [];
       return solucoes.length ? ['$block', ...solucoes].map((part) => ({ blockId: id, part })) : [];

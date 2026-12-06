@@ -36,6 +36,7 @@ import {
   type DadosTabela,
 } from '../blocos/tabela/modelo.ts';
 import { completarDadosAtividade, tirarPadroesAtividade, validarDadosAtividade } from '../blocos/atividade/modelo.ts';
+import { completarDadosFormas, tirarPadroesFormas, validarDadosFormas } from '../blocos/formas/modelo.ts';
 import { completarDadosTimeline, tirarPadroesTimeline, validarDadosTimeline } from '../blocos/timeline/modelo.ts';
 import { completarDadosVideo, tirarPadroesVideo, validarDadosVideo } from '../blocos/video/modelo.ts';
 import { completarDadosRelogio, tirarPadroesRelogio, validarDadosRelogio } from '../blocos/relogio/modelo.ts';
@@ -203,6 +204,7 @@ export const CAMPOS_DO_BLOCO: Readonly<Record<BlockType, Readonly<Record<string,
   video: {}, // Contrato próprio (blocos/video/modelo.ts).
   relogio: {}, // Contrato próprio (blocos/relogio/modelo.ts).
   timeline: {}, // Contrato próprio: padrões omitidos, estado vazio permitido.
+  formas: {}, // Contrato próprio (blocos/formas/modelo.ts).
   vazado: {}, // Contrato próprio: padrões omitidos.
   objeto3d: {}, // Contrato composto próprio; escolhas persistentes explícitas.
   dispositivo: {}, // Contrato composto próprio: defaults omitidos no arquivo.
@@ -264,6 +266,7 @@ const igualAoPadrao = (valor: unknown, padrao: unknown) =>
 /** Leitura: devolve `d` com os campos obrigatórios que o arquivo omitiu. */
 export function completarPadroes(tipo: BlockType, dados: Record<string, unknown>): Record<string, unknown> {
   if (tipo === 'timeline') return completarDadosTimeline(dados);
+  if (tipo === 'formas') return completarDadosFormas(dados) as unknown as Record<string, unknown>;
   if (tipo === 'video') return completarDadosVideo(dados) as unknown as Record<string, unknown>;
   if (tipo === 'relogio') return completarDadosRelogio(dados) as unknown as Record<string, unknown>;
   if (tipo === 'atividade') return completarDadosAtividade(dados);
@@ -284,6 +287,7 @@ export function completarPadroes(tipo: BlockType, dados: Record<string, unknown>
 export function tirarPadroes(tipo: BlockType, dados: Record<string, unknown>): Record<string, unknown> {
   if (tipo === 'codigo') return tirarPadroesCodigo(dados);
   if (tipo === 'timeline') return tirarPadroesTimeline(dados);
+  if (tipo === 'formas') return tirarPadroesFormas(dados);
   if (tipo === 'video') return tirarPadroesVideo(dados as unknown as import('../blocos/video/modelo.ts').DadosVideo);
   if (tipo === 'relogio')
     return tirarPadroesRelogio(dados as unknown as import('../blocos/relogio/modelo.ts').DadosRelogio);
@@ -321,6 +325,7 @@ const VALIDADORES_DE_DADOS: Partial<Record<BlockType, ValidadorDeDados>> = {
   codigo: validarDadosCodigo,
   atividade: validarDadosAtividade,
   timeline: validarDadosTimeline,
+  formas: validarDadosFormas,
   video: validarDadosVideo,
   relogio: validarDadosRelogio,
   vazado: validarDadosVazado,
