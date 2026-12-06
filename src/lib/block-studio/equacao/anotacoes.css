@@ -257,8 +257,7 @@
   min-width: 0;
   width: min(100%, var(--eq-largura-base, 1280px));
   height: var(--eq-altura-base, auto);
-  aspect-ratio: 16/9;
-  min-height: 0;
+  min-height: 96px;
   overflow: hidden;
 }
 .eq-annotations-readonly > .eq-annotations-equation {
@@ -275,7 +274,7 @@
   z-index: var(--layer-slide-detail);
 }
 .eq-annotations-readonly .eq-note {
-  font-size: min(0.3em, calc(var(--eq-largura-base, 1280px) / 45), calc(var(--eq-altura-base, 720px) / 24));
+  font-size: clamp(11px, min(0.3em, calc(var(--eq-largura-base, 1280px) / 45)), 16px);
   max-width: 30%;
   padding: 0.4em 0.65em;
   box-shadow: 0 2px 6px #0002;
@@ -356,7 +355,7 @@
   pointer-events: none;
 }
 .eq-annotations-readonly .eq-mark-label {
-  font-size: min(0.3em, calc(var(--eq-largura-base, 1280px) / 45), calc(var(--eq-altura-base, 720px) / 20));
+  font-size: clamp(11px, min(0.3em, calc(var(--eq-largura-base, 1280px) / 45)), 15px);
 }
 
 .eq-formula-fit {

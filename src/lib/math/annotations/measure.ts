@@ -184,6 +184,19 @@ export function medirAlternativasNotas(
   return medidas;
 }
 
+export interface OpcoesAlturaAnotada {
+  alturaFormula: number;
+  alturaNota: number;
+  temMarcas: boolean;
+}
+
+/** Calcula a altura vertical enxuta necessária para exibir a fórmula + anotações sem sobra excessiva. */
+export function calcularAlturaAnotada({ alturaFormula, alturaNota, temMarcas }: OpcoesAlturaAnotada): number {
+  const baseFormula = Math.max(32, alturaFormula);
+  const margemVertical = alturaNota > 0 ? 2 * (alturaNota + 18) + 16 : temMarcas ? 52 : 24;
+  return Math.ceil(Math.max(96, baseFormula + margemVertical));
+}
+
 function prepararCanvas(root: HTMLElement): void {
   if (!root.classList.contains('eq-annotations-readonly') || !root.parentElement) return;
   const parent = root.parentElement;
@@ -191,25 +204,36 @@ function prepararCanvas(root: HTMLElement): void {
   const px = (value: string) => parseFloat(value) || 0;
   const width = parent.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
   if (width > 0) root.style.setProperty('--eq-largura-base', `${width}px`);
-  if (!parent.matches('[data-block]')) return;
-  // Em slides com rolagem (`data-rolagem`), a altura do bloco acompanha o conteúdo:
-  // fixar `--eq-altura-base` a partir de `parent.clientHeight` travava a altura antiga
-  // ao entrar em tela cheia. Deixamos `aspect-ratio: 16/9` escalar com a largura.
-  if (parent.closest('[data-rolagem]')) {
-    root.style.removeProperty('--eq-altura-base');
+
+  const formula = root.querySelector<HTMLElement>('.eq-formula-fit > .katex-display');
+  const alturaFormula = formula?.offsetHeight ?? 0;
+  const alturaNota =
+    reservasNotas.get(root) ??
+    Math.max(0, ...Array.from(root.querySelectorAll<HTMLElement>('.eq-note'), (note) => note.offsetHeight));
+  const temMarcas = Boolean(root.querySelector('svg g'));
+  const alturaNecessaria = calcularAlturaAnotada({ alturaFormula, alturaNota, temMarcas });
+
+  root.style.setProperty('--eq-altura-base', `${alturaNecessaria}px`);
+
+  if (!parent.matches('[data-block]') || parent.closest('[data-rolagem]')) {
     return;
   }
-  const siblings = [...parent.children].filter(
-    (element): element is HTMLElement => element instanceof HTMLElement && element !== root && !element.hidden,
-  );
-  const reserved =
-    siblings.reduce((sum, element) => {
-      const css = getComputedStyle(element);
-      return sum + element.offsetHeight + px(css.marginTop) + px(css.marginBottom);
-    }, 0) +
-    siblings.length * px(style.rowGap);
-  const height = parent.clientHeight - px(style.paddingTop) - px(style.paddingBottom) - reserved;
-  if (height > 0) root.style.setProperty('--eq-altura-base', `${height}px`);
+
+  // Se o bloco está numa célula de grade com altura fixa menor do que o conteúdo,
+  // recorta para caber exatamente na célula sem transbordar.
+  if (parent.scrollHeight > parent.clientHeight + 2) {
+    const siblings = [...parent.children].filter(
+      (element): element is HTMLElement => element instanceof HTMLElement && element !== root && !element.hidden,
+    );
+    const reserved =
+      siblings.reduce((sum, element) => {
+        const css = getComputedStyle(element);
+        return sum + element.offsetHeight + px(css.marginTop) + px(css.marginBottom);
+      }, 0) +
+      siblings.length * px(style.rowGap);
+    const height = Math.max(72, parent.clientHeight - px(style.paddingTop) - px(style.paddingBottom) - reserved);
+    root.style.setProperty('--eq-altura-base', `${Math.min(alturaNecessaria, height)}px`);
+  }
 }
 
 function ajustarFormula(root: HTMLElement): void {
@@ -251,6 +275,7 @@ export function observarGeometria(root: HTMLElement, atualizar: () => void): () 
       ajustarFormula(root);
       atualizar();
       if (reservasNotas.get(root) !== reservaAntes) {
+        prepararCanvas(root);
         ajustarFormula(root);
         atualizar();
       }
