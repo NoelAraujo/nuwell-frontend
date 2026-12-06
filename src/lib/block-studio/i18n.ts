@@ -425,6 +425,7 @@ const mensagens: Catálogo = {
   'code.startTyping': ['Iniciar digitação', 'Start typing activity'],
   'code.startReconstruction': ['Iniciar reconstrução', 'Start reconstruction activity'],
   'code.startFree': ['Iniciar edição livre', 'Start free editing'],
+  'code.startGaps': ['Completar código', 'Fill in the blanks'],
   'code.activitiesTyping': ['Permitir atividade de digitação', 'Allow typing activity'],
   'code.activitiesReconstruction': ['Permitir atividade de reconstrução', 'Allow reconstruction activity'],
   'code.durationSeconds': ['Duração padrão (s)', 'Default duration (s)'],

@@ -5,6 +5,17 @@ import { codeActivityStore, type CodeActivityStore } from '../../../backend/code
 import { liveActivityStore } from '../../../backend/liveActivityStore.svelte';
 import { socketStore } from '../../../backend/socketStore.svelte';
 import { lerPreferenciasAtividade } from '../../../state/preferenciasAtividade';
+import type { IntervaloLacuna } from './lacunasCodigo';
+
+export interface ConfiguracaoAtividadeLacunas {
+  title?: string;
+  instructions?: string;
+  gaps: IntervaloLacuna[];
+  allowRun: boolean;
+  allowRetry: boolean;
+  durationSeconds: number;
+  maxStudents: number;
+}
 
 /** Inicia a atividade ao vivo de um bloco `codigo` no palco ou na apresentação. */
 export function iniciarAtividadeDoBloco({
@@ -13,16 +24,22 @@ export function iniciarAtividadeDoBloco({
   fallbackSlide,
   block,
   mode,
+  configLacunas,
 }: {
   slideId: number;
   slides: readonly Slide[];
   fallbackSlide: Slide;
   block: Extract<Block, { type: 'codigo' }>;
   mode: CodeActivityMode;
+  configLacunas?: ConfiguracaoAtividadeLacunas;
 }): CodeActivityStore {
   const targetSlide = slides.find((item) => item.id === slideId) ?? fallbackSlide;
   const slideTitle =
-    block.data.titulo?.trim() || titleText(targetSlide)?.trim() || targetSlide.category?.trim() || undefined;
+    configLacunas?.title?.trim() ||
+    block.data.titulo?.trim() ||
+    titleText(targetSlide)?.trim() ||
+    targetSlide.category?.trim() ||
+    undefined;
   const lembrado = lerPreferenciasAtividade();
 
   void (async () => {
@@ -36,8 +53,17 @@ export function iniciarAtividadeDoBloco({
       language: block.data.linguagem,
       sourceCode: block.data.codigo,
       mode,
-      durationSeconds: block.data.atividades?.durationSeconds ?? lembrado.durationSeconds,
-      maxStudents: block.data.atividades?.maxStudents ?? lembrado.maxStudents,
+      durationSeconds:
+        configLacunas?.durationSeconds ?? block.data.atividades?.durationSeconds ?? lembrado.durationSeconds,
+      maxStudents: configLacunas?.maxStudents ?? block.data.atividades?.maxStudents ?? lembrado.maxStudents,
+      ...(configLacunas
+        ? {
+            gaps: configLacunas.gaps,
+            instructions: configLacunas.instructions,
+            allowRun: configLacunas.allowRun,
+            allowRetry: configLacunas.allowRetry,
+          }
+        : {}),
     });
   })();
 

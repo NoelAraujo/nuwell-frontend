@@ -22,6 +22,7 @@
   import type TimerReadoutComponent from './TimerReadout.svelte';
   import type SlideNotesCardComponent from './SlideNotesCard.svelte';
   import type CodeActivityMonitorComponent from '../blocos/codigo/CodeActivityMonitor.svelte';
+  import type ConfigurarAtividadeLacunasDialogComponent from '../blocos/codigo/ConfigurarAtividadeLacunasDialog.svelte';
   import type LiveActivityMonitorComponent from '../blocos/atividade/LiveActivityMonitor.svelte';
   import { liveActivityStore } from '../backend/liveActivityStore.svelte';
   import { codeActivityStore } from '../backend/codeActivityStore.svelte';
@@ -47,6 +48,13 @@
   const CodeActivityMonitorLoader = new SobDemanda<typeof CodeActivityMonitorComponent>(
     () => import('../blocos/codigo/CodeActivityMonitor.svelte'),
   );
+  const ConfigurarLacunasLoader = new SobDemanda<typeof ConfigurarAtividadeLacunasDialogComponent>(
+    () => import('../blocos/codigo/ConfigurarAtividadeLacunasDialog.svelte'),
+  );
+  let lacunasAlvo = $state<{
+    slideId: number;
+    block: Extract<import('../types').Block, { type: 'codigo' }>;
+  } | null>(null);
 
   let {
     onsettings = () => {},
@@ -470,8 +478,13 @@
   async function handleStageCodeActivity(
     slideId: number,
     block: Extract<import('../types').Block, { type: 'codigo' }>,
-    mode: 'typing' | 'reconstruction' | 'free',
+    mode: 'typing' | 'reconstruction' | 'free' | 'gaps',
   ) {
+    if (mode === 'gaps') {
+      await ConfigurarLacunasLoader.pedir().catch(avisarFalhaDeCarga('ConfigurarAtividadeLacunasDialog'));
+      lacunasAlvo = { slideId, block };
+      return;
+    }
     const [, { iniciarAtividadeDoBloco }] = await Promise.all([
       CodeActivityMonitorLoader.pedir().catch(avisarFalhaDeCarga('CodeActivityMonitor')),
       import('../blocos/codigo/atividades/sessaoAtividadeCodigo'),
@@ -482,6 +495,26 @@
       fallbackSlide: editor.slide,
       block,
       mode,
+    });
+  }
+
+  async function confirmarLacunasPalco(
+    configLacunas: import('../blocos/codigo/atividades/sessaoAtividadeCodigo').ConfiguracaoAtividadeLacunas,
+  ) {
+    const alvo = lacunasAlvo;
+    lacunasAlvo = null;
+    if (!alvo) return;
+    const [, { iniciarAtividadeDoBloco }] = await Promise.all([
+      CodeActivityMonitorLoader.pedir().catch(avisarFalhaDeCarga('CodeActivityMonitor')),
+      import('../blocos/codigo/atividades/sessaoAtividadeCodigo'),
+    ]);
+    iniciarAtividadeDoBloco({
+      slideId: alvo.slideId,
+      slides: editor.slides,
+      fallbackSlide: editor.slide,
+      block: alvo.block,
+      mode: 'gaps',
+      configLacunas,
     });
   }
 
@@ -628,6 +661,28 @@
     anunciarMensagem('Revelação progressiva ativada.', 'Progressive reveal enabled.');
   }
 
+  function quebrarBlocoAnimadoSlide(blockId?: BlockId) {
+    if (somenteLeitura) return;
+    if (editor.splitBlockIntoAnimatedBlocks(editor.slide.id, blockId)) {
+      if (presentationMotion.animation.mode === 'static') {
+        presentationMotion.updateAnimation('mode', 'reveal');
+      }
+      anunciarMensagem('Bloco quebrado em etapas animadas.', 'Block split into animated steps.');
+    }
+  }
+
+  function otimizarDeckSlide() {
+    if (somenteLeitura) return null;
+    const res = editor.optimizeDeckEntropy(contentScale.value);
+    if (
+      res.passos.some((p) => p.acao === 'ativar-fragmentacao' || p.acao === 'quebrar-blocos-animados') &&
+      presentationMotion.animation.mode === 'static'
+    ) {
+      presentationMotion.updateAnimation('mode', 'reveal');
+    }
+    return res;
+  }
+
   function ativarRolagemSlide() {
     if (!somenteLeitura && editor.slide.grid && !editor.slide.grid.rolagem) {
       editor.registrarGesto();
@@ -696,6 +751,8 @@
         projeto={autossave.nome || ''}
         {somenteLeitura}
         ondividir={() => editor.splitSlide(editor.slide.id)}
+        onquebrarblocos={quebrarBlocoAnimadoSlide}
+        onotimizardeck={otimizarDeckSlide}
         onativarfragmentacao={ativarFragmentacaoSlide}
         onativarrolagem={ativarRolagemSlide}
         onconvertertabela={converterTabelaEmGrafico}
@@ -1010,6 +1067,17 @@
     LiveActivityMonitorLoader.componente}<LiveActivityMonitor />{/if}
 {#if showStageCodeMonitor && CodeActivityMonitorLoader.componente}{@const CodeActivityMonitor =
     CodeActivityMonitorLoader.componente}<CodeActivityMonitor />{/if}
+{#if lacunasAlvo && ConfigurarLacunasLoader.componente}{@const ConfigurarLacunas =
+    ConfigurarLacunasLoader.componente}<ConfigurarLacunas
+    open={true}
+    sourceCode={lacunasAlvo.block.data.codigo}
+    language={lacunasAlvo.block.data.linguagem}
+    defaultTitle={lacunasAlvo.block.data.titulo || ''}
+    onclose={() => {
+      lacunasAlvo = null;
+    }}
+    onstart={confirmarLacunasPalco}
+  />{/if}
 
 <style>
   .slide-frame .stage-floating-pill .divisorias-concluir {

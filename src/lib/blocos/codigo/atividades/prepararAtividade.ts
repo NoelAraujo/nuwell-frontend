@@ -1,5 +1,6 @@
 import type { CodeActivityMode, StartCodeActivityRequest } from '../../../backend/codeActivity.ts';
 import { splitSourceLines } from './codeReconstructionEngine.ts';
+import type { IntervaloLacuna } from './lacunasCodigo.ts';
 import { createTypingSessionModel, stripCommentsForTyping } from './studentTypingEngine.ts';
 
 export interface OpcoesInicioAtividadeCodigo {
@@ -11,6 +12,10 @@ export interface OpcoesInicioAtividadeCodigo {
   mode: CodeActivityMode;
   durationSeconds?: number;
   maxStudents?: number;
+  gaps?: IntervaloLacuna[];
+  instructions?: string;
+  allowRun?: boolean;
+  allowRetry?: boolean;
 }
 
 /** Monta o payload canônico de início de atividade usando as regras dos motores puros. */
@@ -28,8 +33,7 @@ export function montarPedidoInicioAtividadeCodigo(opcoes: OpcoesInicioAtividadeC
         .length,
     );
   } else {
-    // Reconstrução e edição livre contam as linhas da fonte diretamente; a
-    // edição livre não passa pelo motor de digitação guiada.
+    // Reconstrução, edição livre e lacunas contam as linhas da fonte diretamente.
     totalLines = Math.max(1, splitSourceLines(displayTextContent).length);
   }
 
@@ -45,5 +49,13 @@ export function montarPedidoInicioAtividadeCodigo(opcoes: OpcoesInicioAtividadeC
     mode: opcoes.mode,
     durationSeconds: opcoes.durationSeconds,
     maxStudents: opcoes.maxStudents,
+    ...(opcoes.mode === 'gaps'
+      ? {
+          gaps: opcoes.gaps,
+          instructions: opcoes.instructions?.trim() || undefined,
+          allowRun: opcoes.allowRun ?? true,
+          allowRetry: opcoes.allowRetry ?? true,
+        }
+      : {}),
   };
 }

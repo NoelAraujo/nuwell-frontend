@@ -14,6 +14,7 @@ export function formatarDuracao(seconds: number): string {
 
 export function rotuloModoAtividade(mode: string): string {
   if (mode === 'free' || mode === 'livre') return 'Edição livre';
+  if (mode === 'gaps' || mode === 'lacunas') return 'Completar código';
   return mode === 'reconstruction' ? 'Reconstrução' : 'Digitação';
 }
 

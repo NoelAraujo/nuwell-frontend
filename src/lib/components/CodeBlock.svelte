@@ -43,7 +43,7 @@
     executar?: boolean;
     backgroundColor?: string;
     onrun?: () => void;
-    onstartactivity?: (mode: 'typing' | 'reconstruction' | 'free') => void;
+    onstartactivity?: (mode: 'typing' | 'reconstruction' | 'free' | 'gaps') => void;
     /** Persiste as preferências de visualização no bloco; ausente = ajuste só desta exibição. */
     onviewchange?: (patch: {
       numeracao?: boolean;
@@ -567,6 +567,18 @@
           }}
         >
           <Icon name="edit" /><span>{t('code.startFree')}</span>
+        </button>
+        <button
+          type="button"
+          role="menuitem"
+          disabled={!onstartactivity}
+          title={!onstartactivity ? 'Disponível no modo Apresentar' : undefined}
+          onclick={() => {
+            closeMenu(false);
+            onstartactivity?.('gaps');
+          }}
+        >
+          <Icon name="code" /><span>{t('code.startGaps')}</span>
         </button>
       {/if}
     </div>

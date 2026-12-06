@@ -25,7 +25,8 @@
   import StudentResultsScreen from './StudentResultsScreen.svelte';
   import TypingActivityView, { type TypingProgressUpdate } from './TypingActivityView.svelte';
   import FreeCodeActivityView from './FreeCodeActivityView.svelte';
-  import { ehAtividadeCodigoLivre } from '../atividades/codigoLivre';
+  import GapCodeActivityView, { type GapProgressUpdate } from './GapCodeActivityView.svelte';
+  import { ehAtividadeCodigoLivre, ehAtividadeLacunas } from '../atividades/codigoLivre';
   import StudentNameEditor from './StudentNameEditor.svelte';
   import StudentJoinForm from './StudentJoinForm.svelte';
   import AtividadeInterativaAluno from '../../atividade/aluno/AtividadeInterativaAluno.svelte';
@@ -124,6 +125,7 @@
 
   /** A edição livre usa o editor colaborativo e mantém os modos guiados no fluxo atual. */
   const isFreeCodeActivity = $derived(ehAtividadeCodigoLivre(activeActivity));
+  const isGapCodeActivity = $derived(ehAtividadeLacunas(activeActivity));
 
   // Consulta o estado de pausa da sessão enquanto há atividade de código ativa.
   $effect(() => {
@@ -446,6 +448,22 @@
     applyActivityProgress(update, undefined, true);
   }
 
+  function handleGapProgress(update: GapProgressUpdate) {
+    if (sessionPaused) return;
+    linesCompleted = update.linesCompleted;
+    totalLines = update.totalLines;
+    completedUnits = update.completedUnits;
+    totalUnits = update.totalUnits;
+    progressUnit = update.unit;
+    progressPercent = update.progressPercent;
+    studentStatus = update.status;
+    accuracy = undefined;
+    if (update.status === 'done' && update.lockCompletion && activeActivity) {
+      completedActivityId = activeActivity.id;
+    }
+    scheduleProgressReport(update.status === 'done');
+  }
+
   async function joinSession(event?: SubmitEvent) {
     event?.preventDefault();
     const code = normalizarCodigoAcesso(accessCodeInput);
@@ -749,6 +767,21 @@
                 sessionId={joinedSessionId}
                 {studentId}
                 token={authToken ?? ''}
+              />
+            {/key}
+          </div>
+        {:else if isGapCodeActivity}
+          {#if sessionPaused}
+            <p class="session-paused-banner" role="status" data-sessao-pausada>Sessão pausada pelo professor</p>
+          {/if}
+          <div class="code-activity-wrap" class:is-paused={sessionPaused} inert={sessionPaused}>
+            {#key activeActivity.id}
+              <GapCodeActivityView
+                activity={activeActivity}
+                sessionId={joinedSessionId}
+                {studentId}
+                token={authToken ?? ''}
+                onprogress={handleGapProgress}
               />
             {/key}
           </div>

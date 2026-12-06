@@ -14,6 +14,8 @@
   import { contentScale } from '../zoom/contentScale.svelte';
   import Icon from './Icon.svelte';
   import DeckSlide from './DeckSlide.svelte';
+  import ConfigurarAtividadeLacunasDialog from '../blocos/codigo/ConfigurarAtividadeLacunasDialog.svelte';
+  import type { ConfiguracaoAtividadeLacunas } from '../blocos/codigo/atividades/sessaoAtividadeCodigo';
   import {
     presentationMotion,
     resolveSlideAnimation,
@@ -221,17 +223,40 @@
   const visibleIndexes = $derived(editor.slides.flatMap((item, index) => (item.hidden ? [] : [index])));
   const visiblePosition = $derived(visibleIndexes.indexOf(slideIndex));
 
+  let lacunasAlvoApresentacao = $state<{
+    slideId: number;
+    block: Extract<Block, { type: 'codigo' }>;
+  } | null>(null);
+
   function handleStartCodeActivity(
     targetSlideId: number,
     block: Extract<Block, { type: 'codigo' }>,
-    mode: 'typing' | 'reconstruction' | 'free',
+    mode: 'typing' | 'reconstruction' | 'free' | 'gaps',
   ) {
+    if (mode === 'gaps') {
+      lacunasAlvoApresentacao = { slideId: targetSlideId, block };
+      return;
+    }
     iniciarAtividadeDoBloco({
       slideId: targetSlideId,
       slides: editor.slides,
       fallbackSlide: slide,
       block,
       mode,
+    });
+  }
+
+  function confirmarLacunasApresentacao(configLacunas: ConfiguracaoAtividadeLacunas) {
+    const alvo = lacunasAlvoApresentacao;
+    lacunasAlvoApresentacao = null;
+    if (!alvo) return;
+    iniciarAtividadeDoBloco({
+      slideId: alvo.slideId,
+      slides: editor.slides,
+      fallbackSlide: slide,
+      block: alvo.block,
+      mode: 'gaps',
+      configLacunas,
     });
   }
 
@@ -1313,6 +1338,18 @@
       ></div>
     </div>
   </div>
+  {#if lacunasAlvoApresentacao}
+    <ConfigurarAtividadeLacunasDialog
+      open={true}
+      sourceCode={lacunasAlvoApresentacao.block.data.codigo}
+      language={lacunasAlvoApresentacao.block.data.linguagem}
+      defaultTitle={lacunasAlvoApresentacao.block.data.titulo || ''}
+      onclose={() => {
+        lacunasAlvoApresentacao = null;
+      }}
+      onstart={confirmarLacunasApresentacao}
+    />
+  {/if}
   {#if presentationOpen && presentationSurround.image}
     <div class="presentation-surround-image" aria-hidden="true">
       <img

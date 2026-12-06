@@ -16,7 +16,7 @@
   } from './atividades/formatacao';
   import MonitorListaAlunos from './monitor/MonitorListaAlunos.svelte';
   import TeacherDraftPanel from './TeacherDraftPanel.svelte';
-  import { ehAtividadeCodigoLivre } from './atividades/codigoLivre';
+  import { ehAtividadeCodigoComRascunho, ehAtividadeCodigoLivre, ehAtividadeLacunas } from './atividades/codigoLivre';
   import { BORDAS_JANELA, NOME_BORDA_JANELA, criarJanelaMonitor } from './monitor/monitorJanela.svelte';
   import { formatarCodigoAcesso } from '../../backend/codigoAcesso';
   import { ControlePausaSessao } from '../atividade/pausaSessao.svelte';
@@ -69,16 +69,18 @@
   const formattedRemaining = $derived(formatarDuracao(remainingSeconds));
 
   const isFreeCodeActivity = $derived(ehAtividadeCodigoLivre(activity));
+  const isGapCodeActivity = $derived(ehAtividadeLacunas(activity));
+  const hasDraftInspection = $derived(ehAtividadeCodigoComRascunho(activity));
   let draftOpen = $state(false);
   let draftActivityId = '';
 
-  // A edição livre abre sozinha quando a atividade já é desse modo; nos modos
+  // A inspeção de código abre sozinha na edição livre e no completar código; nos modos
   // guiados fica recolhida para não interferir na digitação/reconstrução.
   $effect(() => {
     const id = activity?.id ?? '';
     if (id === draftActivityId) return;
     draftActivityId = id;
-    draftOpen = isFreeCodeActivity;
+    draftOpen = hasDraftInspection;
   });
 
   $effect(() => {
@@ -379,10 +381,18 @@
                 draftOpen = !draftOpen;
               }}
             >
-              {draftOpen ? 'Ocultar edição livre' : 'Edição livre do aluno'}
+              {isGapCodeActivity
+                ? draftOpen
+                  ? 'Ocultar código do aluno'
+                  : 'Ver código do aluno'
+                : draftOpen
+                  ? 'Ocultar edição livre'
+                  : 'Edição livre do aluno'}
             </button>
             {#if isFreeCodeActivity}
               <span class="cam-draft-hint">Atividade livre</span>
+            {:else if isGapCodeActivity}
+              <span class="cam-draft-hint">Completar código</span>
             {/if}
             <button type="button" class="cam-draft-window" onclick={openTeacherWindow}>
               <span aria-hidden="true">↗</span>
