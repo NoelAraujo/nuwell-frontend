@@ -4,7 +4,7 @@ import './registrar-runas.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { abrir } from '../src/lib/deck/ndjson.ts';
-import { internalizarImagens, externalizarImagens } from '../src/lib/projetos/imagensExternas.ts';
+import { internalizarImagens } from '../src/lib/projetos/imagensExternas.ts';
 
 const wire = (imagem) =>
   [
@@ -20,14 +20,23 @@ const wire = (imagem) =>
     .map((r) => JSON.stringify(r))
     .join('\n') + '\n';
 
-test('arquivo da pasta (imagens/x) vira data: ao ler; só valida após externalizar', async () => {
+test('vazado mantém imagens/x ao ler da pasta; figura ainda vira data:', async () => {
   const bytes = new Uint8Array(600).map((_, i) => i % 251);
+  const lerAsset = async () => new Blob([bytes], { type: 'image/png' });
   const doDisco = wire('imagens/abc123.png');
-  assert.equal(abrir(doDisco).ok, true);
-  const lido = await internalizarImagens('p', doDisco, async () => new Blob([bytes], { type: 'image/png' }));
-  assert.match(lido, /data:image\/png;base64,/);
-  assert.equal(abrir(lido).ok, false); // o bug
-  const { texto } = await externalizarImagens(lido, () => true);
-  const r = abrir(texto);
-  assert.equal(r.ok, true, r.erro); // a correção
+  const lido = await internalizarImagens('p', doDisco, lerAsset);
+  assert.equal(lido, doDisco);
+  const r = abrir(lido);
+  assert.equal(r.ok, true, r.erro);
+  const figura = '{"i":"f","T":"figura","d":{"imagem":"imagens/abc123.png"}}';
+  assert.match(await internalizarImagens('p', figura, lerAsset), /data:image\/png;base64,/);
+  assert.match(
+    await internalizarImagens('p', doDisco + figura, lerAsset, true),
+    /"T":"figura".*blob:|"imagem":"imagens\/abc123.png".*"T":"figura"/s,
+  );
+});
+
+test('referência arbitrária continua recusada', () => {
+  assert.equal(abrir(wire('https://exemplo.com/a.png')).ok, false);
+  assert.equal(abrir(wire('data:image/png;base64,AAAA')).ok, false);
 });

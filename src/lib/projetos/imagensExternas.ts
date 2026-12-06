@@ -10,6 +10,7 @@ import { assetValido } from '../deck/projetos.ts';
 
 const DATA_IMAGEM = /data:image\/(png|jpeg|webp|gif|avif|svg\+xml);base64,[A-Za-z0-9+/=]{400,}/g;
 const REFERENCIA = /imagens\/[a-z0-9][a-z0-9._-]*\.(?:png|jpe?g|webp|gif|avif|svg)/gi;
+const BLOCO_COM_REFERENCIA_PROPRIA = /"T":"(?:vazado|dispositivo|timeline)"/;
 const URL_BLOB = /blob:[^"\s<>()]+/g;
 const EXTENSAO: Readonly<Record<string, string>> = {
   png: 'png',
@@ -140,6 +141,18 @@ export async function internalizarImagens(
   lerAsset: (arquivo: string) => Promise<Blob | null>,
   usarUrlLocal = false,
 ): Promise<string> {
+  // Estes blocos guardam `imagens/<arquivo>` e a resolvem pela rota do projeto: o validador deles
+  // recusa `data:`/`blob:`, então a linha deles passa intacta.
+  if (BLOCO_COM_REFERENCIA_PROPRIA.test(texto)) {
+    const linhas = await Promise.all(
+      texto
+        .split('\n')
+        .map((linha) =>
+          BLOCO_COM_REFERENCIA_PROPRIA.test(linha) ? linha : internalizarImagens(projeto, linha, lerAsset, usarUrlLocal),
+        ),
+    );
+    return linhas.join('\n');
+  }
   const referencias = new Set(texto.match(REFERENCIA) ?? []);
   if (!referencias.size) return texto;
   const trocas = new Map<string, string>();
