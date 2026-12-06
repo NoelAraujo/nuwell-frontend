@@ -1,3 +1,4 @@
+import { contrastRatio } from '../../block-studio/cores.ts';
 import type { BlockId, Slide } from '../../types.ts';
 import { avaliarEstadosFragmentacao, calcularEntropiaEstrutura, calcularGeometriaGrade } from './estrutura.ts';
 import { calcularEntropiaVisualBloco } from './imagem.ts';
@@ -12,7 +13,7 @@ import {
   type ResultadoEntropiaSlide,
 } from './modelo.ts';
 import { gerarSugestoes } from './sugestoes.ts';
-import { calcularEntropiaTextoBloco } from './texto.ts';
+import { calcularEntropiaTextoBloco, calcularLixTexto, limparFormatacaoInline } from './texto.ts';
 
 export * from './modelo.ts';
 export * from './texto.ts';
@@ -21,6 +22,7 @@ export * from './estrutura.ts';
 export * from './lexicoFrequencia.ts';
 export * from './oratoria.ts';
 export * from './sugestoes.ts';
+export * from './otimizadorGuloso.ts';
 
 export interface OpcoesAvaliacaoEntropia {
   idioma?: 'pt-BR' | 'en-US';
@@ -33,6 +35,58 @@ export interface OpcoesAvaliacaoEntropia {
   escalaConteudo?: number;
   /** Quando true (Modo Fonte ao Vivo), sugestões orientam edições diretas em Markdown/LaTeX. */
   somenteLeitura?: boolean;
+  /** Vocabulário acumulado dos slides anteriores (palavra → contagem) para calcular D_JS inter-slide. */
+  vocabularioAnterior?: ReadonlyMap<string, number>;
+}
+
+function coletarTermosSlide(slide: Slide): Map<string, number> {
+  const mapa = new Map<string, number>();
+  const textos: string[] = [];
+  for (const b of slide.blocks) {
+    if (b.type === 'titulo') textos.push(b.data.titulo, b.data.subtitulo);
+    else if (b.type === 'texto') textos.push(b.data.texto);
+    else if (b.type === 'lista') textos.push(b.data.titulo, ...(b.data.itens ?? []));
+    else if (b.type === 'caixa') textos.push(b.data.titulo, b.data.texto);
+    else if (b.type === 'citacao') textos.push(b.data.texto);
+    else if (b.type === 'equacao' || b.type === 'figura') textos.push(b.data.legenda);
+  }
+  const limpo = limparFormatacaoInline(
+    textos
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\$[^$]+\$/g, ' '),
+  )
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ');
+  for (const w of limpo.split(/\s+/)) {
+    if (w.length >= 4 && !/^\d+$/.test(w)) mapa.set(w, (mapa.get(w) ?? 0) + 1);
+  }
+  return mapa;
+}
+
+/**
+ * Calcula a Divergência de Jensen-Shannon temporal D_JS(P_t || P_{1..t-1}) em bits (0..1)
+ * entre o vocabulário do slide atual e o acumulado dos slides anteriores da mesma aula.
+ */
+export function calcularNovidadeInterSlide(slide: Slide, vocabularioAnterior: ReadonlyMap<string, number>): number {
+  const atual = coletarTermosSlide(slide);
+  if (atual.size === 0 || vocabularioAnterior.size === 0) return 0;
+  let totA = 0;
+  let totP = 0;
+  for (const c of atual.values()) totA += c;
+  for (const c of vocabularioAnterior.values()) totP += c;
+  if (totA === 0 || totP === 0) return 0;
+
+  const vocab = new Set<string>([...atual.keys(), ...vocabularioAnterior.keys()]);
+  let js = 0;
+  for (const w of vocab) {
+    const p = (atual.get(w) ?? 0) / totA;
+    const q = (vocabularioAnterior.get(w) ?? 0) / totP;
+    const m = 0.5 * (p + q);
+    if (p > 0) js += 0.5 * p * Math.log2(p / m);
+    if (q > 0) js += 0.5 * q * Math.log2(q / m);
+  }
+  return Number(Math.max(0, Math.min(1, js)).toFixed(3));
 }
 
 /**
@@ -54,6 +108,7 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
   let somaTexto = 0;
   let somaImagem = 0;
   const bitsPorBloco = new Map<BlockId, number>();
+  const blocosBaixoContraste: BlockId[] = [];
   const contribuicoesBrutas: Array<Omit<ContribuicaoBloco, 'percentual'>> = [];
 
   // Imagem sozinha (capa ou foco-unico) tem peso visual reduzido porque é o único foco de atenção
@@ -62,6 +117,24 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
   for (const bloco of slide.blocks) {
     const areaRelativa = geometria.areaPorBloco.get(bloco.id);
     const resTexto = calcularEntropiaTextoBloco(bloco);
+    // Impedância contínua de canal (Shannon–Hartley / Legge 1987):
+    // sob contraste r < 4.5:1, a capacidade de leitura cai como log2(r) / log2(4.5),
+    // multiplicando o custo efetivo de decodificação de cada bit textual desse bloco.
+    let fatorCanalContraste = 1;
+    let detalheContraste = '';
+    const corTexto = bloco.aparencia?.corTexto?.trim().toLowerCase();
+    const corFundo = bloco.aparencia?.corFundo?.trim().toLowerCase();
+    if ((corTexto || corFundo) && resTexto.bits > 0) {
+      const fg = corTexto || '#0f172a';
+      const bg = corFundo || slide.fundo?.cor?.trim().toLowerCase() || '#ffffff';
+      const ratio = contrastRatio(fg, bg);
+      if (ratio < 4.5) {
+        fatorCanalContraste = Math.min(8, Math.pow(Math.log2(4.5) / Math.log2(Math.max(1.12, ratio)), 1.25));
+        detalheContraste = en ? ` · contrast ${ratio.toFixed(1)}:1` : ` · contraste ${ratio.toFixed(1)}:1`;
+        blocosBaixoContraste.push(bloco.id);
+      }
+    }
+    const bitsTextoBloco = resTexto.bits * fatorCanalContraste;
     const metricasMapa = opcoes.metricasImagem;
     const metricasAntes =
       bloco.type === 'comparacao'
@@ -78,17 +151,17 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
     });
     const bitsImg = resVisual.bits * fatorImagemFocoUnico;
 
-    somaTexto += resTexto.bits;
+    somaTexto += bitsTextoBloco;
     somaImagem += bitsImg;
-    bitsPorBloco.set(bloco.id, resTexto.bits + bitsImg);
+    bitsPorBloco.set(bloco.id, bitsTextoBloco + bitsImg);
 
-    if (resTexto.bits > 0) {
+    if (bitsTextoBloco > 0) {
       contribuicoesBrutas.push({
         blockId: bloco.id,
         tipo: bloco.type,
         dimensao: 'texto',
-        bits: resTexto.bits,
-        detalhe: resTexto.detalhe,
+        bits: bitsTextoBloco,
+        detalhe: `${resTexto.detalhe}${detalheContraste}`,
         areaRelativa: areaRelativa !== undefined ? Math.round(areaRelativa * 100) / 100 : undefined,
       });
     }
@@ -113,9 +186,21 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
   }
 
   // Conflito adicional: imagem de alta complexidade dividindo espaço com texto substancial
+  // ou imagem sinalizada como fora do tema / detalhe sedutor (CLIP Só-Visão)
   let conflitoExtra = 0;
+  let temImagemOffTopic = false;
   if (somaImagem >= 65 && somaTexto >= 75) {
-    conflitoExtra = 28;
+    conflitoExtra += 28;
+  }
+  if (opcoes.metricasImagem) {
+    for (const b of slide.blocks) {
+      const m = opcoes.metricasImagem.get(b.id);
+      if (m?.probOffTopic !== undefined && m.probOffTopic >= 0.65) {
+        conflitoExtra += 34;
+        temImagemOffTopic = true;
+        break;
+      }
+    }
   }
 
   // Integra penalidades de oratória/design (guerra de protagonistas, >6 objetos, slidument, coesão)
@@ -146,8 +231,11 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
   }
 
   if (bitsConflito > 0) {
-    const detalheConflito =
-      orat.resumoMotivo && bitsOratoriaPonderado >= est.bitsConflito
+    const detalheConflito = temImagemOffTopic
+      ? en
+        ? 'off-topic image (seductive detail)'
+        : 'imagem fora do tema (detalhe sedutor)'
+      : orat.resumoMotivo && bitsOratoriaPonderado >= est.bitsConflito
         ? orat.resumoMotivo
         : conflitoExtra > 0 && est.blocosPesados >= 2
           ? en
@@ -215,7 +303,18 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
     objetosSimultaneos: orat.objetosSimultaneos,
     protagonistas: orat.protagonistas,
     bitsDesequilibrio: est.bitsDesequilibrio,
+    blocosBaixoContraste,
   });
+
+  const textoCorridoSlide = slide.blocks
+    .filter((b) => b.type === 'texto' || b.type === 'caixa' || b.type === 'citacao')
+    .map((b) => (b.type === 'texto' ? b.data.texto : b.type === 'caixa' ? b.data.texto : b.data.texto))
+    .join(' ');
+  const lixLegibilidade =
+    textoCorridoSlide.trim().split(/\s+/).length >= 12 ? calcularLixTexto(textoCorridoSlide) : undefined;
+  const novidadeInterSlide = opcoes.vocabularioAnterior
+    ? calcularNovidadeInterSlide(slide, opcoes.vocabularioAnterior)
+    : undefined;
 
   return {
     arquetipo,
@@ -229,6 +328,8 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
     objetosSimultaneos: orat.objetosSimultaneos,
     ehSlidument: orat.ehSlidument,
     temAncoraVisual,
+    ...(lixLegibilidade !== undefined ? { lixLegibilidade } : {}),
+    ...(novidadeInterSlide !== undefined ? { novidadeInterSlide } : {}),
     nivel,
     componentes: {
       texto: Math.round(somaTexto * 10) / 10,

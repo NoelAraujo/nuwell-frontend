@@ -1,4 +1,5 @@
 import type { Block, BlockId, BlockType, Slide } from '../../types.ts';
+import { etapasEquacao } from '../../block-studio/equacao/etapas.ts';
 
 export type ArquetipoSlide = 'capa' | 'foco-unico' | 'conteudo' | 'tecnico' | 'dados';
 
@@ -19,6 +20,12 @@ export interface MetricasImagemEntropia {
   cargaVisual: number;
   /** Fração efetiva de quadrantes (2×2) com atividade visual/bordas (0 a 1). */
   ocupacaoQuadrantes?: number;
+  /** Probabilidade (0 a 1) de a imagem ser fora do tema / detalhe sedutor (ex.: CLIP Só-Visão). */
+  probOffTopic?: number;
+  /** Categoria visual inferida pelo classificador semântico opcional. */
+  categoriaVisual?: string;
+  /** Contagem de objetos reais detectados na cena (ex.: YOLO opcional). */
+  objetosDetectados?: number;
 }
 
 export interface ContribuicaoBloco {
@@ -50,7 +57,8 @@ export interface SugestaoEntropia {
     | 'mover-para-notas'
     | 'separar-protagonistas'
     | 'reequilibrar-grade'
-    | 'adicionar-ancora-visual';
+    | 'adicionar-ancora-visual'
+    | 'corrigir-contraste';
   titulo: string;
   descricao: string;
   blocoAlvo?: BlockId;
@@ -78,6 +86,10 @@ export interface ResultadoEntropiaSlide {
   ehSlidument?: boolean;
   /** Indica se o slide possui âncora visual (figura, gráfico, indicador, citação, fundo dinâmico/vazado, etc.). */
   temAncoraVisual?: boolean;
+  /** Índice de legibilidade sintática+lexical LIX (Björnsson) quando há texto suficiente. */
+  lixLegibilidade?: number;
+  /** Novidade lexical inter-slide D_JS(P_t || P_{1..t-1}) em bits (0 a 1), quando avaliado em sequência. */
+  novidadeInterSlide?: number;
   nivel: NivelAlertaEntropia;
   componentes: Record<DimensaoEntropia, number>;
   contribuintes: ContribuicaoBloco[];
@@ -195,6 +207,32 @@ export function classificarArquetipoSlide(slide: Slide): ArquetipoSlide {
   return 'conteudo';
 }
 
+/**
+ * Retorna o LaTeX efetivamente visível de um bloco `equacao`, respeitando
+ * `linhasVisiveis` (revelação por linhas em ambientes `aligned`).
+ */
+export function latexVisivelEquacao(block: Extract<Block, { type: 'equacao' }>): {
+  latex: string;
+  linhasVisiveis: number;
+  totalLinhas: number;
+  truncada: boolean;
+} {
+  const bruto = block.data.latex ?? '';
+  if (block.data.linhasVisiveis !== undefined) {
+    const etapas = etapasEquacao(bruto, block.data.linhasVisiveis);
+    if (etapas.temAligned && etapas.linhas.length > 1 && etapas.linhasVisiveis < etapas.linhas.length) {
+      return {
+        latex: etapas.latexVisivel,
+        linhasVisiveis: etapas.linhasVisiveis,
+        totalLinhas: etapas.linhas.length,
+        truncada: true,
+      };
+    }
+  }
+  const total = bruto.split(/\\\\|\n/).filter((l) => l.trim()).length;
+  return { latex: bruto, linhasVisiveis: total, totalLinhas: total, truncada: false };
+}
+
 export function blocoEhPesado(block: Block): boolean {
   switch (block.type) {
     case 'tabela': {
@@ -217,7 +255,7 @@ export function blocoEhPesado(block: Block): boolean {
     case 'lista':
       return (block.data.itens?.length ?? 0) >= 5;
     case 'equacao':
-      return (block.data.latex?.length ?? 0) >= 85;
+      return latexVisivelEquacao(block).latex.length >= 85;
     case 'timeline':
       return (block.data.eventos?.length ?? 0) >= 5;
     case 'atividade':

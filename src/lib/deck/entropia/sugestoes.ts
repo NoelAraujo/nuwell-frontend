@@ -19,6 +19,8 @@ export interface OpcoesSugestoesEntropia {
   protagonistas?: readonly BlockId[];
   /** Penalidade de desequilíbrio espacial KL na grade (nuwell-bits). */
   bitsDesequilibrio?: number;
+  /** Ids dos blocos com contraste texto/fundo abaixo do padrão WCAG AA (4,5:1). */
+  blocosBaixoContraste?: readonly BlockId[];
 }
 
 /**
@@ -54,6 +56,7 @@ export function gerarSugestoes(
     ];
   }
   const blocosEspremidos = opcoes.blocosEspremidos ?? [];
+  const blocosBaixoContraste = opcoes.blocosBaixoContraste ?? [];
   const sugestoes: SugestaoEntropia[] = [];
   const codigosUsados = new Set<SugestaoEntropia['codigo']>();
 
@@ -63,6 +66,23 @@ export function gerarSugestoes(
     sugestoes.push(sug);
   };
 
+  if (blocosBaixoContraste.length > 0) {
+    const alvoContraste = blocosBaixoContraste[0]!;
+    const contribContraste = contribuintes.find((c) => c.blockId === alvoContraste);
+    adicionar({
+      codigo: 'corrigir-contraste',
+      titulo: en ? 'Improve color contrast' : 'Melhorar contraste das cores',
+      descricao: fonte
+        ? en
+          ? `Low text/background contrast (${contribContraste?.detalhe ?? 'WCAG < 4.5:1'}) makes this block hard to read in projection. Use darker text or a lighter background.`
+          : `Contraste baixo entre texto e fundo (${contribContraste?.detalhe ?? 'WCAG < 4,5:1'}) prejudica a leitura em projeção. Ajuste a cor do texto ou do fundo.`
+        : en
+          ? `Text and background colors have low contrast (${contribContraste?.detalhe ?? 'WCAG < 4.5:1'}). Restore theme colors or choose a higher-contrast pair.`
+          : `As cores de texto e fundo têm baixo contraste (${contribContraste?.detalhe ?? 'WCAG < 4,5:1'}). Restaure as cores do tema ou escolha um par com maior contraste.`,
+      blocoAlvo: alvoContraste,
+    });
+  }
+
   // Maior contribuinte geral e maior contribuinte associado a um bloco concreto
   const principal = contribuintes[0];
   const principalBloco = contribuintes.find((c) => c.blockId && c.tipo !== 'estrutura' && c.tipo !== 'conflito');
@@ -70,8 +90,9 @@ export function gerarSugestoes(
 
   if (alvo) {
     const blocoAlvo = alvo.blockId || undefined;
+    const problemaEhContraste = Boolean(blocoAlvo && blocosBaixoContraste.includes(blocoAlvo));
 
-    if (alvo.tipo === 'texto' || alvo.tipo === 'lista') {
+    if ((alvo.tipo === 'texto' || alvo.tipo === 'lista') && !problemaEhContraste) {
       adicionar({
         codigo: 'dividir-slide',
         titulo: en ? 'Split into 2 slides' : 'Dividir em 2 slides',

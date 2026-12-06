@@ -16,6 +16,8 @@ import {
 } from '../deck/grade';
 import { calcularPesosProporcionais, comporAutomatico, gradeDoLayout } from '../deck/presets';
 import type { ResultadoAplicacaoDivisao } from '../deck/dividir';
+import { dividirBlocoEmPartes } from '../deck/dividirBloco';
+import { otimizarDeckGuloso, type ResultadoOtimizacaoDeck } from '../deck/entropia/otimizadorGuloso';
 import { apagarBloco, apagarSlide, criarBloco, duplicarBloco, duplicarSlide, renumerar } from '../deck/editar';
 import {
   abrir as abrirNDJSONDoTexto,
@@ -761,11 +763,40 @@ class Editor {
     if (!origem) return false;
     const ordem = readingOrder(origem);
     if (ordem.length < 2) {
+      const blocoUnico = ordem.length === 1 ? origem.blocks.find((b) => b.id === ordem[0]) : undefined;
+      const partes = blocoUnico ? dividirBlocoEmPartes(blocoUnico, { modo: 'slides', idioma: idioma.atual }) : null;
+      if (!blocoUnico || !partes || partes.length < 2) {
+        this.announcement =
+          idioma.atual === 'pt-BR'
+            ? 'Este slide tem um bloco só e não há divisões internas disponíveis.'
+            : 'This slide has a single block with no internal split points.';
+        return false;
+      }
+      const id = proximoIdLivreDeSlide(this.slides);
+      if (id === null) return false;
+      const [parte1, parte2] = partes;
+      const blocosPrimeira = origem.blocks.map((b) => (b.id === blocoUnico.id ? parte1! : b));
+      const blocoSegunda = { ...parte2!, id: blocoUnico.id };
+      const gradeSegunda = gradeDoLayout('coluna', [blocoSegunda], [blocoSegunda.id]);
+      const primeiro: Slide = { ...origem, blocks: blocosPrimeira };
+      const segundo = this.#slideDerivado(origem, id, [blocoSegunda], gradeSegunda);
+      const resultado = this.aplicarOperacoes([
+        { op: 'replace-slide', s: idDeSlide(origem.id), slide: primeiro },
+        { op: 'insert-slide', slide: segundo, depois: idDeSlide(origem.id) },
+      ]);
+      if (!resultado.ok) {
+        this.announcement = resultado.erro;
+        return false;
+      }
+      const indiceNovo = this.slides.findIndex((slide) => slide.id === id);
+      this.active = indiceNovo >= 0 ? indiceNovo : indice;
+      this.selectedBlock = null;
+      this.#limparRealces();
       this.announcement =
         idioma.atual === 'pt-BR'
-          ? 'Este slide tem um bloco só: não há o que dividir.'
-          : 'This slide has a single block: there is nothing to split.';
-      return false;
+          ? 'Bloco dividido em dois slides. Ctrl+Z desfaz.'
+          : 'Block split into two slides. Ctrl+Z undoes it.';
+      return true;
     }
     const corte = afterBlockId === undefined ? Math.ceil(ordem.length / 2) - 1 : ordem.indexOf(afterBlockId);
     if (corte < 0 || corte >= ordem.length - 1) {
@@ -804,6 +835,86 @@ class Editor {
     this.announcement =
       idioma.atual === 'pt-BR' ? 'Slide dividido em dois. Ctrl+Z desfaz.' : 'Slide split in two. Ctrl+Z undoes it.';
     return true;
+  }
+
+  /**
+   * Quebra um bloco longo (`texto`, `lista`, `equacao` aligned ou `codigo`) em múltiplos
+   * blocos no mesmo slide e ativa a revelação progressiva (`autoFragment: true`) para que
+   * cada parte apareça com animação. Um único passo de histórico (Ctrl+Z desfaz).
+   */
+  splitBlockIntoAnimatedBlocks(slideId: number, blockId?: BlockId): boolean {
+    const indice = this.slides.findIndex((slide) => slide.id === slideId);
+    const origem = this.slides[indice];
+    if (!origem) return false;
+    const idsExistentes = new Set(origem.blocks.map((b) => b.id));
+    const candidato =
+      blockId !== undefined
+        ? origem.blocks.find((b) => b.id === blockId)
+        : origem.blocks.find(
+            (b) => b.type !== 'titulo' && dividirBlocoEmPartes(b, { modo: 'animado', idioma: idioma.atual }) !== null,
+          );
+    const partes = candidato
+      ? dividirBlocoEmPartes(candidato, { modo: 'animado', idioma: idioma.atual, idsExistentes })
+      : null;
+    if (!candidato || !partes || partes.length < 2) {
+      this.announcement =
+        idioma.atual === 'pt-BR'
+          ? 'Nenhum bloco deste slide pode ser quebrado em etapas animadas.'
+          : 'No block on this slide can be split into animated steps.';
+      return false;
+    }
+    const novosBlocos = origem.blocks.flatMap((b) => (b.id === candidato.id ? partes : [b]));
+    const novaGrade = gradeDoLayout(
+      'coluna',
+      novosBlocos,
+      novosBlocos.map((b) => b.id),
+    );
+    if (origem.grid.rolagem) novaGrade.rolagem = true;
+    const atualizado: Slide = {
+      ...origem,
+      layout: 'coluna',
+      blocks: novosBlocos,
+      grid: novaGrade,
+      autoFragment: true,
+    };
+    const resultado = this.aplicarOperacoes([{ op: 'replace-slide', s: idDeSlide(origem.id), slide: atualizado }]);
+    if (!resultado.ok) {
+      this.announcement = resultado.erro;
+      return false;
+    }
+    this.selectedBlock = null;
+    this.#limparRealces();
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? `Bloco quebrado em ${partes.length} blocos com revelação animada. Ctrl+Z desfaz.`
+        : `Block split into ${partes.length} blocks with animated reveal. Ctrl+Z undoes it.`;
+    return true;
+  }
+
+  /**
+   * Executa o otimizador guloso (ganho/custo) sobre toda a apresentação para eliminar
+   * slides amarelos/vermelhos. Um único passo de histórico (Ctrl+Z restaura tudo).
+   */
+  optimizeDeckEntropy(escalaConteudo?: number): ResultadoOtimizacaoDeck {
+    const res = otimizarDeckGuloso(this.slides, {
+      idioma: idioma.atual,
+      escalaConteudo,
+    });
+    if (res.passos.length === 0) {
+      this.announcement =
+        idioma.atual === 'pt-BR' ? 'Todos os slides já estão leves.' : 'All slides are already light.';
+      return res;
+    }
+    this.#registrar();
+    this.slides = res.slides;
+    this.active = Math.min(this.active, Math.max(0, this.slides.length - 1));
+    this.selectedBlock = null;
+    this.#limparRealces();
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? `Deck aliviado: ${res.resumo.alertasAntes} → ${res.resumo.alertasDepois} alertas (${res.passos.length} ações). Ctrl+Z desfaz.`
+        : `Deck lightened: ${res.resumo.alertasAntes} → ${res.resumo.alertasDepois} alerts (${res.passos.length} actions). Ctrl+Z undoes it.`;
+    return res;
   }
 
   /**

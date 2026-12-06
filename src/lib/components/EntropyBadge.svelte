@@ -7,9 +7,11 @@
     type MetricasImagemEntropia,
     type NivelAlertaEntropia,
     type ResultadoEntropiaSlide,
+    type ResultadoOtimizacaoDeck,
   } from '../deck/entropia/index';
   import { analisarImagemUrl } from '../deck/entropia/analisarImagemDom';
   import { clonarJson } from '../deck/clonarJson';
+  import { blocoPodeSerDividido } from '../deck/dividirBloco';
   import { estadoVisualTabela } from '../deck/entropia/estadoVisualLocal.svelte';
   import { editor } from '../state/editor.svelte';
   import { idioma } from '../state/idioma.svelte';
@@ -21,7 +23,8 @@
   const ESCALA_MIN = 0.9;
   const ESCALA_MAX = 1.6;
   const ESCALA_PASSO = 0.1;
-  const INTERVALO_ANALISE_MS = 2000;
+  const INTERVALO_ANALISE_IMAGEM_MS = 800;
+  const DEBOUNCE_AVALIACAO_MS = 50;
 
   function normalizarEscalaPopover(valor: number): number {
     if (!Number.isFinite(valor)) return 1;
@@ -43,9 +46,12 @@
     projeto?: string;
     somenteLeitura?: boolean;
     ondividir?: () => void;
+    onquebrarblocos?: (blockId?: BlockId) => void;
+    onotimizardeck?: () => ResultadoOtimizacaoDeck | null;
     onativarfragmentacao?: () => void;
     onativarrolagem?: () => void;
     onconvertertabela?: (blockId: BlockId) => void;
+    oncorrigircontraste?: (blockId: BlockId) => void;
     onreequilibrargrade?: () => void;
     onabrirnotas?: () => void;
     oninserirbloco?: () => void;
@@ -57,9 +63,12 @@
     projeto = '',
     somenteLeitura = false,
     ondividir,
+    onquebrarblocos,
+    onotimizardeck,
     onativarfragmentacao,
     onativarrolagem,
     onconvertertabela,
+    oncorrigircontraste,
     onreequilibrargrade,
     onabrirnotas,
     oninserirbloco,
@@ -68,6 +77,7 @@
 
   let aberto = $state(false);
   let escalaPopover = $state(lerEscalaPopover());
+  let ultimoResumoOtimizacao = $state<ResultadoOtimizacaoDeck['resumo'] | null>(null);
   let anchorEl: HTMLDivElement | undefined = $state();
   let metricasImagem = $state<Map<BlockId, MetricasImagemEntropia>>(new Map());
   let timerFlash: ReturnType<typeof setTimeout> | undefined;
@@ -130,7 +140,7 @@
       }
       metricasImagem = mapa;
     };
-    const timer = setTimeout(analisar, INTERVALO_ANALISE_MS);
+    const timer = setTimeout(analisar, INTERVALO_ANALISE_IMAGEM_MS);
     return () => {
       cancelado = true;
       clearTimeout(timer);
@@ -206,15 +216,12 @@
     ),
   );
   let slideAvaliado = $state(untrack(() => slide.id));
-  let ultimaAvaliacao = performance.now();
   let timerAvaliacao: ReturnType<typeof setTimeout> | undefined;
 
-  function agendarAvaliacao() {
-    if (timerAvaliacao !== undefined) return;
-    const atraso = Math.max(0, Math.ceil(ultimaAvaliacao + INTERVALO_ANALISE_MS - performance.now()));
-    timerAvaliacao = setTimeout(() => {
-      timerAvaliacao = undefined;
-      ultimaAvaliacao = performance.now();
+  function avaliarAgora() {
+    clearTimeout(timerAvaliacao);
+    timerAvaliacao = undefined;
+    untrack(() => {
       const atual = slideEfetivo;
       resultado = avaliarEntropiaSlide(atual, {
         idioma: idioma.atual,
@@ -223,13 +230,22 @@
         somenteLeitura,
       });
       slideAvaliado = atual.id;
-    }, atraso);
+    });
+  }
+
+  function agendarAvaliacao() {
+    if (untrack(() => slideEfetivo.id !== slideAvaliado)) {
+      avaliarAgora();
+      return;
+    }
+    clearTimeout(timerAvaliacao);
+    timerAvaliacao = setTimeout(avaliarAgora, DEBOUNCE_AVALIACAO_MS);
   }
 
   // Rastreia o conteúdo em separado para que o zoom não percorra todos os blocos.
   $effect(() => {
     const s = slideEfetivo;
-    void clonarJson([s.id, s.blocks, s.grid, s.autoFragment, s.contentScale]);
+    void clonarJson([s.id, s.blocks, s.grid, s.autoFragment, s.contentScale, s.notes]);
     agendarAvaliacao();
   });
   $effect(() => {
@@ -287,6 +303,9 @@
     if (resultado.nivel === 'simples') return pt ? 'Sem foco visual' : 'Plain slide';
     const principal = resultado.contribuintes[0];
     if (principal && principal.percentual >= PERCENTUAL_MINIMO_DO_CONTRIBUINTE) {
+      if (/contraste?\s+\d/i.test(principal.detalhe)) {
+        return `${pt ? 'Contraste baixo' : 'Low contrast'} (${principal.percentual}%)`;
+      }
       const rotulo = ROTULOS_CONTRIBUINTE[principal.tipo];
       if (rotulo) return `${pt ? rotulo[0] : rotulo[1]} (${principal.percentual}%)`;
     }
@@ -507,16 +526,36 @@
                 <strong>{sug.titulo}</strong>
                 <p>{sug.descricao}</p>
                 {#if !somenteLeitura && (sug.codigo === 'dividir-slide' || sug.codigo === 'separar-protagonistas' || sug.codigo === 'separar-imagem' || sug.codigo === 'reduzir-blocos' || sug.codigo === 'quebrar-derivacao') && ondividir}
-                  <button
-                    type="button"
-                    class="entropy-action-btn"
-                    onclick={() => {
-                      aberto = false;
-                      ondividir();
-                    }}
-                  >
-                    {pt ? 'Abrir assistente de divisão' : 'Open split assistant'}
-                  </button>
+                  {@const blocoDivisivel = sug.blocoAlvo
+                    ? slide.blocks.find((b) => b.id === sug.blocoAlvo)
+                    : slide.blocks.find((b) => b.type !== 'titulo' && blocoPodeSerDividido(b, idioma.atual))}
+                  {@const podeQuebrarAnimado =
+                    Boolean(onquebrarblocos) &&
+                    Boolean(blocoDivisivel && blocoPodeSerDividido(blocoDivisivel, idioma.atual))}
+                  <div class="entropy-action-row">
+                    <button
+                      type="button"
+                      class="entropy-action-btn"
+                      onclick={() => {
+                        aberto = false;
+                        ondividir();
+                      }}
+                    >
+                      {pt ? 'Dividir em 2 slides' : 'Split into 2 slides'}
+                    </button>
+                    {#if podeQuebrarAnimado && onquebrarblocos}
+                      <button
+                        type="button"
+                        class="entropy-action-btn"
+                        onclick={() => {
+                          aberto = false;
+                          onquebrarblocos(blocoDivisivel?.id);
+                        }}
+                      >
+                        {pt ? 'Quebrar em blocos animados' : 'Split into animated blocks'}
+                      </button>
+                    {/if}
+                  </div>
                 {:else if !somenteLeitura && sug.codigo === 'ativar-fragmentacao' && onativarfragmentacao}
                   <button
                     type="button"
@@ -536,6 +575,17 @@
                     }}
                   >
                     {pt ? 'Ativar rolagem vertical' : 'Enable vertical scroll'}
+                  </button>
+                {:else if !somenteLeitura && sug.codigo === 'corrigir-contraste' && sug.blocoAlvo && oncorrigircontraste}
+                  {@const blocoContraste = sug.blocoAlvo}
+                  <button
+                    type="button"
+                    class="entropy-action-btn"
+                    onclick={() => {
+                      oncorrigircontraste(blocoContraste);
+                    }}
+                  >
+                    {pt ? 'Restaurar contraste do tema' : 'Restore theme contrast'}
                   </button>
                 {:else if !somenteLeitura && sug.codigo === 'converter-tabela-grafico' && sug.blocoAlvo && onconvertertabela}
                   {@const blocoTabela = sug.blocoAlvo}
@@ -603,6 +653,28 @@
             ? 'Densidade visual equilibrada para este tipo de slide.'
             : 'Balanced visual density for this slide archetype.'}
         </p>
+      {/if}
+
+      {#if !somenteLeitura && onotimizardeck}
+        <div class="entropy-deck-optimize">
+          <button
+            type="button"
+            class="entropy-action-btn"
+            onclick={() => {
+              const res = onotimizardeck();
+              ultimoResumoOtimizacao = res?.resumo ?? null;
+            }}
+          >
+            {pt ? 'Deixar apresentação mais leve' : 'Make presentation lighter'}
+          </button>
+          {#if ultimoResumoOtimizacao}
+            <span class="entropy-deck-summary">
+              {pt
+                ? `Alertas: ${ultimoResumoOtimizacao.alertasAntes} → ${ultimoResumoOtimizacao.alertasDepois} · Slides: ${ultimoResumoOtimizacao.slidesAntes} → ${ultimoResumoOtimizacao.slidesDepois} (Ctrl+Z desfaz)`
+                : `Alerts: ${ultimoResumoOtimizacao.alertasAntes} → ${ultimoResumoOtimizacao.alertasDepois} · Slides: ${ultimoResumoOtimizacao.slidesAntes} → ${ultimoResumoOtimizacao.slidesDepois} (Ctrl+Z undoes)`}
+            </span>
+          {/if}
+        </div>
       {/if}
     </div>
   {/if}
@@ -1145,6 +1217,30 @@
     font-size: calc(0.9375rem * var(--ep-scale, 1));
     color: var(--muted);
     line-height: 1.45;
+  }
+
+  .entropy-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .entropy-action-row .entropy-action-btn {
+    margin-top: 0;
+  }
+
+  .entropy-deck-optimize {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  }
+
+  .entropy-deck-summary {
+    font-size: calc(0.8125rem * var(--ep-scale, 1));
+    color: var(--muted);
   }
 
   .entropy-action-btn {

@@ -7,6 +7,8 @@ export interface GeometriaGradeSlide {
   areaPorBloco: Map<BlockId, number>;
   /** Fração de largura (0 a 1) ocupada por cada bloco na grade do slide. */
   larguraPorBloco: Map<BlockId, number>;
+  /** Centro geométrico (cx, cy) normalizado (0..1) de cada bloco na grade. */
+  centroPorBloco: Map<BlockId, { x: number; y: number }>;
   /** Fração total da grade ocupada por blocos (0 a 1). */
   ocupacaoGrade: number;
   /** Fração de células vazias (`.`) na grade (0 a 1). */
@@ -64,6 +66,7 @@ function pesoPositivo(pesos: readonly number[], indice: number): number {
 export function calcularGeometriaGrade(slide: Slide): GeometriaGradeSlide {
   const areaPorBloco = new Map<BlockId, number>();
   const larguraPorBloco = new Map<BlockId, number>();
+  const centroPorBloco = new Map<BlockId, { x: number; y: number }>();
   const grade = slide.grid;
   const colunas = grade?.colunas ?? [];
   const linhas = grade?.linhas ?? [];
@@ -75,10 +78,12 @@ export function calcularGeometriaGrade(slide: Slide): GeometriaGradeSlide {
     for (const b of slide.blocks) {
       areaPorBloco.set(b.id, padrao);
       larguraPorBloco.set(b.id, 1);
+      centroPorBloco.set(b.id, { x: 0.5, y: 0.5 });
     }
     return {
       areaPorBloco,
       larguraPorBloco,
+      centroPorBloco,
       ocupacaoGrade: slide.blocks.length > 0 ? 1 : 0,
       respiroGrade: slide.blocks.length > 0 ? 0 : 1,
     };
@@ -87,27 +92,42 @@ export function calcularGeometriaGrade(slide: Slide): GeometriaGradeSlide {
   const somaCol = colunas.reduce((a, b) => a + (b > 0 ? b : 0), 0) || colunas.length;
   const somaLin = linhas.reduce((a, b) => a + (b > 0 ? b : 0), 0) || linhas.length;
   const colsPorBloco = new Map<BlockId, Set<number>>();
+  const somaCoordPorBloco = new Map<BlockId, { sx: number; sy: number; sa: number }>();
   let ocupacao = 0;
 
+  let yAcc = 0;
   for (let l = 0; l < areas.length; l++) {
     const pesoL = pesoPositivo(linhas, l);
     const h = pesoL / somaLin;
     const linha = areas[l] ?? [];
+    let xAcc = 0;
     for (let c = 0; c < linha.length; c++) {
-      const nome = linha[c];
-      if (!nome || nome === VAZIO) continue;
       const pesoC = pesoPositivo(colunas, c);
       const w = pesoC / somaCol;
-      const areaCelula = w * h;
-      ocupacao += areaCelula;
-      areaPorBloco.set(nome, (areaPorBloco.get(nome) ?? 0) + areaCelula);
-      let conj = colsPorBloco.get(nome);
-      if (!conj) {
-        conj = new Set<number>();
-        colsPorBloco.set(nome, conj);
+      const nome = linha[c];
+      if (nome && nome !== VAZIO) {
+        const areaCelula = w * h;
+        ocupacao += areaCelula;
+        areaPorBloco.set(nome, (areaPorBloco.get(nome) ?? 0) + areaCelula);
+        const acc = somaCoordPorBloco.get(nome) ?? { sx: 0, sy: 0, sa: 0 };
+        acc.sx += (xAcc + w / 2) * areaCelula;
+        acc.sy += (yAcc + h / 2) * areaCelula;
+        acc.sa += areaCelula;
+        somaCoordPorBloco.set(nome, acc);
+        let conj = colsPorBloco.get(nome);
+        if (!conj) {
+          conj = new Set<number>();
+          colsPorBloco.set(nome, conj);
+        }
+        conj.add(c);
       }
-      conj.add(c);
+      xAcc += w;
     }
+    yAcc += h;
+  }
+
+  for (const [nome, acc] of somaCoordPorBloco) {
+    centroPorBloco.set(nome, acc.sa > 0 ? { x: acc.sx / acc.sa, y: acc.sy / acc.sa } : { x: 0.5, y: 0.5 });
   }
 
   for (const [nome, conjCols] of colsPorBloco) {
@@ -123,11 +143,12 @@ export function calcularGeometriaGrade(slide: Slide): GeometriaGradeSlide {
   for (const b of slide.blocks) {
     if (!areaPorBloco.has(b.id)) areaPorBloco.set(b.id, fallback);
     if (!larguraPorBloco.has(b.id)) larguraPorBloco.set(b.id, 1);
+    if (!centroPorBloco.has(b.id)) centroPorBloco.set(b.id, { x: 0.5, y: 0.5 });
   }
 
   const ocupacaoGrade = Math.max(0, Math.min(1, ocupacao));
   const respiroGrade = Math.max(0, Math.min(1, 1 - ocupacaoGrade));
-  return { areaPorBloco, larguraPorBloco, ocupacaoGrade, respiroGrade };
+  return { areaPorBloco, larguraPorBloco, centroPorBloco, ocupacaoGrade, respiroGrade };
 }
 
 /**
@@ -254,9 +275,26 @@ export function calcularEntropiaEstrutura(
     }
   }
 
+  // Centro de massa 2D (d_cm): detecta peso morto concentrado num único canto (ex.: 65% da tela vazia de um lado)
+  let somaPesoCm = 0;
+  let cmX = 0;
+  let cmY = 0;
+  for (const b of blocos) {
+    const centro = geometria.centroPorBloco.get(b.id) ?? { x: 0.5, y: 0.5 };
+    const peso = Math.max(1, opcoes.bitsPorBloco?.get(b.id) ?? (areaPorBloco.get(b.id) ?? 0.2) * 100);
+    cmX += centro.x * peso;
+    cmY += centro.y * peso;
+    somaPesoCm += peso;
+  }
+  const desvioCentroMassa = somaPesoCm > 0 ? Math.hypot(cmX / somaPesoCm - 0.5, cmY / somaPesoCm - 0.5) : 0;
+  if (respiroGrade >= 0.25 && desvioCentroMassa > 0.2) {
+    bitsDesequilibrio += Math.min(36, (desvioCentroMassa - 0.16) * 120);
+  }
+
   // Crédito moderado por respiro explícito (células vazias `.` na grade),
-  // cancelado quando há desequilíbrio espacial severo (vazio mal distribuído)
-  const creditoRespiro = respiroGrade >= 0.15 && bitsDesequilibrio < 12 ? Math.min(12, respiroGrade * 22) : 0;
+  // cancelado quando há desequilíbrio espacial ou peso morto concentrado num canto
+  const creditoRespiro =
+    respiroGrade >= 0.15 && bitsDesequilibrio < 12 && desvioCentroMassa <= 0.18 ? Math.min(12, respiroGrade * 22) : 0;
 
   // Custo base de coordenar múltiplos blocos simultâneos.
   // Heterogeneidade usa apenas `hTipos` (Shannon): `tiposDistintos` foi removido da soma

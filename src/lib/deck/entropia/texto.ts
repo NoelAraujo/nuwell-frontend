@@ -1,6 +1,6 @@
 import type { Block } from '../../types.ts';
 import { fatorDificuldadeLexical } from './lexicoFrequencia.ts';
-import { entropiaShannon } from './modelo.ts';
+import { entropiaShannon, latexVisivelEquacao } from './modelo.ts';
 
 export interface ResultadoEntropiaTextoBloco {
   /** Entropia média de Shannon por token (bits/token). */
@@ -108,14 +108,37 @@ function informacaoDeTokens(tokens: string[], multiplicador = 1): { h: number; b
   return { h, bits };
 }
 
+/**
+ * Índice de legibilidade LIX (Björnsson, 1968): combina comprimento médio das frases
+ * com a porcentagem de palavras longas (> 6 letras). Faixas: <40 fácil, 40–55 médio, >60 difícil/denso.
+ */
+export function calcularLixTexto(texto: string): number {
+  const semMath = texto.replace(/\$[^$]+\$/g, ' ');
+  const limpo = limparFormatacaoInline(semMath);
+  const palavras = limpo
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 0 && !/^\d+$/.test(w));
+  if (palavras.length === 0) return 0;
+  const frases = limpo
+    .split(/[.!?;:\n]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.split(/\s+/).filter(Boolean).length >= 2);
+  const nFrases = Math.max(1, frases.length);
+  const longas = palavras.filter((w) => w.length > 6).length;
+  return Number((palavras.length / nFrases + (100 * longas) / palavras.length).toFixed(1));
+}
+
 /** Estima a carga textual/simbólica de um bloco individual em nuwell-bits. */
 export function calcularEntropiaTextoBloco(block: Block): ResultadoEntropiaTextoBloco {
   switch (block.type) {
     case 'titulo': {
       const texto = [block.data.titulo, block.data.subtitulo, block.data.descricao].filter(Boolean).join(' ');
       const tokens = tokenizarTexto(texto);
-      // Títulos são âncoras visuais: peso reduzido (0.55x)
-      const { h, bits } = informacaoDeTokens(tokens, 0.55);
+      // Títulos são âncoras visuais (Alley Assertion-Evidence): teto suave para não punir títulos-tese
+      const { h, bits: bitsBruto } = informacaoDeTokens(tokens, 0.55);
+      const bits = tokens.length <= 14 ? Math.min(10, bitsBruto) : bitsBruto;
       return { shannonPorToken: h, tokens: tokens.length, bits, detalhe: `${tokens.length} palavras no título` };
     }
 
@@ -127,12 +150,16 @@ export function calcularEntropiaTextoBloco(block: Block): ResultadoEntropiaTexto
       const { h, bits } = informacaoDeTokens(tokens, 1.35);
       // Penalidade progressiva para "paredão de texto" (> 45 palavras em um único bloco)
       const excesso = tokens.length > 45 ? (tokens.length - 45) * 1.4 : 0;
-      const total = bits + mathInline * 0.8 + excesso;
+      // Penalidade de complexidade sintática + jargão (LIX > 60 em textos com >= 12 palavras)
+      const lix = tokens.length >= 12 ? calcularLixTexto(bruto) : 0;
+      const penalidadeLix = lix > 60 ? Math.min(34, (lix - 60) * 0.85) : 0;
+      const total = bits + mathInline * 0.8 + excesso + penalidadeLix;
+      const sufixoLix = lix > 65 ? ` · LIX ${Math.round(lix)}` : '';
       return {
         shannonPorToken: h,
         tokens: tokens.length,
         bits: total,
-        detalhe: `${tokens.length} palavras`,
+        detalhe: `${tokens.length} palavras${sufixoLix}`,
       };
     }
 
@@ -142,11 +169,20 @@ export function calcularEntropiaTextoBloco(block: Block): ResultadoEntropiaTexto
       const tokens = tokenizarTexto(texto);
       const { h, bits } = informacaoDeTokens(tokens, 1.25);
       const custoItens = itens.length * 4.5 + (itens.length > 5 ? (itens.length - 5) * 10 : 0);
-      // Penalidade por bullets longos (média > 18 palavras por item)
-      const palavrasNosItens = itens.reduce((acc, item) => acc + tokenizarTexto(item).length, 0);
+      // Penalidade por bullets longos (média > 18 ou bullet-parágrafo isolado > 25 palavras)
+      const contagens = itens.map((item) => tokenizarTexto(item).length);
+      const palavrasNosItens = contagens.reduce((acc, n) => acc + n, 0);
       const mediaPalavrasItem = itens.length > 0 ? palavrasNosItens / itens.length : 0;
-      const penalidadeBulletsLongos = mediaPalavrasItem > 18 ? (mediaPalavrasItem - 18) * itens.length * 1.1 : 0;
-      const detalheMedia = mediaPalavrasItem > 18 ? ` · ~${Math.round(mediaPalavrasItem)} pal/item` : '';
+      const maxPalavrasItem = contagens.reduce((m, n) => Math.max(m, n), 0);
+      const penalidadeMedia = mediaPalavrasItem > 18 ? (mediaPalavrasItem - 18) * itens.length * 1.1 : 0;
+      const penalidadeMax = maxPalavrasItem > 25 ? (maxPalavrasItem - 25) * 1.45 : 0;
+      const penalidadeBulletsLongos = Math.max(penalidadeMedia, penalidadeMax);
+      const detalheMedia =
+        maxPalavrasItem > 25
+          ? ` · máx ${maxPalavrasItem} pal/item`
+          : mediaPalavrasItem > 18
+            ? ` · ~${Math.round(mediaPalavrasItem)} pal/item`
+            : '';
       return {
         shannonPorToken: h,
         tokens: tokens.length,
@@ -192,17 +228,20 @@ export function calcularEntropiaTextoBloco(block: Block): ResultadoEntropiaTexto
     }
 
     case 'equacao': {
-      const latex = block.data.latex ?? '';
-      const linhas = latex.split(/\\\\|\n/).filter((l) => l.trim()).length;
-      const complexidade = contarComandosLatex(latex);
+      const visivel = latexVisivelEquacao(block);
+      const linhas = visivel.linhasVisiveis;
+      const complexidade = contarComandosLatex(visivel.latex);
       const legendaTokens = tokenizarTexto(block.data.legenda ?? '');
       const { h, bits: bitsLegenda } = informacaoDeTokens(legendaTokens, 0.9);
       const bitsEq = complexidade * 0.9 + Math.max(0, linhas - 1) * 12;
+      const rotuloLinhas = visivel.truncada
+        ? `${linhas}/${visivel.totalLinhas} linhas`
+        : `${linhas} linha${linhas > 1 ? 's' : ''}`;
       return {
         shannonPorToken: h,
         tokens: complexidade + legendaTokens.length,
         bits: bitsEq + bitsLegenda,
-        detalhe: `equação (${linhas} linha${linhas > 1 ? 's' : ''}, ${complexidade} símbolos)`,
+        detalhe: `equação (${rotuloLinhas}, ${complexidade} símbolos)`,
       };
     }
 
@@ -268,7 +307,15 @@ export function calcularEntropiaTextoBloco(block: Block): ResultadoEntropiaTexto
       // Mapa de calor com valores visíveis melhora a escaneabilidade (~24% de alívio tabular)
       // sem dupla contagem na dimensão visual (imagem.ts retorna 0 nesse caso).
       const fatorHeatmapVisivel = mapaCalorAtivo && !ocultarValores ? 0.76 : 1;
-      const bitsTotal = (bitsTexto + custoGrade) * fatorHeatmapVisivel;
+      const destaquesTab = block.data.destaques;
+      const fatorSinalizacaoTab =
+        rows >= 3 &&
+        Array.isArray(destaquesTab) &&
+        destaquesTab.length >= 1 &&
+        destaquesTab.length <= Math.ceil(rows * 0.4)
+          ? 0.85
+          : 1;
+      const bitsTotal = (bitsTexto + custoGrade) * fatorHeatmapVisivel * fatorSinalizacaoTab;
       return {
         shannonPorToken: h,
         tokens: tokens.length,

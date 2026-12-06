@@ -703,6 +703,18 @@
     if (editor.balanceGridColumns()) anunciarMensagem('Colunas da grade equilibradas.', 'Grid columns balanced.');
   }
 
+  function corrigirContrasteBloco(blockId: BlockId) {
+    if (somenteLeitura) return;
+    const bloco = editor.slide.blocks.find((b) => b.id === blockId);
+    if (!bloco?.aparencia) return;
+    const proxima = { ...bloco.aparencia };
+    delete proxima.corTexto;
+    delete proxima.corFundo;
+    editor.registrarGesto();
+    bloco.aparencia = Object.keys(proxima).length > 0 ? proxima : undefined;
+    anunciarMensagem('Contraste do tema restaurado.', 'Theme contrast restored.');
+  }
+
   function converterTabelaEmGrafico(blockId: BlockId) {
     if (somenteLeitura) return;
     const bloco = editor.slide.blocks.find((b) => b.id === blockId);
@@ -756,6 +768,7 @@
         onativarfragmentacao={ativarFragmentacaoSlide}
         onativarrolagem={ativarRolagemSlide}
         onconvertertabela={converterTabelaEmGrafico}
+        oncorrigircontraste={corrigirContrasteBloco}
         onreequilibrargrade={reequilibrarGradeSlide}
         onabrirnotas={() => {
           if (!slideNotes.isOpen) toggleNotes();

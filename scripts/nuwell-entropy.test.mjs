@@ -522,3 +522,47 @@ test('cauda baixa: texto curto sem âncora visual vira "simples", mas com fundo 
   assert.equal(rAnimado.temAncoraVisual, true);
   assert.equal(rAnimado.nivel, 'ok');
 });
+
+test('revelação por linhas em equação aligned reduz entropia proporcionalmente às linhas visíveis', () => {
+  const latex = [
+    '\\begin{aligned}',
+    '1 &= \\int_0^L |\\psi_n(x)|^2\\,dx \\\\',
+    '  &= |A|^2 \\int_0^L \\sin^2\\!\\left(\\frac{n\\pi x}{L}\\right)dx \\\\',
+    '  &= |A|^2 \\int_0^L \\frac{1 - \\cos(2n\\pi x / L)}{2}\\,dx \\\\',
+    '  &= |A|^2\\frac{L}{2} \\\\',
+    '  &\\Rightarrow A = \\sqrt{\\frac{2}{L}}',
+    '\\end{aligned}',
+  ].join('\n');
+
+  const base = (linhasVisiveis) => ({
+    id: 502,
+    layout: 'coluna',
+    square: false,
+    category: '',
+    number: '1',
+    footer: '',
+    blocks: [
+      { id: 't1', type: 'titulo', data: { titulo: 'Normalização', subtitulo: '', semSubtitulo: true } },
+      {
+        id: 'eq1',
+        type: 'equacao',
+        data: { latex, legenda: '', ...(linhasVisiveis !== undefined ? { linhasVisiveis } : {}) },
+      },
+    ],
+  });
+
+  const rTodas = avaliarEntropiaSlide(base(undefined));
+  const rCinco = avaliarEntropiaSlide(base(5));
+  const rUma = avaliarEntropiaSlide(base(1));
+  const rDuas = avaliarEntropiaSlide(base(2));
+
+  assert.equal(rCinco.score, rTodas.score);
+  assert.ok(rUma.score < rDuas.score, '1 linha visível deve pesar menos que 2 linhas');
+  assert.ok(rDuas.score < rTodas.score, '2 linhas visíveis devem pesar menos que todas as 5');
+  assert.ok(rUma.bitsInstantaneos < rTodas.bitsInstantaneos * 0.5, '1/5 linhas deve reduzir fortemente os bits');
+  const contribEq = rUma.contribuintes.find((c) => c.blockId === 'eq1');
+  assert.ok(
+    contribEq?.detalhe.includes('1/5 linhas'),
+    `detalhe deve informar fração visível (recebeu: ${contribEq?.detalhe})`,
+  );
+});
