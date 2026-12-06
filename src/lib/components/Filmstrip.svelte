@@ -953,7 +953,11 @@
               /><output>{prefs.thumbnailSize} px</output>
             </label>
             <label class="mesa-check">
-              <input type="checkbox" bind:checked={prefs.showTitles} />{label('Mostrar títulos', 'Show titles')}
+              <span>{label('Mostrar títulos', 'Show titles')}</span><input
+                type="checkbox"
+                role="switch"
+                bind:checked={prefs.showTitles}
+              />
             </label>
           </div>
         </div>

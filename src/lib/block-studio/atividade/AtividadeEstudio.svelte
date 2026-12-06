@@ -394,6 +394,8 @@
               <label class="atv-ref-info">
                 <input
                   type="checkbox"
+                  role="switch"
+                  class="studio-switch-input"
                   data-ref={item.id}
                   checked={ligado}
                   aria-label={`${palavras.vincular}: ${NOME_DO_TIPO[item.type]}`}

@@ -631,8 +631,14 @@
               {#each colunasNumericas as col (col)}
                 {@const ativa = !calor.colunas?.length || calor.colunas.includes(col)}
                 <label class="tbl-check-item">
-                  <input type="checkbox" checked={ativa} onchange={() => alternarColunaCalor(col)} />
                   <span>{cabecalhos[col] || `Coluna ${col + 1}`}</span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    class="studio-switch-input"
+                    checked={ativa}
+                    onchange={() => alternarColunaCalor(col)}
+                  />
                 </label>
               {/each}
             </div>
@@ -720,12 +726,14 @@
           {#each cabecalhos as cab, idx (idx)}
             {#if idx !== (grafico.colunaX ?? 0)}
               <label class="tbl-check-item">
+                <span>{cab || `Coluna ${idx + 1}`}</span>
                 <input
                   type="checkbox"
+                  role="switch"
+                  class="studio-switch-input"
                   checked={seriesSelecionadas.includes(idx)}
                   onchange={() => alternarSerieGrafico(idx)}
                 />
-                <span>{cab || `Coluna ${idx + 1}`}</span>
               </label>
             {/if}
           {/each}
@@ -798,7 +806,9 @@
   .tbl-check-item {
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 30px;
     font-size: 13px;
     color: var(--ink);
     cursor: pointer;

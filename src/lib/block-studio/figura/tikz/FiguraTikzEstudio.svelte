@@ -838,35 +838,47 @@
                           </div>
                         </div>
                         <div class="tikz-checks">
-                          <label class="studio-control-check">
+                          <label class="studio-control-check studio-control-switch">
+                            <span>Exibir traço</span>
                             <input
                               type="checkbox"
+                              role="switch"
+                              class="studio-switch-input"
                               checked={selecionado.traco}
                               onchange={(e) => alterar({ traco: e.currentTarget.checked })}
-                            /> Exibir traço
+                            />
                           </label>
-                          <label class="studio-control-check">
+                          <label class="studio-control-check studio-control-switch">
+                            <span>Seta no início</span>
                             <input
                               type="checkbox"
+                              role="switch"
+                              class="studio-switch-input"
                               checked={selecionado.setaInicio}
                               onchange={(e) => alterar({ setaInicio: e.currentTarget.checked })}
-                            /> Seta no início
+                            />
                           </label>
-                          <label class="studio-control-check">
+                          <label class="studio-control-check studio-control-switch">
+                            <span>Seta no fim</span>
                             <input
                               type="checkbox"
+                              role="switch"
+                              class="studio-switch-input"
                               checked={selecionado.setaFim}
                               onchange={(e) => alterar({ setaFim: e.currentTarget.checked })}
-                            /> Seta no fim
+                            />
                           </label>
                         </div>
                       {/if}
-                      <label class="studio-control-check">
+                      <label class="studio-control-check studio-control-switch">
+                        <span>Ocultar elemento</span>
                         <input
                           type="checkbox"
+                          role="switch"
+                          class="studio-switch-input"
                           checked={Boolean(selecionado.oculto)}
                           onchange={(e) => alterar({ oculto: e.currentTarget.checked })}
-                        /> Ocultar elemento
+                        />
                       </label>
                     </div>
                   {:else}

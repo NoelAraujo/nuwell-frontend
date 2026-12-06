@@ -431,11 +431,14 @@
           (v) => definir('tam', v, textoOuNao(true)),
         )}
         <label class="check">
+          <span>{pt('Negrito', 'Bold')}</span>
           <input
             type="checkbox"
+            role="switch"
+            class="studio-switch-input"
             checked={forma.negrito}
             onchange={(e) => escolher('negrito', e.currentTarget.checked, textoOuNao(true))}
-          />{pt('Negrito', 'Bold')}
+          />
         </label>
       {/if}
       <h4>{pt('Cor', 'Colour')}</h4>
@@ -475,11 +478,14 @@
         definir('curva', v, ehLigacao),
       )}
       <label class="check">
+        <span>{pt('Tracejada', 'Dashed')}</span>
         <input
           type="checkbox"
+          role="switch"
+          class="studio-switch-input"
           checked={ligacao.tracejado}
           onchange={(e) => escolher('tracejado', e.currentTarget.checked, ehLigacao)}
-        />{pt('Tracejada', 'Dashed')}
+        />
       </label>
     {/if}
     {#if forma || ligacao}
@@ -576,14 +582,17 @@
       </select>
     </label>
     <label class="check">
+      <span>{pt('Misturar cores nas interseções', 'Blend colours where shapes overlap')}</span>
       <input
         type="checkbox"
+        role="switch"
+        class="studio-switch-input"
         checked={dados.misturar}
         onchange={(e) => {
           const v = e.currentTarget.checked;
           uiFormas.editar((d) => void (d.misturar = v));
         }}
-      />{pt('Misturar cores nas interseções', 'Blend colours where shapes overlap')}
+      />
     </label>
     {@render deslizante(
       pt('Duração da transição', 'Transition duration'),
@@ -656,8 +665,11 @@
   .check {
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 32px;
     font-size: 13px;
+    cursor: pointer;
   }
   summary {
     cursor: pointer;

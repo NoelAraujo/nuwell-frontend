@@ -721,13 +721,15 @@
                 {#each origemLinha.eventos as item, indice (indice)}
                   {#if indice > 0}
                     <label class="timeline-quebra-item">
+                      <span>{en ? 'New slide before' : 'Novo slide antes de'}: {item.quando} · {item.titulo}</span>
                       <input
                         type="checkbox"
+                        role="switch"
+                        class="studio-switch-input"
                         data-timeline-quebra={indice}
                         checked={quebras.includes(indice)}
                         onchange={() => alternarQuebra(indice)}
                       />
-                      <span>{en ? 'New slide before' : 'Novo slide antes de'}: {item.quando} · {item.titulo}</span>
                     </label>
                   {/if}
                 {/each}
@@ -1150,13 +1152,10 @@
   .timeline-quebra-item {
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 12px;
     font-size: var(--font-size-sm);
     cursor: pointer;
-  }
-  .timeline-quebra-item input {
-    width: auto;
-    flex: none;
   }
   .timeline-quebra-item span {
     min-width: 0;

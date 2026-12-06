@@ -99,7 +99,7 @@ import { activeAccent, ratioText, unit } from './formatacaoPreview.js';
   <section class="style-section subsection" aria-labelledby="apply-style-heading">
     <h4 id="apply-style-heading">Aplicar em outros títulos</h4>
     <p class="muted">Escolha quem recebe a aparência deste título. Os textos e seus destaques são preservados.</p>
-    <div class="target-list">${others.map((item) => `<label><input type="checkbox" data-target="${item.id}" ${ui.selectionTargets.has(item.id) ? 'checked' : ''}/><span><b>Slide ${item.slide}</b> ${esc(item.title)}</span></label>`).join('')}</div>
+    <div class="target-list">${others.map((item) => `<label><span><b>Slide ${item.slide}</b> ${esc(item.title)}</span><input class="switch" type="checkbox" role="switch" data-target="${item.id}" ${ui.selectionTargets.has(item.id) ? 'checked' : ''}/></label>`).join('')}</div>
     <button data-action="apply-others" ${ui.selectionTargets.size ? '' : 'disabled'}>Aplicar aos selecionados (${ui.selectionTargets.size})</button>
   </section>`;
   }

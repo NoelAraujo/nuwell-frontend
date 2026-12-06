@@ -1589,29 +1589,17 @@
         <button
           type="button"
           class="dash-check-row"
-          role="checkbox"
+          role="switch"
           aria-checked={pastaDefinirPadrao}
           disabled={busy}
           onclick={() => {
             pastaDefinirPadrao = !pastaDefinirPadrao;
           }}
         >
-          <span class="dash-check-box" class:checked={pastaDefinirPadrao} aria-hidden="true">
-            {#if pastaDefinirPadrao}
-              <svg
-                class="dash-ico"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
-              </svg>
-            {/if}
-          </span>
           <span>{pt ? 'Definir como pasta padrão' : 'Set as default folder'}</span>
+          <span class="dash-switch-track" class:checked={pastaDefinirPadrao} aria-hidden="true">
+            <span class="dash-switch-thumb"></span>
+          </span>
         </button>
 
         {@render erroDoModal()}

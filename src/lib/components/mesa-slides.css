@@ -217,13 +217,42 @@
   gap: 8px;
   font-size: var(--font-size-xs);
   white-space: nowrap;
+  cursor: pointer;
 }
 .mesa-check input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 20px;
+  min-width: 32px;
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--n-400, #9aa5b1);
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+.mesa-check input::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
   width: 14px;
   height: 14px;
-  min-height: 0;
-  margin: 0;
-  accent-color: var(--accent);
+  border-radius: 50%;
+  background: var(--panel, #fff);
+  transform: translateX(0);
+  transition: transform 140ms ease;
+}
+.mesa-check input:checked {
+  background: var(--accent);
+}
+.mesa-check input:checked::before {
+  transform: translateX(12px);
 }
 .mesa-jump {
   display: flex;
