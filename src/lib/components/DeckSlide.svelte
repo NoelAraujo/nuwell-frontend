@@ -71,6 +71,7 @@
   import { chaveFigura, estiloDaLegenda, numerarFiguras } from '../deck/figuras';
   import { editor } from '../state/editor.svelte';
   import { equationLatex, legacyLatex } from '../math/equationLatex';
+  import { etapasEquacao } from '../block-studio/equacao/etapas';
   import { loading } from '../actions/lazy';
   import { registrarFigura } from '../block-studio/figura/registro';
   import { skeleton as skeletonAction } from '../actions/skeleton';
@@ -1500,6 +1501,10 @@
             block.data.latex !== undefined
               ? equationLatex(block.data)
               : `\\frac{${legacyLatex(block.data.numerador ?? '')}}{${legacyLatex(block.data.denominador ?? '')}}`}
+          {@const latexPalco =
+            !presentation && block.data.linhasVisiveis !== undefined
+              ? etapasEquacao(latex, block.data.linhasVisiveis).latexVisivel
+              : latex}
           {@const rows = presentation && presentation.mode !== 'static' ? equationMorphRows(block) : []}
           <section {...blockAttributes(block)} use:limitarConteudo={encaixeDoBloco(block)}>
             {#if block.data.grafico?.ativo === true}
@@ -1520,14 +1525,14 @@
             {:else if temComentariosOuAnotacoes(block)}
               {#if EquacaoAnotadaLoader.componente}{@const EquacaoAnotadaC =
                   EquacaoAnotadaLoader.componente}<EquacaoAnotadaC
-                  {latex}
+                  latex={latexPalco}
                   documento={block.data.anotacoesEquacao}
                   data={block.data}
                   appearance={block.aparencia}
                   remedirChave={presentation?.active}
                 />
               {:else}<span style:font-size={`${formato.escala}em`} style:color={formato.cor}>
-                  <LatexMath {latex} />
+                  <LatexMath latex={latexPalco} />
                 </span>{/if}
               {#if block.data.legenda.trim() || blockEditing}<p {...fragmentAttributes(block.id, 'caption:0')}>
                   {@render textField(block.id, 'legenda', block.data.legenda)}
@@ -1577,11 +1582,11 @@
                     value={equationLatex(block.data)}
                     oncommit={(value) => oninlineedit?.(slide.id, block.id, 'latex', value)}
                   />{:else}<span
-                    data-equacao-latex={latex}
+                    data-equacao-latex={latexPalco}
                     style:font-size={`${formato.escala}em`}
                     style:color={formato.cor}
                   >
-                    <LatexMath {latex} />
+                    <LatexMath latex={latexPalco} />
                   </span>{/if}
               </div>
               {#if block.data.latex === undefined && !blockEditing}<b {...fragmentAttributes(block.id, 'result:0')}>

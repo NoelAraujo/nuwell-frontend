@@ -43,8 +43,8 @@
 
   $effect(() => {
     if (ferramenta !== 'steps' || !dados) return;
-    const atual = Number(dados.linhasVisiveis ?? 1);
-    if (atual !== etapas.linhasVisiveis) atualizar('linhasVisiveis', etapas.linhasVisiveis);
+    if (!etapas.temAligned || etapas.linhas.length <= 1) return;
+    if (dados.linhasVisiveis !== etapas.linhasVisiveis) atualizar('linhasVisiveis', etapas.linhasVisiveis);
   });
 
   function atualizar(chave: keyof Equacao, valor: unknown) {
