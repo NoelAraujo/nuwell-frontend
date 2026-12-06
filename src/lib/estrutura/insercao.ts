@@ -1,35 +1,10 @@
-import type { IconName } from '../components/Icon.svelte';
 import type { BlockType } from '../types';
-
-/** Ícone de cada tipo de bloco nos menus de inserir. */
-export const ICONE_DO_TIPO: Readonly<Record<BlockType, IconName>> = {
-  timeline: 'list',
-  formas: 'layers',
-  atividade: 'check',
-  video: 'play',
-  relogio: 'clock',
-  objeto3d: 'image',
-  vazado: 'cutoutText',
-  dispositivo: 'image',
-  dinamico: 'image',
-  comparacao: 'compare',
-  titulo: 'heading',
-  texto: 'paragraph',
-  indicador: 'chart',
-  figura: 'image',
-  lista: 'list',
-  equacao: 'summation',
-  citacao: 'quote',
-  codigo: 'code',
-  tabela: 'grid',
-  caixa: 'layers',
-  fonte: 'paragraph',
-};
 
 export type CategoriaDeInsercao = 'texto' | 'stem' | 'interativo' | 'midia';
 
 interface Categoria {
-  icone: IconName;
+  /** Tipo cujo ícone (IconeBloco) representa a categoria no menu. */
+  icone: BlockType;
   tipos: readonly BlockType[];
   nome: { pt: string; en: string };
   descricao: { pt: string; en: string };
@@ -41,7 +16,7 @@ interface Categoria {
  */
 export const CATEGORIAS_DE_INSERCAO: Readonly<Record<CategoriaDeInsercao, Categoria>> = {
   texto: {
-    icone: 'paragraph',
+    icone: 'texto',
     tipos: ['titulo', 'texto', 'lista', 'citacao', 'caixa'],
     nome: { pt: 'Texto e estrutura', en: 'Text and structure' },
     descricao: {
@@ -50,7 +25,7 @@ export const CATEGORIAS_DE_INSERCAO: Readonly<Record<CategoriaDeInsercao, Catego
     },
   },
   stem: {
-    icone: 'summation',
+    icone: 'equacao',
     tipos: ['equacao', 'codigo', 'tabela', 'indicador', 'fonte'],
     nome: { pt: 'STEM e código', en: 'STEM and code' },
     descricao: {
@@ -59,7 +34,7 @@ export const CATEGORIAS_DE_INSERCAO: Readonly<Record<CategoriaDeInsercao, Catego
     },
   },
   interativo: {
-    icone: 'check',
+    icone: 'atividade',
     tipos: ['atividade', 'relogio', 'timeline'],
     nome: { pt: 'Interativo', en: 'Interactive' },
     descricao: {
@@ -68,7 +43,7 @@ export const CATEGORIAS_DE_INSERCAO: Readonly<Record<CategoriaDeInsercao, Catego
     },
   },
   midia: {
-    icone: 'layers',
+    icone: 'objeto3d',
     tipos: ['formas', 'video', 'objeto3d', 'dispositivo', 'comparacao', 'vazado', 'dinamico'],
     nome: { pt: 'Mídia e visual', en: 'Media and visual' },
     descricao: {
@@ -96,3 +71,13 @@ export const ENTRADAS_DE_INSERCAO = [
   { id: 'figura', tipo: 'figura' },
   { id: 'midia', tipo: null },
 ] as const;
+
+/** Família de cor do ícone: a categoria do menu, ou `figura`, que tem entrada própria. */
+export type CategoriaDoIcone = CategoriaDeInsercao | 'figura';
+
+export function categoriaDoTipo(tipo: BlockType): CategoriaDoIcone {
+  for (const [id, categoria] of Object.entries(CATEGORIAS_DE_INSERCAO) as [CategoriaDeInsercao, Categoria][]) {
+    if (categoria.tipos.includes(tipo)) return id;
+  }
+  return 'figura';
+}

@@ -460,8 +460,6 @@ const strings = {
     'structure.duplicateSlide': 'Duplicar slide',
     'structure.deleteSlide': 'Apagar slide',
     'structure.insert': 'Inserir bloco',
-    'structure.insertHint':
-      'Entra no slide ativo, depois do bloco realçado (ou no fim), e a linha nova pisca na árvore.',
     'structure.confirmLastBlock': 'Este é o último bloco do slide. Apagar deixa o slide vazio.',
     'structure.confirmDeleteSlide': 'Apagar este slide? Os blocos dele vão junto.',
     'structure.block': 'Bloco',
@@ -992,8 +990,6 @@ const strings = {
     'structure.duplicateSlide': 'Duplicate slide',
     'structure.deleteSlide': 'Delete slide',
     'structure.insert': 'Insert block',
-    'structure.insertHint':
-      'Adds to the current slide, after the highlighted block (or at the end). The new row flashes in the tree.',
     'structure.confirmLastBlock': 'This is the last block on the slide. Deleting it will leave the slide empty.',
     'structure.confirmDeleteSlide': 'Delete this slide? Its blocks will also be deleted.',
     'structure.block': 'Block',

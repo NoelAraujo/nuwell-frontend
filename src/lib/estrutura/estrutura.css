@@ -166,7 +166,6 @@
   flex: 0 0 15px;
   width: 15px;
   height: 15px;
-  color: var(--accent);
 }
 .estrutura-paleta-recentes {
   padding: 0 1px 7px;
@@ -192,7 +191,7 @@
   min-height: 28px;
   padding: 3px 8px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--panel);
   color: var(--ink);
   font-size: var(--font-size-xs);
@@ -201,7 +200,6 @@
 .estrutura-paleta-recentes button svg {
   width: 14px;
   height: 14px;
-  color: var(--accent);
 }
 .estrutura-paleta button {
   display: grid;
@@ -233,10 +231,6 @@
   place-items: center;
   width: 30px;
   height: 30px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
-  color: var(--accent);
 }
 .estrutura-paleta-icone svg {
   width: 17px;

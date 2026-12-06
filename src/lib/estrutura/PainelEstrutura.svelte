@@ -26,7 +26,6 @@
   import type { Attachment } from 'svelte/attachments';
   import { SvelteSet } from 'svelte/reactivity';
   import Icon from '../components/Icon.svelte';
-  import type { IconName } from '../components/Icon.svelte';
   import {
     CHAVE_I18N_DO_TIPO,
     DESCRICAO_DO_TIPO,
@@ -56,9 +55,9 @@
     ATALHOS_DE_INSERCAO,
     CATEGORIAS_DE_INSERCAO,
     ENTRADAS_DE_INSERCAO,
-    ICONE_DO_TIPO,
     type CategoriaDeInsercao,
   } from './insercao';
+  import IconeBloco from './IconeBloco.svelte';
   import { armazenamentoLocal } from '../windows/armazenamento';
   import {
     ASSENTAR_MS,
@@ -1300,7 +1299,7 @@
   <ul class="estrutura-submenu" role="menu" aria-label={pt('Origem da figura', 'Figure source')}>
     <li>
       <button type="button" role="menuitem" onclick={() => escolherArquivo(destino)}>
-        <Icon name="upload" /><span class="estrutura-submenu-texto">
+        <IconeBloco tipo="figura-arquivo" /><span class="estrutura-submenu-texto">
           <b>{pt('Do computador', 'From this computer')}</b><small>
             {pt('Escolher um arquivo de imagem', 'Choose an image file')}
           </small>
@@ -1344,7 +1343,7 @@
             }
           }}
         >
-          <Icon name="download" /><span class="estrutura-submenu-texto">
+          <IconeBloco tipo="figura-url" /><span class="estrutura-submenu-texto">
             <b>{pt('De um endereço (URL)', 'From an address (URL)')}</b><small>
               {pt('Baixa a imagem ou o GIF animado', 'Downloads the image or animated GIF')}
             </small>
@@ -1397,7 +1396,7 @@
             }
           }}
         >
-          <Icon name="edit" /><span class="estrutura-submenu-texto">
+          <IconeBloco tipo="figura-tikz" /><span class="estrutura-submenu-texto">
             <b>TikZ</b><small>{pt('Colar o código do desenho', 'Paste the drawing code')}</small>
           </span>
         </button>
@@ -1449,7 +1448,7 @@
             }
           }}
         >
-          <Icon name="edit" /><span class="estrutura-submenu-texto">
+          <IconeBloco tipo="figura-mermaid" /><span class="estrutura-submenu-texto">
             <b>Mermaid</b><small>{pt('Colar o diagrama', 'Paste the diagram')}</small>
           </span>
         </button>
@@ -1458,8 +1457,8 @@
   </ul>
 {/snippet}
 
-{#snippet rotuloDeEntrada(variante: 'paleta' | 'menu', icone: IconName, nome: string, descricao: string)}
-  {#if variante === 'paleta'}<span class="estrutura-paleta-icone"><Icon name={icone} /></span><span
+{#snippet rotuloDeEntrada(variante: 'paleta' | 'menu', icone: BlockType, nome: string, descricao: string)}
+  {#if variante === 'paleta'}<span class="estrutura-paleta-icone"><IconeBloco tipo={icone} /></span><span
       class="estrutura-paleta-texto"
     >
       <b>{nome}</b><small>{descricao}</small>
@@ -1484,7 +1483,7 @@
             aria-expanded={figura !== null}
             onclick={alternarFigura}
           >
-            {@render rotuloDeEntrada(variante, ICONE_DO_TIPO.figura, nomeDoTipo('figura'), descricaoDoTipo('figura'))}
+            {@render rotuloDeEntrada(variante, 'figura', nomeDoTipo('figura'), descricaoDoTipo('figura'))}
             <i class="estrutura-submenu-seta" class:aberto={figura !== null}><Icon name="chevron-right" /></i>
           </button>
           {#if figura}{@render origensDaFigura(destinoFigura)}{/if}
@@ -1513,7 +1512,7 @@
               {#each categoria.tipos.filter((tipo) => TIPOS_INSERIVEIS.includes(tipo)) as tipo (tipo)}
                 <li>
                   <button type="button" role="menuitem" onclick={() => escolher(tipo)}>
-                    <Icon name={ICONE_DO_TIPO[tipo]} /><span class="estrutura-submenu-texto">
+                    <IconeBloco {tipo} /><span class="estrutura-submenu-texto">
                       <b>{nomeDoTipo(tipo)}</b><small>{descricaoDoTipo(tipo)}</small>
                     </span>
                   </button>
@@ -1859,7 +1858,7 @@
     <div class="estrutura-paleta-atalhos" role="group" aria-label={pt('Inserção rápida', 'Quick insert')}>
       {#each ATALHOS_DE_INSERCAO as tipo (tipo)}
         <button type="button" role="menuitem" data-atalho={tipo} onclick={() => criarBlocoPelaPaleta(tipo)}>
-          <Icon name={ICONE_DO_TIPO[tipo]} /><span>{nomeDoTipo(tipo)}</span>
+          <IconeBloco {tipo} /><span>{nomeDoTipo(tipo)}</span>
         </button>
       {/each}
     </div>
@@ -1869,7 +1868,7 @@
         <div>
           {#each recentesVisiveis as tipo (tipo)}
             <button type="button" role="menuitem" data-recente={tipo} onclick={() => criarBlocoPelaPaleta(tipo)}>
-              <Icon name={ICONE_DO_TIPO[tipo]} /><span>{nomeDoTipo(tipo)}</span>
+              <IconeBloco {tipo} /><span>{nomeDoTipo(tipo)}</span>
             </button>
           {/each}
         </div>
@@ -1884,19 +1883,19 @@
         direcao: paleta.direcao,
       })}
     </ul>
-    <p class="estrutura-paleta-pe">
-      {paleta.vaga !== undefined
-        ? pt('O bloco entra na área vazia escolhida.', 'The block goes into the chosen empty area.')
-        : paleta.direcao
-          ? pt(
-              'O bloco entra na borda indicada do bloco no slide, abrindo coluna ou linha.',
-              'The block goes to the indicated edge of the block on the slide, opening a column or row.',
-            )
-          : paletaInline
-            ? idioma.atual === 'pt-BR'
+    {#if paleta.vaga !== undefined || paleta.direcao || paletaInline}
+      <p class="estrutura-paleta-pe">
+        {paleta.vaga !== undefined
+          ? pt('O bloco entra na área vazia escolhida.', 'The block goes into the chosen empty area.')
+          : paleta.direcao
+            ? pt(
+                'O bloco entra na borda indicada do bloco no slide, abrindo coluna ou linha.',
+                'The block goes to the indicated edge of the block on the slide, opening a column or row.',
+              )
+            : idioma.atual === 'pt-BR'
               ? 'Insere depois do bloco indicado pela linha no slide.'
-              : 'Inserts after the block indicated by the line on the slide.'
-            : t('structure.insertHint')}
-    </p>
+              : 'Inserts after the block indicated by the line on the slide.'}
+      </p>
+    {/if}
   </div>
 {/if}
