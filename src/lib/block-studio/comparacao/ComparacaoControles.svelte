@@ -119,16 +119,19 @@
         />
       </label>
     {:else if ferramenta === 'comparisonAlign'}
-      <label class="comparison-check">
+      <label class="studio-control-check studio-control-switch comparison-check">
+        <span>{pt('Sobreposição transparente para alinhar', 'Transparent overlay for alignment')}</span>
         <input
           type="checkbox"
+          role="switch"
+          class="studio-switch-input"
           checked={ui.alinhando}
           onchange={(e) => {
             ui.alinhando = e.currentTarget.checked;
             ui.isolada = false;
             ui.adicionando = false;
           }}
-        />{pt('Sobreposição transparente para alinhar', 'Transparent overlay for alignment')}
+        />
       </label>
       <p class="studio-control-note">
         {pt(
@@ -180,16 +183,19 @@
         {pt('Redefinir enquadramento desta camada', 'Reset this layer framing')}
       </button>
     {:else if ferramenta === 'comparisonNotes'}
-      <label class="comparison-check">
+      <label class="studio-control-check studio-control-switch comparison-check">
+        <span>{pt('Mostrar só esta camada para anotar', 'Isolate this layer to annotate')}</span>
         <input
           type="checkbox"
+          role="switch"
+          class="studio-switch-input"
           checked={ui.isolada}
           onchange={(e) => {
             ui.isolada = e.currentTarget.checked;
             ui.alinhando = false;
             ui.adicionando = false;
           }}
-        />{pt('Mostrar só esta camada para anotar', 'Isolate this layer to annotate')}
+        />
       </label>
       <button
         type="button"

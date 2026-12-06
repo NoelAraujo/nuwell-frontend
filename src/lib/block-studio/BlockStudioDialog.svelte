@@ -8,7 +8,7 @@
   import { sessaoEstudio } from './sessao.svelte';
   import { catalogoDoTipo, ferramentasDoTipo } from './catalogo';
   import { renderizarFerramenta, ligarControles } from './ferramentas';
-  import { t, rotuloTipo } from './i18n';
+  import { t, rotuloTipo, rotuloGrupo } from './i18n';
   import { iconeFerramenta } from './icones';
   import {
     FERRAMENTAS_BLOQUEADAS_COM_VISUALIZACAO,
@@ -95,6 +95,8 @@
   let larguraPrevia = $state(0);
   let previewEl = $state<HTMLElement>();
   let searchEl = $state<HTMLInputElement>();
+  let pickerAberto = $state(false);
+  let pickerEl = $state<HTMLDivElement>();
   let desligarControles: (() => void) | null = null;
   let devolverFoco: HTMLElement | null = null;
   let vazadoOcupado = $state(false);
@@ -203,8 +205,8 @@
     );
   });
 
-  /** A busca só existe quando a barra de abas não cabe de uma vez. */
-  const mostrarBusca = $derived(todasFerramentas.length > 6);
+  /** A busca aparece nos blocos com muitas opções para localizar qualquer ajuste rapidamente. */
+  const mostrarBusca = $derived(todasFerramentas.length >= 5);
   const mostrarBarraDeAbas = $derived(todasFerramentas.length > 1);
 
   const ferramentasVisiveis = $derived.by(() => {
@@ -212,10 +214,67 @@
     if (!consulta) return todasFerramentas;
     return todasFerramentas.filter((tool) => {
       const alvo = normalizar(
-        `${t(tool.label)} ${tool.terms ?? ''} ${tool.id} ${tipo === 'equacao' ? uiEquacaoBusca(tool.id) : ''}`,
+        `${t(tool.label)} ${rotuloGrupo(tool.group)} ${tool.terms ?? ''} ${tool.id} ${tipo === 'equacao' ? uiEquacaoBusca(tool.id) : ''}`,
       );
       return consulta.split(/\s+/).every((termo) => alvo.includes(termo));
     });
+  });
+
+  const gruposFerramentas = $derived.by(() => {
+    const grupos: Array<{ id: string; label: string; tools: typeof ferramentasVisiveis }> = [];
+    for (const tool of ferramentasVisiveis) {
+      const existente = grupos.find((item) => item.id === tool.group);
+      if (existente) existente.tools.push(tool);
+      else grupos.push({ id: tool.group, label: rotuloGrupo(tool.group), tools: [tool] });
+    }
+    return grupos;
+  });
+
+  const ferramentaAtivaObj = $derived(
+    todasFerramentas.find((tool) => tool.id === estadoEstudio.ferramentaAtiva) ?? null,
+  );
+
+  function escolherFerramentaNoPicker(id: string) {
+    abrirFerramenta(id);
+    pickerAberto = false;
+    estadoEstudio.busca = '';
+  }
+
+  function navegarFerramenta(delta: -1 | 1) {
+    const lista = todasFerramentas.filter((tool) => !ferramentaBloqueada(tool.id));
+    if (lista.length <= 1) return;
+    const atual = lista.findIndex((tool) => tool.id === estadoEstudio.ferramentaAtiva);
+    const proximo = ((atual < 0 ? 0 : atual) + delta + lista.length) % lista.length;
+    abrirFerramenta(lista[proximo]!.id);
+    pickerAberto = false;
+  }
+
+  function alternarPicker() {
+    pickerAberto = !pickerAberto;
+    if (pickerAberto && mostrarBusca) {
+      void tick().then(() => searchEl?.focus());
+    }
+  }
+
+  $effect(() => {
+    if (!pickerAberto) return;
+    const aoClicarFora = (event: MouseEvent) => {
+      if (pickerEl && !pickerEl.contains(event.target as Node)) {
+        pickerAberto = false;
+      }
+    };
+    const aoTeclar = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        pickerAberto = false;
+      }
+    };
+    document.addEventListener('pointerdown', aoClicarFora);
+    document.addEventListener('keydown', aoTeclar, true);
+    return () => {
+      document.removeEventListener('pointerdown', aoClicarFora);
+      document.removeEventListener('keydown', aoTeclar, true);
+    };
   });
 
   // Ferramenta ativa sempre existe: ao abrir outra sessão ou ao filtrar por busca,
@@ -1017,51 +1076,110 @@
 
             <aside class="settings-panel">
               {#if mostrarBarraDeAbas}
-                <div class="panel-top">
-                  <div class="studio-tabs" role="tablist" aria-label={t('studio.tools')}>
-                    {#each ferramentasVisiveis as tool (tool.id)}
-                      <button
-                        type="button"
-                        role="tab"
-                        class="studio-tab"
-                        id={`studio-tab-${tool.id}`}
-                        aria-selected={estadoEstudio.ferramentaAtiva === tool.id}
-                        aria-controls="studio-tool-panel"
-                        data-studio-tab={tool.id}
-                        data-module-tool={tool.id}
-                        data-options-open={tool.id}
-                        disabled={ferramentaBloqueada(tool.id)}
-                        title={ferramentaBloqueada(tool.id) ? MOTIVO_FERRAMENTA_BLOQUEADA : t(tool.label)}
-                        onclick={() => abrirFerramenta(tool.id)}
-                      >
-                        <!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG estático montado por iconeFerramenta (paths fixos em icones.ts) -->
-                        {@html iconeFerramenta(tool.icon ?? tool.id)}
-                        <span>{t(tool.label)}</span>
-                      </button>
-                    {/each}
+                <div class="studio-picker" bind:this={pickerEl}>
+                  <div class="studio-picker-bar">
+                    <button
+                      type="button"
+                      class="studio-picker-trigger"
+                      aria-haspopup="listbox"
+                      aria-expanded={pickerAberto}
+                      aria-controls="studio-picker-popover"
+                      onclick={alternarPicker}
+                    >
+                      <span class="studio-picker-crumb">
+                        {#if ferramentaAtivaObj}
+                          <small>{rotuloGrupo(ferramentaAtivaObj.group)}</small>
+                          <span class="studio-picker-sep" aria-hidden="true">›</span>
+                          <strong>{t(ferramentaAtivaObj.label)}</strong>
+                        {/if}
+                      </span>
+                      <span class="studio-picker-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="studio-picker-step"
+                      aria-label="Seção anterior"
+                      title="Seção anterior"
+                      onclick={() => navegarFerramenta(-1)}
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      class="studio-picker-step"
+                      aria-label="Próxima seção"
+                      title="Próxima seção"
+                      onclick={() => navegarFerramenta(1)}
+                    >
+                      ›
+                    </button>
                   </div>
-                  {#if mostrarBusca}
-                    <label class="search-field studio-tabs-search">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                        stroke-linecap="round"
-                        aria-hidden="true"
-                      >
-                        <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
-                      </svg>
-                      <input
-                        bind:this={searchEl}
-                        type="search"
-                        class="studio-search"
-                        placeholder={t('studio.searchPlaceholder')}
-                        aria-label={t('studio.search')}
-                        bind:value={estadoEstudio.busca}
-                      />
-                    </label>
-                  {/if}
+
+                  <div id="studio-picker-popover" class="studio-picker-popover" hidden={!pickerAberto}>
+                    {#if mostrarBusca}
+                      <label class="studio-picker-search">
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          stroke-linecap="round"
+                          aria-hidden="true"
+                        >
+                          <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
+                        </svg>
+                        <input
+                          bind:this={searchEl}
+                          type="search"
+                          class="studio-search"
+                          placeholder={t('studio.searchPlaceholder')}
+                          aria-label={t('studio.search')}
+                          bind:value={estadoEstudio.busca}
+                        />
+                      </label>
+                    {/if}
+                    <div
+                      class="studio-picker-groups"
+                      role="tablist"
+                      aria-orientation="vertical"
+                      aria-label={t('studio.tools')}
+                    >
+                      {#each gruposFerramentas as grupo (grupo.id)}
+                        <div class="studio-picker-group">
+                          <span>{grupo.label}</span>
+                          {#each grupo.tools as tool (tool.id)}
+                            <button
+                              type="button"
+                              role="tab"
+                              class="studio-picker-item studio-tab"
+                              class:is-active={estadoEstudio.ferramentaAtiva === tool.id}
+                              id={`studio-tab-${tool.id}`}
+                              aria-selected={estadoEstudio.ferramentaAtiva === tool.id}
+                              aria-controls="studio-tool-panel"
+                              data-studio-tab={tool.id}
+                              data-module-tool={tool.id}
+                              data-options-open={tool.id}
+                              disabled={ferramentaBloqueada(tool.id)}
+                              title={ferramentaBloqueada(tool.id) ? MOTIVO_FERRAMENTA_BLOQUEADA : t(tool.label)}
+                              onclick={() => escolherFerramentaNoPicker(tool.id)}
+                            >
+                              <span class="studio-picker-item-label">
+                                <!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG estático montado por iconeFerramenta (paths fixos em icones.ts) -->
+                                {@html iconeFerramenta(tool.icon ?? tool.id)}
+                                <span>{t(tool.label)}</span>
+                              </span>
+                              {#if estadoEstudio.ferramentaAtiva === tool.id}
+                                <span class="studio-picker-check" aria-hidden="true">✓</span>
+                              {/if}
+                            </button>
+                          {/each}
+                        </div>
+                      {/each}
+                      {#if gruposFerramentas.length === 0}
+                        <p class="studio-picker-empty">{t('studio.noResults')}</p>
+                      {/if}
+                    </div>
+                  </div>
                 </div>
               {/if}
 
@@ -1080,9 +1198,12 @@
                       aria-labelledby={mostrarBarraDeAbas ? `studio-tab-${estadoEstudio.ferramentaAtiva}` : undefined}
                       data-tool={estadoEstudio.ferramentaAtiva}
                     >
-                      <header>
+                      <header class="studio-section-heading">
+                        {#if ferramentaAtivaObj && mostrarBarraDeAbas}
+                          <span class="studio-section-eyebrow">{rotuloGrupo(ferramentaAtivaObj.group)}</span>
+                        {/if}
                         <h3>
-                          {t(todasFerramentas.find((tool) => tool.id === estadoEstudio.ferramentaAtiva)?.label ?? '')}
+                          {t(ferramentaAtivaObj?.label ?? '')}
                         </h3>
                       </header>
                       <div

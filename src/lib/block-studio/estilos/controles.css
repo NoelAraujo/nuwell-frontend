@@ -105,7 +105,7 @@
   color: var(--ink);
 }
 
-.studio-controls .studio-control-check input:not(.switch) {
+.studio-controls .studio-control-check input:not(.switch):not(.studio-switch-input) {
   flex: 0 0 18px;
   width: 18px;
   height: 18px;
@@ -113,6 +113,63 @@
   margin: 0;
   padding: 0;
   accent-color: var(--accent);
+}
+
+.studio-controls .studio-control-switch {
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.studio-controls .studio-control-switch > span {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.studio-controls input.studio-switch-input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 20px;
+  min-width: 32px;
+  min-height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--n-400);
+  cursor: pointer;
+  transition: background-color var(--motion-base) var(--motion-ease);
+}
+
+.studio-controls input.studio-switch-input::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--panel);
+  transform: translateX(0);
+  transition: transform var(--motion-base) var(--motion-ease);
+}
+
+.studio-controls input.studio-switch-input:checked {
+  background: var(--accent);
+}
+
+.studio-controls input.studio-switch-input:checked::before {
+  transform: translateX(12px);
+}
+
+.studio-controls input.studio-switch-input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .studio-controls .studio-control-actions,

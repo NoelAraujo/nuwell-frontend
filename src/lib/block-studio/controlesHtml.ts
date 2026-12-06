@@ -31,7 +31,7 @@ export function campoNumero(rotulo: string, chave: string, valor: number, min: n
 }
 
 export function campoCheck(rotulo: string, chave: string, marcado: boolean): string {
-  return `<label class="studio-control-check"><input type="checkbox" data-k="${esc(chave)}" ${marcado ? 'checked' : ''}><span>${esc(rotulo)}</span></label>`;
+  return `<label class="studio-control-check studio-control-switch"><span>${esc(rotulo)}</span><input type="checkbox" role="switch" class="studio-switch-input" data-k="${esc(chave)}" ${marcado ? 'checked' : ''}></label>`;
 }
 
 export function escolhas(rotulo: string, chave: string, atual: string, opcoes: [string, string][]): string {
