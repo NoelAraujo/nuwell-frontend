@@ -190,20 +190,37 @@ test(
       await page.keyboard.press('Escape');
       await codeMenu.waitFor({ state: 'hidden' });
 
-      // Destaque ao clicar começa desligado (OFF) e no palco persiste no bloco quando ativado
+      // Modo dedicado "Destacar várias linhas…" começa desligado e permite destacar múltiplas linhas seguidas no palco
       const highlightsBefore = await page.locator('#main-preview .deck-code-highlighted').count();
+      const codeLine2 = page.locator('#main-preview .deck-code-line').nth(1);
       await codeLine.click();
       assert.equal(await page.locator('#main-preview .deck-code-highlighted').count(), highlightsBefore);
       await codeLine.click({ button: 'right' });
       await codeMenu.waitFor({ state: 'visible' });
-      await codeMenu.getByRole('menuitemcheckbox', { name: /Destaque ao clicar/i }).click();
+      await codeMenu.getByRole('menuitem', { name: /Destacar várias linhas/i }).click();
       await codeMenu.waitFor({ state: 'hidden' });
+      assert.equal(await block.locator('.deck-code-frame.is-highlight-mode').count(), 1);
       await codeLine.click();
       assert.equal(await page.locator('#main-preview .deck-code-highlighted').count(), highlightsBefore + 1);
-      await codeLine.click({ button: 'right' });
-      await codeMenu.waitFor({ state: 'visible' });
-      await codeMenu.getByRole('menuitemcheckbox', { name: /Destaque ao clicar/i }).click();
-      await codeMenu.waitFor({ state: 'hidden' });
+      assert.equal(
+        await block.locator('.deck-code-frame.is-highlight-mode').count(),
+        1,
+        'modo destaque permanece ativo após destacar a 1ª linha',
+      );
+      await codeLine2.click();
+      assert.equal(
+        await page.locator('#main-preview .deck-code-highlighted').count(),
+        highlightsBefore + 2,
+        'permite destacar a 2ª linha sem sair do modo',
+      );
+      await codeLine2.click();
+      assert.equal(
+        await page.locator('#main-preview .deck-code-highlighted').count(),
+        highlightsBefore + 1,
+        'permite remover destaque da 2ª linha no mesmo modo',
+      );
+      await block.getByRole('button', { name: 'Concluir', exact: true }).click();
+      assert.equal(await block.locator('.deck-code-frame.is-highlight-mode').count(), 0);
       await codeLine.click();
       assert.equal(await page.locator('#main-preview .deck-code-highlighted').count(), highlightsBefore + 1);
 
@@ -351,14 +368,40 @@ test(
       const block = page.locator('#main-preview [data-block="c"]');
       await block.locator('.deck-code-line').first().waitFor({ state: 'visible' });
 
-      // 1) No palco: ativa "Destaque ao clicar" e destaca a linha 1.
+      // 1) No palco: entra no modo "Destacar várias linhas…" e destaca linha 1 e linha 2 em sequência.
       await block.locator('.deck-code-menu-trigger').click();
       const stageMenu = page.locator('.deck-code-menu[role="menu"]');
       await stageMenu.waitFor({ state: 'visible' });
-      await stageMenu.getByRole('menuitemcheckbox', { name: /Destaque ao clicar/i }).click();
+      await stageMenu.getByRole('menuitem', { name: /Destacar várias linhas/i }).click();
       await stageMenu.waitFor({ state: 'hidden' });
+      const antes = await page.evaluate(() => {
+        const el = document.querySelector('#main-preview [data-block="c"] .deck-code-frame');
+        window.__codeFrameBefore = el;
+        return { hasClass: el?.classList.contains('is-highlight-mode') ?? false };
+      });
       await block.locator('.deck-code-line').nth(0).click();
+      const depois = await page.evaluate(() => {
+        const el = document.querySelector('#main-preview [data-block="c"] .deck-code-frame');
+        return {
+          sameDomNode: el === window.__codeFrameBefore,
+          hasClass: el?.classList.contains('is-highlight-mode') ?? false,
+          highlighted: document.querySelectorAll('#main-preview [data-block="c"] .deck-code-highlighted').length,
+        };
+      });
+      assert.deepEqual(
+        { antes, depois },
+        { antes: { hasClass: true }, depois: { sameDomNode: true, hasClass: true, highlighted: 1 } },
+      );
+      await block.locator('.deck-code-line').nth(1).click();
+      assert.equal(
+        await block.locator('.deck-code-highlighted').count(),
+        2,
+        '2º clique deve destacar a linha 2 no palco',
+      );
+      await block.locator('.deck-code-line').nth(1).click();
       assert.equal(await block.locator('.deck-code-highlighted').count(), 1);
+      await block.getByRole('button', { name: 'Concluir', exact: true }).click();
+      assert.equal(await block.locator('.deck-code-frame.is-highlight-mode').count(), 0);
 
       // 2) Entra em modo tela cheia (#presentation-dialog) e verifica que o destaque do palco aparece.
       await page.getByRole('button', { name: 'Apresentar' }).click();
@@ -370,11 +413,11 @@ test(
         'destaque feito no palco deve aparecer no modo tela cheia',
       );
 
-      // 3) No modo tela cheia: abre o menu do bloco de código, ativa "Destaque ao clicar" e destaca a linha 2.
+      // 3) No modo tela cheia: abre o menu do bloco de código, entra no modo destaque e destaca a linha 2.
       await presentDialog.locator('.deck-code-menu-trigger').click();
       const presentMenu = presentDialog.locator('.deck-code-menu[role="menu"]');
       await presentMenu.waitFor({ state: 'visible' });
-      await presentMenu.getByRole('menuitemcheckbox', { name: /Destaque ao clicar/i }).click();
+      await presentMenu.getByRole('menuitem', { name: /Destacar várias linhas/i }).click();
       await presentMenu.waitFor({ state: 'hidden' });
       await presentDialog.locator('.deck-code-line').nth(1).click();
       assert.equal(
@@ -383,6 +426,9 @@ test(
         'destaque ao clicar deve funcionar dentro do modo tela cheia',
       );
 
+      // 1º Escape sai do modo destaque sem encerrar a apresentação; 2º Escape fecha a tela cheia.
+      await page.keyboard.press('Escape');
+      assert.equal(await presentDialog.locator('.deck-code-frame.is-highlight-mode').count(), 0);
       await page.keyboard.press('Escape');
       await presentDialog.waitFor({ state: 'hidden' });
       assert.deepEqual(errors, []);

@@ -63,9 +63,11 @@
   let tempHighlighted = $state<Set<number>>(new Set());
   let hiddenPinned = $state<Set<number>>(new Set());
   let clickHighlightMode = $state(false);
+  let lastHighlightLine = $state<number | null>(null);
   let menuOpen = $state(false);
   let menuPosition = $state<{ left: number; top: number } | null>(null);
   let contextLine = $state<number | null>(null);
+  let frameEl = $state<HTMLDivElement | null>(null);
   let menuButtonEl = $state<HTMLButtonElement | null>(null);
   let menuEl = $state<HTMLDivElement | null>(null);
 
@@ -74,6 +76,16 @@
   const showLineNumbers = $derived(lineNumbersOverride ?? lineNumbers);
   const useSoftWrap = $derived(softWrapOverride ?? softWrap);
   const highlightedLineNumbers = $derived(new Set(pinnedLines));
+  const highlightedCount = $derived.by(() => {
+    let count = 0;
+    for (const ln of highlightedLineNumbers) {
+      if (!hiddenPinned.has(ln)) count += 1;
+    }
+    for (const ln of tempHighlighted) {
+      if (!highlightedLineNumbers.has(ln) || hiddenPinned.has(ln)) count += 1;
+    }
+    return count;
+  });
   const canRun = $derived(
     interactive &&
       executar !== false &&
@@ -113,20 +125,54 @@
     } else softWrapOverride = proximo;
   }
 
+  let ultimoEstadoVisual = untrack(() => ({ code, compact, lineNumbers, softWrap }));
   $effect(() => {
     // A new source or persisted view preference starts from its saved view.
-    void code;
-    void compact;
-    void lineNumbers;
-    void softWrap;
+    const atual = { code, compact, lineNumbers, softWrap };
+    if (
+      atual.code === ultimoEstadoVisual.code &&
+      atual.compact === ultimoEstadoVisual.compact &&
+      atual.lineNumbers === ultimoEstadoVisual.lineNumbers &&
+      atual.softWrap === ultimoEstadoVisual.softWrap
+    ) {
+      return;
+    }
+    const mudouCodigo = atual.code !== ultimoEstadoVisual.code;
+    ultimoEstadoVisual = atual;
     compactOverride = null;
     lineNumbersOverride = null;
     softWrapOverride = null;
     copyStatus = 'idle';
     tempHighlighted = new Set();
     hiddenPinned = new Set();
-    clickHighlightMode = false;
     menuOpen = false;
+    if (mudouCodigo) {
+      clickHighlightMode = false;
+      lastHighlightLine = null;
+    }
+  });
+
+  $effect(() => {
+    if (!clickHighlightMode) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && frameEl?.contains(target)) return;
+      clickHighlightMode = false;
+      lastHighlightLine = null;
+    };
+    const onWindowKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      clickHighlightMode = false;
+      lastHighlightLine = null;
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('keydown', onWindowKeyDown, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onWindowKeyDown, true);
+    };
   });
 
   $effect(() => {
@@ -163,32 +209,49 @@
     return (highlightedLineNumbers.has(lineNumber) && !hiddenPinned.has(lineNumber)) || tempHighlighted.has(lineNumber);
   }
 
-  function toggleLineHighlight(lineNumber: number) {
+  function toggleLineHighlight(lineNumber: number, ignorarSelecao = false, shiftKey = false) {
     if (!interactive) return;
-    const selection = typeof window !== 'undefined' ? window.getSelection()?.toString() : '';
-    if (selection && selection.length > 0) return;
+    if (!ignorarSelecao) {
+      const selection = typeof window !== 'undefined' ? window.getSelection()?.toString() : '';
+      if (selection && selection.length > 0) return;
+    }
+    const alvoLinhas: number[] = [];
+    if (shiftKey && lastHighlightLine !== null && lastHighlightLine !== lineNumber) {
+      const ini = Math.min(lastHighlightLine, lineNumber);
+      const fim = Math.max(lastHighlightLine, lineNumber);
+      for (let ln = ini; ln <= fim; ln += 1) alvoLinhas.push(ln);
+    } else {
+      alvoLinhas.push(lineNumber);
+    }
+    const marcar = !linhaEstaDestacada(lineNumber);
+    lastHighlightLine = lineNumber;
+
     if (onviewchange) {
       // No palco, o destaque de linhas persiste no bloco para aparecer também na tela cheia.
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cópia local imutável antes de persistir
       const next = new Set(highlightedLineNumbers);
-      if (next.has(lineNumber)) next.delete(lineNumber);
-      else next.add(lineNumber);
+      for (const ln of alvoLinhas) {
+        if (marcar) next.add(ln);
+        else next.delete(ln);
+      }
       onviewchange({ linhasDestacadas: [...next].sort((a, b) => a - b) });
       return;
     }
-    if (highlightedLineNumbers.has(lineNumber)) {
-      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cópia local imutável antes de reatribuir o state
-      const nextHidden = new Set(hiddenPinned);
-      if (nextHidden.has(lineNumber)) nextHidden.delete(lineNumber);
-      else nextHidden.add(lineNumber);
-      hiddenPinned = nextHidden;
-      return;
-    }
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cópia local imutável antes de reatribuir o state
-    const next = new Set(tempHighlighted);
-    if (next.has(lineNumber)) next.delete(lineNumber);
-    else next.add(lineNumber);
-    tempHighlighted = next;
+    const nextHidden = new Set(hiddenPinned);
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cópia local imutável antes de reatribuir o state
+    const nextTemp = new Set(tempHighlighted);
+    for (const ln of alvoLinhas) {
+      if (highlightedLineNumbers.has(ln)) {
+        if (marcar) nextHidden.delete(ln);
+        else nextHidden.add(ln);
+      } else {
+        if (marcar) nextTemp.add(ln);
+        else nextTemp.delete(ln);
+      }
+    }
+    hiddenPinned = nextHidden;
+    tempHighlighted = nextTemp;
   }
 
   function limparDestaques() {
@@ -368,45 +431,113 @@
   });
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div
+  bind:this={frameEl}
   class="deck-code-frame"
+  class:is-highlight-mode={clickHighlightMode}
   data-code-tone={codeTone}
   data-code-inverted={invertLightInDarkMode ? 'true' : undefined}
-  oncontextmenu={openContextMenu}
+  onclick={(event) => {
+    if (clickHighlightMode) event.stopPropagation();
+  }}
+  ondblclick={(event) => {
+    if (clickHighlightMode) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }}
+  oncontextmenu={(event) => {
+    if (clickHighlightMode) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    void openContextMenu(event);
+  }}
 >
-  <div class="deck-code-toolbar">
-    <span class="deck-code-title">{title}</span>
-    {#if language}<span class="deck-code-language">{language}</span>{/if}
-    {#if canRun}
-      <button type="button" class="deck-code-action" onclick={() => onrun?.()} aria-label={t('code.run')}>
-        <Icon name="play" /><span>{t('action.run')}</span>
-      </button>
-    {/if}
-    {#if interactive && !forceExpanded && (isCompact || compactOverride !== null)}
+  <div class="deck-code-toolbar" class:is-highlight-bar={clickHighlightMode}>
+    {#if clickHighlightMode}
+      <span class="deck-code-highlight-label">
+        <Icon name="highlight" />
+        <span>Clique nas linhas para destacar</span>
+        {#if highlightedCount > 0}
+          <span class="deck-code-highlight-count">
+            {highlightedCount}
+            {highlightedCount === 1 ? 'linha' : 'linhas'}
+          </span>
+        {/if}
+      </span>
+      {#if highlightedCount > 0}
+        <button
+          type="button"
+          class="deck-code-action"
+          onclick={(event) => {
+            event.stopPropagation();
+            limparDestaques();
+          }}
+        >
+          Limpar
+        </button>
+      {/if}
       <button
         type="button"
-        class="deck-code-action"
-        aria-expanded={!collapsed}
-        aria-controls={codeId}
-        onclick={alternarCompacto}
+        class="deck-code-action deck-code-action-done"
+        onclick={(event) => {
+          event.stopPropagation();
+          clickHighlightMode = false;
+          lastHighlightLine = null;
+        }}
       >
-        {collapsed ? t('code.expand') : t('code.collapse')}
+        Concluir
       </button>
-    {/if}
-    {#if interactive}
-      <button
-        bind:this={menuButtonEl}
-        type="button"
-        class="deck-code-action deck-code-menu-trigger"
-        aria-label={t('code.menu')}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-controls={menuId}
-        onclick={toggleMenu}
-      >
-        ⋯
-      </button>
+    {:else}
+      <span class="deck-code-title">{title}</span>
+      {#if language}<span class="deck-code-language">{language}</span>{/if}
+      {#if canRun}
+        <button
+          type="button"
+          class="deck-code-action"
+          onclick={(event) => {
+            event.stopPropagation();
+            onrun?.();
+          }}
+          aria-label={t('code.run')}
+        >
+          <Icon name="play" /><span>{t('action.run')}</span>
+        </button>
+      {/if}
+      {#if interactive && !forceExpanded && (isCompact || compactOverride !== null)}
+        <button
+          type="button"
+          class="deck-code-action"
+          aria-expanded={!collapsed}
+          aria-controls={codeId}
+          onclick={(event) => {
+            event.stopPropagation();
+            alternarCompacto();
+          }}
+        >
+          {collapsed ? t('code.expand') : t('code.collapse')}
+        </button>
+      {/if}
+      {#if interactive}
+        <button
+          bind:this={menuButtonEl}
+          type="button"
+          class="deck-code-action deck-code-menu-trigger"
+          aria-label={t('code.menu')}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={menuId}
+          onclick={(event) => {
+            event.stopPropagation();
+            void toggleMenu();
+          }}
+        >
+          ⋯
+        </button>
+      {/if}
     {/if}
   </div>
   {#if menuOpen}
@@ -492,7 +623,7 @@
           type="button"
           role="menuitem"
           onclick={() => {
-            toggleLineHighlight(contextLine!);
+            toggleLineHighlight(contextLine!, true);
             closeMenu();
           }}
         >
@@ -505,17 +636,15 @@
       {/if}
       <button
         type="button"
-        role="menuitemcheckbox"
-        aria-checked={clickHighlightMode}
-        class="deck-code-menu-toggle"
+        role="menuitem"
         onclick={() => {
-          clickHighlightMode = !clickHighlightMode;
-          closeMenu();
+          clickHighlightMode = true;
+          lastHighlightLine = null;
+          closeMenu(false);
         }}
       >
         <Icon name="highlight" />
-        <span>Destaque ao clicar</span>
-        <span class="deck-code-menu-pill" class:is-on={clickHighlightMode}>{clickHighlightMode ? 'ON' : 'OFF'}</span>
+        <span>Destacar várias linhas…</span>
       </button>
       {#if (persistView && highlightedLineNumbers.size > 0) || (!persistView && (tempHighlighted.size > 0 || hiddenPinned.size > 0))}
         <button
@@ -603,8 +732,16 @@
           class:deck-code-temp-highlighted={tempHighlighted.has(index + 1)}
           data-line-index={index + 1}
           data-line-number={showLineNumbers ? index + 1 : undefined}
-          onclick={() => {
-            if (clickHighlightMode) toggleLineHighlight(index + 1);
+          onclick={(event) => {
+            if (!clickHighlightMode) return;
+            event.preventDefault();
+            event.stopPropagation();
+            toggleLineHighlight(index + 1, true, event.shiftKey);
+          }}
+          ondblclick={(event) => {
+            if (!clickHighlightMode) return;
+            event.preventDefault();
+            event.stopPropagation();
           }}
           {...line.trim() && granularity !== 'block' ? attributes(index, lineGroups[index]) : {}}
           ><!-- eslint-disable svelte/no-at-html-tags -- HTML do highlight.js; fallback escapado por escapeCodeHtml -->{@html highlightedLineHtml[
@@ -719,8 +856,7 @@
     margin: 3px 4px;
     background: var(--line, var(--border));
   }
-  .deck-code-menu button[role='menuitem'],
-  .deck-code-menu button[role='menuitemcheckbox'] {
+  .deck-code-menu button[role='menuitem'] {
     display: grid;
     grid-template-columns: 16px minmax(0, 1fr) auto;
     align-items: center;
@@ -736,38 +872,22 @@
     white-space: nowrap;
     cursor: pointer;
   }
-  .deck-code-menu button[role='menuitem'] :global(svg),
-  .deck-code-menu button[role='menuitemcheckbox'] :global(svg) {
+  .deck-code-menu button[role='menuitem'] :global(svg) {
     width: 16px;
     height: 16px;
     color: var(--muted);
   }
-  .deck-code-menu button[role='menuitem']:hover:not(:disabled),
-  .deck-code-menu button[role='menuitemcheckbox']:hover:not(:disabled) {
+  .deck-code-menu button[role='menuitem']:hover:not(:disabled) {
     background: var(--surface-hover);
   }
   .deck-code-menu button[role='menuitem']:disabled {
     opacity: 0.48;
     cursor: not-allowed;
   }
-  .deck-code-menu button[role='menuitem']:focus-visible,
-  .deck-code-menu button[role='menuitemcheckbox']:focus-visible {
+  .deck-code-menu button[role='menuitem']:focus-visible {
     background: var(--selected, var(--surface-hover));
     outline: 2px solid var(--accent);
     outline-offset: -2px;
-  }
-  .deck-code-menu-pill {
-    padding: 1px 6px;
-    border-radius: 999px;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    background: color-mix(in srgb, var(--ink) 10%, transparent);
-    color: var(--muted);
-  }
-  .deck-code-menu-pill.is-on {
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
-    color: var(--accent);
   }
   .deck-code-copy-status {
     position: absolute;
@@ -799,8 +919,44 @@
     min-height: 1.5em;
     white-space: pre;
   }
+  .deck-code-frame.is-highlight-mode {
+    box-shadow:
+      inset 0 0 0 2px var(--accent, #2563eb),
+      0 0 0 3px color-mix(in srgb, var(--accent, #2563eb) 18%, transparent);
+  }
+  .deck-code-toolbar.is-highlight-bar {
+    background: color-mix(in srgb, var(--accent, #2563eb) 12%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--accent, #2563eb) 28%, transparent);
+  }
+  .deck-code-highlight-label {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    min-width: 0;
+    font-weight: 650;
+    color: var(--accent, #2563eb);
+  }
+  .deck-code-highlight-count {
+    padding: 0.1em 0.5em;
+    border-radius: 999px;
+    font-size: 0.85em;
+    background: color-mix(in srgb, var(--accent, #2563eb) 16%, transparent);
+  }
+  .deck-code-action-done {
+    background: var(--accent, #2563eb);
+    color: #fff;
+    font-weight: 650;
+  }
+  .deck-code-action-done:hover {
+    filter: brightness(1.06);
+  }
   .deck-code-line-clickable {
     cursor: pointer;
+    user-select: none;
+  }
+  .deck-code-line-clickable:hover {
+    background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent);
   }
   .deck-code-wrap code {
     min-width: 0;

@@ -145,7 +145,10 @@
     bloco: Extract<Block, { type: 'codigo' }>,
     patch: { numeracao?: boolean; quebraDeLinha?: boolean; compacto?: boolean; linhasDestacadas?: number[] },
   ) {
-    const resultado = editor.updateBlockContent(slide.id, bloco.id, { ...bloco.data, ...patch });
+    const atual = slide.blocks.find((item) => item.id === bloco.id && item.type === 'codigo') as
+      Extract<Block, { type: 'codigo' }> | undefined;
+    const baseData = atual?.data ?? bloco.data;
+    const resultado = editor.updateBlockContent(slide.id, bloco.id, { ...baseData, ...patch });
     if (!resultado.ok) editor.announcement = resultado.erro;
   }
   let slideElement: HTMLDivElement;
