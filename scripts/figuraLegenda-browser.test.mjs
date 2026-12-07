@@ -118,7 +118,7 @@ test('figura: estilos de legenda, numeração, fonte e quadro de substituir imag
     await page.getByRole('button', { name: 'Configurar bloco', exact: true }).click();
     const aplicar = page.locator('[data-figure-apply]');
     await aplicar.waitFor({ state: 'visible', timeout: 30000 });
-    await page.locator('[data-figure-mode="all"]').click();
+    await page.locator('[data-figure-picker-trigger]').click();
     await page.locator('[data-figure-search]').fill('legenda');
     await page
       .locator('.block-studio-side')
@@ -174,7 +174,7 @@ test('figura: estilos de legenda, numeração, fonte e quadro de substituir imag
     await palco(novo).click({ position: { x: 30, y: 20 } });
     await page.getByRole('button', { name: 'Configurar bloco', exact: true }).click();
     await aplicar.waitFor({ state: 'visible', timeout: 30000 });
-    await page.locator('[data-figure-mode="all"]').click();
+    await page.locator('[data-figure-picker-trigger]').click();
     await page.locator('[data-figure-search]').fill('legenda');
     await page
       .locator('.block-studio-side')

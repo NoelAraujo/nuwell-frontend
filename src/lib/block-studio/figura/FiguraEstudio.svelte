@@ -15,8 +15,6 @@
   let statusExtracao = $state('');
   let erroExtracao = $state('');
   let curvasDialogEl = $state<HTMLDialogElement>();
-  let acaoRodapeEl = $state<HTMLDivElement>();
-  let montadoNoRodape = $state(false);
   let imagemEstudioMontado = $state(false);
 
   const montarImagemEstudio = $derived(!editorTikz && !editorMermaid && (!temCurvas || imagemEstudioMontado));
@@ -25,51 +23,6 @@
     if (!editorTikz && !editorMermaid && !temCurvas) {
       imagemEstudioMontado = true;
     }
-  });
-
-  // Insere a ação de extração no rodapé do diálogo nativo da figura para que fique
-  // acessível na top layer sem alterar o grid nem empurrar a altura do estúdio.
-  $effect(() => {
-    const slot = acaoRodapeEl;
-    if (editorTikz || temCurvas || !figura?.imagem || !slot) {
-      montadoNoRodape = false;
-      return;
-    }
-
-    let observador: MutationObserver | null = null;
-
-    const anexar = (): boolean => {
-      const rodape = document.querySelector<HTMLElement>('dialog.block-studio--figure[open] .block-studio-footer');
-      if (!rodape) return false;
-      if (slot.parentElement !== rodape) {
-        const referencia = rodape.querySelector('[data-figure-compare]');
-        rodape.insertBefore(slot, referencia ?? null);
-      }
-      montadoNoRodape = true;
-      observador?.disconnect();
-      observador = null;
-      return true;
-    };
-
-    if (!anexar()) {
-      observador = new MutationObserver(() => {
-        anexar();
-      });
-      observador.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['open'],
-      });
-    }
-
-    return () => {
-      observador?.disconnect();
-      if (slot.parentElement?.classList.contains('block-studio-footer')) {
-        slot.remove();
-      }
-      montadoNoRodape = false;
-    };
   });
 
   $effect(() => {
@@ -142,17 +95,6 @@
     {/await}
   {/if}
 
-  {#if !temCurvas && figura?.imagem}
-    <div bind:this={acaoRodapeEl} class="figura-curvas-footer-slot" hidden={!montadoNoRodape}>
-      <button type="button" disabled={extraindo} onclick={() => void executarExtracaoCurvas()}>
-        {extraindo ? statusExtracao || 'Extraindo curvas…' : 'Extrair curvas (IA → Plotly)'}
-      </button>
-      {#if erroExtracao}
-        <small class="figura-curvas-err" role="alert">{erroExtracao}</small>
-      {/if}
-    </div>
-  {/if}
-
   {#if temCurvas && figura?.curvasExtraidas}
     <dialog
       bind:this={curvasDialogEl}
@@ -204,17 +146,6 @@
 {/if}
 
 <style>
-  .figura-curvas-footer-slot {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .figura-curvas-footer-slot[hidden] {
-    display: none;
-  }
-
   .figura-curvas-body {
     display: flex;
     flex-direction: column;

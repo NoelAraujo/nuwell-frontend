@@ -31,6 +31,8 @@
       "figure.language": "Idioma",
       "figure.search": "Buscar ferramenta…",
       "figure.tools": "Ferramentas da figura",
+      "figure.prevSection": "Seção anterior",
+      "figure.nextSection": "Próxima seção",
       "figure.mode.quick": "Ajustes rápidos",
       "figure.mode.all": "Todas as opções",
       "figure.quick": "Ajustes frequentes",
@@ -206,6 +208,8 @@
       "figure.language": "Language",
       "figure.search": "Find a tool…",
       "figure.tools": "Image tools",
+      "figure.prevSection": "Previous section",
+      "figure.nextSection": "Next section",
       "figure.mode.quick": "Quick settings",
       "figure.mode.all": "All options",
       "figure.quick": "Frequent settings",
@@ -381,6 +385,11 @@
     "figure.backgroundSaved": "{count} cores preservadas para reeditar.",
     "figure.backgroundLoading": "Abrindo editor de remoção de fundo…",
     "figure.perspectiveEditor": "Abrir corretor de perspectiva",
+    "figure.curves": "Extrair curvas",
+    "figure.curves.help":
+      "Converte o gráfico da imagem em curvas interativas (Plotly) com IA.",
+    "figure.curvesRun": "Extrair curvas (IA → Plotly)",
+    "figure.curvesBusy": "Extraindo curvas…",
     "figure.perspectiveRotate": "Girar 90°",
     "figure.originalStage": "Original",
     "figure.resultStage": "Resultado",
@@ -407,6 +416,11 @@
     "figure.backgroundSaved": "{count} colors preserved for re-editing.",
     "figure.backgroundLoading": "Opening the background removal editor…",
     "figure.perspectiveEditor": "Open perspective corrector",
+    "figure.curves": "Extract curves",
+    "figure.curves.help":
+      "Turns the chart in the image into interactive curves (Plotly) with AI.",
+    "figure.curvesRun": "Extract curves (AI → Plotly)",
+    "figure.curvesBusy": "Extracting curves…",
     "figure.perspectiveRotate": "Rotate 90°",
     "figure.originalStage": "Original",
     "figure.resultStage": "Result",
@@ -455,8 +469,13 @@
     ["loupe", "detail", "M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l6 6"],
     ["annotate", "detail", "M4 20 20 4M10 4h10v10"],
     ["adjust", "detail", "M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4"],
+    ["curves", "detail", "M4 4v16h16M7 15c3-7 5-7 7-3s4 3 6-4"],
     ["caption", "access", "M4 5h16M12 5v15M8 20h8"],
   ];
+  // "Extrair curvas" só existe quando o host oferece a extração (figura com imagem).
+  const availableTools = () =>
+    tools.filter(([key]) => key !== "curves" || typeof hostOptions?.onExtractCurves === "function");
+  let curvesState = { busy: false, text: "", error: "" };
   const dialog = document.createElement("dialog");
   dialog.className = "block-studio block-studio--figure";
   document.body.append(dialog);
@@ -511,15 +530,11 @@
     inputBefore = null;
   let lastStatus = { key: "figure.loading", params: {} },
     scheduled = false;
-  let panelMode = "quick";
+  let pickerOpen = false;
   let figureView = "block";
   let figureSlideClone = null;
   let figureSlideBlock = null;
-  let optionsNavigationPromise = null;
-  let optionsNavigation = null;
   let hostOptions = null;
-  let optionsDetailOpen = false;
-  const openGroups = new Set(["image"]);
   const $ = (selector) => dialog.querySelector(selector);
   const imageFromSource = async (src) => {
     const image = new Image();
@@ -857,7 +872,6 @@
         onClose() {
           if (version !== openVersion || !dialog.open) return;
           renderControls();
-          optionsNavigation?.showOverview("annotate");
           scheduleDraw();
         },
         onApply(nextAnnotations) {
@@ -879,149 +893,126 @@
       annotatorOpening = false;
     }
   }
-  function languageOptions() {
-    const locales = window.NuwellI18n?.getLocales?.() || [
-      { code: "pt", label: "Português" },
-      { code: "en", label: "English" },
-    ];
-    const locale = window.NuwellI18n?.getLocale?.() || "pt";
-    return locales
-      .map(
-        ({ code, label }) =>
-          `<option value="${esc(code)}" ${code === locale ? "selected" : ""}>${esc(label)}</option>`,
-      )
-      .join("");
-  }
+  const toolKeywords = {
+    crop: "recorte recortar cortar enquadrar enquadramento proporcao crop",
+    background:
+      "fundo remover remover fundo transparente transparencia cor background ia inteligencia artificial pincel varinha brush wand tolerance amostras tolerancia",
+    caption:
+      "legenda descricao alternativa texto acessibilidade enquadramento ajustar imagem inteira preencher caption tela cheia sangria",
+    adjust: "luz cor brilho contraste saturacao desfoque",
+    replace: "trocar substituir arquivo imagem",
+    perspective: "perspectiva corrigir distorcao cantos",
+    loupe: "lupa ampliar amplificacao zoom",
+    annotate: "anotacao anotacoes desenhar seta forma texto",
+    curves: "curvas grafico plotly extrair dados digitalizar ia",
+  };
+  const normalizeText = (value) =>
+    String(value || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+
   function renderShell() {
-    optionsDetailOpen = Boolean(dialog.querySelector("[data-options-back]"));
-    optionsNavigation?.destroy();
-    optionsNavigation = null;
     dialog.setAttribute("aria-label", t("figure.title"));
-    dialog.innerHTML = `<div class="block-studio-shell"><header class="block-studio-head"><div class="identity"><span class="type-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM7 9h4m-4 3h4m2-3h4m-4 3h4M7 16h10"/></svg></span><div><strong>${t("figure.title")}</strong><small>${t("figure.subtitle")}</small></div></div><label class="block-studio-language"><span>${t("figure.language")}</span><select data-studio-language aria-label="${t("figure.language")}">${languageOptions()}</select></label><div class="view-switch block-studio-view-switch" role="group" data-figure-view-switch aria-label="${t("figure.viewSwitch")}"><button type="button" data-figure-view="block" aria-pressed="true">${t("figure.viewBlock")}</button><button type="button" data-figure-view="slide" aria-pressed="false">${t("figure.viewSlide")}</button></div><div class="block-studio-zoom block-studio-zoom--head"><button data-figure-zoom="-10" aria-label="${t("figure.zoomOut")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><output>${zoom}%</output><button data-figure-zoom="10" aria-label="${t("figure.zoomIn")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button><button data-figure-fit aria-label="${t("figure.fit")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-5l2 2m0-5v5h-5M20 13a8 8 0 0 1-14 5l-2-2m0 5v-5h5"/></svg></button></div><button class="block-studio-close" data-figure-close aria-label="${t("figure.close")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header><div class="block-studio-body"><section class="block-studio-main"><div class="block-studio-slide-preview" data-figure-slide hidden></div><div class="block-studio-canvas"><div class="block-studio-stage-source"><header class="block-studio-stage-label"><span>${t("figure.originalStage")}</span><small data-figure-src-info></small></header><div class="block-studio-picture"><canvas class="block-studio-image-canvas" aria-label="${t("figure.canvas")}"></canvas><svg class="block-studio-paint" aria-label="${t("figure.canvas")}"></svg><div class="block-studio-caption-preview" data-figure-caption-preview aria-hidden="true" hidden></div></div></div><div class="block-studio-perspective-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></div><div class="block-studio-perspective-result"><header class="block-studio-stage-label"><span>${t("figure.resultStage")}</span><small data-figure-out-info></small></header><div class="block-studio-perspective-frame"><canvas class="block-studio-perspective-output" aria-label="${t("figure.resultStage")}"></canvas><div class="block-studio-perspective-empty" data-figure-perspective-empty hidden>${t("figure.invalidQuad")}</div></div></div></div><div class="block-studio-figure-meta"><span class="block-studio-dimensions"></span><span class="block-studio-history"></span></div></section><aside class="block-studio-side settings-panel" aria-label="${t("figure.tools")}"><div class="block-studio-panel-top panel-top"><label class="block-studio-search search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" data-figure-search value="${esc(query)}" placeholder="${t("figure.search")}" aria-label="${t("figure.search")}"></label><nav class="block-studio-panel-tabs panel-tabs" aria-label="${t("figure.tools")}"><button data-figure-mode="quick" aria-pressed="${panelMode === "quick"}">${t("figure.mode.quick")}<span id="pin-count">4</span></button><button data-figure-mode="all" aria-pressed="${panelMode === "all"}">${t("figure.mode.all")}</button></nav></div><div class="block-studio-panel-content panel-content"><div class="block-studio-menu" aria-label="${t("figure.tools")}"></div><div class="block-studio-controls tool-content"></div></div></aside></div><footer class="block-studio-footer"><span class="block-studio-state" role="status" aria-live="polite">${t(lastStatus.key, lastStatus.params)}</span><button data-figure-compare aria-pressed="${compare}">${t(compare ? "figure.edited" : "figure.original")}</button><button data-figure-restore>${t("figure.restore")}</button><button data-figure-download>${t("figure.download")}</button><button data-figure-close>${t("figure.cancel")}</button><button class="primary" data-figure-apply>${t("figure.apply")}</button></footer></div>`;
+    dialog.innerHTML = `<div class="block-studio-shell"><header class="block-studio-head"><div class="identity"><span class="type-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM7 9h4m-4 3h4m2-3h4m-4 3h4M7 16h10"/></svg></span><div><strong>${t("figure.title")}</strong><small>${t("figure.subtitle")}</small></div></div><button data-figure-compare aria-pressed="${compare}">${t(compare ? "figure.edited" : "figure.original")}</button><button class="block-studio-close" data-figure-close aria-label="${t("figure.close")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header><div class="block-studio-body"><section class="block-studio-main"><header class="block-studio-figure-toolbar"><div class="view-switch block-studio-view-switch" role="group" data-figure-view-switch aria-label="${t("figure.viewSwitch")}"><button type="button" data-figure-view="block" aria-pressed="true">${t("figure.viewBlock")}</button><button type="button" data-figure-view="slide" aria-pressed="false">${t("figure.viewSlide")}</button></div><div class="block-studio-zoom"><button data-figure-zoom="-10" aria-label="${t("figure.zoomOut")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><button data-figure-fit aria-label="${t("figure.fit")}" title="${t("figure.fit")}"><output>${zoom}%</output></button><button data-figure-zoom="10" aria-label="${t("figure.zoomIn")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button></div></header><div class="block-studio-slide-preview" data-figure-slide hidden></div><div class="block-studio-canvas"><div class="block-studio-stage-source"><header class="block-studio-stage-label"><span>${t("figure.originalStage")}</span><small data-figure-src-info></small></header><div class="block-studio-picture"><canvas class="block-studio-image-canvas" aria-label="${t("figure.canvas")}"></canvas><svg class="block-studio-paint" aria-label="${t("figure.canvas")}"></svg><div class="block-studio-caption-preview" data-figure-caption-preview aria-hidden="true" hidden></div></div></div><div class="block-studio-perspective-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></div><div class="block-studio-perspective-result"><header class="block-studio-stage-label"><span>${t("figure.resultStage")}</span><small data-figure-out-info></small></header><div class="block-studio-perspective-frame"><canvas class="block-studio-perspective-output" aria-label="${t("figure.resultStage")}"></canvas><div class="block-studio-perspective-empty" data-figure-perspective-empty hidden>${t("figure.invalidQuad")}</div></div></div></div><div class="block-studio-figure-meta"><span class="block-studio-dimensions"></span><span class="block-studio-history"></span></div></section><aside class="block-studio-side settings-panel" aria-label="${t("figure.tools")}"><div class="studio-picker" data-figure-picker><div class="studio-picker-bar"><button type="button" class="studio-picker-trigger" data-figure-picker-trigger aria-haspopup="listbox" aria-expanded="${pickerOpen}" aria-controls="figure-studio-picker-popover"><span class="studio-picker-crumb" data-figure-picker-crumb></span><span class="studio-picker-caret" aria-hidden="true">▾</span></button><button type="button" class="studio-picker-step" data-figure-step="-1" aria-label="${t("figure.prevSection")}" title="${t("figure.prevSection")}">‹</button><button type="button" class="studio-picker-step" data-figure-step="1" aria-label="${t("figure.nextSection")}" title="${t("figure.nextSection")}">›</button></div><div id="figure-studio-picker-popover" class="studio-picker-popover" data-figure-picker-popover ${pickerOpen ? "" : "hidden"}><label class="studio-picker-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" class="studio-search" data-figure-search value="${esc(query)}" placeholder="${t("figure.search")}" aria-label="${t("figure.search")}"></label><div class="studio-picker-groups" role="tablist" aria-orientation="vertical" aria-label="${t("figure.tools")}" data-figure-picker-groups></div></div></div><div class="block-studio-panel-content panel-content"><div class="studio-options-detail"><section id="figure-studio-tool-panel" class="tool studio-tool is-expanded" data-tool="${active}" data-active-tool="${active}"><header class="studio-section-heading figure-section-heading"><div class="figure-section-heading-top"><div class="figure-section-heading-copy"><span class="studio-section-eyebrow" data-figure-section-eyebrow></span><h3 data-figure-section-title></h3></div><div class="block-studio-figure-history"><button type="button" data-figure-undo aria-label="${t("figure.undo")}" title="${t("figure.undo")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12"/></svg></button><button type="button" data-figure-redo aria-label="${t("figure.redo")}" title="${t("figure.redo")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4 5 5-5 5m5-5H10a6 6 0 0 0 0 12"/></svg></button></div></div><p class="block-studio-description" data-figure-section-help></p></header><div class="tool-content block-studio-controls studio-controls"></div></section></div></div></aside></div><footer class="block-studio-footer"><span class="block-studio-state" role="status" aria-live="polite">${t(lastStatus.key, lastStatus.params)}</span><button data-figure-restore>${t("figure.restore")}</button><button data-figure-download>${t("figure.download")}</button><button data-figure-close>${t("figure.cancel")}</button><button class="primary" data-figure-apply>${t("figure.apply")}</button></footer></div>`;
     renderPanel();
     renderControls();
     syncHistory();
     if (pixels) draw();
-    if (dialog.open) installOptionsNavigation();
   }
-  async function installOptionsNavigation() {
-    if (!dialog.open) return;
-    const root = $(".block-studio-menu");
-    if (!root) return;
-    optionsNavigationPromise ||= import(
-      new URL("../comum/navegacaoOpcoes.js", scriptUrl).href
-    );
-    const navigationModule = await optionsNavigationPromise;
-    if (!dialog.open || root !== $(".block-studio-menu")) return;
-    optionsNavigation?.destroy();
-    optionsNavigation = navigationModule.melhorarNavegacaoOpcoes({
-      root,
-      type: "figura",
-      getMode: () => panelMode,
-      getQuery: () => query,
-      getLocale: () => window.NuwellI18n?.getLocale?.() || "pt",
-      scrollRoot: $(".block-studio-panel-content"),
-      initialSelected: optionsDetailOpen ? active : "",
-      onActivate: (id, section) => {
-        if (id === "annotate") {
-          void openAnnotatorEditor(shape, "select");
-          return;
-        }
-        if (active === id) return;
-        section.querySelector("[data-figure-tool]")?.click();
-      },
+  function setPickerOpen(next) {
+    pickerOpen = Boolean(next);
+    const trigger = $("[data-figure-picker-trigger]");
+    const popover = $("[data-figure-picker-popover]");
+    if (trigger) trigger.setAttribute("aria-expanded", String(pickerOpen));
+    if (popover) popover.hidden = !pickerOpen;
+    if (pickerOpen) {
+      renderPickerGroups();
+      requestAnimationFrame(() => $("[data-figure-search]")?.focus());
+    }
+  }
+  function renderPickerGroups() {
+    const groupsEl = $("[data-figure-picker-groups]");
+    if (!groupsEl) return;
+    const words = normalizeText(query.trim()).split(/\s+/).filter(Boolean);
+    const visible = availableTools().filter(([key, group]) => {
+      if (!words.length) return true;
+      const haystack = normalizeText(
+        `${t(`figure.${key}`)} ${t(`figure.group.${group}`)} ${t(`figure.${key}.help`)} ${toolKeywords[key] || ""} ${key}`,
+      );
+      return words.every((word) => haystack.includes(word));
     });
-  }
-  function renderMenu() {
-    const normalize = (value) =>
-      value
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
-    const keywords = {
-      crop: "recorte recortar cortar enquadrar enquadramento proporcao crop",
-      background:
-        "fundo remover remover fundo transparente transparencia cor background ia inteligencia artificial pincel varinha brush wand tolerance amostras tolerancia",
-      caption:
-        "legenda descricao alternativa texto acessibilidade enquadramento ajustar imagem inteira preencher caption",
-      adjust: "luz cor brilho contraste saturacao desfoque",
-      replace: "trocar substituir arquivo imagem",
-      perspective: "perspectiva corrigir distorcao cantos",
-      loupe: "lupa ampliar amplificacao zoom",
-      annotate: "anotacao anotacoes desenhar seta forma texto",
-    };
-    const needle = normalize(query.trim());
-    const visible = tools.filter(
-      ([key]) =>
-        !needle ||
-        normalize(
-          `${t(`figure.${key}`)} ${t(`figure.${key}.help`)} ${keywords[key]}`,
-        ).includes(needle),
-    );
-    const controls = $(".block-studio-controls");
-    controls?.remove();
-    if (needle && visible.length === 1) {
-      active = visible[0][0];
-      openGroups.add(visible[0][1]);
-    }
-    const toolRow = ([key, , path]) =>
-      active === key
-        ? `<section class="tool block-studio-tool-row is-active" data-active-tool="${key}"><header class="block-studio-tool-head"><div><h3>${t(`figure.${key}`)}</h3><p class="block-studio-description">${t(`figure.${key}.help`)}</p></div><div class="block-studio-figure-history"><button data-figure-undo aria-label="${t("figure.undo")}" title="${t("figure.undo")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12"/></svg></button><button data-figure-redo aria-label="${t("figure.redo")}" title="${t("figure.redo")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4 5 5-5 5m5-5H10a6 6 0 0 0 0 12"/></svg></button></div></header><div class="block-studio-active-slot"></div></section>`
-        : `<section class="tool block-studio-tool-row"><header><button data-figure-tool="${key}" class="block-studio-tool-option" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${t(`figure.${key}`)}</span><svg class="block-studio-tool-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></header></section>`;
-    const quickTools = ["replace", "crop", "caption", "adjust"];
-    if (panelMode === "quick" && !needle) {
-      if (!quickTools.includes(active)) {
-        active = "crop";
-        selectedAnnotation = -1;
-        selectedPin = -1;
-      }
-      $(".block-studio-menu").innerHTML = quickTools
-        .map((key) => tools.find(([id]) => id === key))
-        .map(toolRow)
-        .join("");
-    } else if (!visible.length) {
-      $(".block-studio-menu").innerHTML =
-        `<p class="block-studio-empty">${t("figure.noResults")}</p>${toolRow(tools.find(([key]) => key === active))}`;
-    } else {
-      $(".block-studio-menu").innerHTML = ["image", "detail", "access"]
-        .map((group) => {
-          const items = visible.filter(([, itemGroup]) => itemGroup === group);
-          const activeTool = tools.find(([key]) => key === active);
-          if (activeTool[1] === group && !items.some(([key]) => key === active))
-            items.push(activeTool);
-          if (!items.length) return "";
-          const expanded = needle ? true : openGroups.has(group);
-          const path =
-            group === "image"
-              ? "M4 4h16v16H4zM8 8h8M8 12h5"
-              : group === "detail"
-                ? "M12 3v18M3 12h18"
-                : "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5";
-          return `<details class="tool-group block-studio-accordion" data-group="${group}" ${expanded ? "open" : ""}><summary><span class="group-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></span><span class="group-name">${t(`figure.group.${group}`)}</span><small>${items.length}</small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>${items.map(toolRow).join("")}</details>`;
-        })
-        .join("");
-    }
-    if (controls) $(".block-studio-active-slot")?.append(controls);
-    $(".block-studio-menu")
-      .querySelectorAll("[data-group]")
-      .forEach((details) => {
-        details.addEventListener("toggle", () => {
-          if (details.open) openGroups.add(details.dataset.group);
-          else openGroups.delete(details.dataset.group);
-        });
-      });
+    const html = ["image", "detail", "access"]
+      .map((group) => {
+        const items = visible.filter(([, itemGroup]) => itemGroup === group);
+        if (!items.length) return "";
+        return `<div class="studio-picker-group"><span>${esc(t(`figure.group.${group}`))}</span>${items
+          .map(([key, , path]) => {
+            const isActive = active === key;
+            const label = t(`figure.${key}`);
+            return `<button type="button" role="tab" class="studio-picker-item studio-tab${isActive ? " is-active" : ""}" id="figure-studio-tab-${key}" aria-selected="${isActive}" aria-controls="figure-studio-tool-panel" data-figure-tool="${key}" data-studio-tab="${key}" title="${esc(label)}"><span class="studio-picker-item-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${esc(label)}</span></span>${isActive ? '<span class="studio-picker-check" aria-hidden="true">✓</span>' : ""}</button>`;
+          })
+          .join("")}</div>`;
+      })
+      .join("");
+    groupsEl.innerHTML = html || `<p class="studio-picker-empty">${esc(t("figure.noResults"))}</p>`;
   }
   function renderPanel() {
-    $(".block-studio-side")?.setAttribute("data-panel-mode", panelMode);
-    $(".block-studio-panel-tabs")
-      ?.querySelectorAll("[data-figure-mode]")
-      .forEach((button) => {
-        button.setAttribute(
-          "aria-pressed",
-          String(button.dataset.figureMode === panelMode),
-        );
-      });
-    renderMenu();
+    const activeTool = availableTools().find(([key]) => key === active) || tools[0];
+    const [key, group] = activeTool;
+    const groupLabel = t(`figure.group.${group}`);
+    const toolLabel = t(`figure.${key}`);
+    const crumb = $("[data-figure-picker-crumb]");
+    if (crumb) {
+      crumb.innerHTML = `<small>${esc(groupLabel)}</small><span class="studio-picker-sep" aria-hidden="true">›</span><strong>${esc(toolLabel)}</strong>`;
+    }
+    const trigger = $("[data-figure-picker-trigger]");
+    const popover = $("[data-figure-picker-popover]");
+    if (trigger) trigger.setAttribute("aria-expanded", String(pickerOpen));
+    if (popover) popover.hidden = !pickerOpen;
+    const section = $("#figure-studio-tool-panel");
+    if (section) {
+      section.dataset.tool = key;
+      section.dataset.activeTool = key;
+      section.setAttribute("aria-labelledby", `figure-studio-tab-${key}`);
+    }
+    const eyebrow = $("[data-figure-section-eyebrow]");
+    if (eyebrow) eyebrow.textContent = groupLabel;
+    const heading = $("[data-figure-section-title]");
+    if (heading) heading.textContent = toolLabel;
+    const help = $("[data-figure-section-help]");
+    if (help) help.textContent = t(`figure.${key}.help`);
+    renderPickerGroups();
+  }
+  const LAST_TOOL_KEY = "nuwell.figureStudio.lastTool";
+  function lastToolKey() {
+    try {
+      const saved = localStorage.getItem(LAST_TOOL_KEY);
+      if (saved && saved !== "replace" && availableTools().some(([key]) => key === saved)) return saved;
+    } catch {}
+    return "crop";
+  }
+  async function selectTool(nextTool) {
+    finishInput();
+    active = nextTool;
+    try {
+      localStorage.setItem(LAST_TOOL_KEY, nextTool);
+    } catch {}
+    selectedAnnotation = -1;
+    selectedPin = -1;
+    pickerOpen = false;
+    query = "";
+    const search = $("[data-figure-search]");
+    if (search) search.value = "";
+    renderPanel();
+    renderControls();
+    await draw();
+  }
+  async function stepTool(delta) {
+    const list = availableTools();
+    const currentIndex = list.findIndex(([key]) => key === active);
+    const nextIndex = ((currentIndex < 0 ? 0 : currentIndex) + delta + list.length) % list.length;
+    await selectTool(list[nextIndex][0]);
   }
   function range(key, value, min, max, step = 1, suffix = "") {
     return `<label class="block-studio-figure-field studio-control-field"><span>${t(`figure.${key}`)} <output>${value}${suffix}</output></span><input type="range" data-figure-value="${key}" value="${value}" min="${min}" max="${max}" step="${step}" aria-label="${t(`figure.${key}`)}"></label>`;
@@ -1089,6 +1080,8 @@
       const pin = model.pins[selectedPin];
       html = `<div class="block-studio-figure-row studio-control-row">${swatches()}${range("magnification", pin?.zoom || pinZoom, 1.2, 6, 0.2, "×")}${range("radius", Math.round((pin?.radiusFraction || pinRadius) * 100), 5, 25, 1, "%")}${range("darkness", model.darkness, 0, 75, 5, "%")}${pin ? `<div class="studio-control-actions"><button data-figure-delete-pin>${t("figure.delete")}</button></div>` : ""}</div><div class="block-studio-figure-object-list studio-control-actions">${model.pins.length ? model.pins.map((item, index) => `<button data-figure-select-pin="${index}" aria-pressed="${index === selectedPin}">${t("figure.loupeNumber", { number: item.id })}</button>`).join("") : `<p class="block-studio-figure-note studio-control-note">${t("figure.noLoupes")}</p>`}</div>`;
     }
+    if (active === "curves")
+      html = `<div class="studio-control-actions"><button type="button" class="primary" data-figure-extract-curves ${curvesState.busy ? "disabled" : ""}>${esc(curvesState.busy ? curvesState.text || t("figure.curvesBusy") : t("figure.curvesRun"))}</button></div>${curvesState.error ? `<p class="block-studio-figure-note studio-control-note" role="alert">${esc(curvesState.error)}</p>` : ""}`;
     if (active === "adjust")
       html = `<div class="block-studio-figure-row studio-control-row">${range("brightness", model.brightness, 20, 200, 5, "%")}${range("contrast", model.contrast, 20, 200, 5, "%")}${range("saturation", model.saturation, 0, 200, 5, "%")}${range("blur", model.blur, 0, 12, 0.5, " px")}<div class="studio-control-actions"><button data-figure-reset-adjust>${t("figure.resetAdjust")}</button></div></div>`;
     if (active === "caption") {
@@ -1106,14 +1099,14 @@
         <label class="block-studio-figure-field block-studio-figure-text-field studio-control-field">${t("figure.altLabel")}<textarea rows="2" data-figure-alt>${esc(model.alt)}</textarea><small>${t("figure.altHelp")}</small></label>
         ${overlay ? `<label class="block-studio-figure-field studio-control-field">${t("figure.captionPosition")}<select data-figure-model="posicaoLegenda">${[["faixa", "figure.positionBand"], ["inferior-esquerda", "figure.positionLowerLeft"], ["inferior-direita", "figure.positionLowerRight"], ["superior-esquerda", "figure.positionUpperLeft"], ["superior-direita", "figure.positionUpperRight"]].map(([value, key]) => `<option value="${value}" ${model.posicaoLegenda === value ? "selected" : ""}>${t(key)}</option>`).join("")}</select></label>
         <label class="block-studio-figure-field studio-control-field">${t("figure.captionBackground")}<select data-figure-model="fundoLegenda">${[["padrao", "figure.backgroundDefault"], ["vidro", "figure.backgroundGlass"], ["solido", "figure.backgroundSolid"], ["sombra", "figure.backgroundShadow"]].map(([value, key]) => `<option value="${value}" ${model.fundoLegenda === value ? "selected" : ""}>${t(key)}</option>`).join("")}</select></label>
-        ${glass ? `<label class="block-studio-figure-toggle"><input type="checkbox" data-figure-toggle="contrasteAutomaticoLegenda" ${model.contrasteAutomaticoLegenda !== false ? "checked" : ""}><span>${t("figure.autoContrast")}</span></label>${model.contrasteAutomaticoLegenda === false ? range("captionVeil", Math.round(Number(model.veuLegenda || 0) * 100), 0, 95, 1, "%") : ""}${contrastChip}` : ""}
-        <label class="block-studio-figure-toggle"><input type="checkbox" data-figure-toggle="rotuloLegenda" ${model.rotuloLegenda ? "checked" : ""}><span>${t("figure.showFigureLabel")}</span></label>` : ""}
+        ${glass ? `<label class="block-studio-figure-toggle studio-control-check studio-control-switch"><span>${t("figure.autoContrast")}</span><input type="checkbox" class="studio-switch-input" data-figure-toggle="contrasteAutomaticoLegenda" ${model.contrasteAutomaticoLegenda !== false ? "checked" : ""}></label>${model.contrasteAutomaticoLegenda === false ? range("captionVeil", Math.round(Number(model.veuLegenda || 0) * 100), 0, 95, 1, "%") : ""}${contrastChip}` : ""}
+        <label class="block-studio-figure-toggle studio-control-check studio-control-switch"><span>${t("figure.showFigureLabel")}</span><input type="checkbox" class="studio-switch-input" data-figure-toggle="rotuloLegenda" ${model.rotuloLegenda ? "checked" : ""}></label>` : ""}
         <label class="block-studio-figure-field studio-control-field">${t("figure.fitMode")}<select data-figure-fit-mode><option value="contain" ${model.fit === "contain" ? "selected" : ""}>${t("figure.contain")}</option><option value="cover" ${model.fit === "cover" ? "selected" : ""}>${t("figure.cover")}</option></select></label>
       </div>
       <section class="block-studio-fullscreen-settings" aria-labelledby="figure-fullscreen-heading"><h4 id="figure-fullscreen-heading">${t("figure.fullscreen")}</h4>
-        <label class="block-studio-figure-toggle"><input type="checkbox" data-figure-toggle="sangria" ${model.sangria ? "checked" : ""} ${fullscreenAllowed ? "" : "disabled"}><span>${t("figure.fullscreen")}</span></label>
+        <label class="block-studio-figure-toggle studio-control-check studio-control-switch"><span>${t("figure.fullscreen")}</span><input type="checkbox" class="studio-switch-input" data-figure-toggle="sangria" ${model.sangria ? "checked" : ""} ${fullscreenAllowed ? "" : "disabled"}></label>
         <p class="block-studio-figure-note">${fullscreenAllowed ? t("figure.fullscreenHelp") : t("figure.fullscreenDisabled")}</p>
-        ${model.sangria && fullscreenAllowed ? `<label class="block-studio-figure-toggle"><input type="checkbox" data-figure-toggle="rotulosSangria" ${model.rotulosSangria ? "checked" : ""}><span>${t("figure.showSlideLabels")}</span></label><fieldset class="block-studio-focus-controls"><legend>${t("figure.focusPoint")}</legend><p>${t("figure.focusDrag")}</p>${[["x", "figure.focusX"], ["y", "figure.focusY"]].map(([axis, label]) => `<label class="block-studio-figure-field studio-control-field">${t(label)}<input type="number" data-figure-focus="${axis}" min="0" max="100" step="1" value="${Math.round(Number(model.focoImagem?.[axis] ?? .5) * 100)}"></label>`).join("")}${range("imageZoom", Number(model.ampliacaoImagem || 1), 1, 3, .1, "×")}</fieldset>` : ""}
+        ${model.sangria && fullscreenAllowed ? `<label class="block-studio-figure-toggle studio-control-check studio-control-switch"><span>${t("figure.showSlideLabels")}</span><input type="checkbox" class="studio-switch-input" data-figure-toggle="rotulosSangria" ${model.rotulosSangria ? "checked" : ""}></label><fieldset class="block-studio-focus-controls"><legend>${t("figure.focusPoint")}</legend><p>${t("figure.focusDrag")}</p>${[["x", "figure.focusX"], ["y", "figure.focusY"]].map(([axis, label]) => `<label class="block-studio-figure-field studio-control-field">${t(label)}<input type="number" data-figure-focus="${axis}" min="0" max="100" step="1" value="${Math.round(Number(model.focoImagem?.[axis] ?? .5) * 100)}"></label>`).join("")}${range("imageZoom", Number(model.ampliacaoImagem || 1), 1, 3, .1, "×")}</fieldset>` : ""}
       </section>`;
     }
     container.innerHTML = html;
@@ -1465,8 +1458,9 @@
     }
     const version = ++openVersion;
     query = "";
-    active = "crop";
-    panelMode = "quick";
+    curvesState = { busy: false, text: "", error: "" };
+    active = lastToolKey();
+    pickerOpen = false;
     zoom = 100;
     compare = false;
     pixels = null;
@@ -1491,7 +1485,6 @@
     figureView = "block";
     buildFigureSlidePreview();
     setFigureView("block");
-    installOptionsNavigation();
     $("[data-figure-close]").focus();
     try {
       engine = await import(moduleUrl);
@@ -1564,8 +1557,7 @@
     backgroundApi?.close();
     perspectiveApi?.close();
     annotatorApi?.close();
-    optionsNavigation?.destroy();
-    optionsNavigation = null;
+    pickerOpen = false;
     ++openVersion;
     ++renderVersion;
     finishInput();
@@ -1586,9 +1578,40 @@
     closedOptions?.onClose?.(reason);
   }
   window.openBlockStudio = open;
+  async function applyPerspectiveCorners() {
+    await run(async (isCurrent) => {
+      const source = pixels,
+        sourceReference = reference,
+        quad = structuredClone(corners);
+      const next = await engine.perspectivePixels(source, quad);
+      const nextReference = await engine.perspectivePixels(
+        sourceReference,
+        quad,
+      );
+      if (!isCurrent()) return;
+      pixels = next;
+      reference = nextReference;
+      model.annotations = [];
+      model.pins = [];
+      rectangle = { x: 0, y: 0, w: 1, h: 1 };
+      corners = fullCorners();
+    });
+  }
+  function cornersMoved() {
+    const base = fullCorners();
+    return corners.some(
+      (c, i) => Math.abs(c.x - base[i].x) > 1e-6 || Math.abs(c.y - base[i].y) > 1e-6,
+    );
+  }
   async function exportImage(apply) {
     if (!pixels || busy) return;
     finishInput();
+    // Os cantos arrastados só valem depois de "Aplicar correção"; ao aplicar o estúdio sem
+    // esse passo a edição se perdia. Confirma a perspectiva pendente antes de exportar.
+    if (active === "perspective" && !compare && cornersMoved()) {
+      await applyPerspectiveCorners();
+      if (cornersMoved() || !pixels) return;
+    }
     const version = openVersion,
       current = snapshot(),
       original = engine.clonePixels(originalPixels),
@@ -1705,9 +1728,7 @@
     if (!pixels && !input.matches("[data-figure-search]")) return;
     if (input.matches("[data-figure-search]")) {
       query = input.value;
-      if (query.trim()) panelMode = "all";
-      renderPanel();
-      renderControls();
+      renderPickerGroups();
       return;
     }
     if (input.dataset.figureValue) {
@@ -1764,10 +1785,6 @@
   });
   dialog.addEventListener("change", async (event) => {
     const input = event.target;
-    if (input.matches("[data-studio-language]")) {
-      window.NuwellI18n?.setLocale(input.value);
-      return;
-    }
     finishInput();
     if (input.matches("[data-figure-file]")) {
       const file = input.files?.[0];
@@ -1834,6 +1851,9 @@
   });
   let focusPointer = null;
   dialog.addEventListener("pointerdown", (event) => {
+    if (pickerOpen && !event.target.closest?.("[data-figure-picker]")) {
+      setPickerOpen(false);
+    }
     const image = event.target.closest?.("img[data-focus-image]");
     if (!image || figureView !== "slide" || !model.sangria || !hostOptions?.podeOcuparTela || event.button !== 0) return;
     finishInput();
@@ -1889,6 +1909,23 @@
       );
       return;
     }
+    if ("figureExtractCurves" in data) {
+      if (curvesState.busy || typeof hostOptions?.onExtractCurves !== "function") return;
+      const onExtract = hostOptions.onExtractCurves;
+      const version = openVersion;
+      const report = (next) => {
+        if (version !== openVersion) return;
+        curvesState = { ...curvesState, ...next };
+        if (active === "curves") renderControls();
+      };
+      report({ busy: true, text: "", error: "" });
+      try {
+        await onExtract(report);
+      } finally {
+        report({ busy: false });
+      }
+      return;
+    }
     if ("figurePerspectiveEditor" in data) {
       await openPerspectiveEditor();
       return;
@@ -1898,22 +1935,12 @@
       await openAnnotatorEditor(data.figureAnnotateStyle || shape, data.figureAnnotateStyle ? "draw" : "select");
       return;
     }
-    if (data.figureMode) {
-      panelMode = data.figureMode;
-      query = "";
-      if (
-        panelMode === "quick" &&
-        !["crop", "background", "caption", "adjust"].includes(active)
-      ) {
-        active = "crop";
-        selectedAnnotation = -1;
-        selectedPin = -1;
-      }
-      const search = $("[data-figure-search]");
-      if (search) search.value = "";
-      renderPanel();
-      renderControls();
-      renderOverlay();
+    if ("figurePickerTrigger" in data) {
+      setPickerOpen(!pickerOpen);
+      return;
+    }
+    if (data.figureStep) {
+      await stepTool(Number(data.figureStep));
       return;
     }
     if ("figureClose" in data) {
@@ -1921,15 +1948,7 @@
       return;
     }
     if (data.figureTool) {
-      finishInput();
-      active = data.figureTool;
-      selectedAnnotation = -1;
-      selectedPin = -1;
-      const group = tools.find(([key]) => key === active)?.[1];
-      if (group) openGroups.add(group);
-      renderPanel();
-      renderControls();
-      await draw();
+      await selectTool(data.figureTool);
       return;
     }
     if (!pixels || busy) return;
@@ -2013,24 +2032,7 @@
       renderControls();
       renderOverlay();
     }
-    if ("figureApplyPerspective" in data)
-      await run(async (isCurrent) => {
-        const source = pixels,
-          sourceReference = reference,
-          quad = structuredClone(corners);
-        const next = await engine.perspectivePixels(source, quad);
-        const nextReference = await engine.perspectivePixels(
-          sourceReference,
-          quad,
-        );
-        if (!isCurrent()) return;
-        pixels = next;
-        reference = nextReference;
-        model.annotations = [];
-        model.pins = [];
-        rectangle = { x: 0, y: 0, w: 1, h: 1 };
-        corners = fullCorners();
-      });
+    if ("figureApplyPerspective" in data) await applyPerspectiveCorners();
 
     if (data.figureColor) {
       const before = snapshot();
@@ -2246,6 +2248,11 @@
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
+      if (pickerOpen) {
+        setPickerOpen(false);
+        $("[data-figure-picker-trigger]")?.focus();
+        return;
+      }
       if (dialog.classList.contains("is-annotating")) {
         annotatorApi?.close();
         return;

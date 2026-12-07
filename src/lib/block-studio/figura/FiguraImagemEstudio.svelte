@@ -14,6 +14,7 @@
   import { veuMinimo, contrasteComVeu } from '../../blocos/figura/contraste';
   import type { BlockData, EstiloLegenda, Slide } from '../../types';
   import { registrarFigura } from './registro';
+  import { extrairCurvasDeImagem } from '../../blocos/figura/extratorCurvas/extrair';
 
   type Figura = BlockData['figura'];
   type PacoteDeEdicao = {
@@ -101,10 +102,14 @@
       if (!resultado.ok) throw new Error(resultado.erro);
       return;
     }
+    // Regravar no mesmo nome mantém o endereço, e o navegador segue mostrando a imagem
+    // em cache até recarregar a página. Alterna entre dois nomes a cada edição: o
+    // endereço muda sempre e o projeto guarda no máximo duas versões.
+    const versao = String(atual.data.imagem ?? '').includes(`${baseNome}-resultado.png`) ? '-b' : '';
     const [imagem, pixels, referencia, imagemOriginal] = await Promise.all([
-      salvarAsset(nomeProjeto, `${baseNome}-resultado.png`, pacote.resultado),
-      salvarAsset(nomeProjeto, `${baseNome}-pixels.png`, pacote.pixels),
-      salvarAsset(nomeProjeto, `${baseNome}-referencia.png`, pacote.referencia),
+      salvarAsset(nomeProjeto, `${baseNome}-resultado${versao}.png`, pacote.resultado),
+      salvarAsset(nomeProjeto, `${baseNome}-pixels${versao}.png`, pacote.pixels),
+      salvarAsset(nomeProjeto, `${baseNome}-referencia${versao}.png`, pacote.referencia),
       salvarAsset(nomeProjeto, `${baseNome}-original.png`, pacote.original),
     ]);
 
@@ -197,6 +202,23 @@
       },
       remover,
     );
+  }
+
+  type RelatoCurvas = (estado: { text?: string; error?: string }) => void;
+
+  // Ao terminar, `curvasExtraidas` no rascunho faz o FiguraEstudio abrir o estúdio de curvas.
+  async function extrairCurvas(relatar: RelatoCurvas) {
+    const atual = sessaoEstudio.rascunho;
+    const imagem = atual?.type === 'figura' ? atual.data.imagem : undefined;
+    if (!imagem) return;
+    relatar({ text: 'Iniciando extração…', error: '' });
+    try {
+      const curvas = await extrairCurvasDeImagem(imagem, { onProgresso: (msg) => relatar({ text: msg }) });
+      sessaoEstudio.atualizarDados({ curvasExtraidas: curvas });
+      relatar({ text: '' });
+    } catch (e) {
+      relatar({ text: '', error: e instanceof Error ? e.message : 'Não foi possível extrair curvas desta imagem.' });
+    }
   }
 
   function podeOcuparTela(dados: Figura): boolean {
@@ -295,6 +317,8 @@
       calcularContrasteLegenda,
       onApply: aplicarEdicao,
       onClose: encerrar,
+      // Item "Extrair curvas" do menu do bloco: só com imagem de verdade.
+      onExtractCurves: atual.type === 'figura' && atual.data.imagem ? extrairCurvas : undefined,
     });
     // O runtime pode voltar sem abrir a janela (ex.: não achou `.d-photo`). Sem esta
     // checagem, o estado ficaria "aberto" sem janela nenhuma na tela.

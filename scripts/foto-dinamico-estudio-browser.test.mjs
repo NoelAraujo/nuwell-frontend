@@ -66,6 +66,7 @@ test(
       await abrir('foto');
       let fig = page.locator('dialog.block-studio--figure[open]');
       await fig.waitFor({ state: 'visible' });
+      await fig.locator('[data-figure-picker-trigger]').click();
       await fig.locator('[data-figure-tool="caption"]').click();
       await fig.locator('[data-figure-model="posicaoLegenda"]').selectOption('superior-direita');
       await fig.locator('[data-figure-model="fundoLegenda"]').selectOption('vidro');
@@ -83,6 +84,7 @@ test(
       await abrir('foto');
       fig = page.locator('dialog.block-studio--figure[open]');
       await fig.waitFor({ state: 'visible' });
+      await fig.locator('[data-figure-picker-trigger]').click();
       await fig.locator('[data-figure-tool="caption"]').click();
       await fig.locator('[data-figure-model="posicaoLegenda"]').selectOption('inferior-esquerda');
       await fig.locator('[data-figure-model="fundoLegenda"]').selectOption('vidro');
@@ -107,18 +109,19 @@ test(
       await abrir(dynamicId);
       let dialog = page.locator('dialog.block-studio-reference[open]');
       await dialog.waitFor({ state: 'visible' });
+      await dialog.locator('.studio-picker-trigger').click();
       await dialog.locator('[data-module-tool="dynamicStyle"], [data-options-open="dynamicStyle"]').click();
       await dialog.locator('#dinamico-style').selectOption('conico');
       await dialog.getByRole('button', { name: 'Papel', exact: true }).click();
-      await dialog.locator('[data-options-back]').click();
+      await dialog.locator('.studio-picker-trigger').click();
       await dialog.locator('[data-module-tool="dynamicText"], [data-options-open="dynamicText"]').click();
       await dialog.locator('#dinamico-title').fill('Um novo começo');
       await dialog.locator('#dinamico-subtitle').fill('Fundo criado sem arquivos de imagem');
-      await dialog.locator('[data-options-back]').click();
+      await dialog.locator('.studio-picker-trigger').click();
       await dialog.locator('[data-module-tool="dynamicMotion"], [data-options-open="dynamicMotion"]').click();
       await dialog.locator('#dinamico-speed').fill('1.7');
       await dialog.locator('#dinamico-speed').dispatchEvent('input');
-      await dialog.locator('[data-options-back]').click();
+      await dialog.locator('.studio-picker-trigger').click();
       await dialog.locator('[data-module-tool="dynamicScreen"], [data-options-open="dynamicScreen"]').click();
       await dialog.locator('#dinamico-screen').selectOption('grade');
       await dialog.screenshot({ path: 'docs/evidencias/foto-legenda-e-dinamico/estudio-dinamico.png' });
@@ -144,6 +147,7 @@ test(
       await abrir(dynamicId);
       dialog = page.locator('dialog.block-studio-reference[open]');
       await dialog.waitFor({ state: 'visible' });
+      await dialog.locator('.studio-picker-trigger').click();
       await dialog.locator('[data-module-tool="dynamicText"], [data-options-open="dynamicText"]').click();
       await dialog.locator('#dinamico-title').fill('Não salvar');
       await dialog.getByRole('button', { name: 'Restaurar', exact: true }).click();

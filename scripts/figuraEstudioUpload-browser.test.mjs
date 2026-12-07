@@ -68,8 +68,8 @@ test('estúdio de figura: substituir imagem e aplicar grava o arquivo no projeto
     await page.getByRole('button', { name: 'Configurar bloco', exact: true }).click();
     const aplicar = page.locator('[data-figure-apply]');
     await aplicar.waitFor({ state: 'visible', timeout: 20000 });
-    // ferramenta "Substituir imagem", pela busca da aba "Todas as opções"
-    await page.locator('[data-figure-mode="all"]').click();
+    // ferramenta "Substituir imagem", pela busca do seletor popover
+    await page.locator('[data-figure-picker-trigger]').click();
     await page.locator('[data-figure-search]').fill('substituir');
     await page
       .locator('.block-studio-side')
