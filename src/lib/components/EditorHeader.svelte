@@ -55,6 +55,7 @@
     onpresent,
     onopenmetadata,
     onexportpdf,
+    onexporthtml,
     oninserircodigo,
     markdownAberto = false,
     modoMarkdown = 'limpo',
@@ -65,6 +66,7 @@
     /** Abre o diálogo de metadados da apresentação. */
     onopenmetadata?: () => void;
     onexportpdf?: () => void;
+    onexporthtml?: () => void;
     /** Abre a janela de inserção em lote de códigos-fonte. */
     oninserircodigo?: () => void;
     markdownAberto?: boolean;
@@ -572,6 +574,19 @@
             }}
           >
             <Icon name="file" /><span>{label('Gerar PDF', 'Generate PDF')}</span><small>PDF</small>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            id="export-html-trigger"
+            onclick={() => {
+              fileMenuOpen = false;
+              onexporthtml?.();
+            }}
+          >
+            <Icon name="download" /><span>
+              {label('Exportar HTML (apresentação)', 'Export HTML (presentation)')}
+            </span><small>HTML</small>
           </button>
         </div>
       {/if}

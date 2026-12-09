@@ -12,6 +12,7 @@
   import PainelEstrutura from '$lib/estrutura/PainelEstrutura.svelte';
   import type PresentationDialogComponent from '$lib/components/PresentationDialog.svelte';
   import type PdfExportComponent from '$lib/components/PdfExport.svelte';
+  import type HtmlExportComponent from '$lib/components/HtmlExport.svelte';
   import type ImportarCodigoLoteDialogComponent from '$lib/components/ImportarCodigoLoteDialog.svelte';
   import type SlideSettingsDialogComponent from '$lib/components/SlideSettingsDialog.svelte';
   import type DeckMetadataDialogComponent from '$lib/components/DeckMetadataDialog.svelte';
@@ -94,6 +95,7 @@
     () => import('$lib/components/PresentationDialog.svelte'),
   );
   const PdfExport = new SobDemanda<typeof PdfExportComponent>(() => import('$lib/components/PdfExport.svelte'));
+  const HtmlExport = new SobDemanda<typeof HtmlExportComponent>(() => import('$lib/components/HtmlExport.svelte'));
   /** Inserção em lote de códigos-fonte: baixa junto do primeiro clique no menu Arquivo. */
   const ImportarCodigoLote = new SobDemanda<typeof ImportarCodigoLoteDialogComponent>(
     () => import('$lib/components/ImportarCodigoLoteDialog.svelte'),
@@ -178,6 +180,7 @@
   let globalSettings = $state<GlobalSettingsDialogComponent>();
   let presentation = $state<PresentationDialogComponent>();
   let pdfExport = $state<PdfExportComponent>();
+  let htmlExport = $state<HtmlExportComponent>();
   let codigoLote = $state<ImportarCodigoLoteDialogComponent>();
   let deckMetadata = $state<DeckMetadataDialogComponent>();
   let commandPaletteOpen = $state(false);
@@ -185,6 +188,12 @@
   async function exportarPdf() {
     if (await pronto(PdfExport, 'a exportação de PDF')) {
       await pdfExport?.open();
+    }
+  }
+
+  async function exportarHtml() {
+    if (await pronto(HtmlExport, 'a exportação de HTML')) {
+      htmlExport?.open();
     }
   }
 
@@ -671,6 +680,9 @@
       bind:this={presentation}
     />{/if}
   {#if PdfExport.componente}{@const ExportadorPdf = PdfExport.componente}<ExportadorPdf bind:this={pdfExport} />{/if}
+  {#if HtmlExport.componente}{@const ExportadorHtml = HtmlExport.componente}<ExportadorHtml
+      bind:this={htmlExport}
+    />{/if}
   <AvisoDoArquivo />
 {:else}
   <EditorHeader
@@ -682,6 +694,7 @@
     {modoMarkdown}
     ontogglemarkdown={alternarMarkdown}
     onexportpdf={exportarPdf}
+    onexporthtml={exportarHtml}
   />
   <EditorActionNotice />
   <div
@@ -777,6 +790,9 @@
     />{/if}
   <ShortcutsDialog />
   {#if PdfExport.componente}{@const ExportadorPdf = PdfExport.componente}<ExportadorPdf bind:this={pdfExport} />{/if}
+  {#if HtmlExport.componente}{@const ExportadorHtml = HtmlExport.componente}<ExportadorHtml
+      bind:this={htmlExport}
+    />{/if}
   {#if ImportarCodigoLote.componente}{@const JanelaCodigo = ImportarCodigoLote.componente}<JanelaCodigo
       bind:this={codigoLote}
       modo="editor"

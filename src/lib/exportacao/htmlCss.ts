@@ -1,0 +1,183 @@
+/**
+ * Coleta seletiva de CSS para o HTML enxuto: inclui apenas estilos de apresentação,
+ * o tema ativo, fragmentos (se usados), código (se usado) e KaTeX (se usado),
+ * excluindo CSS do editor, dashboard, filmstrip, estúdios e painéis de autoria.
+ */
+
+import type { RecursosHtmlDeck } from './htmlRecursos.ts';
+import type { SlideTransition } from '../slides/presentationMotionConfig.ts';
+
+/** Seletores que pertencem exclusivamente ao editor/UI de autoria e nunca entram no HTML exportado. */
+const RE_SELETOR_EDITOR =
+  /(?:^|[\s,>+~(])(?:\.editor-|\.filmstrip|\.dash-|\.block-tools|\.block-studio|\.studio-|\.markdown-panel|\.estrutura-|\.global-settings|\.slide-settings|\.command-palette|\.shortcuts-|\.aviso-arquivo|\.pdf-export|#pdf-export-root|\.live-session|\.swap-)/i;
+
+/** Minificação leve e segura de CSS (remove comentários e espaços redundantes). */
+export function minificarCss(css: string): string {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s*([{}:;,>~+])\s*/g, '$1')
+    .replace(/;}/g, '}')
+    .trim();
+}
+
+/** Verifica se uma regra CSS deve ser incluída de acordo com os recursos realmente usados. */
+export function regraCssNecessaria(textoRegra: string, recursos: RecursosHtmlDeck): boolean {
+  const seletor = textoRegra.split('{')[0] ?? '';
+  if (RE_SELETOR_EDITOR.test(seletor)) return false;
+  if (!recursos.temMatematica && /\.katex\b/i.test(seletor)) return false;
+  if (!recursos.temCodigo && /(?:\.shiki\b|\.d-code\b|\.code-block\b)/i.test(seletor)) return false;
+  if (
+    !recursos.temFragmentos &&
+    /data-fragment|data-presentation-mode|data-appear-style|data-spotlight-style/i.test(seletor)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/** Coleta regras de `document.styleSheets` filtrando fora o editor e recursos não usados. */
+export function coletarCssDoDocumento(
+  doc: Document,
+  recursos: RecursosHtmlDeck,
+): { css: string; urlsFontesKatex: string[] } {
+  const blocos: string[] = [];
+  const urlsFontesKatex = new Set<string>();
+
+  for (const sheet of Array.from(doc.styleSheets)) {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(rules)) {
+      const txt = rule.cssText;
+      if (!txt) continue;
+      if (rule.type === CSSRule.FONT_FACE_RULE) {
+        if (!recursos.temMatematica && /KaTeX/i.test(txt)) continue;
+        if (recursos.temMatematica && /KaTeX/i.test(txt)) {
+          for (const m of txt.matchAll(/url\(["']?([^"')]+?\.woff2(?:\?[^"')]+)?)["']?\)/gi)) {
+            if (m[1]) urlsFontesKatex.add(m[1]);
+          }
+        }
+        blocos.push(txt);
+        continue;
+      }
+      if (!regraCssNecessaria(txt, recursos)) continue;
+      blocos.push(txt);
+    }
+  }
+
+  return {
+    css: minificarCss(blocos.join('\n')),
+    urlsFontesKatex: [...urlsFontesKatex],
+  };
+}
+
+/** Embute fontes KaTeX `.woff2` como data URLs dentro do CSS quando modo offline está ativo. */
+export async function embutirFontesNoCss(
+  css: string,
+  urlsFontes: readonly string[],
+  resolverUrl: (u: string) => string = (u) => u,
+): Promise<string> {
+  if (!urlsFontes.length) return css;
+  let saida = css;
+  await Promise.all(
+    urlsFontes.map(async (urlOriginal) => {
+      try {
+        const resp = await fetch(resolverUrl(urlOriginal));
+        if (!resp.ok) return;
+        const buf = new Uint8Array(await resp.arrayBuffer());
+        let bin = '';
+        for (let i = 0; i < buf.length; i += 0x8000) {
+          bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        }
+        const dataUrl = `data:font/woff2;base64,${btoa(bin)}`;
+        saida = saida.split(urlOriginal).join(dataUrl);
+      } catch {
+        // Fonte opcional indisponível — mantém referência original sem quebrar o export.
+      }
+    }),
+  );
+  return saida;
+}
+
+/** CSS mínimo das transições nativas solicitadas pelo deck. */
+export function cssTransicoesSelecionadas(transicoes: readonly SlideTransition[]): string {
+  const usadas = new Set(transicoes);
+  const partes: string[] = [
+    `.nw-stage{position:relative;perspective:1400px;overflow:hidden}`,
+    `.nw-slide-wrap{position:absolute;inset:0;display:grid;place-items:center;opacity:0;pointer-events:none;visibility:hidden;will-change:transform,opacity}`,
+    `.nw-slide-wrap.is-active{opacity:1;pointer-events:auto;visibility:visible;z-index:var(--nw-z-active,2)}`,
+    `.nw-slide-wrap.is-leaving{visibility:visible;z-index:var(--nw-z-leave,1);pointer-events:none}`,
+  ];
+  if (usadas.has('fade')) {
+    partes.push(`.nw-stage[data-tx="fade"] .nw-slide-wrap{transition:opacity var(--nw-tx-ms,420ms) ease}`);
+  }
+  if (usadas.has('slide')) {
+    partes.push(
+      `.nw-stage[data-tx="slide"] .nw-slide-wrap{transition:transform var(--nw-tx-ms,420ms) cubic-bezier(.22,.8,.28,1),opacity var(--nw-tx-ms,420ms) ease}`,
+      `.nw-stage[data-tx="slide"] .nw-slide-wrap.from-next{transform:translate3d(100%,0,0);opacity:1}`,
+      `.nw-stage[data-tx="slide"] .nw-slide-wrap.from-prev{transform:translate3d(-100%,0,0);opacity:1}`,
+      `.nw-stage[data-tx="slide"] .nw-slide-wrap.to-prev{transform:translate3d(-100%,0,0);opacity:0}`,
+      `.nw-stage[data-tx="slide"] .nw-slide-wrap.to-next{transform:translate3d(100%,0,0);opacity:0}`,
+    );
+  }
+  if (usadas.has('cube')) {
+    partes.push(
+      `.nw-stage[data-tx="cube"] .nw-slide-wrap{backface-visibility:hidden;transition:transform var(--nw-tx-ms,560ms) cubic-bezier(.22,.8,.28,1),opacity var(--nw-tx-ms,560ms) ease}`,
+      `.nw-stage[data-tx="cube"] .nw-slide-wrap.from-next{transform:rotateY(90deg) translateZ(240px);opacity:0}`,
+      `.nw-stage[data-tx="cube"] .nw-slide-wrap.from-prev{transform:rotateY(-90deg) translateZ(240px);opacity:0}`,
+      `.nw-stage[data-tx="cube"] .nw-slide-wrap.to-prev{transform:rotateY(-90deg) translateZ(240px);opacity:0}`,
+      `.nw-stage[data-tx="cube"] .nw-slide-wrap.to-next{transform:rotateY(90deg) translateZ(240px);opacity:0}`,
+    );
+  }
+  if (usadas.has('flip')) {
+    partes.push(
+      `.nw-stage[data-tx="flip"] .nw-slide-wrap{backface-visibility:hidden;transition:transform var(--nw-tx-ms,520ms) cubic-bezier(.22,.8,.28,1),opacity var(--nw-tx-ms,520ms) ease}`,
+      `.nw-stage[data-tx="flip"] .nw-slide-wrap.from-next{transform:rotateY(180deg);opacity:0}`,
+      `.nw-stage[data-tx="flip"] .nw-slide-wrap.from-prev{transform:rotateY(-180deg);opacity:0}`,
+      `.nw-stage[data-tx="flip"] .nw-slide-wrap.to-prev{transform:rotateY(-180deg);opacity:0}`,
+      `.nw-stage[data-tx="flip"] .nw-slide-wrap.to-next{transform:rotateY(180deg);opacity:0}`,
+    );
+  }
+  partes.push(
+    `@media (prefers-reduced-motion:reduce){.nw-slide-wrap{transition:none!important;animation:none!important}}`,
+  );
+  return partes.join('');
+}
+
+/** CSS enxuto da casca do player (palco fullscreen, HUD discreto, zoom e bloco de notas). */
+export function cssCascaPlayer(temNotas: boolean): string {
+  const base = `
+    *,*::before,*::after{box-sizing:border-box}
+    html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0b1117;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    .nw-root{position:fixed;inset:0;display:flex;flex-direction:column;background:#0b1117}
+    .nw-viewport{position:relative;flex:1 1 auto;min-height:0;display:grid;place-items:center;overflow:hidden}
+    .nw-stage{position:relative;width:var(--nw-slide-w,960px);height:var(--nw-slide-h,540px);transform:scale(var(--nw-fit,1));transform-origin:center center;box-shadow:0 24px 64px rgba(0,0,0,.45);border-radius:4px}
+    .nw-slide-wrap>.deck-slide{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}
+    .nw-progress{position:fixed;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.12);z-index:var(--nw-z-prog,20);pointer-events:none}
+    .nw-progress>span{display:block;height:100%;background:var(--accent,#2563eb);transition:width 220ms ease}
+    .nw-hud{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:rgba(15,23,42,.82);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.14);color:#f8fafc;font-size:12px;z-index:var(--nw-z-hud,30);opacity:0;transition:opacity 200ms ease}
+    .nw-root.hud-visible .nw-hud,.nw-hud:focus-within,.nw-hud:hover{opacity:1}
+    .nw-hud button{appearance:none;border:0;background:transparent;color:inherit;padding:4px 8px;border-radius:999px;cursor:pointer;font:inherit;line-height:1.2}
+    .nw-hud button:hover,.nw-hud button:focus-visible{background:rgba(255,255,255,.14);outline:none}
+    .nw-hud button[aria-pressed="true"]{background:var(--accent,#2563eb);color:#fff}
+    .nw-counter{font-variant-numeric:tabular-nums;padding:0 6px;color:#cbd5e1}
+    .nw-sep{width:1px;height:14px;background:rgba(255,255,255,.18);margin:0 2px}
+    .nw-zoom{display:inline-flex;align-items:center;gap:6px;padding:0 4px}
+    .nw-zoom input[type="range"]{width:84px;accent-color:var(--accent,#2563eb);cursor:pointer}
+    .nw-zoom-val{min-width:34px;text-align:right;font-variant-numeric:tabular-nums;color:#cbd5e1}
+  `;
+  const notas = temNotas
+    ? `
+    .nw-notes{position:fixed;right:16px;bottom:62px;width:min(420px,calc(100vw - 32px));max-height:42vh;display:flex;flex-direction:column;border-radius:12px;background:rgba(15,23,42,.92);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16);color:#f8fafc;box-shadow:0 18px 42px rgba(0,0,0,.45);z-index:var(--nw-z-notes,35);overflow:hidden}
+    .nw-notes[hidden]{display:none}
+    .nw-notes-head{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.12);font-size:12px;font-weight:600;color:#cbd5e1}
+    .nw-notes-body{padding:12px 14px;overflow:auto;font-size:14px;line-height:1.55;white-space:pre-wrap;color:#f1f5f9}
+    .nw-notes-empty{color:#94a3b8;font-style:italic}
+    `
+    : '';
+  return minificarCss(base + notas);
+}
