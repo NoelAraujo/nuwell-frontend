@@ -399,3 +399,46 @@ test(':::slide no Modo Completo preserva transicao, animacao e subslide em round
     assert.equal(rec.deck.slides[1].motion?.animation?.spotlightStyle, 'neon-box');
   }
 });
+
+test('Markdown preserva config do deck (apagar tudo e editar texto)', () => {
+  const deck = {
+    titulo: 'Com config',
+    config: { tema: 'dark', acento: 'vinho' },
+    slides: [
+      {
+        id: 1,
+        layout: 'stack',
+        square: false,
+        category: 'Um',
+        number: '01',
+        footer: '',
+        blocks: [{ id: 't1', type: 'texto', data: { texto: 'Primeiro' } }],
+        grid: { colunas: [1], linhas: [1], areas: [['t1']] },
+      },
+      {
+        id: 2,
+        layout: 'stack',
+        square: false,
+        category: 'Dois',
+        number: '02',
+        footer: '',
+        blocks: [{ id: 't2', type: 'texto', data: { texto: 'Segundo' } }],
+        grid: { colunas: [1], linhas: [1], areas: [['t2']] },
+      },
+    ],
+  };
+  assert.equal(validar(deck).ok, true, JSON.stringify(validar(deck)));
+
+  const vazio = reconciliarMarkdownNoDeck(deck, '', { modo: 'limpo', idioma: 'pt-BR' });
+  assert.equal(vazio.ok, true, vazio.ok ? '' : JSON.stringify(vazio.diagnosticos));
+  if (vazio.ok) {
+    assert.equal(vazio.deck.slides.length, 1);
+    assert.equal(vazio.deck.slides[0].blocks.length, 0);
+    assert.deepEqual(vazio.deck.config, deck.config);
+  }
+
+  const md = deckParaMarkdown(deck, { modo: 'limpo', idioma: 'pt-BR' }).texto.replace('Primeiro', 'Editado');
+  const editado = reconciliarMarkdownNoDeck(deck, md, { modo: 'limpo', idioma: 'pt-BR' });
+  assert.equal(editado.ok, true, editado.ok ? '' : JSON.stringify(editado.diagnosticos));
+  if (editado.ok) assert.deepEqual(editado.deck.config, deck.config);
+});

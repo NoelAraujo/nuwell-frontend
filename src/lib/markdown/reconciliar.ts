@@ -788,6 +788,8 @@ export function reconciliarMarkdownNoDeck(
     slides: renumerar(novosSlides),
     ...(slideSize ? { slideSize } : {}),
     ...(aparencia && Object.keys(aparencia).length ? { aparencia } : {}),
+    // O Markdown não carrega as configurações globais: elas ficam como estão.
+    ...(deckAtual.config ? { config: clonar(deckAtual.config) } : {}),
   };
 
   // 3. Validação estrita do Deck final
