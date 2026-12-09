@@ -726,11 +726,35 @@ export const ESQUEMA_REGISTROS = {
             serie: { type: 'integer', minimum: 0 },
             paleta: texto,
             cor: texto,
+            corDestaque: texto,
             titulo: texto,
             fonte: texto,
             legenda: { type: 'boolean' },
             eixos: { type: 'boolean' },
             mostrarValores: { type: 'boolean' },
+            posicaoValores: { enum: ['fora', 'dentro'] },
+            sufixoValor: { type: 'string', maxLength: 12 },
+            casasDecimais: { type: 'integer', minimum: 0, maximum: 4 },
+            eixoYMin: { type: 'number' },
+            eixoYMax: { type: 'number' },
+            separarAntesDe: { type: 'array', items: { type: 'integer', minimum: 1 } },
+            linhasReferencia: {
+              type: 'array',
+              maxItems: 12,
+              items: {
+                type: 'object',
+                required: ['valor', 'rotulo'],
+                properties: {
+                  valor: { type: 'number' },
+                  rotulo: texto,
+                  cor: texto,
+                  estilo: { enum: ['solida', 'tracejada', 'pontilhada'] },
+                  espessura: { type: 'number', minimum: 1, maximum: 4 },
+                  negrito: { type: 'boolean' },
+                },
+                additionalProperties: false,
+              },
+            },
             proporcaoPainel: { type: 'number', minimum: 30, maximum: 70 },
           },
           additionalProperties: false,
@@ -768,6 +792,7 @@ export const ESQUEMA_REGISTROS = {
           additionalProperties: false,
         };
         properties.ampliacaoImagem = { type: 'number', minimum: 1, maximum: 3 };
+        properties.escalaImagem = { type: 'number', minimum: 0.01, maximum: 2 };
       }
       return {
         type: 'object',

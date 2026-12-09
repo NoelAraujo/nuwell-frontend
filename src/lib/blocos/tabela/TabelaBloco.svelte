@@ -20,6 +20,7 @@
     resolverStopsPaleta,
   } from './heatmap';
   import { gerarGraficoTabelaSvg } from './grafico';
+  import { idioma } from '../../state/idioma.svelte';
   import { estadoVisualTabela } from '../../deck/entropia/estadoVisualLocal.svelte';
 
   let {
@@ -120,7 +121,7 @@
 
   const legendaCalor = $derived.by(() => {
     if (!calorAtivo || !calorEfetivo?.legenda || !intervalosCalor?.global) return null;
-    return legendaMapaCalor(intervalosCalor.global, calorEfetivo);
+    return legendaMapaCalor(intervalosCalor.global, calorEfetivo, idioma.atual);
   });
 
   const resumoLinha = $derived.by(() => {
@@ -130,6 +131,7 @@
       linhasVisiveis.map((v) => v.linha),
       estilo.resumo.operacao,
       colunasNumericas,
+      idioma.atual,
     );
   });
 
@@ -144,6 +146,7 @@
     if (visaoEfetiva === 'tabela') return null;
     const g = grafico ?? { tipo: PADROES_TABELA.tipoGrafico, colunaX: 0, legenda: true, eixos: true };
     return gerarGraficoTabelaSvg({
+      locale: idioma.atual,
       cabecalhos,
       linhas,
       grafico: g,

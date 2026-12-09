@@ -7,7 +7,7 @@ import {
   resolverStopsPaleta,
   rgbParaCss,
 } from './heatmap.ts';
-import type { GraficoTabela } from './modelo.ts';
+import type { GraficoTabela, LinhaReferenciaGrafico } from './modelo.ts';
 
 export interface SerieResolvida {
   coluna: number;
@@ -21,6 +21,9 @@ export interface ResultadoGraficoSvg {
   vazio: boolean;
   motivoVazio?: string;
 }
+
+/** Opções do bloco mais o idioma de quem está vendo, que decide o formato dos números. */
+type GraficoDesenhado = GraficoTabela & { locale: string };
 
 interface RegistroPlot {
   origIdx: number;
@@ -44,6 +47,124 @@ function truncarRotulo(texto: string, max: number): string {
   return texto.length > max ? `${texto.slice(0, max - 1)}…` : texto;
 }
 
+function quebrarLinhasRotulo(texto: string, maxPorLinha = 22): string[] {
+  const bruto = texto.replace(/\\n/g, '\n');
+  const partes = bruto.includes('\n') ? bruto.split('\n') : bruto.includes(' | ') ? bruto.split(' | ') : [bruto];
+  return partes
+    .map((p) => truncarRotulo(p.trim(), maxPorLinha))
+    .filter(Boolean)
+    .slice(0, 3);
+}
+
+function formatarValorGrafico(valor: number, grafico: GraficoDesenhado, paraEixo = false): string {
+  const sufixo = grafico.sufixoValor ?? '';
+  if (!paraEixo && grafico.casasDecimais !== undefined) {
+    return `${valor.toLocaleString(grafico.locale, {
+      minimumFractionDigits: grafico.casasDecimais,
+      maximumFractionDigits: grafico.casasDecimais,
+    })}${sufixo}`;
+  }
+  if (paraEixo && Number.isInteger(Math.round(valor * 1e6) / 1e6)) {
+    return `${Math.round(valor).toLocaleString(grafico.locale)}${sufixo}`;
+  }
+  return `${formatarNumeroCurto(valor, grafico.locale)}${sufixo}`;
+}
+
+function dashDaLinhaReferencia(estilo: LinhaReferenciaGrafico['estilo']): string {
+  if (estilo === 'tracejada') return ' stroke-dasharray="5 4"';
+  if (estilo === 'pontilhada') return ' stroke-dasharray="2 3"';
+  return '';
+}
+
+function renderLinhasReferenciaHorizontal(
+  refs: readonly LinhaReferenciaGrafico[],
+  left: number,
+  right: number,
+  bottom: number,
+  mapY: (v: number) => number,
+): string {
+  if (!refs.length) return '';
+
+  const linhasSvg = refs
+    .map((ref) => {
+      const y = mapY(ref.valor);
+      const cor = esc(ref.cor || '#64748b');
+      const espessura = ref.espessura ?? 1.8;
+      const dash = dashDaLinhaReferencia(ref.estilo);
+      return `<line x1="${left}" y1="${y.toFixed(1)}" x2="${right}" y2="${y.toFixed(1)}" stroke="${cor}" stroke-width="${espessura}"${dash}/>`;
+    })
+    .join('');
+
+  // Posiciona os rótulos na margem direita resolvendo colisões verticais (ex.: 83,98% e 82,8%).
+  const lineH = 14.5;
+  const itens = refs
+    .map((ref, idx) => {
+      const linhasTexto = quebrarLinhasRotulo(ref.rotulo, 32);
+      const altura = Math.max(lineH, linhasTexto.length * lineH);
+      return {
+        idx,
+        ref,
+        linhasTexto,
+        altura,
+        yAlvo: mapY(ref.valor),
+        yTopo: mapY(ref.valor) - altura / 2,
+      };
+    })
+    .filter((item) => item.linhasTexto.length > 0)
+    .sort((a, b) => a.yAlvo - b.yAlvo);
+
+  const folga = 4;
+  // Passada para baixo: garante distância mínima entre rótulos consecutivos.
+  for (let i = 1; i < itens.length; i += 1) {
+    const prev = itens[i - 1]!;
+    const cur = itens[i]!;
+    const minTopo = prev.yTopo + prev.altura + folga;
+    if (cur.yTopo < minTopo) cur.yTopo = minTopo;
+  }
+  // Se passou da base, empurra de volta para cima respeitando a folga.
+  if (itens.length > 0) {
+    const ultimo = itens[itens.length - 1]!;
+    const excesso = ultimo.yTopo + ultimo.altura - (bottom + 6);
+    if (excesso > 0) {
+      ultimo.yTopo -= excesso;
+      for (let i = itens.length - 2; i >= 0; i -= 1) {
+        const cur = itens[i]!;
+        const next = itens[i + 1]!;
+        const maxTopo = next.yTopo - folga - cur.altura;
+        if (cur.yTopo > maxTopo) cur.yTopo = maxTopo;
+      }
+    }
+    const primeiro = itens[0]!;
+    if (primeiro.yTopo < 4) {
+      primeiro.yTopo = 4;
+      for (let i = 1; i < itens.length; i += 1) {
+        const prev = itens[i - 1]!;
+        const cur = itens[i]!;
+        const minTopo = prev.yTopo + prev.altura + folga;
+        if (cur.yTopo < minTopo) cur.yTopo = minTopo;
+      }
+    }
+  }
+
+  const xTexto = right + 10;
+  const rotulosSvg = itens
+    .map((item) => {
+      const peso = item.ref.negrito ? '700' : '500';
+      const corTexto = item.ref.negrito ? '#0f172a' : '#334155';
+      const tspans = item.linhasTexto
+        .map(
+          (linha, lIdx) =>
+            `<tspan x="${xTexto.toFixed(1)}" dy="${lIdx === 0 ? '0' : String(lineH)}">${esc(linha)}</tspan>`,
+        )
+        .join('');
+      const yBase = item.yTopo + 11.5;
+      return `<text x="${xTexto.toFixed(1)}" y="${yBase.toFixed(1)}" text-anchor="start" fill="${corTexto}" style="fill:${corTexto}" font-weight="${peso}" font-size="12">${tspans}</text>`;
+    })
+    .join('');
+
+  return `${linhasSvg}${rotulosSvg}`;
+}
+
 function minMaxIterativo(valores: number[], incluirZero: boolean): { min: number; max: number } {
   let min = incluirZero ? 0 : Infinity;
   let max = incluirZero ? 0 : -Infinity;
@@ -54,6 +175,86 @@ function minMaxIterativo(valores: number[], incluirZero: boolean): { min: number
   }
   if (!Number.isFinite(min) || !Number.isFinite(max)) return { min: 0, max: 1 };
   return { min, max };
+}
+
+/**
+ * Limites do eixo de valores: o que o usuário fixou vale, desde que sobre um intervalo.
+ * Mínimo >= máximo (ou mínimo acima de todos os dados) volta ao automático.
+ */
+function limitesDoEixo(valores: number[], grafico: GraficoTabela): { min: number; max: number } {
+  const auto = minMaxIterativo(valores, true);
+  const min = grafico.eixoYMin ?? auto.min;
+  const max = grafico.eixoYMax ?? auto.max;
+  return min < max ? { min, max } : auto;
+}
+
+function limitar(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+/** Corta a polilinha no intervalo do eixo: cada trecho devolvido está inteiro dentro dele. */
+function recortarPolilinha(
+  pontos: ReadonlyArray<{ x: number; v: number }>,
+  min: number,
+  max: number,
+): { x: number; v: number }[][] {
+  if (pontos.length < 2) return [];
+  const trechos: { x: number; v: number }[][] = [];
+  let atual: { x: number; v: number }[] = [];
+  for (let i = 1; i < pontos.length; i += 1) {
+    const a = pontos[i - 1]!;
+    const b = pontos[i]!;
+    const dv = b.v - a.v;
+    let t0 = 0;
+    let t1 = 1;
+    if (dv === 0) {
+      if (a.v < min || a.v > max) t1 = -1;
+    } else {
+      const ta = (min - a.v) / dv;
+      const tb = (max - a.v) / dv;
+      t0 = Math.max(0, Math.min(ta, tb));
+      t1 = Math.min(1, Math.max(ta, tb));
+    }
+    if (t0 > t1) {
+      if (atual.length) trechos.push(atual);
+      atual = [];
+      continue;
+    }
+    const em = (t: number) => ({ x: a.x + (b.x - a.x) * t, v: a.v + dv * t });
+    if (t0 > 0 && atual.length) {
+      trechos.push(atual);
+      atual = [];
+    }
+    if (!atual.length) atual.push(em(t0));
+    atual.push(em(t1));
+    if (t1 < 1) {
+      trechos.push(atual);
+      atual = [];
+    }
+  }
+  if (atual.length) trechos.push(atual);
+  return trechos;
+}
+
+/** Rótulos das linhas verticais ficam acima do plot, em tantas faixas quantas as colisões pedirem. */
+function distribuirRotulosVerticais(
+  refs: readonly LinhaReferenciaGrafico[],
+  mapX: (v: number) => number,
+  largura: number,
+): { ref: LinhaReferenciaGrafico; texto: string; x: number; faixa: number }[] {
+  const fimDaFaixa: number[] = [];
+  return refs
+    .map((ref) => ({ ref, texto: quebrarLinhasRotulo(ref.rotulo, 32).join(' ') }))
+    .filter((item) => item.texto)
+    .sort((a, b) => mapX(a.ref.valor) - mapX(b.ref.valor))
+    .map((item) => {
+      const meia = (item.texto.length * 6.4) / 2;
+      const x = limitar(mapX(item.ref.valor), meia + 2, largura - meia - 2);
+      let faixa = fimDaFaixa.findIndex((fim) => fim + 6 <= x - meia);
+      if (faixa < 0) faixa = fimDaFaixa.length;
+      fimDaFaixa[faixa] = x + meia;
+      return { ...item, x, faixa };
+    });
 }
 
 /** Amostra `quantidade` cores seguras em `rgb(r, g, b)` para uso direto em atributos SVG. */
@@ -115,7 +316,7 @@ function estadoVazio(msg: string, tituloAria: string, series: SerieResolvida[]):
 
 function renderPizza(
   registros: RegistroPlot[],
-  grafico: GraficoTabela,
+  grafico: GraficoDesenhado,
   tituloAria: string,
   series: SerieResolvida[],
 ): ResultadoGraficoSvg {
@@ -155,7 +356,7 @@ function renderPizza(
           ? `<text x="${(cx + raio * 0.64 * Math.cos(meioAng)).toFixed(1)}" y="${(cy + raio * 0.64 * Math.sin(meioAng) + 4.5).toFixed(1)}" text-anchor="middle" fill="${corTextoFatia}" style="fill:${corTextoFatia}" font-weight="700" font-size="12.5">${pct}</text>`
           : '';
       angulo = proximo;
-      return `<g opacity="${opacidade}"><title>${esc(item.rotulo)}: ${esc(formatarNumeroCurto(item.valor))} (${pct})</title>${path}${textoPct}</g>`;
+      return `<g opacity="${opacidade}"><title>${esc(item.rotulo)}: ${esc(formatarNumeroCurto(item.valor, grafico.locale))} (${pct})</title>${path}${textoPct}</g>`;
     })
     .join('');
 
@@ -169,7 +370,7 @@ function renderPizza(
           const corFatia = esc(coresPizza[idx] ?? CORES_PADRAO[idx % CORES_PADRAO.length]!);
           const opacidade = temDestaques && !item.destacada ? 0.42 : 1;
           const nome = truncarRotulo(item.rotulo, 18);
-          return `<g opacity="${opacidade}"><rect x="302" y="${(ly - 10).toFixed(1)}" width="12" height="12" rx="3" fill="${corFatia}"/><text x="322" y="${ly.toFixed(1)}" fill="#334155" style="fill:#334155" font-weight="${item.destacada ? '700' : '500'}" font-size="12.5">${esc(nome)} (${esc(formatarNumeroCurto(item.valor))})</text></g>`;
+          return `<g opacity="${opacidade}"><rect x="302" y="${(ly - 10).toFixed(1)}" width="12" height="12" rx="3" fill="${corFatia}"/><text x="322" y="${ly.toFixed(1)}" fill="#334155" style="fill:#334155" font-weight="${item.destacada ? '700' : '500'}" font-size="12.5">${esc(nome)} (${esc(formatarNumeroCurto(item.valor, grafico.locale))})</text></g>`;
         })
         .join('');
 
@@ -178,7 +379,7 @@ function renderPizza(
 
 function renderBarrasHorizontais(
   registros: RegistroPlot[],
-  grafico: GraficoTabela,
+  grafico: GraficoDesenhado,
   tituloAria: string,
   series: SerieResolvida[],
   temDestaques: boolean,
@@ -191,18 +392,23 @@ function renderBarrasHorizontais(
   const w = 560;
   const h = 300;
   const left = Math.max(58, Math.min(126, Math.round(maxRotuloLen * 7.6 + 16)));
-  const right = grafico.mostrarValores ? w - 42 : w - 16;
-  const top = 12;
-  const bottom = grafico.eixos === false ? h - 12 : h - 28;
-  const plotW = right - left;
-  const plotH = bottom - top;
-  const { min, max } = minMaxIterativo(
-    registros.flatMap((r) => r.valores),
-    true,
+  const sufixoLen = (grafico.sufixoValor ?? '').length;
+  const right = grafico.mostrarValores ? w - 42 - sufixoLen * 7 : w - 16;
+  const refsTodas = grafico.linhasReferencia ?? [];
+  const { min, max } = limitesDoEixo(
+    [...registros.flatMap((r) => r.valores), ...refsTodas.map((r) => r.valor)],
+    grafico,
   );
   const span = max - min || 1;
+  const plotW = right - left;
   const mapX = (v: number) => left + ((v - min) / span) * plotW;
-  const baseZero = mapX(0);
+  const refs = refsTodas.filter((r) => r.valor >= min && r.valor <= max);
+  const rotulosRef = distribuirRotulosVerticais(refs, mapX, w);
+  const faixas = Math.max(0, ...rotulosRef.map((r) => r.faixa + 1));
+  const top = 12 + faixas * 14;
+  const bottom = grafico.eixos === false ? h - 12 : h - 28;
+  const plotH = bottom - top;
+  const baseZero = mapX(limitar(0, min, max));
 
   const grade =
     grafico.eixos === false
@@ -211,7 +417,7 @@ function renderBarrasHorizontais(
           .map((p) => {
             const v = min + span * p;
             const gx = mapX(v);
-            return `<line x1="${gx.toFixed(1)}" y1="${top}" x2="${gx.toFixed(1)}" y2="${bottom}" stroke="#e2e8f0" stroke-dasharray="3 3"/><text x="${gx.toFixed(1)}" y="${bottom + 18}" text-anchor="middle" fill="#64748b" font-size="11.5">${esc(formatarNumeroCurto(v))}</text>`;
+            return `<line x1="${gx.toFixed(1)}" y1="${top}" x2="${gx.toFixed(1)}" y2="${bottom}" stroke="#e2e8f0" stroke-dasharray="3 3"/><text x="${gx.toFixed(1)}" y="${bottom + 18}" text-anchor="middle" fill="#64748b" font-size="11.5">${esc(formatarValorGrafico(v, grafico, true))}</text>`;
           })
           .join('') +
         `<line x1="${baseZero.toFixed(1)}" y1="${top}" x2="${baseZero.toFixed(1)}" y2="${bottom}" stroke="#94a3b8"/>`;
@@ -222,7 +428,7 @@ function renderBarrasHorizontais(
 
   const barras = registros
     .map((r, rIdx) => {
-      const opacidade = temDestaques && !r.destacada ? 0.3 : 1;
+      const opacidade = temDestaques && !r.destacada && !grafico.corDestaque ? 0.3 : 1;
       const gy = top + rIdx * grupoH;
       const rotuloCurto = truncarRotulo(r.rotulo, 16);
       const labelY = gy + grupoH / 2 + 4.5;
@@ -231,59 +437,92 @@ function renderBarrasHorizontais(
         .map((v, sIdx) => {
           if (!Number.isFinite(v)) return '';
           const s = series[sIdx]!;
-          const cor = esc(s.cor);
-          const xVal = mapX(v);
+          const cor = esc(r.destacada && grafico.corDestaque ? grafico.corDestaque : s.cor);
+          const xVal = mapX(limitar(v, min, max));
           const rx = Math.min(xVal, baseZero);
-          const rw = Math.max(2, Math.abs(xVal - baseZero));
+          // Valor fora do eixo, do lado da base, não ganha o toco mínimo: não há o que desenhar.
+          const rw = v < min || v > max ? Math.abs(xVal - baseZero) : Math.max(2, Math.abs(xVal - baseZero));
+          const textoValor = formatarValorGrafico(v, grafico);
           const ry = gy + barPad + sIdx * barH;
           const valText = grafico.mostrarValores
-            ? `<text x="${(v >= 0 ? rx + rw + 6 : rx - 6).toFixed(1)}" y="${(ry + barH / 2 + 4).toFixed(1)}" text-anchor="${v >= 0 ? 'start' : 'end'}" fill="#334155" style="fill:#334155" font-size="11.5">${esc(formatarNumeroCurto(v))}</text>`
+            ? `<text x="${(v >= 0 ? rx + rw + 6 : rx - 6).toFixed(1)}" y="${(ry + barH / 2 + 4).toFixed(1)}" text-anchor="${v >= 0 ? 'start' : 'end'}" fill="#334155" style="fill:#334155" font-size="11.5">${esc(textoValor)}</text>`
             : '';
-          return `<g opacity="${opacidade}"><title>${esc(r.rotulo)} · ${esc(s.nome)}: ${esc(formatarNumeroCurto(v))}</title><rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${rw.toFixed(1)}" height="${Math.max(4, barH - 2).toFixed(1)}" rx="3" fill="${cor}"/>${valText}</g>`;
+          return `<g opacity="${opacidade}"><title>${esc(r.rotulo)} · ${esc(s.nome)}: ${esc(textoValor)}</title><rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${rw.toFixed(1)}" height="${Math.max(4, barH - 2).toFixed(1)}" rx="3" fill="${cor}"/>${valText}</g>`;
         })
         .join('');
       return rotuloEl + rects;
     })
     .join('');
 
-  return { svg: envolverSvg(`${grade}${barras}`, tituloAria, w, h), series, vazio: false };
+  const refsSvg =
+    refs
+      .map((ref) => {
+        const x = mapX(ref.valor).toFixed(1);
+        return `<line x1="${x}" y1="${top}" x2="${x}" y2="${bottom}" stroke="${esc(ref.cor || '#64748b')}" stroke-width="${ref.espessura ?? 1.8}"${dashDaLinhaReferencia(ref.estilo)}/>`;
+      })
+      .join('') +
+    rotulosRef
+      .map(({ ref, texto, x, faixa }) => {
+        const corTexto = ref.negrito ? '#0f172a' : '#334155';
+        return `<text x="${x.toFixed(1)}" y="${12 + faixa * 14}" text-anchor="middle" fill="${corTexto}" style="fill:${corTexto}" font-weight="${ref.negrito ? '700' : '500'}" font-size="12">${esc(texto)}</text>`;
+      })
+      .join('');
+
+  return { svg: envolverSvg(`${grade}${barras}${refsSvg}`, tituloAria, w, h), series, vazio: false };
 }
 
 function renderCartesiano(
   registros: RegistroPlot[],
-  grafico: GraficoTabela,
+  grafico: GraficoDesenhado,
   tituloAria: string,
   series: SerieResolvida[],
   temDestaques: boolean,
 ): ResultadoGraficoSvg {
-  const w = 560;
-  const h = 300;
-  const { min: minY, max: maxY } = minMaxIterativo(
-    registros.flatMap((r) => r.valores),
-    true,
-  );
+  const refs = grafico.linhasReferencia ?? [];
+  const temAnotacoesDireita = refs.some((r) => r.rotulo.trim().length > 0);
+  const w = temAnotacoesDireita ? 740 : 560;
+  const h = 320;
+
+  const todosValores = [...registros.flatMap((r) => r.valores), ...refs.map((r) => r.valor)];
+  const { min: minY, max: maxY } = limitesDoEixo(todosValores, grafico);
+  const dentroDoEixo = (v: number) => v >= minY && v <= maxY;
   const spanY = maxY - minY || 1;
-  const maxYLabelLen = Math.max(formatarNumeroCurto(minY).length, formatarNumeroCurto(maxY).length, 2);
-  const left = grafico.eixos === false ? 18 : Math.max(40, Math.min(72, Math.round(maxYLabelLen * 7.5 + 14)));
-  const right = w - 16;
-  const top = grafico.mostrarValores ? 24 : 14;
-  const bottom = h - 30;
+
+  const maxYLabelLen = Math.max(
+    formatarValorGrafico(minY, grafico, true).length,
+    formatarValorGrafico(maxY, grafico, true).length,
+    2,
+  );
+  const maxLinhasX = Math.max(1, ...registros.map((r) => quebrarLinhasRotulo(r.rotulo, 18).length));
+  const left = grafico.eixos === false ? 18 : Math.max(44, Math.min(80, Math.round(maxYLabelLen * 7.8 + 14)));
+  const right = temAnotacoesDireita ? w - 196 : w - 16;
+  const top = grafico.mostrarValores && grafico.posicaoValores !== 'dentro' ? 24 : 18;
+  const bottom = h - (24 + maxLinhasX * 14);
   const plotW = right - left;
   const plotH = bottom - top;
   const mapY = (v: number) => bottom - ((v - minY) / spanY) * plotH;
-  const baseY = mapY(0);
+  const baseY = mapY(Math.max(minY, Math.min(maxY, 0)));
 
+  const passosGrade = minY === 0 && maxY === 100 ? [0, 0.2, 0.4, 0.6, 0.8, 1] : [0, 0.25, 0.5, 0.75, 1];
   const gradeY =
     grafico.eixos === false
       ? ''
-      : [0, 0.25, 0.5, 0.75, 1]
+      : passosGrade
           .map((p) => {
             const v = minY + spanY * p;
             const gy = mapY(v);
-            return `<line x1="${left}" y1="${gy.toFixed(1)}" x2="${right}" y2="${gy.toFixed(1)}" stroke="#e2e8f0" stroke-dasharray="3 3"/><text x="${left - 8}" y="${(gy + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="11.5">${esc(formatarNumeroCurto(v))}</text>`;
+            return `<line x1="${left}" y1="${gy.toFixed(1)}" x2="${right}" y2="${gy.toFixed(1)}" stroke="#e2e8f0" stroke-dasharray="3 3"/><text x="${left - 8}" y="${(gy + 4).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="11.5">${esc(formatarValorGrafico(v, grafico, true))}</text>`;
           })
           .join('') +
         `<line x1="${left}" y1="${baseY.toFixed(1)}" x2="${right}" y2="${baseY.toFixed(1)}" stroke="#94a3b8"/>`;
+
+  const refsSvg = renderLinhasReferenciaHorizontal(
+    refs.filter((r) => dentroDoEixo(r.valor)),
+    left,
+    right,
+    bottom,
+    mapY,
+  );
 
   if (grafico.tipo === 'dispersao') {
     const xs = registros.map((r) => (Number.isFinite(r.xNum) ? r.xNum : r.xFallback));
@@ -298,7 +537,7 @@ function renderCartesiano(
             .map((p) => {
               const v = minX + spanX * p;
               const gx = mapX(v);
-              return `<line x1="${gx.toFixed(1)}" y1="${top}" x2="${gx.toFixed(1)}" y2="${bottom}" stroke="#f1f5f9"/><text x="${gx.toFixed(1)}" y="${bottom + 20}" text-anchor="middle" fill="#64748b" font-size="11.5">${esc(formatarNumeroCurto(v))}</text>`;
+              return `<line x1="${gx.toFixed(1)}" y1="${top}" x2="${gx.toFixed(1)}" y2="${bottom}" stroke="#f1f5f9"/><text x="${gx.toFixed(1)}" y="${bottom + 20}" text-anchor="middle" fill="#64748b" font-size="11.5">${esc(formatarNumeroCurto(v, grafico.locale))}</text>`;
             })
             .join('');
 
@@ -308,25 +547,44 @@ function renderCartesiano(
         return registros
           .map((r) => {
             const yVal = r.valores[sIdx];
-            if (!Number.isFinite(yVal)) return '';
+            if (!Number.isFinite(yVal) || !dentroDoEixo(yVal!)) return '';
             const xVal = Number.isFinite(r.xNum) ? r.xNum : r.xFallback;
-            const opacidade = temDestaques && !r.destacada ? 0.28 : 0.92;
-            return `<g opacity="${opacidade}"><title>${esc(r.rotulo)} · ${esc(s.nome)} (${esc(formatarNumeroCurto(xVal))}, ${esc(formatarNumeroCurto(yVal!))})</title><circle cx="${mapX(xVal).toFixed(1)}" cy="${mapY(yVal!).toFixed(1)}" r="${r.destacada ? 7.5 : 5.5}" fill="${cor}" stroke="#ffffff" stroke-width="1.5"/></g>`;
+            const corPonto = r.destacada && grafico.corDestaque ? esc(grafico.corDestaque) : cor;
+            const opacidade = temDestaques && !r.destacada && !grafico.corDestaque ? 0.28 : 0.92;
+            return `<g opacity="${opacidade}"><title>${esc(r.rotulo)} · ${esc(s.nome)} (${esc(formatarNumeroCurto(xVal, grafico.locale))}, ${esc(formatarValorGrafico(yVal!, grafico))})</title><circle cx="${mapX(xVal).toFixed(1)}" cy="${mapY(yVal!).toFixed(1)}" r="${r.destacada ? 7.5 : 5.5}" fill="${corPonto}" stroke="#ffffff" stroke-width="1.5"/></g>`;
           })
           .join('');
       })
       .join('');
 
-    return { svg: envolverSvg(`${gradeY}${gradeX}${pontos}`, tituloAria, w, h), series, vazio: false };
+    return { svg: envolverSvg(`${gradeY}${gradeX}${pontos}${refsSvg}`, tituloAria, w, h), series, vazio: false };
   }
 
-  const passo = plotW / registros.length;
-  const xCentro = (i: number) => left + passo * (i + 0.5);
+  // Suporta separação visual extra antes de categorias escolhidas (ex.: "Semente 42 (simulação)").
+  const separarSet = new Set(grafico.separarAntesDe ?? []);
+  const folgaGrupo = 0.55;
+  const posicoes: number[] = [];
+  let cursorSlot = 0;
+  for (let i = 0; i < registros.length; i += 1) {
+    if (i > 0 && separarSet.has(registros[i]!.origIdx)) cursorSlot += folgaGrupo;
+    posicoes.push(cursorSlot + 0.5);
+    cursorSlot += 1;
+  }
+  const totalSlots = Math.max(1, cursorSlot);
+  const passo = plotW / totalSlots;
+  const xCentro = (i: number) => left + passo * posicoes[i]!;
+
   const rotulosX = registros
-    .map(
-      (r, i) =>
-        `<text x="${xCentro(i).toFixed(1)}" y="${bottom + 20}" text-anchor="middle" fill="${r.destacada ? '#0f172a' : '#475569'}" font-weight="${r.destacada ? '700' : '500'}" font-size="12.5">${esc(truncarRotulo(r.rotulo, 14))}</text>`,
-    )
+    .map((r, i) => {
+      const linhasRotulo = quebrarLinhasRotulo(r.rotulo, 18);
+      const cx = xCentro(i).toFixed(1);
+      const cor = r.destacada && !grafico.corDestaque ? '#0f172a' : '#475569';
+      const peso = r.destacada && !grafico.corDestaque ? '700' : '500';
+      const tspans = linhasRotulo
+        .map((linha, lIdx) => `<tspan x="${cx}" dy="${lIdx === 0 ? '0' : '14'}">${esc(linha)}</tspan>`)
+        .join('');
+      return `<text x="${cx}" y="${bottom + 18}" text-anchor="middle" fill="${cor}" font-weight="${peso}" font-size="12">${tspans}</text>`;
+    })
     .join('');
 
   if (grafico.tipo === 'linhas') {
@@ -337,49 +595,70 @@ function renderCartesiano(
           .map((r, i) => ({ r, i, v: r.valores[sIdx] }))
           .filter((p): p is { r: RegistroPlot; i: number; v: number } => Number.isFinite(p.v));
         if (!pontosValidos.length) return '';
-        const poly = `<polyline points="${pontosValidos.map((p) => `${xCentro(p.i).toFixed(1)},${mapY(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="${cor}" stroke-opacity="${temDestaques ? 0.55 : 1}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+        const poly = recortarPolilinha(
+          pontosValidos.map((p) => ({ x: xCentro(p.i), v: p.v })),
+          minY,
+          maxY,
+        )
+          .map(
+            (trecho) =>
+              `<polyline points="${trecho.map((p) => `${p.x.toFixed(1)},${mapY(p.v).toFixed(1)}`).join(' ')}" fill="none" stroke="${cor}" stroke-opacity="${temDestaques && !grafico.corDestaque ? 0.55 : 1}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`,
+          )
+          .join('');
         const marcadores = pontosValidos
+          .filter((p) => dentroDoEixo(p.v))
           .map((p) => {
             const cx = xCentro(p.i);
             const cy = mapY(p.v);
-            const opacidade = temDestaques && !p.r.destacada ? 0.3 : 1;
+            const corPonto = p.r.destacada && grafico.corDestaque ? esc(grafico.corDestaque) : cor;
+            const opacidade = temDestaques && !p.r.destacada && !grafico.corDestaque ? 0.3 : 1;
             const label = grafico.mostrarValores
-              ? `<text x="${cx.toFixed(1)}" y="${(cy - 10).toFixed(1)}" text-anchor="middle" fill="#334155" style="fill:#334155" font-size="11.5" font-weight="600">${esc(formatarNumeroCurto(p.v))}</text>`
+              ? `<text x="${cx.toFixed(1)}" y="${(cy - 10).toFixed(1)}" text-anchor="middle" fill="#334155" style="fill:#334155" font-size="11.5" font-weight="600">${esc(formatarValorGrafico(p.v, grafico))}</text>`
               : '';
-            return `<g opacity="${opacidade}"><title>${esc(p.r.rotulo)} · ${esc(s.nome)}: ${esc(formatarNumeroCurto(p.v))}</title><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${p.r.destacada ? 6.5 : 4.5}" fill="${cor}" stroke="#ffffff" stroke-width="1.6"/>${label}</g>`;
+            return `<g opacity="${opacidade}"><title>${esc(p.r.rotulo)} · ${esc(s.nome)}: ${esc(formatarValorGrafico(p.v, grafico))}</title><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${p.r.destacada ? 6.5 : 4.5}" fill="${corPonto}" stroke="#ffffff" stroke-width="1.6"/>${label}</g>`;
           })
           .join('');
         return poly + marcadores;
       })
       .join('');
-    return { svg: envolverSvg(`${gradeY}${linhasSvg}${rotulosX}`, tituloAria, w, h), series, vazio: false };
+    return { svg: envolverSvg(`${gradeY}${linhasSvg}${refsSvg}${rotulosX}`, tituloAria, w, h), series, vazio: false };
   }
 
-  const larguraGrupo = Math.min(passo * 0.78, Math.max(48, passo * 0.72));
+  const larguraGrupo = Math.min(passo * 0.72, Math.max(44, passo * 0.64));
   const larguraBar = Math.max(8, larguraGrupo / series.length);
   const barrasSvg = registros
     .map((r, i) => {
-      const opacidade = temDestaques && !r.destacada ? 0.3 : 1;
+      const opacidade = temDestaques && !r.destacada && !grafico.corDestaque ? 0.3 : 1;
       const inicioX = xCentro(i) - (larguraBar * series.length) / 2;
       return r.valores
         .map((v, sIdx) => {
           if (!Number.isFinite(v)) return '';
           const s = series[sIdx]!;
-          const cor = esc(s.cor);
+          const corRaw = r.destacada && grafico.corDestaque ? grafico.corDestaque : s.cor;
+          const cor = esc(corRaw);
           const bx = inicioX + sIdx * larguraBar;
-          const vy = mapY(v);
+          const vy = mapY(limitar(v, minY, maxY));
           const by = Math.min(vy, baseY);
-          const bh = Math.max(2, Math.abs(vy - baseY));
-          const valText = grafico.mostrarValores
-            ? `<text x="${(bx + larguraBar / 2).toFixed(1)}" y="${(v >= 0 ? by - 6 : by + bh + 13).toFixed(1)}" text-anchor="middle" fill="#334155" style="fill:#334155" font-size="11.5" font-weight="600">${esc(formatarNumeroCurto(v))}</text>`
-            : '';
-          return `<g opacity="${opacidade}"><title>${esc(r.rotulo)} · ${esc(s.nome)}: ${esc(formatarNumeroCurto(v))}</title><rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${Math.max(4, larguraBar - 3).toFixed(1)}" height="${bh.toFixed(1)}" rx="3.5" fill="${cor}"/>${valText}</g>`;
+          const bh = dentroDoEixo(v) ? Math.max(2, Math.abs(vy - baseY)) : Math.abs(vy - baseY);
+          const textoValor = formatarValorGrafico(v, grafico);
+          let valText = '';
+          if (grafico.mostrarValores) {
+            const dentro = grafico.posicaoValores === 'dentro' && bh >= 24 && larguraBar >= 28;
+            if (dentro) {
+              const rgb = parseCssColor(corRaw);
+              const corTexto = rgb ? pickAccessibleTextColor(rgb) : '#ffffff';
+              valText = `<text x="${(bx + larguraBar / 2).toFixed(1)}" y="${(by + bh / 2 + 4.5).toFixed(1)}" text-anchor="middle" fill="${corTexto}" style="fill:${corTexto}" font-size="12" font-weight="700">${esc(textoValor)}</text>`;
+            } else {
+              valText = `<text x="${(bx + larguraBar / 2).toFixed(1)}" y="${(v >= 0 ? by - 6 : by + bh + 13).toFixed(1)}" text-anchor="middle" fill="#334155" style="fill:#334155" font-size="11.5" font-weight="600">${esc(textoValor)}</text>`;
+            }
+          }
+          return `<g opacity="${opacidade}"><title>${esc(r.rotulo)} · ${esc(s.nome)}: ${esc(textoValor)}</title><rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${Math.max(4, larguraBar - 3).toFixed(1)}" height="${bh.toFixed(1)}" rx="2.5" fill="${cor}"/>${valText}</g>`;
         })
         .join('');
     })
     .join('');
 
-  return { svg: envolverSvg(`${gradeY}${barrasSvg}${rotulosX}`, tituloAria, w, h), series, vazio: false };
+  return { svg: envolverSvg(`${gradeY}${barrasSvg}${refsSvg}${rotulosX}`, tituloAria, w, h), series, vazio: false };
 }
 
 /** Gera SVG vetorial multi-série com aproveitamento compacto do viewBox. */
@@ -391,8 +670,10 @@ export function gerarGraficoTabelaSvg(params: {
   destaques?: number[];
   indicesVisiveis?: number[];
   parseNumero: (valor: unknown) => number;
+  locale?: string;
 }): ResultadoGraficoSvg {
-  const { cabecalhos, linhas, grafico, colunasNumericas, parseNumero } = params;
+  const { cabecalhos, linhas, colunasNumericas, parseNumero } = params;
+  const grafico: GraficoDesenhado = { ...params.grafico, locale: params.locale ?? 'pt-BR' };
   const destaques = new Set(params.destaques ?? []);
   const indices = params.indicesVisiveis ?? linhas.map((_, i) => i);
   const colunaX = cabecalhos.length ? Math.max(0, Math.min(cabecalhos.length - 1, grafico.colunaX ?? 0)) : 0;

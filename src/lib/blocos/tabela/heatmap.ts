@@ -142,10 +142,10 @@ export function interpolarPaleta(stops: RgbColor[], normalizado: number): RgbCol
 }
 
 /** Formata número curto PT-BR compartilhado entre legendas de heatmap e gráficos. */
-export function formatarNumeroCurto(n: number): string {
+export function formatarNumeroCurto(n: number, locale = 'pt-BR'): string {
   if (!Number.isFinite(n)) return '—';
-  if (Math.abs(n) >= 1000 && Number.isInteger(n)) return n.toLocaleString('pt-BR');
-  return Number(n.toPrecision(4)).toLocaleString('pt-BR');
+  if (Math.abs(n) >= 1000 && Number.isInteger(n)) return n.toLocaleString(locale);
+  return Number(n.toPrecision(4)).toLocaleString(locale);
 }
 
 /** Resolve quais colunas numéricas participam do mapa de calor. */
@@ -243,6 +243,7 @@ export function estiloCelulaMapaCalor(
 export function legendaMapaCalor(
   intervaloGlobal: IntervaloNumerico | null,
   config: MapaCalorTabela | undefined,
+  locale?: string,
 ): MetadadosLegendaCalor | null {
   if (!config?.ativo || !intervaloGlobal) return null;
   const stops = resolverStopsPaleta(config.paleta, config.cor);
@@ -253,9 +254,9 @@ export function legendaMapaCalor(
     .join(', ');
   const meio = (intervaloGlobal.min + intervaloGlobal.max) / 2;
   return {
-    minFormatado: formatarNumeroCurto(intervaloGlobal.min),
-    medioFormatado: formatarNumeroCurto(meio),
-    maxFormatado: formatarNumeroCurto(intervaloGlobal.max),
+    minFormatado: formatarNumeroCurto(intervaloGlobal.min, locale),
+    medioFormatado: formatarNumeroCurto(meio, locale),
+    maxFormatado: formatarNumeroCurto(intervaloGlobal.max, locale),
     gradienteCss: `linear-gradient(90deg, ${gradienteCss})`,
     escala: config.escala ?? PADROES_TABELA.escalaCalor,
   };

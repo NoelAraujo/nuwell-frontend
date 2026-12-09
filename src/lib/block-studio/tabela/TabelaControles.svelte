@@ -4,8 +4,11 @@
     INTENSIDADE_CALOR_MIN,
     PADROES_TABELA,
     type DadosTabela,
+    type EstiloLinhaReferencia,
     type GraficoTabela,
+    type LinhaReferenciaGrafico,
     type MapaCalorTabela,
+    type PosicaoValoresGrafico,
     type AlinhamentoTabela,
     type OperacaoResumoTabela,
   } from '../../blocos/tabela/modelo';
@@ -14,6 +17,7 @@
   import EquacaoPaletaDropdown from '../equacao/EquacaoPaletaDropdown.svelte';
   import { sessaoEstudio } from '../sessao.svelte';
   import { criarBlocoFiguraDoGrafico, gerarGraficoTabelaSvg } from '../../blocos/tabela/grafico';
+  import { idioma } from '../../state/idioma.svelte';
   import {
     clonarLinhas,
     dadosParaCsv,
@@ -95,6 +99,61 @@
     const proximo = { ...grafico, ...patch };
     if (proximo.series?.length) proximo.serie = proximo.series[0];
     sessaoEstudio.atualizarDados({ grafico: proximo });
+  }
+
+  function alternarSeparacaoAntes(indice: number) {
+    const atual = grafico.separarAntesDe ?? [];
+    const proximo = atual.includes(indice)
+      ? atual.filter((i) => i !== indice)
+      : [...atual, indice].sort((a, b) => a - b);
+    atualizarGrafico({ separarAntesDe: proximo.length ? proximo : undefined });
+  }
+
+  function adicionarLinhaReferencia(nova?: Partial<LinhaReferenciaGrafico>) {
+    const atual = grafico.linhasReferencia ?? [];
+    if (atual.length >= 12) return;
+    const item: LinhaReferenciaGrafico = {
+      valor: nova?.valor ?? 0,
+      rotulo: nova?.rotulo ?? 'Referência',
+      cor: nova?.cor ?? '#64748b',
+      estilo: nova?.estilo ?? 'tracejada',
+      espessura: nova?.espessura ?? 1.8,
+      negrito: nova?.negrito ?? false,
+    };
+    atualizarGrafico({ linhasReferencia: [...atual, item], ativo: true });
+  }
+
+  function adicionarLinhaMedia() {
+    const col = seriesSelecionadas[0];
+    if (col === undefined) return;
+    const vals = linhas.map((l) => numerico(l[col])).filter((v) => Number.isFinite(v));
+    if (!vals.length) return;
+    const media = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const variancia = vals.length > 1 ? vals.reduce((acc, v) => acc + (v - media) ** 2, 0) / (vals.length - 1) : 0;
+    const dp = Math.sqrt(variancia);
+    const casas = grafico.casasDecimais ?? 1;
+    const sufixo = grafico.sufixoValor ?? '';
+    const fmt = (n: number) =>
+      n.toLocaleString(idioma.atual, { minimumFractionDigits: casas, maximumFractionDigits: casas });
+    adicionarLinhaReferencia({
+      valor: Number(media.toFixed(casas + 1)),
+      rotulo: vals.length > 1 ? `Média\n${fmt(media)} ± ${fmt(dp)}${sufixo}` : `Média: ${fmt(media)}${sufixo}`,
+      cor: '#d99b00',
+      estilo: 'solida',
+      espessura: 2.5,
+      negrito: true,
+    });
+  }
+
+  function atualizarLinhaReferencia(idx: number, patch: Partial<LinhaReferenciaGrafico>) {
+    const atual = grafico.linhasReferencia ?? [];
+    const proximas = atual.map((item, i) => (i === idx ? { ...item, ...patch } : item));
+    atualizarGrafico({ linhasReferencia: proximas });
+  }
+
+  function removerLinhaReferencia(idx: number) {
+    const proximas = (grafico.linhasReferencia ?? []).filter((_, i) => i !== idx);
+    atualizarGrafico({ linhasReferencia: proximas.length ? proximas : undefined });
   }
 
   function editarCelulaSelecionada(valor: string) {
@@ -251,6 +310,7 @@
   function gerarGraficoDaTabela() {
     if (!dados) return null;
     return gerarGraficoTabelaSvg({
+      locale: idioma.atual,
       cabecalhos,
       linhas,
       grafico,
@@ -743,8 +803,38 @@
         paletas={HEATMAP_PALETTES}
         valor={grafico.paleta ?? PADROES_TABELA.paletaGrafico}
         rotulo="Paleta das séries"
-        onchange={(chave) => atualizarGrafico({ paleta: chave })}
+        onchange={(chave) => atualizarGrafico({ paleta: chave, cor: undefined })}
       />
+      {#if grafico.tipo !== 'pizza'}
+        <div class="tbl-color-pair">
+          <label class="studio-control-field">
+            <span>Cor principal</span>
+            <div class="tbl-color-row">
+              <input
+                type="color"
+                value={grafico.cor ?? '#124899'}
+                oninput={(e) => atualizarGrafico({ cor: e.currentTarget.value, paleta: undefined })}
+              />
+              {#if grafico.cor}
+                <button type="button" onclick={() => atualizarGrafico({ cor: undefined })}>Usar paleta</button>
+              {/if}
+            </div>
+          </label>
+          <label class="studio-control-field">
+            <span>Cor do destaque</span>
+            <div class="tbl-color-row">
+              <input
+                type="color"
+                value={grafico.corDestaque ?? '#072a4f'}
+                oninput={(e) => atualizarGrafico({ corDestaque: e.currentTarget.value })}
+              />
+              {#if grafico.corDestaque}
+                <button type="button" onclick={() => atualizarGrafico({ corDestaque: undefined })}>Limpar</button>
+              {/if}
+            </div>
+          </label>
+        </div>
+      {/if}
       <label class="studio-control-field">
         <span>Título do gráfico</span>
         <input
@@ -766,12 +856,160 @@
       {@render campoSwitch('Mostrar valores', grafico.mostrarValores === true, () =>
         atualizarGrafico({ mostrarValores: !grafico.mostrarValores }),
       )}
+      {#if grafico.mostrarValores && grafico.tipo === 'barras'}
+        <label class="studio-control-field">
+          <span>Posição dos valores</span>
+          <select
+            value={grafico.posicaoValores ?? 'fora'}
+            onchange={(e) => atualizarGrafico({ posicaoValores: e.currentTarget.value as PosicaoValoresGrafico })}
+          >
+            <option value="fora">Acima da barra</option>
+            <option value="dentro">Dentro da barra</option>
+          </select>
+        </label>
+      {/if}
+      {#if grafico.tipo !== 'pizza'}
+        <div class="tbl-color-pair">
+          <label class="studio-control-field">
+            <span>Sufixo / unidade</span>
+            <input
+              type="text"
+              maxlength="12"
+              placeholder="Ex.: %, ms"
+              value={grafico.sufixoValor ?? ''}
+              oninput={(e) => atualizarGrafico({ sufixoValor: e.currentTarget.value || undefined })}
+            />
+          </label>
+          <label class="studio-control-field">
+            <span>Casas decimais</span>
+            <select
+              value={grafico.casasDecimais === undefined ? '' : String(grafico.casasDecimais)}
+              onchange={(e) =>
+                atualizarGrafico({
+                  casasDecimais: e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value),
+                })}
+            >
+              <option value="">Auto</option>
+              <option value="0">0</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </select>
+          </label>
+        </div>
+        <div class="tbl-color-pair">
+          <label class="studio-control-field">
+            <span>Eixo Y mínimo</span>
+            <input
+              type="number"
+              step="any"
+              placeholder="Auto"
+              value={grafico.eixoYMin ?? ''}
+              oninput={(e) => {
+                const v = e.currentTarget.value.trim();
+                atualizarGrafico({ eixoYMin: v === '' ? undefined : Number(v) });
+              }}
+            />
+          </label>
+          <label class="studio-control-field">
+            <span>Eixo Y máximo</span>
+            <input
+              type="number"
+              step="any"
+              placeholder="Auto"
+              value={grafico.eixoYMax ?? ''}
+              oninput={(e) => {
+                const v = e.currentTarget.value.trim();
+                atualizarGrafico({ eixoYMax: v === '' ? undefined : Number(v) });
+              }}
+            />
+          </label>
+        </div>
+      {/if}
       {@render campoSwitch('Mostrar legenda', grafico.legenda !== false, () =>
         atualizarGrafico({ legenda: grafico.legenda === false }),
       )}
       {@render campoSwitch('Mostrar grade e eixos', grafico.eixos !== false, () =>
         atualizarGrafico({ eixos: grafico.eixos === false }),
       )}
+      {#if (grafico.tipo === 'barras' || grafico.tipo === 'linhas') && linhas.length > 1}
+        <fieldset class="settings-subsection">
+          <legend>Separação visual entre grupos</legend>
+          <div class="tbl-checks">
+            {#each linhas.slice(1) as linha, relIdx (relIdx + 1)}
+              {@const idxReal = relIdx + 1}
+              <label class="tbl-check-item">
+                <span>Antes de “{linha[grafico.colunaX ?? 0] || `Linha ${idxReal + 1}`}”</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  class="studio-switch-input"
+                  checked={(grafico.separarAntesDe ?? []).includes(idxReal)}
+                  onchange={() => alternarSeparacaoAntes(idxReal)}
+                />
+              </label>
+            {/each}
+          </div>
+        </fieldset>
+      {/if}
+      {#if grafico.tipo !== 'pizza'}
+        <fieldset class="settings-subsection">
+          <legend>Linhas de referência e anotações</legend>
+          <div class="studio-control-actions">
+            <button type="button" onclick={adicionarLinhaMedia}>+ Média (± DP)</button>
+            <button type="button" onclick={() => adicionarLinhaReferencia()}>+ Nova linha</button>
+          </div>
+          {#each grafico.linhasReferencia ?? [] as ref, idx (idx)}
+            <div class="tbl-ref-card">
+              <div class="tbl-ref-row">
+                <input
+                  type="number"
+                  step="any"
+                  aria-label="Valor da linha de referência"
+                  value={ref.valor}
+                  oninput={(e) => {
+                    const n = Number(e.currentTarget.value);
+                    if (e.currentTarget.value !== '' && Number.isFinite(n)) atualizarLinhaReferencia(idx, { valor: n });
+                  }}
+                />
+                <select
+                  aria-label="Estilo da linha"
+                  value={ref.estilo ?? 'solida'}
+                  onchange={(e) =>
+                    atualizarLinhaReferencia(idx, { estilo: e.currentTarget.value as EstiloLinhaReferencia })}
+                >
+                  <option value="solida">Sólida</option>
+                  <option value="tracejada">Tracejada</option>
+                  <option value="pontilhada">Pontilhada</option>
+                </select>
+                <input
+                  type="color"
+                  aria-label="Cor da linha"
+                  value={ref.cor ?? '#64748b'}
+                  oninput={(e) => atualizarLinhaReferencia(idx, { cor: e.currentTarget.value })}
+                />
+                <button type="button" aria-label="Remover linha" onclick={() => removerLinhaReferencia(idx)}>×</button>
+              </div>
+              <textarea
+                rows="2"
+                aria-label="Rótulo da linha de referência"
+                placeholder="Rótulo lateral (Enter quebra linha)"
+                value={ref.rotulo}
+                oninput={(e) => atualizarLinhaReferencia(idx, { rotulo: e.currentTarget.value })}></textarea>
+              <label class="tbl-check-item">
+                <span>Rótulo em negrito</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  class="studio-switch-input"
+                  checked={ref.negrito === true}
+                  onchange={() => atualizarLinhaReferencia(idx, { negrito: !ref.negrito })}
+                />
+              </label>
+            </div>
+          {/each}
+        </fieldset>
+      {/if}
       <div class="studio-control-actions">
         <button type="button" class="primary" onclick={inserirGraficoComoBloco}>
           Inserir gráfico como bloco ao lado
@@ -824,5 +1062,48 @@
     background: var(--panel);
     color: var(--ink);
     resize: vertical;
+  }
+  .tbl-color-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .tbl-color-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tbl-color-row input[type='color'] {
+    width: 34px;
+    height: 30px;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    cursor: pointer;
+  }
+  .tbl-ref-card {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface-sunken);
+  }
+  .tbl-ref-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 34px 28px;
+    gap: 6px;
+    align-items: center;
+  }
+  .tbl-ref-row input[type='color'] {
+    width: 34px;
+    height: 28px;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    cursor: pointer;
   }
 </style>

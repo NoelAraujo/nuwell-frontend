@@ -48,6 +48,18 @@ export interface MapaCalorTabela {
   ocultarValores?: boolean;
 }
 
+export type PosicaoValoresGrafico = 'fora' | 'dentro';
+export type EstiloLinhaReferencia = 'solida' | 'tracejada' | 'pontilhada';
+
+export interface LinhaReferenciaGrafico {
+  valor: number;
+  rotulo: string;
+  cor?: string;
+  estilo?: EstiloLinhaReferencia;
+  espessura?: number;
+  negrito?: boolean;
+}
+
 export interface GraficoTabela {
   ativo?: boolean;
   visao?: VisaoGraficoTabela;
@@ -58,11 +70,22 @@ export interface GraficoTabela {
   serie?: number;
   paleta?: string;
   cor?: string;
+  /** Cor alternativa aplicada às barras/linhas destacadas (em vez de esmaecer as demais). */
+  corDestaque?: string;
   titulo?: string;
   fonte?: string;
   legenda?: boolean;
   eixos?: boolean;
   mostrarValores?: boolean;
+  posicaoValores?: PosicaoValoresGrafico;
+  sufixoValor?: string;
+  casasDecimais?: number;
+  eixoYMin?: number;
+  eixoYMax?: number;
+  /** Índices de linhas antes dos quais inserir espaço visual extra no eixo categórico. */
+  separarAntesDe?: number[];
+  /** Linhas horizontais (ou verticais nas barras horizontais) de referência com anotação lateral. */
+  linhasReferencia?: LinhaReferenciaGrafico[];
   proporcaoPainel?: number;
 }
 
@@ -206,6 +229,34 @@ function normalizarMapaCalor(raw: unknown, largura: number): MapaCalorTabela | u
   return mapa;
 }
 
+const POSICOES_VALORES_VALIDAS = new Set<PosicaoValoresGrafico>(['fora', 'dentro']);
+const ESTILOS_LINHA_REF_VALIDOS = new Set<EstiloLinhaReferencia>(['solida', 'tracejada', 'pontilhada']);
+
+function normalizarLinhasReferencia(raw: unknown): LinhaReferenciaGrafico[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const resultado: LinhaReferenciaGrafico[] = [];
+  for (const item of raw) {
+    const o = objetoPlano(item);
+    if (!o || typeof o.valor !== 'number' || !Number.isFinite(o.valor)) continue;
+    const linha: LinhaReferenciaGrafico = {
+      valor: o.valor,
+      rotulo: typeof o.rotulo === 'string' ? o.rotulo.slice(0, 140) : '',
+    };
+    const cor = sanitizarCorCss(o.cor);
+    if (cor) linha.cor = cor;
+    if (ESTILOS_LINHA_REF_VALIDOS.has(o.estilo as EstiloLinhaReferencia)) {
+      linha.estilo = o.estilo as EstiloLinhaReferencia;
+    }
+    if (typeof o.espessura === 'number' && Number.isFinite(o.espessura)) {
+      linha.espessura = Math.max(1, Math.min(4, Math.round(o.espessura * 2) / 2));
+    }
+    if (typeof o.negrito === 'boolean') linha.negrito = o.negrito;
+    resultado.push(linha);
+    if (resultado.length >= 12) break;
+  }
+  return resultado.length ? resultado : undefined;
+}
+
 function normalizarGrafico(raw: unknown, largura: number): GraficoTabela | undefined {
   const obj = objetoPlano(raw);
   if (!obj) return undefined;
@@ -248,11 +299,36 @@ function normalizarGrafico(raw: unknown, largura: number): GraficoTabela | undef
   if (typeof obj.paleta === 'string' && obj.paleta.trim()) grafico.paleta = obj.paleta.trim();
   const corSegura = sanitizarCorCss(obj.cor);
   if (corSegura) grafico.cor = corSegura;
+  const corDestaqueSegura = sanitizarCorCss(obj.corDestaque);
+  if (corDestaqueSegura) grafico.corDestaque = corDestaqueSegura;
   if (typeof obj.titulo === 'string') grafico.titulo = obj.titulo;
   if (typeof obj.fonte === 'string') grafico.fonte = obj.fonte;
   if (typeof obj.legenda === 'boolean') grafico.legenda = obj.legenda;
   if (typeof obj.eixos === 'boolean') grafico.eixos = obj.eixos;
   if (typeof obj.mostrarValores === 'boolean') grafico.mostrarValores = obj.mostrarValores;
+  if (POSICOES_VALORES_VALIDAS.has(obj.posicaoValores as PosicaoValoresGrafico)) {
+    grafico.posicaoValores = obj.posicaoValores as PosicaoValoresGrafico;
+  }
+  if (typeof obj.sufixoValor === 'string' && obj.sufixoValor.length > 0) {
+    grafico.sufixoValor = obj.sufixoValor.slice(0, 12);
+  }
+  if (typeof obj.casasDecimais === 'number' && Number.isInteger(obj.casasDecimais)) {
+    grafico.casasDecimais = Math.max(0, Math.min(4, obj.casasDecimais));
+  }
+  if (typeof obj.eixoYMin === 'number' && Number.isFinite(obj.eixoYMin)) {
+    grafico.eixoYMin = obj.eixoYMin;
+  }
+  if (typeof obj.eixoYMax === 'number' && Number.isFinite(obj.eixoYMax)) {
+    grafico.eixoYMax = obj.eixoYMax;
+  }
+  if (Array.isArray(obj.separarAntesDe)) {
+    const sep = [
+      ...new Set(obj.separarAntesDe.filter((i): i is number => typeof i === 'number' && Number.isInteger(i) && i > 0)),
+    ].sort((a, b) => a - b);
+    if (sep.length) grafico.separarAntesDe = sep;
+  }
+  const refs = normalizarLinhasReferencia(obj.linhasReferencia);
+  if (refs) grafico.linhasReferencia = refs;
   if (typeof obj.proporcaoPainel === 'number' && Number.isFinite(obj.proporcaoPainel)) {
     grafico.proporcaoPainel = Math.max(30, Math.min(70, Math.round(obj.proporcaoPainel)));
   }
@@ -333,6 +409,10 @@ export function tirarPadroesTabela(dados: Record<string, unknown>): Record<strin
     if (g.legenda === true) delete g.legenda;
     if (g.eixos === true) delete g.eixos;
     if (g.mostrarValores === false) delete g.mostrarValores;
+    if (g.posicaoValores === 'fora') delete g.posicaoValores;
+    if (!g.sufixoValor) delete g.sufixoValor;
+    if (g.separarAntesDe && g.separarAntesDe.length === 0) delete g.separarAntesDe;
+    if (g.linhasReferencia && g.linhasReferencia.length === 0) delete g.linhasReferencia;
     if (g.proporcaoPainel === PADROES_TABELA.proporcaoPainel) delete g.proporcaoPainel;
     if (g.series?.length) g.serie = g.series[0];
     if (!g.ativo && !g.visao && !g.titulo && !g.fonte) {

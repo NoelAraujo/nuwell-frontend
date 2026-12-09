@@ -234,6 +234,7 @@ export function calcularLinhaResumo(
   linhas: string[][],
   operacao: OperacaoResumoTabela,
   colunasNumericas?: number[],
+  locale = 'pt-BR',
 ): string[] {
   const numericas = new Set(colunasNumericas ?? detectarColunasNumericas(cabecalhos, linhas));
   return cabecalhos.map((_, col) => {
@@ -255,7 +256,7 @@ export function calcularLinhaResumo(
     }
     if (!count) return '—';
     const res = operacao === 'soma' ? soma : operacao === 'media' ? soma / count : operacao === 'min' ? min : max;
-    return Number(res.toPrecision(5)).toLocaleString('pt-BR');
+    return Number(res.toPrecision(5)).toLocaleString(locale);
   });
 }
 

@@ -16,6 +16,7 @@
     resolverStopsPaleta,
   } from '../../blocos/tabela/heatmap';
   import { gerarGraficoTabelaSvg } from '../../blocos/tabela/grafico';
+  import { idioma } from '../../state/idioma.svelte';
   import {
     calcularLinhaResumo,
     clonarLinhas,
@@ -114,7 +115,7 @@
   });
   const legendaCalor = $derived.by(() => {
     if (!calor?.ativo || !intervalosCalor?.global) return null;
-    return legendaMapaCalor(intervalosCalor.global, calor);
+    return legendaMapaCalor(intervalosCalor.global, calor, idioma.atual);
   });
 
   const vistaEfetiva = $derived.by<'tabela' | 'heatmap' | 'grafico' | 'ambos'>(() => {
@@ -129,6 +130,7 @@
   const resultadoGrafico = $derived(
     dados && (vistaEfetiva === 'grafico' || vistaEfetiva === 'ambos')
       ? gerarGraficoTabelaSvg({
+          locale: idioma.atual,
           cabecalhos,
           linhas,
           grafico,
@@ -147,6 +149,7 @@
       visiveis.map((v) => v.linha),
       estilo.resumo.operacao,
       colunasNumericas,
+      idioma.atual,
     );
   });
 
