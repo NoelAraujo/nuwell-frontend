@@ -24,7 +24,9 @@
   const equationNumbers = $derived(numerarEquacoes(editor.slides));
   const slideRatio = $derived(editor.slideWidthPx / editor.slideHeightPx);
   const escalaPdf = $derived(pdfPreferencias.normalizarZoom ? '1' : contentScale.css);
-  const alturaAcompanhaPdf = $derived(pdfPreferencias.normalizarZoom ? true : contentScale.alturaAcompanha);
+  // Página de PDF tem altura fixa (`overflow: hidden`): `alturaAcompanha: true`
+  // desligava `limitarConteudo` e deixava figuras/blocos ultrapassarem a base da folha.
+  const alturaAcompanhaPdf = false;
 
   /** Move `#pdf-export-root` para filho direto de `document.body` (evita herdar overflow/altura do editor). */
   function portalBody(node: HTMLElement) {
@@ -86,6 +88,9 @@
         .filter((image) => image.getAttribute('src'))
         .map((image) => image.decode().catch(() => {})),
     );
+    exportRoot.querySelectorAll<HTMLElement>('[data-block]').forEach((block) => {
+      block.dispatchEvent(new Event('contentgeometryfitnow'));
+    });
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     capturarCanvasesParaImpressao(exportRoot);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

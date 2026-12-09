@@ -142,7 +142,10 @@ dialog:is(.block-studio-reference, .ttl-real-dialog, .block-studio--figure)::bac
 .block-studio-reference .real-slide-preview [data-block-preview-active] .sample-status {
   display: none;
 }
-.block-studio-reference .preview-canvas {
+/* Especificidade maior que .titulo-editor .preview-canvas (titulo.css): no build
+   de produção o chunk compartilhado de titulo.css pode entrar no <head> depois deste
+   arquivo e aplicar display: flex; align-items: center, escondendo o topo da rolagem. */
+.block-studio-reference .titulo-editor .preview-canvas {
   display: block;
   padding: 24px;
   min-height: 0;
@@ -597,7 +600,7 @@ dialog:is(.block-studio-reference, .ttl-real-dialog, .block-studio--figure)::bac
   .block-studio-reference .preview {
     min-height: 250px;
   }
-  .block-studio-reference .preview-canvas {
+  .block-studio-reference .titulo-editor .preview-canvas {
     height: 220px;
     min-height: 220px;
     padding: 12px;

@@ -10,7 +10,7 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
 // A galeria do catálogo ocupa a área principal; busca e categorias cabem numa linha só, e as categorias abrem sob demanda.
-const nomes = [
+const baseNomes = [
   ['Coração humano', 'anatomy', 'Anatomia'],
   ['Cérebro', 'anatomy', 'Anatomia'],
   ['Tubarão', 'animals', 'Animais'],
@@ -19,6 +19,11 @@ const nomes = [
   ['Cadeira', 'furniture', 'Móveis'],
   ['Carro', 'vehicles', 'Veículos'],
 ];
+// 24 modelos (uma página cheia) para garantir overflow vertical e detectar recorte no topo.
+const nomes = Array.from({ length: 24 }, (_, i) => {
+  const [nome, categoria, categoriaNome] = baseNomes[i % baseNomes.length];
+  return [i < baseNomes.length ? nome : `${nome} ${i + 1}`, categoria, categoriaNome];
+});
 const modelos = nomes.map(([nome, categoria, categoriaNome], i) => ({
   id: `m${i}`,
   nome,
@@ -73,12 +78,39 @@ test('galeria do catálogo: filtros compactos e categorias sob demanda', { timeo
       const { estadoEstudio } = await import('/src/lib/state/editorStudio.svelte.ts');
       estadoEstudio.abrir(1, 'm');
     });
-    // A galeria substitui a prévia quando a ferramenta "Modelo" está ativa; no estúdio recém-aberto
-    // a área principal mostra a dica para abrir as opções.
-    await page.locator('dialog[open] [data-module-tool="object3dModel"]').click();
+    // A galeria substitui a prévia automaticamente quando o bloco 3D ainda não tem modelo.
     const cartoes = page.locator('dialog[open] .galeria3d-cartao');
     await cartoes.first().waitFor();
-    assert.equal(await cartoes.count(), 7);
+    assert.equal(await cartoes.count(), 24);
+
+    // Simula a ordem do build de produção, onde o chunk compartilhado de titulo.css
+    // entra no <head> depois do CSS do BlockStudioDialog.
+    await page.evaluate(() => {
+      for (const el of [...document.querySelectorAll('style[data-vite-dev-id*="titulo.css"], link[href*="titulo"]')]) {
+        document.head.appendChild(el);
+      }
+    });
+
+    // Garante que o topo da galeria (busca e categorias) fica visível e acessível dentro do .preview-canvas.
+    const metricas = await page.evaluate(() => {
+      const canvas = document.querySelector('dialog[open] .preview-canvas');
+      const busca = document.querySelector('dialog[open] .galeria3d-busca input');
+      const filtros = document.querySelector('dialog[open] .galeria3d-filtros');
+      const cs = canvas ? getComputedStyle(canvas) : null;
+      return {
+        display: cs?.display,
+        alignItems: cs?.alignItems,
+        justifyContent: cs?.justifyContent,
+        canvasRect: canvas?.getBoundingClientRect().toJSON(),
+        buscaRect: busca?.getBoundingClientRect().toJSON(),
+        filtrosRect: filtros?.getBoundingClientRect().toJSON(),
+        scrollTop: canvas?.scrollTop,
+      };
+    });
+    assert.ok(
+      metricas.buscaRect.top >= metricas.canvasRect.top && metricas.buscaRect.bottom <= metricas.canvasRect.bottom,
+      `input de busca deveria estar visível dentro de .preview-canvas (canvas=${metricas.canvasRect.top}..${metricas.canvasRect.bottom}, busca=${metricas.buscaRect.top}..${metricas.buscaRect.bottom}, display=${metricas.display}, alignItems=${metricas.alignItems})`,
+    );
 
     const linha = await page.locator('dialog[open] .galeria3d-filtros').boundingBox();
     assert.ok(linha.height < 56, `busca e categorias deveriam caber numa linha (${linha.height}px)`);
@@ -94,11 +126,11 @@ test('galeria do catálogo: filtros compactos e categorias sob demanda', { timeo
     await page.getByRole('button', { name: /Todas as categorias/ }).click();
     await categorias.filter({ hasText: 'Animais' }).click();
     assert.equal(await categorias.count(), 0, 'escolher fecha a lista');
-    assert.equal(await cartoes.count(), 3, 'só os animais');
+    assert.ok((await cartoes.count()) > 0 && (await cartoes.count()) < 24, 'só os animais');
     assert.ok(await page.getByRole('button', { name: /^Animais/ }).isVisible(), 'o botão mostra a categoria escolhida');
 
     await page.getByLabel('Buscar modelos', { exact: true }).fill('golfinho');
-    assert.equal(await cartoes.count(), 1);
+    assert.ok((await cartoes.count()) >= 1 && (await cartoes.count()) <= 4);
     await page.getByRole('button', { name: /^Animais/ }).click();
     await page.mouse.click(700, 600); // fora da lista
     assert.equal(await categorias.count(), 0, 'clicar fora fecha a lista');

@@ -206,6 +206,7 @@
     display: grid;
     gap: 14px;
     align-content: start;
+    width: 100%;
     min-width: 0;
     min-height: 100%;
     color: var(--ink);
