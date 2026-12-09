@@ -7,7 +7,8 @@ COPY . .
 # URL do backend das atividades ao vivo, embutida no bundle (Railway repassa variáveis do serviço como ARG).
 ARG VITE_API_URL=""
 ARG VITE_BACKEND_ENABLED="true"
-ENV VITE_API_URL=$VITE_API_URL VITE_BACKEND_ENABLED=$VITE_BACKEND_ENABLED
+ARG VITE_COLAB="false"
+ENV VITE_API_URL=$VITE_API_URL VITE_BACKEND_ENABLED=$VITE_BACKEND_ENABLED VITE_COLAB=$VITE_COLAB
 RUN npm run build
 
 FROM node:24-alpine
