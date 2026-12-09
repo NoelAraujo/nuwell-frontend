@@ -58,7 +58,7 @@
   let popupEl = $state<HTMLElement>();
   let firstButton = $state<HTMLButtonElement>();
   let anchorEl = $state<HTMLElement>();
-  let menu = $state<'unir' | 'resolver' | 'cor' | 'tema' | null>(null);
+  let menu = $state<'unir' | 'resolver' | 'cor' | 'tema' | 'tamanho' | null>(null);
   let point = $state({ left: 12, top: 12, above: true });
   let popupPoint = $state({ left: 12, top: 12 });
 
@@ -98,6 +98,20 @@
       ...block.data,
       linguagem: linguagem === 'plaintext' ? '' : linguagem,
     });
+  }
+
+  const escalaImagemAtual = $derived(block.type === 'figura' ? Math.round((block.data.escalaImagem ?? 1) * 100) : 100);
+
+  function alterarEscalaImagem(percentual: number) {
+    if (block.type !== 'figura') return;
+    const clamped = Math.max(1, Math.min(200, Math.round(percentual)));
+    const proximo = { ...block.data };
+    if (clamped === 100) {
+      delete proximo.escalaImagem;
+    } else {
+      proximo.escalaImagem = Math.round(clamped) / 100;
+    }
+    editor.updateBlockContent(editor.slide.id, block.id, proximo);
   }
 
   const linguagemPersonalizada = $derived(
@@ -328,11 +342,11 @@
     fechar(false);
   }
 
-  function alternarMenu(qual: 'unir' | 'resolver' | 'cor' | 'tema') {
+  function alternarMenu(qual: 'unir' | 'resolver' | 'cor' | 'tema' | 'tamanho') {
     menu = menu === qual ? null : qual;
     void tick().then(() => {
       position();
-      popupEl?.querySelector<HTMLButtonElement>('button')?.focus();
+      popupEl?.querySelector<HTMLElement>('input[type="range"], button')?.focus();
     });
   }
 
@@ -511,6 +525,19 @@
           {label('Cor', 'Color')}
         </button>
       {/if}
+      {#if block.type === 'figura'}
+        <button
+          type="button"
+          class="block-tools-action"
+          aria-haspopup="dialog"
+          aria-expanded={menu === 'tamanho'}
+          aria-pressed={menu === 'tamanho'}
+          onclick={() => alternarMenu('tamanho')}
+        >
+          <Icon name="slide-size" />
+          {escalaImagemAtual === 100 ? label('Tamanho', 'Size') : `${label('Tamanho', 'Size')} ${escalaImagemAtual}%`}
+        </button>
+      {/if}
       <button type="button" class="block-tools-action" aria-haspopup="dialog" onclick={abrirEstudio}>
         <Icon name="sliders" />{label('Configurar bloco', 'Configure block')}
       </button>
@@ -668,6 +695,43 @@
           linkHarmony={true}
           oninput={(val) => aplicarCorBloco({ borda: val })}
         />
+      </div>
+    </div>
+  {/if}
+  {#if menu === 'tamanho' && block.type === 'figura'}
+    <div
+      bind:this={popupEl}
+      class="block-tools-size-popover"
+      role="dialog"
+      tabindex="-1"
+      aria-label={label('Tamanho base da imagem', 'Image base size')}
+      style:left={`${popupPoint.left}px`}
+      style:top={`${popupPoint.top}px`}
+    >
+      <div class="block-size-head">
+        <label for="block-figure-base-scale">{label('Tamanho base', 'Base size')}</label>
+        <div class="block-size-head-right">
+          <span class="block-size-value">{escalaImagemAtual}%</span>
+          {#if escalaImagemAtual !== 100}
+            <button type="button" class="block-color-reset" onclick={() => alterarEscalaImagem(100)}>100%</button>
+          {/if}
+        </div>
+      </div>
+      <input
+        id="block-figure-base-scale"
+        class="block-size-slider"
+        type="range"
+        min="1"
+        max="200"
+        step="1"
+        value={escalaImagemAtual}
+        aria-label={label('Tamanho base da imagem (%)', 'Image base size (%)')}
+        oninput={(evento) => alterarEscalaImagem(Number(evento.currentTarget.value))}
+      />
+      <div class="block-size-ticks" aria-hidden="true">
+        <span>1%</span>
+        <span>100%</span>
+        <span>200%</span>
       </div>
     </div>
   {/if}

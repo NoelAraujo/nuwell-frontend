@@ -18,6 +18,7 @@
     naturalScale = false,
     allowGrow = false,
     fitToFrame = false,
+    baseScale = 1,
   }: {
     src: string;
     alt: string;
@@ -28,6 +29,8 @@
     allowGrow?: boolean;
     /** A imagem não pede tamanho próprio (sem opções graphicx): o quadro define a escala base. */
     fitToFrame?: boolean;
+    /** Multiplicador do tamanho base da imagem (0,01 a 2; padrão 1 = 100%). */
+    baseScale?: number;
   } = $props();
   let failed = $state(false);
   let imageElement = $state<HTMLImageElement>();
@@ -59,6 +62,7 @@
   $effect(() => {
     void contentScale.value;
     void allowGrow;
+    void baseScale;
     const image = imageElement;
     if (!image) return;
     let active = true;
@@ -82,10 +86,11 @@
     const globalScale = Number.parseFloat(cs.getPropertyValue('--deck-content-scale')) || 1;
     const slideScale = Number.parseFloat(cs.getPropertyValue('--deck-slide-content-scale')) || 1;
     const value = globalScale * slideScale;
+    const escalaBase = Number.isFinite(baseScale) ? Math.max(0.01, Math.min(2, baseScale)) : 1;
     const caixa = caixaDaImagem(image);
-    const podeExpandirLargura = allowGrow && value > 1;
+    const podeExpandirLargura = (allowGrow && value > 1) || escalaBase > 1;
     const availableWidth = podeExpandirLargura ? null : caixa?.clientWidth || frame.clientWidth || null;
-    const availableHeight = allowGrow ? null : caixa?.clientHeight || frame.clientHeight || null;
+    const availableHeight = allowGrow || escalaBase > 1 ? null : caixa?.clientHeight || frame.clientHeight || null;
     if (trim) {
       const { visibleWidth, visibleHeight } = trimmedPixels(image, trim);
       if (visibleWidth <= 0 || visibleHeight <= 0) return;
@@ -95,8 +100,8 @@
         frame.dataset.mediaBaseWidth = String(baseWidth);
         frame.dataset.mediaBaseHeight = String(frame.clientHeight || (baseWidth * visibleHeight) / visibleWidth);
       }
-      const baseWidth = Number(frame.dataset.mediaBaseWidth);
-      const baseHeight = Number(frame.dataset.mediaBaseHeight);
+      const baseWidth = Number(frame.dataset.mediaBaseWidth) * escalaBase;
+      const baseHeight = Number(frame.dataset.mediaBaseHeight) * escalaBase;
       const cropViewport = calculateMediaZoomSize(baseWidth, baseHeight, value, availableWidth, availableHeight);
       if (cropViewport) {
         frame.style.width = `${cropViewport.width}px`;
@@ -107,7 +112,13 @@
     }
     const base = baseDaImagem(image);
     if (!base) return;
-    const target = calculateMediaZoomSize(base.width, base.height, value, availableWidth, availableHeight);
+    const target = calculateMediaZoomSize(
+      base.width * escalaBase,
+      base.height * escalaBase,
+      value,
+      availableWidth,
+      availableHeight,
+    );
     if (!target) return;
     const width = `${target.width}px`;
     const height = allowGrow ? 'auto' : `${target.height}px`;

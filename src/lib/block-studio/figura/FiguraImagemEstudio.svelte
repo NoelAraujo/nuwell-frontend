@@ -126,6 +126,9 @@
       'rotulosSangria',
       'focoImagem',
       'ampliacaoImagem',
+      'alinhamento',
+      'alinhamentoVertical',
+      'escalaImagem',
     ])
       delete modeloDaReceita[campo];
 
@@ -179,6 +182,13 @@
     if (!(sangria && modelo.rotulosSangria === true)) remover.push('rotulosSangria');
     if (!sangria || (focoX === 0.5 && focoY === 0.5)) remover.push('focoImagem');
     if (!sangria || ampliacao === 1) remover.push('ampliacaoImagem');
+    // Na horizontal o centro é o padrão e não vai para o deck. Na vertical, não: com a altura
+    // acompanhando o conteúdo, "sem escolha" fica no topo, e "Centro" precisa ser gravado.
+    const { alinhamento: x, alinhamentoVertical: y } = modelo;
+    sessaoEstudio.atualizarAparencia({
+      alinhamento: x === 'left' || x === 'right' ? x : undefined,
+      alinhamentoVertical: y === 'top' || y === 'center' || y === 'bottom' ? y : undefined,
+    });
     sessaoEstudio.atualizarDados(
       {
         alt: String(modelo.alt ?? dados.alt),
@@ -311,6 +321,10 @@
               rotulosSangria: atual.data.rotulosSangria ?? false,
               focoImagem: atual.data.focoImagem ?? { x: 0.5, y: 0.5 },
               ampliacaoImagem: atual.data.ampliacaoImagem ?? 1,
+              alinhamento: atual.aparencia?.alinhamento ?? 'center',
+              alinhamentoVertical: atual.aparencia?.alinhamentoVertical ?? '',
+              // Só para a prévia: o tamanho base é editado na barra do bloco.
+              escalaImagem: atual.data.escalaImagem ?? 1,
             }
           : edicao?.modelo && $state.snapshot(edicao.modelo),
       podeOcuparTela: atual.type === 'figura' && podeOcuparTela(atual.data),

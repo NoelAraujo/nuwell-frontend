@@ -21,7 +21,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { reservarCenaViva } from '../../three/cena-viva';
-  import { urlAssetObjeto3d } from './arquivos';
+  import { enviarAssetObjeto3d, urlAssetObjeto3d } from './arquivos';
   import { pontoDoPonteiro, limitar } from './geometria';
   import { copiarComRotulos, dimensoesDoPoster } from './poster';
   import Rotulo3d from './Rotulo3d.svelte';
@@ -153,6 +153,36 @@
   function cancelarCarregamento() {
     cancelado = true;
     desligar();
+  }
+
+  function alternarInteracao() {
+    if (!interagir) {
+      interagir = true;
+      return;
+    }
+    const camera = motor?.cameraAtual();
+    interagir = false;
+    // Guardado agora: o envio do pôster termina depois, e até lá o slide da tela pode ser outro.
+    const gravar = onchange;
+    if (!camera || !gravar) return;
+    if (dados.poster && JSON.stringify(camera) === JSON.stringify(dados.camera)) return;
+    gravar({ camera });
+    if (!motor || !projeto) return;
+    const proporcao = largura > 0 && altura > 0 ? largura / altura : 16 / 9;
+    const tamanho = dimensoesDoPoster(proporcao);
+    const pontos = motor.desenhar({ ...dados, camera }, tamanho.largura, tamanho.altura, 0, false, false);
+    const copia = copiarComRotulos(canvas, host, largura, dados.rotulos, pontos);
+    invalidar();
+    copia.toBlob((blob) => {
+      if (!blob) return;
+      void enviarAssetObjeto3d(projeto, 'imagens', blob)
+        .then((imagem) => {
+          gravar({ camera, poster: { imagem, proporcao } });
+        })
+        .catch(() => {
+          // A câmera já foi salva; se o envio do poster falhar, o enquadramento permanece preservado.
+        });
+    }, 'image/png');
   }
 
   function restaurarEnquadramento() {
@@ -485,7 +515,7 @@
             aria-pressed={interagir}
             onclick={(e) => {
               e.stopPropagation();
-              interagir = !interagir;
+              alternarInteracao();
             }}
           >
             {interagir ? 'Concluir interação' : 'Interagir com objeto'}

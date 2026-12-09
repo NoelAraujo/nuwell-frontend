@@ -245,3 +245,77 @@
 .deck-slide[data-sangria]:not([data-labels-hidden]) .d-photo[data-posicao-legenda^='superior'] figcaption {
   top: 3.5em;
 }
+
+/* Alinhamento da imagem dentro do bloco (estúdio da figura). Sem escolha, fica como antes.
+   `!important`: o quadro recebe centralização e altura em estilo inline. */
+.deck-slide .d-photo:is([data-alinha-x], [data-alinha-y]) > .figure-media:not(.figure-media--sangria) {
+  display: flex;
+  flex-direction: column;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.deck-slide
+  .d-photo:is([data-alinha-x], [data-alinha-y]):not(
+    [data-legenda='academica'],
+    [data-legenda='simples'],
+    [data-media-grow]
+  )
+  > .figure-media:not(.figure-media--sangria) {
+  height: 100% !important;
+}
+.deck-slide .d-photo:is([data-alinha-x], [data-alinha-y]) > .figure-media:not(.figure-media--sangria) > img {
+  flex-shrink: 0;
+}
+.deck-slide .d-photo[data-alinha-x='left'] > .figure-media:not(.figure-media--sangria) {
+  align-items: flex-start !important;
+}
+.deck-slide .d-photo[data-alinha-x='right'] > .figure-media:not(.figure-media--sangria) {
+  align-items: flex-end !important;
+}
+.deck-slide .d-photo[data-alinha-y='top'] > .figure-media:not(.figure-media--sangria) {
+  justify-content: flex-start !important;
+}
+.deck-slide .d-photo[data-alinha-y='bottom'] > .figure-media:not(.figure-media--sangria) {
+  justify-content: flex-end !important;
+}
+.deck-slide .d-photo[data-alinha-x='left'] > .figure-media:not(.figure-media--sangria) > img {
+  object-position: left center;
+}
+.deck-slide .d-photo[data-alinha-x='right'] > .figure-media:not(.figure-media--sangria) > img {
+  object-position: right center;
+}
+.deck-slide .d-photo[data-alinha-y='top'] > .figure-media:not(.figure-media--sangria) > img {
+  object-position: center top;
+}
+.deck-slide .d-photo[data-alinha-y='bottom'] > .figure-media:not(.figure-media--sangria) > img {
+  object-position: center bottom;
+}
+.deck-slide .d-photo[data-alinha-x='left'][data-alinha-y='top'] > .figure-media > img {
+  object-position: left top;
+}
+.deck-slide .d-photo[data-alinha-x='right'][data-alinha-y='top'] > .figure-media > img {
+  object-position: right top;
+}
+.deck-slide .d-photo[data-alinha-x='left'][data-alinha-y='bottom'] > .figure-media > img {
+  object-position: left bottom;
+}
+.deck-slide .d-photo[data-alinha-x='right'][data-alinha-y='bottom'] > .figure-media > img {
+  object-position: right bottom;
+}
+/* Altura acompanha o conteúdo: o bloco é do tamanho da imagem, então quem se move é ele na linha. */
+.deck-slide .d-photo[data-media-grow][data-alinha-y='top'] {
+  align-self: start;
+}
+.deck-slide .d-photo[data-media-grow][data-alinha-y='center'] {
+  align-self: center;
+}
+.deck-slide .d-photo[data-media-grow][data-alinha-y='bottom'] {
+  align-self: end;
+}
+/* Figura sozinha no slide: a linha tem a altura dela, então quem se move é a grade inteira. */
+.deck-slide .deck-content:has(> .d-photo[data-media-grow][data-alinha-y='center']:only-of-type):not(:has(> section)) {
+  align-content: safe center;
+}
+.deck-slide .deck-content:has(> .d-photo[data-media-grow][data-alinha-y='bottom']:only-of-type):not(:has(> section)) {
+  align-content: safe end;
+}

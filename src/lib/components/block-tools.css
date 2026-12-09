@@ -305,3 +305,51 @@
   font: 10px/1 var(--font-mono, ui-monospace, monospace);
   font-weight: 700;
 }
+
+/* Popover de tamanho base da imagem (1% a 200%). */
+.block-tools-size-popover {
+  position: fixed;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 248px;
+  max-width: calc(100vw - 16px);
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font-ui);
+}
+.block-size-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.block-size-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.block-size-value {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.block-size-slider {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.block-size-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}

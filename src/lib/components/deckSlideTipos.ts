@@ -86,6 +86,8 @@ export interface Props {
    * pedir uma geometria fixa explicitamente.
    */
   alturaAcompanha?: boolean;
+  /** Escala global do conteúdo: quando omitida, acompanha `contentScale.value` em tempo real. */
+  escalaConteudo?: number;
   /** Exibição global de categoria, número, rodapé e crédito. */
   showLabels?: boolean;
   /**

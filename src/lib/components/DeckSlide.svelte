@@ -130,6 +130,7 @@
     skeleton = true,
     imageLoading = 'eager',
     alturaAcompanha = false,
+    escalaConteudo,
     showLabels = true,
     equationNumbers,
     figureNumbers,
@@ -154,6 +155,15 @@
   let slideElement: HTMLDivElement;
   const numeracao = $derived(equationNumbers ?? numerarEquacoes([slide]));
   const numerosFiguras = $derived(figureNumbers ?? numerarFiguras(editor.slides, slide));
+  const escalaEfetiva = $derived(escalaConteudo ?? contentScale.value);
+  /** Preso aos ids de quando foi criado: uma resposta atrasada não cai no slide aberto depois. */
+  function gravarObjeto3d(slideId: typeof slide.id, blockId: BlockId) {
+    return (patch: Partial<Extract<Block, { type: 'objeto3d' }>['data']>) => {
+      const atual = editor.slides.find((s) => s.id === slideId)?.blocks.find((b) => b.id === blockId);
+      if (atual?.type !== 'objeto3d') return;
+      editor.updateBlockContent(slideId, blockId, { ...atual.data, ...patch });
+    };
+  }
   const editingBlock = (blockId: BlockId) => editMode || inlineEditBlock === blockId;
 
   const areas = $derived(retangulos(slide.grid));
@@ -445,7 +455,7 @@
       // largura o encaixe continua necessário — sem ele a equação longa transbordava a
       // coluna em qualquer escala, porque o fator ficava preso em 1.
       eixo: rolagem ? ('largura' as const) : ('ambos' as const),
-      escala: contentScale.value,
+      escala: escalaEfetiva,
       // Texto e lista têm piso de legibilidade: o encaixe não vira micro-texto.
       pisoLegivel: block.type === 'texto' || block.type === 'lista',
       conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock]),
@@ -655,17 +665,33 @@
     if (temEdicaoTitulo(block)) classes.push('titulo-editado');
     if (block.aparencia?.corTexto !== undefined) classes.push('blk-has-cor');
     if (block.aparencia?.corSecundaria !== undefined) classes.push('blk-has-secundaria');
+    const backdrop = fundoSlide?.backdrop ?? '#ffffff';
+    let fundoEfetivo = backdrop;
     if (block.aparencia?.corFundo !== undefined) {
       classes.push('blk-has-fundo');
-      if (block.aparencia.corTexto === undefined) {
-        const corResolvida = resolverCor(block.aparencia.corFundo);
-        if (corResolvida) {
-          const tom = melhorTomContraste(corResolvida, fundoSlide?.backdrop ?? '#ffffff');
-          classes.push(tom === 'dark' ? 'blk-bg-dark' : 'blk-bg-light');
+      const corResolvida = resolverCor(block.aparencia.corFundo);
+      if (corResolvida) {
+        fundoEfetivo = compositeOver(corResolvida, backdrop);
+        const tom = melhorTomContraste(corResolvida, backdrop);
+        classes.push(tom === 'dark' ? 'blk-bg-dark' : 'blk-bg-light');
+      }
+    }
+    if (block.aparencia?.borda !== undefined) {
+      classes.push('blk-has-borda');
+      if (
+        block.type === 'caixa' &&
+        block.aparencia.corSecundaria === undefined &&
+        block.aparencia.corTexto === undefined
+      ) {
+        const bordaResolvida = resolverCor(block.aparencia.borda);
+        if (bordaResolvida) {
+          const bordaEfetiva = compositeOver(bordaResolvida, fundoEfetivo);
+          if (contrastRatio(bordaEfetiva, fundoEfetivo) < 4.5) {
+            classes.push('blk-borda-baixo-contraste');
+          }
         }
       }
     }
-    if (block.aparencia?.borda !== undefined) classes.push('blk-has-borda');
     if (block.aparencia?.alinhamento !== undefined) classes.push('blk-has-align');
     if (block.aparencia?.alinhamento === 'center') classes.push('blk-align-center');
     if (block.aparencia?.alinhamento === 'right') classes.push('blk-align-right');
@@ -951,7 +977,7 @@
                 block.type !== 'dinamico' &&
                 block.type !== 'dispositivo' &&
                 block.type !== 'objeto3d',
-              escala: contentScale.value,
+              escala: escalaEfetiva,
               conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock]),
             }}
             class:has-studio-preview={true}
@@ -990,7 +1016,7 @@
             {...blockAttributes(block)}
             use:limitarConteudo={{
               ativo: !rolagem && !urlEmbutida,
-              escala: contentScale.value,
+              escala: escalaEfetiva,
               conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock, Boolean(urlEmbutida)]),
             }}
             class:has-equation-morph={hasMorphEquation}
@@ -1208,6 +1234,7 @@
                   (!presentation && Boolean(onblockselect) && selected !== block.id)}
                 apresentacao={Boolean(presentation)}
                 ativo={ativoNoPasso(block)}
+                onchange={!presentation && !ariaHidden && !swap ? gravarObjeto3d(slide.id, block.id) : undefined}
                 onconfigurar={onblockconfigure ? () => onblockconfigure?.(slide.id, block.id) : undefined}
                 oncatalogos={onblockconfigure ? () => onblockconfigure?.(slide.id, block.id, true) : undefined}
               />{/if}
@@ -1231,7 +1258,7 @@
             {...blockAttributes(block)}
             use:limitarConteudo={{
               ativo: !rolagem,
-              escala: contentScale.value,
+              escala: escalaEfetiva,
               conteudo: JSON.stringify([block, slide.contentScale, editMode, progressoDaAtividade?.summary]),
             }}
           >
@@ -1239,7 +1266,8 @@
               <AtividadeBloco
                 dados={block.data}
                 progresso={progressoDaAtividade}
-                revelarCorreta={!presentation}
+                revelarCorreta={false}
+                permitirAlternarGabarito={!presentation && !ariaHidden && !swap}
                 vinculados={block.data.referencias?.length ?? 0}
                 idioma={idioma.atual}
                 interativo={Boolean(onstartactivity) &&
@@ -1284,15 +1312,24 @@
           {@const estiloDoQuadro = alturaAcompanha
             ? geometry.wrapperStyle.replace('height:100%', 'height:auto')
             : geometry.wrapperStyle}
+          {@const escalaFigura = block.data.escalaImagem ?? 1}
+          {@const estiloDoQuadroVetor =
+            escalaFigura !== 1
+              ? [estiloDoQuadro, `transform:scale(${escalaFigura})`, 'transform-origin:center center']
+                  .filter(Boolean)
+                  .join(';')
+              : estiloDoQuadro}
           <figure
             {...blockAttributes(block)}
             data-legenda={estiloLegenda}
+            data-alinha-x={block.aparencia?.alinhamento}
+            data-alinha-y={block.aparencia?.alinhamentoVertical}
             data-posicao-legenda={block.data.posicaoLegenda}
             data-fundo-legenda={block.data.fundoLegenda}
             data-rotulo-legenda={block.data.rotuloLegenda || undefined}
             use:limitarConteudo={{
               ativo: !rolagem && !sangria,
-              escala: contentScale.value,
+              escala: escalaEfetiva,
               conteudo: [
                 block.data.imagem,
                 block.data.edicaoFigura?.pixels,
@@ -1305,6 +1342,7 @@
                 fonte,
                 estiloLegenda,
                 block.data.posicaoLegenda,
+                block.data.escalaImagem,
                 appearanceStyle(block),
                 slide.contentScale,
                 blockEditing,
@@ -1320,7 +1358,7 @@
             {#if renderizarMermaid}
               <div
                 class="figure-media"
-                style={estiloDoQuadro}
+                style={estiloDoQuadroVetor}
                 data-mermaid-pendente="true"
                 {...fragmentAttributes(block.id, 'image:0')}
                 use:skeletonAction={skeleton && !MermaidFigureLoader.componente}
@@ -1339,7 +1377,7 @@
             {:else if renderizarTikz}
               <div
                 class="figure-media"
-                style={estiloDoQuadro}
+                style={estiloDoQuadroVetor}
                 data-tikz-pendente={renderizarTikz ? 'true' : undefined}
                 {...fragmentAttributes(block.id, 'image:0')}
                 use:skeletonAction={skeleton && !TikzFigureLoader.componente}
@@ -1405,6 +1443,7 @@
                   naturalScale={geometry.naturalScale}
                   allowGrow={alturaAcompanha}
                   fitToFrame={!block.data.opcoesLatex?.trim()}
+                  baseScale={block.data.escalaImagem ?? 1}
                 />
               </div>{/if}
             {#if blockEditing}<div class="figure-inline-editor">
@@ -1444,7 +1483,7 @@
                   fonte,
                   estiloLegenda,
                   slide.contentScale,
-                  contentScale.value,
+                  escalaEfetiva,
                   blockEditing,
                   alturaAcompanha,
                   block.data.posicaoLegenda,
@@ -2144,15 +2183,14 @@
     font-weight: 600;
   }
   .slide-ref-bar {
-    position: absolute;
-    bottom: 3.4cqw;
-    inset-inline: 3cqw;
-    max-height: 5.5cqw;
+    flex: 0 0 auto;
+    margin-top: 0.7cqw;
+    max-height: 7.5cqw;
     overflow: auto;
     border-top: 1px solid var(--deck-faint);
-    padding-top: 0.35cqw;
+    padding-top: 0.45cqw;
     color: var(--deck-muted);
-    font-size: var(--deck-font-secundario);
+    font-size: calc(var(--deck-font-secundario) * 0.62);
     line-height: 1.35;
   }
   .ref-entry {

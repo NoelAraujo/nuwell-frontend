@@ -48,6 +48,8 @@
       "figure.annotate": "Anotações",
       "figure.adjust": "Luz e cor",
       "figure.caption": "Legenda e descrição",
+      "figure.align": "Alinhamento",
+      "figure.align.help": "Escolha onde a imagem fica em relação ao bloco. O espaço aparece quando a imagem é menor que o bloco.",
       "figure.replace.help":
         "Escolha um arquivo. As edições atuais podem ser recuperadas com Desfazer.",
       "figure.crop.help":
@@ -199,6 +201,13 @@
       "figure.fitMode": "Enquadramento no slide",
       "figure.cover": "Preencher",
       "figure.contain": "Conter imagem inteira",
+      "figure.alignX": "Alinhamento horizontal",
+      "figure.alignY": "Alinhamento vertical",
+      "figure.alignLeft": "Esquerda",
+      "figure.alignCenter": "Centro",
+      "figure.alignRight": "Direita",
+      "figure.alignTop": "Cima",
+      "figure.alignBottom": "Baixo",
     },
     en: {
       "figure.title": "Edit image",
@@ -225,6 +234,8 @@
       "figure.annotate": "Annotations",
       "figure.adjust": "Light and color",
       "figure.caption": "Caption and description",
+      "figure.align": "Alignment",
+      "figure.align.help": "Choose where the image sits inside the block. It shows when the image is smaller than the block.",
       "figure.replace.help":
         "Choose a file. Undo can recover your current edits.",
       "figure.crop.help": "Drag on the image to select the area to keep.",
@@ -372,6 +383,13 @@
       "figure.fitMode": "Image fit on slide",
       "figure.cover": "Fill the frame",
       "figure.contain": "Contain entire image",
+      "figure.alignX": "Horizontal alignment",
+      "figure.alignY": "Vertical alignment",
+      "figure.alignLeft": "Left",
+      "figure.alignCenter": "Center",
+      "figure.alignRight": "Right",
+      "figure.alignTop": "Top",
+      "figure.alignBottom": "Bottom",
     },
   };
   Object.assign(messages.pt, {
@@ -470,6 +488,7 @@
     ["annotate", "detail", "M4 20 20 4M10 4h10v10"],
     ["adjust", "detail", "M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4"],
     ["curves", "detail", "M4 4v16h16M7 15c3-7 5-7 7-3s4 3 6-4"],
+    ["align", "image", "M4 3v18M8 8h12M8 16h8"],
     ["caption", "access", "M4 5h16M12 5v15M8 20h8"],
   ];
   // "Extrair curvas" só existe quando o host oferece a extração (figura com imagem).
@@ -564,6 +583,8 @@
     source: "",
     alt: "",
     fit: "contain",
+    alinhamento: "center",
+    alinhamentoVertical: "",
     posicaoLegenda: "faixa",
     fundoLegenda: "padrao",
     contrasteAutomaticoLegenda: true,
@@ -905,6 +926,7 @@
     loupe: "lupa ampliar amplificacao zoom",
     annotate: "anotacao anotacoes desenhar seta forma texto",
     curves: "curvas grafico plotly extrair dados digitalizar ia",
+    align: "alinhamento alinhar posicao esquerda direita centro cima baixo topo base align position",
   };
   const normalizeText = (value) =>
     String(value || "")
@@ -1084,6 +1106,8 @@
       html = `<div class="studio-control-actions"><button type="button" class="primary" data-figure-extract-curves ${curvesState.busy ? "disabled" : ""}>${esc(curvesState.busy ? curvesState.text || t("figure.curvesBusy") : t("figure.curvesRun"))}</button></div>${curvesState.error ? `<p class="block-studio-figure-note studio-control-note" role="alert">${esc(curvesState.error)}</p>` : ""}`;
     if (active === "adjust")
       html = `<div class="block-studio-figure-row studio-control-row">${range("brightness", model.brightness, 20, 200, 5, "%")}${range("contrast", model.contrast, 20, 200, 5, "%")}${range("saturation", model.saturation, 0, 200, 5, "%")}${range("blur", model.blur, 0, 12, 0.5, " px")}<div class="studio-control-actions"><button data-figure-reset-adjust>${t("figure.resetAdjust")}</button></div></div>`;
+    if (active === "align")
+      html = `<div class="block-studio-figure-row studio-control-row">${[["alinhamento", "figure.alignX", [["left", "figure.alignLeft"], ["center", "figure.alignCenter"], ["right", "figure.alignRight"]]], ["alinhamentoVertical", "figure.alignY", [["top", "figure.alignTop"], ["center", "figure.alignCenter"], ["bottom", "figure.alignBottom"]]]].map(([field, label, options]) => `<fieldset class="studio-control-actions"><legend>${t(label)}</legend>${options.map(([value, key]) => `<button type="button" data-figure-align="${field}" value="${value}" class="${model[field] === value ? "primary" : ""}" aria-pressed="${model[field] === value}">${t(key)}</button>`).join("")}</fieldset>`).join("")}</div>`;
     if (active === "caption") {
       const fullscreenAllowed = hostOptions?.podeOcuparTela === true;
       const overlay = model.captionStyle === "sobreposta";
@@ -1345,9 +1369,13 @@
       media.classList.toggle("figure-media--sangria", fullBleed);
       const fx = Number(model.focoImagem?.x ?? .5), fy = Number(model.focoImagem?.y ?? .5);
       img.style.objectFit = fullBleed ? "cover" : model.fit || "contain";
-      img.style.objectPosition = `${Math.round(fx * 100)}% ${Math.round(fy * 100)}%`;
-      img.style.transform = fullBleed ? `scale(${Number(model.ampliacaoImagem || 1)})` : "";
-      img.style.transformOrigin = `${Math.round(fx * 100)}% ${Math.round(fy * 100)}%`;
+      img.style.objectPosition = fullBleed
+        ? `${Math.round(fx * 100)}% ${Math.round(fy * 100)}%`
+        : `${model.alinhamento || "center"} ${model.alinhamentoVertical || "center"}`;
+      img.style.transform = `scale(${Number((fullBleed ? model.ampliacaoImagem : model.escalaImagem) || 1)})`;
+      img.style.transformOrigin = fullBleed
+        ? `${Math.round(fx * 100)}% ${Math.round(fy * 100)}%`
+        : img.style.objectPosition;
       img.dataset.focusImage = "true";
     } catch {
       /* composição indisponível neste momento */
@@ -1890,6 +1918,16 @@
     const button = event.target.closest("button");
     if (!button) return;
     const data = button.dataset;
+    if (data.figureAlign) {
+      const before = snapshot();
+      model[data.figureAlign] = button.value;
+      remember(before);
+      renderControls();
+      // O alinhamento só se vê no slide: na vista "Bloco" a imagem aparece sozinha.
+      setFigureView("slide");
+      scheduleDraw();
+      return;
+    }
     if (dialog.classList.contains("is-annotating") &&
         ("figureCompare" in data || "figureRestore" in data || data.figureView)) {
       annotatorApi?.close();

@@ -47,6 +47,8 @@ export const posicoes: readonly PosicaoLegenda[] = [
 export const fundos: readonly FundoLegenda[] = ['padrao', 'vidro', 'solido', 'sombra'];
 export const VEU_MAXIMO = 0.95;
 export const AMPLIACAO_MAXIMA = 3;
+export const ESCALA_IMAGEM_MIN = 0.01;
+export const ESCALA_IMAGEM_MAX = 2;
 
 const objeto = (valor: unknown): valor is Record<string, unknown> =>
   typeof valor === 'object' && valor !== null && !Array.isArray(valor);
@@ -76,6 +78,8 @@ export function validarOpcoesFigura(dados: unknown): string | null {
   }
   if (dados.ampliacaoImagem !== undefined && !numeroEm(dados.ampliacaoImagem, 1, AMPLIACAO_MAXIMA))
     return `ampliacaoImagem precisa ser um número de 1 a ${AMPLIACAO_MAXIMA}.`;
+  if (dados.escalaImagem !== undefined && !numeroEm(dados.escalaImagem, ESCALA_IMAGEM_MIN, ESCALA_IMAGEM_MAX))
+    return `escalaImagem precisa ser um número de ${ESCALA_IMAGEM_MIN} a ${ESCALA_IMAGEM_MAX}.`;
   return null;
 }
 
@@ -92,5 +96,6 @@ export function limparPadroesFigura<T extends Record<string, unknown>>(dados: T)
   const foco = saida.focoImagem;
   if (objeto(foco) && foco.x === 0.5 && foco.y === 0.5) delete saida.focoImagem;
   if (saida.ampliacaoImagem === 1) delete saida.ampliacaoImagem;
+  if (saida.escalaImagem === 1) delete saida.escalaImagem;
   return saida as T;
 }

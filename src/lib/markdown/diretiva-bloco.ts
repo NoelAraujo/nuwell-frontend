@@ -487,6 +487,7 @@ export function parsearDiretivaBloco(
           'sangria',
           'rotulossangria',
           'ampliacaoimagem',
+          'escalaimagem',
           'tikzmotor',
           'tikzbibliotecas',
           'opcoeslatex',
@@ -532,6 +533,8 @@ export function parsearDiretivaBloco(
     if (rotSang !== undefined) data.rotulosSangria = rotSang;
     const amp = lerNum(kv.ampliacaoimagem);
     if (amp !== undefined) data.ampliacaoImagem = amp;
+    const esc = lerNum(kv.escalaimagem);
+    if (esc !== undefined) data.escalaImagem = esc;
     if (kv.tikzmotor) data.tikzMotor = kv.tikzmotor;
     if (kv.tikzbibliotecas)
       data.tikzBibliotecas = kv.tikzbibliotecas

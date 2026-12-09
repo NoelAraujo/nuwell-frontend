@@ -137,6 +137,8 @@ export interface BlockData {
     focoImagem?: { x: number; y: number };
     /** Ampliação em tela cheia, 1 a 3. Padrão 1. */
     ampliacaoImagem?: number;
+    /** Tamanho base relativo da imagem no bloco (0,01 = 1% a 2 = 200%). Padrão 1 (100%). */
+    escalaImagem?: number;
     /** Edição raster do estúdio: assets persistentes, nunca data/blob URLs no NDJSON. */
     edicaoFigura?: { imagemOriginal: string; pixels: string; referencia: string; modelo: Record<string, unknown> };
     /** Curvas extraídas de gráfico raster (ONNX / separação → Plotly interativo). */

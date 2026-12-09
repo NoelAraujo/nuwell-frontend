@@ -18,8 +18,10 @@
     dados: DadosAtividade;
     /** Progresso da sessão ao vivo DESTE bloco, quando houver. */
     progresso?: InteractiveActivityProgress | null;
-    /** Mostra qual alternativa é a correta antes de o quiz encerrar (só no editor; nunca na apresentação). */
+    /** Mostra qual alternativa é a correta antes de o quiz encerrar (forçado). */
     revelarCorreta?: boolean;
+    /** Exibe botão discreto de olho para o professor alternar a visualização do gabarito no palco. */
+    permitirAlternarGabarito?: boolean;
     /** Quantidade de blocos do slide vinculados ao enunciado; `0` esconde o selo. */
     vinculados?: number;
     idioma?: 'pt-BR' | 'en-US';
@@ -34,6 +36,7 @@
     dados,
     progresso = null,
     revelarCorreta = false,
+    permitirAlternarGabarito = false,
     vinculados = 0,
     idioma = 'pt-BR',
     interativo = false,
@@ -60,6 +63,8 @@
           monitor: 'Show monitor',
           monitorCurto: 'Monitor',
           ocultar: 'Hide monitor',
+          mostrarGabarito: 'Show answer',
+          ocultarGabarito: 'Hide answer',
           votos: (n: number) => `${n} vote${n === 1 ? '' : 's'}`,
         }
       : {
@@ -76,6 +81,8 @@
           monitor: 'Abrir monitor',
           monitorCurto: 'Monitor',
           ocultar: 'Ocultar monitor',
+          mostrarGabarito: 'Mostrar gabarito',
+          ocultarGabarito: 'Ocultar gabarito',
           votos: (n: number) => `${n} voto${n === 1 ? '' : 's'}`,
         },
   );
@@ -89,14 +96,17 @@
   const totalRespondido = $derived(
     isQuizProgress(progresso) || isPoolProgress(progresso) ? progresso.summary.totalAnswered : 0,
   );
-  const indiceCorreto = $derived(resolverIndiceCorretoExibido(dados, progresso, revelarCorreta));
+  let gabaritoVisivel = $state(false);
+  const podeAlternarGabarito = $derived(permitirAlternarGabarito && dados.modalidade === 'quiz' && !encerrada);
+  const revelarEfetivo = $derived(revelarCorreta || (podeAlternarGabarito && gabaritoVisivel));
+  const indiceCorreto = $derived(resolverIndiceCorretoExibido(dados, progresso, revelarEfetivo));
   const respostas = $derived(
     isOpenResponseProgress(progresso)
       ? progresso.responses.filter((item) => item.status === 'submitted' && item.text.trim())
       : [],
   );
   const porcentagem = (indice: number) => calcularPorcentagemOpcao(contagens, idDaAlternativa(indice), totalRespondido);
-  const mostrarControles = $derived(interativo || ativa || encerrada || vinculados > 0);
+  const mostrarControles = $derived(interativo || ativa || encerrada || vinculados > 0 || podeAlternarGabarito);
 </script>
 
 <div class="atividade" data-modalidade={dados.modalidade} class:is-ao-vivo={ativa}>
@@ -109,6 +119,49 @@
     {#if mostrarControles}
       <div class="atividade-controles">
         {#if vinculados > 0}<span class="atividade-vinculo">{texto.vinculados(vinculados)}</span>{/if}
+        {#if podeAlternarGabarito}
+          <button
+            type="button"
+            class="atividade-gabarito-btn"
+            class:is-ativo={gabaritoVisivel}
+            aria-pressed={gabaritoVisivel}
+            aria-label={gabaritoVisivel ? texto.ocultarGabarito : texto.mostrarGabarito}
+            title={gabaritoVisivel ? texto.ocultarGabarito : texto.mostrarGabarito}
+            onclick={(e) => {
+              e.stopPropagation();
+              gabaritoVisivel = !gabaritoVisivel;
+            }}
+          >
+            {#if gabaritoVisivel}
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4-6.5-4-6.5-4Z" />
+                <circle cx="8" cy="8" r="1.9" />
+              </svg>
+            {:else}
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2.2 2.2 13.8 13.8" />
+                <path d="M6.4 4.2A6.8 6.8 0 0 1 8 4c4.1 0 6.5 4 6.5 4a11.3 11.3 0 0 1-2.2 2.6" />
+                <path d="M9.6 11.8A6.8 6.8 0 0 1 8 12c-4.1 0-6.5-4-6.5-4a11.3 11.3 0 0 1 2.2-2.6" />
+              </svg>
+            {/if}
+          </button>
+        {/if}
         {#if ativa}
           <span class="atividade-vivo"><i aria-hidden="true"></i>{texto.aoVivo}</span>
         {:else if encerrada}
@@ -353,6 +406,48 @@
     color: var(--ink-inverse, #fff);
   }
   .atividade-botao:focus-visible {
+    outline: 2px solid var(--accent, #2563eb);
+    outline-offset: 2px;
+  }
+  .atividade-gabarito-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.55em;
+    height: 1.55em;
+    min-height: 0;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--deck-ink);
+    opacity: 0.48;
+    cursor: pointer;
+    font-size: 0.72em;
+    transition:
+      opacity 140ms ease,
+      background 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease;
+  }
+  .atividade-gabarito-btn svg {
+    width: 1em;
+    height: 1em;
+    flex: none;
+  }
+  .atividade-gabarito-btn:hover {
+    opacity: 0.9;
+    background: color-mix(in srgb, var(--deck-ink) 8%, transparent);
+    border-color: color-mix(in srgb, var(--deck-ink) 16%, transparent);
+  }
+  .atividade-gabarito-btn.is-ativo {
+    opacity: 0.95;
+    color: var(--accent, #2563eb);
+    background: color-mix(in srgb, var(--accent, #2563eb) 10%, transparent);
+    border-color: color-mix(in srgb, var(--accent, #2563eb) 28%, transparent);
+  }
+  .atividade-gabarito-btn:focus-visible {
+    opacity: 1;
     outline: 2px solid var(--accent, #2563eb);
     outline-offset: 2px;
   }

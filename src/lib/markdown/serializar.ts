@@ -577,6 +577,7 @@ function serializarBloco(bloco: Block, modo: ModoMarkdown, oculto: boolean): str
       if (enxuto.sangria !== undefined) linhas.push(`sangria: ${String(enxuto.sangria)}`);
       if (enxuto.rotulosSangria !== undefined) linhas.push(`rotulosSangria: ${String(enxuto.rotulosSangria)}`);
       if (enxuto.ampliacaoImagem !== undefined) linhas.push(`ampliacaoImagem: ${String(enxuto.ampliacaoImagem)}`);
+      if (enxuto.escalaImagem !== undefined) linhas.push(`escalaImagem: ${String(enxuto.escalaImagem)}`);
       if (enxuto.tikzMotor) linhas.push(`tikzMotor: ${String(enxuto.tikzMotor)}`);
       if (Array.isArray(enxuto.tikzBibliotecas) && enxuto.tikzBibliotecas.length) {
         linhas.push(`tikzBibliotecas: ${enxuto.tikzBibliotecas.join(', ')}`);

@@ -86,12 +86,23 @@
   const english = $derived(idioma.atual !== 'pt-BR');
   const label = (pt: string, en: string) => (english ? en : pt);
   const slides = $derived(editor.slides.map((slide, index) => ({ slide, index })));
+  // As miniaturas e o cálculo de entropia de todos os slides acompanham o zoom
+  // com debounce para o arrasto do slider manter o palco principal fluido em 60 fps.
+  let escalaMesa = $state(untrack(() => contentScale.value));
+  $effect(() => {
+    const alvo = contentScale.value;
+    if (alvo === untrack(() => escalaMesa)) return;
+    const timer = setTimeout(() => {
+      escalaMesa = alvo;
+    }, 140);
+    return () => clearTimeout(timer);
+  });
   const entropiaPorSlide = $derived.by(() => {
     // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map local dentro de $derived.by; o derived já é reativo
     const mapa = new Map<number, NivelAlertaEntropia>();
     if (!editor.entropyEnabled) return mapa;
     const lang = idioma.atual;
-    const escala = contentScale.value;
+    const escala = escalaMesa;
     for (let idx = 0; idx < editor.slides.length; idx++) {
       const slide = editor.slides[idx]!;
       const vocabularioAnterior = idx > 0 ? acumularVocabularioAnterior(editor.slides, idx) : undefined;
@@ -264,19 +275,27 @@
       // entrega a mesma visão dos bytes em cada referência a essa mídia.
       // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map local efêmero dentro da importação
       const arquivosPorBytes = new Map<Uint8Array, File>();
+      const resolverAssetNome = async (nomeBruto: string): Promise<string | null> => {
+        const nome = nomeBruto.trim();
+        const bytes = Object.hasOwn(assets, nome) ? assets[nome] : undefined;
+        if (!bytes) return null;
+        let arquivo = arquivosPorBytes.get(bytes);
+        if (!arquivo) {
+          const ext = /\.([a-z0-9]+)$/i.exec(nome)?.[1]?.toLowerCase() ?? 'png';
+          arquivo = new File([new Uint8Array(bytes)], nome, { type: TIPOS_DE_IMAGEM[ext] ?? 'image/png' });
+          arquivosPorBytes.set(bytes, arquivo);
+        }
+        return resolverImagemSolta(arquivo);
+      };
       for (const slide of slides) {
+        if (slide.fundo?.tipo === 'imagem' && typeof slide.fundo.imagem === 'string') {
+          const resolvida = await resolverAssetNome(slide.fundo.imagem);
+          if (resolvida) slide.fundo.imagem = resolvida;
+        }
         for (const bloco of slide.blocks) {
           if (bloco.type === 'figura' && typeof bloco.data.imagem === 'string') {
-            const nome = bloco.data.imagem.trim();
-            const bytes = Object.hasOwn(assets, nome) ? assets[nome] : undefined;
-            if (!bytes) continue;
-            let arquivo = arquivosPorBytes.get(bytes);
-            if (!arquivo) {
-              const ext = /\.([a-z0-9]+)$/i.exec(nome)?.[1]?.toLowerCase() ?? 'png';
-              arquivo = new File([new Uint8Array(bytes)], nome, { type: TIPOS_DE_IMAGEM[ext] ?? 'image/png' });
-              arquivosPorBytes.set(bytes, arquivo);
-            }
-            bloco.data.imagem = await resolverImagemSolta(arquivo);
+            const resolvida = await resolverAssetNome(bloco.data.imagem);
+            if (resolvida) bloco.data.imagem = resolvida;
           }
         }
       }
@@ -1154,13 +1173,14 @@
                 }}
               >
                 <span class="filmstrip-number">{mapa2d.temSubslides ? pos2d.rotulo : String(index + 1)}</span>
-                <span class="thumb-preview" style:--deck-content-scale={contentScale.css}>
+                <span class="thumb-preview" style:--deck-content-scale={String(escalaMesa)}>
                   <LazySlide
                     projeto={autossave.nome || ''}
                     {slide}
                     ariaHidden
                     showLabels={editor.showSlideLabels}
                     alturaAcompanha={contentScale.alturaAcompanha}
+                    escalaConteudo={escalaMesa}
                   />
                 </span>
                 {#if nivelEntropia}<span
