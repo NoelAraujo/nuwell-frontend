@@ -203,7 +203,7 @@
         ondragend={handleDragEnd}
       >
         <span class="line-pos" aria-hidden="true">{entry.position + 1}</span>
-        <code class="line-code">{entry.text || ' '}</code>
+        <code class="line-code">{(progress.completed ? entry.text : entry.text.trimStart()) || ' '}</code>
         <div class="line-controls">
           {#if entry.locked}
             <span class="lock-badge">Correta</span>

@@ -42,9 +42,69 @@
     espelho.style.transform = `translate(${-area.scrollLeft}px, ${-area.scrollTop}px)`;
   }
 
+  function aoPressionarTecla(evento: KeyboardEvent): void {
+    if (evento.key !== 'Tab' || readonly || evento.ctrlKey || evento.metaKey || evento.altKey) return;
+    evento.preventDefault();
+    const el = evento.currentTarget as HTMLTextAreaElement;
+    const atual = el.value;
+    const inicio = el.selectionStart ?? 0;
+    const fim = el.selectionEnd ?? inicio;
+
+    let proximo: string;
+    let novoInicio: number;
+    let novoFim: number;
+
+    if (evento.shiftKey) {
+      const linhaInicio = atual.lastIndexOf('\n', Math.max(0, inicio - 1)) + 1;
+      const fimEfetivo = fim > inicio && atual[fim - 1] === '\n' ? fim - 1 : fim;
+      const fimLinhaBruto = atual.indexOf('\n', fimEfetivo);
+      const linhaFim = fimLinhaBruto === -1 ? atual.length : fimLinhaBruto;
+      const linhas = atual.slice(linhaInicio, linhaFim).split('\n');
+      let totalRemovido = 0;
+      let removidoPrimeira = 0;
+      const novasLinhas = linhas.map((linha, indice) => {
+        const match = /^(\t| {1,2})/.exec(linha);
+        if (!match) return linha;
+        const qtd = match[1].length;
+        totalRemovido += qtd;
+        if (indice === 0) removidoPrimeira = qtd;
+        return linha.slice(qtd);
+      });
+      if (totalRemovido === 0) return;
+      proximo = atual.slice(0, linhaInicio) + novasLinhas.join('\n') + atual.slice(linhaFim);
+      novoInicio = Math.max(linhaInicio, inicio - removidoPrimeira);
+      novoFim = Math.max(novoInicio, fim - totalRemovido);
+    } else if (inicio !== fim && atual.slice(inicio, fim).includes('\n')) {
+      const linhaInicio = atual.lastIndexOf('\n', Math.max(0, inicio - 1)) + 1;
+      const fimEfetivo = atual[fim - 1] === '\n' ? fim - 1 : fim;
+      const fimLinhaBruto = atual.indexOf('\n', fimEfetivo);
+      const linhaFim = fimLinhaBruto === -1 ? atual.length : fimLinhaBruto;
+      const linhas = atual.slice(linhaInicio, linhaFim).split('\n');
+      const blocoIndentado = linhas.map((linha) => `\t${linha}`).join('\n');
+      const candidato = atual.slice(0, linhaInicio) + blocoIndentado + atual.slice(linhaFim);
+      if (maxlength !== undefined && candidato.length > maxlength) return;
+      proximo = candidato;
+      novoInicio = inicio + 1;
+      novoFim = fim + linhas.length;
+    } else {
+      const candidato = `${atual.slice(0, inicio)}\t${atual.slice(fim)}`;
+      if (maxlength !== undefined && candidato.length > maxlength) return;
+      proximo = candidato;
+      novoInicio = inicio + 1;
+      novoFim = novoInicio;
+    }
+
+    el.value = proximo;
+    aoDigitar(proximo);
+    void tick().then(() => {
+      if (!area) return;
+      area.setSelectionRange(novoInicio, novoFim);
+      sincronizarRolagem();
+    });
+  }
+
   // O `pre` acompanha o texto e a rolagem do `textarea`; o textarea continua
-  // sendo o único elemento editável/focável e nenhum evento de teclado é
-  // interceptado aqui.
+  // sendo o único elemento editável/focável.
   $effect(() => {
     void value;
     void marcas;
@@ -70,6 +130,7 @@
     {value}
     bind:this={area}
     onscroll={sincronizarRolagem}
+    onkeydown={aoPressionarTecla}
     oninput={(evento) => {
       aoDigitar(evento.currentTarget.value);
       sincronizarRolagem();
