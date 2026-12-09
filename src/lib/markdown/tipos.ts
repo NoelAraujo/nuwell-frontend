@@ -6,7 +6,7 @@
 import type { AparenciaDoDeck, Deck, MetadadosDeck } from '../deck/ndjson.ts';
 import type { Operacao } from '../deck/operacoes.ts';
 import type { Grade } from '../deck/grade.ts';
-import type { BlockAppearance, BlockId, BlockType, LayoutKey, SlideReference, Spacing } from '../types.ts';
+import type { BlockAppearance, BlockId, BlockType, LayoutKey, Slide, SlideReference, Spacing } from '../types.ts';
 import type { SlideMotionOverride } from '../slides/presentationMotionConfig.ts';
 
 /** Modo de exibição/edição do painel Markdown. */
@@ -102,6 +102,8 @@ export interface SlideParseado {
   subsecao?: string;
   referencias?: SlideReference[];
   motion?: SlideMotionOverride;
+  origem?: Slide['origem'];
+  fundo?: Slide['fundo'];
   blocos: BlocoParseado[];
   temDiretivaSlide: boolean;
   linhaInicio: number;

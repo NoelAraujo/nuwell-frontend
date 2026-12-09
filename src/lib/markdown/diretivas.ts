@@ -33,7 +33,15 @@ import {
 const LAYOUTS_VALIDOS = new Set<string>(LAYOUTS.map((l) => l.key));
 const ESPACAMENTOS_VALIDOS = new Set<string>(['normal', 'compact', 'airy']);
 export const FECHAMENTO_DIRETIVA = /^:::\s*(?:end)?\s*$/i;
-const CHAVES_APARENCIA = new Set(['cortexto', 'corsecundaria', 'corfundo', 'borda', 'alinhamento', 'espaco']);
+const CHAVES_APARENCIA = new Set([
+  'cortexto',
+  'corsecundaria',
+  'corfundo',
+  'borda',
+  'alinhamento',
+  'alinhamentoverticalbloco',
+  'espaco',
+]);
 
 /**
  * Extrai sub-bloco cercado ```json (ou ```ndjson) de dentro de uma diretiva.
@@ -154,6 +162,7 @@ function extrairCabecalhoDiretiva(
       else if (chaveNorm === 'corfundo') ap.corFundo = valor;
       else if (chaveNorm === 'borda') ap.borda = valor;
       else if (chaveNorm === 'alinhamento') ap.alinhamento = valor;
+      else if (chaveNorm === 'alinhamentoverticalbloco') ap.alinhamentoVertical = valor;
       else if (chaveNorm === 'espaco') {
         const n = lerNum(valor);
         if (n !== undefined) ap.espaco = n;
@@ -364,7 +373,7 @@ export function parsearDiretivaSlide(
   const { json, restante, linhaJson } = extrairSubBlocoJson(corpo, linhaInicio + 1, ['json', 'ndjson'], erros);
   validarChavesJson(
     json,
-    new Set(['vagas', 'referencias', 'origem', 'notas', 'transicao', 'animacao']),
+    new Set(['vagas', 'referencias', 'origem', 'fundo', 'notas', 'transicao', 'animacao']),
     linhaJson ?? linhaInicio,
     erros,
   );
@@ -448,6 +457,8 @@ export function parsearDiretivaSlide(
   if (json?.referencias !== undefined && Array.isArray(json.referencias)) {
     resultado.referencias = json.referencias as SlideReference[];
   }
+  if (json?.origem && typeof json.origem === 'object') resultado.origem = json.origem as SlideParseado['origem'];
+  if (json?.fundo && typeof json.fundo === 'object') resultado.fundo = json.fundo as SlideParseado['fundo'];
   if (json?.transicao !== undefined) {
     const norm = normalizeSlideTransitionOverride(json.transicao);
     if (norm) motionSlide = { ...motionSlide, transition: norm };

@@ -42,6 +42,7 @@ const CAMPOS_EDITAVEIS_DO_SLIDE = [
   'origem',
   'referencias',
   'motion',
+  'fundo',
 ];
 const CAMPOS_EDITAVEIS_DO_DECK = ['titulo', 'metadados', 'slideSize', 'aparencia'];
 const forbidden = new Set(['__proto__', 'prototype', 'constructor']);

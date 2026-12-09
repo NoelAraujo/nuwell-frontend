@@ -28,6 +28,7 @@ import { reconciliarLinhasDestacadasCodigo } from '../blocos/codigo/modelo.ts';
 import { limparReferenciasAtividade } from '../blocos/atividade/ligacao.ts';
 import { coresDaPaleta, type PaletaNomeadaDinamico } from '../blocos/dinamico/modelo.ts';
 import type { Block, BlockId, BlockType, Slide } from '../types.ts';
+import { emUmaLinha } from './serializar.ts';
 import { parsearMarkdownEstendido } from './parsear.ts';
 import type {
   BlocoParseado,
@@ -177,6 +178,11 @@ function parearSlides(
   return resultado;
 }
 
+/** Texto que voltou igual em uma linha mantém as quebras originais. */
+function comQuebras(anterior: string, novo: string): string {
+  return /\n/.test(anterior) && emUmaLinha(anterior) === emUmaLinha(novo) ? anterior : novo;
+}
+
 /** Pareia blocos parseados contra blocos visíveis existentes no slide (Modo Limpo). */
 function parearBlocosLimpo(visiveisAtuais: readonly Block[], parseados: readonly BlocoParseado[]): Array<Block | null> {
   const resultado: Array<Block | null> = Array.from({ length: parseados.length }, () => null);
@@ -227,8 +233,12 @@ function mesclarDadosBlocoLimpo(anterior: Block, novoData: Record<string, unknow
 
   switch (anterior.type) {
     case 'titulo': {
-      const proxTitulo = typeof novoData.titulo === 'string' ? novoData.titulo : String(prev.titulo ?? '');
-      const proxSub = typeof novoData.subtitulo === 'string' ? novoData.subtitulo : '';
+      const proxTitulo =
+        typeof novoData.titulo === 'string'
+          ? comQuebras(String(prev.titulo ?? ''), novoData.titulo)
+          : String(prev.titulo ?? '');
+      const proxSub =
+        typeof novoData.subtitulo === 'string' ? comQuebras(String(prev.subtitulo ?? ''), novoData.subtitulo) : '';
       const parcial: Record<string, unknown> = {
         titulo: proxTitulo,
         subtitulo: proxSub,
@@ -324,7 +334,7 @@ function mesclarDadosBlocoLimpo(anterior: Block, novoData: Record<string, unknow
     case 'caixa': {
       const prox: Record<string, unknown> = {
         ...prev,
-        titulo: String(novoData.titulo ?? ''),
+        titulo: comQuebras(String(prev.titulo ?? ''), String(novoData.titulo ?? '')),
         texto: String(novoData.texto ?? ''),
         estilo: novoData.estilo ?? prev.estilo ?? 'normal',
       };
@@ -629,6 +639,9 @@ function reconciliarSlideCompleto(anterior: Slide | null, parseado: SlideParsead
     const antigo = antigosPorId.get(id);
     if (antigo && antigo.type === bp.type) {
       const prevData = antigo.data as unknown as Record<string, unknown>;
+      if (bp.type === 'caixa' && typeof prevData.titulo === 'string' && typeof dataFinal.titulo === 'string') {
+        dataFinal.titulo = comQuebras(prevData.titulo, dataFinal.titulo);
+      }
       if (
         bp.type === 'equacao' &&
         dataFinal.anotacoesEquacao &&
@@ -690,6 +703,8 @@ function reconciliarSlideCompleto(anterior: Slide | null, parseado: SlideParsead
     ...(parseado.subsecao !== undefined ? { subsecao: parseado.subsecao } : {}),
     ...(parseado.referencias !== undefined ? { referencias: clonar(parseado.referencias) } : {}),
     ...(parseado.motion !== undefined ? { motion: clonar(parseado.motion) } : {}),
+    ...(parseado.origem !== undefined ? { origem: clonar(parseado.origem) } : {}),
+    ...(parseado.fundo !== undefined ? { fundo: clonar(parseado.fundo) } : {}),
     blocks: blocos,
     grid,
   };
@@ -734,6 +749,8 @@ export function reconciliarMarkdownNoDeck(
       metadados = { ...(metadados ?? {}), ...parsed.cabecalho.metadados };
     }
   }
+
+  titulo = comQuebras(deckAtual.titulo, titulo);
 
   // 2. Pareamento e reconciliação dos slides
   const markdownTotalmenteVazio = markdown.trim() === '';

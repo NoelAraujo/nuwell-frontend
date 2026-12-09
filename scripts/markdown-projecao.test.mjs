@@ -442,3 +442,91 @@ test('Markdown preserva config do deck (apagar tudo e editar texto)', () => {
   assert.equal(editado.ok, true, editado.ok ? '' : JSON.stringify(editado.diagnosticos));
   if (editado.ok) assert.deepEqual(editado.deck.config, deck.config);
 });
+
+// Ida e volta sem editar nada não pode mudar o deck.
+function slideSimples(id, blocks, extras = {}) {
+  return {
+    id,
+    layout: 'stack',
+    square: false,
+    category: `Slide ${id}`,
+    number: `0${id}`,
+    footer: '',
+    ...extras,
+    blocks,
+    grid: blocks.length
+      ? { colunas: [1], linhas: blocks.map(() => 1), areas: blocks.map((b) => [b.id]) }
+      : { colunas: [1], linhas: [1], areas: [['.']] },
+  };
+}
+function idaEVolta(deck, modo) {
+  const md = deckParaMarkdown(deck, { modo, idioma: 'pt-BR' }).texto;
+  const r = reconciliarMarkdownNoDeck(deck, md, { modo, idioma: 'pt-BR' });
+  assert.equal(r.ok, true, r.ok ? '' : `${modo}: ${JSON.stringify(r.diagnosticos)}`);
+  return r.deck;
+}
+const textoSimples = (id, texto, aparencia) => ({
+  id,
+  type: 'texto',
+  data: { texto },
+  ...(aparencia ? { aparencia } : {}),
+});
+
+test('Ida e volta: fundo, origem e alinhamento vertical (Completo)', () => {
+  const fundo = { tipo: 'cor', cor: '#112233', texto: 'auto' };
+  const origem = { arquivo: 'aula.tex', linha: 3 };
+  const deck = {
+    titulo: 'T',
+    slides: [slideSimples(1, [textoSimples('t1', 'Oi', { alinhamentoVertical: 'center' })], { fundo, origem })],
+  };
+  assert.equal(validar(deck).ok, true, JSON.stringify(validar(deck)));
+  const slide = idaEVolta(deck, 'completo').slides[0];
+  assert.deepEqual(slide.fundo, fundo);
+  assert.deepEqual(slide.origem, origem);
+  assert.deepEqual(slide.blocks[0].aparencia, { alinhamentoVertical: 'center' });
+});
+
+test('Ida e volta: título com quebras, slide vazio e texto em parágrafos', () => {
+  const titulo = 'Linha um\nLinha dois';
+  const fundo = { tipo: 'cor', cor: '#112233', texto: 'auto' };
+  const deck = {
+    titulo,
+    slides: [
+      slideSimples(1, []),
+      slideSimples(2, [{ id: 'h1', type: 'titulo', data: { titulo, subtitulo: '', semSubtitulo: true } }], { fundo }),
+      slideSimples(3, []),
+      slideSimples(4, [textoSimples('t1', 'Primeiro parágrafo.\n\nSegundo parágrafo.')]),
+    ],
+  };
+  assert.equal(validar(deck).ok, true, JSON.stringify(validar(deck)));
+  for (const modo of ['limpo', 'completo']) {
+    const volta = idaEVolta(deck, modo);
+    assert.equal(volta.titulo, titulo, modo);
+    assert.deepEqual(
+      volta.slides.map((s) => [s.id, s.blocks.map((b) => b.id), s.fundo]),
+      deck.slides.map((s) => [s.id, s.blocks.map((b) => b.id), s.fundo]),
+      modo,
+    );
+    assert.equal(volta.slides[1].blocks[0].data.titulo, titulo, modo);
+    assert.equal(volta.slides[3].blocks[0].data.texto, deck.slides[3].blocks[0].data.texto, modo);
+  }
+});
+
+test('Ida e volta: caixa com título em duas linhas e texto em negrito', () => {
+  const deck = {
+    titulo: 'T',
+    slides: [
+      slideSimples(1, [
+        { id: 'c1', type: 'caixa', data: { titulo: 'Controle\nSequencial', texto: 'Uma ação', estilo: 'normal' } },
+        { id: 't1', type: 'texto', data: { texto: 'Forte', negrito: true } },
+      ]),
+    ],
+  };
+  assert.equal(validar(deck).ok, true, JSON.stringify(validar(deck)));
+  for (const modo of ['limpo', 'completo']) {
+    const [caixa, texto] = idaEVolta(deck, modo).slides[0].blocks;
+    assert.equal(caixa.data.titulo, 'Controle\nSequencial', modo);
+    assert.equal(caixa.data.texto, 'Uma ação', modo);
+    assert.equal(texto.data.negrito, true, modo);
+  }
+});

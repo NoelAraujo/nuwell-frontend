@@ -85,7 +85,7 @@ export function parsearDiretivaBloco(
       corpo,
       linhaInicio,
       {
-        json: ['texto', 'aparenciaTitulo'],
+        json: ['texto', 'negrito', 'italico', 'aparenciaTitulo'],
       },
       erros,
     );
@@ -95,7 +95,11 @@ export function parsearDiretivaBloco(
       {
         idExplicito,
         type: 'texto',
-        data: { texto },
+        data: {
+          texto,
+          ...(typeof json?.negrito === 'boolean' ? { negrito: json.negrito } : {}),
+          ...(typeof json?.italico === 'boolean' ? { italico: json.italico } : {}),
+        },
         aparencia: apFinal,
         oculto,
         modoDiretiva: true,

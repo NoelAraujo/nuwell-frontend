@@ -112,6 +112,7 @@ function linhasAparencia(aparencia?: BlockAppearance): { linhas: string[]; titul
   if (aparencia.corFundo) linhas.push(`corFundo: ${aparencia.corFundo}`);
   if (aparencia.borda) linhas.push(`borda: ${aparencia.borda}`);
   if (aparencia.alinhamento) linhas.push(`alinhamento: ${aparencia.alinhamento}`);
+  if (aparencia.alinhamentoVertical) linhas.push(`alinhamentoVerticalBloco: ${aparencia.alinhamentoVertical}`);
   if (aparencia.espaco !== undefined) linhas.push(`espaco: ${aparencia.espaco}`);
   let tituloEstilo: Record<string, unknown> | undefined;
   if (aparencia.titulo) {
@@ -162,6 +163,11 @@ function estruturaPrecisaJson(itens?: readonly ListItem[]): boolean {
   return false;
 }
 
+/** Cabeçalho e `# Título` ocupam uma linha; a reconciliação devolve as quebras. */
+export function emUmaLinha(texto: string): string {
+  return texto.trim().replace(/\s*\r?\n\s*/g, ' ');
+}
+
 /** Serializa cabeçalho do deck (`:::header` no Limpo, `:::deck` no Completo). */
 function serializarCabecalho(deck: Deck, modo: ModoMarkdown): string[] {
   if (modo === 'limpo') {
@@ -177,7 +183,7 @@ function serializarCabecalho(deck: Deck, modo: ModoMarkdown): string[] {
       return [];
     }
     const linhas = [':::header'];
-    if (deck.titulo?.trim()) linhas.push(`titulo: ${converterInlineDeckParaMarkdown(deck.titulo.trim(), modo)}`);
+    if (deck.titulo?.trim()) linhas.push(`titulo: ${converterInlineDeckParaMarkdown(emUmaLinha(deck.titulo), modo)}`);
     if (autor) linhas.push(`autor: ${autor}`);
     if (instituicao) linhas.push(`instituicao: ${instituicao}`);
     linhas.push(':::');
@@ -186,7 +192,7 @@ function serializarCabecalho(deck: Deck, modo: ModoMarkdown): string[] {
 
   // Modo Completo: `:::deck` com todos os campos não-padrão
   const linhas = [':::deck'];
-  linhas.push(`titulo: ${deck.titulo ?? ''}`);
+  linhas.push(`titulo: ${emUmaLinha(deck.titulo ?? '')}`);
   const meta = deck.metadados;
   if (meta?.autor) linhas.push(`autor: ${meta.autor}`);
   if (meta?.instituicao) linhas.push(`instituicao: ${meta.instituicao}`);
@@ -266,6 +272,7 @@ function serializarDiretivaSlide(slide: Slide): string[] {
   if (slide.grid.vagas !== undefined) extras.vagas = slide.grid.vagas;
   if (slide.referencias !== undefined) extras.referencias = slide.referencias;
   if (slide.origem !== undefined) extras.origem = slide.origem;
+  if (slide.fundo !== undefined) extras.fundo = slide.fundo;
   if (slide.motion?.animation !== undefined) extras.animacao = slide.motion.animation;
 
   const blocoJson = blocoJsonExtras(extras);
@@ -295,8 +302,8 @@ function serializarBloco(bloco: Block, modo: ModoMarkdown, oculto: boolean): str
       const tituloMd = converterInlineDeckParaMarkdown(d.titulo ?? '', modo);
       const subMd = converterInlineDeckParaMarkdown(d.subtitulo ?? '', modo);
       if (!completo) {
-        const out = [`# ${tituloMd}`];
-        if (subMd && !d.semSubtitulo) out.push(subMd);
+        const out = [`# ${emUmaLinha(tituloMd)}`];
+        if (subMd && !d.semSubtitulo) out.push(emUmaLinha(subMd));
         return out;
       }
       const linhas = [`:::titulo #${bloco.id}`];
@@ -329,11 +336,15 @@ function serializarBloco(bloco: Block, modo: ModoMarkdown, oculto: boolean): str
     case 'texto': {
       const textoMd = converterInlineDeckParaMarkdown(bloco.data.texto ?? '', modo);
       if (!completo) {
-        return serializarTextoLimpo(textoMd);
+        // Vários parágrafos soltos viriam de volta como vários blocos.
+        const emParagrafos = /\n[ \t]*\n/.test(textoMd.trim()) && !/^\s*>/m.test(textoMd);
+        return emParagrafos ? [':::texto', ...textoMd.split('\n'), ':::'] : serializarTextoLimpo(textoMd);
       }
       const linhas = [`:::texto #${bloco.id}`];
       const extras: Record<string, unknown> = {};
       anexarCabecalhoComum(linhas, extras);
+      if (bloco.data.negrito !== undefined) extras.negrito = bloco.data.negrito;
+      if (bloco.data.italico !== undefined) extras.italico = bloco.data.italico;
       if (linhas.length > 1) linhas.push('');
       if (textoMd) linhas.push(...textoMd.split('\n'));
       const bj = blocoJsonExtras(extras);
@@ -611,7 +622,7 @@ function serializarBloco(bloco: Block, modo: ModoMarkdown, oculto: boolean): str
     case 'caixa': {
       const d = bloco.data;
       const tag = d.estilo === 'alerta' ? 'alerta' : d.estilo === 'exemplo' ? 'exemplo' : 'caixa';
-      const tituloMd = converterInlineDeckParaMarkdown(d.titulo ?? '', modo);
+      const tituloMd = emUmaLinha(converterInlineDeckParaMarkdown(d.titulo ?? '', modo));
       let textoMd = converterInlineDeckParaMarkdown(d.texto ?? '', modo);
       if (!completo && !textoMd && d.conteudo?.length) {
         textoMd = d.conteudo
@@ -1037,6 +1048,9 @@ export function deckParaMarkdown(deck: Deck, opcoes: OpcoesSerializacaoMarkdown 
 
     if (modo === 'completo') {
       adicionarLinhas(serializarDiretivaSlide(slide));
+    } else if (deck.slides.length > 1 && !ordemDeLeitura(slide.grid).length) {
+      // Sem marca, o slide vazio sumiria na volta e deslocaria os seguintes.
+      adicionarLinhas([':::slide', ':::']);
     }
 
     const naGrade = retangulos(slide.grid);
