@@ -1211,11 +1211,21 @@
   color: var(--dash-accent);
   flex-shrink: 0;
   flex-wrap: wrap;
-  animation: dashPopIn 140ms var(--dash-ease-out);
+}
+.dash-root .dash-bulk-bar.vazia {
+  background: transparent;
+  border-bottom-color: var(--dash-n-200, #e2e8ea);
+  color: var(--dash-n-500, #6b7a80);
+}
+.dash-root .dash-bulk-bar .dash-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .dash-root .dash-bulk-bar strong {
   font-variant-numeric: tabular-nums;
   margin-right: 4px;
+  /* Cabe o maior rótulo, para os botões não andarem quando a contagem muda. */
+  min-width: 13ch;
 }
 .dash-root .dash-bulk-bar .spacer {
   flex: 1;

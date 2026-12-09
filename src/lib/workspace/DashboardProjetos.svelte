@@ -852,37 +852,46 @@
           </div>
         </div>
 
-        {#if workspaceState.marcadasIds.length > 0}
-          <div class="dash-bulk-bar open">
-            <strong>
-              {workspaceState.marcadasIds.length}
-              {workspaceState.marcadasIds.length === 1
-                ? txt('selecionada', 'selected')
-                : txt('selecionadas', 'selected')}
-            </strong>
-            <button
-              type="button"
-              class="dash-btn sm"
-              onclick={() => dialogs?.abrirMover({ kind: 'bulk', ids: [...workspaceState.marcadasIds] })}
-            >
-              {txt('Mover para projeto', 'Move to project')}
-            </button>
-            <button type="button" class="dash-btn sm" onclick={() => void duplicarIds([...workspaceState.marcadasIds])}>
-              {txt('Duplicar', 'Duplicate')}
-            </button>
-            <button
-              type="button"
-              class="dash-btn sm danger"
-              onclick={() => dialogs?.abrirExcluir({ kind: 'bulk', ids: [...workspaceState.marcadasIds] })}
-            >
-              {txt('Excluir', 'Delete')}
-            </button>
-            <span class="dash-spacer"></span>
-            <button type="button" class="dash-btn sm" onclick={() => workspaceState.limparMarcadas()}>
-              {txt('Limpar seleção', 'Clear selection')}
-            </button>
-          </div>
-        {/if}
+        <!-- Sempre presente: aparecer só com seleção empurrava a lista para baixo. -->
+        <div class="dash-bulk-bar" class:vazia={!workspaceState.marcadasIds.length}>
+          <strong>
+            {workspaceState.marcadasIds.length}
+            {workspaceState.marcadasIds.length === 1 ? txt('selecionada', 'selected') : txt('selecionadas', 'selected')}
+          </strong>
+          <button
+            type="button"
+            class="dash-btn sm"
+            disabled={!workspaceState.marcadasIds.length}
+            onclick={() => dialogs?.abrirMover({ kind: 'bulk', ids: [...workspaceState.marcadasIds] })}
+          >
+            {txt('Mover para projeto', 'Move to project')}
+          </button>
+          <button
+            type="button"
+            class="dash-btn sm"
+            disabled={!workspaceState.marcadasIds.length}
+            onclick={() => void duplicarIds([...workspaceState.marcadasIds])}
+          >
+            {txt('Duplicar', 'Duplicate')}
+          </button>
+          <button
+            type="button"
+            class="dash-btn sm danger"
+            disabled={!workspaceState.marcadasIds.length}
+            onclick={() => dialogs?.abrirExcluir({ kind: 'bulk', ids: [...workspaceState.marcadasIds] })}
+          >
+            {txt('Excluir', 'Delete')}
+          </button>
+          <span class="dash-spacer"></span>
+          <button
+            type="button"
+            class="dash-btn sm"
+            disabled={!workspaceState.marcadasIds.length}
+            onclick={() => workspaceState.limparMarcadas()}
+          >
+            {txt('Limpar seleção', 'Clear selection')}
+          </button>
+        </div>
       {/if}
 
       <section class="dash-content" aria-live="polite">
