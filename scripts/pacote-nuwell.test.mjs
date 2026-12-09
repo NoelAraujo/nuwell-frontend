@@ -9,6 +9,7 @@ import { paraNDJSON } from '../src/lib/deck/ndjson.ts';
 
 const {
   criarPacoteNuwellBytes,
+  exportarPacoteNuwellBlob,
   extrairAssetsDoNDJSON,
   FORMATO_PACOTE_NUWELL,
   lerPacoteNuwellBytes,
@@ -100,4 +101,15 @@ test('lerPacoteNuwellBytes rejeita zip sem deck.ndjson, zip invalido e deck corr
   const deckRuim = zipSync({ 'deck.ndjson': strToU8('nao-eh-json') });
   const lido = lerPacoteNuwellBytes(deckRuim);
   assert.equal(lido.ok, false);
+});
+
+test('imagem embutida sai como arquivo no pacote e volta ao deck na leitura', async () => {
+  const imagem = `data:image/png;base64,${Buffer.alloc(600, 7).toString('base64')}`;
+  const ndjson = deckDeExemploComAssets().replace('/api/projetos/aula-origem/imagens/grafico.png', imagem);
+  const { blob } = await exportarPacoteNuwellBlob({ ndjson, titulo: 'Aula', projeto: 'aula-origem' });
+  const lido = lerPacoteNuwellBytes(new Uint8Array(await blob.arrayBuffer()));
+  assert.equal(lido.ok, true, lido.ok ? '' : lido.erro);
+  if (!lido.ok) return;
+  assert.equal(lido.ndjson, ndjson);
+  assert.equal(lido.assets.length, 1);
 });

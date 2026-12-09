@@ -7,7 +7,7 @@
   import { monitorFonte } from '../projetos/monitorFonte.svelte';
   import { idioma } from '../state/idioma.svelte';
   import { pickWorkspaceDirectory } from './api';
-  import { importarArquivoNoCliente } from './backupNavegador';
+  import { importarArquivoNoCliente, importarPacoteNuwellNoCliente } from './backupNavegador';
   import DashboardSelect from './DashboardSelect.svelte';
   import { workspaceState } from './estado.svelte';
   import { pastaDoProjeto } from './filtros';
@@ -559,6 +559,32 @@
           if (resLocal.id) onimported?.(resLocal.id);
         }
         return;
+      }
+
+      if (importFiles.length === 1 && nomePrimeiro.endsWith('.zip') && primeiro) {
+        const resPacote = await importarPacoteNuwellNoCliente(primeiro, {
+          projetoId: importProjetoId,
+          titulo: importSubstituirId ? undefined : importTitulo.trim() || undefined,
+          substituirId: importSubstituirId || undefined,
+        });
+        if (resPacote) {
+          await workspaceState.carregar();
+          busy = false;
+          importAbort = null;
+          fechar(true);
+          const falhas = resPacote.assetsFalharam.length;
+          onmutated?.(
+            falhas
+              ? pt
+                ? `Apresentação importada, mas ${falhas} arquivo(s) não foram enviados.`
+                : `Presentation imported, but ${falhas} file(s) failed to upload.`
+              : pt
+                ? 'Apresentação importada'
+                : 'Presentation imported',
+          );
+          if (resPacote.id) onimported?.(resPacote.id);
+          return;
+        }
       }
 
       if (modoArmazenamento.ehNavegador) {

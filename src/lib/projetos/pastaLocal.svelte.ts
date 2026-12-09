@@ -187,6 +187,12 @@ class ControlePastaLocal {
       .finally(() => { this.#escritasAtivas--; });
   }
 
+  /** Lê só a revisão (SHA-256) do `deck.ndjson` no disco, sem decodificar imagens. */
+  async lerRevisaoDeck(nomeProjeto: string): Promise<string | null> {
+    const bruto = await this.#lerDeckBruto(nomeProjeto);
+    return bruto?.revisao ?? null;
+  }
+
   async lerDeck(nomeProjeto: string): Promise<DeckDaPastaLocal | null> {
     const bruto = await this.#lerDeckBruto(nomeProjeto);
     if (!bruto) return null;

@@ -8,10 +8,66 @@
 // projetos grandes usam URLs temporárias dos blobs para evitar reconstruir o Base64.
 import { assetValido } from '../deck/projetos.ts';
 
-const DATA_IMAGEM = /data:image\/(png|jpeg|webp|gif|avif|svg\+xml);base64,[A-Za-z0-9+/=]{400,}/g;
+const PREFIXO_DATA_IMAGEM = 'data:image/';
+const TIPOS_DATA_IMAGEM = ['png', 'jpeg', 'webp', 'gif', 'avif', 'svg+xml'] as const;
+const MIN_BASE64_EXTERNALIZAR = 400;
 const REFERENCIA = /imagens\/[a-z0-9][a-z0-9._-]*\.(?:png|jpe?g|webp|gif|avif|svg)/gi;
 const BLOCO_COM_REFERENCIA_PROPRIA = /"T":"(?:vazado|dispositivo|timeline)"/;
 const URL_BLOB = /blob:[^"\s<>()]+/g;
+
+function ehCharBase64(codigo: number): boolean {
+  return (
+    (codigo >= 65 && codigo <= 90) || // A-Z
+    (codigo >= 97 && codigo <= 122) || // a-z
+    (codigo >= 48 && codigo <= 57) || // 0-9
+    codigo === 43 || // +
+    codigo === 47 || // /
+    codigo === 61 // =
+  );
+}
+
+interface MatchDataImagem {
+  inicio: number;
+  fim: number;
+  tipoMime: string;
+  url: string;
+}
+
+/**
+ * Localiza data URIs de imagem em base64 sem regex com quantificador longo:
+ * no V8, `[A-Za-z0-9+/=]{400,}` em imagens de vários MB estoura a pilha do Irregexp
+ * (`RangeError: Maximum call stack size exceeded`). Esta varredura é O(N) e O(1) de pilha.
+ */
+function encontrarDataUrlsImagem(texto: string): MatchDataImagem[] {
+  const encontrados: MatchDataImagem[] = [];
+  let pos = 0;
+  while (pos < texto.length) {
+    const inicio = texto.indexOf(PREFIXO_DATA_IMAGEM, pos);
+    if (inicio === -1) break;
+    const aposPrefixo = inicio + PREFIXO_DATA_IMAGEM.length;
+    let tipoMime: string | null = null;
+    let inicioBase64 = -1;
+    for (const tipo of TIPOS_DATA_IMAGEM) {
+      const marcador = `${tipo};base64,`;
+      if (texto.startsWith(marcador, aposPrefixo)) {
+        tipoMime = tipo;
+        inicioBase64 = aposPrefixo + marcador.length;
+        break;
+      }
+    }
+    if (!tipoMime || inicioBase64 < 0) {
+      pos = aposPrefixo;
+      continue;
+    }
+    let fim = inicioBase64;
+    while (fim < texto.length && ehCharBase64(texto.charCodeAt(fim))) fim += 1;
+    if (fim - inicioBase64 >= MIN_BASE64_EXTERNALIZAR) {
+      encontrados.push({ inicio, fim, tipoMime, url: texto.slice(inicio, fim) });
+    }
+    pos = fim;
+  }
+  return encontrados;
+}
 const EXTENSAO: Readonly<Record<string, string>> = {
   png: 'png',
   jpeg: 'jpg',
@@ -94,16 +150,16 @@ export async function externalizarImagens(
   texto: string,
   jaGravada: (arquivo: string) => boolean,
 ): Promise<{ texto: string; novas: ImagemExterna[] }> {
-  const distintas = new Set(texto.match(DATA_IMAGEM) ?? []);
-  if (!distintas.size) return { texto, novas: [] };
+  const ocorrencias = encontrarDataUrlsImagem(texto);
+  if (!ocorrencias.length) return { texto, novas: [] };
   const trocas = new Map<string, string>();
   const novas = new Map<string, ImagemExterna>();
-  for (const dataUrl of distintas) {
+  for (const { url: dataUrl, tipoMime } of ocorrencias) {
+    if (trocas.has(dataUrl)) continue;
     let nome = nomePorDataUrl.get(dataUrl);
     let bytes: Uint8Array | undefined;
     if (!nome) {
       const virgula = dataUrl.indexOf(',');
-      const tipoMime = dataUrl.slice('data:image/'.length, dataUrl.indexOf(';'));
       bytes = bytesDeBase64(dataUrl.slice(virgula + 1));
       const arquivo = `${await sha256Curto(bytes)}.${EXTENSAO[tipoMime] ?? 'png'}`;
       nome = { arquivo, tipo: TIPO_POR_EXTENSAO[arquivo.split('.').pop()!] ?? 'image/png' };
@@ -116,7 +172,14 @@ export async function externalizarImagens(
       novas.set(nome.arquivo, { arquivo: nome.arquivo, tipo: nome.tipo, bytes });
     }
   }
-  return { texto: texto.replace(DATA_IMAGEM, (dataUrl) => trocas.get(dataUrl) ?? dataUrl), novas: [...novas.values()] };
+  const partes: string[] = [];
+  let cursor = 0;
+  for (const match of ocorrencias) {
+    partes.push(texto.slice(cursor, match.inicio), trocas.get(match.url) ?? match.url);
+    cursor = match.fim;
+  }
+  partes.push(texto.slice(cursor));
+  return { texto: partes.join(''), novas: [...novas.values()] };
 }
 
 async function blobParaDataUrl(blob: Blob, tipo: string): Promise<string> {

@@ -70,6 +70,9 @@ export async function importWorkspaceBeamer(options: ImportWorkspaceOptions): Pr
     const previewDeck = structuredClone(parsed.deck);
     const assetPrefix = `/api/projetos/${encodeURIComponent(prepared.nome)}/imagens/`;
     for (const slide of previewDeck.slides) {
+      if (slide.fundo?.tipo === 'imagem' && slide.fundo.imagem?.startsWith(assetPrefix)) {
+        slide.fundo.imagem = '';
+      }
       for (const block of slide.blocks) {
         if (block.type === 'figura' && block.data.imagem.startsWith(assetPrefix)) {
           block.data.imagem = '';

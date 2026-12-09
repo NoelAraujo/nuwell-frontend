@@ -17,6 +17,7 @@ import {
   type PastaAsset,
 } from '../deck/projetos.ts';
 import { salvarAssetProjeto } from './api.ts';
+import { externalizarImagens } from './imagensExternas.ts';
 
 export const FORMATO_PACOTE_NUWELL = 'nuwell/pacote/1' as const;
 export const VERSAO_PACOTE_NUWELL = 1 as const;
@@ -44,6 +45,8 @@ export interface ManifestoPacoteNuwell {
     arquivo: string;
     caminho: string;
   }>;
+  /** Imagens que eram `data:` no deck e saíram para `imagens/<arquivo>`; a leitura as devolve. */
+  embutidas?: string[];
 }
 
 export type ResultadoLeituraPacote =
@@ -65,7 +68,18 @@ const REGEX_URL_ASSET = new RegExp(
   'gi',
 );
 
-const REGEX_CAMINHO_ASSET_ZIP = /^assets\/(imagens|modelos)\/([^/]+)$/;
+const REGEX_CAMINHO_ASSET_ZIP = /^(?:assets\/)?(imagens|modelos)\/([^/]+)$/;
+
+function localizarRaizDeckNoZip(arquivos: Record<string, Uint8Array>): { prefixo: string; bytes: Uint8Array } | null {
+  if (arquivos['deck.ndjson']) return { prefixo: '', bytes: arquivos['deck.ndjson'] };
+  for (const [caminho, bytes] of Object.entries(arquivos)) {
+    if (caminho.startsWith('__MACOSX/')) continue;
+    if (caminho.endsWith('/deck.ndjson') && caminho.split('/').length === 2) {
+      return { prefixo: caminho.slice(0, -'deck.ndjson'.length), bytes };
+    }
+  }
+  return null;
+}
 
 function chaveAsset(pasta: PastaAsset, arquivo: string): string {
   return `${pasta}/${arquivo}`;
@@ -98,14 +112,20 @@ function lerManifestoOpcional(bytes: Uint8Array | undefined): ManifestoPacoteNuw
   return null;
 }
 
-function extrairAssetsDoZip(arquivos: Record<string, Uint8Array>): AssetBinario[] {
+function extrairAssetsDoZip(arquivos: Record<string, Uint8Array>, prefixo = ''): AssetBinario[] {
   const assets: AssetBinario[] = [];
+  const vistos = new Set<string>();
   for (const [caminho, bytes] of Object.entries(arquivos)) {
-    const match = REGEX_CAMINHO_ASSET_ZIP.exec(caminho);
+    if (caminho.startsWith('__MACOSX/')) continue;
+    if (prefixo && !caminho.startsWith(prefixo)) continue;
+    const relativo = prefixo ? caminho.slice(prefixo.length) : caminho;
+    const match = REGEX_CAMINHO_ASSET_ZIP.exec(relativo);
     if (!match) continue;
     const pasta = match[1] as PastaAsset;
     const arquivo = match[2]!;
-    if (assetValido(pasta, arquivo)) {
+    const chave = chaveAsset(pasta, arquivo);
+    if (assetValido(pasta, arquivo) && !vistos.has(chave)) {
+      vistos.add(chave);
       assets.push({ pasta, arquivo, bytes });
     }
   }
@@ -161,6 +181,7 @@ export function criarPacoteNuwellBytes(params: {
   projeto: string;
   assets?: ReadonlyArray<AssetBinario>;
   exportadoEm?: string;
+  embutidas?: string[];
 }): Uint8Array {
   const assets = (params.assets ?? []).filter(a => assetValido(a.pasta, a.arquivo));
   const manifesto: ManifestoPacoteNuwell = {
@@ -174,6 +195,7 @@ export function criarPacoteNuwellBytes(params: {
       arquivo: a.arquivo,
       caminho: `assets/${chaveAsset(a.pasta, a.arquivo)}`,
     })),
+    ...(params.embutidas?.length ? { embutidas: params.embutidas } : {}),
   };
 
   const entradas: Record<string, Uint8Array> = {
@@ -189,6 +211,28 @@ export function criarPacoteNuwellBytes(params: {
 }
 
 /**
+ * Desfaz a externalização da exportação. Sem isso, `imagens/<hash>` só resolveria no modo
+ * navegador, e a imagem sumiria no modo com servidor ou sem projeto de destino.
+ */
+function reembutirImagens(ndjson: string, embutidas: readonly string[], assets: readonly AssetBinario[]): string {
+  let texto = ndjson;
+  for (const arquivo of embutidas) {
+    const asset = assets.find((a) => a.pasta === 'imagens' && a.arquivo === arquivo);
+    const tipo = asset && tipoDoAsset('imagens', arquivo);
+    if (!asset || !tipo) continue;
+    let binario = '';
+    for (let i = 0; i < asset.bytes.length; i += 0x8000) {
+      binario += String.fromCharCode(...asset.bytes.subarray(i, i + 0x8000));
+    }
+    const dataUrl = `data:${tipo.split(';')[0]};base64,${btoa(binario)}`;
+    // O lookbehind poupa `/api/projetos/<nome>/imagens/<arquivo>`, que é outra referência.
+    const referencia = new RegExp(`(?<![\\w/.-])imagens/${arquivo.replace(/\./g, '\\.')}`, 'g');
+    texto = texto.replace(referencia, () => dataUrl);
+  }
+  return texto;
+}
+
+/**
  * Lê e valida um `.nuwell.zip` (puro, sem rede nem DOM).
  */
 export function lerPacoteNuwellBytes(zipBytes: Uint8Array): ResultadoLeituraPacote {
@@ -199,19 +243,20 @@ export function lerPacoteNuwellBytes(zipBytes: Uint8Array): ResultadoLeituraPaco
     return { ok: false, erro: 'O arquivo não é um pacote ZIP válido.' };
   }
 
-  const deckBytes = arquivos['deck.ndjson'];
-  if (!deckBytes) {
+  const localizado = localizarRaizDeckNoZip(arquivos);
+  if (!localizado) {
     return { ok: false, erro: 'O pacote .nuwell.zip não contém o arquivo deck.ndjson.' };
   }
 
-  const ndjson = strFromU8(deckBytes);
+  const manifesto = lerManifestoOpcional(arquivos[`${localizado.prefixo}manifest.json`]);
+  const assets = extrairAssetsDoZip(arquivos, localizado.prefixo);
+  const embutidas = Array.isArray(manifesto?.embutidas) ? manifesto.embutidas : [];
+  const ndjson = reembutirImagens(strFromU8(localizado.bytes), embutidas, assets);
   const validado = abrir(ndjson);
   if (!validado.ok) {
     return { ok: false, erro: `O deck.ndjson dentro do pacote é inválido: ${validado.erro}` };
   }
 
-  const manifesto = lerManifestoOpcional(arquivos['manifest.json']);
-  const assets = extrairAssetsDoZip(arquivos);
   const titulo = manifesto?.titulo || validado.deck.titulo || 'Apresentação';
   const projetoOrigem = manifesto?.projeto || slugDoTitulo(titulo);
 
@@ -254,11 +299,22 @@ export async function exportarPacoteNuwellBlob(params: {
     }),
   );
 
+  // Imagens inline (`data:image/...;base64,...`) saem do deck.ndjson e vão como arquivos
+  // binários em `assets/imagens/<hash>.<ext>`, evitando decks de vários MB dentro do ZIP.
+  const chavesIncluidas = new Set(assets.map((a) => chaveAsset(a.pasta, a.arquivo)));
+  const externalizado = await externalizarImagens(params.ndjson, (arquivo) =>
+    chavesIncluidas.has(chaveAsset('imagens', arquivo)),
+  );
+  for (const img of externalizado.novas) {
+    assets.push({ pasta: 'imagens', arquivo: img.arquivo, bytes: img.bytes });
+  }
+
   const bytes = criarPacoteNuwellBytes({
-    ndjson: params.ndjson,
+    ndjson: externalizado.texto,
     titulo: params.titulo,
     projeto: params.projeto,
     assets,
+    embutidas: externalizado.novas.map((img) => img.arquivo),
   });
 
   return {

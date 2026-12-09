@@ -205,3 +205,84 @@ export async function importarArquivoNoCliente(
   });
   return { kind: 'deck', id: res.id ?? '' };
 }
+
+/**
+ * Tenta importar um `.nuwell.zip` (ou `.zip` contendo `deck.ndjson`) diretamente no cliente.
+ * Retorna `null` quando o `.zip` não é um pacote Nuwell (ex.: Beamer/Markdown compactado),
+ * permitindo que o fluxo de importação de documentos siga normalmente.
+ */
+export async function importarPacoteNuwellNoCliente(
+  arquivo: File,
+  opcoes: { projetoId?: string; titulo?: string; substituirId?: string } = {},
+): Promise<{ kind: 'deck'; id: string; assetsFalharam: string[] } | null> {
+  const nome = arquivo.name.toLowerCase();
+  const ehNuwellExplicito = nome.endsWith('.nuwell.zip');
+  const { lerPacoteNuwellBytes, reescreverUrlsAssetsNDJSON } = await import('../projetos/pacoteNuwell.ts');
+  const { lerProjeto, salvarAssetProjeto, salvarProjeto } = await import('../projetos/api.ts');
+  const { tipoDoAsset } = await import('../deck/projetos.ts');
+  const { loadWorkspace, workspaceCommand } = await import('./api.ts');
+
+  const buf = await arquivo.arrayBuffer();
+  const lido = lerPacoteNuwellBytes(new Uint8Array(buf));
+  if (!lido.ok) {
+    if (ehNuwellExplicito) throw new Error(lido.erro);
+    return null;
+  }
+
+  const aberto = abrir(lido.ndjson);
+  if (!aberto.ok) {
+    throw new Error(`O deck.ndjson dentro do pacote é inválido: ${aberto.erro}`);
+  }
+
+  const tituloFinal =
+    opcoes.titulo?.trim() ||
+    lido.titulo.trim() ||
+    arquivo.name.replace(/\.nuwell\.zip$/i, '').replace(/\.zip$/i, '') ||
+    'Apresentação importada';
+  aberto.deck.titulo = tituloFinal;
+  const textoBase = paraNDJSON(aberto.deck);
+
+  let destinoId = opcoes.substituirId || '';
+  if (!destinoId) {
+    const snap = await loadWorkspace();
+    const projetoId = opcoes.projetoId || snap.projetos[0]?.id || '';
+    const res = await workspaceCommand({
+      acao: 'criar-apresentacao',
+      titulo: tituloFinal,
+      projetoId,
+      texto: textoBase,
+    });
+    destinoId = res.id ?? '';
+    if (!destinoId) throw new Error('Não foi possível criar a apresentação.');
+  }
+
+  // Os arquivos vão antes do deck: ao substituir, uma falha não deixa a apresentação antiga
+  // trocada por outra com arquivos faltando.
+  const enviados: typeof lido.assets = [];
+  const assetsFalharam: string[] = [];
+  for (const asset of lido.assets) {
+    try {
+      const mime = tipoDoAsset(asset.pasta, asset.arquivo) ?? 'application/octet-stream';
+      const copia = new Uint8Array(asset.bytes.byteLength);
+      copia.set(asset.bytes);
+      await salvarAssetProjeto(destinoId, asset.pasta, asset.arquivo, new Blob([copia.buffer], { type: mime }));
+      enviados.push(asset);
+    } catch {
+      assetsFalharam.push(`${asset.pasta}/${asset.arquivo}`);
+    }
+  }
+  if (opcoes.substituirId && assetsFalharam.length) {
+    throw new Error(
+      `A apresentação não foi substituída: falhou o envio de ${assetsFalharam.length} arquivo(s) do pacote.`,
+    );
+  }
+
+  const textoReescrito = reescreverUrlsAssetsNDJSON(textoBase, destinoId, enviados);
+  if (opcoes.substituirId || textoReescrito !== textoBase) {
+    const atual = await lerProjeto(destinoId);
+    const salvo = await salvarProjeto(destinoId, textoReescrito, atual?.revisao ?? null);
+    if (!salvo.ok) throw new Error(salvo.erro);
+  }
+
+  return { kind: 'deck', id: destinoId, assetsFalharam };
+}

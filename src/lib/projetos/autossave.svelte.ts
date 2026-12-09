@@ -638,12 +638,14 @@ class Autossave {
 
       async #verificarPastaLocal(nome: string) {
         if (!this.pronto || this.#pausadoParaDashboard || this.#gravando || !this.#revisao) return;
+        const revisaoRapida = await pastaLocal.lerRevisaoDeck(nome);
+        const anterior = this.#ultimaRevisaoPasta.get(nome);
+        if (this.#ultimaRevisaoPasta.has(nome) && anterior === revisaoRapida) return;
         const [deck, sincronizado] = await Promise.all([
           pastaLocal.lerDeck(nome),
           pastaLocal.lerSincronizacaoDeck(nome),
         ]);
         const revisaoArquivo = deck?.revisao ?? null;
-        const anterior = this.#ultimaRevisaoPasta.get(nome);
         if (this.#ultimaRevisaoPasta.has(nome) && anterior === revisaoArquivo) return;
         if (this.#bloqueadoPorConflito && this.conflito?.origem !== 'pasta-local') return;
 
