@@ -26,7 +26,9 @@ import {
   type ItemDaLixeira,
 } from './documento';
 import { ligarCampo, type Ambiente } from './ligacao';
+import { gravarAtivo, hashDoAtivo, hashValido, lerAtivo, referenciaValida, referenciasDoDeck } from './ativos';
 import { Midia } from './midia';
+import { colaboracao } from './registro.svelte';
 import { ancorar, campoDoNo, indiceAtual, type NoDeTexto } from './modelo';
 import type { SessaoNoEditor } from './registro.svelte';
 import { abrirCanal, baixarImagem, enviarImagem, type Credencial, type InfoDaSala } from './transporte';
@@ -111,6 +113,9 @@ export class Sessao implements SessaoNoEditor {
   #timers = new Map<string, ReturnType<typeof setTimeout>>();
   #nos = new Map<string, NoDeTexto>();
   #enviadas = new Set<string>();
+  /** Arquivos de projeto (3D) que este navegador já tem em dia. */
+  readonly #ativosEmDia = new Set<string>();
+  readonly #origemAtivos = {};
   #autores = new Set<string>();
   #terminou = false;
   #encerrada = false;
@@ -232,6 +237,7 @@ export class Sessao implements SessaoNoEditor {
     this.#avisar({ situacao: 'ligada' });
     this.#adotarInfo(resposta.sala);
     void this.#midiaPendente();
+    void this.#ativos();
   }
 
   /** Primeira sincronização: o editor passa a mostrar o documento da sala. */
@@ -250,6 +256,7 @@ export class Sessao implements SessaoNoEditor {
       trackedOrigins: new Set([this.#origem]),
     });
     this.#base = atual;
+    this.doc.getMap('ativos').observe(() => this.#adiar('ativos', 300, () => void this.#ativos()));
     this.doc.on('update', (dados: Uint8Array, origem: unknown) => {
       if (origem !== REMOTO) {
         this.#saida.push(dados);
@@ -285,6 +292,51 @@ export class Sessao implements SessaoNoEditor {
     if (!lote.length) return;
     await this.#enviar(Y.mergeUpdates(lote));
     await this.#midiaPendente();
+    await this.#ativos();
+  }
+
+  /** Modelos 3D e posters: sobem de quem os tem e descem para quem não os tem. */
+  async #ativos() {
+    if (!this.estado.info?.imagens || this.#encerrada) return;
+    const { projeto, adaptador } = this.#opcoes;
+    const mapa = this.doc.getMap<string>('ativos');
+    let pendente = false;
+    for (const ref of referenciasDoDeck(adaptador.ler())) {
+      if (this.#ativosEmDia.has(ref) || mapa.has(ref) || this.somenteLeitura) continue;
+      const arquivo = await lerAtivo(ref, projeto);
+      if (!arquivo) continue;
+      const hash = hashDoAtivo(arquivo);
+      try {
+        await enviarImagem(this.credencial, hash, arquivo);
+      } catch (erro) {
+        this.#avisar({ aviso: (erro as Error).message });
+        continue;
+      }
+      this.#ativosEmDia.add(ref);
+      this.doc.transact(() => mapa.set(ref, hash), this.#origemAtivos);
+    }
+    let chegou = false;
+    for (const [ref, hash] of mapa) {
+      if (this.#ativosEmDia.has(ref)) continue;
+      if (!hashValido(hash) || !referenciaValida(ref)) continue;
+      if (await lerAtivo(ref, projeto)) {
+        this.#ativosEmDia.add(ref);
+        continue;
+      }
+      const arquivo = await baixarImagem(this.credencial, hash).catch(() => null);
+      if (!arquivo || hashDoAtivo(arquivo) !== hash) {
+        pendente = true;
+        continue;
+      }
+      await gravarAtivo(ref, projeto, arquivo).catch((erro: Error) => this.#avisar({ aviso: erro.message }));
+      this.#ativosEmDia.add(ref);
+      chegou = true;
+    }
+    if (chegou) {
+      colaboracao.ativos++;
+      this.#opcoes.adaptador.redesenhar();
+    }
+    if (pendente) this.#adiar('ativos', 2000, () => void this.#ativos());
   }
 
   async #midiaPendente() {

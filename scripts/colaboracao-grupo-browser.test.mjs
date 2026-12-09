@@ -401,3 +401,47 @@ test('entrar quando o projeto "-grupo" já existe: usa o próximo nome livre', {
   await page.context().close();
   await fechar();
 });
+
+test('objeto 3D: o arquivo do modelo chega ao outro navegador do grupo', { timeout: 150000 }, async () => {
+  const {
+    nome,
+    paginas: [a, b],
+    fechar,
+  } = await grupo({ imagens: true });
+  const bytes = Array.from({ length: 3000 }, (_, i) => (i * 7) % 256);
+  await a.evaluate(
+    async ([projeto, bytes]) => {
+      const { editor } = await import('/src/lib/state/editor.svelte.ts');
+      const { salvarAssetProjeto } = await import('/src/lib/projetos/api.ts');
+      const { criarDadosObjeto3d } = await import('/src/lib/blocos/objeto3d/modelo.ts');
+      await salvarAssetProjeto(
+        projeto,
+        'modelos',
+        'objeto3d-teste.glb',
+        new Blob([new Uint8Array(bytes)], { type: 'model/gltf-binary' }),
+      );
+      const dados = criarDadosObjeto3d();
+      dados.modelo.arquivo = 'modelos/objeto3d-teste.glb';
+      dados.modelo.nome = 'Teste';
+      editor.addBlockWithData('objeto3d', dados);
+    },
+    [nome, bytes],
+  );
+  const fim = Date.now() + 30000;
+  let recebido = null;
+  while (Date.now() < fim) {
+    recebido = await b.evaluate(async () => {
+      const { autossave } = await import('/src/lib/projetos/autossave.svelte.ts');
+      const projeto = autossave.nome;
+      const { urlDoAsset } = await import('/src/lib/deck/projetos.ts');
+      const r = await fetch(urlDoAsset(projeto, 'modelos', 'objeto3d-teste.glb'));
+      return r.ok ? Array.from(new Uint8Array(await r.arrayBuffer())) : null;
+    });
+    if (recebido) break;
+    await espera(500);
+  }
+  assert.deepEqual(recebido, bytes, 'o modelo 3D chegou igual ao outro navegador');
+  assert.deepEqual(a.erros, []);
+  assert.deepEqual(b.erros, []);
+  await fechar();
+});

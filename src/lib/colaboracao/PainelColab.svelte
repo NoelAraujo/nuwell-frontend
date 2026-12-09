@@ -249,8 +249,8 @@
               <label class="colab-opcao">
                 <input type="checkbox" bind:checked={imagens} />
                 <span>
-                  <strong>Compartilhar imagens</strong>
-                  <small>As imagens são enviadas ao servidor enquanto o grupo trabalha e apagadas depois.</small>
+                  <strong>Compartilhar imagens e modelos 3D</strong>
+                  <small>Os arquivos são enviados ao servidor enquanto o grupo trabalha e apagados depois.</small>
                 </span>
               </label>
               <button
@@ -266,7 +266,24 @@
               class="colab-secao"
               onsubmit={(event) => {
                 event.preventDefault();
-                void painel.entrar(codigoDoConvite(codigo));
+                void painel.entrar(codigoDoConvite(codigo)).then(() => {
+                  // Quem entra por convite vai direto para o editor; só fica a janela se houver conflitos a revisar.
+                  if (!painel.sessao) return;
+                  // Com cópia anterior, espera a sala ligar: se houver conflitos, a revisão fica na janela.
+                  const ate = Date.now() + 6000;
+                  const fechar = () => {
+                    if (painel.conflitos.length || !painel.sessao) return;
+                    if (painel.estado?.situacao !== 'ligada' && Date.now() < ate) return void setTimeout(fechar, 100);
+                    grupoUi.aberto = false;
+                  };
+                  if (painel.copia) fechar();
+                  else grupoUi.aberto = false;
+                  const endereco = new URL(location.href);
+                  if (endereco.searchParams.has('sala')) {
+                    endereco.searchParams.delete('sala');
+                    history.replaceState(history.state, '', endereco);
+                  }
+                });
               }}
             >
               <p class="colab-dica">

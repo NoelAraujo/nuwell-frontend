@@ -24,6 +24,7 @@
   import { abrirAssetObjeto3d, enviarAssetObjeto3d } from './arquivos';
   import { pontoDoPonteiro, limitar } from './geometria';
   import { copiarComRotulos, dimensoesDoPoster } from './poster';
+  import { colaboracao } from '../../colaboracao/registro.svelte';
   import Rotulo3d from './Rotulo3d.svelte';
   import type { VetorObjeto3d } from './modelo';
   import type { RotuloProjetado } from './cena';
@@ -90,6 +91,7 @@
   let poster = $state('');
   const imagemPoster = $derived(dados.poster?.imagem ?? '');
   $effect(() => {
+    void colaboracao.ativos;
     const referencia = imagemPoster,
       nome = projeto;
     poster = '';
@@ -294,6 +296,7 @@
   $effect(() => {
     void projeto;
     void tentativa;
+    void colaboracao.ativos;
     if (!arquivo || !projeto || !ativo || !visivel || !aba || estatico || exportando) return;
     const liberar = reservarCenaViva(
       host,

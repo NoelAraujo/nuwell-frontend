@@ -170,7 +170,11 @@ export async function abrirPainel(page) {
   await painel(page).waitFor();
 }
 
-export const fecharPainel = (page) => painel(page).getByRole('button', { name: 'Fechar', exact: true }).click();
+// A janela pode ter fechado sozinha (quem entra por convite vai direto ao editor).
+export async function fecharPainel(page) {
+  await page.waitForTimeout(300);
+  if (await painel(page).isVisible()) await painel(page).getByRole('button', { name: 'Fechar', exact: true }).click();
+}
 
 /** Abre a janela do grupo já com "Gerenciar o grupo" aberto (só o dono o vê). */
 export async function abrirGerenciar(page) {
@@ -200,8 +204,9 @@ export async function entrarNaSala(page, codigo, apelido = 'Bia') {
   await p.getByRole('tab', { name: 'Entrar com um convite' }).click();
   await p.getByLabel('Link do convite').fill(codigo);
   await p.getByRole('button', { name: 'Entrar no grupo' }).click();
-  await p.locator('[data-convite]').waitFor();
-  await fecharPainel(page);
+  // Quem entra por convite cai direto no editor: a janela fecha sozinha.
+  await page.locator('.group-chip').waitFor();
+  await p.waitFor({ state: 'hidden', timeout: 8000 }).catch(() => fecharPainel(page));
 }
 
 export async function editar(page) {
