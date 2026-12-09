@@ -58,14 +58,50 @@
   }
   async function enviar(e: Event) {
     const input = e.currentTarget as HTMLInputElement,
-      arquivo = input.files?.[0];
+      selecao = [...(input.files ?? [])];
     input.value = '';
-    if (!arquivo || ui.ocupado) return;
-    if (!/\.glb$/i.test(arquivo.name)) {
-      ui.erro = 'Escolha um arquivo .glb com recursos incorporados.';
+    if (!selecao.length || ui.ocupado) return;
+    if (selecao.length === 1 && /\.glb$/i.test(selecao[0]!.name)) {
+      const [arquivo] = selecao;
+      await importarModelo(async () => arquivo!, arquivo!.name.replace(/\.glb$/i, ''));
       return;
     }
-    await importarModelo(async () => arquivo, arquivo.name.replace(/\.glb$/i, ''));
+    const principal = selecao.find((a) => /\.fbx$/i.test(a.name)) ?? selecao.find((a) => /\.zip$/i.test(a.name));
+    if (!principal) {
+      ui.erro = 'Escolha um .glb, ou um .fbx (junto com as texturas ou o .zip delas).';
+      return;
+    }
+    let aviso = '';
+    await importarModelo(
+      async () => {
+        ui.etapa = 'Convertendo FBX para GLB…';
+        const { expandirSelecao, separarSelecao } = await import('../../blocos/objeto3d/arquivosFbx');
+        const lidos = await Promise.all(
+          selecao.map(async (a) => ({ nome: a.name, bytes: new Uint8Array(await a.arrayBuffer()) })),
+        );
+        const { modelos, imagens, semSuporte } = separarSelecao(expandirSelecao(lidos));
+        if (modelos.length !== 1)
+          throw new Error(
+            modelos.length
+              ? 'Envie um modelo .fbx por vez.'
+              : 'Falta o .fbx: selecione o modelo junto com o .zip das texturas, na mesma janela.',
+          );
+        const { converterFbxParaGlb } = await import('../../blocos/objeto3d/converterFbx');
+        const convertido = await converterFbxParaGlb(new Blob([modelos[0]!.bytes.slice()]), imagens);
+        const sobras = [...convertido.imagensSemUso, ...semSuporte];
+        aviso = [
+          convertido.texturasAusentes
+            ? `Faltaram ${convertido.texturasAusentes} textura(s): selecione junto as imagens ou o .zip delas.`
+            : '',
+          sobras.length ? `Imagens não usadas: ${sobras.join(', ')}.` : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return convertido.glb;
+      },
+      principal.name.replace(/\.(fbx|zip)$/i, ''),
+    );
+    if (aviso && !ui.erro) ui.etapa = aviso;
   }
   async function usarCatalogo(modelo: ModeloCatalogo3d, variante: 'full' | 'light') {
     await importarModelo(
@@ -123,6 +159,7 @@
       ui.catalogoAberto = false;
       ui.etapa = manterRotulos && dados.rotulos.length ? 'Modelo substituído. Revise os pontos dos rótulos.' : '';
     } catch (erro) {
+      ui.etapa = '';
       if (!signal.aborted)
         ui.erro =
           erro instanceof Error ? erro.message : 'Não foi possível enviar o modelo. O arquivo anterior foi mantido.';
@@ -201,10 +238,11 @@
     <input
       class="object3d-file-input"
       id="object3d-file"
-      aria-label="Arquivo GLB"
+      aria-label="Arquivo 3D"
       bind:this={seletorArquivo}
       type="file"
-      accept=".glb,model/gltf-binary"
+      accept=".glb,.fbx,.zip,.png,.jpg,.jpeg,.webp,.tga,model/gltf-binary"
+      multiple
       onchange={enviar}
     />
     {#if ui.catalogoAberto}
@@ -234,7 +272,7 @@
             </select>
           </label>{/if}
         <div class="studio-control-actions">
-          <button type="button" onclick={() => seletorArquivo?.click()}>Enviar arquivo GLB</button><button
+          <button type="button" onclick={() => seletorArquivo?.click()}>Enviar arquivo GLB ou FBX</button><button
             type="button"
             onclick={() => {
               ui.erro = '';
@@ -260,13 +298,13 @@
             >
               <Icon name="search" />Escolher no catálogo
             </button><button type="button" onclick={() => seletorArquivo?.click()}>
-              <Icon name="image" />Enviar arquivo GLB
+              <Icon name="image" />Enviar arquivo GLB ou FBX
             </button>
           </div>
           <p class="studio-control-note">
             {dados.modelo.arquivo
               ? dados.modelo.nome
-              : 'Escolha no catálogo ou envie um GLB com geometria e texturas incorporadas.'}
+              : 'Escolha no catálogo ou envie um GLB, ou um FBX (selecione junto as texturas ou o .zip delas).'}
           </p>
         </div>
         {#if dados.rotulos.length}

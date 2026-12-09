@@ -482,7 +482,7 @@
             >
               Catálogos
             </button>{/if}
-        </div>{:else}<span>Abra Configurar bloco para escolher um modelo GLB.</span>{/if}
+        </div>{:else}<span>Abra Configurar bloco para escolher um modelo GLB ou FBX.</span>{/if}
     </div>
   {:else if !estatico && !exportando}
     {#if erro}<div class="object3d-status" role="status">

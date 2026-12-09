@@ -176,7 +176,7 @@ test(
         async () => (await import('/src/lib/block-studio/sessao.svelte.ts')).sessaoEstudio.rascunho.data.modelo.arquivo,
       );
       await page
-        .getByLabel('Arquivo GLB', { exact: true })
+        .getByLabel('Arquivo 3D', { exact: true })
         .setInputFiles({ name: 'ruim.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from('corrompido') });
       await page.getByRole('alert').filter({ hasText: 'GLB inválido' }).waitFor();
       assert.equal(
