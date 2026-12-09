@@ -12,7 +12,7 @@ const PREFIXO_DATA_IMAGEM = 'data:image/';
 const TIPOS_DATA_IMAGEM = ['png', 'jpeg', 'webp', 'gif', 'avif', 'svg+xml'] as const;
 const MIN_BASE64_EXTERNALIZAR = 400;
 const REFERENCIA = /imagens\/[a-z0-9][a-z0-9._-]*\.(?:png|jpe?g|webp|gif|avif|svg)/gi;
-const BLOCO_COM_REFERENCIA_PROPRIA = /"T":"(?:vazado|dispositivo|timeline)"/;
+const BLOCO_COM_REFERENCIA_PROPRIA = /"T":"(?:vazado|dispositivo|timeline|objeto3d)"/;
 const URL_BLOB = /blob:[^"\s<>()]+/g;
 
 function ehCharBase64(codigo: number): boolean {

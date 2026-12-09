@@ -21,7 +21,7 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { reservarCenaViva } from '../../three/cena-viva';
-  import { enviarAssetObjeto3d, urlAssetObjeto3d } from './arquivos';
+  import { abrirAssetObjeto3d, enviarAssetObjeto3d } from './arquivos';
   import { pontoDoPonteiro, limitar } from './geometria';
   import { copiarComRotulos, dimensoesDoPoster } from './poster';
   import Rotulo3d from './Rotulo3d.svelte';
@@ -87,7 +87,26 @@
     ultimo = 0;
   let arrastoModelo: { id: number; x: number; y: number; orientacao: VetorObjeto3d } | null = null;
 
-  const poster = $derived(dados.poster?.imagem && projeto ? urlAssetObjeto3d(dados.poster.imagem, projeto) : '');
+  let poster = $state('');
+  const imagemPoster = $derived(dados.poster?.imagem ?? '');
+  $effect(() => {
+    const referencia = imagemPoster,
+      nome = projeto;
+    poster = '';
+    if (!referencia || !nome) return;
+    let ativo = true,
+      liberar = () => {};
+    void abrirAssetObjeto3d(referencia, nome)
+      .then((aberto) => {
+        if (!ativo) aberto.liberar();
+        else ({ url: poster, liberar } = aberto);
+      })
+      .catch(() => {});
+    return () => {
+      ativo = false;
+      liberar();
+    };
+  });
   const manual = $derived(
     Boolean(motor) &&
       ativo &&
@@ -240,12 +259,9 @@
       const { criarCena, tentarNovamente } = await import('./cena');
       if (seq !== versao) return;
       if (tentativa) tentarNovamente();
-      const novo = await criarCena(
-        canvas,
-        urlAssetObjeto3d(dados.modelo.arquivo, projeto),
-        dados,
-        abortar.signal,
-        criarPonte(seq, abortar),
+      const aberto = await abrirAssetObjeto3d(dados.modelo.arquivo, projeto);
+      const novo = await criarCena(canvas, aberto.url, dados, abortar.signal, criarPonte(seq, abortar)).finally(
+        aberto.liberar,
       );
       if (seq !== versao) {
         novo.descartar();

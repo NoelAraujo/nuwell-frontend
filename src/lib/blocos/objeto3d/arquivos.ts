@@ -1,5 +1,6 @@
 import { assetValido, nomeValido, urlDoAsset, type PastaAsset } from '../../deck/projetos.ts';
 import { salvarAssetProjeto } from '../../projetos/api.ts';
+import { modoArmazenamento } from '../../projetos/modoArmazenamento.svelte.ts';
 import { validarGlb, type EstatisticasGlb } from './validarGlb.ts';
 import type { Deck } from '../../deck/ndjson.ts';
 import type { DadosObjeto3d } from './modelo.ts';
@@ -9,6 +10,25 @@ export function urlAssetObjeto3d(referencia: string, projeto: string): string {
   if (extra !== undefined || !assetValido(pasta!, arquivo ?? '') || !nomeValido(projeto))
     throw new Error('Referência de asset inválida.');
   return urlDoAsset(projeto, pasta as PastaAsset, arquivo!);
+}
+/**
+ * Endereço que dá para abrir agora. No site publicado não há a rota `/api/projetos/…`: o arquivo
+ * vem da pasta conectada ou do banco do navegador como `blob:`, que quem chama libera.
+ */
+export async function abrirAssetObjeto3d(
+  referencia: string,
+  projeto: string,
+): Promise<{ url: string; liberar: () => void }> {
+  const url = urlAssetObjeto3d(referencia, projeto);
+  if (!modoArmazenamento.ehNavegador) return { url, liberar: () => {} };
+  const [pasta, arquivo] = referencia.split('/') as [PastaAsset, string];
+  const { pastaLocal } = await import('../../projetos/pastaLocal.svelte');
+  const { bancoNavegador } = await import('../../projetos/bancoNavegador');
+  const blob =
+    (await pastaLocal.lerAsset(projeto, pasta, arquivo)) ?? (await bancoNavegador.lerAsset(projeto, pasta, arquivo));
+  if (!blob) throw new Error('O arquivo do modelo 3D não está neste navegador. Envie-o novamente.');
+  const local = URL.createObjectURL(blob);
+  return { url: local, liberar: () => URL.revokeObjectURL(local) };
 }
 export async function enviarAssetObjeto3d(
   projeto: string,
@@ -87,8 +107,15 @@ export async function copiarAssetsObjeto3dNoDeck(
 }
 
 async function copiarAsset(referencia: string, origem: string, destino: string, signal?: AbortSignal): Promise<string> {
-  const resposta = await fetch(urlAssetObjeto3d(referencia, origem), { signal });
-  if (!resposta.ok) throw new Error('Não foi possível copiar o modelo 3D ou seu poster.');
+  const aberto = await abrirAssetObjeto3d(referencia, origem);
+  let blob: Blob;
+  try {
+    const resposta = await fetch(aberto.url, { signal });
+    if (!resposta.ok) throw new Error('Não foi possível copiar o modelo 3D ou seu poster.');
+    blob = await resposta.blob();
+  } finally {
+    aberto.liberar();
+  }
   const pasta: PastaAsset = referencia.startsWith('modelos/') ? 'modelos' : 'imagens';
-  return enviarAssetObjeto3d(destino, pasta, await resposta.blob(), signal);
+  return enviarAssetObjeto3d(destino, pasta, blob, signal);
 }
