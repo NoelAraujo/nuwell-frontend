@@ -22,7 +22,11 @@
   import { garantirSessaoProfessor } from '../backend/teacherSession';
   import { liveActivityStore } from '../backend/liveActivityStore.svelte';
   import { codeActivityStore } from '../backend/codeActivityStore.svelte';
+  import { grupoUi } from '../colaboracao/registro.svelte';
   import Icon from './Icon.svelte';
+
+  /** Edição em grupo (experimental): só aparece com a flag de build e o servidor configurado. */
+  const grupoDisponivel = import.meta.env.VITE_COLAB === 'true' && temBackend();
 
   let openFileInput = $state<HTMLInputElement>();
   let exportandoPacote = $state(false);
@@ -502,6 +506,24 @@
             <Icon name="folder" /><span>{label('Armazenamento…', 'Storage…')}</span>
           </button>
 
+          {#if grupoDisponivel}
+            <button
+              type="button"
+              role="menuitem"
+              id="group-editing-trigger"
+              onclick={() => {
+                fileMenuOpen = false;
+                grupoUi.aberto = true;
+              }}
+            >
+              <Icon name="swap" /><span>
+                {grupoUi.resumo
+                  ? label('Grupo de edição…', 'Editing group…')
+                  : label('Editar em grupo…', 'Edit as a group…')}
+              </span>{#if grupoUi.resumo}<small>{grupoUi.resumo}</small>{/if}
+            </button>
+          {/if}
+
           <div class="file-menu-separator" role="separator"></div>
 
           <div class="file-menu-heading">{label('Importar', 'Import')}</div>
@@ -589,6 +611,17 @@
         </div>
       {/if}
     </div>
+    {#if grupoDisponivel && grupoUi.resumo}
+      <button
+        type="button"
+        class="group-chip"
+        class:is-alert={grupoUi.alerta}
+        title={label('Abrir o grupo de edição', 'Open the editing group')}
+        onclick={() => (grupoUi.aberto = true)}
+      >
+        <span class="group-chip-dot" aria-hidden="true"></span>{grupoUi.resumo}
+      </button>
+    {/if}
     <div class="header-history" role="group" aria-label={label('Histórico de edição', 'Editing history')}>
       <button
         type="button"
@@ -754,6 +787,32 @@
 </header>
 
 <style>
+  .group-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .group-chip:hover {
+    background: var(--surface-hover);
+  }
+  .group-chip-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .group-chip.is-alert .group-chip-dot {
+    background: var(--danger);
+  }
   .header-history {
     display: flex;
     align-items: center;

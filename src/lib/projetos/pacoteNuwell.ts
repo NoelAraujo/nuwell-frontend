@@ -182,6 +182,8 @@ export function criarPacoteNuwellBytes(params: {
   assets?: ReadonlyArray<AssetBinario>;
   exportadoEm?: string;
   embutidas?: string[];
+  /** Arquivos extras do pacote, como a cópia da edição em grupo (`colaboracao/…`). */
+  extras?: Record<string, Uint8Array>;
 }): Uint8Array {
   const assets = (params.assets ?? []).filter(a => assetValido(a.pasta, a.arquivo));
   const manifesto: ManifestoPacoteNuwell = {
@@ -201,6 +203,7 @@ export function criarPacoteNuwellBytes(params: {
   const entradas: Record<string, Uint8Array> = {
     'manifest.json': strToU8(JSON.stringify(manifesto, null, 2)),
     'deck.ndjson': strToU8(params.ndjson),
+    ...params.extras,
   };
 
   for (const asset of assets) {
@@ -270,6 +273,21 @@ export function lerPacoteNuwellBytes(zipBytes: Uint8Array): ResultadoLeituraPaco
   };
 }
 
+/** Metadados da edição em grupo; só existem com a funcionalidade ligada. */
+async function copiaDoGrupo(projeto: string): Promise<Record<string, Uint8Array>> {
+  if (import.meta.env?.VITE_COLAB !== 'true') return {};
+  const { arquivosDaCopia, lerCopia } = await import('../colaboracao/copia.ts');
+  const copia = await lerCopia(projeto).catch(() => undefined);
+  return copia ? arquivosDaCopia(copia) : {};
+}
+
+async function guardarCopiaDoGrupo(projeto: string, zip: Uint8Array): Promise<void> {
+  if (import.meta.env?.VITE_COLAB !== 'true') return;
+  const { copiaDosArquivos, gravarCopia } = await import('../colaboracao/copia.ts');
+  const copia = copiaDosArquivos(unzipSync(zip));
+  if (copia) await gravarCopia(projeto, copia).catch(() => {});
+}
+
 /**
  * Baixa todos os assets referenciados no NDJSON atual e gera o Blob do `.nuwell.zip`.
  */
@@ -315,6 +333,7 @@ export async function exportarPacoteNuwellBlob(params: {
     projeto: params.projeto,
     assets,
     embutidas: externalizado.novas.map((img) => img.arquivo),
+    extras: await copiaDoGrupo(params.projeto),
   });
 
   return {
@@ -378,6 +397,8 @@ export async function importarPacoteNuwellArquivo(
       ndjsonFinal = reescreverUrlsAssetsNDJSON(ndjsonFinal, projetoDestino, enviados);
     }
   }
+
+  if (projetoDestino) await guardarCopiaDoGrupo(projetoDestino, new Uint8Array(buf));
 
   return {
     ok: true,

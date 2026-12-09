@@ -58,6 +58,7 @@
   import { recompoerFiguraHarmonica, temCorHarmonicaNaFigura } from '../blocos/figura/recompoerHarmonia';
   import GraficoCurvasPlotly from '../blocos/figura/extratorCurvas/GraficoCurvasPlotly.svelte';
   import AtividadeBloco from '../blocos/atividade/AtividadeBloco.svelte';
+  import { tabNoCampoDeCodigo } from '../blocos/codigo/tabNoCodigo';
   import TabelaBloco from '../blocos/tabela/TabelaBloco.svelte';
   import { liveActivityStore } from '../backend/liveActivityStore.svelte';
   import { agruparLinhasTimeline, localizarTrechoTimeline } from '../blocos/timeline/ligacao';
@@ -95,6 +96,7 @@
   import { collectSlideFragments } from '../slides/slideFragments';
   import { splitText } from '../slides/textFragments';
   import { groupCodeLine, lerTextoDoCampo, textoParaHtmlEditavel } from './deckSlideTexto';
+  import { colaboracao } from '../colaboracao/registro.svelte';
   import { textMorphSegments, groupTextMorphSegments } from '../slides/equationMorph/equationMorphUtils';
 
   let {
@@ -499,7 +501,8 @@
   function salvarCampoInline(element: HTMLElement) {
     const blockId = element.dataset.inlineBlock;
     const field = element.dataset.inlineField;
-    if (!blockId || !field) return;
+    // Campo compartilhado: quem grava no deck é a sessão, a partir do documento da sala.
+    if (!blockId || !field || element.dataset.colab) return;
     let value = lerTextoDoCampo(element);
     if (!value.trim()) {
       value = '';
@@ -514,6 +517,7 @@
 
   /** Salva antes de desmontar os campos, mesmo sem um evento de perda de foco. */
   export function salvarEdicaoInline() {
+    colaboracao.sessao?.gravar();
     slideElement?.querySelectorAll<HTMLElement>('[data-inline-field]').forEach(salvarCampoInline);
     slideElement?.querySelectorAll('math-field').forEach((field) => field.dispatchEvent(new Event('change')));
   }
@@ -570,6 +574,17 @@
   function textParts(text: string): string[] {
     if (!presentation || presentation.granularity.text === 'block') return [text];
     return splitText(text, presentation.granularity.text);
+  }
+
+  /** Chave do campo na sala de edição em grupo; `null` fora dela. */
+  function chaveColab(blockId: BlockId, field: string): string | null {
+    // Itens podem mudar de lugar sem o deck local mudar ainda.
+    void colaboracao.versao;
+    return colaboracao.sessao?.chave(slide.id, blockId, field) ?? null;
+  }
+
+  function ligarColab(element: HTMLElement, chave: string) {
+    return colaboracao.sessao!.ligar(element, chave);
   }
 
   function handleInlineKeydown(event: KeyboardEvent) {
@@ -856,7 +871,22 @@
 
 {#snippet textField(blockId: BlockId, field: string, value: string, hyphenate = true)}
   {@const cleanValue = value.trim() ? value : ''}
-  {#if editingBlock(blockId)}{#key cleanValue}<span
+  {@const chave = editingBlock(blockId) ? chaveColab(blockId, field) : null}
+  {#if chave}{#key chave}<span
+        class="inline-content-field"
+        style="white-space: pre-wrap"
+        contenteditable="true"
+        role="textbox"
+        tabindex="0"
+        aria-label={`Editar ${field}`}
+        data-inline-block={blockId}
+        data-inline-field={field}
+        data-colab={chave}
+        spellcheck="false"
+        onkeydown={handleInlineKeydown}
+        use:ligarColab={chave}
+      ></span>{/key}
+  {:else if editingBlock(blockId)}{#key cleanValue}<span
         class="inline-content-field"
         contenteditable="true"
         role="textbox"
@@ -994,6 +1024,8 @@
                 editable={blockEditing}
                 blockId={block.id}
                 field="titulo"
+                chaveColab={blockEditing ? chaveColab(block.id, 'titulo') : null}
+                {ligarColab}
               />
             </h1>
             <p {...fragmentAttributes(block.id, 'subtitle:0')}>
@@ -1003,6 +1035,8 @@
                 editable={blockEditing}
                 blockId={block.id}
                 field="subtitulo"
+                chaveColab={blockEditing ? chaveColab(block.id, 'subtitulo') : null}
+                {ligarColab}
               />
             </p>
           </section>
@@ -1664,6 +1698,7 @@
                     data-inline-block={block.id}
                     data-inline-field="codigo"
                     data-inline-original={block.data.codigo}
+                    onkeydown={tabNoCampoDeCodigo}
                     spellcheck="false">{block.data.codigo}</code
                   ></pre>{/key}
             {:else if CodeBlockLoader.componente}{@const CodeBlock = CodeBlockLoader.componente}
@@ -1781,6 +1816,7 @@
                     data-inline-block={block.id}
                     data-inline-field="codigo"
                     data-inline-original={block.data.codigo}
+                    onkeydown={tabNoCampoDeCodigo}
                     spellcheck="false">{block.data.codigo}</code
                   >{/key}{:else}<code
                   >{#each block.data.codigo.split('\n') as line, index (index)}{#if line.trim()}<span

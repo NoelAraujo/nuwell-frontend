@@ -22,6 +22,7 @@ import {
   type Grade,
 } from './grade.ts';
 import { blocoNovo, type OpcoesDeBloco } from './catalogo.ts';
+import { idsDeSala, sufixoDeBloco } from '../colaboracao/ids.ts';
 import type { BlockId, BlockType, Slide } from '../types.ts';
 
 export const padNumber = (number: number) => String(number).padStart(2, '0');
@@ -29,6 +30,7 @@ export const padNumber = (number: number) => String(number).padStart(2, '0');
 /** Id livre entre os `usados`, a partir de `base` (`percent` → `percent-2`). */
 export function idLivre(usados: Iterable<BlockId>, base: BlockId): BlockId {
   const tomados = new Set(usados);
+  if (idsDeSala.ativo) return `${base.replace(/(-x[a-z0-9]{5}|-\d+)$/, '')}-${sufixoDeBloco()}`;
   if (!tomados.has(base)) return base;
   const raiz = base.replace(/-\d+$/, '');
   let n = 2;

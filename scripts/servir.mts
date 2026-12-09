@@ -32,7 +32,8 @@ const server = createServer((req, res) => {
             pathname === '/' &&
             !parsedUrl.searchParams.has('projeto') &&
             !parsedUrl.searchParams.has('tela') &&
-            !parsedUrl.searchParams.has('code');
+            !parsedUrl.searchParams.has('code') &&
+            !parsedUrl.searchParams.has('sala');
           const relativo =
             ehRaizHomepage || pathname === '/homepage' || pathname === '/homepage/'
               ? '/homepage/index.html'

@@ -392,8 +392,53 @@ class Editor {
     this.passos = this.#historico.length;
   }
 
+  /**
+   * Numa sala de edição em grupo, desfazer é só do que a própria pessoa fez: a
+   * fotografia do deck inteiro voltaria o trabalho alheio.
+   */
+  historicoDaSala: { desfazer(): void; refazer(): void } | null = null;
+
+  /** Documento vindo da sala: troca só o que mudou, sem criar passo de desfazer. */
+  aplicarDaSala(deck: Deck): void {
+    const activeId = this.slide?.id;
+    const indice = this.active;
+    this.#substituirSlides(deck.slides);
+    this.title = deck.titulo;
+    this.metadados = deck.metadados;
+    if (JSON.stringify(deck.slideSize) !== JSON.stringify(this.documentoAtual().slideSize))
+      this.slideWidthPx = deck.slideSize?.widthPx ?? this.slideWidthPx;
+    this.slideHeightPx = deck.slideSize?.heightPx ?? this.slideHeightPx;
+    this.raioBlocos = deck.aparencia?.raio ?? this.raioBlocos;
+    this.espacoBlocos = deck.aparencia?.espaco ?? this.espacoBlocos;
+    this.margemSlide = deck.aparencia?.margem ?? this.margemSlide;
+    if (deck.config && JSON.stringify(deck.config) !== JSON.stringify(this.#coletarConfiguracoesDoDeck()))
+      this.#adotarConfiguracoesDoDeck(deck.config);
+    const posicao = this.slides.findIndex((slide) => slide.id === activeId);
+    this.active = posicao >= 0 ? posicao : Math.max(0, Math.min(indice, this.slides.length - 1));
+    this.#descartarSelecaoOrfa();
+    this.#descartarTrocaERealcesOrfaos();
+  }
+
+  #substituirSlides(novos: Slide[]) {
+    const existing = new Map(this.slides.map((slide) => [slide.id, slide]));
+    this.slides = novos.map((next) => {
+      const old = existing.get(next.id);
+      if (!old) return next;
+      if (JSON.stringify(old) === JSON.stringify(next)) return old;
+      next.blocks = next.blocks.map((block) => {
+        const prev = old.blocks.find((b) => b.id === block.id);
+        return prev && JSON.stringify(prev) === JSON.stringify(block) ? prev : block;
+      });
+      return next;
+    });
+  }
+
   /** Desfaz o último gesto estrutural. Devolve `false` quando não havia o que desfazer. */
   desfazer(): boolean {
+    if (this.historicoDaSala) {
+      this.historicoDaSala.desfazer();
+      return true;
+    }
     const antes = this.#historico.pop();
     this.passos = this.#historico.length;
     if (!antes) {
@@ -409,6 +454,10 @@ class Editor {
 
   /** Refaz o último gesto desfeito, mantendo o mesmo limite da pilha de histórico. */
   refazer(): boolean {
+    if (this.historicoDaSala) {
+      this.historicoDaSala.refazer();
+      return true;
+    }
     const depois = this.#refazer.pop();
     this.passosRefazer = this.#refazer.length;
     if (!depois) {
@@ -1079,17 +1128,7 @@ class Editor {
     if (!read.ok) return read;
     const activeId = this.slide.id;
     this.#registrar();
-    const existing = new Map(this.slides.map((slide) => [slide.id, slide]));
-    this.slides = read.deck.slides.map((next) => {
-      const old = existing.get(next.id);
-      if (!old) return next;
-      if (JSON.stringify(old) === JSON.stringify(next)) return old;
-      next.blocks = next.blocks.map((block) => {
-        const prev = old.blocks.find((b) => b.id === block.id);
-        return prev && JSON.stringify(prev) === JSON.stringify(block) ? prev : block;
-      });
-      return next;
-    });
+    this.#substituirSlides(read.deck.slides);
     this.#adotarDocumento(read.deck, activeId);
     this.#descartarSelecaoOrfa();
     this.#descartarTrocaERealcesOrfaos();
