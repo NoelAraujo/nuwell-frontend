@@ -11,14 +11,20 @@
     editable = false,
     blockId,
     field,
+    chaveColab = null,
+    ligarColab,
   }: {
     text: string;
     marks?: TitleMark[];
     editable?: boolean;
     blockId: string;
     field: 'titulo' | 'subtitulo';
+    /** Preenchida só numa sala de edição em grupo: o campo passa a ser da ligação. */
+    chaveColab?: string | null;
+    ligarColab?: (element: HTMLElement, chave: string) => { destroy(): void };
   } = $props();
   const runs = $derived(runsFor(text, marks));
+  const ligar = (element: HTMLElement, chave: string) => ligarColab!(element, chave);
   let mounted = $state(false);
   onMount(() => {
     mounted = true;
@@ -46,7 +52,21 @@
         {hifenizarTexto(run.text)}
       </span>{/each}{:else}{#if editable}{text}{:else}<MathText {text} preserveLineBreaks hyphenate />{/if}{/if}
 {/snippet}
-{#if editable}
+{#if editable && chaveColab}
+  {#key chaveColab}<span
+      class="titulo-texto inline-content-field"
+      contenteditable="true"
+      role="textbox"
+      tabindex="0"
+      aria-label={`Editar ${field}`}
+      aria-multiline="true"
+      data-inline-block={blockId}
+      data-inline-field={field}
+      data-colab={chaveColab}
+      spellcheck="true"
+      use:ligar={chaveColab}
+    ></span>{/key}
+{:else if editable}
   {#key text}<span
       class="titulo-texto inline-content-field"
       contenteditable="plaintext-only"

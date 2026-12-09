@@ -3,6 +3,7 @@
   import { accent as corDestaqueAtual, compositeOver, parseColorWithAlpha } from '../block-studio/cores';
   import { lerCorHarmonica } from '../coresHarmonicas';
   import { paletaMarcadorInteligente, resolverCorInline, resolverParMarcador } from '../math/coresInline';
+  import { camposLigados, type TrechoAncorado } from '../colaboracao/registro.svelte';
   import { accent } from '../state/accent.svelte';
   import { ACENTO_OPCOES } from '../state/editorViewPreferences';
   import { idioma } from '../state/idioma.svelte';
@@ -25,6 +26,8 @@
     marcaAtual: string;
     fundoEfetivo: string;
     textoEfetivo: string;
+    /** Só em campo compartilhado: o trecho preso às letras, que sobrevive às edições alheias. */
+    trecho?: TrechoAncorado;
   }
 
   let selecao = $state<SelecaoAlvo | null>(null);
@@ -152,6 +155,7 @@
       marcaAtual: markFundo?.dataset.inlineMark ?? padraoMarca,
       fundoEfetivo,
       textoEfetivo,
+      trecho: camposLigados.get(field)?.ancorar(range),
     };
   }
 
@@ -173,6 +177,18 @@
     const parMarca = tipo === 'marcador' ? resolverParMarcador(cor, destaqueHex) : undefined;
     if (tipo === 'cor' && !cssCor) return;
     if (tipo === 'marcador' && !parMarca) return;
+
+    if (alvo.trecho) {
+      manterBarraSemSelecao = true;
+      window.getSelection()?.removeAllRanges();
+      alvo.trecho.pintar(tipo === 'cor' ? 'cor' : 'marca', cor);
+      selecao = {
+        ...alvo,
+        corAtual: tipo === 'cor' ? cor : alvo.corAtual,
+        marcaAtual: tipo === 'marcador' ? cor : alvo.marcaAtual,
+      };
+      return;
+    }
 
     const range = alvo.range.cloneRange();
     const existente = ancestralMarcado(range.commonAncestorContainer, alvo.field, seletor);
@@ -231,6 +247,11 @@
   function limparCorVisual() {
     const alvo = selecao;
     if (!alvo || !alvo.field.isConnected) return;
+    if (alvo.trecho) {
+      alvo.trecho.pintar('cor', null);
+      alvo.trecho.pintar('marca', null);
+      return;
+    }
     const range = alvo.range.cloneRange();
 
     const ancCor = ancestralMarcado(range.commonAncestorContainer, alvo.field, '[data-inline-color]');

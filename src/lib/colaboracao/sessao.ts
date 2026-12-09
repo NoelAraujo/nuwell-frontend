@@ -1,0 +1,557 @@
+// Uma pessoa dentro de uma sala. Faz a ponte entre o editor e o documento Yjs:
+// o que muda no editor vira alteração no documento (só a diferença), e o que chega dos
+// colegas remonta o deck. Os campos de texto do slide escrevem direto no documento.
+import type { Socket } from 'socket.io-client';
+import * as Y from 'yjs';
+import { validar, type Deck } from '../deck/ndjson';
+import { clonarJson } from '../deck/clonarJson';
+import {
+  conflitos,
+  gravarCopia,
+  hashDoDeck,
+  normalizar,
+  type Conflito,
+  type Copia,
+  type RegistroDeSessao,
+} from './copia';
+import {
+  canonico,
+  escrever,
+  idsAleatorios,
+  lerDeck,
+  lixeira,
+  noDoCampo,
+  restaurarDaLixeira,
+  type Contexto,
+  type ItemDaLixeira,
+} from './documento';
+import { ligarCampo, type Ambiente } from './ligacao';
+import { Midia } from './midia';
+import { ancorar, campoDoNo, indiceAtual, type NoDeTexto } from './modelo';
+import type { SessaoNoEditor } from './registro.svelte';
+import { abrirCanal, baixarImagem, enviarImagem, type Credencial, type InfoDaSala } from './transporte';
+
+/** O que a sessão precisa do editor. */
+export interface Adaptador {
+  ler(): Deck;
+  aplicar(deck: Deck): void;
+  /** Blocos (`slideId/blocoId`) abertos em estúdio ou editor próprio: o remoto espera. */
+  congelados(): ReadonlySet<string>;
+  /** Avisa o editor de que as chaves dos campos podem ter mudado. */
+  redesenhar(): void;
+}
+
+export interface Onde {
+  slideId?: number;
+  blocoId?: string;
+  estudio?: boolean;
+  parado?: boolean;
+  /** Chave do campo e posição do cursor (posição relativa Yjs, em JSON). */
+  campo?: string;
+  cursor?: unknown;
+  /** Começo da seleção, quando há texto selecionado. */
+  inicio?: unknown;
+}
+
+export interface Foto {
+  quando: number;
+  quem: string[];
+  deck: Deck;
+}
+
+export type Situacao = 'conectando' | 'ligada' | 'sem-conexao' | 'removida' | 'apagada' | 'recusada';
+
+export interface EstadoDaSessao {
+  situacao: Situacao;
+  info: InfoDaSala | null;
+  aviso: string;
+  presencas: { id: string; pessoaId: string; onde: Onde }[];
+  fotos: Foto[];
+  lixeira: ItemDaLixeira[];
+  conflitos: Conflito[];
+}
+
+export interface Opcoes {
+  credencial: Credencial;
+  adaptador: Adaptador;
+  projeto: string;
+  /** Documento já preparado (criador ou quem volta com a própria cópia). */
+  doc?: Y.Doc;
+  /** Cópia anterior: histórico de sessões e, com `revisar`, a revisão do reencontro. */
+  copia?: Copia;
+  revisar?: boolean;
+  midia?: Midia;
+  aoMudar(estado: EstadoDaSessao): void;
+  /** A sala terminou: hora de baixar a cópia. */
+  aoTerminar?(): void;
+}
+
+const REMOTO = Symbol('remoto');
+const MAXIMO_DE_FOTOS = 30;
+const MENSAGENS: Record<string, string> = {
+  E_VAGA: 'Você não está mais nesta sala.',
+  E_SALA: 'A sala não existe mais.',
+  E_ABAS: 'Sua vaga já está aberta em duas abas.',
+  E_TAMANHO: 'A apresentação passou do limite da sala: a última alteração não foi compartilhada.',
+};
+
+export class Sessao implements SessaoNoEditor {
+  readonly doc: Y.Doc;
+  readonly midia: Midia;
+  readonly #ctx: Contexto;
+  readonly #origem = {};
+  readonly #canal: Socket;
+  readonly #opcoes: Opcoes;
+  #base: Deck | null = null;
+  #historico: Y.UndoManager | null = null;
+  #forks = new Map<string, Y.Doc>();
+  #saida: Uint8Array[] = [];
+  #retidas: Uint8Array[] = [];
+  #retencoes = 0;
+  #timers = new Map<string, ReturnType<typeof setTimeout>>();
+  #nos = new Map<string, NoDeTexto>();
+  #enviadas = new Set<string>();
+  #autores = new Set<string>();
+  #terminou = false;
+  #encerrada = false;
+  readonly estado: EstadoDaSessao = {
+    situacao: 'conectando',
+    info: null,
+    aviso: '',
+    presencas: [],
+    fotos: [],
+    lixeira: [],
+    conflitos: [],
+  };
+
+  constructor(opcoes: Opcoes) {
+    this.#opcoes = opcoes;
+    this.doc = opcoes.doc ?? new Y.Doc();
+    this.midia = opcoes.midia ?? new Midia();
+    this.#ctx = { midia: this.midia, quem: opcoes.credencial.pessoaId };
+    this.#canal = abrirCanal(opcoes.credencial);
+    this.#ligarCanal();
+  }
+
+  get credencial(): Credencial {
+    return this.#opcoes.credencial;
+  }
+
+  get somenteLeitura(): boolean {
+    const info = this.estado.info;
+    return Boolean(info && (info.encerradaEm || info.pausada));
+  }
+
+  #avisar(parte: Partial<EstadoDaSessao> = {}) {
+    Object.assign(this.estado, parte);
+    if (!this.#encerrada) this.#opcoes.aoMudar({ ...this.estado });
+  }
+
+  #adiar(nome: string, ms: number, tarefa: () => void, reiniciar = false) {
+    if (this.#timers.has(nome)) {
+      if (!reiniciar) return;
+      clearTimeout(this.#timers.get(nome));
+    }
+    this.#timers.set(
+      nome,
+      setTimeout(() => {
+        this.#timers.delete(nome);
+        if (!this.#encerrada) tarefa();
+      }, ms),
+    );
+  }
+
+  // --- canal --------------------------------------------------------------------
+
+  #ligarCanal() {
+    const canal = this.#canal;
+    canal.on('connect', () => void this.#sincronizar());
+    canal.on('disconnect', () => {
+      if (this.estado.situacao === 'ligada') this.#avisar({ situacao: 'sem-conexao', presencas: [] });
+    });
+    canal.on('connect_error', (erro) => {
+      if (!(erro.message in MENSAGENS)) return this.#avisar({ situacao: 'sem-conexao' });
+      this.#avisar({ situacao: 'recusada', aviso: MENSAGENS[erro.message]! });
+      canal.disconnect();
+    });
+    canal.on('mudanca', ({ dados, pessoaId }: { dados: ArrayBuffer; pessoaId: string }) => {
+      this.#autores.add(pessoaId);
+      this.#receber(new Uint8Array(dados));
+    });
+    canal.on('sala', (info: InfoDaSala) => this.#adotarInfo(info));
+    canal.on('presenca', ({ id, pessoaId, estado }: { id: string; pessoaId: string; estado: Onde }) => {
+      this.#avisar({
+        presencas: [...this.estado.presencas.filter((p) => p.id !== id), { id, pessoaId, onde: estado ?? {} }],
+      });
+    });
+    canal.on('saiu', (id: string) => this.#avisar({ presencas: this.estado.presencas.filter((p) => p.id !== id) }));
+    canal.on('removido', () => this.#parar('removida', 'Você foi removido da sala. Sua cópia continua aqui.'));
+    canal.on('apagada', () => this.#parar('apagada', 'A sala foi apagada do servidor.'));
+  }
+
+  #parar(situacao: Situacao, aviso: string) {
+    this.guardarCopia();
+    this.#canal.disconnect();
+    this.#avisar({ situacao, aviso, presencas: [] });
+  }
+
+  #adotarInfo(info: InfoDaSala) {
+    const antes = this.estado.info;
+    this.#avisar({ info });
+    if (antes?.pausada && !info.pausada) void this.#sincronizar();
+    if (info.encerradaEm && !this.#terminou && this.#base) {
+      this.#terminou = true;
+      this.guardarCopia();
+      this.#opcoes.aoTerminar?.();
+    }
+  }
+
+  async #pedir<T extends object>(evento: string, carga: unknown): Promise<T & { ok: boolean; erro?: string }> {
+    try {
+      return (await this.#canal.timeout(10000).emitWithAck(evento, carga)) as T & { ok: boolean; erro?: string };
+    } catch {
+      return { ok: false, erro: 'E_REDE' } as T & { ok: boolean; erro?: string };
+    }
+  }
+
+  /** Troca com o servidor só o que falta a cada lado. */
+  async #sincronizar() {
+    type Resposta = { dados: ArrayBuffer; vetor: ArrayBuffer; sala: InfoDaSala };
+    const primeira = !this.#base;
+    const resposta = await this.#pedir<Resposta>('sync', {
+      vetor: primeira && this.#opcoes.revisar ? null : Y.encodeStateVector(this.doc),
+    });
+    if (!resposta.ok) return this.#adiar('sincronizar', 1000, () => void this.#sincronizar());
+    this.estado.info = resposta.sala;
+    const dados = new Uint8Array(resposta.dados);
+    if (primeira) this.#entrar(dados);
+    else this.#receber(dados);
+    const falta = Y.encodeStateAsUpdate(this.doc, new Uint8Array(resposta.vetor));
+    // 2 bytes = atualização vazia.
+    if (falta.length > 2 && !this.somenteLeitura) await this.#enviar(falta);
+    this.#avisar({ situacao: 'ligada' });
+    this.#adotarInfo(resposta.sala);
+    void this.#midiaPendente();
+  }
+
+  /** Primeira sincronização: o editor passa a mostrar o documento da sala. */
+  #entrar(daSala: Uint8Array) {
+    const atual = clonarJson(this.#opcoes.adaptador.ler());
+    const { copia, revisar } = this.#opcoes;
+    let revisao: Conflito[] = [];
+    if (copia && revisar) {
+      const sala = new Y.Doc();
+      Y.applyUpdate(sala, daSala);
+      if (sala.getMap('slides').size) revisao = conflitos(copia.base, atual, lerDeck(sala, atual, this.#ctx));
+      sala.destroy();
+    }
+    Y.applyUpdate(this.doc, daSala, REMOTO);
+    this.#historico = new Y.UndoManager([this.doc.getMap('slides'), this.doc.getMap('deck')], {
+      trackedOrigins: new Set([this.#origem]),
+    });
+    this.#base = atual;
+    this.doc.on('update', (dados: Uint8Array, origem: unknown) => {
+      if (origem !== REMOTO) {
+        this.#saida.push(dados);
+        this.#adiar('enviar', 50, () => void this.#descarregar());
+        // Escrita direta dos campos: o deck acompanha logo depois.
+        if (origem === this.#origem) this.#adiar('puxar', 250, () => this.#puxar());
+      }
+      this.#adiar('foto', 3000, () => this.#fotografar(), true);
+      // Antes do autosave do projeto: reabrir não reaplica o que a sala já tem.
+      this.#adiar('copia', 100, () => this.guardarCopia());
+    });
+    this.estado.conflitos = revisao;
+    this.#puxar();
+    this.#fotografar();
+    this.guardarCopia();
+  }
+
+  async #enviar(dados: Uint8Array) {
+    const resposta = await this.#pedir('mudanca', { dados });
+    if (resposta.ok) return;
+    if (resposta.erro === 'E_TAMANHO') this.#avisar({ aviso: MENSAGENS.E_TAMANHO! });
+    // Pausada ou terminada: o que ficou volta na próxima sincronização.
+    else if (resposta.erro !== 'E_PAUSADA' && resposta.erro !== 'E_FIM')
+      this.#adiar('sincronizar', 1000, () => void this.#sincronizar());
+  }
+
+  async #descarregar() {
+    if (!this.#canal.connected) {
+      this.#saida = [];
+      return;
+    }
+    const lote = this.#saida.splice(0);
+    if (!lote.length) return;
+    await this.#enviar(Y.mergeUpdates(lote));
+    await this.#midiaPendente();
+  }
+
+  async #midiaPendente() {
+    if (!this.estado.info?.imagens) return;
+    for (const hash of this.midia.conhecidas.keys()) {
+      if (this.#enviadas.has(hash)) continue;
+      const imagem = this.midia.arquivo(hash);
+      if (!imagem) continue;
+      this.#enviadas.add(hash);
+      await enviarImagem(this.credencial, hash, imagem).catch((erro: Error) => this.#avisar({ aviso: erro.message }));
+    }
+    let chegou = false;
+    for (const hash of [...this.midia.faltando]) {
+      const imagem = await baixarImagem(this.credencial, hash).catch(() => null);
+      if (!imagem) continue;
+      this.midia.receber(hash, imagem);
+      this.#enviadas.add(hash);
+      chegou = true;
+    }
+    if (chegou) this.#puxar();
+    // A imagem pode ainda estar subindo no navegador de quem a colocou.
+    else if (this.midia.faltando.size) this.#adiar('midia', 2000, () => void this.#midiaPendente());
+  }
+
+  #receber(dados: Uint8Array) {
+    if (this.#retencoes) {
+      this.#retidas.push(dados);
+      return;
+    }
+    if (!this.#base) return;
+    this.#empurrar();
+    Y.applyUpdate(this.doc, dados, REMOTO);
+    this.#adiar('puxar', 40, () => this.#puxar());
+  }
+
+  // --- editor <-> documento -----------------------------------------------------
+
+  mudouLocal(): void {
+    if (this.#base) this.#adiar('empurrar', 150, () => this.#empurrar());
+  }
+
+  /** Grava no documento o que o editor mudou desde a última vez. */
+  #empurrar() {
+    const base = this.#base;
+    if (!base) return;
+    const { adaptador } = this.#opcoes;
+    const congelados = adaptador.congelados();
+    for (const chave of congelados) {
+      if (this.#forks.has(chave)) continue;
+      const fork = new Y.Doc();
+      Y.applyUpdate(fork, Y.encodeStateAsUpdate(this.doc));
+      this.#forks.set(chave, fork);
+    }
+    const liberados = [...this.#forks.keys()].filter((chave) => !congelados.has(chave));
+
+    let atual = clonarJson(adaptador.ler());
+    if (canonico(atual) !== canonico(base)) {
+      const antes = normalizar(base);
+      let depois = normalizar(atual);
+      const renomeado = idsAleatorios(this.doc, antes, depois);
+      if (renomeado) {
+        depois = renomeado;
+        atual = renomeado;
+        adaptador.aplicar(clonarJson(renomeado));
+      }
+      // Bloco congelado ou recém-fechado no estúdio: a mudança é calculada sobre a
+      // versão que a pessoa abriu e só os campos alterados chegam ao documento.
+      let semForks = depois;
+      for (const [chave, fork] of this.#forks) {
+        const [slideId, blocoId] = chave.split('/') as [string, string];
+        const novo = blocoDe(depois, Number(slideId), blocoId);
+        const velho = blocoDe(antes, Number(slideId), blocoId);
+        if (!novo || !velho) continue;
+        semForks = trocarBloco(semForks, Number(slideId), velho);
+        if (canonico(novo) === canonico(velho)) continue;
+        fork.transact(() => escrever(fork, antes, trocarBloco(antes, Number(slideId), novo), this.#ctx));
+        Y.applyUpdate(this.doc, Y.encodeStateAsUpdate(fork, Y.encodeStateVector(this.doc)), this.#origem);
+        this.#adiar('puxar', 40, () => this.#puxar());
+      }
+      this.doc.transact(() => escrever(this.doc, antes, semForks, this.#ctx), this.#origem);
+      this.#base = atual;
+    }
+    if (liberados.length) {
+      for (const chave of liberados) {
+        this.#forks.get(chave)!.destroy();
+        this.#forks.delete(chave);
+      }
+      this.#adiar('puxar', 40, () => this.#puxar());
+    }
+  }
+
+  /** Remonta o deck a partir do documento. */
+  #puxar() {
+    const base = this.#base;
+    if (!base) return;
+    this.#empurrar();
+    const { adaptador } = this.#opcoes;
+    let deck = lerDeck(this.doc, this.#base, this.#ctx);
+    for (const chave of this.#forks.keys()) {
+      const [slideId, blocoId] = chave.split('/') as [string, string];
+      const meu = blocoDe(this.#base!, Number(slideId), blocoId);
+      if (meu) deck = trocarBloco(deck, Number(slideId), meu);
+    }
+    // Uma sala vazia ou um deck que não abriria não substituem o que está na tela.
+    if (!deck.slides.length) return;
+    const verificado = validar(deck);
+    if (!verificado.ok) {
+      this.#avisar({ aviso: `Alteração recebida deixou a apresentação inválida: ${verificado.erros[0]}` });
+      return;
+    }
+    if (canonico(deck) !== canonico(this.#base)) {
+      this.#base = clonarJson(deck);
+      adaptador.aplicar(deck);
+      // O editor pode escrever o mesmo conteúdo de outro jeito: parte do que ele tem.
+      this.#base = clonarJson(adaptador.ler());
+    }
+    adaptador.redesenhar();
+    this.#avisar({ lixeira: lixeira(this.doc) });
+    if (this.midia.faltando.size) this.#adiar('midia', 500, () => void this.#midiaPendente());
+  }
+
+  // --- campos do slide ----------------------------------------------------------
+
+  chave(slideId: number, blockId: string, field: string): string | null {
+    const no = this.#base && noDoCampo(this.doc, slideId, blockId, field);
+    if (!no) return null;
+    const chave = `${slideId}/${blockId}/${field}/${no.get('n') as string}`;
+    this.#nos.set(chave, no);
+    return chave;
+  }
+
+  ligar(elemento: HTMLElement, chave: string): { destroy(): void } {
+    const ambiente: Ambiente = {
+      origem: this.#origem,
+      segurar: () => {
+        this.#retencoes++;
+        return () => {
+          if (--this.#retencoes) return;
+          const pendentes = this.#retidas.splice(0);
+          pendentes.forEach((dados) => this.#receber(dados));
+        };
+      },
+      desfazer: () => this.desfazer(),
+      refazer: () => this.refazer(),
+    };
+    return ligarCampo(elemento, campoDoNo(this.#nos.get(chave)!), ambiente);
+  }
+
+  /** Posição do cursor em um campo, presa à letra. */
+  posicao(chave: string, indice: number): unknown {
+    const no = this.#nos.get(chave);
+    return no ? Y.relativePositionToJSON(ancorar(campoDoNo(no).texto, indice)) : undefined;
+  }
+
+  indiceDe(posicao: unknown): number | null {
+    // Vem do navegador de outra pessoa: pode não ter a forma esperada.
+    try {
+      return posicao ? indiceAtual(this.doc, Y.createRelativePositionFromJSON(posicao)) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  gravar(): void {
+    this.#puxar();
+  }
+
+  presenca(onde: Onde): void {
+    if (this.#canal.connected) this.#canal.volatile.emit('presenca', onde);
+  }
+
+  // --- desfazer, histórico, lixeira --------------------------------------------
+
+  desfazer(): void {
+    this.#empurrar();
+    this.#historico?.undo();
+    this.#puxar();
+  }
+
+  refazer(): void {
+    this.#empurrar();
+    this.#historico?.redo();
+    this.#puxar();
+  }
+
+  #fotografar() {
+    if (!this.#base) return;
+    const deck = lerDeck(this.doc, this.#base, this.#ctx);
+    const ultima = this.estado.fotos[0];
+    if (ultima && canonico(ultima.deck) === canonico(deck)) return;
+    const apelidos = new Map(this.estado.info?.pessoas.map((p) => [p.id, p.apelido]));
+    const quem = [...this.#autores].map((id) => apelidos.get(id) ?? 'alguém');
+    this.#autores.clear();
+    const eu = apelidos.get(this.credencial.pessoaId);
+    if (this.#historico?.canUndo() && eu && !quem.includes(eu)) quem.push(eu);
+    this.#avisar({ fotos: [{ quando: Date.now(), quem, deck }, ...this.estado.fotos].slice(0, MAXIMO_DE_FOTOS) });
+  }
+
+  /** Aplica um deck como alteração nova (restaurar foto, escolha da revisão). */
+  alterar(deck: Deck): void {
+    this.#empurrar();
+    const atual = lerDeck(this.doc, this.#base, this.#ctx);
+    this.doc.transact(() => escrever(this.doc, normalizar(atual), normalizar(deck), this.#ctx), this.#origem);
+    this.#puxar();
+  }
+
+  restaurar(item: ItemDaLixeira): void {
+    this.#empurrar();
+    this.doc.transact(() => restaurarDaLixeira(this.doc, item), this.#origem);
+    this.#puxar();
+  }
+
+  resolver(conflito: Conflito): void {
+    this.#avisar({ conflitos: this.estado.conflitos.filter((c) => c !== conflito) });
+  }
+
+  async acao(tipo: string, pessoaId?: string): Promise<boolean> {
+    const resposta = await this.#pedir<{ mensagem?: string }>('acao', { tipo, pessoaId });
+    if (!resposta.ok) this.#avisar({ aviso: resposta.mensagem ?? 'Não foi possível.' });
+    return resposta.ok;
+  }
+
+  // --- cópia ---------------------------------------------------------------------
+
+  copia(): Copia {
+    const base = lerDeck(this.doc, this.#base, this.#ctx);
+    const info = this.estado.info;
+    const data = new Date(info?.criadaEm ?? Date.now()).toISOString();
+    const anteriores = (this.#opcoes.copia?.sessoes ?? []).filter((s) => s.data !== data);
+    const sessao: RegistroDeSessao = {
+      numero: (anteriores.at(-1)?.numero ?? 0) + 1,
+      data,
+      hash: hashDoDeck(base),
+      apelidos: info?.pessoas.map((p) => p.apelido) ?? [],
+    };
+    return {
+      grupoId: this.credencial.grupoId,
+      estado: Y.encodeStateAsUpdate(this.doc),
+      base,
+      sessoes: [...anteriores, sessao],
+    };
+  }
+
+  guardarCopia(): void {
+    if (!this.#base) return;
+    this.#empurrar();
+    void gravarCopia(this.#opcoes.projeto, this.copia()).catch(() =>
+      this.#avisar({ aviso: 'Não foi possível guardar sua cópia neste navegador. Baixe o arquivo.' }),
+    );
+  }
+
+  encerrar(): void {
+    this.guardarCopia();
+    this.#encerrada = true;
+    this.#timers.forEach(clearTimeout);
+    this.#canal.disconnect();
+    this.#historico?.destroy();
+    this.#forks.forEach((fork) => fork.destroy());
+  }
+}
+
+const blocoDe = (deck: Deck, slideId: number, blocoId: string) =>
+  deck.slides.find((s) => s.id === slideId)?.blocks.find((b) => b.id === blocoId);
+
+const trocarBloco = (deck: Deck, slideId: number, bloco: Deck['slides'][number]['blocks'][number]): Deck => ({
+  ...deck,
+  slides: deck.slides.map((s) =>
+    s.id === slideId ? { ...s, blocks: s.blocks.map((b) => (b.id === bloco.id ? bloco : b)) } : s,
+  ),
+});

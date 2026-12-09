@@ -81,7 +81,7 @@ function destino(url) {
     return null;
   }
   if (caminho === '/' || caminho === '/homepage' || caminho === '/homepage/') {
-    const app = caminho === '/' && ['projeto', 'tela', 'code'].some((chave) => searchParams.has(chave));
+    const app = caminho === '/' && ['projeto', 'tela', 'code', 'sala'].some((chave) => searchParams.has(chave));
     return app ? '/index.html' : '/homepage/index.html';
   }
   if (/^\/(projetos|editor|stats|status)\/?$/.test(caminho) || /^\/join(\/.*)?$/.test(caminho)) return '/index.html';

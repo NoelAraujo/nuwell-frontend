@@ -41,6 +41,7 @@
   import type { SelecaoDeComposicao } from '$lib/deck/composicaoExperimental';
   import type { DirecaoInsercao, Grade } from '$lib/deck/grade';
   import { editarCampo } from '$lib/components/editarCampo';
+  import { temBackend } from '$lib/backend/configuracao';
   import { SobDemanda } from '$lib/windows/sobDemanda.svelte';
   import { monitorFonte } from '$lib/projetos/monitorFonte.svelte';
   import { navegacao } from '$lib/workspace/navegacao.svelte';
@@ -748,6 +749,10 @@
     </div>
   </div>
   <PainelEstrutura bind:this={estrutura} bind:aberta={estruturaAberta} bind:fixado={estruturaFixada} />
+  <!-- Edição em grupo (experimental): desligada sem a flag de build. -->
+  {#if import.meta.env.VITE_COLAB === 'true' && temBackend()}
+    {#await import('$lib/colaboracao/PainelColab.svelte') then { default: PainelColab }}<PainelColab />{/await}
+  {/if}
   {#if SlideSettingsDialog.componente}{@const Janela = SlideSettingsDialog.componente}
     <Janela
       bind:this={settings}

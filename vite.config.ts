@@ -47,7 +47,8 @@ function rotasIniciais(): Plugin {
       parsed.pathname === '/' &&
       !parsed.searchParams.has('projeto') &&
       !parsed.searchParams.has('tela') &&
-      !parsed.searchParams.has('code')
+      !parsed.searchParams.has('code') &&
+      !parsed.searchParams.has('sala')
     ) {
       req.url = `/homepage/index.html${parsed.search}`;
     } else if (
@@ -84,6 +85,7 @@ export default defineConfig(({ mode }) => {
         '/api': { target: backendProxy, changeOrigin: true },
         '/health': { target: backendProxy, changeOrigin: true },
         '/socket.io': { target: backendProxy, changeOrigin: true, ws: true },
+        '/colab-socket': { target: backendProxy, changeOrigin: true, ws: true },
       }
     : undefined;
   return {

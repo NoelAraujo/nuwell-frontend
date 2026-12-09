@@ -3,6 +3,7 @@
 // é o `Editor` (editor.svelte.ts).
 import { desvincularCopiaTimeline } from '../blocos/timeline/ligacao.ts';
 import { renumerar } from '../deck/editar.ts';
+import { idsDeSala, sorteioDeSlide } from '../colaboracao/ids.ts';
 import type { Slide } from '../types';
 
 /** Maior id de slide aceito (7 dígitos, como o codec do arquivo). */
@@ -15,6 +16,11 @@ export const ID_MAXIMO_DE_SLIDE = 9999999;
 export function proximoIdLivreDeSlide(slides: readonly Slide[]): number | null {
   if (slides.length >= ID_MAXIMO_DE_SLIDE) return null;
   const usados = new Set(slides.map((slide) => slide.id));
+  if (idsDeSala.ativo) {
+    let sorteado = sorteioDeSlide();
+    while (usados.has(sorteado)) sorteado = sorteioDeSlide();
+    return sorteado;
+  }
   let id = Math.max(0, ...usados) + 1;
   if (id > ID_MAXIMO_DE_SLIDE) {
     id = 1;
