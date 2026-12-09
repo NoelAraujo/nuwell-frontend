@@ -501,55 +501,60 @@ async function resolverImagensDosSlides(params: {
   const ceder = params.ceder ?? cederPadrao;
   let indice = 0;
 
+  const resolverReferencia = async (referencia: string): Promise<string | null> => {
+    if (!referencia || /^(?:https?|data|blob):/i.test(referencia)) return referencia;
+
+    const limpa = referencia.replace(/^\.\//, '');
+    const caminhosCandidatos = [
+      limpa,
+      normalizarPosix(`${dirPrincipal}/${limpa}`),
+      ...graphicPaths.map((caminho) => normalizarPosix(`${dirPrincipal}/${caminho}/${limpa}`)),
+    ];
+    const candidatos = [...arquivos.keys()].filter(
+      (nome) =>
+        caminhosCandidatos.includes(nome) ||
+        (!/\.[a-z0-9]+$/i.test(limpa) && caminhosCandidatos.includes(nome.replace(/\.[^.]+$/, ''))),
+    );
+
+    if (candidatos.length !== 1) {
+      diagnosticos.push({ nivel: 'aviso', mensagem: `Imagem ausente ou ambígua: ${referencia}`, arquivo: principal });
+      return null;
+    }
+
+    const caminho = candidatos[0]!;
+    const bytes = arquivos.get(caminho)!;
+    const ext = extensao(caminho);
+    const existente = referenciasPorBytes.get(bytes);
+    if (existente?.extensao === ext) return existente.referencia;
+
+    const arquivo = `${await nomeDoAsset(bytes)}.${ext}`;
+    if (!arquivoValido(arquivo)) {
+      diagnosticos.push({
+        nivel: 'aviso',
+        mensagem: `Formato de imagem não suportado: ${referencia}. Preserve a origem para converter.`,
+        arquivo: principal,
+      });
+      return null;
+    }
+
+    const tipo = tipoDaImagem(arquivo)!;
+    assets.set(arquivo, { arquivo, bytes, tipo });
+    const referenciaFinal = params.referenciarAssets ? `imagens/${arquivo}` : bytesParaDataUrl(bytes, tipo);
+    referenciasPorBytes.set(bytes, { extensao: ext, referencia: referenciaFinal });
+    return referenciaFinal;
+  };
+
   for (const slide of slides) {
     lancarSeAbortado(params.signal);
+    if (slide.fundo?.tipo === 'imagem' && slide.fundo.imagem) {
+      const resolvida = await resolverReferencia(slide.fundo.imagem);
+      if (resolvida) slide.fundo.imagem = resolvida;
+      else delete slide.fundo;
+    }
     for (const block of slide.blocks) {
       if (block.type !== 'figura' || block.data.tikz !== undefined) continue;
-      const referencia = block.data.imagem;
-      if (/^(?:https?|data|blob):/i.test(referencia)) continue;
-
-      const limpa = referencia.replace(/^\.\//, '');
-      const caminhosCandidatos = [
-        limpa,
-        normalizarPosix(`${dirPrincipal}/${limpa}`),
-        ...graphicPaths.map((caminho) => normalizarPosix(`${dirPrincipal}/${caminho}/${limpa}`)),
-      ];
-      const candidatos = [...arquivos.keys()].filter(
-        (nome) =>
-          caminhosCandidatos.includes(nome) ||
-          (!/\.[a-z0-9]+$/i.test(limpa) && caminhosCandidatos.includes(nome.replace(/\.[^.]+$/, ''))),
-      );
-
-      if (candidatos.length !== 1) {
-        diagnosticos.push({ nivel: 'aviso', mensagem: `Imagem ausente ou ambígua: ${referencia}`, arquivo: principal });
-        block.data.imagem = '';
-        continue;
-      }
-
-      const caminho = candidatos[0]!;
-      const bytes = arquivos.get(caminho)!;
-      const ext = extensao(caminho);
-      const existente = referenciasPorBytes.get(bytes);
-      if (existente?.extensao === ext) {
-        block.data.imagem = existente.referencia;
-        continue;
-      }
-      const arquivo = `${await nomeDoAsset(bytes)}.${ext}`;
-      if (!arquivoValido(arquivo)) {
-        diagnosticos.push({
-          nivel: 'aviso',
-          mensagem: `Formato de imagem não suportado: ${referencia}. Preserve a origem para converter.`,
-          arquivo: principal,
-        });
-        block.data.imagem = '';
-        continue;
-      }
-
-      const tipo = tipoDaImagem(arquivo)!;
-      assets.set(arquivo, { arquivo, bytes, tipo });
-      const referenciaFinal = params.referenciarAssets ? `imagens/${arquivo}` : bytesParaDataUrl(bytes, tipo);
-      referenciasPorBytes.set(bytes, { extensao: ext, referencia: referenciaFinal });
-      block.data.imagem = referenciaFinal;
+      const resolvida = await resolverReferencia(block.data.imagem);
+      block.data.imagem = resolvida ?? '';
     }
     indice += 1;
     params.onprogresso?.({

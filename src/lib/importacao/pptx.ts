@@ -33,6 +33,10 @@ import {
 import {
   SLIDE_H_PADRAO,
   SLIDE_W_PADRAO,
+  detectarMediasPerifericasRepetidas,
+  ehCandidatoLogoPeriferico,
+  ehMicroIconeDecorativo,
+  ehOcorrenciaLogoPeriferico,
   extrairTransformacaoGrupo,
   extrairXfrmBruto,
   indexarPlaceholdersLayout,
@@ -43,6 +47,7 @@ import {
   resolverSobreposicoesEFundo,
   type BoundsPptx,
   type ElementoSlidePptx,
+  type LogoPerifericoMediano,
   type MapaPlaceholdersLayout,
   type RetanguloDecorativoPptx,
   type TransformacaoGrupo,
@@ -65,6 +70,10 @@ interface ContextoPptx {
   filename: string;
   contadorImagens: number;
   assetsExtraidos: Record<string, Uint8Array>;
+  /** Deduplica `ppt/media/*` para não gravar a mesma imagem dezenas de vezes. */
+  assetsPorMedia: Map<string, string>;
+  /** Logos/marcas d'água repetidos em cantos/bordas detectados na Passagem 0. */
+  logosPerifericos: Map<string, { xMed: number; yMed: number }>;
   diagnosticos: DiagnosticoImportacao[];
   tema: TemaCoresPptx;
 }
@@ -208,12 +217,15 @@ function extrairAssetDeBlip(
   arquivos: Record<string, Uint8Array>,
   indiceSlide: number,
   ctx: ContextoPptx,
-): string | null {
+): { nomeAsset: string; mediaPath: string } | null {
   const rId = /<a:blip\b[^>]*\br:embed="([^"]+)"/i.exec(xml)?.[1];
   if (!rId) return null;
   const rel = rels.get(rId);
   if (!rel) return null;
   const mediaPath = resolverCaminhoRelativo(baseDir, rel.target);
+  const existente = ctx.assetsPorMedia.get(mediaPath);
+  if (existente) return { nomeAsset: existente, mediaPath };
+
   const mediaBytes = arquivos[mediaPath];
   if (!mediaBytes?.byteLength) return null;
 
@@ -230,7 +242,8 @@ function extrairAssetDeBlip(
   ctx.contadorImagens += 1;
   const nomeAsset = `pptx-img-${ctx.contadorImagens}.${ext}`;
   ctx.assetsExtraidos[nomeAsset] = mediaBytes;
-  return nomeAsset;
+  ctx.assetsPorMedia.set(mediaPath, nomeAsset);
+  return { nomeAsset, mediaPath };
 }
 
 function extrairFundoDeXml(
@@ -246,8 +259,8 @@ function extrairFundoDeXml(
   if (!bg) return undefined;
   const bgPr = /<p:bgPr\b[^>]*>([\s\S]*?)<\/p:bgPr>/i.exec(bg)?.[1] ?? bg;
   if (/<a:blipFill\b/i.test(bgPr)) {
-    const imagem = extrairAssetDeBlip(bgPr, rels, baseDir, arquivos, indiceSlide, ctx);
-    if (imagem) return { tipo: 'imagem', imagem, ajuste: 'cover', texto: 'auto' };
+    const asset = extrairAssetDeBlip(bgPr, rels, baseDir, arquivos, indiceSlide, ctx);
+    if (asset) return { tipo: 'imagem', imagem: asset.nomeAsset, ajuste: 'cover', texto: 'auto' };
   }
   const cor = extrairSolidFill(bgPr, ctx.tema);
   if (cor && cor.alpha > 0.1) {
@@ -320,8 +333,27 @@ function agruparParagrafosEmBlocos(
     listaAtual = null;
   };
 
+  let textoAtual: { linhas: string[]; negrito: boolean; italico: boolean } | null = null;
+
+  const fecharTexto = () => {
+    if (!textoAtual || !textoAtual.linhas.length) return;
+    blocos.push(
+      comAparencia({
+        id: '',
+        type: 'texto',
+        data: {
+          texto: textoAtual.linhas.join('\n'),
+          ...(textoAtual.negrito ? { negrito: true } : {}),
+          ...(textoAtual.italico ? { italico: true } : {}),
+        },
+      }),
+    );
+    textoAtual = null;
+  };
+
   for (const p of paragrafos) {
     if (p.ehLista || forcarLista) {
+      fecharTexto();
       if (!listaAtual || listaAtual.ordenada !== p.ordenada) {
         fecharLista();
         listaAtual = { itens: [], ordenada: p.ordenada };
@@ -329,31 +361,78 @@ function agruparParagrafosEmBlocos(
       listaAtual.itens.push(p.texto);
     } else {
       fecharLista();
-      blocos.push(
-        comAparencia({
-          id: '',
-          type: 'texto',
-          data: {
-            texto: p.texto,
-            ...(p.negrito ? { negrito: true } : {}),
-            ...(p.italico ? { italico: true } : {}),
-          },
-        }),
-      );
+      if (textoAtual && textoAtual.negrito === p.negrito && textoAtual.italico === p.italico) {
+        textoAtual.linhas.push(p.texto);
+      } else {
+        fecharTexto();
+        textoAtual = { linhas: [p.texto], negrito: p.negrito, italico: p.italico };
+      }
     }
   }
   fecharLista();
+  fecharTexto();
   return blocos;
 }
 
 function ehDecoracaoDescartavel(bounds: BoundsPptx | null): boolean {
-  if (!bounds) return false;
-  // Linhas finas / divisórias
-  if (bounds.w < 0.015 || bounds.h < 0.015) return true;
-  // Micro-ícones decorativos nos cantos/rodapé
-  const nosCantos = bounds.y < 0.08 || bounds.y + bounds.h > 0.92;
-  if (nosCantos && bounds.w < 0.05 && bounds.h < 0.05) return true;
-  return false;
+  return ehMicroIconeDecorativo(bounds);
+}
+
+/**
+ * Passagem 0: varre todas as ocorrências de `ppt/media/*` ao longo do deck para
+ * detectar logos/marcas d'água repetidos em cantos/bordas (>= 3 slides na mesma
+ * faixa periférica e área <= 2.5%), preservando ocorrências grandes (ex.: capa).
+ */
+function detectarLogosPerifericos(
+  arquivos: Record<string, Uint8Array>,
+  caminhosSlides: readonly string[],
+  tamanhoSlide: { cx: number; cy: number },
+): Map<string, LogoPerifericoMediano> {
+  const porMedia = new Map<string, Array<{ slide: number; bounds: BoundsPptx }>>();
+
+  caminhosSlides.forEach((slidePath, idx) => {
+    const slideXml = lerTextoXml(arquivos, slidePath);
+    if (!slideXml) return;
+    const slideFile = slidePath.split('/').pop()!;
+    const rels = parsearRels(lerTextoXml(arquivos, `ppt/slides/_rels/${slideFile}.rels`));
+    const spTree = /<p:spTree\b[^>]*>([\s\S]*?)<\/p:spTree>/i.exec(slideXml)?.[1] ?? slideXml;
+
+    function visitar(containerXml: string, grupos: TransformacaoGrupo[]) {
+      for (const no of listarNosArvorePptx(containerXml)) {
+        if (no.tag === 'p:grpsp') {
+          const grpSpPr = /<p:grpSpPr\b[^>]*>([\s\S]*?)<\/p:grpSpPr>/i.exec(no.corpo)?.[1] ?? '';
+          const tx = extrairTransformacaoGrupo(grpSpPr);
+          visitar(no.corpo, tx ? [...grupos, tx] : grupos);
+          continue;
+        }
+        if (no.tag !== 'p:pic' && !(no.tag === 'p:sp' && /<a:blipFill\b/i.test(no.corpo))) continue;
+        const rId = /<a:blip\b[^>]*\br:embed="([^"]+)"/i.exec(no.corpo)?.[1];
+        const rel = rId ? rels.get(rId) : undefined;
+        if (!rel) continue;
+        const bruto = extrairXfrmBruto(no.corpo);
+        if (!bruto) continue;
+        const bounds = projetarXfrmNoSlide(bruto, grupos, tamanhoSlide.cx, tamanhoSlide.cy);
+        if (ehCandidatoLogoPeriferico(bounds)) {
+          const mediaPath = resolverCaminhoRelativo('ppt/slides', rel.target);
+          const lista = porMedia.get(mediaPath) ?? [];
+          lista.push({ slide: idx, bounds });
+          porMedia.set(mediaPath, lista);
+        }
+      }
+    }
+    visitar(spTree, []);
+  });
+
+  return detectarMediasPerifericasRepetidas(porMedia);
+}
+
+function extrairMaiorFontePt(spXml: string): number {
+  let max = 0;
+  for (const m of spXml.matchAll(/\bsz="(\d+)"/gi)) {
+    const pt = Number(m[1]) / 100;
+    if (Number.isFinite(pt) && pt > max) max = pt;
+  }
+  return max;
 }
 
 function extrairAparenciaShape(spXml: string, tema: TemaCoresPptx): BlockAppearance | undefined {
@@ -418,16 +497,27 @@ function extrairElementosSlidePptx(params: {
         // Shape sem texto com imagem (`a:blipFill`) → trata como figura / candidata a fundo.
         if (!paragrafos.length && /<a:blipFill\b/i.test(spPr)) {
           if (ehDecoracaoDescartavel(bounds)) continue;
-          const imagem = extrairAssetDeBlip(spPr, rels, 'ppt/slides', arquivos, indiceSlide, ctx);
-          if (imagem) {
+          const rId = /<a:blip\b[^>]*\br:embed="([^"]+)"/i.exec(spPr)?.[1];
+          const rel = rId ? rels.get(rId) : undefined;
+          if (
+            rel &&
+            ehOcorrenciaLogoPeriferico(resolverCaminhoRelativo('ppt/slides', rel.target), bounds, ctx.logosPerifericos)
+          ) {
+            continue;
+          }
+          const asset = extrairAssetDeBlip(spPr, rels, 'ppt/slides', arquivos, indiceSlide, ctx);
+          if (asset) {
             const nomeShape = /<p:cNvPr\b[^>]*\bname="([^"]+)"/i.exec(no.corpo)?.[1];
             elementos.push({
               blocos: [
-                criarBlocoFigura({ imagem, alt: decodificarEntidades(nomeShape || `Imagem ${ctx.contadorImagens}`) }),
+                criarBlocoFigura({
+                  imagem: asset.nomeAsset,
+                  alt: decodificarEntidades(nomeShape || `Imagem ${ctx.contadorImagens}`),
+                }),
               ],
               bounds,
               ehTituloPrincipal: false,
-              imagemFundoCandidata: imagem,
+              imagemFundoCandidata: asset.nomeAsset,
               zOrder: zOrder++,
             });
           }
@@ -507,6 +597,7 @@ function extrairElementosSlidePptx(params: {
             blocos: blocosShape,
             bounds,
             ehTituloPrincipal: false,
+            maxFontPt: extrairMaiorFontePt(no.corpo),
             zOrder: zOrder++,
           });
         }
@@ -537,20 +628,28 @@ function extrairElementosSlidePptx(params: {
 
       if (no.tag === 'p:pic') {
         if (ehDecoracaoDescartavel(bounds)) continue;
-        const imagem = extrairAssetDeBlip(no.corpo, rels, 'ppt/slides', arquivos, indiceSlide, ctx);
-        if (imagem) {
+        const rId = /<a:blip\b[^>]*\br:embed="([^"]+)"/i.exec(no.corpo)?.[1];
+        const rel = rId ? rels.get(rId) : undefined;
+        if (
+          rel &&
+          ehOcorrenciaLogoPeriferico(resolverCaminhoRelativo('ppt/slides', rel.target), bounds, ctx.logosPerifericos)
+        ) {
+          continue;
+        }
+        const asset = extrairAssetDeBlip(no.corpo, rels, 'ppt/slides', arquivos, indiceSlide, ctx);
+        if (asset) {
           const descr = /<p:cNvPr\b[^>]*\bdescr="([^"]+)"/i.exec(no.corpo)?.[1];
           const nomeShape = /<p:cNvPr\b[^>]*\bname="([^"]+)"/i.exec(no.corpo)?.[1];
           elementos.push({
             blocos: [
               criarBlocoFigura({
-                imagem,
+                imagem: asset.nomeAsset,
                 alt: decodificarEntidades(descr || nomeShape || `Imagem ${ctx.contadorImagens}`),
               }),
             ],
             bounds,
             ehTituloPrincipal: false,
-            imagemFundoCandidata: imagem,
+            imagemFundoCandidata: asset.nomeAsset,
             zOrder: zOrder++,
           });
         }
@@ -587,10 +686,13 @@ export function converterPptx(
   }
 
   const tamanhoSlide = extrairTamanhoSlidePptx(arquivos);
+  const logosPerifericos = detectarLogosPerifericos(arquivos, caminhosSlides, tamanhoSlide);
   const ctx: ContextoPptx = {
     filename,
     contadorImagens: 0,
     assetsExtraidos: {},
+    assetsPorMedia: new Map(),
+    logosPerifericos,
     diagnosticos: [],
     tema: extrairTemaCoresPptx(arquivos),
   };

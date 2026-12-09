@@ -220,45 +220,52 @@ function resolverImagensDosSlides(params: {
   const { slides, files, principal, nomeProjeto, graphicPaths, diagnosticos } = params;
   const dirPrincipal = dirname(principal);
 
+  const resolverRef = (ref: string): string | null => {
+    if (!ref || /^(?:https?|data|blob):/i.test(ref)) return ref;
+
+    const clean = ref.replace(/^\.\//, '');
+    const candidatePaths = [
+      clean,
+      posix.normalize(`${dirPrincipal}/${clean}`),
+      ...graphicPaths.map((path) => posix.normalize(`${dirPrincipal}/${path}/${clean}`)),
+    ];
+    const candidates = [...files.keys()].filter(
+      (name) =>
+        candidatePaths.includes(name) ||
+        (!/\.[a-z0-9]+$/i.test(clean) && candidatePaths.includes(name.replace(/\.[^.]+$/, ''))),
+    );
+
+    if (candidates.length !== 1) {
+      diagnosticos.push({ nivel: 'aviso', mensagem: `Imagem ausente ou ambígua: ${ref}`, arquivo: principal });
+      return null;
+    }
+
+    const data = files.get(candidates[0]!)!;
+    const ext = basename(candidates[0]!).split('.').pop()!.toLowerCase();
+    const asset = `${createHash('sha256').update(data).digest('hex').slice(0, 24)}.${ext}`;
+    if (!arquivoValido(asset)) {
+      diagnosticos.push({
+        nivel: 'aviso',
+        mensagem: `Formato de imagem não suportado: ${ref}. Preserve a origem para converter.`,
+        arquivo: principal,
+      });
+      return null;
+    }
+
+    files.set(`__assets__/${asset}`, data);
+    return urlDaImagem(nomeProjeto, asset);
+  };
+
   for (const slide of slides) {
+    if (slide.fundo?.tipo === 'imagem' && slide.fundo.imagem) {
+      const resolvida = resolverRef(slide.fundo.imagem);
+      if (resolvida) slide.fundo.imagem = resolvida;
+      else delete slide.fundo;
+    }
     for (const block of slide.blocks) {
       if (block.type !== 'figura' || block.data.tikz !== undefined) continue;
-      const ref = block.data.imagem;
-      if (/^https?:\/\//i.test(ref)) continue;
-
-      const clean = ref.replace(/^\.\//, '');
-      const candidatePaths = [
-        clean,
-        posix.normalize(`${dirPrincipal}/${clean}`),
-        ...graphicPaths.map((path) => posix.normalize(`${dirPrincipal}/${path}/${clean}`)),
-      ];
-      const candidates = [...files.keys()].filter(
-        (name) =>
-          candidatePaths.includes(name) ||
-          (!/\.[a-z0-9]+$/i.test(clean) && candidatePaths.includes(name.replace(/\.[^.]+$/, ''))),
-      );
-
-      if (candidates.length !== 1) {
-        diagnosticos.push({ nivel: 'aviso', mensagem: `Imagem ausente ou ambígua: ${ref}`, arquivo: principal });
-        block.data.imagem = '';
-        continue;
-      }
-
-      const data = files.get(candidates[0]!)!;
-      const ext = basename(candidates[0]!).split('.').pop()!.toLowerCase();
-      const asset = `${createHash('sha256').update(data).digest('hex').slice(0, 24)}.${ext}`;
-      if (!arquivoValido(asset)) {
-        diagnosticos.push({
-          nivel: 'aviso',
-          mensagem: `Formato de imagem não suportado: ${ref}. Preserve a origem para converter.`,
-          arquivo: principal,
-        });
-        block.data.imagem = '';
-        continue;
-      }
-
-      files.set(`__assets__/${asset}`, data);
-      block.data.imagem = urlDaImagem(nomeProjeto, asset);
+      const resolvida = resolverRef(block.data.imagem);
+      block.data.imagem = resolvida ?? '';
     }
   }
 }

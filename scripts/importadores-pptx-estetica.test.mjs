@@ -5,6 +5,8 @@ import test from 'node:test';
 import { strToU8, zipSync } from 'fflate';
 import { abrir, paraNDJSON } from '../src/lib/deck/ndjson.ts';
 import { converterPptx } from '../src/lib/importacao/pptx.ts';
+import { converterOdp } from '../src/lib/importacao/odp.ts';
+import { prepararImportacaoNavegadorCore } from '../src/lib/importacao/nucleoImportacao.ts';
 
 const PNG_1X1 = new Uint8Array(
   Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'),
@@ -199,5 +201,235 @@ test('Fase 1.4 & 2.1–2.3: grupo <p:grpSp>, fusão de cards, legenda sobreposta
   assert.equal(s2.blocks[0].data.estiloLegenda, 'sobreposta');
   assert.equal(s2.blocks[0].data.posicaoLegenda, 'faixa');
 
+  validarDeckEstrito(res.deck);
+});
+
+test('Fundo de imagem em template claro: infere texto escuro e resolve asset no pipeline do navegador', async () => {
+  const sp = (txt, x, y, cx, cy, ph = '') =>
+    `<p:sp>
+      <p:nvSpPr><p:cNvPr id="2" name="T"/><p:nvPr>${ph ? `<p:ph type="${ph}"/>` : ''}</p:nvPr></p:nvSpPr>
+      <p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm></p:spPr>
+      <p:txBody><a:p><a:r><a:rPr><a:solidFill><a:srgbClr val="333E4A"/></a:solidFill></a:rPr><a:t>${txt}</a:t></a:r></a:p></p:txBody>
+    </p:sp>`;
+
+  const slide1 = `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+    <p:cSld>
+      <p:bg><p:bgPr><a:blipFill><a:blip r:embed="rIdBg"/></a:blipFill></p:bgPr></p:bg>
+      <p:spTree>
+        ${sp('Roteiro', 400000, 300000, 8000000, 900000, 'title')}
+        ${sp('01', 500000, 2200000, 800000, 500000)}
+        ${sp('02', 3000000, 2200000, 800000, 500000)}
+        ${sp('03', 5500000, 2200000, 800000, 500000)}
+        ${sp('Contexto', 300000, 3400000, 1400000, 700000)}
+        ${sp('Métodos', 2800000, 3400000, 1400000, 700000)}
+        ${sp('Conclusão', 5300000, 3400000, 1400000, 700000)}
+      </p:spTree>
+    </p:cSld>
+  </p:sld>`;
+
+  const pptx = zipSync({
+    ...PRES_BASE(1),
+    'ppt/slides/slide1.xml': strToU8(slide1),
+    'ppt/slides/_rels/slide1.xml.rels': strToU8(
+      '<Relationships><Relationship Id="rIdBg" Type="image" Target="../media/bg.png"/></Relationships>',
+    ),
+    'ppt/media/bg.png': PNG_1X1,
+  });
+
+  const prep = await prepararImportacaoNavegadorCore([{ nome: 'roteiro.pptx', bytes: pptx }], {
+    referenciarAssets: true,
+  });
+  const s1 = prep.deck.slides[0];
+  assert.equal(s1.fundo?.tipo, 'imagem');
+  assert.equal(s1.fundo?.texto, 'escuro');
+  assert.match(s1.fundo?.imagem ?? '', /^imagens\/[0-9a-f]+\.png$/);
+  const nomeArquivo = s1.fundo.imagem.slice('imagens/'.length);
+  assert.ok(
+    prep.assets.some((a) => a.arquivo === nomeArquivo),
+    'asset da imagem de fundo deve estar incluído em prep.assets',
+  );
+  assert.ok(
+    s1.blocks.some((b) => b.type === 'timeline'),
+    'roteiro numerado horizontal deve virar timeline',
+  );
+  validarDeckEstrito(prep.deck);
+});
+
+test('ODP compartilha geometria 2D: colunas, cards, logo periférico repetido e roteiro→timeline', () => {
+  const stylesXml = `
+    <office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+      xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+      xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0">
+      <office:automatic-styles>
+        <style:page-layout style:name="PM1">
+          <style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm"/>
+        </style:page-layout>
+      </office:automatic-styles>
+    </office:document-styles>`;
+
+  const logoFrame = `<draw:frame svg:x="0.8cm" svg:y="13.8cm" svg:width="2.4cm" svg:height="1.2cm">
+    <draw:image xlink:href="Pictures/logo.png"/>
+  </draw:frame>`;
+
+  const contentXml = `
+    <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+      xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+      xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0"
+      xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+      xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+      xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+      xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+      xmlns:xlink="http://www.w3.org/1999/xlink">
+      <office:automatic-styles>
+        <style:style style:name="dp1" style:family="drawing-page">
+          <style:drawing-page-properties draw:fill="solid" draw:fill-color="#f8fafc"/>
+        </style:style>
+        <style:style style:name="card" style:family="graphic">
+          <style:graphic-properties draw:fill="solid" draw:fill-color="#ffffff" draw:stroke="solid" svg:stroke-color="#cbd5e1"/>
+        </style:style>
+        <style:style style:name="txtEscuro" style:family="text">
+          <style:text-properties fo:color="#1e293b" fo:font-size="18pt"/>
+        </style:style>
+      </office:automatic-styles>
+      <office:body><office:presentation>
+        <draw:page draw:name="p1" draw:style-name="dp1">
+          <draw:frame presentation:class="title" svg:x="1.5cm" svg:y="0.8cm" svg:width="25cm" svg:height="2cm">
+            <draw:text-box><text:p text:style-name="txtEscuro">Comparativo</text:p></draw:text-box>
+          </draw:frame>
+          <draw:rect draw:style-name="card" svg:x="1.5cm" svg:y="3.5cm" svg:width="11.5cm" svg:height="9cm"/>
+          <draw:frame svg:x="2cm" svg:y="4cm" svg:width="10.5cm" svg:height="1.5cm">
+            <draw:text-box><text:p text:style-name="txtEscuro">Esquerda</text:p></draw:text-box>
+          </draw:frame>
+          <draw:frame svg:x="2cm" svg:y="6cm" svg:width="10.5cm" svg:height="5cm">
+            <draw:text-box><text:p text:style-name="txtEscuro">Conteúdo da esquerda</text:p></draw:text-box>
+          </draw:frame>
+          <draw:frame svg:x="14.5cm" svg:y="3.5cm" svg:width="12cm" svg:height="9cm">
+            <draw:image xlink:href="Pictures/diagrama.png"/>
+          </draw:frame>
+          ${logoFrame}
+        </draw:page>
+        <draw:page draw:name="p2" draw:style-name="dp1">
+          <draw:frame presentation:class="title" svg:x="1.5cm" svg:y="0.8cm" svg:width="25cm" svg:height="2cm">
+            <draw:text-box><text:p text:style-name="txtEscuro">Roteiro</text:p></draw:text-box>
+          </draw:frame>
+          <draw:frame svg:x="2cm" svg:y="5cm" svg:width="2.5cm" svg:height="1.2cm"><draw:text-box><text:p>01</text:p></draw:text-box></draw:frame>
+          <draw:frame svg:x="11cm" svg:y="5cm" svg:width="2.5cm" svg:height="1.2cm"><draw:text-box><text:p>02</text:p></draw:text-box></draw:frame>
+          <draw:frame svg:x="20cm" svg:y="5cm" svg:width="2.5cm" svg:height="1.2cm"><draw:text-box><text:p>03</text:p></draw:text-box></draw:frame>
+          <draw:frame svg:x="1.2cm" svg:y="8.5cm" svg:width="5cm" svg:height="2cm"><draw:text-box><text:p>Contexto</text:p></draw:text-box></draw:frame>
+          <draw:frame svg:x="10.2cm" svg:y="8.5cm" svg:width="5cm" svg:height="2cm"><draw:text-box><text:p>Métodos</text:p></draw:text-box></draw:frame>
+          <draw:frame svg:x="19.2cm" svg:y="8.5cm" svg:width="5cm" svg:height="2cm"><draw:text-box><text:p>Resultados</text:p></draw:text-box></draw:frame>
+          ${logoFrame}
+        </draw:page>
+        <draw:page draw:name="p3" draw:style-name="dp1">
+          <draw:frame presentation:class="title" svg:x="1.5cm" svg:y="0.8cm" svg:width="25cm" svg:height="2cm">
+            <draw:text-box><text:p>Encerramento</text:p></draw:text-box>
+          </draw:frame>
+          <draw:frame svg:x="1.5cm" svg:y="4cm" svg:width="25cm" svg:height="6cm">
+            <draw:text-box><text:p>Obrigado!</text:p></draw:text-box>
+          </draw:frame>
+          ${logoFrame}
+        </draw:page>
+      </office:presentation></office:body>
+    </office:document-content>`;
+
+  const odp = zipSync({
+    'styles.xml': strToU8(stylesXml),
+    'content.xml': strToU8(contentXml),
+    'Pictures/logo.png': PNG_1X1,
+    'Pictures/diagrama.png': PNG_1X1,
+  });
+
+  const res = converterOdp(odp, { filename: 'aula.odp' });
+  assert.equal(res.deck.slides.length, 3);
+  // Logo periférico repetido em 3 slides filtrado: só `diagrama.png` deve ser extraído.
+  assert.equal(Object.keys(res.assetsExtraidos).length, 1);
+
+  // Slide 1: fundo da página + layout split (card caixa à esquerda + figura à direita).
+  const s1 = res.deck.slides[0];
+  assert.deepEqual(s1.fundo, { tipo: 'cor', cor: '#f8fafc', texto: 'auto' });
+  assert.equal(s1.layout, 'split');
+  assert.deepEqual(
+    s1.blocks.map((b) => b.type),
+    ['titulo', 'caixa', 'figura'],
+  );
+  assert.equal(s1.blocks[1].data.titulo, 'Esquerda');
+  assert.equal(s1.blocks[1].aparencia?.corFundo, '#ffffff');
+  assert.equal(s1.blocks[1].aparencia?.borda, '#cbd5e1');
+  assert.equal(s1.blocks[1].aparencia?.corSecundaria, '#1e293b');
+
+  // Slide 2: roteiro numerado horizontal vira timeline.
+  const s2 = res.deck.slides[1];
+  const tl = s2.blocks.find((b) => b.type === 'timeline');
+  assert.ok(tl, 'ODP deve detectar roteiro numerado como timeline');
+  assert.equal(tl.data.eventos.length, 3);
+
+  validarDeckEstrito(res.deck);
+});
+
+test('Heurística 2D: detecta pseudo-tabela desenhada como caixas alinhadas e rejeita lista numerada', () => {
+  const sp = (txt, x, y, cx, cy, ph = '') =>
+    `<p:sp>
+      <p:nvSpPr><p:cNvPr id="2" name="T"/><p:nvPr>${ph ? `<p:ph type="${ph}"/>` : ''}</p:nvPr></p:nvSpPr>
+      <p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm></p:spPr>
+      <p:txBody><a:p><a:r><a:t>${txt}</a:t></a:r></a:p></p:txBody>
+    </p:sp>`;
+
+  const rectCard = `<p:sp>
+    <p:nvSpPr><p:cNvPr id="1" name="Card"/><p:nvPr/></p:nvSpPr>
+    <p:spPr>
+      <a:xfrm><a:off x="400000" y="1200000"/><a:ext cx="3800000" cy="4600000"/></a:xfrm>
+      <a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>
+      <a:ln><a:solidFill><a:srgbClr val="D6DDE6"/></a:solidFill></a:ln>
+    </p:spPr>
+  </p:sp>`;
+
+  const slideTabela = `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+    <p:cSld><p:spTree>
+      ${sp('Desempenho', 400000, 200000, 8000000, 700000, 'title')}
+      ${rectCard}
+      ${sp('Treino', 600000, 1600000, 1500000, 400000)}
+      ${sp('Acurácia', 2400000, 1600000, 1500000, 400000)}
+      ${sp('1', 600000, 2200000, 1500000, 400000)}
+      ${sp('81,6%', 2400000, 2200000, 1500000, 400000)}
+      ${sp('2', 600000, 2800000, 1500000, 400000)}
+      ${sp('83,2%', 2400000, 2800000, 1500000, 400000)}
+      ${sp('Média', 600000, 3400000, 1500000, 400000)}
+      ${sp('82,4%', 2400000, 3400000, 1500000, 400000)}
+    </p:spTree></p:cSld>
+  </p:sld>`;
+
+  const slideListaNumerada = `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+    <p:cSld><p:spTree>
+      ${sp('Objetivos', 400000, 200000, 8000000, 700000, 'title')}
+      ${sp('1', 600000, 1600000, 500000, 400000)}
+      ${sp('Classificar gestos', 1300000, 1600000, 5000000, 400000)}
+      ${sp('2', 600000, 2200000, 500000, 400000)}
+      ${sp('Controlar mão 3D', 1300000, 2200000, 5000000, 400000)}
+      ${sp('3', 600000, 2800000, 500000, 400000)}
+      ${sp('Validar latência', 1300000, 2800000, 5000000, 400000)}
+    </p:spTree></p:cSld>
+  </p:sld>`;
+
+  const pptx = zipSync({
+    ...PRES_BASE(2),
+    'ppt/slides/slide1.xml': strToU8(slideTabela),
+    'ppt/slides/slide2.xml': strToU8(slideListaNumerada),
+  });
+
+  const res = converterPptx(pptx, { filename: 'pseudo-tabela.pptx' });
+  const tab = res.deck.slides[0].blocks.find((b) => b.type === 'tabela');
+  assert.ok(tab, 'grade 2D de caixas de texto deve virar bloco tabela');
+  assert.deepEqual(tab.data.cabecalhos, ['Treino', 'Acurácia']);
+  assert.deepEqual(tab.data.linhas, [
+    ['1', '81,6%'],
+    ['2', '83,2%'],
+    ['Média', '82,4%'],
+  ]);
+
+  assert.equal(
+    res.deck.slides[1].blocks.some((b) => b.type === 'tabela'),
+    false,
+    'lista numerada vertical (1, 2, 3) não deve ser confundida com tabela',
+  );
   validarDeckEstrito(res.deck);
 });
