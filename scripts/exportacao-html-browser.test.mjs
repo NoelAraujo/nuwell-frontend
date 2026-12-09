@@ -127,12 +127,12 @@ test('HTML exportado funciona 100% offline: fragmentos, transição Flow, zoom, 
     assert.equal(await frag1.getAttribute('data-fragment-state'), 'future');
     await page.keyboard.press('ArrowRight');
     assert.equal(await frag1.getAttribute('data-fragment-state'), 'current');
-    assert.equal(await page.locator('#nw-counter').textContent(), '1 / 2');
+    assert.equal(await page.locator('#nw-goto').inputValue(), '1');
 
     // 3) Transição Flow para o slide 2
     await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(450);
-    assert.equal(await page.locator('#nw-counter').textContent(), '2 / 2');
+    assert.equal(await page.locator('#nw-goto').inputValue(), '2');
     assert.equal(await page.locator('[data-nw-slide="1"]').evaluate((el) => el.classList.contains('is-active')), true);
 
     // 4) Bloco de notas (tecla N) exibe nota do slide atual (somente leitura)

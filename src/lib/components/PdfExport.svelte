@@ -10,6 +10,7 @@
   import { contentScale } from '../zoom/contentScale.svelte';
   import { baixarPdf, imprimirPdfNativo, PdfServidorIndisponivelError } from '../presentation/pdfDownload';
   import DeckSlide from './DeckSlide.svelte';
+  import { estadosDeExportacaoTimeline } from '../blocos/timeline/ligacao';
   import '../../styles/pdf-export.css';
 
   const MIN_PDF_PAGE_PX = PIXELS_PER_CENTIMETER;
@@ -21,6 +22,13 @@
   let canvasSnapshots: HTMLImageElement[] = [];
 
   const visibleSlides = $derived(editor.slides.filter((slide) => !slide.hidden));
+  // Slide com linha do tempo vira uma página por evento.
+  const paginas = $derived(
+    visibleSlides.flatMap((slide) => {
+      const estados = estadosDeExportacaoTimeline(slide);
+      return Array.from({ length: estados }, (_, i) => ({ slide, evento: estados > 1 ? i : undefined }));
+    }),
+  );
   const equationNumbers = $derived(numerarEquacoes(editor.slides));
   const slideRatio = $derived(editor.slideWidthPx / editor.slideHeightPx);
   const escalaPdf = $derived(pdfPreferencias.normalizarZoom ? '1' : contentScale.css);
@@ -147,11 +155,12 @@
     style:--pdf-page-width={`${editor.slideWidthPx}px`}
     style:--pdf-page-height={`${editor.slideHeightPx}px`}
   >
-    {#each visibleSlides as slide (slide.id)}
+    {#each paginas as { slide, evento } (`${slide.id}:${evento ?? 0}`)}
       <div class="pdf-export-page" data-pdf-page={slide.id}>
         <DeckSlide
           projeto={autossave.nome || ''}
           {slide}
+          eventoTimeline={evento}
           {equationNumbers}
           class="pdf-export-slide"
           ariaHidden

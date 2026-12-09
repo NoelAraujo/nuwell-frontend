@@ -11,12 +11,12 @@ import type { SlideTransition } from '../slides/presentationMotionConfig.ts';
 const RE_SELETOR_EDITOR =
   /(?:^|[\s,>+~(])(?:\.editor-|\.filmstrip|\.dash-|\.block-tools|\.block-studio|\.studio-|\.markdown-panel|\.estrutura-|\.global-settings|\.slide-settings|\.command-palette|\.shortcuts-|\.aviso-arquivo|\.pdf-export|#pdf-export-root|\.live-session|\.swap-)/i;
 
-/** Minificação leve e segura de CSS (remove comentários e espaços redundantes). */
+/** Minificação leve: só mexe em volta de `{};`. Em `+` quebraria o `calc` e antes de `:` mudaria o seletor. */
 export function minificarCss(css: string): string {
   return css
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\s+/g, ' ')
-    .replace(/\s*([{}:;,>~+])\s*/g, '$1')
+    .replace(/\s*([{};])\s*/g, '$1')
     .replace(/;}/g, '}')
     .trim();
 }
@@ -154,7 +154,7 @@ export function cssCascaPlayer(temNotas: boolean): string {
     *,*::before,*::after{box-sizing:border-box}
     html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0b1117;color:#f1f5f9;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
     .nw-root{position:fixed;inset:0;display:flex;flex-direction:column;background:#0b1117}
-    .nw-viewport{position:relative;flex:1 1 auto;min-height:0;display:grid;place-items:center;overflow:hidden}
+    .nw-viewport{position:relative;flex:1 1 auto;min-height:0;display:grid;grid-template:100%/100%;place-items:center;overflow:hidden}
     .nw-stage{position:relative;width:var(--nw-slide-w,960px);height:var(--nw-slide-h,540px);transform:scale(var(--nw-fit,1));transform-origin:center center;box-shadow:0 24px 64px rgba(0,0,0,.45);border-radius:4px}
     .nw-slide-wrap>.deck-slide{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}
     .nw-progress{position:fixed;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.12);z-index:var(--nw-z-prog,20);pointer-events:none}
@@ -164,7 +164,8 @@ export function cssCascaPlayer(temNotas: boolean): string {
     .nw-hud button{appearance:none;border:0;background:transparent;color:inherit;padding:4px 8px;border-radius:999px;cursor:pointer;font:inherit;line-height:1.2}
     .nw-hud button:hover,.nw-hud button:focus-visible{background:rgba(255,255,255,.14);outline:none}
     .nw-hud button[aria-pressed="true"]{background:var(--accent,#2563eb);color:#fff}
-    .nw-counter{font-variant-numeric:tabular-nums;padding:0 6px;color:#cbd5e1}
+    .nw-counter{font-variant-numeric:tabular-nums;padding:0 6px;color:#cbd5e1;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+    .nw-counter input{width:4ch;box-sizing:content-box;padding:2px 4px;border:1px solid rgba(255,255,255,.28);border-radius:6px;background:rgba(255,255,255,.08);color:#f8fafc;font:inherit;text-align:center}
     .nw-sep{width:1px;height:14px;background:rgba(255,255,255,.18);margin:0 2px}
     .nw-zoom{display:inline-flex;align-items:center;gap:6px;padding:0 4px}
     .nw-zoom input[type="range"]{width:84px;accent-color:var(--accent,#2563eb);cursor:pointer}

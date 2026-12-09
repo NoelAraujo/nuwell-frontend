@@ -119,6 +119,12 @@
     display: none !important;
   }
 
+  /* Tela cheia: o Chrome não pinta o bloco `absolute` na página impressa (saía em branco). */
+  #pdf-export-root .deck-slide[data-sangria] > .deck-board > .deck-content > [data-block]:not([hidden]) {
+    position: relative !important;
+    inset: auto !important;
+  }
+
   /* Controles interativos do editor/blocos não vão para o papel. */
   #pdf-export-root [data-pdf-hide],
   #pdf-export-root .relogio-bloco__acoes,

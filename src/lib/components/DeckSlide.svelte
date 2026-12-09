@@ -109,6 +109,7 @@
     class: className = '',
     ariaHidden = false,
     unlabelled = false,
+    eventoTimeline,
     swap = null,
     onvaga,
     highlight = null,
@@ -1134,6 +1135,11 @@
           {@const trecho = trechoTimeline(block)}
           {@const etapa = etapaTimeline(block.id)}
           {@const inteira = trecho && block.data.visaoLinha === 'inteira'}
+          {@const fixado =
+            eventoTimeline === undefined
+              ? undefined
+              : Math.min(eventoTimeline, Math.max(0, block.data.eventos.length - 1))}
+          {@const posicao = fixado ?? etapa}
           <section {...blockAttributes(block)} data-timeline-grow={rolagem || undefined}>
             {#if areas.has(block.id)}
               <Timeline
@@ -1146,9 +1152,10 @@
                     }
                   : block.data}
                 {projeto}
-                etapa={inteira && etapa !== undefined
-                  ? trecho.trecho.inicio + Math.min(etapa, Math.max(0, block.data.eventos.length - 1))
-                  : etapa}
+                etapa={inteira && posicao !== undefined
+                  ? trecho.trecho.inicio + Math.min(posicao, Math.max(0, block.data.eventos.length - 1))
+                  : posicao}
+                selecionado={fixado === undefined ? undefined : (inteira ? trecho.trecho.inicio : 0) + fixado}
                 anterior={!inteira && trecho?.anterior
                   ? { data: trecho.anterior.bloco.data.eventos.at(-1)?.quando }
                   : undefined}

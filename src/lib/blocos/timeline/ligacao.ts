@@ -44,6 +44,16 @@ export function localizarTrechoTimeline(linha: LinhaTimeline, slideId: number, b
   };
 }
 
+/** Quantos estados a exportação precisa para que o detalhe de cada evento do slide seja lido. */
+export function estadosDeExportacaoTimeline(slide: Slide): number {
+  return Math.max(
+    1,
+    ...slide.blocks.map((bloco) =>
+      bloco.type === 'timeline' && bloco.data.detalhe !== false ? bloco.data.eventos.length : 1,
+    ),
+  );
+}
+
 /** Retira o vínculo de uma cópia independente já clonada. */
 export function desvincularCopiaTimeline(bloco: Block): void {
   if (bloco.type === 'timeline') delete bloco.data.linha;

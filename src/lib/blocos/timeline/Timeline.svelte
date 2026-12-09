@@ -53,7 +53,7 @@
   );
   const inicial = $derived(Math.max(0, Math.min(dados.eventos.length - 1, dados.destaque ?? 0)));
   const limite = $derived(
-    !imprimindo && etapa !== undefined && dados.revelacao === 'um-a-um'
+    (!imprimindo || selecionado !== undefined) && etapa !== undefined && dados.revelacao === 'um-a-um'
       ? Math.min(etapa, dados.eventos.length - 1)
       : dados.eventos.length - 1,
   );
@@ -63,7 +63,7 @@
       0,
       Math.min(
         limite,
-        imprimindo ? inicial : (selecionado ?? (!estatico ? escolhaAtual : undefined) ?? etapa ?? inicial),
+        selecionado ?? (imprimindo ? inicial : ((!estatico ? escolhaAtual : undefined) ?? etapa ?? inicial)),
       ),
     ),
   );
@@ -744,6 +744,11 @@
     }
     .anuncio {
       display: none;
+    }
+    /* A exportação em PDF força `visibility: visible` em tudo; a opacidade mantém estes ocultos. */
+    .sonda,
+    .detalhe.oculto {
+      opacity: 0;
     }
   }
 </style>

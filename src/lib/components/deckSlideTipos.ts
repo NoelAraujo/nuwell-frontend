@@ -34,6 +34,8 @@ export interface Props {
   ariaHidden?: boolean;
   /** Sem `aria-label`: as prévias do seletor não se anunciam. */
   unlabelled?: boolean;
+  /** Exportação: fixa a linha do tempo neste evento (uma página ou etapa por evento). */
+  eventoTimeline?: number;
   swap?: SwapView | null;
   /**
    * Clique numa área reservada da composição (fantasma). Só o palco do editor

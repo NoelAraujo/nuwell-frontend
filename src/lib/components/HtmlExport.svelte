@@ -21,6 +21,7 @@
     type SlideHtmlCapturado,
   } from '../exportacao/gerarHtmlApresentacao';
   import DeckSlide from './DeckSlide.svelte';
+  import { estadosDeExportacaoTimeline } from '../blocos/timeline/ligacao';
 
   let dialogEl = $state<HTMLDialogElement>();
   let exportRoot = $state<HTMLDivElement>();
@@ -32,6 +33,13 @@
 
   const label = (pt: string, en: string) => (idioma.atual === 'pt-BR' ? pt : en);
   const visibleSlides = $derived(editor.slides.filter((slide) => !slide.hidden));
+  // Uma captura por evento da linha do tempo; o player alterna entre elas a cada avanço.
+  const capturas = $derived(
+    visibleSlides.flatMap((slide) => {
+      const estados = estadosDeExportacaoTimeline(slide);
+      return Array.from({ length: estados }, (_, i) => ({ slide, evento: estados > 1 ? i : undefined }));
+    }),
+  );
   const equationNumbers = $derived(numerarEquacoes(editor.slides));
   const recursosPrevios = $derived(
     detectarRecursosHtml({
@@ -146,6 +154,21 @@
     return clone.outerHTML;
   }
 
+  /** Junta as linhas do tempo das capturas extras ao lado da primeira, escondidas. */
+  function juntarEventos(base: HTMLElement, extras: HTMLElement[]) {
+    // Altera o próprio nó (fora da tela e descartado após a captura): cloná-lo apagaria os canvases.
+    const outras = extras.map((node) => Array.from(node.querySelectorAll('.timeline')));
+    base.querySelectorAll<HTMLElement>('.timeline').forEach((linha, posicao) => {
+      const versoes = [linha, ...outras.map((lista) => lista[posicao]!.cloneNode(true) as HTMLElement)];
+      versoes.forEach((versao, indice) => {
+        versao.setAttribute('data-nw-evento', String(indice));
+        versao.setAttribute('data-nw-eventos', String(versoes.length));
+        if (indice) versao.style.display = 'none';
+      });
+      linha.after(...versoes.slice(1));
+    });
+  }
+
   function baixarBlob(blob: Blob, nome: string) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -198,10 +221,10 @@
       );
       const slidesCapturados: SlideHtmlCapturado[] = [];
 
-      for (let i = 0; i < visibleSlides.length; i += 1) {
-        const slide = visibleSlides[i]!;
-        const node = slideNodes[i];
+      for (const slide of visibleSlides) {
+        const [node, ...extras] = slideNodes.filter((_, i) => capturas[i]?.slide === slide);
         if (!node) continue;
+        juntarEventos(node, extras);
         const html = await prepararSlideClonado(node, cacheUrls);
         const trans = resolveSlideTransition(slide, {
           transition: presentationMotion.transition,
@@ -287,7 +310,7 @@
     }}
   >
     <header class="html-export-head">
-      <h2 id="html-export-title">{label('Exportar apresentação HTML', 'Export HTML presentation')}</h2>
+      <h2 id="html-export-title">{label('Gerar HTML', 'Generate HTML')}</h2>
       <button
         type="button"
         class="html-export-close"
@@ -390,11 +413,13 @@
     bind:this={exportRoot}
     style:--deck-content-scale={contentScale.css}
   >
-    {#each visibleSlides as slide (slide.id)}
+    {#each capturas as { slide, evento } (`${slide.id}:${evento ?? 0}`)}
       {@const anim = resolveSlideAnimation(slide, presentationMotion.animation).animation}
       <div class="html-export-slot" style:width={`${editor.slideWidthPx}px`} style:height={`${editor.slideHeightPx}px`}>
         <DeckSlide
           {slide}
+          eventoTimeline={evento}
+          showLabels={editor.showSlideLabels}
           {equationNumbers}
           projeto={autossave.nome}
           imageLoading="eager"

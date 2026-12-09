@@ -584,9 +584,7 @@
               onexporthtml?.();
             }}
           >
-            <Icon name="download" /><span>
-              {label('Exportar HTML (apresentação)', 'Export HTML (presentation)')}
-            </span><small>HTML</small>
+            <Icon name="file" /><span>{label('Gerar HTML', 'Generate HTML')}</span><small>HTML</small>
           </button>
         </div>
       {/if}

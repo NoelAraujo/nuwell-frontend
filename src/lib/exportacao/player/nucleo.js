@@ -28,7 +28,7 @@
   stage.style.setProperty('--nw-slide-w', slideW + 'px');
   stage.style.setProperty('--nw-slide-h', slideH + 'px');
 
-  var counterEl = document.getElementById('nw-counter');
+  var gotoEl = document.getElementById('nw-goto');
   var progressEl = document.getElementById('nw-progress-bar');
   var zoomInput = document.getElementById('nw-zoom-input');
   var zoomVal = document.getElementById('nw-zoom-val');
@@ -56,9 +56,12 @@
     var wrap = wraps[index];
     if (!wrap) return 0;
     var slide = wrap.querySelector('.deck-slide');
-    if (!slide || slide.getAttribute('data-presentation-mode') === 'static') return 0;
+    if (!slide) return 0;
+    // A linha do tempo avança mesmo em slide sem animação: é o único jeito de ler cada evento.
+    var daLinha = typeof plugins.timelineSteps === 'function' ? plugins.timelineSteps(wrap) : 0;
+    if (slide.getAttribute('data-presentation-mode') === 'static') return daLinha;
     var frags = wrap.querySelectorAll('[data-fragment-index]');
-    var maxStep = 0;
+    var maxStep = daLinha;
     for (var i = 0; i < frags.length; i++) {
       var idx = parseInt(frags[i].getAttribute('data-fragment-index') || '0', 10);
       var cnt = parseInt(frags[i].getAttribute('data-fragment-step-count') || '1', 10);
@@ -132,7 +135,7 @@
   }
 
   function updateHud() {
-    if (counterEl) counterEl.textContent = currentIndex + 1 + ' / ' + wraps.length;
+    if (gotoEl) gotoEl.value = String(currentIndex + 1);
     if (progressEl) {
       var pct = wraps.length > 1 ? (currentIndex / (wraps.length - 1)) * 100 : 100;
       progressEl.style.width = pct.toFixed(1) + '%';
@@ -288,6 +291,24 @@
   if (notesBtn) notesBtn.addEventListener('click', toggleNotes);
   if (notesClose) notesClose.addEventListener('click', toggleNotes);
   if (fsBtn) fsBtn.addEventListener('click', toggleFullscreen);
+  if (gotoEl) {
+    var irParaDigitado = function () {
+      var pedido = parseInt(gotoEl.value, 10);
+      if (pedido >= 1) goToSlide(Math.min(pedido, wraps.length) - 1);
+      if (!busy) gotoEl.value = String(currentIndex + 1);
+    };
+    gotoEl.addEventListener('focus', function () {
+      gotoEl.select();
+    });
+    gotoEl.addEventListener('change', irParaDigitado);
+    gotoEl.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') gotoEl.value = String(currentIndex + 1);
+      gotoEl.blur();
+    });
+  }
   if (zoomInput) {
     zoomInput.addEventListener('input', function (e) {
       applyZoom(Number(e.target.value) / 100);

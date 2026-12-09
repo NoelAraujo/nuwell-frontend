@@ -1,6 +1,13 @@
 (function () {
   var plugins = (window.__NUWELL_PLUGINS__ = window.__NUWELL_PLUGINS__ || {});
 
+  plugins.timelineSteps = function (wrap) {
+    var copia = wrap.querySelectorAll('[data-nw-eventos]');
+    var max = 0;
+    for (var i = 0; i < copia.length; i++) max = Math.max(max, parseInt(copia[i].getAttribute('data-nw-eventos'), 10));
+    return max;
+  };
+
   plugins.extraStepCount = function (wrap, currentMax) {
     var max = currentMax;
     var stepNodes = wrap.querySelectorAll('[data-nw-step]');
@@ -8,8 +15,6 @@
       var s = parseInt(stepNodes[i].getAttribute('data-nw-step') || '0', 10);
       if (s + 1 > max) max = s + 1;
     }
-    var eventos = wrap.querySelectorAll('.timeline [data-timeline-evento]');
-    if (eventos.length > 1 && eventos.length > max) max = eventos.length;
     return max;
   };
 
@@ -23,19 +28,13 @@
       node.style.transition = 'opacity 240ms ease';
     }
 
-    // 2) Timeline: destaca o marco da etapa atual
-    var timelines = wrap.querySelectorAll('.timeline');
-    for (var t = 0; t < timelines.length; t++) {
-      var tl = timelines[t];
-      var eventos = tl.querySelectorAll('[data-timeline-evento]');
-      if (!eventos.length) continue;
-      var ativo = Math.max(0, Math.min(eventos.length - 1, step));
-      for (var e = 0; e < eventos.length; e++) {
-        var ev = eventos[e];
-        ev.classList.toggle('passado', e < ativo);
-        ev.classList.toggle('atual', e === ativo);
-        ev.classList.toggle('futuro', e > ativo);
-      }
+    // 2) Timeline: mostra a cópia capturada com o evento da etapa atual
+    var copias = wrap.querySelectorAll('[data-nw-evento]');
+    for (var c = 0; c < copias.length; c++) {
+      var copia = copias[c];
+      var indice = parseInt(copia.getAttribute('data-nw-evento'), 10);
+      var total = parseInt(copia.getAttribute('data-nw-eventos'), 10);
+      copia.style.display = indice === Math.min(step, total - 1) ? '' : 'none';
     }
   };
 })();

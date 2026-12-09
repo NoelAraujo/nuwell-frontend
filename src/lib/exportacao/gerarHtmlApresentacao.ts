@@ -242,7 +242,7 @@ function montarDocumentoHtml(
   <div class="nw-progress" aria-hidden="true"><span id="nw-progress-bar"></span></div>
   <nav class="nw-hud" aria-label="${pt ? 'Controles da apresentação' : 'Presentation controls'}">
     <button id="nw-prev-btn" type="button" aria-label="${pt ? 'Slide anterior' : 'Previous slide'}">‹</button>
-    <span id="nw-counter" class="nw-counter">1 / ${slidesProcessados.length}</span>
+    <span id="nw-counter" class="nw-counter"><input id="nw-goto" type="text" inputmode="numeric" autocomplete="off" value="1" aria-label="${pt ? 'Ir para o slide' : 'Go to slide'}" title="${pt ? 'Digite o número e pressione Enter' : 'Type a number and press Enter'}"> / ${slidesProcessados.length}</span>
     <button id="nw-next-btn" type="button" aria-label="${pt ? 'Próximo slide' : 'Next slide'}">›</button>
     <span class="nw-sep" aria-hidden="true"></span>
     <label class="nw-zoom" title="${pt ? 'Zoom (+ / - / 0)' : 'Zoom (+ / - / 0)'}">
