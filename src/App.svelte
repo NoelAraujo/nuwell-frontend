@@ -37,6 +37,8 @@
   } from '$lib/presentation/stageGeometry';
   import { animarEntradaDoSlide } from '$lib/estrutura/transicaoSlide';
   import { idioma, t } from '$lib/state/idioma.svelte';
+  import { autossave } from '$lib/projetos/autossave.svelte';
+  import { recarregarSeVersaoNova } from '$lib/versaoDoApp';
   import type { BlockId, Measurement } from '$lib/types';
   import type { SelecaoDeComposicao } from '$lib/deck/composicaoExperimental';
   import type { DirecaoInsercao, Grade } from '$lib/deck/grade';
@@ -208,13 +210,17 @@
     editor.actionRevision++;
   }
 
+  /** Falha ao baixar parte do app: se foi por versão nova publicada, recarrega a página. */
+  const versaoNova = () =>
+    recarregarSeVersaoNova(announce, () => autossave.flush(), { portugues: idioma.atual === 'pt-BR' });
+
   /** Garante o componente montado antes de abrir. `false` se o download falhou. */
   async function pronto(carga: SobDemanda<unknown>, nome: string): Promise<boolean> {
     if (carga.componente) return true;
     try {
       await carga.pedir();
     } catch {
-      announce(`Não foi possível carregar ${nome}. Tente de novo.`);
+      if (!(await versaoNova())) announce(`Não foi possível carregar ${nome}. Tente de novo.`);
       return false;
     }
     await tick();
@@ -270,9 +276,9 @@
     const alvo = editorTitulo.alvo;
     if (!alvo) return;
 
-    BlockTitleStudio.pedir().catch(() => {
+    BlockTitleStudio.pedir().catch(async () => {
       // Um clique mais novo pode ter selecionado outro bloco enquanto o chunk baixava.
-      if (editorTitulo.alvo !== alvo) return;
+      if (editorTitulo.alvo !== alvo || (await versaoNova())) return;
       editorTitulo.alvo = null;
       announce(
         idioma.atual === 'pt-BR'
@@ -284,9 +290,9 @@
 
   $effect(() => {
     if (!estadoEstudio.aberto) return;
-    BlockStudioDialog.pedir().catch((erro) => {
+    BlockStudioDialog.pedir().catch(async (erro) => {
       registrarFigura('app: falhou ao carregar a janela do estúdio', { erro: String(erro) });
-      if (!estadoEstudio.aberto) return;
+      if (!estadoEstudio.aberto || (await versaoNova())) return;
       estadoEstudio.fechar('falha ao carregar a janela do estúdio');
       announce(
         idioma.atual === 'pt-BR'
