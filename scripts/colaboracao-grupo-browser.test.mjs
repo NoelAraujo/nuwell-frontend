@@ -523,3 +523,37 @@ test('trocar de projeto com o grupo ligado não leva o outro deck para a sala', 
   assert.equal(await texto(a), 'não é do grupo');
   await fechar();
 });
+
+test('imagens descem várias ao mesmo tempo e o cabeçalho mostra o progresso', { timeout: 150000 }, async () => {
+  const {
+    paginas: [a, b],
+    fechar,
+  } = await grupo();
+  const svg = (i) =>
+    'data:image/svg+xml;base64,' +
+    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${10 + i}" height="9"><rect width="9" height="9"/></svg>`).toString('base64');
+  const imagens = Array.from({ length: 8 }, (_, i) => svg(i));
+  // Download lento só para quem entrou: dá para ver o indicador e contar o paralelismo.
+  const rede = { agora: 0, maximo: 0 };
+  await b.route('**/api/colab/salas/*/imagens/*', async (rota) => {
+    if (rota.request().method() !== 'GET') return rota.continue();
+    rede.maximo = Math.max(rede.maximo, ++rede.agora);
+    await espera(700);
+    await rota.continue();
+    rede.agora--;
+  });
+  for (const imagem of imagens) await noEditor(a, `editor.addBlockWithData('figura', { imagem: arg, alt: 'x' });`, imagem);
+  await b.locator('.group-files', { hasText: /Baixando imagens|Esperando/ }).waitFor({ timeout: 20000 });
+  await b.waitForFunction(
+    async (esperadas) => {
+      const { editor } = await import('/src/lib/state/editor.svelte.ts');
+      const tem = editor.slides[0].blocks.filter((x) => x.type === 'figura').map((x) => x.data.imagem);
+      return esperadas.every((imagem) => tem.includes(imagem));
+    },
+    imagens,
+    { timeout: 30000 },
+  );
+  assert.ok(rede.maximo >= 2, `downloads simultâneos: ${rede.maximo}`);
+  await b.locator('.group-files').waitFor({ state: 'hidden', timeout: 10000 });
+  await fechar();
+});

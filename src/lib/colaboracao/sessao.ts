@@ -63,6 +63,17 @@ export interface Foto {
   deck: Deck;
 }
 
+/** Imagens e modelos 3D a caminho, para o indicador do cabeçalho. */
+export interface Transferencias {
+  enviando: number;
+  baixando: number;
+  /** Concluídas e total da leva atual (zeram quando a leva termina). */
+  feitos: number;
+  total: number;
+  /** Citadas no documento mas ainda não no servidor: quem as colocou ainda está enviando. */
+  esperando: number;
+}
+
 export type Situacao = 'conectando' | 'ligada' | 'sem-conexao' | 'removida' | 'apagada' | 'recusada';
 
 export interface EstadoDaSessao {
@@ -73,6 +84,7 @@ export interface EstadoDaSessao {
   fotos: Foto[];
   lixeira: ItemDaLixeira[];
   conflitos: Conflito[];
+  arquivos: Transferencias;
 }
 
 export interface Opcoes {
@@ -91,6 +103,18 @@ export interface Opcoes {
 }
 
 const REMOTO = Symbol('remoto');
+/** Arquivos subindo ou descendo ao mesmo tempo, em cada sentido. */
+const PARALELOS = 4;
+
+/** Roda `tarefa` para cada item, no máximo `PARALELOS` de cada vez. */
+async function emParalelo<T>(itens: T[], tarefa: (item: T) => Promise<void>): Promise<void> {
+  let proximo = 0;
+  const trabalhar = async () => {
+    while (proximo < itens.length) await tarefa(itens[proximo++]!);
+  };
+  await Promise.all(Array.from({ length: Math.min(PARALELOS, itens.length) }, trabalhar));
+}
+
 const MAXIMO_DE_FOTOS = 30;
 const MENSAGENS: Record<string, string> = {
   E_VAGA: 'Você não está mais nesta sala. Entre de novo pelo link do convite.',
@@ -115,6 +139,8 @@ export class Sessao implements SessaoNoEditor {
   #timers = new Map<string, ReturnType<typeof setTimeout>>();
   #nos = new Map<string, NoDeTexto>();
   #enviadas = new Set<string>();
+  /** Arquivos sendo baixados agora (hash da imagem ou nome do arquivo 3D). */
+  readonly #emTransito = new Set<string>();
   /** Arquivos de projeto (3D) que este navegador já tem em dia. */
   readonly #ativosEmDia = new Set<string>();
   readonly #origemAtivos = {};
@@ -129,6 +155,7 @@ export class Sessao implements SessaoNoEditor {
     fotos: [],
     lixeira: [],
     conflitos: [],
+    arquivos: { enviando: 0, baixando: 0, feitos: 0, total: 0, esperando: 0 },
   };
 
   constructor(opcoes: Opcoes) {
@@ -203,6 +230,8 @@ export class Sessao implements SessaoNoEditor {
     canal.on('saiu', (id: string) => this.#avisar({ presencas: this.estado.presencas.filter((p) => p.id !== id) }));
     canal.on('removido', () => this.#parar('removida', 'Você foi removido da sala. Sua cópia continua aqui.'));
     canal.on('apagada', () => this.#parar('apagada', 'A sala foi apagada do servidor.'));
+    // Um arquivo acabou de chegar ao servidor: quem espera por ele baixa na hora.
+    canal.on('arquivo', () => this.#adiar('arquivo', 100, () => void this.#enviarArquivos()));
   }
 
   #parar(situacao: Situacao, aviso: string) {
@@ -258,6 +287,24 @@ export class Sessao implements SessaoNoEditor {
   async #enviarArquivos() {
     await this.#midiaPendente();
     await this.#ativos();
+  }
+
+  #contarArquivos(parte: Partial<Transferencias>) {
+    const arquivos = { ...this.estado.arquivos, ...parte };
+    if (!arquivos.enviando && !arquivos.baixando) Object.assign(arquivos, { feitos: 0, total: 0 });
+    this.#avisar({ arquivos });
+  }
+
+  /** Conta a transferência no indicador do cabeçalho enquanto ela dura. */
+  async #transferir(sentido: 'enviando' | 'baixando', tarefa: () => Promise<void>): Promise<void> {
+    const { arquivos } = this.estado;
+    this.#contarArquivos({ [sentido]: arquivos[sentido] + 1, total: arquivos.total + 1 });
+    try {
+      await tarefa();
+    } finally {
+      const agora = this.estado.arquivos;
+      this.#contarArquivos({ [sentido]: agora[sentido] - 1, feitos: agora.feitos + 1 });
+    }
   }
 
   /** Primeira sincronização: o editor passa a mostrar o documento da sala. */
@@ -320,38 +367,42 @@ export class Sessao implements SessaoNoEditor {
     if (!this.estado.info?.imagens || this.#encerrada) return;
     const { projeto, adaptador } = this.#opcoes;
     const mapa = this.doc.getMap<string>('ativos');
+    const livre = (ref: string) => !this.#ativosEmDia.has(ref) && !this.#emTransito.has(ref);
+    const subir = this.somenteLeitura ? [] : referenciasDoDeck(adaptador.ler()).filter((r) => livre(r) && !mapa.has(r));
+    const descer = [...mapa].filter(([ref, hash]) => livre(ref) && hashValido(hash) && referenciaValida(ref));
+    for (const ref of [...subir, ...descer.map(([ref]) => ref)]) this.#emTransito.add(ref);
     let pendente = false;
-    for (const ref of referenciasDoDeck(adaptador.ler())) {
-      if (this.#ativosEmDia.has(ref) || mapa.has(ref) || this.somenteLeitura) continue;
-      const arquivo = await lerAtivo(ref, projeto);
-      if (!arquivo) continue;
-      const hash = hashDoAtivo(arquivo);
-      try {
-        await enviarImagem(this.credencial, hash, arquivo);
-      } catch (erro) {
-        this.#avisar({ aviso: (erro as Error).message });
-        continue;
-      }
-      this.#ativosEmDia.add(ref);
-      this.doc.transact(() => mapa.set(ref, hash), this.#origemAtivos);
-    }
     let chegou = false;
-    for (const [ref, hash] of mapa) {
-      if (this.#ativosEmDia.has(ref)) continue;
-      if (!hashValido(hash) || !referenciaValida(ref)) continue;
-      if (await lerAtivo(ref, projeto)) {
-        this.#ativosEmDia.add(ref);
-        continue;
-      }
-      const arquivo = await baixarImagem(this.credencial, hash).catch(() => null);
-      if (!arquivo || hashDoAtivo(arquivo) !== hash) {
-        pendente = true;
-        continue;
-      }
-      await gravarAtivo(ref, projeto, arquivo).catch((erro: Error) => this.#avisar({ aviso: erro.message }));
-      this.#ativosEmDia.add(ref);
-      chegou = true;
-    }
+    await Promise.all([
+      emParalelo(subir, async (ref) => {
+        try {
+          const arquivo = await lerAtivo(ref, projeto);
+          if (!arquivo) return;
+          const hash = hashDoAtivo(arquivo);
+          await this.#transferir('enviando', () => enviarImagem(this.credencial, hash, arquivo));
+          this.#ativosEmDia.add(ref);
+          this.doc.transact(() => mapa.set(ref, hash), this.#origemAtivos);
+        } catch (erro) {
+          this.#avisar({ aviso: (erro as Error).message });
+        } finally {
+          this.#emTransito.delete(ref);
+        }
+      }),
+      emParalelo(descer, async ([ref, hash]) => {
+        try {
+          if (await lerAtivo(ref, projeto)) return void this.#ativosEmDia.add(ref);
+          await this.#transferir('baixando', async () => {
+            const arquivo = await baixarImagem(this.credencial, hash).catch(() => null);
+            if (!arquivo || hashDoAtivo(arquivo) !== hash) return void (pendente = true);
+            await gravarAtivo(ref, projeto, arquivo).catch((erro: Error) => this.#avisar({ aviso: erro.message }));
+            this.#ativosEmDia.add(ref);
+            chegou = true;
+          });
+        } finally {
+          this.#emTransito.delete(ref);
+        }
+      }),
+    ]);
     if (chegou) {
       colaboracao.ativos++;
       this.#opcoes.adaptador.redesenhar();
@@ -360,29 +411,40 @@ export class Sessao implements SessaoNoEditor {
   }
 
   async #midiaPendente() {
-    if (!this.estado.info?.imagens) return;
-    for (const hash of this.midia.conhecidas.keys()) {
-      if (this.#enviadas.has(hash)) continue;
-      const imagem = this.midia.arquivo(hash);
-      if (!imagem) continue;
-      this.#enviadas.add(hash);
-      await enviarImagem(this.credencial, hash, imagem).catch((erro: Error) => {
-        // Falhou: tenta de novo na próxima passada.
-        this.#enviadas.delete(hash);
-        this.#avisar({ aviso: erro.message });
-      });
-    }
+    if (!this.estado.info?.imagens || this.#encerrada) return;
+    const subir = [...this.midia.conhecidas.keys()].filter((hash) => !this.#enviadas.has(hash));
+    // Marcadas antes de começar: outra passada não envia de novo o que já está subindo.
+    for (const hash of subir) this.#enviadas.add(hash);
+    const descer = [...this.midia.faltando].filter((hash) => !this.#emTransito.has(hash));
+    for (const hash of descer) this.#emTransito.add(hash);
     let chegou = false;
-    for (const hash of [...this.midia.faltando]) {
-      const imagem = await baixarImagem(this.credencial, hash).catch(() => null);
-      if (!imagem) continue;
-      this.midia.receber(hash, imagem);
-      this.#enviadas.add(hash);
-      chegou = true;
-    }
-    if (chegou) this.#puxar();
-    // A imagem pode ainda estar subindo no navegador de quem a colocou.
-    else if (this.midia.faltando.size) this.#adiar('midia', 2000, () => void this.#midiaPendente());
+    await Promise.all([
+      emParalelo(subir, async (hash) => {
+        const imagem = this.midia.arquivo(hash);
+        if (!imagem) return void this.#enviadas.delete(hash);
+        await this.#transferir('enviando', () => enviarImagem(this.credencial, hash, imagem)).catch((erro: Error) => {
+          // Falhou: tenta de novo na próxima passada.
+          this.#enviadas.delete(hash);
+          this.#avisar({ aviso: erro.message });
+        });
+      }),
+      emParalelo(descer, (hash) =>
+        this.#transferir('baixando', async () => {
+          const imagem = await baixarImagem(this.credencial, hash).catch(() => null);
+          this.#emTransito.delete(hash);
+          if (!imagem) return;
+          this.midia.receber(hash, imagem);
+          this.#enviadas.add(hash);
+          chegou = true;
+          // As imagens aparecem conforme chegam, sem esperar a leva inteira.
+          this.#adiar('puxar', 300, () => this.#puxar());
+        }),
+      ),
+    ]);
+    this.#contarArquivos({ esperando: this.midia.faltando.size });
+    // A imagem pode ainda estar subindo no navegador de quem a colocou; o aviso "arquivo"
+    // do servidor costuma chegar antes desta nova tentativa.
+    if (this.midia.faltando.size) this.#adiar('midia', chegou ? 500 : 3000, () => void this.#midiaPendente());
   }
 
   #receber(dados: Uint8Array) {

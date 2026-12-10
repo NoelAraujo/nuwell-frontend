@@ -33,8 +33,10 @@ export const camposLigados = new WeakMap<Element, CampoLigado>();
  * Ponte leve entre o cabeçalho do editor e a janela do grupo (carregada sob demanda):
  * o menu Arquivo abre a janela por aqui e o chip do cabeçalho mostra o estado da sala.
  */
-export const grupoUi = $state<{ aberto: boolean; resumo: string; alerta: boolean }>({
+export const grupoUi = $state<{ aberto: boolean; resumo: string; alerta: boolean; arquivos: string }>({
   aberto: false,
   resumo: '',
   alerta: false,
+  /** Imagens e modelos 3D a caminho ("Baixando imagens 3/12"); vazio quando não há nada. */
+  arquivos: '',
 });

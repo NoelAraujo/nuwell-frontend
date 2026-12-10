@@ -622,6 +622,18 @@
         <span class="group-chip-dot" aria-hidden="true"></span>{grupoUi.resumo}
       </button>
     {/if}
+    {#if grupoDisponivel && grupoUi.arquivos}
+      <span
+        class="group-files"
+        role="status"
+        title={label(
+          'Imagens e modelos 3D do grupo a caminho. As que ainda não chegaram aparecem como um quadro cinza.',
+          'Group images and 3D models on the way. Missing ones show as a grey box.',
+        )}
+      >
+        <span class="group-files-spinner" aria-hidden="true"></span>{grupoUi.arquivos}
+      </span>
+    {/if}
     <div class="header-history" role="group" aria-label={label('Histórico de edição', 'Editing history')}>
       <button
         type="button"
@@ -812,6 +824,34 @@
   }
   .group-chip.is-alert .group-chip-dot {
     background: var(--danger);
+  }
+  .group-files {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted, var(--ink));
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .group-files-spinner {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: group-files-spin 0.8s linear infinite;
+  }
+  @keyframes group-files-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .group-files-spinner {
+      animation: none;
+      border-color: var(--accent);
+    }
   }
   .header-history {
     display: flex;

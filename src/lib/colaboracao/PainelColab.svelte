@@ -102,6 +102,21 @@
     grupoUi.alerta = alerta;
   });
   $effect(() => {
+    const a = estado?.arquivos;
+    const contagem = a?.total ? ` ${a.feitos}/${a.total}` : '';
+    grupoUi.arquivos = !a
+      ? ''
+      : a.enviando && a.baixando
+        ? `Trocando imagens${contagem}`
+        : a.enviando
+          ? `Enviando imagens${contagem}`
+          : a.baixando
+            ? `Baixando imagens${contagem}`
+            : a.esperando
+              ? `Esperando ${plural(a.esperando, 'imagem', 'imagens')}`
+              : '';
+  });
+  $effect(() => {
     if (!dialogo) return;
     if (grupoUi.aberto && !dialogo.open) {
       void painel.atualizarCopia();
