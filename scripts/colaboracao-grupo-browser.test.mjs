@@ -64,11 +64,11 @@ async function converge(paginas, limite = 15000) {
 }
 
 let projetos = 0;
-async function grupo({ quantos = 2, imagens = false, registros } = {}) {
+async function grupo({ quantos = 2, registros } = {}) {
   const nome = `grupo${++projetos}`;
   await ambiente.projeto(nome, registros ?? deckPadrao());
   const a = await ambiente.pessoa(nome);
-  const codigo = await criarSala(a, { vagas: 4, imagens });
+  const codigo = await criarSala(a, { vagas: 4 });
   const paginas = [a];
   for (let i = 1; i < quantos; i++) {
     await ambiente.projeto(`${nome}-${i}`, deckPadrao('outra apresentação'));
@@ -314,33 +314,23 @@ test('juntar o arquivo de um colega, sem sala', { timeout: 120000 }, async () =>
 const PIXEL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpHOQAAAABJRU5ErkJggg==';
 
-test(
-  'imagem: vai à parte com consentimento; sem consentimento não sai do computador',
-  { timeout: 150000 },
-  async () => {
-    for (const imagens of [true, false]) {
-      const {
-        paginas: [a, b],
-        fechar,
-      } = await grupo({ imagens });
-      await noEditor(a, `editor.addBlockWithData('figura', { imagem: arg, alt: 'ponto' });`, PIXEL);
-      const imagemEm = (page) =>
-        noEditor(page, `return editor.slides[0].blocks.find((x) => x.type === 'figura')?.data.imagem ?? null;`);
-      await espera(5000);
-      assert.equal(await imagemEm(a), PIXEL, 'a imagem de quem colocou não muda');
-      if (imagens) assert.equal(await imagemEm(b), PIXEL);
-      else assert.match(await imagemEm(b), /^data:image\/svg\+xml.*sala-img:/);
-      const chaves = await ambiente.redis.keys('colab:sala:*:imagem:*');
-      assert.equal(chaves.length > 0, imagens);
-      // O documento guardado no servidor não carrega a imagem.
-      for (const chave of await ambiente.redis.keys('colab:sala:*:doc'))
-        for (const parte of await ambiente.redis.lRange(chave, 0, -1))
-          assert.ok(!Buffer.from(parte, 'base64').includes('iVBORw0KGgo'));
-      await ambiente.redis.flushAll();
-      await fechar();
-    }
-  },
-);
+test('imagem: vai à parte e o documento guardado não a carrega', { timeout: 150000 }, async () => {
+  const {
+    paginas: [a, b],
+    fechar,
+  } = await grupo();
+  await noEditor(a, `editor.addBlockWithData('figura', { imagem: arg, alt: 'ponto' });`, PIXEL);
+  const imagemEm = (page) =>
+    noEditor(page, `return editor.slides[0].blocks.find((x) => x.type === 'figura')?.data.imagem ?? null;`);
+  await espera(5000);
+  assert.equal(await imagemEm(a), PIXEL, 'a imagem de quem colocou não muda');
+  assert.equal(await imagemEm(b), PIXEL);
+  assert.ok((await ambiente.redis.keys('colab:sala:*:imagem:*')).length > 0);
+  for (const chave of await ambiente.redis.keys('colab:sala:*:doc'))
+    for (const parte of await ambiente.redis.lRange(chave, 0, -1))
+      assert.ok(!Buffer.from(parte, 'base64').includes('iVBORw0KGgo'));
+  await fechar();
+});
 
 test('estúdio aberto: ao aplicar, só os campos alterados chegam à sala', { timeout: 120000 }, async () => {
   const {
@@ -408,7 +398,7 @@ test('objeto 3D: o arquivo do modelo chega ao outro navegador do grupo', { timeo
     nome,
     paginas: [a, b],
     fechar,
-  } = await grupo({ imagens: true });
+  } = await grupo();
   const bytes = Array.from({ length: 3000 }, (_, i) => (i * 7) % 256);
   await a.evaluate(
     async ([projeto, bytes]) => {
@@ -452,21 +442,20 @@ const imagemDaFigura = (page) =>
 const nomeDoProjeto = (page) =>
   page.evaluate(async () => (await import('/src/lib/projetos/autossave.svelte.ts')).autossave.nome);
 
-test('voltar: recarregar mantém a imagem, e o dono liga o envio depois', { timeout: 150000 }, async () => {
+test('voltar: sala antiga sem imagens e pausada se conserta sozinha', { timeout: 150000 }, async () => {
   const {
     paginas: [a, b],
     fechar,
-  } = await grupo({ imagens: false });
+  } = await grupo();
+  // Como as salas criadas antes desta versão: sem imagens e pausadas pela inatividade.
+  for (const chave of await ambiente.redis.keys('colab:sala:*')) {
+    if ((await ambiente.redis.type(chave)) !== 'hash' || !(await ambiente.redis.hExists(chave, 'codigo'))) continue;
+    await ambiente.redis.hSet(chave, { imagens: '0', pausada: '1' });
+    await ambiente.redis.hDel(chave, 'versao');
+  }
   await noEditor(a, `editor.addBlockWithData('figura', { imagem: arg, alt: 'ponto' });`, PIXEL);
-  await espera(2000);
   await a.reload({ waitUntil: 'networkidle' });
-  await a.locator('.group-chip', { hasText: /Grupo/ }).waitFor();
-  await espera(2000);
-  assert.equal(await imagemDaFigura(a), PIXEL, 'sem envio, a imagem de quem a colocou não vira quadro cinza');
-
-  await abrirPainel(a);
-  await painel(a).getByRole('button', { name: 'Compartilhar imagens' }).click();
-  await fecharPainel(a);
+  await a.locator('.group-chip', { hasText: /Grupo \d/ }).waitFor();
   await b.waitForFunction(
     async (esperada) => {
       const { editor } = await import('/src/lib/state/editor.svelte.ts');
@@ -475,6 +464,8 @@ test('voltar: recarregar mantém a imagem, e o dono liga o envio depois', { time
     PIXEL,
     { timeout: 20000 },
   );
+  assert.equal(await imagemDaFigura(a), PIXEL, 'a imagem de quem a colocou não vira quadro cinza');
+  await b.locator('.group-chip', { hasText: /Grupo \d/ }).waitFor();
   await fechar();
 });
 

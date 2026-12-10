@@ -183,13 +183,12 @@ export async function abrirGerenciar(page) {
   if ((await resumo.locator('xpath=..').getAttribute('open')) === null) await resumo.click();
 }
 
-export async function criarSala(page, { apelido = 'Ana', vagas = 4, imagens = false } = {}) {
+export async function criarSala(page, { apelido = 'Ana', vagas = 4 } = {}) {
   await abrirPainel(page);
   const p = painel(page);
   await p.getByLabel('Como você quer aparecer').fill(apelido);
   await p.getByRole('tab', { name: /^(Começar um grupo|Reunir o grupo)$/ }).click();
   await p.getByLabel('Quantas pessoas, no máximo').selectOption(String(vagas));
-  await p.getByRole('checkbox').setChecked(imagens);
   await p.getByRole('button', { name: /^(Criar grupo e gerar convite|Reunir grupo)$/ }).click();
   await p.locator('[data-convite]').waitFor();
   const codigo = new URL(await p.locator('[data-convite]').inputValue()).searchParams.get('sala');

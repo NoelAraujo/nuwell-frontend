@@ -12,7 +12,6 @@
 
   let nome = $state('');
   let vagas = $state(4);
-  let imagens = $state(true);
   let codigo = $state('');
   /** Aceita o link inteiro ou só o código. */
   const codigoDoConvite = (texto: string) => {
@@ -289,7 +288,7 @@
               class="colab-secao"
               onsubmit={(event) => {
                 event.preventDefault();
-                void painel.criar(nome.trim() || editor.title, vagas, imagens);
+                void painel.criar(nome.trim() || editor.title, vagas);
               }}
             >
               <p class="colab-dica">
@@ -311,13 +310,10 @@
                 </select>
                 <small>Cada pessoa fica com a sua vaga. Quem perder o acesso volta pelo convite, com o mesmo apelido.</small>
               </div>
-              <label class="colab-opcao">
-                <input type="checkbox" bind:checked={imagens} />
-                <span>
-                  <strong>Compartilhar imagens e modelos 3D</strong>
-                  <small>Os arquivos são enviados ao servidor enquanto o grupo trabalha e apagados depois.</small>
-                </span>
-              </label>
+              <p class="colab-dica">
+                A apresentação, com imagens e modelos 3D, fica no servidor enquanto o grupo existir (até 48 horas) e é
+                apagada depois.
+              </p>
               <button
                 type="submit"
                 class="present-button colab-primario"
@@ -428,16 +424,6 @@
                 Este link é só para editar junto. O código para os alunos entrarem em uma atividade ao vivo é outro e
                 aparece em Apresentar.
               </p>
-              {#if !info.imagens}
-                <p class="colab-aviso">
-                  As imagens e os modelos 3D não são enviados neste grupo: os colegas veem um quadro cinza no lugar.
-                  {#if souDono && !info.encerradaEm}
-                    <button type="button" class="quiet-button" onclick={() => painel.sessao?.acao('ligarImagens')}>
-                      Compartilhar imagens
-                    </button>
-                  {/if}
-                </p>
-              {/if}
             </section>
 
             <section class="colab-secao" aria-labelledby="colab-pessoas-titulo">
@@ -751,21 +737,6 @@
     background: var(--panel);
     color: var(--ink);
     box-shadow: var(--shadow-popover, 0 1px 3px rgba(15, 23, 42, 0.12));
-  }
-  .colab-opcao {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 12px;
-    align-items: start;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    cursor: pointer;
-  }
-  .colab-opcao strong {
-    display: block;
-    font-size: 13px;
-    margin-bottom: 2px;
   }
   .colab-primario {
     min-height: 40px;

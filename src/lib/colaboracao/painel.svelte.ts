@@ -114,7 +114,7 @@ class Painel {
   }
 
   /** Cria a sala a partir do que está aberto; com cópia anterior, é o "Reunir grupo". */
-  criar(nome: string, vagas: number, imagens: boolean) {
+  criar(nome: string, vagas: number) {
     return this.#tentar(async () => {
       const midia = new Midia();
       await this.atualizarCopia();
@@ -129,7 +129,7 @@ class Painel {
       const credencial = await criarSala({
         nome,
         vagas,
-        imagens,
+        imagens: true,
         apelido: this.apelido,
         grupoId: copia?.grupoId,
         estado: Y.encodeStateAsUpdate(doc),

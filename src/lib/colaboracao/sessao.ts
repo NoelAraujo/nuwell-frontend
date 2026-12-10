@@ -215,8 +215,7 @@ export class Sessao implements SessaoNoEditor {
     const antes = this.estado.info;
     this.#avisar({ info });
     if (antes && !antes.imagens && info.imagens) {
-      void this.#midiaPendente();
-      void this.#ativos();
+      void this.#enviarArquivos();
     }
     if (antes?.pausada && !info.pausada) void this.#sincronizar();
     if (info.encerradaEm && !this.#terminou && this.#base) {
@@ -252,8 +251,13 @@ export class Sessao implements SessaoNoEditor {
     if (falta.length > 2 && !this.somenteLeitura) await this.#enviar(falta);
     this.#avisar({ situacao: 'ligada' });
     this.#adotarInfo(resposta.sala);
-    void this.#midiaPendente();
-    void this.#ativos();
+    void this.#enviarArquivos();
+  }
+
+  /** Imagens antes dos modelos 3D: um modelo grande não pode tomar a cota das imagens. */
+  async #enviarArquivos() {
+    await this.#midiaPendente();
+    await this.#ativos();
   }
 
   /** Primeira sincronização: o editor passa a mostrar o documento da sala. */
