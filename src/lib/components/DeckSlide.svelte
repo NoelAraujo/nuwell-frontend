@@ -459,8 +459,6 @@
       // coluna em qualquer escala, porque o fator ficava preso em 1.
       eixo: rolagem ? ('largura' as const) : ('ambos' as const),
       escala: escalaEfetiva,
-      // Texto e lista têm piso de legibilidade: o encaixe não vira micro-texto.
-      pisoLegivel: block.type === 'texto' || block.type === 'lista',
       conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock]),
     };
   }

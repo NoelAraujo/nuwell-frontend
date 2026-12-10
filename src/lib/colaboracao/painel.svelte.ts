@@ -151,7 +151,7 @@ class Painel {
       const projeto = projetoAtual();
       // Se o dono trocou o convite, o código não bate: a chave deste projeto ainda garante a vaga.
       const chave = (Object.values(salvas()).find((s) => s.codigo === codigo) ?? salvas()[projeto])?.chave;
-      let credencial: Credencial;
+      let credencial: Credencial & { nome?: string };
       try {
         credencial = await entrarPorCodigo({ codigo, apelido: this.apelido, chave, grupoId: copia?.grupoId });
       } catch (erro) {
@@ -167,10 +167,11 @@ class Painel {
         return;
       }
       // Sem cópia: nada do que está aberto é sobrescrito.
-      // Já tem um "-grupo" de outra sala? Procura o próximo nome livre ("-grupo-2", …).
-      let novo = await autossave.criarNovoProjeto(`${projeto.slice(0, 40)}-grupo`);
+      // O projeto novo leva o nome do grupo. Já existe? Procura o próximo livre ("-grupo-2", …).
+      const base = (credencial.nome ? slugDoTitulo(credencial.nome) : '') || projeto;
+      let novo = await autossave.criarNovoProjeto(`${base.slice(0, 40)}-grupo`);
       for (let n = 2; !novo.ok && novo.erro.startsWith('Já existe') && n <= 50; n++)
-        novo = await autossave.criarNovoProjeto(`${projeto.slice(0, 40)}-grupo-${n}`);
+        novo = await autossave.criarNovoProjeto(`${base.slice(0, 40)}-grupo-${n}`);
       if (!novo.ok) throw new Error(novo.erro);
       await tick();
       this.#ligar({ credencial, midia }, codigo);

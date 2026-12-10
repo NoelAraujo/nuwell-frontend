@@ -80,7 +80,7 @@ export const criarSala = (dados: {
 }) => pedir<Credencial & { codigo: string }>('/salas', { ...dados, estado: paraBase64(dados.estado) });
 
 export const entrarPorCodigo = (dados: { codigo: string; apelido: string; chave?: string; grupoId?: string }) =>
-  pedir<Credencial>('/entrar', dados);
+  pedir<Credencial & { nome?: string }>('/entrar', dados);
 
 export function abrirCanal({ salaId, chave }: Credencial): Socket {
   return io(base() || window.location.origin, {

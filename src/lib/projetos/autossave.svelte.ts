@@ -533,6 +533,13 @@ class Autossave {
             this.#pausadoParaDashboard = true;
             return;
           }
+          // Link de convite de um grupo: nada de deck de exemplo nem de outro projeto enquanto
+          // a sala carrega. O slide em branco só vira projeto se a pessoa escrever nele.
+          if (urlAtual.searchParams.has('sala') && !nomePedido) {
+            editor.newBlankDeck(idioma.atual === 'pt-BR' ? 'Grupo de edição' : 'Editing group');
+            this.#ultimoSalvo = editor.paraNDJSON();
+            return;
+          }
           const abriu = await this.aplicarDoDisco(nome, 'inicial');
           if (abriu && !nomePedido) this.#sincronizarUrlProjeto(nome);
           if (!abriu && !nomePedido && nomeSalvo) {

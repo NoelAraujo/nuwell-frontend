@@ -376,18 +376,25 @@ test('link de convite: abre o editor já na aba de entrada, com o código', { ti
   await entrada.waitFor();
   assert.equal(await entrada.inputValue(), codigo);
   await page.getByRole('tab', { name: 'Entrar com um convite', selected: true }).waitFor();
+  // Enquanto a pessoa não entra, a tela mostra um slide em branco, não o deck de exemplo.
+  const tela = await page.evaluate(async () => {
+    const { editor } = await import('/src/lib/state/editor.svelte.ts');
+    return { titulo: editor.title, slides: editor.slides.length };
+  });
+  assert.deepEqual(tela, { titulo: 'Grupo de edição', slides: 1 });
   await contexto.close();
   await fechar();
 });
 
-test('entrar quando o projeto "-grupo" já existe: usa o próximo nome livre', { timeout: 120000 }, async () => {
+test('entrar: o projeto novo leva o nome do grupo e não sobrescreve um existente', { timeout: 120000 }, async () => {
   const { codigo, fechar } = await grupo({ quantos: 1 });
   await ambiente.projeto('livre', deckPadrao('outra apresentação'));
-  await ambiente.projeto('livre-grupo', deckPadrao('já existia'));
+  // O grupo se chama "Sala" (o título do deck de quem o criou).
+  await ambiente.projeto('sala-grupo', deckPadrao('já existia'));
   const page = await ambiente.pessoa('livre');
   await entrarNaSala(page, codigo, 'Davi');
   const nome = await page.evaluate(async () => (await import('/src/lib/projetos/autossave.svelte.ts')).autossave.nome);
-  assert.equal(nome, 'livre-grupo-2');
+  assert.match(nome, /^sala-grupo-\d+$/);
   assert.deepEqual(page.erros, []);
   await page.context().close();
   await fechar();
