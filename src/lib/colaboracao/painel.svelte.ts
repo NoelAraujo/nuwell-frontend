@@ -36,7 +36,7 @@ const CHAVE_CREDENCIAIS = 'nuwell:colab:salas';
 const CHAVE_APELIDO = 'nuwell:colab:apelido';
 const PARADO_APOS_MS = 5 * 60 * 1000;
 
-type Salvas = Record<string, Credencial & { codigo?: string }>;
+type Salvas = Record<string, Credencial & { codigo?: string; nome?: string; fimEm?: number }>;
 
 const salvas = (): Salvas => {
   try {
@@ -140,10 +140,17 @@ class Painel {
 
   entrar(codigo: string) {
     return this.#tentar(async () => {
+      // Quem já esteve nesta sala volta ao projeto que usou, em vez de ganhar outro "-grupo".
+      const anterior = Object.entries(salvas()).find(([, s]) => s.codigo === codigo)?.[0];
+      if (anterior && anterior !== projetoAtual()) {
+        await autossave.abrirProjetoExistente(anterior);
+        await tick();
+      }
       await this.atualizarCopia();
       let copia = this.copia;
       const projeto = projetoAtual();
-      const chave = Object.values(salvas()).find((s) => s.codigo === codigo)?.chave;
+      // Se o dono trocou o convite, o código não bate: a chave deste projeto ainda garante a vaga.
+      const chave = (Object.values(salvas()).find((s) => s.codigo === codigo) ?? salvas()[projeto])?.chave;
       let credencial: Credencial;
       try {
         credencial = await entrarPorCodigo({ codigo, apelido: this.apelido, chave, grupoId: copia?.grupoId });
@@ -170,11 +177,30 @@ class Painel {
     });
   }
 
-  /** Depois de recarregar a página, volta à mesma vaga. */
+  /** Salas em que este navegador ainda tem vaga, para voltar a elas de qualquer projeto. */
+  grupos(): { projeto: string; nome: string; fimEm?: number }[] {
+    return Object.entries(salvas())
+      .filter(([, s]) => !s.fimEm || s.fimEm > Date.now())
+      .map(([projeto, s]) => ({ projeto, nome: s.nome ?? projeto, fimEm: s.fimEm }));
+  }
+
+  async voltar(projeto: string) {
+    await this.#tentar(async () => {
+      if (projeto === projetoAtual()) return;
+      if (!(await autossave.abrirProjetoExistente(projeto)))
+        throw new Error('O projeto deste grupo não está mais neste navegador. Peça o link do convite.');
+      await tick();
+    });
+    if (!this.erro) await this.retomar();
+  }
+
+  /** Ao abrir um projeto que está numa sala, volta à mesma vaga. */
   async retomar() {
+    const projeto = projetoAtual();
     await this.atualizarCopia();
-    const credencial = salvas()[projetoAtual()];
-    if (!credencial || !this.copia || this.sessao) return;
+    const credencial = salvas()[projeto];
+    // Enquanto a cópia era lida, a pessoa pode ter trocado de projeto ou começado a entrar numa sala.
+    if (!credencial || !this.copia || this.sessao || this.ocupado || projeto !== projetoAtual()) return;
     const midia = new Midia();
     const { doc } = prepararDocumento(this.copia, documentoDoEditor(), this.#contexto(midia));
     this.#ligar({ credencial, doc, midia, copia: this.copia }, credencial.codigo);
@@ -190,7 +216,15 @@ class Painel {
       projeto,
       aoMudar: (estado) => {
         this.estado = estado;
-        if (estado.info) guardar(projeto, { ...opcoes.credencial, codigo: estado.info.codigo });
+        const { info } = estado;
+        if (info)
+          guardar(projeto, {
+            ...opcoes.credencial,
+            codigo: info.codigo,
+            nome: info.nome,
+            // Relógio do servidor convertido para o daqui.
+            fimEm: (info.encerradaEm || info.fimEm) - info.agora + Date.now(),
+          });
         if (estado.situacao === 'removida' || estado.situacao === 'recusada' || estado.situacao === 'apagada')
           guardar(projeto, null);
         if (estado.situacao === 'ligada' && colaboracao.sessao !== sessao) {

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { sessaoEstudio } from '../block-studio/sessao.svelte';
+  import { autossave } from '../projetos/autossave.svelte';
   import { editor } from '../state/editor.svelte';
   import CursoresColab from './CursoresColab.svelte';
   import type { Conflito } from './copia';
@@ -75,6 +76,17 @@
       estado?.situacao === 'sem-conexao',
   );
 
+  // `agora`, a sessão e a janela entram como dependências: a lista vem do armazenamento do navegador.
+  const grupos = $derived.by(() => {
+    void grupoUi.aberto;
+    return painel.sessao ? [] : painel.grupos().filter((g) => !g.fimEm || g.fimEm > agora);
+  });
+  const prazo = (fimEm?: number) => {
+    if (!fimEm) return '';
+    const horas = Math.floor((fimEm - agora) / 3_600_000);
+    return horas >= 1 ? `termina em ${plural(horas, 'hora', 'horas')}` : 'termina em menos de 1 hora';
+  };
+
   // O cabeçalho do editor mostra o estado da sala sem carregar este módulo.
   $effect(() => {
     grupoUi.resumo = info
@@ -85,7 +97,9 @@
           : estado?.situacao === 'sem-conexao'
             ? 'Sem conexão'
             : `Grupo ${info.pessoas.filter((p) => p.online).length}/${info.vagas}`
-      : '';
+      : grupos.length
+        ? 'Voltar ao grupo'
+        : '';
     grupoUi.alerta = alerta;
   });
   $effect(() => {
@@ -122,6 +136,12 @@
     if (arquivo) void painel.juntarArquivo(arquivo);
   }
 
+  // O projeto é lido do disco depois que o painel monta: só então dá para saber a sala dele.
+  $effect(() => {
+    if (!autossave.pronto || !autossave.nome) return;
+    untrack(() => void painel.retomar());
+  });
+
   onMount(() => {
     const convite = new URLSearchParams(location.search).get('sala');
     if (convite) {
@@ -129,7 +149,6 @@
       aba = 'entrar';
       grupoUi.aberto = true;
     }
-    void painel.retomar();
     const pulso = setInterval(() => (agora = Date.now()), 5000);
     return () => {
       clearInterval(pulso);
@@ -198,6 +217,32 @@
         {/if}
 
         {#if !painel.sessao}
+          {#if grupos.length}
+            <section class="colab-secao" aria-labelledby="colab-meus-titulo">
+              <div class="colab-titulo-secao">
+                <h3 id="colab-meus-titulo">Seus grupos</h3>
+                <p>Sua vaga continua guardada: volte para ver como a apresentação está agora.</p>
+              </div>
+              <ul class="colab-lista">
+                {#each grupos as grupo (grupo.projeto)}
+                  <li>
+                    <span>{grupo.nome}<small>{prazo(grupo.fimEm)}</small></span>
+                    <button
+                      type="button"
+                      class="present-button"
+                      disabled={painel.ocupado}
+                      onclick={() =>
+                        void painel.voltar(grupo.projeto).then(() => {
+                          if (painel.sessao) grupoUi.aberto = false;
+                        })}
+                    >
+                      Voltar ao grupo
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            </section>
+          {/if}
           <div class="colab-campo">
             <label for="colab-apelido">Como você quer aparecer</label>
             <input

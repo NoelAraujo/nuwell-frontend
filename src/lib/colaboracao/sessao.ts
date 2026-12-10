@@ -170,14 +170,23 @@ export class Sessao implements SessaoNoEditor {
 
   #ligarCanal() {
     const canal = this.#canal;
-    canal.on('connect', () => void this.#sincronizar());
+    canal.on('connect', () => {
+      if (this.estado.aviso === MENSAGENS.E_ABAS) this.#avisar({ aviso: '' });
+      void this.#sincronizar();
+    });
     canal.on('disconnect', () => {
       if (this.estado.situacao === 'ligada') this.#avisar({ situacao: 'sem-conexao', presencas: [] });
     });
     canal.on('connect_error', (erro) => {
-      if (!(erro.message in MENSAGENS)) return this.#avisar({ situacao: 'sem-conexao' });
-      this.#avisar({ situacao: 'recusada', aviso: MENSAGENS[erro.message]! });
-      canal.disconnect();
+      // Duas abas é passageiro (a conexão antiga ainda não caiu): a vaga continua sendo desta pessoa.
+      const passageiro = erro.message === 'E_ABAS' || !(erro.message in MENSAGENS);
+      if (!passageiro) {
+        this.#avisar({ situacao: 'recusada', aviso: MENSAGENS[erro.message]! });
+        return void canal.disconnect();
+      }
+      this.#avisar({ situacao: 'sem-conexao', aviso: MENSAGENS[erro.message] ?? '' });
+      // Recusa do servidor não é refeita sozinha pelo Socket.IO (queda de rede é).
+      if (!canal.active) this.#adiar('reconectar', 3000, () => canal.connect());
     });
     canal.on('mudanca', ({ dados, pessoaId }: { dados: ArrayBuffer; pessoaId: string }) => {
       this.#autores.add(pessoaId);

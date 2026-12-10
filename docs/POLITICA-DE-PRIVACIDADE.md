@@ -22,7 +22,7 @@ O Nuwell não pede e-mail, telefone, documento, nome ou qualquer conta para part
 
 ## Por quanto tempo os dados ficam
 
-Os dados de sessão e de atividade, incluindo nomes, respostas e fotos, expiram automaticamente em até quatro horas, sem que ninguém precise apagá-los. Quando o professor encerra a atividade, o acesso a ela é fechado, mas a expiração continua sendo a garantia final de que os dados somem. Listas internas de abuso, usadas para conter uso malicioso, expiram em até doze horas.
+Os dados de sessão e de atividade, incluindo nomes, respostas e fotos, expiram automaticamente em até quatro horas, sem que ninguém precise apagá-los. Quando o professor encerra a atividade, o acesso a ela é fechado, mas a expiração continua sendo a garantia final de que os dados somem. As salas de edição em grupo, com a apresentação compartilhada, os apelidos e as imagens enviadas, ficam no servidor por até 48 horas. Listas internas de abuso, usadas para conter uso malicioso, expiram em até doze horas.
 
 ## Métricas de uso
 
