@@ -12,7 +12,7 @@
 
   let nome = $state('');
   let vagas = $state(4);
-  let imagens = $state(false);
+  let imagens = $state(true);
   let codigo = $state('');
   /** Aceita o link inteiro ou só o código. */
   const codigoDoConvite = (texto: string) => {
@@ -136,19 +136,39 @@
     if (arquivo) void painel.juntarArquivo(arquivo);
   }
 
+  function limparConvite() {
+    const endereco = new URL(location.href);
+    if (!endereco.searchParams.has('sala')) return;
+    endereco.searchParams.delete('sala');
+    history.replaceState(history.state, '', endereco);
+  }
+
+  let convite = $state(new URLSearchParams(location.search).get('sala'));
+
   // O projeto é lido do disco depois que o painel monta: só então dá para saber a sala dele.
   $effect(() => {
     if (!autossave.pronto || !autossave.nome) return;
     untrack(() => void painel.retomar());
   });
 
-  onMount(() => {
-    const convite = new URLSearchParams(location.search).get('sala');
-    if (convite) {
-      codigo = convite;
+  // Quem já esteve na sala do convite volta direto, sem preencher nada.
+  $effect(() => {
+    if (!convite || !autossave.pronto) return;
+    const recebido = convite;
+    convite = null;
+    untrack(() => {
+      codigo = recebido;
       aba = 'entrar';
-      grupoUi.aberto = true;
-    }
+      const projeto = painel.projetoDoConvite(codigoDoConvite(recebido));
+      if (!projeto) return void (grupoUi.aberto = true);
+      void painel.voltar(projeto).then(() => {
+        if (painel.sessao) limparConvite();
+        else grupoUi.aberto = true;
+      });
+    });
+  });
+
+  onMount(() => {
     const pulso = setInterval(() => (agora = Date.now()), 5000);
     return () => {
       clearInterval(pulso);
@@ -289,7 +309,7 @@
                 <select id="colab-vagas" bind:value={vagas}>
                   {#each [2, 3, 4, 5, 6, 7, 8] as n (n)}<option value={n}>{n} pessoas</option>{/each}
                 </select>
-                <small>As vagas ficam garantidas: ninguém de fora toma o lugar de alguém do grupo.</small>
+                <small>Cada pessoa fica com a sua vaga. Quem perder o acesso volta pelo convite, com o mesmo apelido.</small>
               </div>
               <label class="colab-opcao">
                 <input type="checkbox" bind:checked={imagens} />
@@ -323,16 +343,13 @@
                   };
                   if (painel.copia) fechar();
                   else grupoUi.aberto = false;
-                  const endereco = new URL(location.href);
-                  if (endereco.searchParams.has('sala')) {
-                    endereco.searchParams.delete('sala');
-                    history.replaceState(history.state, '', endereco);
-                  }
+                  limparConvite();
                 });
               }}
             >
               <p class="colab-dica">
-                Cole aqui o link que a pessoa do grupo enviou. Se você abriu o link, o convite já veio preenchido.
+                Cole aqui o link que a pessoa do grupo enviou. Se você abriu o link, o convite já veio preenchido. Já
+                estava no grupo? Use o mesmo apelido para recuperar a sua vaga.
               </p>
               <div class="colab-campo">
                 <label for="colab-codigo">Link do convite</label>
@@ -411,7 +428,16 @@
                 Este link é só para editar junto. O código para os alunos entrarem em uma atividade ao vivo é outro e
                 aparece em Apresentar.
               </p>
-              {#if !info.imagens}<p class="colab-dica">Imagens novas não são enviadas neste grupo.</p>{/if}
+              {#if !info.imagens}
+                <p class="colab-aviso">
+                  As imagens e os modelos 3D não são enviados neste grupo: os colegas veem um quadro cinza no lugar.
+                  {#if souDono && !info.encerradaEm}
+                    <button type="button" class="quiet-button" onclick={() => painel.sessao?.acao('ligarImagens')}>
+                      Compartilhar imagens
+                    </button>
+                  {/if}
+                </p>
+              {/if}
             </section>
 
             <section class="colab-secao" aria-labelledby="colab-pessoas-titulo">

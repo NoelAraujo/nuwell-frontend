@@ -46,6 +46,9 @@ export function prepararDocumento(copia: Copia, atual: Deck, ctx: Contexto): { d
   const doc = documentoDoEstado(copia.estado);
   const antes = normalizar(copia.base);
   const meu = normalizar(atual);
+  // As imagens deste computador ficam conhecidas: sem isso, ao ler o documento
+  // elas voltariam como o quadro cinza de "ainda não chegou".
+  ctx.midia.mapear([antes, meu], ctx.midia.paraSala);
   const renomeado = idsAleatorios(doc, antes, meu) ?? meu;
   doc.transact(() => escrever(doc, antes, renomeado, ctx));
   return { doc, deck: lerDeck(doc, renomeado, ctx) };

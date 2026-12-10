@@ -55,7 +55,7 @@ const guardar = (projeto: string, credencial: Salvas[string] | null) => {
 export const projetoAtual = () => autossave.nome || slugDoTitulo(editor.title);
 const documentoDoEditor = (): Deck => clonarJson(editor.documentoAtual());
 
-const adaptador: Adaptador = {
+const adaptador: Omit<Adaptador, 'aberto'> = {
   ler: () => editor.documentoAtual(),
   aplicar: (deck) => editor.aplicarDaSala(deck),
   congelados() {
@@ -141,7 +141,7 @@ class Painel {
   entrar(codigo: string) {
     return this.#tentar(async () => {
       // Quem já esteve nesta sala volta ao projeto que usou, em vez de ganhar outro "-grupo".
-      const anterior = Object.entries(salvas()).find(([, s]) => s.codigo === codigo)?.[0];
+      const anterior = this.projetoDoConvite(codigo);
       if (anterior && anterior !== projetoAtual()) {
         await autossave.abrirProjetoExistente(anterior);
         await tick();
@@ -184,6 +184,11 @@ class Painel {
       .map(([projeto, s]) => ({ projeto, nome: s.nome ?? projeto, fimEm: s.fimEm }));
   }
 
+  /** O projeto em que este navegador usa o convite, se já esteve na sala. */
+  projetoDoConvite(codigo: string): string | undefined {
+    return Object.entries(salvas()).find(([, s]) => s.codigo === codigo)?.[0];
+  }
+
   async voltar(projeto: string) {
     await this.#tentar(async () => {
       if (projeto === projetoAtual()) return;
@@ -212,7 +217,7 @@ class Painel {
     guardar(projeto, { ...opcoes.credencial, codigo });
     const sessao = new Sessao({
       ...opcoes,
-      adaptador,
+      adaptador: { ...adaptador, aberto: () => !autossave.nome || autossave.nome === projeto },
       projeto,
       aoMudar: (estado) => {
         this.estado = estado;
@@ -225,8 +230,15 @@ class Painel {
             // Relógio do servidor convertido para o daqui.
             fimEm: (info.encerradaEm || info.fimEm) - info.agora + Date.now(),
           });
-        if (estado.situacao === 'removida' || estado.situacao === 'recusada' || estado.situacao === 'apagada')
+        if (estado.situacao === 'removida' || estado.situacao === 'recusada' || estado.situacao === 'apagada') {
           guardar(projeto, null);
+          // Volta ao formulário: presa à sala recusada, a pessoa não conseguiria entrar de novo.
+          queueMicrotask(() => {
+            if (this.sessao !== sessao) return;
+            this.sair(false);
+            this.erro = estado.aviso;
+          });
+        }
         if (estado.situacao === 'ligada' && colaboracao.sessao !== sessao) {
           colaboracao.sessao = sessao;
           idsDeSala.ativo = true;
@@ -237,7 +249,7 @@ class Painel {
       aoTerminar: () => void this.baixar(),
     });
     this.sessao = sessao;
-    this.#limpar = this.#observar(sessao);
+    this.#limpar = this.#observar(sessao, projeto);
   }
 
   #desligarDoEditor() {
@@ -247,8 +259,17 @@ class Painel {
   }
 
   /** O que o editor muda vai para a sala; onde estou vai para os colegas. */
-  #observar(sessao: Sessao): () => void {
+  #observar(sessao: Sessao, projeto: string): () => void {
     const parar = $effect.root(() => {
+      // Trocou de projeto (importar, voltar no navegador): esta sala fica para trás.
+      $effect(() => {
+        if (!autossave.nome || autossave.nome === projeto) return;
+        queueMicrotask(() => {
+          if (this.sessao !== sessao) return;
+          this.sair(false);
+          void this.retomar();
+        });
+      });
       $effect(() => {
         JSON.stringify(editor.documentoAtual());
         void sessaoEstudio.aberto;

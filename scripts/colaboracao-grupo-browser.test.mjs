@@ -197,6 +197,7 @@ test('transições: novo código, pausar, recarregar, remover e encerrar', { tim
   await fecharPainel(a);
   await abrirPainel(c);
   await painel(c).getByText('Você foi removido').waitFor();
+  await painel(c).getByRole('tab', { name: 'Entrar com um convite' }).waitFor();
   await escreverTexto(a, 'sem o Caio');
   await converge([a, b]);
   assert.equal(await texto(c), 'antes de recarregar', 'quem saiu não recebe mais nada');
@@ -443,5 +444,84 @@ test('objeto 3D: o arquivo do modelo chega ao outro navegador do grupo', { timeo
   assert.deepEqual(recebido, bytes, 'o modelo 3D chegou igual ao outro navegador');
   assert.deepEqual(a.erros, []);
   assert.deepEqual(b.erros, []);
+  await fechar();
+});
+
+const imagemDaFigura = (page) =>
+  noEditor(page, `return editor.slides[0].blocks.find((x) => x.type === 'figura')?.data.imagem ?? null;`);
+const nomeDoProjeto = (page) =>
+  page.evaluate(async () => (await import('/src/lib/projetos/autossave.svelte.ts')).autossave.nome);
+
+test('voltar: recarregar mantém a imagem, e o dono liga o envio depois', { timeout: 150000 }, async () => {
+  const {
+    paginas: [a, b],
+    fechar,
+  } = await grupo({ imagens: false });
+  await noEditor(a, `editor.addBlockWithData('figura', { imagem: arg, alt: 'ponto' });`, PIXEL);
+  await espera(2000);
+  await a.reload({ waitUntil: 'networkidle' });
+  await a.locator('.group-chip', { hasText: /Grupo/ }).waitFor();
+  await espera(2000);
+  assert.equal(await imagemDaFigura(a), PIXEL, 'sem envio, a imagem de quem a colocou não vira quadro cinza');
+
+  await abrirPainel(a);
+  await painel(a).getByRole('button', { name: 'Compartilhar imagens' }).click();
+  await fecharPainel(a);
+  await b.waitForFunction(
+    async (esperada) => {
+      const { editor } = await import('/src/lib/state/editor.svelte.ts');
+      return editor.slides[0].blocks.find((x) => x.type === 'figura')?.data.imagem === esperada;
+    },
+    PIXEL,
+    { timeout: 20000 },
+  );
+  await fechar();
+});
+
+test('voltar: reabrir o convite entra direto, sem preencher nada', { timeout: 120000 }, async () => {
+  const {
+    paginas: [, b],
+    codigo,
+    fechar,
+  } = await grupo();
+  const projeto = await nomeDoProjeto(b);
+  await b.goto(`${ambiente.url}/?sala=${codigo}`, { waitUntil: 'load' });
+  await b.locator('.group-chip', { hasText: /Grupo 2\/4/ }).waitFor();
+  assert.equal(await painel(b).isVisible(), false);
+  assert.equal(await nomeDoProjeto(b), projeto, 'nenhuma cópia nova');
+  assert.ok(!b.url().includes('sala='));
+  await fechar();
+});
+
+test('voltar: navegador sem dados recupera a vaga pelo apelido', { timeout: 150000 }, async () => {
+  const {
+    paginas: [a, b],
+    codigo,
+    fechar,
+  } = await grupo();
+  await escreverTexto(b, 'escrito pela Bia');
+  await converge([a, b]);
+  await b.context().close();
+  await ambiente.projeto('outro-computador', deckPadrao('outra apresentação'));
+  const novo = await ambiente.pessoa('outro-computador');
+  await entrarNaSala(novo, codigo, 'bia');
+  await converge([a, novo]);
+  assert.equal(await texto(novo), 'escrito pela Bia');
+  await abrirPainel(a);
+  await painel(a).getByRole('heading', { name: 'Pessoas · 2 de 4' }).waitFor();
+  await fechar();
+});
+
+test('trocar de projeto com o grupo ligado não leva o outro deck para a sala', { timeout: 150000 }, async () => {
+  const {
+    paginas: [a, b],
+    fechar,
+  } = await grupo();
+  const antes = await retrato(a);
+  await ambiente.projeto('alheio', deckPadrao('não é do grupo'));
+  await a.evaluate(async () => (await import('/src/lib/projetos/autossave.svelte.ts')).autossave.abrirProjetoExistente('alheio'));
+  await espera(2000);
+  assert.deepStrictEqual(await retrato(b), antes);
+  assert.equal(await texto(a), 'não é do grupo');
   await fechar();
 });

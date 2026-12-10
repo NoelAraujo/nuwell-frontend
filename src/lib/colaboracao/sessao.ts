@@ -41,6 +41,8 @@ export interface Adaptador {
   congelados(): ReadonlySet<string>;
   /** Avisa o editor de que as chaves dos campos podem ter mudado. */
   redesenhar(): void;
+  /** O editor ainda mostra o projeto desta sala? Outro projeto nunca vai para ela. */
+  aberto(): boolean;
 }
 
 export interface Onde {
@@ -91,7 +93,7 @@ export interface Opcoes {
 const REMOTO = Symbol('remoto');
 const MAXIMO_DE_FOTOS = 30;
 const MENSAGENS: Record<string, string> = {
-  E_VAGA: 'Você não está mais nesta sala.',
+  E_VAGA: 'Você não está mais nesta sala. Entre de novo pelo link do convite.',
   E_SALA: 'A sala não existe mais.',
   E_ABAS: 'Sua vaga já está aberta em duas abas.',
   E_TAMANHO: 'A apresentação passou do limite da sala: a última alteração não foi compartilhada.',
@@ -212,6 +214,10 @@ export class Sessao implements SessaoNoEditor {
   #adotarInfo(info: InfoDaSala) {
     const antes = this.estado.info;
     this.#avisar({ info });
+    if (antes && !antes.imagens && info.imagens) {
+      void this.#midiaPendente();
+      void this.#ativos();
+    }
     if (antes?.pausada && !info.pausada) void this.#sincronizar();
     if (info.encerradaEm && !this.#terminou && this.#base) {
       this.#terminou = true;
@@ -236,6 +242,7 @@ export class Sessao implements SessaoNoEditor {
       vetor: primeira && this.#opcoes.revisar ? null : Y.encodeStateVector(this.doc),
     });
     if (!resposta.ok) return this.#adiar('sincronizar', 1000, () => void this.#sincronizar());
+    if (!this.#opcoes.adaptador.aberto()) return;
     this.estado.info = resposta.sala;
     const dados = new Uint8Array(resposta.dados);
     if (primeira) this.#entrar(dados);
@@ -355,7 +362,11 @@ export class Sessao implements SessaoNoEditor {
       const imagem = this.midia.arquivo(hash);
       if (!imagem) continue;
       this.#enviadas.add(hash);
-      await enviarImagem(this.credencial, hash, imagem).catch((erro: Error) => this.#avisar({ aviso: erro.message }));
+      await enviarImagem(this.credencial, hash, imagem).catch((erro: Error) => {
+        // Falhou: tenta de novo na próxima passada.
+        this.#enviadas.delete(hash);
+        this.#avisar({ aviso: erro.message });
+      });
     }
     let chegou = false;
     for (const hash of [...this.midia.faltando]) {
@@ -390,8 +401,8 @@ export class Sessao implements SessaoNoEditor {
   /** Grava no documento o que o editor mudou desde a última vez. */
   #empurrar() {
     const base = this.#base;
-    if (!base) return;
     const { adaptador } = this.#opcoes;
+    if (!base || !adaptador.aberto()) return;
     const congelados = adaptador.congelados();
     for (const chave of congelados) {
       if (this.#forks.has(chave)) continue;
@@ -440,9 +451,9 @@ export class Sessao implements SessaoNoEditor {
   /** Remonta o deck a partir do documento. */
   #puxar() {
     const base = this.#base;
-    if (!base) return;
-    this.#empurrar();
     const { adaptador } = this.#opcoes;
+    if (!base || !adaptador.aberto()) return;
+    this.#empurrar();
     let deck = lerDeck(this.doc, this.#base, this.#ctx);
     for (const chave of this.#forks.keys()) {
       const [slideId, blocoId] = chave.split('/') as [string, string];

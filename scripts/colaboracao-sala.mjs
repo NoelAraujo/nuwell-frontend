@@ -189,7 +189,7 @@ export async function criarSala(page, { apelido = 'Ana', vagas = 4, imagens = fa
   await p.getByLabel('Como você quer aparecer').fill(apelido);
   await p.getByRole('tab', { name: /^(Começar um grupo|Reunir o grupo)$/ }).click();
   await p.getByLabel('Quantas pessoas, no máximo').selectOption(String(vagas));
-  if (imagens) await p.getByRole('checkbox').check();
+  await p.getByRole('checkbox').setChecked(imagens);
   await p.getByRole('button', { name: /^(Criar grupo e gerar convite|Reunir grupo)$/ }).click();
   await p.locator('[data-convite]').waitFor();
   const codigo = new URL(await p.locator('[data-convite]').inputValue()).searchParams.get('sala');
