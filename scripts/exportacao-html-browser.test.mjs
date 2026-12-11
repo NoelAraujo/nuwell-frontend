@@ -165,3 +165,73 @@ test('HTML exportado funciona 100% offline: fragmentos, transição Flow, zoom, 
     await browser.close();
   }
 });
+
+test('HTML gerado com zoom alto abre com a imagem do tamanho capturado (sem zoom em dobro)', async () => {
+  const slide = {
+    id: 1,
+    number: '01',
+    category: '',
+    footer: '',
+    credit: '',
+    square: false,
+    layout: 'stack',
+    grid: { colunas: [1], linhas: [1], areas: [['b1']], rolagem: false },
+    blocks: [{ id: 'b1', type: 'texto', data: { texto: 'Slide 1' } }],
+    notes: '',
+  };
+  const recursos = detectarRecursosHtml({
+    slides: [slide],
+    transicaoGlobal: 'none',
+    animacaoGlobal: { ...DEFAULT_ANIMATION_SETTINGS, mode: 'static' },
+  });
+  // O editor já entrega a imagem medida em 270%: o player não pode multiplicar de novo.
+  const { html } = gerarHtmlApresentacao({
+    titulo: 'Zoom alto',
+    idioma: 'pt-BR',
+    tema: 'claro',
+    accent: '#356fd1',
+    width: 960,
+    height: 540,
+    initialZoom: 2.7,
+    transition: 'none',
+    transitionSpeed: 1,
+    incluirNotas: false,
+    slides: [
+      {
+        id: 1,
+        notes: '',
+        html: `<article class="deck-slide"><div class="deck-content"><figure class="d-photo" style="width:600px;height:300px">
+          <img src="${PNG_1X1}" alt="Foto" data-nw-base-w="540" data-nw-base-h="270" style="width:540px;height:270px">
+        </figure></div></article>`,
+      },
+    ],
+    cssConteudo: '.deck-slide{background:#fff;color:#111}',
+    recursos,
+    scripts: SCRIPTS,
+  });
+
+  const browser = await abrirNavegador();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+    await page.route('**/*', (route) => route.abort());
+    await page.setContent(html, { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(200);
+    const largura = () => page.locator('img[data-nw-base-w]').evaluate((img) => img.style.width);
+
+    assert.equal(await page.locator('#nw-zoom-input').inputValue(), '270', 'o controle aceita zoom acima de 200%');
+    assert.equal(await largura(), '540px');
+
+    // Diminuir o zoom reduz a imagem na mesma proporção; voltar a 270% devolve o tamanho capturado.
+    await page.locator('#nw-zoom-input').fill('135');
+    await page.locator('#nw-zoom-input').dispatchEvent('input');
+    assert.equal(await largura(), '270px');
+    await page.locator('#nw-zoom-input').fill('270');
+    await page.locator('#nw-zoom-input').dispatchEvent('input');
+    assert.equal(await largura(), '540px');
+
+    // A cor de destaque precisa ser uma cor CSS válida, não o nome da opção do editor.
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()), '#356fd1');
+  } finally {
+    await browser.close();
+  }
+});

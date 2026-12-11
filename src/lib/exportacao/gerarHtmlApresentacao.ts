@@ -7,6 +7,7 @@ import { strToU8, zipSync } from 'fflate';
 import type { RecursosHtmlDeck } from './htmlRecursos.ts';
 import type { SlideTransition } from '../slides/presentationMotionConfig.ts';
 import { cssCascaPlayer, cssTransicoesSelecionadas } from './htmlCss.ts';
+import { ZOOM_MAX, ZOOM_MIN } from '../zoom/zoomLimits.ts';
 
 export interface ScriptsPlayerHtml {
   nucleo: string;
@@ -185,6 +186,8 @@ function montarDocumentoHtml(
     width: opcoes.width,
     height: opcoes.height,
     initialZoom: opcoes.initialZoom,
+    zoomMin: ZOOM_MIN,
+    zoomMax: ZOOM_MAX,
     transition: opcoes.transition,
     transitionSpeed: opcoes.transitionSpeed,
     labels: {
@@ -247,7 +250,7 @@ function montarDocumentoHtml(
     <span class="nw-sep" aria-hidden="true"></span>
     <label class="nw-zoom" title="${pt ? 'Zoom (+ / - / 0)' : 'Zoom (+ / - / 0)'}">
       <span>${pt ? 'Zoom' : 'Zoom'}</span>
-      <input id="nw-zoom-input" type="range" min="50" max="200" step="5" value="${Math.round(opcoes.initialZoom * 100)}" aria-label="Zoom">
+      <input id="nw-zoom-input" type="range" min="${ZOOM_MIN * 100}" max="${ZOOM_MAX * 100}" step="5" value="${Math.round(opcoes.initialZoom * 100)}" aria-label="Zoom">
       <span id="nw-zoom-val" class="nw-zoom-val">${Math.round(opcoes.initialZoom * 100)}%</span>
     </label>
     ${notesButtonHtml}

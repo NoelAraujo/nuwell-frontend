@@ -36,13 +36,22 @@ export function regraCssNecessaria(textoRegra: string, recursos: RecursosHtmlDec
   return true;
 }
 
-/** Coleta regras de `document.styleSheets` filtrando fora o editor e recursos não usados. */
+const RE_URL_WOFF2 = /url\(["']?([^"')]+?\.woff2(?:\?[^"')]+)?)["']?\)/gi;
+
+/**
+ * Coleta regras de `document.styleSheets` filtrando fora o editor e recursos não usados.
+ * `urlsFontesDoSlide` são as fontes do texto dos slides (Heros): sempre embutidas, porque um
+ * HTML aberto do disco não alcança `/assets/` e o navegador trocaria a fonte, mudando a quebra
+ * das linhas e o tamanho dos blocos. `enderecos` resolve cada `url()` como o navegador a leu.
+ */
 export function coletarCssDoDocumento(
   doc: Document,
   recursos: RecursosHtmlDeck,
-): { css: string; urlsFontesKatex: string[] } {
+): { css: string; urlsFontesKatex: string[]; urlsFontesDoSlide: string[]; enderecos: Map<string, string> } {
   const blocos: string[] = [];
   const urlsFontesKatex = new Set<string>();
+  const urlsFontesDoSlide = new Set<string>();
+  const enderecos = new Map<string, string>();
 
   for (const sheet of Array.from(doc.styleSheets)) {
     let rules: CSSRuleList;
@@ -55,10 +64,15 @@ export function coletarCssDoDocumento(
       const txt = rule.cssText;
       if (!txt) continue;
       if (rule.type === CSSRule.FONT_FACE_RULE) {
-        if (!recursos.temMatematica && /KaTeX/i.test(txt)) continue;
-        if (recursos.temMatematica && /KaTeX/i.test(txt)) {
-          for (const m of txt.matchAll(/url\(["']?([^"')]+?\.woff2(?:\?[^"')]+)?)["']?\)/gi)) {
-            if (m[1]) urlsFontesKatex.add(m[1]);
+        const katex = /KaTeX/i.test(txt);
+        if (!recursos.temMatematica && katex) continue;
+        for (const m of txt.matchAll(RE_URL_WOFF2)) {
+          if (!m[1]) continue;
+          (katex ? urlsFontesKatex : urlsFontesDoSlide).add(m[1]);
+          try {
+            enderecos.set(m[1], new URL(m[1], sheet.href ?? doc.baseURI).href);
+          } catch {
+            /* fica o texto original */
           }
         }
         blocos.push(txt);
@@ -72,6 +86,8 @@ export function coletarCssDoDocumento(
   return {
     css: minificarCss(blocos.join('\n')),
     urlsFontesKatex: [...urlsFontesKatex],
+    urlsFontesDoSlide: [...urlsFontesDoSlide],
+    enderecos,
   };
 }
 
@@ -156,6 +172,7 @@ export function cssCascaPlayer(temNotas: boolean): string {
     .nw-root{position:fixed;inset:0;display:flex;flex-direction:column;background:#0b1117}
     .nw-viewport{position:relative;flex:1 1 auto;min-height:0;display:grid;grid-template:100%/100%;place-items:center;overflow:hidden}
     .nw-stage{position:relative;width:var(--nw-slide-w,960px);height:var(--nw-slide-h,540px);transform:scale(var(--nw-fit,1));transform-origin:center center;box-shadow:0 24px 64px rgba(0,0,0,.45);border-radius:4px}
+    .nw-stage{font-family:var(--font-ui,Heros,Arial,sans-serif);font-size:var(--font-size-lg);line-height:1.45;color:var(--ink)}
     .nw-slide-wrap>.deck-slide{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important}
     .nw-progress{position:fixed;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.12);z-index:var(--nw-z-prog,20);pointer-events:none}
     .nw-progress>span{display:block;height:100%;background:var(--accent,#2563eb);transition:width 220ms ease}

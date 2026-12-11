@@ -23,6 +23,11 @@
   var slideW = Number(cfg.width) || 960;
   var slideH = Number(cfg.height) || 540;
   var zoom = Number(cfg.initialZoom) || 1;
+  // As medidas gravadas nas imagens são as da captura, já neste zoom.
+  var zoomDaCaptura = zoom;
+  // A mesma faixa do editor: fora dela o texto ficaria num zoom e as imagens em outro.
+  var zoomMin = Number(cfg.zoomMin) || 0.5;
+  var zoomMax = Number(cfg.zoomMax) || 5;
   var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   stage.style.setProperty('--nw-slide-w', slideW + 'px');
@@ -103,21 +108,37 @@
     }
   }
 
+  /** Guarda o estilo capturado de cada imagem, para voltar a ele no zoom da exportação. */
+  function estiloCapturado(img) {
+    if (!img.hasAttribute('data-nw-estilo')) img.setAttribute('data-nw-estilo', img.getAttribute('style') || '');
+    return img.getAttribute('data-nw-estilo');
+  }
+
   function applyZoom(nextZoom) {
-    zoom = Math.max(0.5, Math.min(2, Math.round(nextZoom * 100) / 100));
+    zoom = Math.max(zoomMin, Math.min(zoomMax, Math.round(nextZoom * 100) / 100));
     stage.style.setProperty('--deck-content-scale', String(zoom));
     if (zoomInput) zoomInput.value = String(Math.round(zoom * 100));
     if (zoomVal) zoomVal.textContent = Math.round(zoom * 100) + '%';
+    var fator = zoom / zoomDaCaptura;
     var imgs = stage.querySelectorAll('img[data-nw-base-w]');
     for (var i = 0; i < imgs.length; i++) {
       var img = imgs[i];
-      var bw = parseFloat(img.getAttribute('data-nw-base-w') || '0');
-      var bh = parseFloat(img.getAttribute('data-nw-base-h') || '0');
-      var bs = parseFloat(img.getAttribute('data-base-scale') || '1') || 1;
-      if (bw > 0 && bh > 0) {
-        img.style.width = Math.max(1, Math.round(bw * bs * zoom)) + 'px';
-        img.style.height = Math.max(1, Math.round(bh * bs * zoom)) + 'px';
-      }
+      var original = estiloCapturado(img);
+      // No zoom da exportação, a imagem fica exatamente como no editor.
+      img.setAttribute('style', original);
+      if (fator === 1) continue;
+      var bw = parseFloat(img.getAttribute('data-nw-base-w') || '0') * fator;
+      var bh = parseFloat(img.getAttribute('data-nw-base-h') || '0') * fator;
+      if (!(bw > 0 && bh > 0)) continue;
+      // Como no editor: cresce com o zoom, mas não passa do espaço do bloco.
+      var caixa = img.closest('.d-photo') || img.parentElement;
+      var limite = 1;
+      if (fator > 1 && caixa && caixa.clientWidth && caixa.clientHeight)
+        limite = Math.min(1, caixa.clientWidth / bw, caixa.clientHeight / bh);
+      img.style.width = Math.max(1, Math.round(bw * limite)) + 'px';
+      img.style.height = Math.max(1, Math.round(bh * limite)) + 'px';
+      img.style.maxWidth = 'none';
+      img.style.maxHeight = 'none';
     }
   }
 

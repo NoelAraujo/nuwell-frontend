@@ -5,7 +5,6 @@
   import { numerarEquacoes } from '../math/equationNumbering';
   import { editor } from '../state/editor.svelte';
   import { idioma } from '../state/idioma.svelte';
-  import { accent } from '../state/accent.svelte';
   import { contentScale } from '../zoom/contentScale.svelte';
   import { prepararFigurasParaExportacao } from '../tikz/exportacao';
   import {
@@ -239,9 +238,10 @@
         });
       }
 
-      const { css: cssBase, urlsFontesKatex } = coletarCssDoDocumento(document, recursos);
-      const cssConteudo =
-        embutirFontesOffline && recursos.temMatematica ? await embutirFontesNoCss(cssBase, urlsFontesKatex) : cssBase;
+      const { css: cssBase, urlsFontesKatex, urlsFontesDoSlide, enderecos } = coletarCssDoDocumento(document, recursos);
+      // A fonte do texto vai sempre: sem ela o HTML quebra as linhas em outros pontos que o editor.
+      const fontes = [...urlsFontesDoSlide, ...(embutirFontesOffline && recursos.temMatematica ? urlsFontesKatex : [])];
+      const cssConteudo = await embutirFontesNoCss(cssBase, fontes, (url) => enderecos.get(url) ?? url);
 
       const { SCRIPTS_PLAYER_HTML } = await import('../exportacao/carregarPlayerHtml');
       const slug = autossave.nome || slugDoTitulo(editor.title) || 'apresentacao';
@@ -250,7 +250,9 @@
         titulo: editor.title,
         idioma: idioma.atual,
         tema: document.documentElement.dataset.theme || 'light',
-        accent: accent.value,
+        // A cor já resolvida: o estado `accent` guarda o nome da opção ("petroleo"), que como cor CSS é inválido
+        // e apagava a cor das caixas, bordas e títulos no arquivo.
+        accent: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#356fd1',
         width: editor.slideWidthPx,
         height: editor.slideHeightPx,
         initialZoom: contentScale.value,
@@ -424,7 +426,7 @@
           projeto={autossave.nome}
           imageLoading="eager"
           unlabelled
-          alturaAcompanha={false}
+          alturaAcompanha={contentScale.alturaAcompanha}
           presentation={{
             mode: anim.mode,
             step: 0,
