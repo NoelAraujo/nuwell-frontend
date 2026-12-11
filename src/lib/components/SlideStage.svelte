@@ -587,9 +587,10 @@
     if (slideId !== editor.slide.id || editor.swapActive) return;
     selectForTools(slideId, blockId);
     if (!estadoEstudio.abrir(slideId, blockId)) return;
-    const ehObjeto3d = editor.slide.blocks.find((bloco) => bloco.id === blockId)?.type === 'objeto3d';
-    if (!ehObjeto3d) return;
-    estadoEstudio.ferramentaAtiva = 'object3dModel';
+    const bloco = editor.slide.blocks.find((item) => item.id === blockId);
+    if (bloco?.type !== 'objeto3d') return;
+    // O catálogo pede a aba Modelo; a configuração normal volta à última aba usada neste bloco.
+    if (catalogos || !bloco.data.modelo.arquivo) estadoEstudio.ferramentaAtiva = 'object3dModel';
     uiObjeto3d.catalogoAberto = catalogos;
   }
 
