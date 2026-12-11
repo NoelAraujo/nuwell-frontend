@@ -336,7 +336,7 @@ a {
   color: var(--deck-text);
 }
 .d-metric {
-  padding: 0.8cqw 1.7cqw;
+  padding: 0.8cqw min(1.7cqw, 12%);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -356,6 +356,7 @@ a {
   letter-spacing: -0.03em;
 }
 .d-metric p {
+  overflow-wrap: anywhere;
   font-size: var(--deck-font-secundario);
   line-height: 1.4;
   margin-top: 0.8cqw;

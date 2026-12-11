@@ -316,7 +316,7 @@
     const atual = arrastoDeGrade;
     if (!atual || !onresizegrid || !atual.tamanho) return;
     const deslocamento = atual.eixo === 'coluna' ? event.clientX - atual.x : event.clientY - atual.y;
-    if (!deslocamento) return;
+    if (!deslocamento && !atual.iniciado) return;
     // O histórico abre no primeiro movimento real: clicar sem arrastar não cria passo.
     if (!atual.iniciado) {
       atual.iniciado = true;

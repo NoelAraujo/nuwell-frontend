@@ -470,8 +470,10 @@ export function mesmaArea(a: Retangulo | undefined, b: Retangulo | undefined): b
   return !!a && !!b && a.c0 === b.c0 && a.c1 === b.c1 && a.l0 === b.l0 && a.l1 === b.l1;
 }
 
-/** Piso de cada faixa ao arrastar uma divisória: 15% do total do eixo. */
+/** Piso usado na composição automática e no ajuste manual de linhas. */
 export const PISO_DA_FAIXA = 0.15;
+/** No ajuste manual, uma coluna estreita pode ceder espaço às vizinhas. */
+const PISO_DA_COLUNA_MANUAL = 0.05;
 /** Proporções que a divisória "gruda" quando o arrasto chega perto (1:1, 3:2, 2:1, 3:1 e inversas). */
 const PROPORCOES_IMAS = [1, 1.5, 2, 3] as const;
 /** Distância relativa (6%) em que o ímã age. */
@@ -629,20 +631,24 @@ function encaixarProporcao(primeira: number, somaDoPar: number): number {
 /**
  * Move a divisória entre `colunas[i]` e `colunas[i+1]` (ou `linhas`): `deltaFr`
  * positivo engrossa a faixa de ANTES e afina a de depois, mantendo a soma do par.
- * As duas faixas respeitam o piso de 15% do total do eixo e, perto de 1:1, 3:2,
- * 2:1 ou 3:1, o valor "gruda" na proporção.
+ * Colunas podem chegar a 5% do total e linhas a 15%. Perto de 1:1, 3:2, 2:1 ou
+ * 3:1, o valor encaixa na proporção.
  */
 export function redimensionarFaixas(grade: Grade, eixo: EixoDaGrade, indiceDivisoria: number, deltaFr: number): Grade {
   const pesos = faixasDoEixo(grade, eixo);
   const indice = indiceDivisoria;
-  if (indice < 0 || indice >= pesos.length - 1 || !Number.isFinite(deltaFr)) return copiar(grade);
+  if (indice < 0 || indice >= pesos.length - 1 || !Number.isFinite(deltaFr) || deltaFr === 0) return copiar(grade);
   const total = somarPesos(pesos);
   const par = pesos[indice]! + pesos[indice + 1]!;
   if (!(total > 0) || !(par > 0)) return copiar(grade);
-  const piso = Math.min(PISO_DA_FAIXA * total, par / 2);
-  const desejada = Math.min(Math.max(pesos[indice]! + deltaFr, piso), par - piso);
+  const piso = Math.min((eixo === 'coluna' ? PISO_DA_COLUNA_MANUAL : PISO_DA_FAIXA) * total, par / 2);
+  // Grades importadas podem chegar com faixas já abaixo do piso. Expandir deve
+  // acompanhar o gesto a partir da proporção existente, sem saltar para o piso.
+  const pisoAntes = Math.min(piso, pesos[indice]!);
+  const tetoAntes = par - Math.min(piso, pesos[indice + 1]!);
+  const desejada = Math.min(Math.max(pesos[indice]! + deltaFr, pisoAntes), tetoAntes);
   const comIma = encaixarProporcao(desejada, par);
-  const primeira = Math.min(Math.max(comIma, piso), par - piso);
+  const primeira = Math.min(Math.max(comIma, pisoAntes), tetoAntes);
   const novos = [...pesos];
   novos[indice] = primeira;
   novos[indice + 1] = par - primeira;
