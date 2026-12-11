@@ -14,6 +14,17 @@ export interface ScriptsPlayerHtml {
   flow?: string;
   morph?: string;
   etapas?: string;
+  /** Núcleo do encaixe de conteúdo, já como script (`comoScriptDeEncaixe`). */
+  encaixe?: string;
+}
+
+/**
+ * Transforma `actions/encaixe/nucleo.js` (módulo ES) em script comum para o player: tira o `export` das declarações
+ * de cima e publica as funções em `window.__NUWELL_ENCAIXE__`.
+ */
+export function comoScriptDeEncaixe(modulo: string): string {
+  const corpo = modulo.replace(/^export (?=(?:async )?function |const |let )/gm, '');
+  return `(function () {\n${corpo}\nwindow.__NUWELL_ENCAIXE__ = { medirTransbordo: medirTransbordo, encaixarBloco: encaixarBloco };\n})();`;
 }
 
 export interface SlideHtmlCapturado {
@@ -180,6 +191,7 @@ function montarDocumentoHtml(
   if ((recursos.temTimelineEtapas || recursos.temFormasEtapas) && opcoes.scripts.etapas) {
     scripts.push({ nome: 'player-etapas', codigo: opcoes.scripts.etapas });
   }
+  if (opcoes.scripts.encaixe) scripts.push({ nome: 'player-encaixe', codigo: opcoes.scripts.encaixe });
   scripts.push({ nome: 'player-core', codigo: opcoes.scripts.nucleo });
 
   const config = {

@@ -1,6 +1,6 @@
-import { buscarMaiorFator } from './encaixe/buscarFator';
 import { criarControleDeOscilacao } from './encaixe/controleDeOscilacao';
 import { FLUTUANTES, medirTransbordo } from './encaixe/medidorDeTransbordo';
+import { encaixarBloco } from './encaixe/nucleo.js';
 
 const VARIAVEIS_ESCALA = ['--deck-content-scale', '--deck-slide-content-scale'];
 
@@ -56,6 +56,10 @@ export function limitarConteudo(
       return;
     }
     restore();
+    // Marca quem se encaixa e em que eixo: a exportação HTML leva a marca e o player refaz o encaixe no zoom dele.
+    const eixo = options.ativo ? (options.eixo === 'largura' ? 'largura' : 'ambos') : undefined;
+    if (eixo && root.dataset.encaixe !== eixo) root.dataset.encaixe = eixo;
+    else if (!eixo && root.dataset.encaixe) delete root.dataset.encaixe;
     if (!options.ativo || !root.clientWidth || !root.clientHeight) return;
     root.setAttribute('data-encaixe-medindo', '');
     try {
@@ -68,16 +72,15 @@ export function limitarConteudo(
         return;
       }
 
-      for (const filho of filhos) original.set(filho, filho.style.zoom);
-      const aplicar = (fator: number) => {
-        for (const filho of filhos) filho.style.zoom = String(fator * (Number(original.get(filho)) || 1));
-      };
-      const fator = buscarMaiorFator((tentativa) => {
-        aplicar(tentativa);
-        return medidor.cabe();
-      }, teto);
+      const originais = new Map<Element, number>();
+      for (const filho of filhos) {
+        original.set(filho, filho.style.zoom);
+        originais.set(filho, Number(filho.style.zoom) || 1);
+        // O zoom próprio do filho vai junto na exportação HTML: o player refaz o encaixe a partir dele.
+        if (filho.style.zoom) filho.dataset.encaixeBase = filho.style.zoom;
+      }
       // O conteúdo satura: encolhe o quanto for preciso para caber (docs/ENCAIXE-DE-CONTEUDO.md).
-      aplicar(fator);
+      const fator = encaixarBloco(root, { vertical: options.eixo !== 'largura', teto, originais, medidor });
       oscilacao.lembrar(fator);
     } finally {
       root.removeAttribute('data-encaixe-medindo');

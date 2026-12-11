@@ -140,6 +140,60 @@
       img.style.maxWidth = 'none';
       img.style.maxHeight = 'none';
     }
+    agendarEncaixe();
+  }
+
+  // Encaixe do conteúdo (o mesmo código do editor, embutido como player-encaixe). No zoom da exportação vale o
+  // que foi capturado; em outro zoom o texto cresce ou diminui e o encaixe é refeito, como no editor: sem isso o
+  // título da caixa passava da moldura e era cortado.
+  var encaixe = window.__NUWELL_ENCAIXE__;
+  var quadroEncaixe = 0;
+
+  function reencaixarBloco(bloco) {
+    if (bloco.querySelector('.piece, [data-flow-lines-host]')) return;
+    var filhos = Array.prototype.filter.call(bloco.children, function (filho) {
+      return filho instanceof HTMLElement && !filho.hidden;
+    });
+    if (!filhos.length) return;
+    filhos.forEach(function (filho) {
+      if (!filho.hasAttribute('data-nw-zoom')) filho.setAttribute('data-nw-zoom', filho.style.zoom || '');
+    });
+    if (zoom === zoomDaCaptura) {
+      filhos.forEach(function (filho) {
+        filho.style.zoom = filho.getAttribute('data-nw-zoom');
+      });
+      return;
+    }
+    // Como no editor: parte do zoom próprio de cada filho (sem o do encaixe) e encaixa de novo.
+    var originais = new Map();
+    filhos.forEach(function (filho) {
+      var base = filho.getAttribute('data-encaixe-base') || '';
+      originais.set(filho, Number(base) || 1);
+      filho.style.zoom = base;
+    });
+    if (!bloco.clientWidth || !bloco.clientHeight) return;
+    var vertical = bloco.getAttribute('data-encaixe') !== 'largura';
+    var medidor = encaixe.medirTransbordo(bloco, { vertical: vertical });
+    if (medidor.cabe()) return;
+    encaixe.encaixarBloco(bloco, { vertical: vertical, teto: 1, originais: originais, medidor: medidor });
+  }
+
+  function reencaixarSlide(wrap) {
+    if (!encaixe || !wrap) return;
+    var feito = wrap.getAttribute('data-nw-encaixe-zoom');
+    if ((feito === null ? zoomDaCaptura : Number(feito)) === zoom) return;
+    var blocos = wrap.querySelectorAll('[data-encaixe]');
+    for (var i = 0; i < blocos.length; i++) reencaixarBloco(blocos[i]);
+    wrap.setAttribute('data-nw-encaixe-zoom', String(zoom));
+  }
+
+  /** O slider dispara a cada passo: refaz o slide da vez uma vez por quadro; os outros, quando entrarem. */
+  function agendarEncaixe() {
+    if (!encaixe || quadroEncaixe) return;
+    quadroEncaixe = requestAnimationFrame(function () {
+      quadroEncaixe = 0;
+      reencaixarSlide(wraps[currentIndex]);
+    });
   }
 
   function updateNotes() {
@@ -210,6 +264,7 @@
     var direction = directionOverride || (targetIndex > currentIndex ? 1 : -1);
     var fromWrap = wraps[currentIndex];
     var toWrap = wraps[targetIndex];
+    reencaixarSlide(toWrap);
     var totalSteps = stepCountFor(targetIndex);
     var nextStep = startAtEnd ? Math.max(0, totalSteps - 1) : 0;
     applyStep(targetIndex, nextStep, direction);
