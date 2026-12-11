@@ -1820,11 +1820,11 @@
                         solutionAttributes={(path) => fragmentAttributes(block.id, `solution:${path}`)}
                       />{/if}
                   {:else}<p {...fragmentAttributes(block.id, `box-content:${index}`)}>
-                      {@render textField(block.id, `conteudo.${index}.texto`, parte.texto)}
+                      {@render textField(block.id, `conteudo.${index}.texto`, blockEditing ? parte.texto : parte.texto.trimEnd())}
                     </p>{/if}
                 {/each}
               {:else}<p {...fragmentAttributes(block.id, 'box-content:0')}>
-                  {@render textField(block.id, 'texto', block.data.texto)}
+                  {@render textField(block.id, 'texto', blockEditing ? block.data.texto : block.data.texto.trimEnd())}
                 </p>{/if}
             </div>
           </section>
@@ -2190,7 +2190,7 @@
     flex: 1 1 auto;
     min-height: 0;
     border: max(1px, 0.04em) solid var(--caixa-cor);
-    padding: calc(var(--deck-font-subtitulo) * 0.625 + 0.35em) 0.7em 0.55em;
+    padding: calc(var(--deck-font-subtitulo) * 0.625 + 0.1em) 0.7em 0.45em;
     margin-top: calc(var(--deck-font-subtitulo) * -0.625);
   }
   .d-box[data-box-visual='moldura'] > .caixa-corpo:first-child {
