@@ -13,8 +13,22 @@ class EstadoEstudio {
   comparar = $state(false);
   zoom = $state(100);
   mensagem = $state('');
+  /** Última ferramenta de cada bloco: reabrir o estúdio devolve a pessoa à aba em que ela parou. */
+  private ultimaFerramenta = new Map<string, string>();
+
+  private chaveDoBloco(slideId: number, blockId: BlockId): string {
+    return `${slideId}:${blockId}`;
+  }
+
+  /** Guarda a ferramenta do bloco aberto antes de trocar ou fechar a sessão. */
+  private guardarFerramentaAtual() {
+    const endereco = sessaoEstudio.endereco;
+    if (endereco && this.ferramentaAtiva)
+      this.ultimaFerramenta.set(this.chaveDoBloco(endereco.slideId, endereco.blockId), this.ferramentaAtiva);
+  }
 
   abrir(slideId: number, blockId: BlockId): boolean {
+    this.guardarFerramentaAtual();
     const anterior = this.aberto ? { ...sessaoEstudio.endereco, tipo: sessaoEstudio.rascunho?.type } : null;
     if (!sessaoEstudio.abrir(slideId, blockId)) {
       registrarFigura('estado: bloco não encontrado no deck', { slideId, blockId });
@@ -24,9 +38,12 @@ class EstadoEstudio {
     if (tipo === 'figura' || anterior?.tipo === 'figura') {
       registrarFigura('estado: abrir estúdio', { slideId, blockId, tipo, jaHaviaEstudioAberto: anterior });
     }
-    // A primeira ferramenta do catálogo é a tarefa principal do bloco: o estúdio
+    // Sem escolha anterior, a primeira ferramenta do catálogo é a tarefa principal do bloco: o estúdio
     // abre direto nela, sem uma tela intermediária de escolha.
-    this.ferramentaAtiva = catalogoDoTipo(tipo)?.tools[0]?.id ?? '';
+    const ferramentas = catalogoDoTipo(tipo)?.tools ?? [];
+    const lembrada = this.ultimaFerramenta.get(this.chaveDoBloco(slideId, blockId));
+    this.ferramentaAtiva =
+      lembrada && ferramentas.some((ferramenta) => ferramenta.id === lembrada) ? lembrada : (ferramentas[0]?.id ?? '');
     this.vista = 'bloco';
     this.comparar = false;
     this.zoom = 100;
@@ -39,6 +56,7 @@ class EstadoEstudio {
   fechar(motivo = '') {
     if (sessaoEstudio.rascunho?.type === 'figura')
       registrarFigura('estado: fechar estúdio', { motivo, blockId: sessaoEstudio.endereco?.blockId });
+    this.guardarFerramentaAtual();
     this.aberto = false;
     sessaoEstudio.fechar();
     this.ferramentaAtiva = '';
