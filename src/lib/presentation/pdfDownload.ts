@@ -1,5 +1,12 @@
-/** Empacota o mesmo documento de impressão com os recursos disponíveis no editor. */
-async function documentoPdf(raiz: HTMLElement, pagina: string): Promise<string> {
+/**
+ * Copia `raiz` com imagens, fontes e `url()` embutidos como `data:` e junta o CSS da página, para
+ * desenhar sem rede. `impressaoComoTela` traz as regras de `@media print` para fora: quem desenha
+ * os slides como imagem (sem impressão) precisa do mesmo layout que o papel teria.
+ */
+export async function empacotarParaPdf(
+  raiz: HTMLElement,
+  { impressaoComoTela = false } = {},
+): Promise<{ css: string[]; copia: HTMLElement }> {
   const recursos = new Map<string, Promise<string>>();
   function embutir(valor: string, base: string): Promise<string> {
     if (!valor || valor.startsWith('#') || valor.startsWith('data:')) return Promise.resolve(valor);
@@ -45,16 +52,18 @@ async function documentoPdf(raiz: HTMLElement, pagina: string): Promise<string> 
     } catch {
       return '';
     }
-    const css = (
-      await Promise.all(
-        regras.map((regra) =>
-          regra instanceof CSSImportRule && regra.styleSheet
-            ? folha(regra.styleSheet)
-            : estilos(regra.cssText, sheet.href ?? document.baseURI),
-        ),
-      )
-    ).join('\n');
-    return sheet.media.mediaText ? `@media ${sheet.media.mediaText} { ${css} }` : css;
+    const base = sheet.href ?? document.baseURI;
+    const regra = (item: CSSRule): Promise<string> => {
+      if (item instanceof CSSImportRule && item.styleSheet) return folha(item.styleSheet);
+      if (impressaoComoTela && item instanceof CSSMediaRule && soImpressao(item.conditionText)) {
+        return Promise.all(Array.from(item.cssRules, regra)).then((partes) => partes.join('\n'));
+      }
+      return estilos(item.cssText, base);
+    };
+    const css = (await Promise.all(regras.map(regra))).join('\n');
+    if (!sheet.media.mediaText) return css;
+    if (impressaoComoTela && soImpressao(sheet.media.mediaText)) return css;
+    return `@media ${sheet.media.mediaText} { ${css} }`;
   }
 
   const copia = raiz.cloneNode(true) as HTMLElement;
@@ -79,7 +88,17 @@ async function documentoPdf(raiz: HTMLElement, pagina: string): Promise<string> 
       elemento.setAttribute('style', await estilos(elemento.getAttribute('style') ?? '', document.baseURI));
     }),
   ]);
+  return { css, copia };
+}
 
+/** `print` sozinho (ou só com condições de tamanho): `screen`, `not print` e `all` ficam como estão. */
+function soImpressao(condicao: string): boolean {
+  return /^\s*(?:only\s+)?print\b/i.test(condicao) && !/\b(?:screen|all)\b|\bnot\b/i.test(condicao);
+}
+
+/** Empacota o mesmo documento de impressão com os recursos disponíveis no editor. */
+async function documentoPdf(raiz: HTMLElement, pagina: string): Promise<string> {
+  const { css, copia } = await empacotarParaPdf(raiz);
   const destino = document.implementation.createHTMLDocument(document.title);
   for (const [original, novo] of [
     [document.documentElement, destino.documentElement],
@@ -119,7 +138,11 @@ export async function baixarPdf(raiz: HTMLElement, pagina: string, titulo: strin
   if (!resposta.ok || resposta.headers.get('content-type') !== 'application/pdf') {
     throw new PdfServidorIndisponivelError();
   }
-  const url = URL.createObjectURL(await resposta.blob());
+  baixarArquivoPdf(await resposta.blob(), titulo);
+}
+
+export function baixarArquivoPdf(pdf: Blob, titulo: string): void {
+  const url = URL.createObjectURL(pdf);
   const link = document.createElement('a');
   link.href = url;
   link.download = `${titulo.trim().replace(/[\\/:*?"<>|]/g, '_') || 'Apresentação'}.pdf`;
@@ -127,6 +150,19 @@ export async function baixarPdf(raiz: HTMLElement, pagina: string, titulo: strin
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+let servidorPdf: Promise<boolean> | undefined;
+
+/**
+ * Há quem gere PDF neste endereço? Pergunta uma vez com um corpo vazio (o servidor local responde
+ * 400 por faltar o HTML; o site publicado responde 405) e evita mandar o deck inteiro à toa.
+ */
+export function servidorPdfDisponivel(): Promise<boolean> {
+  servidorPdf ??= fetch('/api/pdf', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+    .then((resposta) => resposta.status === 400 || resposta.status === 503)
+    .catch(() => false);
+  return servidorPdf;
 }
 
 /** Fallback nativo: abre o diálogo de impressão do navegador com `@page` exato e nome do arquivo. */

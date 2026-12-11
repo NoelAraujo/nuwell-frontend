@@ -8,7 +8,14 @@
   import { prepararFigurasParaExportacao } from '../tikz/exportacao';
   import { pdfPreferencias } from '../state/pdfPreferencias.svelte';
   import { contentScale } from '../zoom/contentScale.svelte';
-  import { baixarPdf, imprimirPdfNativo, PdfServidorIndisponivelError } from '../presentation/pdfDownload';
+  import {
+    baixarArquivoPdf,
+    baixarPdf,
+    imprimirPdfNativo,
+    PdfServidorIndisponivelError,
+    servidorPdfDisponivel,
+  } from '../presentation/pdfDownload';
+  import { gerarPdfNoNavegador, PdfNoNavegadorIndisponivelError } from '../presentation/pdfNoNavegador';
   import DeckSlide from './DeckSlide.svelte';
   import { estadosDeExportacaoTimeline } from '../blocos/timeline/ligacao';
   import '../../styles/pdf-export.css';
@@ -18,6 +25,8 @@
   const MM_PER_PX = 25.4 / 96;
 
   let exporting = $state(false);
+  /** Páginas já desenhadas quando o PDF é gerado no navegador. */
+  let progresso = $state<{ feitas: number; total: number } | null>(null);
   let exportRoot = $state<HTMLDivElement>();
   let canvasSnapshots: HTMLImageElement[] = [];
 
@@ -125,14 +134,32 @@
       const heightMm = (height * MM_PER_PX).toFixed(2);
       const regraPagina = `@page { size: ${widthMm}mm ${heightMm}mm; margin: 0; }`;
       if (!exportRoot) throw new Error(t('export.pdfFailed'));
-      try {
-        await baixarPdf(exportRoot, regraPagina, editor.title);
-      } catch (erroServidor) {
-        if (erroServidor instanceof PdfServidorIndisponivelError && typeof window.print === 'function') {
-          await imprimirPdfNativo(regraPagina, editor.title);
-        } else {
-          throw erroServidor;
+      // 1) Servidor que gera PDF com texto de verdade (o app rodando no computador).
+      if (await servidorPdfDisponivel()) {
+        try {
+          await baixarPdf(exportRoot, regraPagina, editor.title);
+          return;
+        } catch (erroServidor) {
+          if (!(erroServidor instanceof PdfServidorIndisponivelError)) throw erroServidor;
         }
+      }
+      // 2) No site: o navegador desenha cada slide e o arquivo baixa direto.
+      try {
+        const pdf = await gerarPdfNoNavegador(exportRoot, {
+          largura: width,
+          altura: height,
+          titulo: editor.title,
+          aoProgredir: (feitas, total) => (progresso = { feitas, total }),
+        });
+        baixarArquivoPdf(pdf, editor.title);
+      } catch (erroNavegador) {
+        // 3) Navegador que não deixa ler o desenho (Safari): janela de impressão.
+        if (!(erroNavegador instanceof PdfNoNavegadorIndisponivelError) || typeof window.print !== 'function') {
+          throw erroNavegador;
+        }
+        console.warn('[nuwell:pdf] Sem desenho no navegador; abrindo a impressão.', erroNavegador);
+        progresso = null;
+        await imprimirPdfNativo(regraPagina, editor.title);
       }
     } catch (error) {
       console.warn('[nuwell:pdf] Falha ao baixar o arquivo:', error);
@@ -140,12 +167,19 @@
       editor.actionRevision++;
     } finally {
       limparSnapshotsCanvas();
+      progresso = null;
       exporting = false;
     }
   }
 </script>
 
 {#if exporting}
+  <div class="pdf-progresso" role="status" aria-live="polite" use:portalBody>
+    <span class="pdf-progresso-giro" aria-hidden="true"></span>
+    {progresso
+      ? t('export.pdfProgress', { feitas: progresso.feitas, total: progresso.total })
+      : t('export.pdfPreparing')}
+  </div>
   <div
     use:portalBody
     bind:this={exportRoot}
@@ -173,3 +207,42 @@
     {/each}
   </div>
 {/if}
+
+<style>
+  .pdf-progresso {
+    position: fixed;
+    inset-block-end: 24px;
+    inset-inline-start: 50%;
+    z-index: var(--layer-notification);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--ink);
+    font: 500 14px/1.2 var(--font-ui, sans-serif);
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.16);
+    transform: translateX(-50%);
+  }
+  .pdf-progresso-giro {
+    width: 14px;
+    height: 14px;
+    border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: pdf-progresso-giro 0.8s linear infinite;
+  }
+  @keyframes pdf-progresso-giro {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pdf-progresso-giro {
+      animation: none;
+    }
+  }
+</style>

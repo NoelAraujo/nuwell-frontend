@@ -302,6 +302,8 @@ const strings = {
     'export.pdfVisualsFailed':
       'Não foi possível carregar imagens ou fontes para o PDF. Verifique a conexão e tente novamente.',
     'export.pdfFailed': 'Não foi possível preparar o PDF. Tente novamente.',
+    'export.pdfPreparing': 'Preparando o PDF…',
+    'export.pdfProgress': 'Gerando PDF… {{feitas}}/{{total}}',
     'timer.label': 'Cronômetro',
     'timer.remaining': 'Restante',
     'timer.paused': 'Pausado',
@@ -788,6 +790,8 @@ const strings = {
     'export.pdfDimensionsUnsupported': 'Each PDF dimension must be between 1 cm and 200 in. Adjust the slide size.',
     'export.pdfVisualsFailed': 'Could not load images or fonts for the PDF. Check your connection and try again.',
     'export.pdfFailed': 'Could not prepare the PDF. Try again.',
+    'export.pdfPreparing': 'Preparing the PDF…',
+    'export.pdfProgress': 'Generating PDF… {{feitas}}/{{total}}',
     'timer.label': 'Timer',
     'timer.remaining': 'Remaining',
     'timer.paused': 'Paused',
