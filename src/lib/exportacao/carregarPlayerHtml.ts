@@ -9,6 +9,7 @@ import flow from './player/flow.js?raw';
 import morph from './player/morph.js?raw';
 import midia from './player/midia.js?raw';
 import etapas from './player/etapas.js?raw';
+import miniaturas from './player/miniaturas.js?raw';
 import nucleoEncaixe from '../actions/encaixe/nucleo.js?raw';
 import { comoScriptDeEncaixe } from './gerarHtmlApresentacao';
 
@@ -17,6 +18,7 @@ export const SCRIPTS_PLAYER_HTML = {
   flow,
   morph,
   etapas,
+  miniaturas,
   encaixe: comoScriptDeEncaixe(nucleoEncaixe),
 } as const;
 

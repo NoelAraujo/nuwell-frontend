@@ -2,6 +2,9 @@
 import './exigir-limite-memoria.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { detectarRecursosHtml } from '../src/lib/exportacao/htmlRecursos.ts';
@@ -233,5 +236,105 @@ test('HTML gerado com zoom alto abre com a imagem do tamanho capturado (sem zoom
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()), '#356fd1');
   } finally {
     await browser.close();
+  }
+});
+
+test('painel direito em arquivo offline navega por miniatura e desliga as etapas e transições', async () => {
+  const cssFragmentos = fs.readFileSync(new URL('../src/styles/presentation-fragments.css', import.meta.url), 'utf8');
+  const recursos = detectarRecursosHtml({
+    slides: [],
+    transicaoGlobal: 'editorial',
+    animacaoGlobal: { ...DEFAULT_ANIMATION_SETTINGS, mode: 'reveal' },
+  });
+  const { html } = gerarHtmlApresentacao({
+    titulo: 'Painel offline',
+    idioma: 'pt-BR',
+    tema: 'claro',
+    accent: '#356fd1',
+    width: 960,
+    height: 540,
+    initialZoom: 1,
+    transition: 'editorial',
+    transitionSpeed: 0.25,
+    incluirNotas: false,
+    slides: [1, 2, 3].map((id) => ({
+      id,
+      html: `<article class="deck-slide" data-presentation-mode="reveal" data-appear-style="fade">
+        <h1 data-fragment-index="0">Título ${id}</h1>
+        <p data-fragment-index="1" aria-hidden="true" data-fragment-state="future">Segundo ponto</p>
+        <video poster="${PNG_1X1}"></video>
+        <iframe src="about:blank"></iframe>
+      </article>`,
+    })),
+    cssConteudo: `:root{--tom:#123456}.deck-slide{background:#fff;color:var(--tom)}${cssFragmentos}`,
+    recursos,
+    scripts: {
+      ...SCRIPTS,
+      miniaturas: fs.readFileSync(new URL('../src/lib/exportacao/player/miniaturas.js', import.meta.url), 'utf8'),
+    },
+  });
+
+  const pasta = fs.mkdtempSync(join(tmpdir(), 'nuwell-miniaturas-'));
+  let browser;
+  try {
+    const caminho = join(pasta, 'slides.html');
+    fs.writeFileSync(caminho, html);
+    browser = await abrirNavegador();
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const erros = [];
+    page.on('pageerror', (erro) => erros.push(String(erro)));
+    await page.route(/^https?:/, (route) => route.abort());
+    await page.goto(pathToFileURL(caminho).href);
+
+    const painel = page.locator('#nw-miniaturas');
+    assert.equal(await painel.isHidden(), true);
+    await page.locator('#nw-miniaturas-btn').click();
+    assert.equal(await painel.isVisible(), true);
+    assert.equal(await painel.locator('[aria-current=true]').getAttribute('aria-label'), 'Slide 1 — Título 1');
+    const vista = painel.locator('.nw-miniatura-vista').first();
+    await vista.locator('.deck-slide').waitFor();
+    assert.equal(await vista.locator('video,iframe').count(), 0);
+    assert.equal(await vista.locator('img').count(), 1);
+    assert.equal(await vista.locator('h1').evaluate((el) => getComputedStyle(el).color), 'rgb(18, 52, 86)');
+    assert.equal(await vista.locator('[data-fragment-index="1"]').getAttribute('data-fragment-state'), 'past');
+
+    // Enter ativa a miniatura, sem ser interpretado como avanço de etapa.
+    await painel.getByRole('button', { name: 'Slide 2 — Título 2' }).press('Enter');
+    assert.equal(await page.locator('.nw-slide-wrap.is-leaving').count(), 1);
+    const movimento = page.getByRole('switch', { name: 'Animações e transições' });
+    await movimento.click();
+    assert.equal(await page.locator('#nw-goto').inputValue(), '2');
+    assert.equal(await page.locator('.nw-slide-wrap.is-leaving').count(), 0);
+    const fragmento = page.locator('#nw-stage > .nw-slide-wrap.is-active [data-fragment-index="1"]');
+    assert.equal(await fragmento.getAttribute('data-fragment-state'), 'past');
+    assert.equal(await fragmento.getAttribute('aria-hidden'), null);
+    await movimento.press('ArrowRight');
+    assert.equal(await page.locator('#nw-goto').inputValue(), '3');
+    assert.equal(await painel.locator('[aria-current=true]').getAttribute('aria-label'), 'Slide 3 — Título 3');
+
+    await painel.getByRole('button', { name: 'Slide 3 — Título 3' }).press('Escape');
+    assert.equal(await painel.isHidden(), true);
+    assert.equal(await page.locator('#nw-miniaturas-btn').evaluate((el) => el === document.activeElement), true);
+    await page.locator('#nw-goto').fill('1');
+    await page.locator('#nw-goto').press('Enter');
+    assert.equal(await page.locator('#nw-goto').inputValue(), '1');
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await movimento.click();
+    await movimento.press('ArrowRight');
+    assert.equal(await page.locator('#nw-goto').inputValue(), '1', 'com movimento ligado, as setas avançam por etapa');
+    await movimento.press('ArrowRight');
+    assert.equal(await page.locator('#nw-goto').inputValue(), '2', 'a preferência reduzida pula a transição, mantendo as etapas');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#nw-miniaturas-btn').click();
+    await page.waitForFunction(() => {
+      const palco = document.querySelector('#nw-stage').getBoundingClientRect();
+      const tela = document.querySelector('#nw-viewport').getBoundingClientRect();
+      return palco.left >= tela.left - 1 && palco.right <= tela.right + 1 && palco.height > 0;
+    });
+    assert.deepEqual(erros, []);
+  } finally {
+    await browser?.close();
+    fs.rmSync(pasta, { recursive: true, force: true });
   }
 });

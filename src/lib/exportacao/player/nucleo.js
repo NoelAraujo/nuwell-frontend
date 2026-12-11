@@ -28,7 +28,7 @@
   // A mesma faixa do editor: fora dela o texto ficaria num zoom e as imagens em outro.
   var zoomMin = Number(cfg.zoomMin) || 0.5;
   var zoomMax = Number(cfg.zoomMax) || 5;
-  var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var preferenciaMovimento = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
 
   stage.style.setProperty('--nw-slide-w', slideW + 'px');
   stage.style.setProperty('--nw-slide-h', slideH + 'px');
@@ -44,10 +44,12 @@
   var prevBtn = document.getElementById('nw-prev-btn');
   var nextBtn = document.getElementById('nw-next-btn');
   var fsBtn = document.getElementById('nw-fs-btn');
+  var movimentoBtn = document.getElementById('nw-movimento-btn');
 
   var currentIndex = 0;
   var currentStep = 0;
-  var busy = false;
+  var movimentoAtivo = true;
+  var interromperTransicao = null;
   var hudTimer = 0;
 
   function fitStage() {
@@ -83,6 +85,7 @@
   function applyStep(index, step, direction) {
     var wrap = wraps[index];
     if (!wrap) return;
+    if (!movimentoAtivo) step = Number.MAX_SAFE_INTEGER;
     var frags = wrap.querySelectorAll('[data-fragment-index]');
     var activeFrag = null;
     for (var i = 0; i < frags.length; i++) {
@@ -91,16 +94,19 @@
       var cnt = parseInt(el.getAttribute('data-fragment-step-count') || '1', 10);
       var end = start + Math.max(1, cnt) - 1;
       var state = step > end ? 'past' : step >= start ? 'current' : 'future';
+      if (state === 'future') el.setAttribute('aria-hidden', 'true');
+      else if (el.getAttribute('data-fragment-state') === 'future') el.removeAttribute('aria-hidden');
       el.setAttribute('data-fragment-state', state);
       if (state === 'current' && !activeFrag) activeFrag = el;
     }
-    if (typeof plugins.applyMorph === 'function') plugins.applyMorph(wrap, step, direction);
+    var reduzirMovimento = !movimentoAtivo || (preferenciaMovimento && preferenciaMovimento.matches);
+    if (!reduzirMovimento && typeof plugins.applyMorph === 'function') plugins.applyMorph(wrap, step, direction);
     if (typeof plugins.applyEtapas === 'function') plugins.applyEtapas(wrap, step);
     if (activeFrag && typeof activeFrag.scrollIntoView === 'function') {
       var scroller = activeFrag.closest('[data-rolagem]');
       if (scroller) {
         try {
-          activeFrag.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'nearest' });
+          activeFrag.scrollIntoView({ behavior: reduzirMovimento ? 'auto' : 'smooth', block: 'nearest' });
         } catch (_e) {
           /* ignore */
         }
@@ -240,6 +246,7 @@
 
   function updateHud() {
     if (gotoEl) gotoEl.value = String(currentIndex + 1);
+    if (marcarMiniatura) marcarMiniatura(currentIndex);
     if (progressEl) {
       var pct = wraps.length > 1 ? (currentIndex / (wraps.length - 1)) * 100 : 100;
       progressEl.style.width = pct.toFixed(1) + '%';
@@ -262,7 +269,7 @@
     }, 2200);
   }
 
-  function runCssTransition(fromWrap, toWrap, preset, direction, speed) {
+  function runCssTransition(fromWrap, toWrap, preset, direction, speed, signal) {
     var baseMs = preset === 'cube' ? 560 : preset === 'flip' ? 520 : 420;
     var ms = Math.max(120, Math.round(baseMs / Math.max(0.25, speed || 1)));
     stage.setAttribute('data-tx', preset);
@@ -280,15 +287,19 @@
     toWrap.classList.add('is-active');
 
     return new Promise(function (resolve) {
-      setTimeout(function () {
+      function terminar() {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', terminar);
         fromWrap.classList.remove('is-leaving', 'to-prev', 'to-next');
         resolve();
-      }, ms + 30);
+      }
+      var timer = setTimeout(terminar, ms + 30);
+      signal.addEventListener('abort', terminar, { once: true });
     });
   }
 
   function goToSlide(targetIndex, startAtEnd, directionOverride) {
-    if (busy) return;
+    if (interromperTransicao) return;
     if (targetIndex < 0 || targetIndex >= wraps.length || targetIndex === currentIndex) return;
     var direction = directionOverride || (targetIndex > currentIndex ? 1 : -1);
     var fromWrap = wraps[currentIndex];
@@ -302,7 +313,7 @@
     var preset = meta.transition || cfg.transition || 'fade';
     var speed = meta.transitionSpeed || cfg.transitionSpeed || 1;
 
-    if (reducedMotion || preset === 'none') {
+    if (!movimentoAtivo || (preferenciaMovimento && preferenciaMovimento.matches) || preset === 'none') {
       fromWrap.classList.remove('is-active');
       toWrap.classList.add('is-active');
       currentIndex = targetIndex;
@@ -311,25 +322,31 @@
       return;
     }
 
-    busy = true;
-    var done = function () {
+    var controller = new AbortController();
+    function interromper() {
+      controller.abort();
+      done();
+    }
+    function done() {
+      if (interromperTransicao !== interromper) return;
+      interromperTransicao = null;
       currentIndex = targetIndex;
       currentStep = nextStep;
-      busy = false;
       updateHud();
-    };
+    }
+    interromperTransicao = interromper;
 
     if (typeof plugins.runFlowTransition === 'function' && plugins.isFlowPreset && plugins.isFlowPreset(preset)) {
-      Promise.resolve(plugins.runFlowTransition(stage, fromWrap, toWrap, preset, direction, speed)).then(done, done);
+      Promise.resolve(plugins.runFlowTransition(stage, fromWrap, toWrap, preset, direction, speed, controller.signal)).then(done, done);
     } else {
-      runCssTransition(fromWrap, toWrap, preset, direction, speed).then(done, done);
+      runCssTransition(fromWrap, toWrap, preset, direction, speed, controller.signal).then(done, done);
     }
   }
 
   function next() {
-    if (busy) return;
+    if (interromperTransicao) return;
     var total = stepCountFor(currentIndex);
-    if (currentStep + 1 < total) {
+    if (movimentoAtivo && currentStep + 1 < total) {
       currentStep += 1;
       applyStep(currentIndex, currentStep, 1);
       return;
@@ -340,8 +357,8 @@
   }
 
   function prev() {
-    if (busy) return;
-    if (currentStep > 0) {
+    if (interromperTransicao) return;
+    if (movimentoAtivo && currentStep > 0) {
       currentStep -= 1;
       applyStep(currentIndex, currentStep, -1);
       return;
@@ -371,6 +388,10 @@
     }
   }
 
+  var marcarMiniatura = typeof plugins.criarPainelMiniaturas === 'function'
+    ? plugins.criarPainelMiniaturas(root, wraps, slideW, slideH, zoomDaCaptura, goToSlide)
+    : null;
+
   // Inicializa slide inicial via hash (#slide=N)
   var hashMatch = /^#slide=(\d+)$/.exec(location.hash || '');
   if (hashMatch) {
@@ -387,6 +408,7 @@
   showHudTemporarily();
 
   window.addEventListener('resize', fitStage);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fitStage).observe(viewport);
   document.addEventListener('fullscreenchange', fitStage);
   root.addEventListener('mousemove', showHudTemporarily, { passive: true });
   root.addEventListener('touchstart', showHudTemporarily, { passive: true });
@@ -396,11 +418,21 @@
   if (notesBtn) notesBtn.addEventListener('click', toggleNotes);
   if (notesClose) notesClose.addEventListener('click', toggleNotes);
   if (fsBtn) fsBtn.addEventListener('click', toggleFullscreen);
+  if (movimentoBtn) movimentoBtn.addEventListener('click', function () {
+    movimentoAtivo = !movimentoAtivo;
+    movimentoBtn.setAttribute('aria-checked', String(movimentoAtivo));
+    root.toggleAttribute('data-nw-movimento-desligado', !movimentoAtivo);
+    if (interromperTransicao) interromperTransicao();
+    if (!movimentoAtivo && typeof stage.getAnimations === 'function') {
+      stage.getAnimations({ subtree: true }).forEach(function (animacao) { animacao.cancel(); });
+    }
+    applyStep(currentIndex, currentStep, 1);
+  });
   if (gotoEl) {
     var irParaDigitado = function () {
       var pedido = parseInt(gotoEl.value, 10);
       if (pedido >= 1) goToSlide(Math.min(pedido, wraps.length) - 1);
-      if (!busy) gotoEl.value = String(currentIndex + 1);
+      if (!interromperTransicao) gotoEl.value = String(currentIndex + 1);
     };
     gotoEl.addEventListener('focus', function () {
       gotoEl.select();
@@ -421,7 +453,10 @@
   }
 
   document.addEventListener('keydown', function (e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.target instanceof Element) {
+      if (e.target.closest('input,textarea,select,[contenteditable]')) return;
+      if ((e.key === ' ' || e.key === 'Enter') && e.target.closest('button,a[href]')) return;
+    }
     if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown' || e.key === 'Enter') {
       e.preventDefault();
       next();
