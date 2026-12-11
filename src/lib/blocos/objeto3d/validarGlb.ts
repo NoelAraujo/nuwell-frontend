@@ -245,6 +245,10 @@ export async function validarGlb(arquivo: Blob): Promise<EstatisticasGlb> {
     texturas: doc.textures?.length ?? 0,
     texturaMaior,
     extensoes: [...new Set<string>([...(doc.extensionsUsed ?? []), ...(doc.extensionsRequired ?? [])])],
-    clipes: (doc.animations ?? []).map((a: Json, i: number) => a.name || `Clipe ${i + 1}`),
+    // Clipe sem canal não move nada; o FBX do Unity/Mixamo exporta um "Take 001" vazio.
+    // Sai da lista antes de numerar, para o nome do clipe sem nome bater com o do carregador.
+    clipes: (doc.animations ?? [])
+      .filter((a: Json) => Array.isArray(a?.channels) && a.channels.length > 0)
+      .map((a: Json, i: number) => a.name || `Clipe ${i + 1}`),
   };
 }

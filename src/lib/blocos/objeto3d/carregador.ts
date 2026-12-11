@@ -122,8 +122,14 @@ export async function decodificarGlb(
       descartarModelo(resultado.scene);
       signal.throwIfAborted();
     }
-    resultado.animations.forEach((clipe, indice) => {
-      if (!clipe.name) clipe.name = `Clipe ${indice + 1}`;
+    // Clipe sem trilha não move nada (o FBX do Unity/Mixamo traz um "Take 001" vazio). Sai do player,
+    // e os nomes vêm da lista do validador: o GLTFLoader chama clipe sem nome de `animation_N`, e a
+    // pessoa escolhe pelo nome que vê no estúdio.
+    const filtrados = resultado.animations.filter((clipe) => clipe.tracks.length > 0);
+    resultado.animations = filtrados.map((clipe, indice) => {
+      clipe.name =
+        stats.clipes.length === filtrados.length ? stats.clipes[indice]! : clipe.name || `Clipe ${indice + 1}`;
+      return clipe;
     });
     return resultado;
   } finally {
