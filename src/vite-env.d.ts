@@ -9,3 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_BACKEND_ENABLED?: string;
   readonly VITE_COLAB?: string;
 }
+
+declare module 'virtual:nuwell-player-3d' {
+  const codigo: string;
+  export default codigo;
+}

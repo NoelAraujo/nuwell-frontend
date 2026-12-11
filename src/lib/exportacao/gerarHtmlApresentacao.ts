@@ -14,6 +14,8 @@ export interface ScriptsPlayerHtml {
   flow?: string;
   morph?: string;
   etapas?: string;
+  midia?: string;
+  objeto3d?: string;
   /** Núcleo do encaixe de conteúdo, já como script (`comoScriptDeEncaixe`). */
   encaixe?: string;
 }
@@ -193,6 +195,8 @@ function montarDocumentoHtml(
   }
   if (opcoes.scripts.encaixe) scripts.push({ nome: 'player-encaixe', codigo: opcoes.scripts.encaixe });
   scripts.push({ nome: 'player-core', codigo: opcoes.scripts.nucleo });
+  if (opcoes.scripts.midia) scripts.push({ nome: 'player-midia', codigo: opcoes.scripts.midia });
+  if (opcoes.scripts.objeto3d) scripts.push({ nome: 'player-objeto3d', codigo: opcoes.scripts.objeto3d });
 
   const config = {
     width: opcoes.width,
@@ -236,7 +240,7 @@ function montarDocumentoHtml(
       ? `<script>window.__NUWELL_ASSETS__=${serializarJsonSeguro(assetsInline)};</script>`
       : '';
 
-  const scriptsHtml = scripts.map((s) => `<script data-nw-module="${s.nome}">\n${s.codigo}\n</script>`).join('\n');
+  const scriptsHtml = scripts.map((s) => `<script data-nw-module="${s.nome}">\n${s.codigo.replace(/<\/script/gi, '<\\/script')}\n</script>`).join('\n');
 
   const html = `<!DOCTYPE html>
 <html lang="${escaparHtml(opcoes.idioma)}" data-theme="${escaparHtml(opcoes.tema)}" style="--accent:${escaparHtml(opcoes.accent)};--deck-accent:${escaparHtml(opcoes.accent)}">
@@ -294,10 +298,15 @@ export function gerarHtmlApresentacao(opcoes: OpcoesGeracaoHtml): ResultadoHtmlU
 }
 
 /** Gera um pacote `.zip` com `index.html` + pasta `assets/` (ideal para decks com mídia pesada). */
-export function gerarZipApresentacao(opcoes: OpcoesGeracaoHtml): ResultadoHtmlZip {
+export function prepararEntradasZipHtml(opcoes: OpcoesGeracaoHtml) {
   const sanitizados = opcoes.slides.map((s) => sanitizarHtmlSlide(s.html));
   const { slides, arquivosAssets } = extrairImagensParaZip(sanitizados);
   const { html, modulosIncluidos } = montarDocumentoHtml(opcoes, slides, {});
+  return { html, arquivosAssets, modulosIncluidos };
+}
+
+export function gerarZipApresentacao(opcoes: OpcoesGeracaoHtml): ResultadoHtmlZip {
+  const { html, arquivosAssets, modulosIncluidos } = prepararEntradasZipHtml(opcoes);
   const htmlBytes = strToU8(html);
   const entradas: Record<string, Uint8Array> = {
     'index.html': htmlBytes,

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { brotli } from './vite/brotli.ts';
+import { player3d } from './vite/player3d.ts';
 import { projetos } from './vite/projetos.ts';
 
 const PORTA = Number(process.env.PORT ?? 5190);
@@ -91,7 +92,7 @@ export default defineConfig(({ mode }) => {
   return {
     // `projetos()`: a pasta `projetos/<nome>/deck.ndjson` e a API dela (só no dev).
     // `brotli()`: o build sai com `.br` ao lado de cada arquivo de texto, e o preview os serve.
-    plugins: [rotasIniciais(), svelte(), projetos(), brotli(), cacheDoServidor()],
+    plugins: [rotasIniciais(), svelte(), player3d(), projetos(), brotli(), cacheDoServidor()],
     define: { __APP_VERSION__: JSON.stringify(VERSAO) },
     // O worker TikZ carrega o núcleo por import() em um chunk separado.
     worker: { format: 'es' },

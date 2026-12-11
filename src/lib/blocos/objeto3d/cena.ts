@@ -20,6 +20,7 @@ export interface RotuloProjetado {
   visivel: boolean;
 }
 export interface PonteCena {
+  decoders?: Record<string, string>;
   camera?: (camera: DadosObjeto3d['camera']) => boolean;
   invalidar: () => void;
   interagir: () => void;
@@ -94,7 +95,7 @@ async function lerModelo(url: string, signal: AbortSignal, ponte: PonteCena) {
   const avisos = avisosCapacidade(stats, capacidade);
   if (avisos.length && !(await ponte.aviso(avisos))) throw new DOMException('Carregamento cancelado.', 'AbortError');
   signal.throwIfAborted();
-  const gltf = await decodificarGlb(blob, stats, signal, renderer);
+  const gltf = await decodificarGlb(blob, stats, signal, renderer, ponte.decoders);
   return { gltf, stats, capacidade, renderer };
 }
 
