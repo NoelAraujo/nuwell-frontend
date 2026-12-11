@@ -94,9 +94,6 @@ export async function salvarProjeto(nome: string, texto: string, revisao: string
 
 /** Grava um asset binário no projeto e devolve a referência persistente do deck. */
 export async function salvarImagemProjeto(nomeProjeto: string, arquivo: string, blob: Blob, signal?: AbortSignal): Promise<string> {
-  if (pasta === 'videos' && (blob.size === 0 || blob.size > LIMITE_VIDEO_PROJETO)) {
-    return Promise.reject(new Error(blob.size === 0 ? 'O vídeo está vazio.' : 'O vídeo excede o limite de 600 MB.'));
-  }
   if (modoArmazenamento.ehNavegador) {
     if (signal?.aborted) throw new DOMException('Envio cancelado.', 'AbortError');
     return bancoNavegador.salvarAsset(nomeProjeto, 'imagens', arquivo, blob);
@@ -172,6 +169,9 @@ export async function alterarPastaServidor(pasta: string | null): Promise<{ ok: 
 
 /** Envio binário em fluxo pelo navegador, progresso real e cancelamento. */
 export function salvarAssetProjeto(projeto: string, pasta: PastaAsset, arquivo: string, blob: Blob, signal?: AbortSignal, progresso?: (fracao: number) => void): Promise<string> {
+  if (pasta === 'videos' && (blob.size === 0 || blob.size > LIMITE_VIDEO_PROJETO)) {
+    return Promise.reject(new Error(blob.size === 0 ? 'O vídeo está vazio.' : 'O vídeo excede o limite de 600 MB.'));
+  }
   if (modoArmazenamento.ehNavegador) {
     if (signal?.aborted) return Promise.reject(new DOMException('Envio cancelado.', 'AbortError'));
     return bancoNavegador.salvarAsset(projeto, pasta, arquivo, blob, progresso);

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
+  import Icon from '../../components/Icon.svelte';
   import { LIMITE_VIDEO_PROJETO, tipoDoAsset } from '../../deck/projetos.ts';
   import { salvarAssetProjeto } from '../../projetos/api.ts';
   import { modoArmazenamento } from '../../projetos/modoArmazenamento.svelte.ts';
@@ -61,7 +62,7 @@
         },
   );
 
-  let selecionador: HTMLInputElement;
+  let selecionador = $state<HTMLInputElement>();
   let operacao = $state<AbortController>();
   let progresso = $state<number>();
   let erroEnvio = $state('');
@@ -131,9 +132,9 @@
   {#if ferramenta === 'videoSource' || !ferramenta}
     <div class="studio-control-field">
       <input bind:this={selecionador} type="file" accept=".mp4,.webm,video/mp4,video/webm" hidden onchange={enviar} />
-      <div class="video-acoes">
-        <button type="button" onclick={() => selecionador.click()} disabled={Boolean(operacao)}>
-          {ingles ? 'Upload video' : 'Enviar vídeo'}
+      <div class="studio-control-actions">
+        <button type="button" onclick={() => selecionador?.click()} disabled={Boolean(operacao)}>
+          <Icon name="image" />{ingles ? 'Upload video' : 'Enviar vídeo'}
         </button>
         {#if operacao && !modoArmazenamento.ehNavegador}
           <button type="button" onclick={() => operacao?.abort()}>{ingles ? 'Cancel' : 'Cancelar'}</button>
@@ -246,12 +247,6 @@
 </div>
 
 <style>
-  .video-acoes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
   progress {
     width: 100%;
   }
