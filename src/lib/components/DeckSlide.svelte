@@ -53,6 +53,7 @@
     palette,
   } from '../block-studio/cores';
   import { lerCorHarmonica } from '../coresHarmonicas';
+  import { corMediaConhecida, medirCorMedia, tomDoFundo } from '../deck/tomDaImagem';
   import { autoEmbed } from '../state/autoEmbed.svelte';
   import { detectarUrlSolta } from '../blocos/urlStandalone';
   import { recompoerFiguraHarmonica, temCorHarmonicaNaFigura } from '../blocos/figura/recompoerHarmonia';
@@ -611,6 +612,21 @@
     return valor;
   }
 
+  /** Cor média da imagem de fundo, medida depois que ela carrega (ver `tomDaImagem.ts`). */
+  let corMediaDoFundo = $state<{ src: string; cor: string | null } | null>(null);
+  $effect(() => {
+    const fundo = slide.fundo;
+    const src = fundo?.tipo === 'imagem' ? fundo.imagem?.trim() : undefined;
+    if (!src || corMediaConhecida(src) !== undefined) return;
+    let vivo = true;
+    void medirCorMedia(src).then((cor) => {
+      if (vivo) corMediaDoFundo = { src, cor };
+    });
+    return () => {
+      vivo = false;
+    };
+  });
+
   const fundoSlide = $derived.by(() => {
     void accent.value;
     const f = slide.fundo;
@@ -619,6 +635,7 @@
     const imagem = f.tipo === 'imagem' && f.imagem?.trim() ? f.imagem.trim() : undefined;
     if (!cor && !imagem) return null;
     let tone: 'dark' | 'light' | undefined;
+    let medido: { tone: 'dark' | 'light'; backdrop: string } | undefined;
     if (cor) {
       const efetiva = compositeOver(cor, '#ffffff');
       const autoTone = melhorTomContraste(cor, '#ffffff');
@@ -626,12 +643,20 @@
       else if (f.texto === 'escuro' && contrastRatio(INK_ESCURO, efetiva) >= 4.5) tone = 'light';
       else tone = autoTone;
     } else if (imagem) {
+      // Sem escolha explícita, o tom vem do que a imagem mostra (opacidade e véu inclusos);
+      // enquanto ela não foi medida, vale a regra antiga.
+      const media = corMediaDoFundo?.src === imagem ? corMediaDoFundo.cor : corMediaConhecida(imagem);
+      if (f.texto !== 'claro' && f.texto !== 'escuro' && media)
+        medido = tomDoFundo({ media, opacidade: f.opacidade, veu: f.veu });
       if (f.texto === 'claro') tone = 'dark';
       else if (f.texto === 'escuro') tone = 'light';
+      else if (medido) tone = medido.tone;
       else if (f.veu?.cor === 'claro' && f.veu.intensidade >= 0.35) tone = 'light';
       else tone = 'dark';
     }
-    const backdrop = cor ? compositeOver(cor, '#ffffff') : tone === 'light' ? '#ffffff' : '#0a1218';
+    const backdrop = cor
+      ? compositeOver(cor, '#ffffff')
+      : (medido?.backdrop ?? (tone === 'light' ? '#ffffff' : '#0a1218'));
     const veuIntensidade = f.veu?.intensidade ?? 0;
     const veuBg =
       veuIntensidade > 0
