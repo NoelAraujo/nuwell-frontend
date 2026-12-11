@@ -1,14 +1,20 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
+  import { LIMITE_VIDEO_PROJETO, tipoDoAsset } from '../../deck/projetos.ts';
+  import { salvarAssetProjeto } from '../../projetos/api.ts';
+  import { modoArmazenamento } from '../../projetos/modoArmazenamento.svelte.ts';
   import { resolveVideoEmbed } from '../../blocos/video/embed';
   import type { DadosVideo } from '../../blocos/video/modelo';
 
   let {
     dados,
+    projeto,
     ferramenta,
     idioma = 'pt-BR',
     atualizar,
   }: {
     dados: DadosVideo;
+    projeto: string;
     ferramenta: string;
     idioma?: 'pt-BR' | 'en-US';
     atualizar: (patch: Partial<DadosVideo>, unset?: string[]) => void;
@@ -55,6 +61,52 @@
         },
   );
 
+  let selecionador: HTMLInputElement;
+  let operacao = $state<AbortController>();
+  let progresso = $state<number>();
+  let erroEnvio = $state('');
+  let nomeArquivo = $state('');
+
+  onDestroy(() => operacao?.abort());
+
+  async function enviar(evento: Event) {
+    const input = evento.currentTarget as HTMLInputElement;
+    const arquivo = input.files?.[0];
+    input.value = '';
+    if (!arquivo || operacao) return;
+    erroEnvio = '';
+    const extensao = /\.(mp4|webm)$/i.exec(arquivo.name)?.[1]?.toLowerCase();
+    const id = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, '0')).join('');
+    const nome = `video-${id}.${extensao}`;
+    const tipo = tipoDoAsset('videos', nome);
+    if (!tipo || !arquivo.size || arquivo.size > LIMITE_VIDEO_PROJETO) {
+      erroEnvio = ingles ? 'Choose a non-empty MP4 or WebM up to 600 MB.' : 'Escolha um vídeo MP4 ou WebM de até 600 MB.';
+      return;
+    }
+
+    const controle = new AbortController();
+    const destino = projeto;
+    const navegador = modoArmazenamento.ehNavegador;
+    operacao = controle;
+    progresso = undefined;
+    nomeArquivo = arquivo.name;
+    try {
+      await salvarAssetProjeto(
+        destino, 'videos', nome, arquivo.slice(0, arquivo.size, tipo), controle.signal,
+        navegador ? undefined : (fracao) => { progresso = fracao < 1 ? fracao : undefined; },
+      );
+      if (!controle.signal.aborted && destino === projeto) definirUrl(`videos/${nome}`);
+    } catch (erro) {
+      if (!controle.signal.aborted) {
+        erroEnvio = erro instanceof DOMException && erro.name === 'QuotaExceededError'
+          ? (ingles ? 'There is not enough browser storage for this video.' : 'Falta espaço no navegador para guardar este vídeo.')
+          : erro instanceof Error ? erro.message : (ingles ? 'Could not save the video.' : 'Não foi possível guardar o vídeo.');
+      }
+    } finally {
+      operacao = undefined;
+    }
+  }
+
   function definirUrl(valor: string) {
     atualizar({ url: valor.trim() });
   }
@@ -78,11 +130,36 @@
 <div class="video-estudio studio-control-stack">
   {#if ferramenta === 'videoSource' || !ferramenta}
     <div class="studio-control-field">
+      <input bind:this={selecionador} type="file" accept=".mp4,.webm,video/mp4,video/webm" hidden onchange={enviar} />
+      <div class="video-acoes">
+        <button type="button" onclick={() => selecionador.click()} disabled={Boolean(operacao)}>
+          {ingles ? 'Upload video' : 'Enviar vídeo'}
+        </button>
+        {#if operacao && !modoArmazenamento.ehNavegador}
+          <button type="button" onclick={() => operacao?.abort()}>{ingles ? 'Cancel' : 'Cancelar'}</button>
+        {/if}
+      </div>
+      {#if operacao}
+        <p class="studio-control-note" role="status">{ingles ? 'Saving' : 'Guardando'} {nomeArquivo}</p>
+        {#if progresso === undefined}
+          <progress aria-label={ingles ? 'Saving video' : 'Guardando vídeo'}></progress>
+        {:else}
+          <progress max="1" value={progresso} aria-label={ingles ? 'Upload progress' : 'Progresso do envio'}></progress>
+        {/if}
+      {:else if erroEnvio}
+        <p class="studio-control-note" role="alert">{erroEnvio}</p>
+      {:else}
+        <p class="studio-control-note">{ingles ? 'MP4 or WebM up to 600 MB' : 'MP4 ou WebM de até 600 MB'}</p>
+      {/if}
+    </div>
+
+    <div class="studio-control-field">
       <label for="video-studio-url"><b>{palavras.url}</b></label>
       <input
         id="video-studio-url"
         type="url"
         value={dados.url}
+        disabled={Boolean(operacao)}
         placeholder={palavras.urlPlaceholder}
         oninput={(e) => definirUrl(e.currentTarget.value)}
       />
@@ -169,6 +246,16 @@
 </div>
 
 <style>
+  .video-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  progress {
+    width: 100%;
+  }
+
   .video-estudio {
     padding-top: 8px;
   }

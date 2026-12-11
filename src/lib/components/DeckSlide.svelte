@@ -1245,6 +1245,7 @@
           <section {...blockAttributes(block)}>
             <VideoBloco
               dados={block.data}
+              {projeto}
               editavel={!presentation && !ariaHidden && !swap}
               idioma={idioma.atual}
               onatualizar={(proximo) => {

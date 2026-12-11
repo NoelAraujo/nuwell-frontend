@@ -3,7 +3,7 @@
 // divergir sobre o que é um projeto válido, e é justamente aí que se escapa da pasta.
 
 import { diagnostico } from '../diagnostico/diagnostico.svelte';
-import { urlDoAsset, type PastaAsset, urlDaImagem, urlDeImagemPorEndereco, urlDoProjeto, urlDosProjetos, type ProjetoNoDisco, type ResumoDeProjeto } from '../deck/projetos.ts';
+import { LIMITE_VIDEO_PROJETO, urlDoAsset, tipoDoAsset, type PastaAsset, urlDaImagem, urlDeImagemPorEndereco, urlDoProjeto, urlDosProjetos, type ProjetoNoDisco, type ResumoDeProjeto } from '../deck/projetos.ts';
 import { bancoNavegador } from './bancoNavegador';
 import { modoArmazenamento } from './modoArmazenamento.svelte';
 
@@ -94,6 +94,9 @@ export async function salvarProjeto(nome: string, texto: string, revisao: string
 
 /** Grava um asset binário no projeto e devolve a referência persistente do deck. */
 export async function salvarImagemProjeto(nomeProjeto: string, arquivo: string, blob: Blob, signal?: AbortSignal): Promise<string> {
+  if (pasta === 'videos' && (blob.size === 0 || blob.size > LIMITE_VIDEO_PROJETO)) {
+    return Promise.reject(new Error(blob.size === 0 ? 'O vídeo está vazio.' : 'O vídeo excede o limite de 600 MB.'));
+  }
   if (modoArmazenamento.ehNavegador) {
     if (signal?.aborted) throw new DOMException('Envio cancelado.', 'AbortError');
     return bancoNavegador.salvarAsset(nomeProjeto, 'imagens', arquivo, blob);
@@ -179,7 +182,7 @@ export function salvarAssetProjeto(projeto: string, pasta: PastaAsset, arquivo: 
     const abortar = () => req.abort();
     if (signal?.aborted) { reject(signal.reason); return; }
     req.open('PUT', destino);
-    req.setRequestHeader('content-type', pasta === 'modelos' ? 'model/gltf-binary' : (blob.type || 'image/png'));
+    req.setRequestHeader('content-type', pasta === 'imagens' ? (blob.type || 'image/png') : tipoDoAsset(pasta, arquivo)!);
     req.upload.onprogress = e => { if (e.lengthComputable) progresso?.(e.loaded / e.total); };
     const fim = () => signal?.removeEventListener('abort', abortar);
     req.onload = () => { fim(); if (req.status >= 200 && req.status < 300) resolve(destino); else { let erro = ''; try { erro = JSON.parse(req.responseText).erro; } catch {} reject(new Error(erro || `Falha no upload (${req.status}). Tente novamente.`)); } };

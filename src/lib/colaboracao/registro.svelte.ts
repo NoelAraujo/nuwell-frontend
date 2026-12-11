@@ -20,11 +20,12 @@ export interface SessaoNoEditor {
   gravar(): void;
 }
 
-export const colaboracao = $state<{ sessao: SessaoNoEditor | null; versao: number; ativos: number }>({
+export const colaboracao = $state<{ sessao: SessaoNoEditor | null; versao: number; ativos: number; videos: Record<string, number> }>({
   sessao: null,
   versao: 0,
   /** Sobe quando um arquivo de projeto (modelo 3D) chega da sala: os blocos tentam abrir de novo. */
   ativos: 0,
+  videos: {},
 });
 
 export const camposLigados = new WeakMap<Element, CampoLigado>();

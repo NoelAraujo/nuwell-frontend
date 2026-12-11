@@ -12,8 +12,11 @@ import {
   arquivoValido,
   assetValido,
   nomeValido,
+  ROTA,
   slugDoTitulo,
   tipoDaImagem,
+  tipoDoAsset,
+  urlDoAsset,
   type PastaAsset,
   type ProjetoNoDisco,
   type ResumoDeProjeto,
@@ -216,8 +219,8 @@ async function transacaoIDB<T>(
     return await new Promise<T>((resolver, rejeitar) => {
       const tx = db.transaction(storeName, modo);
       const req = exec(tx.objectStore(storeName));
-      req.onsuccess = () => resolver(req.result);
-      req.onerror = () => rejeitar(req.error ?? new Error('Erro na transação do IndexedDB.'));
+      tx.oncomplete = () => resolver(req.result);
+      tx.onabort = () => rejeitar(tx.error ?? new Error('Erro na transação do IndexedDB.'));
     });
   } finally {
     db.close();
@@ -528,11 +531,20 @@ export class BancoNavegador {
     if (slug !== nome && (await this.#backend.lerDeckBruto(slug))) {
       return { ok: false, erro: `Já existe uma apresentação com o identificador "${slug}".` };
     }
+    let texto = atual.texto;
+    if (slug !== nome) {
+      const prefixo = `${ROTA}/${nome}/videos/`;
+      const prefixoNovo = `${ROTA}/${slug}/videos/`;
+      await this.#copiarVideos(nome, slug, texto);
+      texto = texto.replaceAll(prefixo, prefixoNovo);
+    }
     const modificadoEm = new Date().toISOString();
     const novoDeck: RegistroDeckNavegador = {
       ...atual,
       nome: slug,
       modificadoEm,
+      texto,
+      revisao: texto === atual.texto ? atual.revisao : hashTexto(texto),
     };
     await this.#backend.gravarDeck(novoDeck);
     if (slug !== nome) {
@@ -549,6 +561,19 @@ export class BancoNavegador {
     return { ok: true, nome: slug, revisao: novoDeck.revisao, texto: novoDeck.texto };
   }
 
+  async #copiarVideos(origem: string, destino: string, texto: string): Promise<void> {
+    if (!texto.includes('videos/')) return;
+    const assets = await this.#backend.listarAssets?.(origem) ?? [];
+    for (const video of assets) {
+      if (video.pasta !== 'videos' || !texto.includes(`videos/${video.arquivo}`)) continue;
+      await this.#backend.gravarAsset({
+        ...video,
+        projeto: destino,
+        chave: `${destino}/videos/${video.arquivo}`,
+      });
+    }
+  }
+
   async salvarAsset(
     projeto: string,
     pasta: PastaAsset,
@@ -557,7 +582,7 @@ export class BancoNavegador {
     progresso?: (fracao: number) => void,
   ): Promise<string> {
     progresso?.(0.25);
-    const tipo = pasta === 'modelos' ? 'model/gltf-binary' : (blob.type || 'image/png');
+    const tipo = pasta === 'imagens' ? (blob.type || 'image/png') : tipoDoAsset(pasta, arquivo)!;
     await this.#backend.gravarAsset({
       chave: `${projeto}/${pasta}/${arquivo}`,
       projeto,
@@ -566,6 +591,10 @@ export class BancoNavegador {
       tipo,
       blob,
     });
+    if (pasta === 'videos') {
+      progresso?.(1);
+      return urlDoAsset(projeto, pasta, arquivo);
+    }
     progresso?.(0.85);
     let url: string;
     if (pasta === 'imagens' && typeof FileReader !== 'undefined') {
@@ -593,13 +622,14 @@ export class BancoNavegador {
   }
 
   /** Lista os assets já gravados do projeto com uma URL de leitura para cada um. */
-  async listarAssets(projeto: string): Promise<Array<{ pasta: PastaAsset; arquivo: string; url: string }>> {
+  async listarAssets(projeto: string): Promise<Array<{ pasta: 'imagens' | 'modelos'; arquivo: string; url: string }>> {
     if (!nomeValido(projeto)) return [];
     const registros = (await this.#backend.listarAssets?.(projeto)) ?? [];
-    const saida: Array<{ pasta: PastaAsset; arquivo: string; url: string }> = [];
+    const saida: Array<{ pasta: 'imagens' | 'modelos'; arquivo: string; url: string }> = [];
     for (const registro of registros) {
       if (!assetValido(registro.pasta, registro.arquivo)) continue;
       let url: string;
+      if (registro.pasta === 'videos') continue;
       if (registro.pasta === 'imagens' && typeof FileReader !== 'undefined') {
         url = await blobParaDataUrl(registro.blob);
       } else if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
@@ -748,6 +778,8 @@ export class BancoNavegador {
             } else {
               texto = orig.texto;
             }
+            await this.#copiarVideos(comando.origemId, id, texto);
+            texto = texto.replaceAll(`${ROTA}/${comando.origemId}/videos/`, `${ROTA}/${id}/videos/`);
           }
         }
         if (!texto) {
