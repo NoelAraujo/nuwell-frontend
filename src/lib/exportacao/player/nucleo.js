@@ -123,6 +123,8 @@
     var imgs = stage.querySelectorAll('img[data-nw-base-w]');
     for (var i = 0; i < imgs.length; i++) {
       var img = imgs[i];
+      // A imagem que segue o quadro da figura é refeita com a legenda, no encaixe do slide.
+      if (encaixe && img.hasAttribute('data-ajuste-quadro')) continue;
       var original = estiloCapturado(img);
       // No zoom da exportação, a imagem fica exatamente como no editor.
       img.setAttribute('style', original);
@@ -178,10 +180,37 @@
     encaixe.encaixarBloco(bloco, { vertical: vertical, teto: 1, originais: originais, medidor: medidor });
   }
 
+  /** Figura: a legenda divide o quadro com a imagem; as duas são refeitas juntas, como no editor. */
+  function reencaixarFiguras(wrap) {
+    var legendas = Array.prototype.filter.call(wrap.querySelectorAll('.d-photo > figcaption'), function (legenda) {
+      return Boolean(legenda.style.fontSize || legenda.hasAttribute('data-nw-estilo'));
+    });
+    var imagens = wrap.querySelectorAll('img[data-ajuste-quadro]');
+    var todos = legendas.concat(Array.prototype.slice.call(imagens));
+    todos.forEach(function (elemento) {
+      elemento.setAttribute('style', estiloCapturado(elemento));
+    });
+    if (zoom === zoomDaCaptura) return;
+    // A imagem ocupa o que a legenda deixa, e a legenda mede a área da imagem: duas voltas estabilizam.
+    for (var volta = 0; volta < 2; volta++) {
+      legendas.forEach(function (legenda) {
+        if (!legenda.hidden) encaixe.encaixarLegenda(legenda);
+      });
+      Array.prototype.forEach.call(imagens, function (img) {
+        var estilo = getComputedStyle(img);
+        var escala =
+          (parseFloat(estilo.getPropertyValue('--deck-content-scale')) || 1) *
+          (parseFloat(estilo.getPropertyValue('--deck-slide-content-scale')) || 1);
+        encaixe.encaixarImagemNoQuadro(img, escala);
+      });
+    }
+  }
+
   function reencaixarSlide(wrap) {
     if (!encaixe || !wrap) return;
     var feito = wrap.getAttribute('data-nw-encaixe-zoom');
     if ((feito === null ? zoomDaCaptura : Number(feito)) === zoom) return;
+    reencaixarFiguras(wrap);
     var blocos = wrap.querySelectorAll('[data-encaixe]');
     for (var i = 0; i < blocos.length; i++) reencaixarBloco(blocos[i]);
     wrap.setAttribute('data-nw-encaixe-zoom', String(zoom));

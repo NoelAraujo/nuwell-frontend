@@ -215,3 +215,115 @@ export function encaixarBloco(raiz, { vertical = true, teto = 1, originais = new
   aplicar(fator);
   return fator;
 }
+
+// Figura: a legenda divide o bloco com a imagem. O editor usa `ajustarLegenda` e `SlideImage`; o player do HTML
+// chama as mesmas funções quando o zoom muda.
+
+/** Fração da área da imagem que a legenda pode ocupar: sobreposta, num canto ou abaixo da imagem. */
+const TETO_LEGENDA_SOBREPOSTA = 0.22;
+const TETO_LEGENDA_CANTO = 0.4;
+const TETO_LEGENDA_ABAIXO = 0.35;
+
+/** Tira o corte de linhas aplicado por `encaixarLegenda`. */
+export function limparLegenda(legenda) {
+  legenda.style.removeProperty('max-height');
+  legenda.style.removeProperty('--legenda-linhas');
+  delete legenda.dataset.legendaCortada;
+}
+
+/**
+ * A legenda começa no papel secundário do slide e só diminui se não couber; se nem no piso couber, corta linhas.
+ * Medidas em pixels de layout, independentes da escala visual do palco. Devolve a área da imagem medida (ou null).
+ */
+export function encaixarLegenda(legenda) {
+  limparLegenda(legenda);
+  const figura = legenda.parentElement;
+  if (legenda.hidden || !figura) return null;
+  const midia = figura.querySelector(':scope > .figure-media');
+  const slide = legenda.closest('.deck-slide');
+  if (!midia || !slide || !slide.offsetWidth) return null;
+  const estilo = getComputedStyle(legenda);
+  const abaixo = estilo.position !== 'absolute';
+  const canto = figura.dataset.posicaoLegenda && figura.dataset.posicaoLegenda !== 'faixa';
+  const teto = abaixo ? TETO_LEGENDA_ABAIXO : canto ? TETO_LEGENDA_CANTO : TETO_LEGENDA_SOBREPOSTA;
+  // Nunca mais alta que o bloco: enquanto a imagem carrega, a área dela chega a
+  // medir várias vezes a altura da figura por um quadro.
+  const altura = () => Math.min(midia.offsetHeight, figura.clientHeight);
+  const desejada = parseFloat(estilo.getPropertyValue('--deck-font-secundario'));
+  if (!Number.isFinite(desejada) || desejada <= 0) return midia;
+  // O piso não cresce com o zoom: com letra de conteúdo enorme, a legenda ainda pode
+  // voltar ao tamanho de leitura de um slide normal antes de cortar linhas.
+  const minima = Math.min(desejada * 0.35, slide.offsetWidth * 0.014);
+  const aplicar = (letra) => legenda.style.setProperty('font-size', `${letra.toFixed(2)}px`);
+  // Área da imagem sem altura só é "ainda não medida" com a imagem carregando ou a
+  // figura sem altura. Com a figura de altura fixa, a legenda grande demais esmaga
+  // a imagem até zero: isso é transbordo, e a legenda precisa encolher.
+  const imagem = midia.querySelector('img');
+  const semMedida = () => !figura.clientHeight || (!!imagem && !imagem.complete);
+  // Abaixo da imagem a legenda divide a altura com ela: a imagem cresce quando a
+  // letra encolhe, por isso a medida é refeita a cada tentativa.
+  const cabe = () => {
+    const referencia = altura();
+    if (!referencia && semMedida()) return true;
+    return legenda.offsetHeight <= referencia * teto + 0.5 && legenda.scrollWidth <= legenda.clientWidth + 1;
+  };
+  aplicar(desejada);
+  if (cabe()) return midia;
+  aplicar(minima);
+  if (!cabe()) {
+    // Quantas linhas do texto cabem no teto, descontado o resto da legenda (fonte, rótulo, margens).
+    const limite = altura() * teto;
+    const corpo = legenda.querySelector('.figure-caption-text');
+    const linha = parseFloat(getComputedStyle(legenda).lineHeight) || minima * 1.4;
+    const resto = legenda.offsetHeight - (corpo ? corpo.offsetHeight : 0);
+    legenda.style.setProperty('--legenda-linhas', String(Math.max(1, Math.floor((limite - resto) / linha))));
+    legenda.style.setProperty('max-height', `${Math.floor(limite)}px`);
+    legenda.dataset.legendaCortada = '';
+    return midia;
+  }
+  let menor = minima;
+  let maior = desejada;
+  for (let i = 0; i < 10; i++) {
+    const meio = (menor + maior) / 2;
+    aplicar(meio);
+    if (cabe()) menor = meio;
+    else maior = meio;
+  }
+  aplicar(menor);
+  return midia;
+}
+
+/** Com a legenda abaixo da imagem, a área da imagem é o quadro, não a figura inteira. */
+export function caixaDaImagem(imagem) {
+  const figura = imagem.closest('.d-photo');
+  const legendaAbaixo = figura && (figura.dataset.legenda === 'academica' || figura.dataset.legenda === 'simples');
+  return (legendaAbaixo ? imagem.parentElement : figura) || imagem.parentElement;
+}
+
+/**
+ * Imagem inteira dentro do quadro (`data-ajuste-quadro`, altura fixa): a base é a imagem encaixada no quadro e o
+ * zoom só a diminui (abaixo de 100%); acima disso o quadro limita. Devolve o tamanho aplicado (ou null).
+ */
+export function encaixarImagemNoQuadro(imagem, zoom) {
+  if (!imagem.complete || !imagem.naturalWidth) return null;
+  const caixa = caixaDaImagem(imagem);
+  const largura = (caixa && caixa.clientWidth) || 0;
+  const altura = (caixa && caixa.clientHeight) || 0;
+  if (!(largura > 0) || !(altura > 0)) return null;
+  const contem = getComputedStyle(imagem).objectFit === 'contain';
+  const fator = contem ? Math.min(largura / imagem.naturalWidth, altura / imagem.naturalHeight) : 0;
+  const base = contem
+    ? { width: imagem.naturalWidth * fator, height: imagem.naturalHeight * fator }
+    : { width: largura, height: altura };
+  let w = Math.min(largura, Math.max(1, Math.round(base.width * Math.max(0.5, zoom))));
+  let h = Math.max(1, Math.round((w * base.height) / base.width));
+  if (h > altura) {
+    h = Math.max(1, altura);
+    w = Math.max(1, Math.round((h * base.width) / base.height));
+  }
+  imagem.style.width = `${w}px`;
+  imagem.style.height = `${h}px`;
+  imagem.style.maxWidth = '100%';
+  imagem.style.maxHeight = 'none';
+  return { width: w, height: h };
+}

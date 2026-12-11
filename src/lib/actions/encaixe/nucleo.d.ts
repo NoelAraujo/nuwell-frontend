@@ -26,3 +26,18 @@ export declare function encaixarBloco(
   raiz: HTMLElement,
   opcoes?: { vertical?: boolean; teto?: number; originais?: Map<Element, number>; medidor?: MedidorDeTransbordo },
 ): number;
+
+/** Tira o corte de linhas aplicado por `encaixarLegenda`. */
+export declare function limparLegenda(legenda: HTMLElement): void;
+
+/** Encaixa a legenda da figura na área da imagem; devolve a área da imagem medida (ou null). */
+export declare function encaixarLegenda(legenda: HTMLElement): HTMLElement | null;
+
+/** Área em que a imagem da figura se encaixa: o quadro, com a legenda abaixo; senão a figura. */
+export declare function caixaDaImagem(imagem: HTMLElement): HTMLElement | null;
+
+/** Imagem inteira no quadro (altura fixa) no zoom dado; devolve o tamanho aplicado (ou null). */
+export declare function encaixarImagemNoQuadro(
+  imagem: HTMLImageElement,
+  zoom: number,
+): { width: number; height: number } | null;

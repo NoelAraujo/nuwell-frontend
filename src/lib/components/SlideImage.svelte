@@ -32,6 +32,9 @@
     /** Multiplicador do tamanho base da imagem (0,01 a 2; padrão 1 = 100%). */
     baseScale?: number;
   } = $props();
+  // Marca a imagem que segue o quadro (altura fixa, sem opções próprias): o player do HTML refaz o mesmo encaixe
+  // (`encaixarImagemNoQuadro`) quando o zoom muda.
+  const noQuadro = $derived(fitToFrame && !allowGrow && !trim && !naturalScale && (baseScale ?? 1) === 1);
   let failed = $state(false);
   let imageElement = $state<HTMLImageElement>();
   $effect(() => {
@@ -272,6 +275,7 @@
 <img
   bind:this={imageElement}
   {...attributes}
+  data-ajuste-quadro={noQuadro ? '' : undefined}
   {src}
   {alt}
   {loading}
