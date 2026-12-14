@@ -182,6 +182,7 @@ function collectDeclaredFunctionNames(tokens: Token[]): Set<string> {
 const WORD_OPERATORS: Record<string, BinaryOperator> = { in: 'in' }
 
 class Parser {
+  private integralDepth = 0
   private position = 0
   private readonly tokens: Token[]
   private readonly input: string
@@ -777,7 +778,9 @@ class Parser {
 
     // A integranda vai até o diferencial (`dx`), que delimita o fim do corpo:
     // `\int x^2 + 1\,dx` integra `x^2 + 1`, não só `x^2`.
+    this.integralDepth += 1
     const integrand = this.parseBinary(0, () => this.differentialAhead())
+    this.integralDepth -= 1
     const variable = this.consumeDifferential()
 
     return {
@@ -1268,6 +1271,9 @@ class Parser {
           ? !this.isFunctionName(next.value) && !BARE_FUNCTIONS.has(canonicalFunctionName(next.value))
           : next.kind === 'command' && Boolean(SYMBOL_COMMANDS[next.value])
       if (!isJuxtaposedNumber && !isJuxtaposedSymbol) break
+      // Dentro de uma integral, `dx`/`d\theta` fecha a integranda: `\sin x\,dx`
+      // não é o seno de `x·dx`.
+      if (this.integralDepth > 0 && this.differentialAhead()) break
       if (next.kind === 'command' && (FUNCTION_COMMANDS[next.value] || next.value === '\\left')) break
 
       const factor = this.parsePower()

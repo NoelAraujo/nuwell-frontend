@@ -1,6 +1,7 @@
 import { parseLatexToAst } from './origem/src/lib/math/parse/parser.ts';
 import { toMathJsExpression } from './origem/src/lib/math/parse/mathjs-printer.ts';
 import { math } from './engineMath.js';
+import { classificarSuperficie, construirSuperficie, NOMES_SUPERFICIE } from './integralSurface.js';
 
 export const VOLUME_DEFAULTS = { volumeSurface: true, volumeGhost: true, volumeFloor: true, volumeWalls: true, volumeProjection: true, volumeRiemann: false, volumeResolution: 40, volumePartition: 8, volumeVisible: 100, volumeEstimate: true, enforce1to1: true };
 export const VOLUME_SCHEMA = { title: 'Integral dupla · volume', defaults: { showTitle: true, ...VOLUME_DEFAULTS }, fields: [
@@ -17,14 +18,31 @@ export const VOLUME_SCHEMA = { title: 'Integral dupla · volume', defaults: { sh
   { key: 'volumeEstimate', type: 'checkbox', label: 'Estimativa numérica', hint: 'Uma comparação de malhas; não demonstra convergência.' },
 ] };
 
+export const SURFACE_SCHEMA = { title: 'Integral de superfície', defaults: { showTitle: true, ...VOLUME_DEFAULTS, volumeSistema: 'superficie', volumeRaio: 0, volumeColor: true }, fields: [
+  { key: 'volumeSistema', type: 'choice', label: 'Desenhar', choices: [{ value: 'superficie', label: 'A superfície no espaço' }, { value: 'parametros', label: 'O integrando sobre os parâmetros' }] },
+  { key: 'volumeRaio', type: 'range', label: 'Raio (0 = deduzido da expressão)', min: 0, max: 10, step: 0.5 },
+  { key: 'volumeColor', type: 'checkbox', label: 'Colorir pelo valor de f' },
+  { key: 'volumeGhost', type: 'checkbox', label: 'Linhas da superfície inteira' },
+  { key: 'volumeResolution', type: 'range', label: 'Resolução da superfície', min: 20, max: 64, step: 2 },
+  { key: 'volumeVisible', type: 'range', label: 'Quanto exibir', min: 20, max: 100, step: 5, unit: '%' },
+  { key: 'volumeEstimate', type: 'checkbox', label: 'Estimativa numérica', hint: 'Uma comparação de malhas; não demonstra convergência.' },
+  { key: 'enforce1to1', type: 'checkbox', label: 'Manter proporção 1:1:1 dos eixos' },
+] };
+
 export function detectarIntegralVolume(latex) {
   if ((String(latex).match(/\\int(?![a-zA-Z])/g) || []).length !== 2) return null;
   try {
-    const outer = parseLatexToAst(latex), inner = outer.integrand;
-    if (outer.kind !== 'Integral' || inner?.kind !== 'Integral' || !outer.lower || !outer.upper || !inner.lower || !inner.upper) return null;
+    // `A = \iint ...` e `\iint ... = 36\pi`: a integral é um dos membros da igualdade.
+    const membros = node => node?.kind === 'BinaryOp' && node.op === '=' ? [...membros(node.left), ...membros(node.right)] : [node];
+    const outer = membros(parseLatexToAst(String(latex).replace(/^\s*=/, ''))).find(node => node?.kind === 'Integral'), inner = outer?.integrand;
+    if (outer?.kind !== 'Integral' || inner?.kind !== 'Integral' || !outer.lower || !outer.upper || !inner.lower || !inner.upper) return null;
     const a = outer.variable?.name, b = inner.variable?.name;
-    const polar = [a, b].includes('r') && [a, b].includes('theta');
-    if (!polar && !([a, b].includes('x') && [a, b].includes('y'))) return null;
+    if (!a || !b || a === b) return null;
+    const raio = [a, b].find(v => v === 'r' || v === 'rho');
+    const polar = !!raio && [a, b].includes('theta');
+    // Fora de (x,y) e polares, o gráfico é desenhado no plano dos próprios parâmetros.
+    const cartesiano = [a, b].includes('x') && [a, b].includes('y');
+    const axes = polar || cartesiano ? ['x', 'y'] : [a, b];
     const expr = toMathJsExpression(inner.integrand);
     const limits = [outer.lower, outer.upper, inner.lower, inner.upper].map(node => toMathJsExpression(node));
     const compiled = [expr, ...limits].map(s => math.compile(s));
@@ -34,7 +52,14 @@ export function detectarIntegralVolume(latex) {
       const scope = { [a]: v };
       if (![compiled[3], compiled[4]].every(f => Number.isFinite(Number(f.evaluate(scope))))) return null;
     }
-    return { type: 'integral_volume', expr, outer: a, inner: b, limits, polar };
+    // Um parâmetro livre (`k x`) não tem gráfico: avaliar lança e cai no catch.
+    const u = lo + 0.37 * (hi - lo), innerLo = Number(compiled[3].evaluate({ [a]: u })), innerHi = Number(compiled[4].evaluate({ [a]: u }));
+    compiled[0].evaluate({ [a]: u, [b]: innerLo + 0.61 * (innerHi - innerLo) });
+    const candidate = { type: 'integral_volume', expr, outer: a, inner: b, limits, polar, raio, axes };
+    const superficie = classificarSuperficie(candidate, String(latex));
+    return superficie
+      ? { ...candidate, superficie, rotulo: `Integral de superfície · ${NOMES_SUPERFICIE[superficie.tipo]}` }
+      : candidate;
   } catch { return null; }
 }
 
@@ -46,28 +71,31 @@ function compilador(candidate) {
   const [f, lower, upper, innerLower, innerUpper] = [candidate.expr, ...candidate.limits].map(s => math.compile(s));
   const a = Number(lower.evaluate({})), b = Number(upper.evaluate({}));
   if (!Number.isFinite(a) || !Number.isFinite(b) || a >= b) throw new Error('Limites externos inválidos.');
+  const [vx, vy] = candidate.axes;
+  const plano = (x, y) => candidate.polar
+    ? { [candidate.raio]: Math.hypot(x, y), theta: ((Math.atan2(y, x) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) }
+    : { [vx]: x, [vy]: y };
   function point(u, t) {
     const scope = { [candidate.outer]: u };
     const lo = Number(innerLower.evaluate(scope)), hi = Number(innerUpper.evaluate(scope));
     if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi < lo) return null;
     scope[candidate.inner] = lo + t * (hi - lo);
     let integrand; try { integrand = Number(f.evaluate(scope)); } catch { integrand = NaN; }
-    const r = scope.r, theta = scope.theta;
-    const x = candidate.polar ? r * Math.cos(theta) : scope.x;
-    const y = candidate.polar ? r * Math.sin(theta) : scope.y;
+    const r = scope[candidate.raio], theta = scope.theta;
+    const x = candidate.polar ? r * Math.cos(theta) : scope[vx];
+    const y = candidate.polar ? r * Math.sin(theta) : scope[vy];
     // A integral polar já inclui o jacobiano r; a altura geométrica é integrando/r.
     const z = candidate.polar ? (r === 0 ? NaN : integrand / r) : integrand;
     return { x, y, z: Number.isFinite(z) ? z : null, integrand, width: hi - lo };
   }
   function outside(x, y) {
-    const r = Math.hypot(x, y), theta = ((Math.atan2(y, x) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-    const scope = candidate.polar ? { r, theta } : { x, y };
+    const scope = plano(x, y);
     const u = scope[candidate.outer], v = scope[candidate.inner];
     try { return u < a || u > b || v < Number(innerLower.evaluate(scope)) || v > Number(innerUpper.evaluate(scope)); } catch { return true; }
   }
   function height(x, y) {
-    const r = Math.hypot(x, y), theta = ((Math.atan2(y, x) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-    try { const z = Number(f.evaluate(candidate.polar ? { r, theta } : { x, y })); return candidate.polar ? z / r : z; } catch { return NaN; }
+    const scope = plano(x, y);
+    try { const z = Number(f.evaluate(scope)); return candidate.polar ? z / Math.hypot(x, y) : z; } catch { return NaN; }
   }
   return { a, b, point, outside, height };
 }
@@ -90,6 +118,8 @@ export function estimarIntegralVolume(candidate) {
 
 export function construirIntegralVolume(candidate, options = {}) {
   if (typeof options === 'number') options = { volumeResolution: options, volumeGhost: false, volumeProjection: false };
+  if (candidate.superficie && options.volumeSistema !== 'parametros')
+    return construirSuperficie(candidate, { ...SURFACE_SCHEMA.defaults, ...options });
   const s = { ...VOLUME_DEFAULTS, ...options }, n = Math.round(numero(s.volumeResolution, 40, 20, 64));
   const visible = numero(s.volumeVisible, 100, 20, 100) / 100;
   const { a, b, point, outside, height } = compilador(candidate);

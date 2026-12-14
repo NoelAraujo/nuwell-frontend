@@ -312,3 +312,48 @@ test('integral polar interpreta o jacobiano e desenha disco', () => {
   const traces = engine.construirIntegralVolume(candidate, { volumeGhost: false });
   assert.ok(traces[0].z.flat().some((value) => value !== null && Math.abs(value - 3) < 1e-8));
 });
+
+test('integral dupla aceita igualdade, outros parâmetros e seno antes do diferencial', () => {
+  const candidate = engine.detectarIntegralVolume(
+    String.raw`A=\int_0^{2\pi}\!\!\int_0^{\pi} 3^2\sin\varphi\,d\varphi\,d\theta`,
+  );
+  assert.ok(candidate);
+  assert.deepEqual(candidate.axes, ['theta', 'phi']);
+  assert.ok(Math.abs(engine.estimarIntegralVolume(candidate).signed - 36 * Math.PI) < 0.01);
+  assert.ok(engine.construirIntegralVolume(candidate).length);
+  assert.ok(engine.detectarIntegralVolume(String.raw`\int_0^1\int_0^1 \sin y\,dy\,dx = 0{,}46`));
+  assert.equal(engine.detectarIntegralVolume(String.raw`\int_0^1\int_0^1 k x\,dy\,dx`), null);
+});
+
+test('coordenadas angulares desenham esfera, semiesfera, cilindro e toro', () => {
+  const casos = [
+    [String.raw`A=\int_0^{2\pi}\int_0^{\pi} 3^2\sin\varphi\,d\varphi\,d\theta`, 'esfera', 3],
+    [String.raw`\int_0^{2\pi}\int_0^{\pi/2}2\cos\varphi\cdot4\sin\varphi\,d\varphi\,d\theta`, 'esfera', 2],
+    [String.raw`A=\int_0^{5}\int_0^{2\pi} 2\,d\theta\,dz`, 'cilindro', 2],
+    [String.raw`A=\int_0^{2\pi}\int_0^{2\pi}1\cdot(3+\cos\varphi)\,d\varphi\,d\theta`, 'toro', 3],
+  ];
+  for (const [latex, tipo, raio] of casos) {
+    const candidate = engine.detectarIntegralVolume(latex);
+    assert.equal(candidate?.superficie?.tipo, tipo, latex);
+    assert.ok(Math.abs(candidate.superficie.raio - raio) < 1e-8, latex);
+    const [surface] = engine.construirIntegralVolume(candidate, { volumeGhost: false });
+    // Todo ponto desenhado está à distância certa do centro, do eixo ou do círculo do tubo.
+    surface.x.forEach((linha, i) =>
+      linha.forEach((x, j) => {
+        const y = surface.y[i][j],
+          z = surface.z[i][j];
+        const d =
+          tipo === 'esfera'
+            ? Math.hypot(x, y, z)
+            : tipo === 'cilindro'
+              ? Math.hypot(x, y)
+              : Math.hypot(Math.hypot(x, y) - 3, z);
+        assert.ok(Math.abs(d - (tipo === 'toro' ? 1 : raio)) < 1e-8, latex);
+      }),
+    );
+  }
+  const semi = engine.detectarIntegralVolume(casos[1][0]);
+  const [meia] = engine.construirIntegralVolume(semi, {});
+  assert.ok(meia.z.flat().every((z) => z >= -1e-9));
+  assert.ok(Math.abs(Math.max(...meia.surfacecolor.flat()) - 2) < 1e-6, 'f = z = 2cos φ');
+});

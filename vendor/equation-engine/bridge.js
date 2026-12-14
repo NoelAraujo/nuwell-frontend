@@ -1,4 +1,5 @@
-import { construirIntegralVolume, estimarIntegralVolume, VOLUME_SCHEMA } from './integralVolume.js';
+import { descreverSuperficie } from './integralSurface.js';
+import { construirIntegralVolume, estimarIntegralVolume, SURFACE_SCHEMA, VOLUME_SCHEMA } from './integralVolume.js';
 import { createFontScaler } from './fontScale.js';
 import { candidateNeedsEqualScale } from './origem/src/lib/math/overlays/plot/candidateAspect.ts';
 import { HEATMAP_PALETTES } from './origem/src/lib/math/shared/heatmap-palettes.ts';
@@ -23,9 +24,11 @@ const isOde = type => type === 'ode_1st_order' || type === 'ode_2nd_order';
 function decorate(schema) {
   return { ...schema, fields: schema.fields.map(field => field.type === 'palette' ? { ...field, choices: HEATMAP_PALETTES.map(p => ({ value: p.key, label: p.label })) } : field) };
 }
+const GREGAS = { alpha: 'α', beta: 'β', theta: 'θ', varphi: 'φ', phi: 'φ', rho: 'ρ', lambda: 'λ', mu: 'μ' };
+const nomeEixo = nome => GREGAS[nome] ?? nome;
 export function settingsSchema(candidate) { return decorate(resolveSettingsSchema(candidate)); }
 function resolveSettingsSchema(candidate) {
-  if (candidate.type === 'integral_volume') return VOLUME_SCHEMA;
+  if (candidate.type === 'integral_volume') return candidate.superficie ? SURFACE_SCHEMA : VOLUME_SCHEMA;
   if (isOde(candidate.type)) {
     const parsed = odeFieldFromCandidate(candidate);
     if (parsed.error) throw new Error(parsed.error);
@@ -111,10 +114,12 @@ async function renderRawCandidate(container, candidate, settings = {}, signal) {
   if (candidate.type === 'integral_volume') {
     const traces = construirIntegralVolume(candidate, settings);
     const estimate = settings.volumeEstimate === false ? null : estimarIntegralVolume(candidate);
-    const summary = estimate ? (estimate.stable ? `Integral ≈ ${estimate.signed.toPrecision(5)} · volume absoluto ≈ ${estimate.absolute.toPrecision(5)}` : 'Estimativa inconclusiva: a malha não estabilizou ou há valores indefinidos.') : '';
+    const superficie = candidate.superficie && settings.volumeSistema !== 'parametros' ? candidate.superficie : null;
+    const valor = !estimate ? '' : !estimate.stable ? 'Estimativa inconclusiva: a malha não estabilizou ou há valores indefinidos.' : superficie ? `integral ≈ ${estimate.signed.toPrecision(5)}` : `Integral ≈ ${estimate.signed.toPrecision(5)} · volume absoluto ≈ ${estimate.absolute.toPrecision(5)}`;
+    const summary = superficie ? [descreverSuperficie(superficie, settings.volumeRaio), valor].filter(Boolean).join(' · ') : valor;
     const plotly = await ensurePlotly();
     if (signal?.aborted) throw new DOMException('Renderização cancelada.', 'AbortError');
-    await plotly.newPlot(container, traces, { margin: { l: 0, r: 0, b: 0, t: settings.title ? 48 : 10 }, annotations: summary ? [{ text: summary, x: 0.5, y: 0, xref: 'paper', yref: 'paper', showarrow: false, font: { size: 11 } }] : [], scene: { xaxis: { title: 'x' }, yaxis: { title: 'y' }, zaxis: { title: 'z' }, aspectmode: settings.enforce1to1 === false ? 'cube' : 'data' }, showlegend: false }, { responsive: true });
+    await plotly.newPlot(container, traces, { margin: { l: 0, r: 0, b: 0, t: settings.title ? 48 : 10 }, annotations: summary ? [{ text: summary, x: 0.5, y: 0, xref: 'paper', yref: 'paper', showarrow: false, font: { size: 11 } }] : [], scene: { xaxis: { title: superficie ? 'x' : nomeEixo(candidate.axes[0]) }, yaxis: { title: superficie ? 'y' : nomeEixo(candidate.axes[1]) }, zaxis: { title: 'z' }, aspectmode: settings.enforce1to1 === false ? 'cube' : 'data' }, showlegend: false }, { responsive: true });
     return plotlyHandle(container, plotly, {}, settings.title || '');
   }
   if (isOde(candidate.type) || candidate.type === 'vector_field_2d') return renderField(container, candidate, settings, signal);

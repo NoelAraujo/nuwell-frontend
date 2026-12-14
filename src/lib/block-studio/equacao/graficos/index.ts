@@ -145,7 +145,7 @@ export async function analisarExpressao(latex: unknown): Promise<AnaliseExpressa
             id: 'integral_volume',
             kind: 'plot',
             type: 'integral_volume',
-            label: 'Integral dupla · volume',
+            label: String(volume.rotulo ?? 'Integral dupla · volume'),
             confidence: 1,
             params: {},
             plotCandidate: volume,
