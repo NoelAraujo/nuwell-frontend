@@ -66,6 +66,7 @@ export interface VisualizacaoHandle {
   series?: GraficoSerie[];
   capabilities?: GraficoCapacidades;
   resetView?: () => Promise<void>;
+  getCamera?: () => Record<string, unknown> | null;
   schema?: ConfigSchema;
   defaults?: Record<string, unknown>;
 }

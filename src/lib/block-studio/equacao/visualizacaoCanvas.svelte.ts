@@ -16,6 +16,8 @@ export interface OpcoesVisualizacaoCanvas {
   layout: () => { title: string; fontScale: number };
   /** O gráfico já ajusta o canvas vazio ao criá-lo, antes do primeiro desenho. */
   ajustarAoCriar?: boolean;
+  /** Identifica a expressão e a vista inicial para preservar a câmera entre redesenhos. */
+  chaveCamera?: () => string;
 }
 
 export interface VisualizacaoCanvas {
@@ -33,10 +35,17 @@ export function usarVisualizacaoCanvas(opcoes: OpcoesVisualizacaoCanvas): Visual
   let handle = $state.raw<VisualizacaoHandle | null>(null);
   let erro = $state('');
   let carregando = $state(false);
+  let camera: Record<string, unknown> | null = null;
+  let chaveCamera = '';
 
   $effect(() => {
     const container = opcoes.host();
     void opcoes.assinatura();
+    const chaveAtual = opcoes.chaveCamera?.() ?? '';
+    if (chaveAtual !== chaveCamera) {
+      camera = null;
+      chaveCamera = chaveAtual;
+    }
     if (!container) return;
 
     const controller = new AbortController();
@@ -49,7 +58,12 @@ export function usarVisualizacaoCanvas(opcoes: OpcoesVisualizacaoCanvas): Visual
 
     let atual: VisualizacaoHandle | null = null;
     untrack(() => opcoes.desenhar(canvas, controller.signal))
-      .then((resultado) => {
+      .then(async (resultado) => {
+        if (controller.signal.aborted) {
+          resultado.dispose();
+          return;
+        }
+        if (camera && resultado.getCamera) await resultado.updateLayout({ 'scene.camera': camera });
         if (controller.signal.aborted) {
           resultado.dispose();
           return;
@@ -66,6 +80,7 @@ export function usarVisualizacaoCanvas(opcoes: OpcoesVisualizacaoCanvas): Visual
 
     return () => {
       controller.abort();
+      camera = atual?.getCamera?.() ?? camera;
       atual?.dispose();
       if (untrack(() => handle) === atual) handle = null;
     };

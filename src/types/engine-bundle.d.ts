@@ -1,4 +1,5 @@
 declare module '*engine.bundle.js' {
+  export const detectarIntegralVolume: (source: string) => Record<string, unknown> | null;
   export const classifyEquationPlot: (source: string) => {
     candidates: Record<string, unknown>[];
     error?: unknown;

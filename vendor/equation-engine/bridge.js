@@ -1,3 +1,4 @@
+import { construirIntegralVolume, estimarIntegralVolume, VOLUME_SCHEMA } from './integralVolume.js';
 import { createFontScaler } from './fontScale.js';
 import { candidateNeedsEqualScale } from './origem/src/lib/math/overlays/plot/candidateAspect.ts';
 import { HEATMAP_PALETTES } from './origem/src/lib/math/shared/heatmap-palettes.ts';
@@ -24,6 +25,7 @@ function decorate(schema) {
 }
 export function settingsSchema(candidate) { return decorate(resolveSettingsSchema(candidate)); }
 function resolveSettingsSchema(candidate) {
+  if (candidate.type === 'integral_volume') return VOLUME_SCHEMA;
   if (isOde(candidate.type)) {
     const parsed = odeFieldFromCandidate(candidate);
     if (parsed.error) throw new Error(parsed.error);
@@ -76,6 +78,9 @@ export async function renderEngineCandidate(container, candidate, settings = {},
     if (signal?.aborted) { presentation.stopRotation?.(); throw new DOMException('Renderização cancelada.', 'AbortError'); }
     const { stopRotation, ...presentationPublic } = presentation;
     Object.assign(handle, presentationPublic);
+    if (presentationPublic.capabilities?.scene) {
+      handle.getCamera = () => plot.layout?.scene?.camera ? structuredClone(plot.layout.scene.camera) : null;
+    }
     if (stopRotation) {
       const origDispose = handle.dispose.bind(handle);
       handle.dispose = () => { stopRotation(); origDispose(); };
@@ -103,6 +108,15 @@ export async function renderEngineCandidate(container, candidate, settings = {},
 
 async function renderRawCandidate(container, candidate, settings = {}, signal) {
   if (signal?.aborted) throw new DOMException('Renderização cancelada.', 'AbortError');
+  if (candidate.type === 'integral_volume') {
+    const traces = construirIntegralVolume(candidate, settings);
+    const estimate = settings.volumeEstimate === false ? null : estimarIntegralVolume(candidate);
+    const summary = estimate ? (estimate.stable ? `Integral ≈ ${estimate.signed.toPrecision(5)} · volume absoluto ≈ ${estimate.absolute.toPrecision(5)}` : 'Estimativa inconclusiva: a malha não estabilizou ou há valores indefinidos.') : '';
+    const plotly = await ensurePlotly();
+    if (signal?.aborted) throw new DOMException('Renderização cancelada.', 'AbortError');
+    await plotly.newPlot(container, traces, { margin: { l: 0, r: 0, b: 0, t: settings.title ? 48 : 10 }, annotations: summary ? [{ text: summary, x: 0.5, y: 0, xref: 'paper', yref: 'paper', showarrow: false, font: { size: 11 } }] : [], scene: { xaxis: { title: 'x' }, yaxis: { title: 'y' }, zaxis: { title: 'z' }, aspectmode: settings.enforce1to1 === false ? 'cube' : 'data' }, showlegend: false }, { responsive: true });
+    return plotlyHandle(container, plotly, {}, settings.title || '');
+  }
   if (isOde(candidate.type) || candidate.type === 'vector_field_2d') return renderField(container, candidate, settings, signal);
   if (candidate.type === 'matrix_heatmap') {
     const plotly = await ensurePlotly();

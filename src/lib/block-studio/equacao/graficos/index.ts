@@ -137,6 +137,22 @@ export async function analisarExpressao(latex: unknown): Promise<AnaliseExpressa
         }
       }
     }
+    const volume = engine.detectarIntegralVolume(source);
+    if (volume)
+      return {
+        candidates: [
+          {
+            id: 'integral_volume',
+            kind: 'plot',
+            type: 'integral_volume',
+            label: 'Integral dupla · volume',
+            confidence: 1,
+            params: {},
+            plotCandidate: volume,
+          },
+        ],
+        errors: [],
+      };
     const analysis = engine.classifyEquationPlot(source);
     const detections = engine.classifyLatex(source);
     const candidates: PlotCandidate[] = combined ? [combined] : [];

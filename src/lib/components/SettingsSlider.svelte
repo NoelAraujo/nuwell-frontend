@@ -29,6 +29,31 @@
     oninput: (value: number) => void;
     onreset?: () => void;
   } = $props();
+
+  function ajustarPeloPonteiro(evento: PointerEvent) {
+    const input = evento.currentTarget as HTMLInputElement;
+    const caixa = input.getBoundingClientRect();
+    if (!caixa.width) return;
+    // O centro do indicador percorre a largura útil, sem ultrapassar as bordas.
+    const margem = Math.min(8, caixa.width / 2);
+    const proporcao = Math.max(
+      0,
+      Math.min(1, (evento.clientX - caixa.left - margem) / Math.max(1, caixa.width - 2 * margem)),
+    );
+    const proximo = min + Math.round((proporcao * (max - min)) / step) * step;
+    const anterior = Number(input.value);
+    input.value = String(Math.max(min, Math.min(max, proximo)));
+    if (Number(input.value) !== anterior) oninput(Number(input.value));
+  }
+
+  function iniciarArraste(evento: PointerEvent) {
+    if (!evento.isPrimary || evento.button !== 0) return;
+    const input = evento.currentTarget as HTMLInputElement;
+    evento.preventDefault();
+    input.focus({ preventScroll: true });
+    input.setPointerCapture(evento.pointerId);
+    ajustarPeloPonteiro(evento);
+  }
 </script>
 
 <div class="settings-row settings-slider-row">
@@ -57,6 +82,10 @@
     aria-label={label}
     aria-valuetext={format(value)}
     aria-describedby={help ? `${id}-help` : undefined}
+    onpointerdown={iniciarArraste}
+    onpointermove={(evento) => {
+      if (evento.currentTarget.hasPointerCapture(evento.pointerId)) ajustarPeloPonteiro(evento);
+    }}
     oninput={(event) => oninput(Number(event.currentTarget.value))}
   />
   <div class="settings-slider-limits" aria-hidden="true">
@@ -115,6 +144,7 @@
     min-width: 0;
     margin: 0;
     accent-color: var(--accent);
+    touch-action: none;
   }
   .settings-slider-limits {
     grid-column: 1 / -1;

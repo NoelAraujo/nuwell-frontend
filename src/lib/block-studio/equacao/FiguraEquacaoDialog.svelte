@@ -66,6 +66,7 @@
     host: () => host,
     // Cada mudança da engrenagem redesenha a figura (o motor recebe as opções inteiras).
     assinatura: () => `${figura.id}:${JSON.stringify(opcoes)}`,
+    chaveCamera: () => JSON.stringify([figura.id, opcoes.cameraView ?? 'isometric']),
     desenhar,
     // Tamanho nativo: o gráfico é desenhado (e exportado) no tamanho real da área da janela, não numa tela de 640×400 ampliada.
     ajuste: () => ({ ajuste: 'nativo' }),

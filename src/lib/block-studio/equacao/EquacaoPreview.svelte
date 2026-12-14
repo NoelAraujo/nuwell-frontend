@@ -53,11 +53,14 @@
   let conteinerGrafico = $state<HTMLDivElement>();
   let handleGrafico = $state.raw<VisualizacaoHandle | null>(null);
   let trabalho: AbortController | null = null;
+  let cameraGuardada: Record<string, unknown> | null = null;
+  let chaveCamera = '';
   let inserindo = $state(false);
 
   function encerrar() {
     trabalho?.abort();
     trabalho = null;
+    cameraGuardada = handleGrafico?.getCamera?.() ?? cameraGuardada;
     handleGrafico?.dispose();
     handleGrafico = null;
   }
@@ -72,6 +75,11 @@
     trabalho = abort;
     const expressao = latex;
     const config = equacao.grafico;
+    const novaChave = JSON.stringify([expressao, config.familia ?? 'auto', config.opcoes?.cameraView ?? 'isometric']);
+    if (novaChave !== chaveCamera) {
+      cameraGuardada = null;
+      chaveCamera = novaChave;
+    }
     uiEquacao.iniciar();
     // Cada execução tem seu próprio nó: uma resposta antiga nunca limpa a prévia nova.
     const alvo = document.createElement('div');
@@ -111,6 +119,11 @@
         settings,
         signal: abort.signal,
       });
+      if (abort.signal.aborted) {
+        handle.dispose();
+        return;
+      }
+      if (cameraGuardada && handle.getCamera) await handle.updateLayout({ 'scene.camera': cameraGuardada });
       if (abort.signal.aborted) {
         handle.dispose();
         return;

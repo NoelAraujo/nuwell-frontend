@@ -45,6 +45,12 @@
   const visualizacao = usarVisualizacaoCanvas({
     host: () => host,
     assinatura: () => assinaturaDaEquacao(data),
+    chaveCamera: () =>
+      JSON.stringify([
+        equationLatex(data),
+        data.grafico?.familia ?? 'auto',
+        data.grafico?.opcoes?.cameraView ?? 'isometric',
+      ]),
     desenhar: desenharGrafico,
     ajuste: () => data.grafico,
     layout: () => ({ title: tituloDoGrafico(data.grafico), fontScale: contentScale.value * slideContentScale }),

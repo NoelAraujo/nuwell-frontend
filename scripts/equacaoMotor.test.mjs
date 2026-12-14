@@ -261,3 +261,54 @@ test('fronteira Plotly converte títulos legados sem alterar o layout original',
     globalThis.Plotly = previous;
   }
 });
+
+test('integral dupla iterada produz volume sobre região triangular', async () => {
+  const latex = String.raw`\int_{0}^{1}\int_{0}^{1-x} (2+x+y)\,dy\,dx`;
+  const candidate = engine.detectarIntegralVolume(latex);
+  assert.ok(candidate, 'integral deve ser reconhecida');
+  const traces = engine.construirIntegralVolume(candidate, 20);
+  assert.ok(traces.length >= 3);
+  assert.equal(traces[0].z[0][0], 2);
+  assert.equal(traces[0].x[20][20], 1);
+  assert.equal(traces[0].y[20][20], 0);
+  const result = await adapter.analisarExpressao(latex);
+  assert.equal(result.candidates[0]?.id, 'integral_volume');
+  assert.equal(engine.detectarIntegralVolume(String.raw`\int_0^1 x\,dx`), null);
+});
+
+test('integral de volume aplica camadas, corte, prismas e estimativa', () => {
+  const candidate = engine.detectarIntegralVolume(String.raw`\int_0^1\int_0^1 (x+y)\,dy\,dx`);
+  assert.ok(candidate);
+  const estimate = engine.estimarIntegralVolume(candidate);
+  assert.ok(estimate.stable);
+  assert.ok(Math.abs(estimate.signed - 1) < 1e-6);
+  const traces = engine.construirIntegralVolume(candidate, {
+    volumeSurface: false,
+    volumeFloor: false,
+    volumeWalls: false,
+    volumeGhost: false,
+    volumeProjection: false,
+    volumeRiemann: true,
+    volumePartition: 4,
+  });
+  assert.equal(traces.length, 1);
+  assert.equal(traces[0].type, 'mesh3d');
+  assert.equal(traces[0].x.length, 4 * 4 * 8);
+  const cut = engine.construirIntegralVolume(candidate, {
+    volumeGhost: false,
+    volumeProjection: false,
+    volumeVisible: 50,
+  });
+  assert.ok(cut[0].z.flat().some((value) => value === null));
+});
+
+test('integral polar interpreta o jacobiano e desenha disco', () => {
+  const candidate = engine.detectarIntegralVolume(String.raw`\int_0^{2\pi}\int_0^1 (4-r^2)r\,dr\,d\theta`);
+  assert.ok(candidate);
+  assert.equal(candidate.polar, true);
+  const estimate = engine.estimarIntegralVolume(candidate);
+  assert.ok(estimate.stable);
+  assert.ok(Math.abs(estimate.signed - 3.5 * Math.PI) < 0.002);
+  const traces = engine.construirIntegralVolume(candidate, { volumeGhost: false });
+  assert.ok(traces[0].z.flat().some((value) => value !== null && Math.abs(value - 3) < 1e-8));
+});

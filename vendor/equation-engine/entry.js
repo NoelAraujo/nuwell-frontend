@@ -23,3 +23,6 @@ export { renderEngineCandidate, settingsSchema } from './bridge.js';
 export { executarAcao } from './actions.js';
 import './origem/src/lib/math/ode-field/canvas-tokens.css';
 export { candidateNeedsEqualScale } from './origem/src/lib/math/overlays/plot/candidateAspect.ts';
+
+export { detectarIntegralVolume, construirIntegralVolume, estimarIntegralVolume } from './integralVolume.js';
+
