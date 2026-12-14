@@ -215,12 +215,15 @@
     let recusados = 0;
 
     const markdowns: File[] = [];
+    const fontesTex: File[] = [];
     const apresentacoes: File[] = [];
     const demais: File[] = [];
     const imagensPorNome: Record<string, File> = Object.create(null);
     for (const arquivo of arquivos) {
       if (/\.(md|markdown)$/i.test(arquivo.name)) {
         markdowns.push(arquivo);
+      } else if (/\.tex$/i.test(arquivo.name)) {
+        fontesTex.push(arquivo);
       } else if (/\.(pptx|ipynb)$/i.test(arquivo.name) || reveals.has(arquivo)) {
         apresentacoes.push(arquivo);
       } else {
@@ -313,6 +316,27 @@
         } catch {
           // Conversão recusada: o arquivo não vira slide e o aviso final conta o descarte.
           recusados++;
+        }
+      }
+
+      if (fontesTex.length) {
+        const { converterBeamer } = await import('../importacao/beamer');
+        const textos = await Promise.all(
+          fontesTex.map(async (arquivo) => [arquivo.name, await arquivo.text()] as const),
+        );
+        // Soltos juntos, só o documento vira slides; os demais entram pelo \input dele.
+        const documentos = textos.filter(([, texto]) => /\\documentclass|\\begin\{frame\}/.test(texto));
+        if (!documentos.length) recusados += textos.length;
+        for (const [filename, texto] of documentos) {
+          const resultado = converterBeamer(texto, { filename, files: Object.fromEntries(textos) });
+          if (!resultado.deck.slides.length || resultado.diagnosticos.some((d) => d.nivel === 'erro')) {
+            recusados++;
+            continue;
+          }
+          await vincularImagensDoSlide(resultado.deck.slides);
+          const ids = editor.insertSlidesAt(cursor, resultado.deck.slides);
+          cursor += ids.length;
+          criados += ids.length;
         }
       }
 
@@ -412,7 +436,9 @@
     );
     const slides = arquivos.filter(
       (arquivo) =>
-        reveals.has(arquivo) || /\.(md|markdown|pptx|ipynb)$/i.test(arquivo.name) || Boolean(extensaoDeImagem(arquivo)),
+        reveals.has(arquivo) ||
+        /\.(md|markdown|tex|pptx|ipynb)$/i.test(arquivo.name) ||
+        Boolean(extensaoDeImagem(arquivo)),
     );
     if (codigos.length && oncodigodrop) oncodigodrop(codigos);
     if (slides.length) void criarSlidesDosArquivos(slides, indice, reveals);
