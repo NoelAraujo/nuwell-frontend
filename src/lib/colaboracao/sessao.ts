@@ -1,6 +1,7 @@
 // Uma pessoa dentro de uma sala. Faz a ponte entre o editor e o documento Yjs:
 // o que muda no editor vira alteração no documento (só a diferença), e o que chega dos
 // colegas remonta o deck. Os campos de texto do slide escrevem direto no documento.
+import { salvarAssetProjeto } from '../projetos/api';
 import type { Socket } from 'socket.io-client';
 import * as Y from 'yjs';
 import { validar, type Deck } from '../deck/ndjson';
@@ -26,12 +27,12 @@ import {
   type ItemDaLixeira,
 } from './documento';
 import { ligarCampo, type Ambiente } from './ligacao';
-import { gravarAtivo, hashDoAtivo, hashValido, lerAtivo, referenciaValida, referenciasDoDeck } from './ativos';
+import { gravarAtivo, hashDoAtivo, hashValido, lerAtivo, referenciaValida, referenciasDoDeck, lerAtivoVideo, temAtivoVideo } from './ativos';
 import { Midia } from './midia';
 import { colaboracao } from './registro.svelte';
 import { ancorar, campoDoNo, indiceAtual, type NoDeTexto } from './modelo';
 import type { SessaoNoEditor } from './registro.svelte';
-import { abrirCanal, baixarImagem, enviarImagem, type Credencial, type InfoDaSala } from './transporte';
+import { abrirCanal, baixarImagem, enviarImagem, baixarVideo, enviarVideo, type Credencial, type InfoDaSala } from './transporte';
 
 /** O que a sessão precisa do editor. */
 export interface Adaptador {
@@ -144,6 +145,7 @@ export class Sessao implements SessaoNoEditor {
   /** Arquivos de projeto (3D) que este navegador já tem em dia. */
   readonly #ativosEmDia = new Set<string>();
   readonly #origemAtivos = {};
+  readonly #videos = new AbortController();
   #autores = new Set<string>();
   #terminou = false;
   #encerrada = false;
@@ -362,20 +364,32 @@ export class Sessao implements SessaoNoEditor {
     await this.#ativos();
   }
 
-  /** Modelos 3D e posters: sobem de quem os tem e descem para quem não os tem. */
+  /** Arquivos de projeto sobem de quem os tem e descem para quem ainda não os tem. */
   async #ativos() {
     if (!this.estado.info?.imagens || this.#encerrada) return;
     const { projeto, adaptador } = this.#opcoes;
     const mapa = this.doc.getMap<string>('ativos');
     const livre = (ref: string) => !this.#ativosEmDia.has(ref) && !this.#emTransito.has(ref);
     const subir = this.somenteLeitura ? [] : referenciasDoDeck(adaptador.ler()).filter((r) => livre(r) && !mapa.has(r));
-    const descer = [...mapa].filter(([ref, hash]) => livre(ref) && hashValido(hash) && referenciaValida(ref));
+    const descer = [...mapa].filter(([ref, hash]) =>
+      livre(ref) && referenciaValida(ref) && (ref.startsWith('videos/') ? hash === ref : hashValido(hash)),
+    );
+    const signal = this.#videos.signal;
     for (const ref of [...subir, ...descer.map(([ref]) => ref)]) this.#emTransito.add(ref);
     let pendente = false;
     let chegou = false;
     await Promise.all([
       emParalelo(subir, async (ref) => {
         try {
+          if (ref.startsWith('videos/')) {
+            const blob = await lerAtivoVideo(ref, projeto, signal);
+            if (!blob) return;
+            await this.#transferir('enviando', () => enviarVideo(this.credencial, ref.slice(7), blob, signal));
+            signal.throwIfAborted();
+            this.#ativosEmDia.add(ref);
+            this.doc.transact(() => mapa.set(ref, ref), this.#origemAtivos);
+            return;
+          }
           const arquivo = await lerAtivo(ref, projeto);
           if (!arquivo) return;
           const hash = hashDoAtivo(arquivo);
@@ -383,13 +397,36 @@ export class Sessao implements SessaoNoEditor {
           this.#ativosEmDia.add(ref);
           this.doc.transact(() => mapa.set(ref, hash), this.#origemAtivos);
         } catch (erro) {
-          this.#avisar({ aviso: (erro as Error).message });
+          if (!signal.aborted) {
+            this.#avisar({ aviso: (erro as Error).message });
+            if (ref.startsWith('videos/')) pendente = true;
+          }
         } finally {
           this.#emTransito.delete(ref);
         }
       }),
       emParalelo(descer, async ([ref, hash]) => {
         try {
+          if (ref.startsWith('videos/')) {
+            if (await temAtivoVideo(ref, projeto, signal)) {
+              this.#ativosEmDia.add(ref);
+              return;
+            }
+            await this.#transferir('baixando', async () => {
+              const arquivo = ref.slice(7);
+              const video = await baixarVideo(this.credencial, arquivo, signal);
+              if (!video) {
+                pendente = true;
+                return;
+              }
+              await salvarAssetProjeto(projeto, 'videos', arquivo, video, signal);
+              signal.throwIfAborted();
+              this.#ativosEmDia.add(ref);
+              const chave = `${projeto}/${arquivo}`;
+              colaboracao.videos[chave] = (colaboracao.videos[chave] ?? 0) + 1;
+            });
+            return;
+          }
           if (await lerAtivo(ref, projeto)) return void this.#ativosEmDia.add(ref);
           await this.#transferir('baixando', async () => {
             const arquivo = await baixarImagem(this.credencial, hash).catch(() => null);
@@ -398,6 +435,11 @@ export class Sessao implements SessaoNoEditor {
             this.#ativosEmDia.add(ref);
             chegou = true;
           });
+        } catch (erro) {
+          if (!signal.aborted) {
+            this.#avisar({ aviso: (erro as Error).message });
+            if (!(erro instanceof DOMException && erro.name === 'QuotaExceededError')) pendente = true;
+          }
         } finally {
           this.#emTransito.delete(ref);
         }
@@ -407,7 +449,7 @@ export class Sessao implements SessaoNoEditor {
       colaboracao.ativos++;
       this.#opcoes.adaptador.redesenhar();
     }
-    if (pendente) this.#adiar('ativos', 2000, () => void this.#ativos());
+    if (pendente && !signal.aborted) this.#adiar('ativos', 5000, () => void this.#ativos());
   }
 
   async #midiaPendente() {
@@ -677,6 +719,7 @@ export class Sessao implements SessaoNoEditor {
   encerrar(): void {
     this.guardarCopia();
     this.#encerrada = true;
+    this.#videos.abort();
     this.#timers.forEach(clearTimeout);
     this.#canal.disconnect();
     this.#historico?.destroy();

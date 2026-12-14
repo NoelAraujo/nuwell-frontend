@@ -17,8 +17,11 @@
   import {
     gerarHtmlApresentacao,
     gerarZipApresentacao,
+    prepararEntradasZipHtml,
     type SlideHtmlCapturado,
   } from '../exportacao/gerarHtmlApresentacao';
+  import { MidiaHtml } from '../exportacao/midiaHtml';
+  import type { Slide } from '../types';
   import DeckSlide from './DeckSlide.svelte';
   import { estadosDeExportacaoTimeline } from '../blocos/timeline/ligacao';
 
@@ -94,7 +97,7 @@
     }
   }
 
-  async function prepararSlideClonado(slideNode: HTMLElement, cacheUrls: Map<string, string>): Promise<string> {
+  async function prepararSlideClonado(slide: Slide, slideNode: HTMLElement, cacheUrls: Map<string, string>, midia: MidiaHtml): Promise<string> {
     // 1) Anota dimensões base nas imagens visíveis (para o zoom do player) e congela canvases.
     const origCanvases = Array.from(slideNode.querySelectorAll<HTMLCanvasElement>('canvas'));
     const canvasDataUrls = origCanvases.map((c) => {
@@ -122,7 +125,7 @@
     const cloneCanvases = Array.from(clone.querySelectorAll<HTMLCanvasElement>('canvas'));
     cloneCanvases.forEach((c, idx) => {
       const dataUrl = canvasDataUrls[idx];
-      if (!dataUrl || dataUrl === 'data:,') return;
+      if (c.closest('.objeto3d') || !dataUrl || dataUrl === 'data:,') return;
       const img = document.createElement('img');
       img.src = dataUrl;
       img.alt = '';
@@ -150,6 +153,7 @@
       }),
     );
 
+    await midia.preparar(slide, clone, autossave.nome || slugDoTitulo(editor.title), formato);
     return clone.outerHTML;
   }
 
@@ -215,6 +219,7 @@
       });
 
       const cacheUrls = new Map<string, string>();
+      const midia = new MidiaHtml();
       const slideNodes = Array.from(
         exportRoot.querySelectorAll<HTMLElement>(':scope > .html-export-slot > .deck-slide'),
       );
@@ -224,7 +229,7 @@
         const [node, ...extras] = slideNodes.filter((_, i) => capturas[i]?.slide === slide);
         if (!node) continue;
         juntarEventos(node, extras);
-        const html = await prepararSlideClonado(node, cacheUrls);
+        const html = await prepararSlideClonado(slide, node, cacheUrls, midia);
         const trans = resolveSlideTransition(slide, {
           transition: presentationMotion.transition,
           transitionSpeed: presentationMotion.transitionSpeed,
@@ -243,7 +248,7 @@
       const fontes = [...urlsFontesDoSlide, ...(embutirFontesOffline && recursos.temMatematica ? urlsFontesKatex : [])];
       const cssConteudo = await embutirFontesNoCss(cssBase, fontes, (url) => enderecos.get(url) ?? url);
 
-      const { SCRIPTS_PLAYER_HTML } = await import('../exportacao/carregarPlayerHtml');
+      const { SCRIPTS_PLAYER_HTML, SCRIPT_MIDIA_HTML, carregarPlayer3d } = await import('../exportacao/carregarPlayerHtml');
       const slug = autossave.nome || slugDoTitulo(editor.title) || 'apresentacao';
 
       const opcoes = {
@@ -262,13 +267,25 @@
         slides: slidesCapturados,
         cssConteudo,
         recursos,
-        scripts: SCRIPTS_PLAYER_HTML,
+        scripts: {
+          ...SCRIPTS_PLAYER_HTML,
+          ...(midia.temArquivos ? { midia: SCRIPT_MIDIA_HTML } : {}),
+          ...(midia.temModelos ? { objeto3d: await carregarPlayer3d() } : {}),
+        },
       };
 
       if (formato === 'zip') {
-        const res = gerarZipApresentacao(opcoes);
-        baixarBlob(new Blob([new Uint8Array(res.zipBytes)], { type: 'application/zip' }), `${slug}-html.zip`);
-        const kb = Math.round(res.zipBytes.byteLength / 1024);
+        const res = midia.temArquivos
+          ? await (async () => {
+              const { html, arquivosAssets } = prepararEntradasZipHtml(opcoes);
+              return midia.pacote(html, arquivosAssets);
+            })()
+          : (() => {
+              const { zipBytes, totalAssets } = gerarZipApresentacao(opcoes);
+              return { blob: new Blob([new Uint8Array(zipBytes)], { type: 'application/zip' }), totalAssets };
+            })();
+        baixarBlob(res.blob, `${slug}-html.zip`);
+        const kb = Math.round(res.blob.size / 1024);
         editor.notificar(
           label(
             `Pacote HTML exportado (${kb} KB, ${res.totalAssets} mídia(s)).`,
@@ -277,8 +294,9 @@
         );
       } else {
         const res = gerarHtmlApresentacao(opcoes);
-        baixarBlob(new Blob([res.html], { type: 'text/html;charset=utf-8' }), `${slug}.html`);
-        const kb = Math.round(res.bytes / 1024);
+        const blob = await midia.documento(res.html);
+        baixarBlob(blob, `${slug}.html`);
+        const kb = Math.round(blob.size / 1024);
         editor.notificar(label(`HTML da apresentação baixado (${kb} KB).`, `Presentation HTML downloaded (${kb} KB).`));
       }
 
@@ -286,7 +304,7 @@
     } catch (erro) {
       console.error('[nuwell:html] Falha ao exportar HTML:', erro);
       editor.notificar(
-        label('Não foi possível exportar o HTML da apresentação.', 'Could not export the presentation HTML.'),
+        erro instanceof Error ? erro.message : label('Não foi possível exportar o HTML da apresentação.', 'Could not export the presentation HTML.'),
       );
     } finally {
       capturing = false;

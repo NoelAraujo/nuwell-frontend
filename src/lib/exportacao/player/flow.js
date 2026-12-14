@@ -6,7 +6,7 @@
     return Boolean(FLOW_PRESETS[preset]);
   };
 
-  plugins.runFlowTransition = function (stage, fromWrap, toWrap, preset, direction, speed) {
+  plugins.runFlowTransition = function (stage, fromWrap, toWrap, preset, direction, speed, signal) {
     var dir = direction >= 0 ? 1 : -1;
     var dur = Math.max(180, Math.round(560 / Math.max(0.25, speed || 1)));
     var easing = 'cubic-bezier(0.22, 0.8, 0.28, 1)';
@@ -72,10 +72,16 @@
 
     var a1 = fromWrap.animate(outFrames, { duration: dur, easing: easing, fill: 'forwards' });
     var a2 = toWrap.animate(inFrames, { duration: dur, easing: easing, fill: 'forwards' });
-    return Promise.all([a1.finished.catch(function () {}), a2.finished.catch(function () {})]).then(function () {
+    var terminou = false;
+    function limpar() {
+      if (terminou) return;
+      terminou = true;
+      if (signal) signal.removeEventListener('abort', limpar);
       a1.cancel();
       a2.cancel();
       fromWrap.classList.remove('is-leaving');
-    });
+    }
+    if (signal) signal.addEventListener('abort', limpar, { once: true });
+    return Promise.all([a1.finished.catch(function () {}), a2.finished.catch(function () {})]).then(limpar);
   };
 })();

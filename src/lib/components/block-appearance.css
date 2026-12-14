@@ -45,7 +45,7 @@
 .deck-slide
   [data-aparencia]:is(.blk-has-fundo, .blk-has-borda):not(.d-photo):not(.d-comparison):not(.d-dynamic):not(
     .d-object3d
-  ):not(.d-cutout-text):not(.d-video) {
+  ):not(.d-cutout-text):not(.d-video):not(.d-box[data-box-visual='moldura']) {
   padding: 1.4cqw 1.8cqw;
 }
 .deck-slide [data-aparencia].blk-bg-dark {

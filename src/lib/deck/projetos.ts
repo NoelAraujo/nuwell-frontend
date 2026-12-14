@@ -141,12 +141,18 @@ export function validarMetadadosImagemProjeto(tamanho: number, largura?: number,
 }
 
 /** Assets de projeto compartilham transporte; modelos nunca usam o teto de imagens remotas. */
-export type PastaAsset = 'imagens' | 'modelos';
+export const LIMITE_VIDEO_PROJETO = 600_000_000;
+export type PastaAsset = 'imagens' | 'modelos' | 'videos';
 export const modeloValido = (arquivo: string) => /^[a-z0-9][a-z0-9._-]*\.glb$/i.test(arquivo);
 export const assetValido = (pasta: string, arquivo: string) =>
-  pasta === 'imagens' ? arquivoValido(arquivo) : pasta === 'modelos' && modeloValido(arquivo);
+  pasta === 'imagens' ? arquivoValido(arquivo)
+    : pasta === 'modelos' ? modeloValido(arquivo)
+    : pasta === 'videos' && /^[a-z0-9][a-z0-9._-]*\.(mp4|webm)$/i.test(arquivo);
 export const tipoDoAsset = (pasta: PastaAsset, arquivo: string) =>
-  assetValido(pasta, arquivo) ? (pasta === 'modelos' ? 'model/gltf-binary' : tipoDaImagem(arquivo)) : null;
+  !assetValido(pasta, arquivo) ? null
+    : pasta === 'modelos' ? 'model/gltf-binary'
+    : pasta === 'videos' ? (arquivo.toLowerCase().endsWith('.mp4') ? 'video/mp4' : 'video/webm')
+    : tipoDaImagem(arquivo);
 export function urlDoAsset(projeto: string, pasta: PastaAsset, arquivo: string): string {
   if (!nomeValido(projeto) || !assetValido(pasta, arquivo)) throw new Error('Referência de asset inválida.');
   return `${ROTA}/${encodeURIComponent(projeto)}/${pasta}/${encodeURIComponent(arquivo)}`;

@@ -37,11 +37,16 @@ export function descartarModelo(raiz: THREE.Object3D) {
 }
 
 /** Só `blob:`, `data:` e os decodificadores locais fixos; o JSON já validado não contém URIs externas. */
-function restringirARecursosLocais(manager: THREE.LoadingManager) {
+function restringirARecursosLocais(manager: THREE.LoadingManager, decoders?: Record<string, string>) {
   manager.setURLModifier((url) => {
     if (url.startsWith('blob:') || url.startsWith('data:')) return url;
     const base = new URL(caminhoDeDecodificadores(), location.href).href;
-    if (new URL(url, location.href).href.startsWith(base)) return url;
+    const absoluto = new URL(url, location.href).href;
+    if (absoluto.startsWith(base)) {
+      if (!decoders) return url;
+      const local = decoders[absoluto.slice(base.length)];
+      if (local) return local;
+    }
     throw new Error('O modelo tentou acessar um recurso externo.');
   });
 }
@@ -87,10 +92,11 @@ export async function decodificarGlb(
   stats: EstatisticasGlb,
   signal: AbortSignal,
   renderer?: THREE.WebGLRenderer,
+  decoders?: Record<string, string>,
 ) {
   signal.throwIfAborted();
   const manager = new THREE.LoadingManager();
-  restringirARecursosLocais(manager);
+  restringirARecursosLocais(manager, decoders);
   const loader = new GLTFLoader(manager);
   const descartes: (() => void)[] = [];
   let aoAbortar: (() => void) | undefined;

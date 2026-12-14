@@ -136,23 +136,31 @@ test('simplificar funde colunas e linhas vizinhas idênticas somando os pesos', 
   assert.deepEqual(validarGrade(simplificarGrade(bento())), []);
 });
 
-test('arrastar a divisória mantém a soma, o piso de 15% e gruda em 3:1', () => {
+test('arrastar a divisória mantém a soma, limita a largura a 5% e gruda em 3:1', () => {
   const base = gradeDeTexto([1, 1], [1], ['a b']);
   const cresceu = redimensionarFaixas(base, 'coluna', 0, 0.2);
   assert.equal(cresceu.colunas[0] + cresceu.colunas[1], 2);
   assert.ok(cresceu.colunas[0] > 1);
   assert.deepEqual(validarGrade(cresceu), []);
-  // Piso: 15% do total (2) em cada lado.
+  // Piso manual de coluna: 5% do total (2) em cada lado.
   const noPiso = redimensionarFaixas(base, 'coluna', 0, 100);
-  assert.equal(+noPiso.colunas[1].toFixed(4), 0.3);
-  assert.equal(+noPiso.colunas[0].toFixed(4), 1.7);
+  assert.equal(+noPiso.colunas[1].toFixed(4), 0.1);
+  assert.equal(+noPiso.colunas[0].toFixed(4), 1.9);
   // Ímã: 1,48/0,52 está a 5% de 3:1 → gruda em 1,5/0,5.
   const grudou = redimensionarFaixas(base, 'coluna', 0, 0.48);
   assert.deepEqual(grudou.colunas, [1.5, 0.5]);
-  // Linhas usam o mesmo motor.
+  const comIndicadores = gradeDeTexto([0.75, 0.75, 0.75, 2.75], [1], ['a b c d']);
+  const fotoMaior = redimensionarFaixas(comIndicadores, 'coluna', 2, -0.4);
+  assert.deepEqual(fotoMaior.colunas.map((valor) => +valor.toFixed(4)), [0.75, 0.75, 0.35, 3.15]);
+  assert.deepEqual(redimensionarFaixas(comIndicadores, 'coluna', 2, 0), comIndicadores);
+  const faixaImportada = gradeDeTexto([0.02, 0.98], [1], ['a b']);
+  assert.deepEqual(redimensionarFaixas(faixaImportada, 'coluna', 0, 0.01).colunas, [0.03, 0.97]);
+  // Linhas mantêm o piso anterior.
   const linhasGrade = redimensionarFaixas(gradeDeTexto([1], [1, 1], ['a', 'b']), 'linha', 0, 0.2);
   assert.deepEqual(validarGrade(linhasGrade), []);
   assert.equal(+linhasGrade.linhas[0].toFixed(4), 1.2);
+  const linhaNoPiso = redimensionarFaixas(gradeDeTexto([1], [1, 1], ['a', 'b']), 'linha', 0, 100);
+  assert.equal(+linhaNoPiso.linhas[1].toFixed(4), 0.3);
   // Duplo clique: 1:1.
   assert.deepEqual(igualarFaixas(gradeDeTexto([3, 1], [1], ['a b']), 'coluna', 0).colunas, [2, 2]);
 });

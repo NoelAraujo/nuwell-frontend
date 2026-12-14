@@ -4,6 +4,8 @@ import './exigir-limite-memoria.mjs';
 // Testes da pasta `projetos/` e da API (F1): o núcleo puro (`src/lib/deck/projetos.ts`)
 // e o núcleo com disco (`vite/projetos.ts`) contra uma pasta TEMPORÁRIA de verdade.
 // Rodar: node --test scripts/projetos.test.mjs
+import { once } from 'node:events';
+import { createServer, request } from 'node:http';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
@@ -13,6 +15,7 @@ import { blocoNovo } from '../src/lib/deck/catalogo.ts';
 import { paraNDJSON, abrir } from '../src/lib/deck/ndjson.ts';
 import {
   ARQUIVO,
+  LIMITE_VIDEO_PROJETO,
   PASTA,
   ROTA,
   arquivoValido,
@@ -26,7 +29,7 @@ import {
   urlDoProjeto,
   urlDosProjetos,
 } from '../src/lib/deck/projetos.ts';
-import { abrirPastaDeProjetos } from '../vite/projetos.ts';
+import { abrirPastaDeProjetos, atender } from '../vite/projetos.ts';
 
 // --- Núcleo puro -----------------------------------------------------------
 
@@ -303,4 +306,61 @@ test('TikZ colado: documento inteiro, ambiente ou só os comandos', async () => 
     tikz: ambiente,
     tikzBibliotecas: ['calc'],
   });
+});
+
+
+test('vídeo do projeto é gravado em fluxo, servido por intervalo e limitado a 600 MB', async () => {
+  const raiz = await mkdtemp(join(tmpdir(), 'nuwell-video-'));
+  const nucleo = abrirPastaDeProjetos(raiz);
+  const server = createServer((req, res) => {
+    atender(req, res, () => res.writeHead(404).end(), nucleo).catch((erro) => res.destroy(erro));
+  });
+  try {
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const url = `http://127.0.0.1:${server.address().port}/api/projetos/aula/videos/aula.mp4`;
+    const headers = { 'content-type': 'video/mp4' };
+    const upload = await fetch(url, { method: 'PUT', headers, body: '0123456789' });
+    assert.equal(upload.status, 200);
+    await upload.json();
+
+    const head = await fetch(url, { method: 'HEAD' });
+    assert.equal(head.headers.get('content-type'), 'video/mp4');
+    assert.equal(head.headers.get('accept-ranges'), 'bytes');
+    assert.equal(head.headers.get('content-length'), '10');
+
+    for (const [range, parte, conteudo] of [
+      ['bytes=3-5', 'bytes 3-5/10', '345'],
+      ['bytes=6-', 'bytes 6-9/10', '6789'],
+      ['bytes=-2', 'bytes 8-9/10', '89'],
+    ]) {
+      const resposta = await fetch(url, { headers: { range } });
+      assert.equal(resposta.status, 206);
+      assert.equal(resposta.headers.get('content-range'), parte);
+      assert.equal(await resposta.text(), conteudo);
+    }
+    const invalido = await fetch(url, { headers: { range: 'bytes=10-' } });
+    assert.equal(invalido.status, 416);
+    assert.equal(invalido.headers.get('content-range'), 'bytes */10');
+
+    // A rejeição por Content-Length acontece antes de enviar o binário.
+    const excesso = await new Promise((resolve, reject) => {
+      const envio = request(url, {
+        method: 'PUT',
+        headers: { ...headers, 'content-length': LIMITE_VIDEO_PROJETO + 1, connection: 'close' },
+      }, (res) => {
+        res.resume();
+        res.on('end', () => resolve(res.statusCode));
+        res.on('error', reject);
+      });
+      envio.on('error', reject);
+      envio.end();
+    });
+    assert.equal(excesso, 413);
+    assert.equal(await (await fetch(url)).text(), '0123456789');
+  } finally {
+    server.close();
+    server.closeAllConnections();
+    await rm(raiz, { recursive: true, force: true });
+  }
 });

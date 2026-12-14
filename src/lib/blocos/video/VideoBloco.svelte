@@ -1,14 +1,18 @@
 <script lang="ts">
   import { canEmbedVideoIframe, resolveVideoEmbed, supportsCredentiallessIframe } from './embed';
+  import { colaboracao } from '../../colaboracao/registro.svelte';
+  import { arquivoVideoDoProjeto, enderecoVideo, lerVideoDoNavegador } from './arquivos';
   import type { DadosVideo } from './modelo';
 
   let {
     dados,
+    projeto = '',
     editavel = false,
     idioma = 'pt-BR',
     onatualizar,
   }: {
     dados: DadosVideo;
+    projeto?: string;
     editavel?: boolean;
     idioma?: 'pt-BR' | 'en-US';
     onatualizar?: (proximo: DadosVideo) => void;
@@ -18,6 +22,7 @@
   let tocando = $state(false);
   let falhou = $state(false);
   let rascunhoUrl = $state('');
+  let fonteLocal = $state('');
   let videoEl = $state<HTMLVideoElement>();
 
   const embed = $derived(resolveVideoEmbed(dados.url));
@@ -67,11 +72,28 @@
 
   $effect(() => {
     // Trocar a URL reinicia estado de erro e carregamento do player.
-    void dados.url;
+    const doProjeto = arquivoVideoDoProjeto(dados.url);
+    // Em uma sala o arquivo pode terminar de baixar depois que o slide chegou.
+    if (doProjeto) void colaboracao.videos[`${projeto}/${doProjeto}`];
+    const url = enderecoVideo(dados.url, projeto);
     carregado = false;
     tocando = false;
     falhou = false;
     rascunhoUrl = dados.url;
+    fonteLocal = '';
+    let ativo = true;
+    let objeto: string | undefined;
+    void lerVideoDoNavegador(url).then((blob) => {
+      if (!ativo) return;
+      objeto = blob ? URL.createObjectURL(blob) : undefined;
+      fonteLocal = objeto ?? url;
+    }).catch(() => {
+      if (ativo) falhou = true;
+    });
+    return () => {
+      ativo = false;
+      if (objeto) URL.revokeObjectURL(objeto);
+    };
   });
 
   function alternarReproducao() {
@@ -211,9 +233,9 @@
     <div class="d-video-stage d-video-local">
       <video
         bind:this={videoEl}
-        src={dados.url}
+        src={fonteLocal || undefined}
         poster={dados.poster}
-        controls={!editavel}
+        controls={Boolean(fonteLocal)}
         preload="metadata"
         playsinline
         loop={dados.loop}

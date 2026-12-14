@@ -8,6 +8,7 @@
  * deck.schema.json), além de permitir configurar o caminho da pasta no servidor local.
  */
 
+import type { PastaAsset } from '../deck/projetos.ts';
 import { externalizarImagens, internalizarImagens, persistirUrlsLocais } from './imagensExternas.ts';
 import { ARQUIVOS_DO_AGENTE, conteudoDoArquivoDoAgente } from './pacoteAgente.ts';
 
@@ -359,7 +360,7 @@ class ControlePastaLocal {
     return this.lerAsset(nomeProjeto, 'imagens', arquivo);
   }
 
-  async lerAsset(nomeProjeto: string, pasta: 'imagens' | 'modelos', arquivo: string): Promise<Blob | null> {
+  async lerAsset(nomeProjeto: string, pasta: PastaAsset, arquivo: string): Promise<Blob | null> {
     const raiz = this.handle;
     if (!raiz) return null;
     try {
@@ -376,7 +377,7 @@ class ControlePastaLocal {
     return this.#enfileirar(() => this.#espelharImagem(nomeProjeto, arquivo, blob));
   }
 
-  espelharAsset(nomeProjeto: string, pasta: 'imagens' | 'modelos', arquivo: string, blob: Blob): Promise<void> {
+  espelharAsset(nomeProjeto: string, pasta: PastaAsset, arquivo: string, blob: Blob): Promise<void> {
     return this.#enfileirar(() => this.#espelharImagem(nomeProjeto, arquivo, blob, pasta));
   }
 
@@ -387,7 +388,7 @@ class ControlePastaLocal {
       const destino = await projeto.getDirectoryHandle(pasta, { create: true });
       await this.#gravarArquivo(destino, arquivo, blob);
     } catch (erro) {
-      console.warn(`[nuwell:pasta-local] Falha ao espelhar "${nomeProjeto}/imagens/${arquivo}":`, erro);
+      console.warn(`[nuwell:pasta-local] Falha ao espelhar "${nomeProjeto}/${pasta}/${arquivo}":`, erro);
     }
   }
 

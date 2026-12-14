@@ -1248,6 +1248,7 @@
                         {:else if bloco.type === 'video'}
                           <VideoEstudio
                             dados={bloco.data}
+                            projeto={projetoAtual}
                             ferramenta={estadoEstudio.ferramentaAtiva}
                             idioma={idioma.atual}
                             atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}

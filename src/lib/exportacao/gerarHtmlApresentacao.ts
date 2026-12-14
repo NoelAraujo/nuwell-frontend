@@ -14,6 +14,9 @@ export interface ScriptsPlayerHtml {
   flow?: string;
   morph?: string;
   etapas?: string;
+  miniaturas?: string;
+  midia?: string;
+  objeto3d?: string;
   /** Núcleo do encaixe de conteúdo, já como script (`comoScriptDeEncaixe`). */
   encaixe?: string;
 }
@@ -192,7 +195,10 @@ function montarDocumentoHtml(
     scripts.push({ nome: 'player-etapas', codigo: opcoes.scripts.etapas });
   }
   if (opcoes.scripts.encaixe) scripts.push({ nome: 'player-encaixe', codigo: opcoes.scripts.encaixe });
+  if (opcoes.scripts.miniaturas) scripts.push({ nome: 'player-miniaturas', codigo: opcoes.scripts.miniaturas });
   scripts.push({ nome: 'player-core', codigo: opcoes.scripts.nucleo });
+  if (opcoes.scripts.midia) scripts.push({ nome: 'player-midia', codigo: opcoes.scripts.midia });
+  if (opcoes.scripts.objeto3d) scripts.push({ nome: 'player-objeto3d', codigo: opcoes.scripts.objeto3d });
 
   const config = {
     width: opcoes.width,
@@ -236,7 +242,7 @@ function montarDocumentoHtml(
       ? `<script>window.__NUWELL_ASSETS__=${serializarJsonSeguro(assetsInline)};</script>`
       : '';
 
-  const scriptsHtml = scripts.map((s) => `<script data-nw-module="${s.nome}">\n${s.codigo}\n</script>`).join('\n');
+  const scriptsHtml = scripts.map((s) => `<script data-nw-module="${s.nome}">\n${s.codigo.replace(/<\/script/gi, '<\\/script')}\n</script>`).join('\n');
 
   const html = `<!DOCTYPE html>
 <html lang="${escaparHtml(opcoes.idioma)}" data-theme="${escaparHtml(opcoes.tema)}" style="--accent:${escaparHtml(opcoes.accent)};--deck-accent:${escaparHtml(opcoes.accent)}">
@@ -245,7 +251,7 @@ function montarDocumentoHtml(
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="generator" content="Nuwell">
 <title>${escaparHtml(opcoes.titulo || 'Apresentação')}</title>
-<style>${cssTotal}</style>
+<style id="nw-estilos">${cssTotal}</style>
 </head>
 <body>
 <div id="nw-root" class="nw-root">
@@ -254,6 +260,13 @@ function montarDocumentoHtml(
       ${slidesMarkup}
     </div>
   </main>
+  ${opcoes.scripts.miniaturas ? `<aside id="nw-miniaturas" class="nw-miniaturas" aria-labelledby="nw-miniaturas-titulo" hidden>
+    <header class="nw-miniaturas-cabecalho">
+      <h2 id="nw-miniaturas-titulo">Slides</h2>
+      <button id="nw-miniaturas-fechar" type="button" aria-label="${pt ? 'Fechar miniaturas' : 'Close thumbnails'}">×</button>
+    </header>
+    <ol id="nw-miniaturas-lista" class="nw-miniaturas-lista"></ol>
+  </aside>` : ''}
   <div class="nw-progress" aria-hidden="true"><span id="nw-progress-bar"></span></div>
   <nav class="nw-hud" aria-label="${pt ? 'Controles da apresentação' : 'Presentation controls'}">
     <button id="nw-prev-btn" type="button" aria-label="${pt ? 'Slide anterior' : 'Previous slide'}">‹</button>
@@ -267,6 +280,14 @@ function montarDocumentoHtml(
     </label>
     ${notesButtonHtml}
     <span class="nw-sep" aria-hidden="true"></span>
+    ${opcoes.scripts.miniaturas ? `<button id="nw-miniaturas-btn" type="button" aria-controls="nw-miniaturas" aria-expanded="false">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1"/><path d="M10 3v10m2-7h1m-1 2h1m-1 2h1"/></svg>
+      ${pt ? 'Miniaturas' : 'Thumbnails'}
+    </button>
+    <button id="nw-movimento-btn" type="button" role="switch" aria-checked="true">
+      <span class="nw-movimento-indicador" aria-hidden="true"></span>
+      ${pt ? 'Animações e transições' : 'Animations and transitions'}
+    </button>` : ''}
     <button id="nw-fs-btn" type="button" title="${pt ? 'Tela cheia (F)' : 'Fullscreen (F)'}">⛶</button>
   </nav>
   ${notesPanelHtml}
@@ -294,10 +315,15 @@ export function gerarHtmlApresentacao(opcoes: OpcoesGeracaoHtml): ResultadoHtmlU
 }
 
 /** Gera um pacote `.zip` com `index.html` + pasta `assets/` (ideal para decks com mídia pesada). */
-export function gerarZipApresentacao(opcoes: OpcoesGeracaoHtml): ResultadoHtmlZip {
+export function prepararEntradasZipHtml(opcoes: OpcoesGeracaoHtml) {
   const sanitizados = opcoes.slides.map((s) => sanitizarHtmlSlide(s.html));
   const { slides, arquivosAssets } = extrairImagensParaZip(sanitizados);
   const { html, modulosIncluidos } = montarDocumentoHtml(opcoes, slides, {});
+  return { html, arquivosAssets, modulosIncluidos };
+}
+
+export function gerarZipApresentacao(opcoes: OpcoesGeracaoHtml): ResultadoHtmlZip {
+  const { html, arquivosAssets, modulosIncluidos } = prepararEntradasZipHtml(opcoes);
   const htmlBytes = strToU8(html);
   const entradas: Record<string, Uint8Array> = {
     'index.html': htmlBytes,

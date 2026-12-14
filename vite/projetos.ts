@@ -15,7 +15,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
-import type { Readable } from 'node:stream';
+import { Transform, type Readable } from 'node:stream';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { EnvironmentModuleNode, Plugin } from 'vite';
@@ -29,6 +29,7 @@ import {
   PASTA_DE_IMAGENS,
   ROTA,
   LIMITE_IMAGEM_PROJETO,
+  LIMITE_VIDEO_PROJETO,
   arquivoValido,
   baseDeImagemValida,
   extensaoPelosBytes,
@@ -232,29 +233,48 @@ export function abrirPastaDeProjetos(raiz: string) {
       }
     },
 
-    /** Upload local em fluxo, sem teto de produto e sem manter o arquivo inteiro em RAM. */
+    /** Upload em fluxo com publicação do arquivo somente após a gravação completa. */
     async salvarImagemFluxo(
       nome: string,
       arquivo: string,
       fluxo: Readable,
       tipo: string,
       pastaAsset: PastaAsset = 'imagens',
-    ): Promise<{ status: 200 } | { status: 400; erro: string }> {
+    ): Promise<{ status: 200 } | { status: 400 | 413; erro: string }> {
       if (!nomeValido(nome) || !assetValido(pastaAsset, arquivo) || tipoDoAsset(pastaAsset, arquivo) !== tipo) {
         fluxo.resume();
-        return { status: 400, erro: 'Nome de projeto, arquivo ou formato de imagem inválido.' };
+        return { status: 400, erro: 'Nome de projeto, arquivo ou formato de mídia inválido.' };
       }
-      const pastaImagens = resolve(diretorioDe(nome), pastaAsset);
-      const destino = resolve(pastaImagens, arquivo);
-      const temporario = resolve(pastaImagens, `.${arquivo}.${randomUUID()}.tmp`);
+      const pastaDestino = resolve(diretorioDe(nome), pastaAsset);
+      const destino = resolve(pastaDestino, arquivo);
+      const temporario = resolve(pastaDestino, `.${arquivo}.${randomUUID()}.tmp`);
       try {
-        await mkdir(pastaImagens, { recursive: true });
-        await pipeline(fluxo, createWriteStream(temporario, { flags: 'wx' }));
+        await mkdir(pastaDestino, { recursive: true });
+        const escrita = createWriteStream(temporario, { flags: 'wx' });
+        if (pastaAsset === 'videos') {
+          let bytes = 0;
+          const medir = new Transform({
+            transform(chunk: Buffer, _encoding, callback) {
+              bytes += chunk.length;
+              // Continue consumindo o corpo para conseguir devolver HTTP 413.
+              callback(null, bytes <= LIMITE_VIDEO_PROJETO ? chunk : undefined);
+            },
+          });
+          await pipeline(fluxo, medir, escrita);
+          if (bytes === 0 || bytes > LIMITE_VIDEO_PROJETO) {
+            await rm(temporario, { force: true });
+            return bytes === 0
+              ? { status: 400, erro: 'O vídeo está vazio.' }
+              : { status: 413, erro: 'O vídeo excede o limite de 600 MB.' };
+          }
+        } else {
+          await pipeline(fluxo, escrita);
+        }
         await rename(temporario, destino);
         return { status: 200 };
       } catch (erro) {
         await rm(temporario, { force: true }).catch(() => {});
-        return { status: 400, erro: `Não foi possível salvar a imagem: ${(erro as Error).message}` };
+        return { status: 400, erro: `Não foi possível salvar o arquivo: ${(erro as Error).message}` };
       }
     },
 
@@ -297,9 +317,13 @@ export function abrirPastaDeProjetos(raiz: string) {
           /* livre */
         }
         await rename(dirOrigem, dirDestino);
-        const prefixoAntigo = `/api/projetos/${encodeURIComponent(origem)}/imagens/`;
-        const prefixoNovo = `/api/projetos/${encodeURIComponent(destino)}/imagens/`;
-        const atualizado = atual.includes(prefixoAntigo) ? atual.replaceAll(prefixoAntigo, prefixoNovo) : atual;
+        const atualizado = ['imagens', 'videos'].reduce(
+          (texto, pastaAsset) => texto.replaceAll(
+            `${ROTA}/${encodeURIComponent(origem)}/${pastaAsset}/`,
+            `${ROTA}/${encodeURIComponent(destino)}/${pastaAsset}/`,
+          ),
+          atual,
+        );
         if (atualizado !== atual) {
           const caminhoNovo = caminhoDe(destino);
           const temp = `${caminhoNovo}.tmp`;
@@ -402,6 +426,16 @@ function segmentos(caminho: string): string[] | null {
   }
 }
 
+function intervaloVideo(range: string, tamanho: number): { start: number; end: number } | null {
+  const partes = /^bytes=(\d*)-(\d*)$/.exec(range);
+  if (!partes || tamanho === 0) return null;
+  const [, inicio, fim] = partes;
+  if (!inicio && !fim) return null;
+  const start = inicio ? Number(inicio) : Math.max(0, tamanho - Number(fim));
+  const end = inicio && fim ? Math.min(Number(fim), tamanho - 1) : tamanho - 1;
+  return start <= end ? { start, end } : null;
+}
+
 export async function atender(
   req: import('node:http').IncomingMessage,
   res: import('node:http').ServerResponse,
@@ -470,6 +504,34 @@ export async function atender(
     );
   }
 
+  if (partes.length === 3 && partes[1] === 'videos' && (metodo === 'GET' || metodo === 'HEAD')) {
+    const [projeto, , arquivo] = partes as [string, string, string];
+    const tipo = tipoDoAsset('videos', arquivo);
+    if (!nomeValido(projeto) || !tipo) return responder(res, 404, { erro: 'Vídeo não encontrado.' });
+    const caminho = resolve(nucleo.caminhoDoProjeto(projeto), 'videos', arquivo);
+    const info = await stat(caminho).catch(() => null);
+    if (!info?.isFile()) return responder(res, 404, { erro: 'Vídeo não encontrado.' });
+
+    const range = metodo === 'GET' ? req.headers.range : undefined;
+    const intervalo = range ? intervaloVideo(range, info.size) : null;
+    res.setHeader('accept-ranges', 'bytes');
+    res.setHeader('cache-control', 'no-store');
+    if (range && !intervalo) {
+      res.writeHead(416, { 'content-range': `bytes */${info.size}` });
+      return res.end();
+    }
+    if (intervalo) res.setHeader('content-range', `bytes ${intervalo.start}-${intervalo.end}/${info.size}`);
+    res.writeHead(intervalo ? 206 : 200, {
+      'content-type': tipo,
+      'content-length': intervalo ? intervalo.end - intervalo.start + 1 : info.size,
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; sandbox",
+    });
+    if (metodo === 'HEAD') return res.end();
+    await pipeline(createReadStream(caminho, intervalo ?? undefined), res);
+    return;
+  }
+
   if (partes.length === 3 && partes[1] === 'modelos' && metodo === 'GET') {
     if (!nomeValido(partes[0]!) || !assetValido('modelos', partes[2]!))
       return responder(res, 404, { erro: 'Modelo não encontrado.' });
@@ -507,11 +569,15 @@ export async function atender(
     return res.end(imagem.bytes);
   }
 
-  if (partes.length === 3 && (partes[1] === 'imagens' || partes[1] === 'modelos') && metodo === 'PUT') {
+  if (partes.length === 3 && (partes[1] === 'imagens' || partes[1] === 'modelos' || partes[1] === 'videos') && metodo === 'PUT') {
     const tipo = String(req.headers['content-type'] ?? '')
       .split(';', 1)[0]!
       .trim()
       .toLowerCase();
+    if (partes[1] === 'videos' && Number(req.headers['content-length']) > LIMITE_VIDEO_PROJETO) {
+      req.resume();
+      return responder(res, 413, { erro: 'O vídeo excede o limite de 600 MB.' });
+    }
     const saida = await nucleo.salvarImagemFluxo(partes[0]!, partes[2]!, req, tipo, partes[1] as PastaAsset);
     return responder(res, saida.status, saida.status === 200 ? { arquivo: partes[2] } : { erro: saida.erro });
   }
