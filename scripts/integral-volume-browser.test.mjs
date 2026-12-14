@@ -128,6 +128,74 @@ test('integral dupla aparece no estúdio e os controles alteram o gráfico', { t
       null,
       { timeout: 30000 },
     );
+    await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await page.waitForFunction(
+      () => {
+        const plot = document.querySelector('#main-preview [data-block="e"] .js-plotly-plot');
+        return (
+          plot?.layout?.scene?.camera &&
+          Math.abs(plot.layout.scene.camera.eye.x - 0.7) < 0.001 &&
+          Math.abs(plot.layout.scene.camera.eye.z - 2.1) < 0.001
+        );
+      },
+      null,
+      { timeout: 10000 },
+    );
+    await page.locator('#main-preview [data-block="e"] .js-plotly-plot').evaluate(async (plot) => {
+      await window.Plotly.relayout(plot, { 'scene.camera.eye': { x: 2.2, y: 0.8, z: 1.1 } });
+    });
+    await page.locator('#main-preview [data-block="e"]').click({ position: { x: 40, y: 30 } });
+    await page.getByRole('button', { name: 'Configurar bloco', exact: true }).click();
+    await page.waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll('dialog[open] .js-plotly-plot')).some(
+          (p) => Math.abs((p.layout?.scene?.camera?.eye?.x ?? 0) - 2.2) < 0.001,
+        ),
+      null,
+      { timeout: 30000 },
+    );
+    await dialog
+      .locator('.js-plotly-plot')
+      .first()
+      .evaluate(async (plot) => {
+        await window.Plotly.relayout(plot, {
+          'scene.camera': { eye: { x: 1.2, y: 0.6, z: 1.8 }, center: { x: 0, y: 0, z: 0 }, up: { x: 0, y: 0, z: 1 } },
+        });
+      });
+    await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await page.waitForFunction(
+      () =>
+        Math.abs(
+          (document.querySelector('#main-preview [data-block="e"] .js-plotly-plot')?.layout?.scene?.camera?.eye?.x ??
+            0) - 1.2,
+        ) < 0.001,
+      null,
+      { timeout: 30000 },
+    );
+    await page.locator('#main-preview [data-block="e"]').click({ position: { x: 40, y: 30 } });
+    await page.getByRole('button', { name: 'Configurar bloco', exact: true }).click();
+    await dialog.locator('#eq-camera-view').waitFor();
+    await dialog.locator('#eq-camera-view').selectOption('top');
+    await page.waitForFunction(
+      () =>
+        Array.from(document.querySelectorAll('dialog[open] .js-plotly-plot')).some(
+          (p) => p.layout?.scene?.camera?.eye?.z === 2.5 && p.layout.scene.camera.eye.x === 0,
+        ),
+      null,
+      { timeout: 30000 },
+    );
+    await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await page.waitForFunction(
+      () => {
+        const camera = document.querySelector('#main-preview [data-block="e"] .js-plotly-plot')?.layout?.scene?.camera;
+        return camera?.eye?.z === 2.5 && camera.eye.x === 0;
+      },
+      null,
+      { timeout: 30000 },
+    );
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

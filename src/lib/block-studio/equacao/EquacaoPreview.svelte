@@ -251,6 +251,12 @@
       },
       pausar: (pausado) => handleGrafico?.pause?.(pausado),
       limpar: () => handleGrafico?.clear?.(),
+      guardarCamera: () => {
+        const camera = handleGrafico?.getCamera?.() ?? cameraGuardada;
+        const config = dados?.grafico;
+        if (camera && config?.ativo)
+          sessaoEstudio.atualizarDados({ grafico: { ...config, opcoes: { ...config.opcoes, camera3d: camera } } });
+      },
       restaurarVista: () => {
         void handleGrafico?.resetView?.().catch((error) => {
           uiEquacao.erro = mensagemErro(error);

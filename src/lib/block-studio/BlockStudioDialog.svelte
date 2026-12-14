@@ -69,6 +69,7 @@
   import type EquacaoPreviaComponent from './equacao/EquacaoPrevia.svelte';
   import type EquacaoControlesComponent from './equacao/EquacaoControles.svelte';
   import {
+    acoesGrafico,
     graficoAtivo as graficoEquacaoAtivo,
     heatmapAtivo as heatmapEquacaoAtivo,
     uiEquacao,
@@ -105,6 +106,7 @@
   let vazadoOcupado = $state(false);
   let contrasteVazado = $state<ResultadoContrasteVazado | null>(null);
   let erroContrasteVazado = $state(false);
+  let analiseVisualizacoesPendente = $state(true);
   let graficoDisponivel = $state(false);
   let heatmapDisponivel = $state(false);
   let versaoAnaliseVisualizacoes = 0;
@@ -204,7 +206,13 @@
     const ferramentas = tipo ? ferramentasDoTipo(tipo) : [];
     if (tipo !== 'equacao') return ferramentas;
     return ferramentas.filter(
-      (tool) => (tool.id !== 'plot' || graficoDisponivel) && (tool.id !== 'equationHeatmap' || heatmapDisponivel),
+      (tool) =>
+        (tool.id !== 'plot' ||
+          graficoDisponivel ||
+          (analiseVisualizacoesPendente && estadoEstudio.ferramentaAtiva === 'plot')) &&
+        (tool.id !== 'equationHeatmap' ||
+          heatmapDisponivel ||
+          (analiseVisualizacoesPendente && estadoEstudio.ferramentaAtiva === 'equationHeatmap')),
     );
   });
 
@@ -515,6 +523,7 @@
         return;
       }
     }
+    if (bloco?.type === 'equacao') acoesGrafico.atual?.guardarCamera();
     const resultado = sessaoEstudio.aplicar();
     if (!resultado.ok) {
       estadoEstudio.mensagem = resultado.erro;
@@ -576,9 +585,11 @@
   $effect(() => {
     const expressao = latexEquacao;
     const versao = ++versaoAnaliseVisualizacoes;
+    analiseVisualizacoesPendente = true;
     graficoDisponivel = false;
     heatmapDisponivel = false;
     if (!expressao.trim()) {
+      analiseVisualizacoesPendente = false;
       limparVisualizacoesIndisponiveis();
       return;
     }
@@ -591,10 +602,12 @@
           (candidate) => candidate.kind === 'plot' && !ehCandidatoHeatmap(candidate),
         );
         heatmapDisponivel = Boolean(heatmap);
+        analiseVisualizacoesPendente = false;
         limparVisualizacoesIndisponiveis();
       })
       .catch((error) => {
         if (versao !== versaoAnaliseVisualizacoes) return;
+        analiseVisualizacoesPendente = false;
         console.error('[nuwell:equacao] Falha ao analisar as visualizações:', error);
         untrack(() => {
           if (estadoEstudio.ferramentaAtiva === 'plot' || estadoEstudio.ferramentaAtiva === 'equationHeatmap') {

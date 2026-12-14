@@ -2,6 +2,7 @@ import type { BlockId } from '../types';
 import { sessaoEstudio } from '../block-studio/sessao.svelte';
 import { catalogoDoTipo } from '../block-studio/catalogo';
 import { registrarFigura } from '../block-studio/figura/registro';
+import { cameraDoPalco } from '../block-studio/equacao/cameraPalco';
 
 export type VistaEstudio = 'bloco' | 'slide';
 
@@ -29,12 +30,17 @@ class EstadoEstudio {
 
   abrir(slideId: number, blockId: BlockId): boolean {
     this.guardarFerramentaAtual();
+    const camera = cameraDoPalco(slideId, blockId);
     const anterior = this.aberto ? { ...sessaoEstudio.endereco, tipo: sessaoEstudio.rascunho?.type } : null;
     if (!sessaoEstudio.abrir(slideId, blockId)) {
       registrarFigura('estado: bloco não encontrado no deck', { slideId, blockId });
       return false;
     }
     const tipo = sessaoEstudio.rascunho!.type;
+    if (tipo === 'equacao' && camera && sessaoEstudio.rascunho?.data.grafico?.ativo) {
+      const grafico = sessaoEstudio.rascunho.data.grafico;
+      sessaoEstudio.atualizarDados({ grafico: { ...grafico, opcoes: { ...grafico.opcoes, camera3d: camera } } });
+    }
     if (tipo === 'figura' || anterior?.tipo === 'figura') {
       registrarFigura('estado: abrir estúdio', { slideId, blockId, tipo, jaHaviaEstudioAberto: anterior });
     }

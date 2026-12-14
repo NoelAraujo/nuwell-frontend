@@ -104,7 +104,13 @@ export async function configurePresentation(container, plotly, settings = {}, ca
 
   const cameraName = CAMERAS[settings.cameraView] ? settings.cameraView : "isometric";
   const sceneTheme = scene ? resolveSceneTheme(settings) : null;
-  if (scene) update["scene.camera"] = structuredClone(CAMERAS[cameraName]);
+  const savedCamera = settings.camera3d;
+  const validVector = vector => vector && ['x', 'y', 'z'].every(axis => typeof vector[axis] === 'number' && Number.isFinite(vector[axis]));
+  const camera = savedCamera && validVector(savedCamera.eye) && validVector(savedCamera.center) && validVector(savedCamera.up)
+    ? savedCamera : CAMERAS[cameraName];
+  if (scene) update["scene.camera"] = camera === savedCamera
+    ? { ...Object.fromEntries(["eye", "center", "up"].map(key => [key, { x: camera[key].x, y: camera[key].y, z: camera[key].z }])), ...(camera.projection?.type === "orthographic" || camera.projection?.type === "perspective" ? { projection: { type: camera.projection.type } } : {}) }
+    : structuredClone(camera);
   if (sceneTheme) {
     const isLight = isLightHex(sceneTheme.background);
     update.paper_bgcolor = "rgba(0,0,0,0)";

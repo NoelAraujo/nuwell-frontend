@@ -102,6 +102,7 @@ export interface AcoesGrafico {
   pausar(pausado: boolean): void;
   limpar(): void;
   restaurarVista(): void;
+  guardarCamera(): void;
 }
 
 export const acoesGrafico: { atual: AcoesGrafico | null } = { atual: null };

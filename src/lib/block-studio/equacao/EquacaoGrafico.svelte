@@ -1,5 +1,7 @@
 <script lang="ts">
   import { contentScale } from '../../zoom/contentScale.svelte';
+  import { editor } from '../../state/editor.svelte';
+  import { registrarCameraPalco } from './cameraPalco';
   import type { BlockData } from '../../types';
   import { equationLatex } from '../../math/equationLatex';
   import {
@@ -50,11 +52,20 @@
         equationLatex(data),
         data.grafico?.familia ?? 'auto',
         data.grafico?.opcoes?.cameraView ?? 'isometric',
+        data.grafico?.opcoes?.camera3d ?? null,
       ]),
     desenhar: desenharGrafico,
     ajuste: () => data.grafico,
     layout: () => ({ title: tituloDoGrafico(data.grafico), fontScale: contentScale.value * slideContentScale }),
     ajustarAoCriar: true,
+  });
+
+  $effect(() => {
+    const container = host;
+    const slideId = editor.slide?.id;
+    const blockId = container?.closest<HTMLElement>('[data-block]')?.dataset.block;
+    if (!container?.closest('#main-preview') || slideId == null || !blockId) return;
+    return registrarCameraPalco(slideId, blockId, () => visualizacao.handle?.getCamera?.() ?? null);
   });
 
   const ehCena3D = $derived(visualizacao.handle?.capabilities?.scene === true);

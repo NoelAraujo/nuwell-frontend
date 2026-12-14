@@ -39,7 +39,9 @@
     return opcoes[key] ?? legacy[key] ?? uiEquacao.defaults[key] ?? PADROES[key] ?? '';
   }
   function atualizar(key: string, value: unknown) {
-    sessaoEstudio.atualizarDados({ grafico: { ...config, opcoes: { ...opcoes, [key]: value } } });
+    const proximasOpcoes = { ...opcoes, [key]: value };
+    if (key === 'cameraView') delete proximasOpcoes.camera3d;
+    sessaoEstudio.atualizarDados({ grafico: { ...config, opcoes: proximasOpcoes } });
   }
   function atualizarConfig(key: string, value: unknown) {
     sessaoEstudio.atualizarDados({

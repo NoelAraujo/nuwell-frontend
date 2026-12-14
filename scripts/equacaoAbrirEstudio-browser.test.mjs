@@ -81,6 +81,21 @@ test('Configurar bloco abre e reabre o estúdio de cada equação', { timeout: 9
         id,
       );
       if (i === 0) {
+        await page.waitForTimeout(1200);
+        assert.equal(
+          await dialog.locator('[data-tool]').getAttribute('data-tool'),
+          'plot',
+          'reabrir mantém o menu de gráficos',
+        );
+        assert.equal(
+          await page.evaluate(
+            async () =>
+              (await import('/src/lib/block-studio/sessao.svelte.ts')).sessaoEstudio.rascunho.data.grafico.ativo,
+          ),
+          true,
+          'reabrir mantém o gráfico ativo',
+        );
+
         // Uma nova abertura pode chegar antes do evento close nativo da janela anterior.
         await page.evaluate(async () => {
           const { estadoEstudio } = await import('/src/lib/state/editorStudio.svelte.ts');
