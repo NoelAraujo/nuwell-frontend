@@ -17,6 +17,7 @@ export const FLUTUANTES = '.deck-code-menu,[role="menu"]';
  * tentativas de um mesmo encaixe.
  */
 export function medirTransbordo(raiz, { vertical = true } = {}) {
+  encaixarFormulas(raiz);
   const estilo = getComputedStyle(raiz);
   const caixa = raiz.getBoundingClientRect();
   const escalaX = caixa.width / raiz.offsetWidth || 1;
@@ -129,6 +130,24 @@ export function medirTransbordo(raiz, { vertical = true } = {}) {
       return textos.every(textoCabe);
     },
   };
+}
+
+/**
+ * Fórmula mais larga que a caixa encolhe sozinha. Sem isto ela entrava no fator comum do bloco, e o título e o texto
+ * da caixa encolhiam junto: duas caixas vizinhas saíam com letras de tamanhos diferentes.
+ */
+function encaixarFormulas(raiz) {
+  for (const formula of raiz.querySelectorAll('.box-equation')) {
+    formula.style.zoom = '';
+    const cabe = () => formula.scrollWidth <= formula.clientWidth;
+    if (!formula.clientWidth || cabe()) continue;
+    formula.style.zoom = String(
+      buscarMaiorFator((fator) => {
+        formula.style.zoom = String(fator);
+        return cabe();
+      }, 1),
+    );
+  }
 }
 
 function coletarTextos(raiz) {

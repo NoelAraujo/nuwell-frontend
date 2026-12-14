@@ -1820,7 +1820,11 @@
                         solutionAttributes={(path) => fragmentAttributes(block.id, `solution:${path}`)}
                       />{/if}
                   {:else}<p {...fragmentAttributes(block.id, `box-content:${index}`)}>
-                      {@render textField(block.id, `conteudo.${index}.texto`, blockEditing ? parte.texto : parte.texto.trimEnd())}
+                      {@render textField(
+                        block.id,
+                        `conteudo.${index}.texto`,
+                        blockEditing ? parte.texto : parte.texto.trimEnd(),
+                      )}
                     </p>{/if}
                 {/each}
               {:else}<p {...fragmentAttributes(block.id, 'box-content:0')}>
@@ -2110,8 +2114,12 @@
   }
   .box-equation {
     font-size: var(--deck-font-destaque);
-    overflow: auto;
-    margin-block: 0.6em;
+    /* Só rola na horizontal. Integrais, frações e índices passam alguns pixels
+       da linha; o respiro os acomoda sem criar uma barra vertical por fórmula. */
+    overflow: auto hidden;
+    flex-shrink: 0;
+    padding-block: 0.25em;
+    margin-block: 0.35em;
   }
   .d-box :global(.math-display) {
     text-align: var(--blk-align, left);

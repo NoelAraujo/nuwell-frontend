@@ -170,6 +170,8 @@
       filhos.forEach(function (filho) {
         filho.style.zoom = filho.getAttribute('data-nw-zoom');
       });
+      // Refaz o ajuste das fórmulas largas, que pode ter sido calculado em outro zoom.
+      encaixe.medirTransbordo(bloco);
       return;
     }
     // Como no editor: parte do zoom próprio de cada filho (sem o do encaixe) e encaixa de novo.
@@ -337,7 +339,9 @@
     interromperTransicao = interromper;
 
     if (typeof plugins.runFlowTransition === 'function' && plugins.isFlowPreset && plugins.isFlowPreset(preset)) {
-      Promise.resolve(plugins.runFlowTransition(stage, fromWrap, toWrap, preset, direction, speed, controller.signal)).then(done, done);
+      Promise.resolve(
+        plugins.runFlowTransition(stage, fromWrap, toWrap, preset, direction, speed, controller.signal),
+      ).then(done, done);
     } else {
       runCssTransition(fromWrap, toWrap, preset, direction, speed, controller.signal).then(done, done);
     }
@@ -388,9 +392,10 @@
     }
   }
 
-  var marcarMiniatura = typeof plugins.criarPainelMiniaturas === 'function'
-    ? plugins.criarPainelMiniaturas(root, wraps, slideW, slideH, zoomDaCaptura, goToSlide)
-    : null;
+  var marcarMiniatura =
+    typeof plugins.criarPainelMiniaturas === 'function'
+      ? plugins.criarPainelMiniaturas(root, wraps, slideW, slideH, zoomDaCaptura, goToSlide)
+      : null;
 
   // Inicializa slide inicial via hash (#slide=N)
   var hashMatch = /^#slide=(\d+)$/.exec(location.hash || '');
@@ -418,16 +423,19 @@
   if (notesBtn) notesBtn.addEventListener('click', toggleNotes);
   if (notesClose) notesClose.addEventListener('click', toggleNotes);
   if (fsBtn) fsBtn.addEventListener('click', toggleFullscreen);
-  if (movimentoBtn) movimentoBtn.addEventListener('click', function () {
-    movimentoAtivo = !movimentoAtivo;
-    movimentoBtn.setAttribute('aria-checked', String(movimentoAtivo));
-    root.toggleAttribute('data-nw-movimento-desligado', !movimentoAtivo);
-    if (interromperTransicao) interromperTransicao();
-    if (!movimentoAtivo && typeof stage.getAnimations === 'function') {
-      stage.getAnimations({ subtree: true }).forEach(function (animacao) { animacao.cancel(); });
-    }
-    applyStep(currentIndex, currentStep, 1);
-  });
+  if (movimentoBtn)
+    movimentoBtn.addEventListener('click', function () {
+      movimentoAtivo = !movimentoAtivo;
+      movimentoBtn.setAttribute('aria-checked', String(movimentoAtivo));
+      root.toggleAttribute('data-nw-movimento-desligado', !movimentoAtivo);
+      if (interromperTransicao) interromperTransicao();
+      if (!movimentoAtivo && typeof stage.getAnimations === 'function') {
+        stage.getAnimations({ subtree: true }).forEach(function (animacao) {
+          animacao.cancel();
+        });
+      }
+      applyStep(currentIndex, currentStep, 1);
+    });
   if (gotoEl) {
     var irParaDigitado = function () {
       var pedido = parseInt(gotoEl.value, 10);

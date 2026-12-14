@@ -1006,6 +1006,17 @@ dialog::backdrop {
 }
 
 /* MathLive supplies fractions, roots and baselines; sizing follows the slide zoom. */
+/* Chaves, setas e chapéus extensíveis do MathLive: o SSR não marca estes SVGs
+   com `ML__stretchy`, e o `svg { width: 16px }` global os reduzia a três pontas. */
+.ML__latex [class^='slice-'] > svg {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: inherit;
+  flex: none;
+  fill: currentColor;
+}
+
 .latex-math {
   display: inline-block;
   line-height: normal;
