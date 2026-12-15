@@ -302,7 +302,7 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
   // Escala aberta (sem truncamento rígido em 120) para preservar ordenação nos extremos
   const score = Math.round((bitsInstantaneos / limiares.bitsReferencia) * 100);
   const temAncoraVisual = slideTemAncoraVisual(slide);
-  const nivel: NivelAlertaEntropia =
+  let nivel: NivelAlertaEntropia =
     score >= limiares.redFlag
       ? 'red-flag'
       : score >= limiares.atencao
@@ -310,6 +310,21 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
         : limiares.minimo > 0 && score < limiares.minimo && !temAncoraVisual && slide.blocks.length > 0
           ? 'simples'
           : 'ok';
+  // Uma lista de dois ou mais itens é aula, não slide vazio. O pico da revelação
+  // pode cair abaixo do mínimo de conteúdo (B10) sem o slide ser subestimulado.
+  if (nivel === 'simples' && orat.listaComEtapas) nivel = 'ok';
+  // Defeitos que o volume não carrega até o limiar do arquétipo: contraste abaixo
+  // de 4,5:1, título de uma palavra, legenda igual ao título, dois alertas, bullet-parágrafo.
+  if (
+    (nivel === 'ok' || nivel === 'simples') &&
+    (blocosBaixoContraste.length > 0 ||
+      orat.tituloVago ||
+      orat.redundanciaExata ||
+      orat.alertasCompetindo ||
+      orat.bulletParagrafo)
+  ) {
+    nivel = 'atencao';
+  }
 
   const denominador = Math.max(1, somaTexto + somaImagem + est.bitsEstrutura + bitsConflito);
   const contribuintes: ContribuicaoBloco[] = contribuicoesBrutas

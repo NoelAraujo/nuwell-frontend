@@ -49,6 +49,16 @@ export interface ResultadoOratoriaDesign {
   bitsQuebraCoesao: number;
   /** Penalidade por redundância verbal (Mayer: texto repetindo legenda) ou título vago (Alley). */
   bitsRedundanciaETitulo: number;
+  /** Título de uma palavra genérica sobre evidência visual (Alley). */
+  tituloVago: boolean;
+  /** Título e legenda da figura ou da equação são a mesma frase. */
+  redundanciaExata: boolean;
+  /** Dois ou mais cartões de alerta disputam o destaque. */
+  alertasCompetindo: boolean;
+  /** Um único item de lista com mais de 25 palavras (parágrafo disfarçado). */
+  bulletParagrafo: boolean;
+  /** Lista com dois ou mais itens: o slide tem etapas, não é vazio. */
+  listaComEtapas: boolean;
   /** Motivo principal legível quando há penalidade de oratória/design. */
   resumoMotivo?: string;
 }
@@ -64,6 +74,10 @@ function extrairPalavras(texto: string | undefined): string[] {
 
 function contarPalavras(texto: string | undefined): number {
   return extrairPalavras(texto).length;
+}
+
+function fraseNormalizada(texto: string | undefined): string {
+  return extrairPalavras(texto).map(normalizarPalavraLexical).filter(Boolean).join(' ');
 }
 
 function coletarTermosTitulo(slide: Slide): Set<string> {
@@ -155,6 +169,7 @@ function gerarResumoMotivo(
     bitsCanalVerbal: number;
     bitsQuebraCoesao: number;
     bitsRedundanciaETitulo: number;
+    bitsAlertasCompetindo: number;
     temRedundancia: boolean;
     protagonistas: number;
     objetosSimultaneos: number;
@@ -198,6 +213,11 @@ function gerarResumoMotivo(
       pt: 'Muitas caixas ou cores competindo no mesmo slide',
       en: 'Too many boxes or colors competing on the same slide',
     },
+    {
+      bits: partes.bitsAlertasCompetindo,
+      pt: 'Dois alertas competindo pelo destaque',
+      en: 'Two warnings competing for emphasis',
+    },
   ];
 
   candidatas.sort((a, b) => b.bits - a.bits);
@@ -223,10 +243,13 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
   let objetosSimultaneos = 0;
   let creditoSinalizacaoBruto = 0;
   let numCaixas = 0;
+  let numAlertas = 0;
   let temMultiplasEtapasLista = false;
+  let bulletParagrafo = false;
   let temEvidenciaVisual = false;
   let tituloPrincipal = '';
   const conjuntosTextuais: Set<string>[] = [];
+  const legendasNorm: string[] = [];
 
   const protagonistas: BlockId[] = [];
   const coresDistintas = new Set<string>();
@@ -281,6 +304,7 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
         palavrasTotais += pals;
         palavrasTextoLista += pals;
         if (itens.length >= 2) temMultiplasEtapasLista = true;
+        if (itens.length === 1 && extrairPalavras(itens[0]).length > 25) bulletParagrafo = true;
         if (!autoFrag) {
           objetosSimultaneos += Math.max(0, itens.length - 1);
         }
@@ -289,6 +313,7 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
 
       case 'caixa': {
         numCaixas += 1;
+        if (block.data.estilo === 'alerta') numAlertas += 1;
         palavrasTotais += contarPalavras([block.data.titulo, block.data.texto].filter(Boolean).join(' '));
         break;
       }
@@ -308,6 +333,8 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
       case 'equacao': {
         numEquacoes += 1;
         palavrasTotais += contarPalavras(block.data.legenda);
+        const frase = fraseNormalizada(block.data.legenda);
+        if (frase) legendasNorm.push(frase);
         const toks = new Set(
           extrairPalavras(block.data.legenda)
             .map(normalizarPalavraLexical)
@@ -397,6 +424,8 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
       case 'figura': {
         if (block.data.estiloLegenda !== 'nenhuma') {
           palavrasTotais += contarPalavras(block.data.legenda);
+          const frase = fraseNormalizada(block.data.legenda);
+          if (frase) legendasNorm.push(frase);
           const toks = new Set(
             extrairPalavras(block.data.legenda)
               .map(normalizarPalavraLexical)
@@ -490,17 +519,23 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
       if (uniao > 0) maxJaccard = Math.max(maxJaccard, inter / uniao);
     }
   }
-  const temRedundancia = maxJaccard >= 0.6;
+  const fraseTitulo = fraseNormalizada(tituloPrincipal);
+  const redundanciaExata =
+    fraseTitulo.split(' ').filter(Boolean).length >= 3 && legendasNorm.some((legenda) => legenda === fraseTitulo);
+  const temRedundancia = maxJaccard >= 0.6 || redundanciaExata;
   const bitsRedundancia = temRedundancia ? 24 : 0;
 
-  // Título vago de 1 palavra em slide com evidência (Alley Assertion-Evidence)
+  // Título vago de 1 palavra em slide com evidência (Alley Assertion-Evidence).
+  // 56 bits, não 22: com o peso 0,65 da oratória, 22 deixava "Resultados" mais barato que a frase-tese.
   const palavrasTitulo = extrairPalavras(tituloPrincipal);
   const tituloVago =
     temEvidenciaVisual &&
     palavrasTitulo.length === 1 &&
     TITULOS_VAGOS.has(normalizarPalavraLexical(palavrasTitulo[0]!));
-  const bitsTituloVago = tituloVago ? 22 : 0;
+  const bitsTituloVago = tituloVago ? 56 : 0;
   const bitsRedundanciaETitulo = bitsRedundancia + bitsTituloVago;
+  const alertasCompetindo = numAlertas >= 2;
+  const bitsAlertasCompetindo = alertasCompetindo ? (numAlertas - 1) * 28 : 0;
 
   const bitsOratoria = Number(
     (
@@ -508,7 +543,8 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
       bitsExcessoObjetos +
       bitsGuerraProtagonistas +
       bitsQuebraCoesao +
-      bitsRedundanciaETitulo
+      bitsRedundanciaETitulo +
+      bitsAlertasCompetindo
     ).toFixed(2),
   );
 
@@ -519,6 +555,7 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
       bitsCanalVerbal,
       bitsQuebraCoesao,
       bitsRedundanciaETitulo,
+      bitsAlertasCompetindo,
       temRedundancia,
       protagonistas: protagonistas.length,
       objetosSimultaneos,
@@ -543,6 +580,11 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
     bitsCanalVerbal,
     bitsQuebraCoesao,
     bitsRedundanciaETitulo,
+    tituloVago,
+    redundanciaExata,
+    alertasCompetindo,
+    bulletParagrafo,
+    listaComEtapas: temMultiplasEtapasLista,
     resumoMotivo,
   };
 }
