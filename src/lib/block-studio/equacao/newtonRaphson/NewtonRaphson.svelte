@@ -1,936 +1,801 @@
-<script lang="ts">
-  import LatexMath from '../../../components/LatexMath.svelte';
-  import NumberValueInput from '../../../components/NumberValueInput.svelte';
-  import SettingsSlider from '../../../components/SettingsSlider.svelte';
-
-  interface NewtonStep {
-    n: number;
-    x: number;
-    fx: number;
-    dfx: number;
-    nextX: number;
-    status: string;
+<script>
+  import { SvelteMap } from 'svelte/reactivity';
+  import { onMount, tick } from 'svelte';
+  import { solve } from './solver';
+  import { scan } from './scan';
+  import { createDomain } from './domain';
+  let adaptive = $state(true);
+  let manual = $state(null);
+  let solution = $state(null);
+  let domain = $state.raw(null);
+  let { inicial, zoom, parametrosAbertos, parametrosId } = $props();
+  let math,
+    Plotly,
+    graph = $state(),
+    table = $state();
+  let expr = $state(''),
+    roots = $state.raw([]),
+    guesses = $state.raw([]),
+    steps = $state.raw([]);
+  let selected = $state(0),
+    index = $state(0),
+    power = $state(5),
+    current = $state(0),
+    focused = $state(true);
+  let message = $state('Calculando…'),
+    plotError = $state(''),
+    timer;
+  let f, derivative;
+  const abs = Math.abs;
+  const step = $derived(steps[current]);
+  const adaptations = $derived.by(() => {
+    const first = new SvelteMap();
+    steps.forEach(({ method }, i) => {
+      if (method !== 'Newton' && !first.has(method)) first.set(method, i);
+    });
+    return [...first];
+  });
+  const fmt = (x, digits = 7) => Number(x.toPrecision(digits));
+  onMount(() => {
+    let alive = true;
+    expr = inicial;
+    import('mathjs')
+      .then((module) => {
+        if (alive) {
+          math = module;
+          calculate('scan');
+        }
+      })
+      .catch(() => {
+        if (alive) message = 'Não foi possível carregar o cálculo.';
+      });
+    import('plotly.js-dist-min')
+      .then((module) => {
+        if (alive) {
+          Plotly = module.default ?? module;
+          ready = true;
+        }
+      })
+      .catch(() => {
+        if (alive) plotError = 'Não foi possível carregar o gráfico.';
+      });
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  });
+  let ready = $state(false);
+  function prepare(source) {
+    if (source.length > 1024) throw Error('Função muito longa');
+    const tree = math.parse(source.replaceAll('**', '^').replace(/\bln\s*\(/g, 'log('));
+    const allowed =
+      'x pi e sin cos tan asin acos atan sinh cosh tanh exp log log10 sqrt abs cbrt sec csc cot asinh acosh atanh nthRoot log2'.split(
+        ' ',
+      );
+    tree.traverse((node) => {
+      if (node.isSymbolNode && !allowed.includes(node.name)) throw Error('Símbolo inválido');
+      if (!(
+        node.isConstantNode ||
+        node.isParenthesisNode ||
+        node.isSymbolNode ||
+        (node.isFunctionNode && allowed.slice(3).includes(node.name)) ||
+        (node.isOperatorNode && ['+', '-', '*', '/', '^'].includes(node.op))
+      ))
+        throw Error('Expressão inválida');
+    });
+    const evaluate = (node) => {
+      const code = node.compile();
+      return (x) => {
+        try {
+          const y = code.evaluate({ x });
+          return Number.isFinite(y) ? y : NaN;
+        } catch {
+          return NaN;
+        }
+      };
+    };
+    f = evaluate(tree);
+    let exact;
+    try {
+      exact = evaluate(math.derivative(tree, 'x'));
+    } catch {}
+    derivative = (x) => {
+      const d = exact?.(x);
+      if (Number.isFinite(d)) return d;
+      const h = 1e-6 * Math.max(1, abs(x));
+      return (f(x + h) - f(x - h)) / (2 * h);
+    };
   }
 
-  interface NewtonRoot {
-    x0: number;
-    value?: number;
-    converged?: boolean;
-    steps: NewtonStep[];
+  function run(start, useBracket = true) {
+    return solve(
+      f,
+      derivative,
+      start,
+      10 ** -power,
+      adaptive,
+      useBracket ? roots[selected]?.bracket : undefined,
+      domain.continuous,
+    );
   }
 
-  interface NewtonResultado {
-    mode?: 'single' | 'multi';
-    equation?: string;
-    initialGuess?: number;
-    root?: number;
-    converged?: boolean;
-    steps?: NewtonStep[];
-    roots?: NewtonRoot[];
-    domain?: { xMin?: number; xMax?: number; yMin?: number; yMax?: number };
-  }
-
-  interface LimitesGrafico {
-    xMin: number;
-    xMax: number;
-    yMin: number;
-    yMax: number;
-  }
-
-  const LARGURA = 560;
-  const ALTURA = 240;
-  const MARGEM = 36;
-  const ITERACOES_PADRAO = 20;
-
-  let {
-    latex,
-    resultado,
-    chute,
-    iteracoes,
-    carregando = false,
-    onchute,
-    oniteracoes,
-    onrecalcular,
-  }: {
-    latex: string;
-    resultado: NewtonResultado;
-    chute: number;
-    iteracoes: number;
-    carregando?: boolean;
-    onchute: (v: number) => void;
-    oniteracoes: (v: number) => void;
-    onrecalcular: () => void;
-  } = $props();
-
-  let raizIdx = $state(0);
-  let passoIdx = $state(0);
-  let campoPasso = $derived(String(passoIdx + 1));
-
-  function normalizarRaizes(res: NewtonResultado, chuteAtual: number): NewtonRoot[] {
-    if (res.mode === 'multi' && Array.isArray(res.roots) && res.roots.length > 0) {
-      return res.roots;
+  // Try starts on either side without assuming that a whole interval converges.
+  function suggest(previous) {
+    const r = roots[selected].value;
+    const distance = Math.min(...roots.filter((_, i) => i !== selected).map((other) => abs(other.value - r)));
+    const scale = Math.min(Math.max(1, abs(r)), distance * 0.48);
+    const options = [];
+    let best = -Infinity,
+      choice = 0;
+    const offsets = [1e-9, 1e-6, 1e-3, ...Array.from({ length: 16 }, (_, i) => (i + 1) / 16)];
+    for (const t of offsets.flatMap((v) => [-v, v]).sort((a, b) => a - b)) {
+      const start = r + scale * t;
+      if (!Number.isFinite(f(start)) || start === r) continue;
+      const trial = run(start);
+      const matches =
+        Number.isFinite(trial.root) &&
+        abs(trial.root - r) <= Math.min(distance / 3, Math.max(1e-8, 10 ** -power) * Math.max(1, abs(r)));
+      if (!matches) continue;
+      const score = -abs(trial.path.length - 5) - abs(abs(t) - 0.625);
+      if (score > best) {
+        best = score;
+        choice = options.length;
+      }
+      options.push(start);
     }
-    return [
+    guesses = options;
+    setIndex(options.includes(previous) ? options.indexOf(previous) : choice);
+  }
+  function applyResult(result) {
+    current = 0;
+    steps = result.path;
+    solution = result.root ?? null;
+    message = result.reason || (solution === null ? 'Sem convergência.' : '');
+  }
+  function setIndex(i) {
+    index = i;
+    manual = null;
+    if (guesses.length) applyResult(run(guesses[i]));
+    else applyResult({ path: [], reason: 'Nenhum chute automático convergiu. Informe um valor inicial.' });
+  }
+  function setManual(value) {
+    if (!Number.isFinite(value)) return;
+    if (!domain && math) {
+      clearTimeout(timer);
+      calculate('scan');
+    }
+    manual = value;
+    if (!domain) return;
+    applyResult(run(value, adaptive));
+  }
+  function calculate(mode) {
+    if (!math) return;
+    if (mode === 'scan') {
+      selected = 0;
+      solution = null;
+      guesses = [];
+      try {
+        prepare(expr);
+        domain = createDomain(f, derivative);
+        roots = scan(f, derivative, domain.continuous);
+      } catch {
+        domain = null;
+        roots = [];
+        steps = [];
+        message = 'Revise a função de x.';
+        return;
+      }
+    }
+    if (!domain) return;
+    if (mode !== 'root' && manual !== null) {
+      setManual(manual);
+      return;
+    }
+    if (!roots.length) {
+      applyResult({ path: [], reason: 'Experimente um chute manual.' });
+      return;
+    }
+    suggest(mode === 'precision' ? guesses[index] : undefined);
+  }
+  function edit(value) {
+    expr = value;
+    domain = null;
+    manual = null;
+    solution = null;
+    current = 0;
+    message = 'Atualizando…';
+    steps = [];
+    roots = [];
+    guesses = [];
+    clearTimeout(timer);
+    timer = setTimeout(() => calculate('scan'), 350);
+  }
+  async function go(i) {
+    if (!steps.length) return;
+    current = Math.max(0, Math.min(steps.length - 1, Math.trunc(i) || 0));
+    await tick();
+    table?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  function keys(e) {
+    if (e.target.closest('input,select,textarea') || e.ctrlKey || e.altKey || e.metaKey) return;
+    const i = { Home: 0, End: steps.length - 1, ArrowLeft: current - 1, ArrowRight: current + 1 }[e.key];
+    if (i !== undefined) {
+      e.preventDefault();
+      go(i);
+    }
+  }
+  function sub(index) {
+    return String(index).replace(/\d/g, (c) => '₀₁₂₃₄₅₆₇₈₉'[c]);
+  }
+  $effect(() => {
+    const host = graph;
+    if (host && ready) return () => Plotly.purge(host);
+  });
+  $effect(() => {
+    if (!ready || !graph || !domain) return;
+    const host = graph,
+      active = step,
+      sampler = domain,
+      scale = zoom,
+      focus = focused,
+      list = steps;
+    let frame;
+    function scheduleDraw() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!host.isConnected || !host.clientWidth || !host.clientHeight) return;
+        draw(host, active, scale, focus, list, sampler);
+      });
+    }
+    const observer = new ResizeObserver(scheduleDraw);
+    observer.observe(host);
+    scheduleDraw();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  });
+  function draw(graph, active, scale, focused, steps, sampler) {
+    const { x, y, nx, d, n } = active ?? { x: 0, y: 0, nx: 0, d: 0, n: 0 };
+    const points = !active ? [-5, 5] : focused ? [x, nx] : [0, ...steps.flatMap((s) => [s.x, s.nx])];
+    const lo = Math.min(...points),
+      hi = Math.max(...points);
+    const margin =
+      focused && active ? Math.max((hi - lo) * 0.45, 1e-10 * Math.max(1, abs(x))) : Math.max(1, (hi - lo) * 0.35);
+    const left = lo - margin,
+      right = hi + margin;
+    const { xs, ys, poles } = sampler.sample(left, right);
+    const visible = ys.filter(Number.isFinite).sort((a, b) => a - b);
+    const trim = poles.length ? Math.floor(visible.length * 0.04) : 0;
+    const values = focused && active ? [0, y] : [0, y, ...visible.slice(trim, visible.length - trim)];
+    const bottom = Math.min(...values),
+      top = Math.max(...values);
+    const pad = Math.max(
+      (top - bottom) * (focused && active ? 0.52 : 0.12),
+      focused && Number.isFinite(d) ? abs(d) * margin * 0.5 : 0,
+      1e-13,
+    );
+    const axis = { gridcolor: '#edf0f1', zerolinecolor: '#889da6', automargin: true, nticks: 5 };
+    const blue = '#356fd1',
+      orange = '#c56b08';
+    const traces = [
       {
-        x0: res.initialGuess ?? chuteAtual,
-        value: res.root,
-        converged: res.converged,
-        steps: Array.isArray(res.steps) ? res.steps : [],
+        x: xs,
+        y: ys,
+        mode: 'lines',
+        connectgaps: false,
+        name: 'f(x)',
+        line: { color: blue, width: 3 },
+        hovertemplate: 'x = %{x:.10g}<br>f(x) = %{y:.7g}<extra></extra>',
+      },
+      {
+        x: [left, right],
+        y: [left, right].map((t) => y + d * (t - x)),
+        mode: 'lines',
+        line: { color: orange, dash: 'dash', width: 2 },
+        hoverinfo: 'skip',
+      },
+      { x: [x, x], y: [0, y], mode: 'lines', line: { color: '#889da6', dash: 'dot' }, hoverinfo: 'skip' },
+      {
+        x: [x, nx],
+        y: [y, 0],
+        mode: 'markers',
+        marker: { size: 13 * scale, color: [blue, orange], line: { color: 'white', width: 2 } },
+        text: ['x' + sub(n), 'x' + sub(n + 1)],
+        hovertemplate: '%{text} = %{x:.12g}<extra></extra>',
       },
     ];
-  }
-
-  function calcularLimites(lista: NewtonStep[], dominio?: NewtonResultado['domain']): LimitesGrafico {
-    const xs = lista.flatMap((s) => [s.x, s.nextX]).filter(Number.isFinite);
-    const ys = lista.flatMap((s) => [s.fx, 0]).filter(Number.isFinite);
-    let xMin = dominio?.xMin ?? (xs.length ? Math.min(...xs) - 1 : -4);
-    let xMax = dominio?.xMax ?? (xs.length ? Math.max(...xs) + 1 : 4);
-    let yMin = dominio?.yMin ?? (ys.length ? Math.min(...ys) - 1 : -4);
-    let yMax = dominio?.yMax ?? (ys.length ? Math.max(...ys) + 1 : 4);
-    if (xMax - xMin < 1e-4) {
-      xMin -= 1;
-      xMax += 1;
-    }
-    if (yMax - yMin < 1e-4) {
-      yMin -= 1;
-      yMax += 1;
-    }
-    return { xMin, xMax, yMin, yMax };
-  }
-
-  function formatarNumero(n: number | undefined): string {
-    return typeof n === 'number' && Number.isFinite(n) ? Number(n.toFixed(6)).toString() : '—';
-  }
-
-  function escalarX(x: number, lim: LimitesGrafico): number {
-    return MARGEM + ((x - lim.xMin) / (lim.xMax - lim.xMin)) * (LARGURA - MARGEM * 2);
-  }
-
-  function escalarY(y: number, lim: LimitesGrafico): number {
-    return ALTURA - MARGEM - ((y - lim.yMin) / (lim.yMax - lim.yMin)) * (ALTURA - MARGEM * 2);
-  }
-
-  function ancoraTexto(px: number): 'start' | 'end' {
-    return px > LARGURA - 130 ? 'end' : 'start';
-  }
-
-  function deslocamentoX(px: number): number {
-    return px > LARGURA - 130 ? -8 : 8;
-  }
-
-  const raizes = $derived(normalizarRaizes(resultado, chute));
-  const raizAtual = $derived(raizes[Math.min(raizIdx, Math.max(0, raizes.length - 1))] ?? raizes[0]);
-  const passos = $derived(raizAtual?.steps ?? []);
-  const total = $derived(passos.length);
-  const passoAtual = $derived(passos[Math.min(passoIdx, Math.max(0, total - 1))]);
-  const noInicio = $derived(passoIdx <= 0 || total <= 1);
-  const noFim = $derived(passoIdx >= total - 1 || total <= 1);
-  const limites = $derived(calcularLimites(passos, resultado.domain));
-
-  $effect(() => {
-    void resultado;
-    raizIdx = 0;
-    passoIdx = 0;
-  });
-
-  function ir(destino: number) {
-    if (total <= 0) return;
-    passoIdx = Math.max(0, Math.min(total - 1, destino));
-  }
-
-  function confirmarCampo() {
-    const numero = Number.parseInt(campoPasso, 10);
-    if (numero >= 1 && numero <= total) ir(numero - 1);
-    else campoPasso = String(passoIdx + 1);
-  }
-
-  function teclas(evento: KeyboardEvent) {
-    const alvo = evento.target as HTMLElement | null;
-    if (
-      total <= 1 ||
-      evento.ctrlKey ||
-      evento.metaKey ||
-      evento.altKey ||
-      alvo?.closest('input, textarea, [contenteditable]')
-    )
-      return;
-    if (evento.key === 'ArrowRight') ir(passoIdx + 1);
-    else if (evento.key === 'ArrowLeft') ir(passoIdx - 1);
-    else if (evento.key === 'Home') ir(0);
-    else if (evento.key === 'End') ir(total - 1);
-    else return;
-    evento.preventDefault();
+    if (!active) traces.splice(1);
+    else if (!Number.isFinite(d)) traces.splice(1, 1);
+    const label = (u, v, index, color, shift) => ({
+      x: u,
+      y: v,
+      text: 'x' + sub(index),
+      showarrow: false,
+      yshift: shift,
+      bgcolor: 'rgba(255,255,255,.9)',
+      font: { size: 16 * scale, color },
+    });
+    Plotly.react(
+      graph,
+      traces,
+      {
+        width: graph.clientWidth,
+        height: graph.clientHeight,
+        showlegend: false,
+        margin: { l: 42, r: 22, b: 32, t: 16 },
+        font: { family: 'system-ui', size: 13 * scale, color: '#526871' },
+        xaxis: { ...axis, range: [left, right], nticks: 4 },
+        yaxis: { ...axis, range: [bottom - pad, top + pad] },
+        shapes: poles.map((p) => ({
+          type: 'line',
+          xref: 'x',
+          yref: 'paper',
+          x0: p,
+          x1: p,
+          y0: 0,
+          y1: 1,
+          line: { color: '#a33131', dash: 'dot', width: 1 },
+        })),
+        annotations: !active
+          ? []
+          : [label(x, y, n, blue, y >= 0 ? 20 : -20), label(nx, 0, n + 1, orange, y >= 0 ? -20 : 20)],
+        dragmode: 'zoom',
+      },
+      { displayModeBar: false, scrollZoom: true, doubleClick: 'reset' },
+    ).catch(() => {
+      plotError = 'Erro ao desenhar o gráfico.';
+    });
   }
 </script>
 
-<svelte:window onkeydowncapture={teclas} />
-
-<div class="nr">
-  <div class="nr-janela">
-    <header class="nr-barra">
-      <div class="nr-barra-info">
-        {#if raizAtual?.converged && raizAtual.value !== undefined}
-          <span class="nr-selo">Raiz ≈ {formatarNumero(raizAtual.value)}</span>
-        {:else if passoAtual}
-          <span class="nr-selo nr-selo--neutro">x₀ = {formatarNumero(raizAtual?.x0)}</span>
-        {/if}
-      </div>
-
-      {#if total > 1}
-        <nav class="nr-passos" aria-label="Navegação de iterações">
-          <button
-            type="button"
-            class="nr-extremo"
-            disabled={noInicio}
-            onclick={() => ir(0)}
-            title="Primeira iteração"
-            aria-label="Primeira iteração"
-          >
-            ⏮
-          </button>
-          <button
-            type="button"
-            disabled={noInicio}
-            onclick={() => ir(passoIdx - 1)}
-            title="Iteração anterior"
-            aria-label="Iteração anterior"
-          >
-            ◀
-          </button>
-          <input
-            type="text"
-            inputmode="numeric"
-            bind:value={campoPasso}
-            onblur={confirmarCampo}
-            onkeydown={(e) => {
-              if (e.key === 'Enter') {
-                confirmarCampo();
-                e.currentTarget.blur();
-              }
-            }}
-            aria-label="Número da iteração atual"
-          />
-          <span class="nr-total">/ {total}</span>
-          <button
-            type="button"
-            class="nr-proximo"
-            disabled={noFim}
-            onclick={() => ir(passoIdx + 1)}
-            title="Próxima iteração"
-            aria-label="Próxima iteração"
-          >
-            ▶
-          </button>
-          <button
-            type="button"
-            class="nr-extremo"
-            disabled={noFim}
-            onclick={() => ir(total - 1)}
-            title="Última iteração"
-            aria-label="Última iteração"
-          >
-            ⏭
-          </button>
-        </nav>
-      {/if}
-    </header>
-
-    {#if raizes.length > 1}
-      <div class="nr-metodos" role="tablist" aria-label="Raízes encontradas">
-        {#each raizes as r, i (i)}
-          <button
-            type="button"
-            role="tab"
-            class="nr-metodo"
-            class:nr-metodo--ativo={raizIdx === i}
-            aria-selected={raizIdx === i}
-            onclick={() => {
-              raizIdx = i;
-              passoIdx = 0;
-            }}
-          >
-            Raiz {i + 1}: {formatarNumero(r.value)}
-          </button>
+<svelte:window onkeydowncapture={keys} />
+<div class="nr" style:--scale={zoom}>
+  <div class="result-head" aria-live="polite">
+    <select
+      aria-label="Método"
+      value={adaptive ? 'adaptive' : 'classic'}
+      onchange={(e) => {
+        adaptive = e.currentTarget.value === 'adaptive';
+        calculate('precision');
+      }}
+    >
+      <option value="adaptive">Adaptativo</option><option value="classic">Clássico</option>
+    </select>
+    {#if solution !== null}
+      {@const root = solution}
+      <strong>Convergiu</strong> x ≈ {fmt(root, 13)} · |f(x)| = {abs(f(root)).toExponential(2)}
+    {:else if domain}
+      <span class="aviso" role="status">
+        <b>{roots.length ? 'Não convergiu' : 'Nenhuma raiz real encontrada na busca automática'}</b>
+        {message}
+      </span>
+    {:else}<span role="status">{message}</span>{/if}
+    <nav aria-label="Iterações">
+      <button disabled={!current} onclick={() => go(0)} aria-label="Primeira iteração">⏮︎</button>
+      <button disabled={!current} onclick={() => go(current - 1)} aria-label="Iteração anterior">◀︎</button>
+      <input
+        aria-label="Número da iteração"
+        disabled={!steps.length}
+        inputmode="numeric"
+        value={steps.length ? current + 1 : 0}
+        onchange={(e) => {
+          go(+e.currentTarget.value - 1);
+          e.currentTarget.value = String(current + 1);
+        }}
+        onkeydown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+      />
+      / {steps.length}
+      <button
+        class="next"
+        disabled={current >= steps.length - 1}
+        onclick={() => go(current + 1)}
+        aria-label="Próxima iteração"
+      >
+        ▶︎
+      </button>
+      <button disabled={current >= steps.length - 1} onclick={() => go(steps.length - 1)} aria-label="Última iteração">
+        ⏭︎
+      </button>
+    </nav>
+    {#if adaptive && adaptations.length}
+      <div class="summary">
+        {#each adaptations as [method, i] (method)}
+          <button type="button" onclick={() => go(i)}>{method} · iteração {i + 1}</button>
         {/each}
       </div>
     {/if}
-
-    <div class="nr-area">
-      <div class="nr-pilha">
-        <section class="nr-cartao">
-          <div class="nr-formula nr-formula--topo">
-            <LatexMath {latex} />
-          </div>
-
-          <div class="nr-params">
-            <div class="nr-campo">
-              <label for="nr-seed">Chute inicial (x₀)</label>
-              <NumberValueInput
-                id="nr-seed"
-                label="Chute inicial"
-                value={chute}
-                resetValue={1}
-                step={0.1}
-                oninput={(v) => {
-                  if (v !== '') onchute(v);
-                }}
-              />
-            </div>
-
-            <div class="nr-slider">
-              <SettingsSlider
-                id="nr-iters"
-                label="Máximo de iterações"
-                min={1}
-                max={100}
-                step={1}
-                value={iteracoes}
-                oninput={(v) => oniteracoes(v)}
-                onreset={() => oniteracoes(ITERACOES_PADRAO)}
-              />
-            </div>
-
-            <button type="button" class="nr-btn-primario" disabled={carregando} onclick={onrecalcular}>
-              Recalcular
-            </button>
-          </div>
-        </section>
-
-        {#if passoAtual}
-          {@const px = escalarX(passoAtual.x, limites)}
-          {@const py = escalarY(passoAtual.fx, limites)}
-          {@const pNextX = escalarX(passoAtual.nextX, limites)}
-          {@const pZeroY = escalarY(0, limites)}
-          <section class="nr-cartao">
-            <div class="nr-grafico-wrap">
-              <svg
-                viewBox={`0 0 ${LARGURA} ${ALTURA}`}
-                class="nr-svg"
-                role="img"
-                aria-label="Trajetória Newton-Raphson"
-              >
-                {#if limites.yMin <= 0 && limites.yMax >= 0}
-                  <line
-                    x1={MARGEM}
-                    y1={pZeroY}
-                    x2={LARGURA - MARGEM}
-                    y2={pZeroY}
-                    stroke="var(--line-strong)"
-                    stroke-width="1.5"
-                  />
-                {/if}
-                {#if limites.xMin <= 0 && limites.xMax >= 0}
-                  <line
-                    x1={escalarX(0, limites)}
-                    y1={MARGEM}
-                    x2={escalarX(0, limites)}
-                    y2={ALTURA - MARGEM}
-                    stroke="var(--line-strong)"
-                    stroke-width="1.5"
-                  />
-                {/if}
-
-                {#each passos.slice(0, passoIdx) as s (s.n)}
-                  {@const sx = escalarX(s.x, limites)}
-                  {@const sy = escalarY(s.fx, limites)}
-                  {@const sNextX = escalarX(s.nextX, limites)}
-                  <line
-                    x1={sx}
-                    y1={pZeroY}
-                    x2={sx}
-                    y2={sy}
-                    stroke="var(--muted)"
-                    stroke-dasharray="3 3"
-                    stroke-opacity="0.45"
-                  />
-                  <line x1={sx} y1={sy} x2={sNextX} y2={pZeroY} stroke="var(--muted)" stroke-opacity="0.5" />
-                  <circle cx={sx} cy={sy} r="3.5" fill="var(--muted)" />
-                {/each}
-
-                <line
-                  x1={px}
-                  y1={pZeroY}
-                  x2={px}
-                  y2={py}
-                  stroke="var(--accent)"
-                  stroke-dasharray="4 3"
-                  stroke-width="1.8"
-                />
-                <line x1={px} y1={py} x2={pNextX} y2={pZeroY} stroke="var(--accent)" stroke-width="2.4" />
-                <circle cx={px} cy={py} r="5" fill="var(--accent)" />
-                <circle cx={pNextX} cy={pZeroY} r="5" fill="var(--panel)" stroke="var(--accent)" stroke-width="2.5" />
-
-                <text
-                  x={px + deslocamentoX(px)}
-                  y={Math.max(18, py - 8)}
-                  text-anchor={ancoraTexto(px)}
-                  fill="var(--ink)"
-                  font-size="11"
-                >
-                  (x{passoAtual.n}, f(x{passoAtual.n}))
-                </text>
-                <text
-                  x={pNextX + deslocamentoX(pNextX)}
-                  y={Math.max(18, pZeroY - 8)}
-                  text-anchor={ancoraTexto(pNextX)}
-                  fill="var(--accent)"
-                  font-size="11"
-                  font-weight="700"
-                >
-                  x{passoAtual.n + 1} = {formatarNumero(passoAtual.nextX)}
-                </text>
-              </svg>
-
-              <div class="nr-chave" aria-hidden="true">
-                <span class="nr-chave-i"><i class="nr-gk nr-gk--vert"></i>Projeção em f(xₙ)</span>
-                <span class="nr-chave-i"><i class="nr-gk nr-gk--tang"></i>Reta tangente</span>
-                <span class="nr-chave-i"><i class="nr-gk nr-gk--prox"></i>Próxima aproximação</span>
-              </div>
-            </div>
-
-            <div class="nr-formula" aria-live="polite">
-              <span class="nr-selo">Iteração {passoAtual.n + 1} · {passoAtual.status}</span>
-              <div class="nr-latex">
-                <LatexMath
-                  latex={`x_{${passoAtual.n + 1}} = ${formatarNumero(passoAtual.x)} - \\frac{${formatarNumero(passoAtual.fx)}}{${formatarNumero(passoAtual.dfx)}} = ${formatarNumero(passoAtual.nextX)}`}
-                />
-              </div>
-            </div>
-
-            <div class="nr-moldura">
-              <table class="nr-tab" aria-label="Tabela de iterações Newton-Raphson">
-                <thead>
-                  <tr>
-                    <th scope="col">n</th>
-                    <th scope="col">xₙ</th>
-                    <th scope="col">f(xₙ)</th>
-                    <th scope="col">f'(xₙ)</th>
-                    <th scope="col" class="nr-rhs">xₙ₊₁</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each passos as s, i (s.n)}
-                    <tr class:is-active={i === passoIdx}>
-                      <th scope="row">
-                        <button
-                          type="button"
-                          class="nr-row-btn"
-                          aria-current={i === passoIdx ? 'step' : undefined}
-                          aria-label={`Ir para iteração ${s.n + 1}`}
-                          onclick={() => ir(i)}
-                        >
-                          {s.n}
-                        </button>
-                      </th>
-                      <td>{formatarNumero(s.x)}</td>
-                      <td>{formatarNumero(s.fx)}</td>
-                      <td>{formatarNumero(s.dfx)}</td>
-                      <td class="nr-rhs">{formatarNumero(s.nextX)}</td>
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        {:else}
-          <section class="nr-cartao">
-            <p class="nr-aviso" role="status">Nenhuma iteração calculada para este chute inicial.</p>
-          </section>
-        {/if}
-      </div>
-    </div>
   </div>
+  <div class="fields" id={parametrosId} hidden={!parametrosAbertos}>
+    <label>Função f(x)<input value={expr} oninput={(e) => edit(e.currentTarget.value)} /></label>
+    <label>
+      Raiz<select
+        disabled={roots.length < 2}
+        value={selected}
+        onchange={(e) => {
+          selected = +e.currentTarget.value;
+          calculate('root');
+        }}
+      >
+        {#each roots as r, i (r.value)}<option value={i}>≈ {fmt(r.value, 9)}</option>{/each}
+      </select>
+    </label>
+    <div class="guess">
+      <span>
+        Chute inicial <input
+          type="number"
+          class="manual"
+          aria-label="Chute manual"
+          step="any"
+          placeholder="Digite x₀"
+          onfocus={(e) => e.currentTarget.select()}
+          value={manual ?? (guesses.length ? fmt(guesses[index], 10) : '')}
+          oninput={(e) => setManual(e.currentTarget.valueAsNumber)}
+        />
+      </span>
+      <input
+        type="range"
+        min="0"
+        aria-label="Chutes sugeridos"
+        max={Math.max(0, guesses.length - 1)}
+        disabled={guesses.length < 2}
+        value={index}
+        aria-valuetext={String(guesses[index] ?? '—')}
+        oninput={(e) => setIndex(+e.currentTarget.value)}
+      />
+    </div>
+    <label>
+      <span>Precisão <output>10<sup>−{power}</sup></output></span>
+      <input
+        type="range"
+        min="1"
+        max="12"
+        value={power}
+        aria-valuetext={'10 elevado a menos ' + power}
+        oninput={(e) => {
+          power = +e.currentTarget.value;
+          calculate('precision');
+        }}
+      />
+    </label>
+  </div>
+  {#if domain}
+    <article>
+      <div class="chart">
+        <div class="legend">
+          <span title={expr}>{expr}</span>{#if step && Number.isFinite(step.d)}<i>Tangente</i>{/if}
+          <button disabled={!step} aria-pressed={focused && !!step} onclick={() => (focused = true)}>
+            Zoom do passo
+          </button>
+          <button aria-pressed={!focused || !step} onclick={() => (focused = false)}>Visão geral</button>
+        </div>
+        <div class="viewport">
+          <div class="plot" bind:this={graph}></div>
+          {plotError || (!ready ? 'Carregando gráfico…' : '')}
+        </div>
+      </div>
+      {#if step}<div class="details">
+          <div class="calc">
+            <strong>
+              Iteração {current + 1}{#if step.method !== 'Newton'}
+                · <span class="adaptation">{step.method}</span>{/if}
+            </strong>
+            {#if step.method === 'Newton'}
+              <div>
+                x<sub>{current + 1}</sub> ≈ {fmt(step.x)} −
+                <span class="fraction"><span>{fmt(step.y)}</span><span>{fmt(step.d)}</span></span>
+              </div>
+            {:else if step.detail}<small>{step.detail}</small>{/if}
+            <output>x{sub(current + 1)} ≈ {fmt(step.nx, 12)}</output>
+          </div>
+          <div class="rows" bind:this={table}>
+            <table>
+              <thead><tr><th>n</th><th>xₙ</th><th>f(xₙ)</th><th>xₙ₊₁</th></tr></thead>
+              <tbody>
+                {#each steps as s, i (s.n)}
+                  <tr aria-current={i === current ? 'step' : undefined}>
+                    <td><button onclick={() => go(i)}>{s.n}</button></td>
+                    {#each [s.x, s.y, s.nx] as v, column (column)}<td>
+                        <button title={String(v)} onclick={() => go(i)}>{fmt(v, 6)}</button>
+                      </td>{/each}
+                  </tr>{/each}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      {/if}
+    </article>
+  {/if}
 </div>
 
 <style>
   .nr {
+    container-type: inline-size;
+    flex: 1;
+    overflow: auto;
     display: flex;
     flex-direction: column;
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
+    font-size: 14px;
+    color: var(--ink);
+    --soft: var(--surface-sunken);
+    --blue: var(--accent);
   }
-
-  .nr-janela {
-    container: nr / inline-size;
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 0;
-    overflow: hidden;
-    background: linear-gradient(180deg, var(--surface-sunken), var(--panel));
-  }
-
-  /* ── barra superior e navegação de passos (identidade SistemaLinear) ── */
-  .nr-barra {
+  .result-head,
+  .legend,
+  nav,
+  label span,
+  .guess span {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--line-soft);
-    background: color-mix(in srgb, var(--panel) 92%, transparent);
+    flex-wrap: wrap;
   }
-
-  .nr-barra-info {
+  .result-head,
+  .fields {
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .aviso {
+    flex: 1 1 280px;
+    min-width: 0;
+    font-size: 13px;
+  }
+  .aviso b {
+    display: block;
+    color: var(--danger);
+    font-size: 14px;
+  }
+  .result-head strong,
+  output,
+  td:last-child button {
+    color: var(--blue);
+    font-weight: 700;
+  }
+  .summary {
+    flex-basis: 100%;
     display: flex;
     align-items: center;
-    gap: 6px;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    font-size: 13px;
+  }
+  .summary button {
+    background: var(--accent-soft);
+    color: var(--blue);
+    font-weight: 700;
+    padding: 3px 8px;
+  }
+  nav {
+    margin-left: auto;
+    background: var(--soft);
+    padding: 3px;
+    gap: 4px;
+    border-radius: 6px;
+  }
+  button,
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 5px;
+    padding: 5px;
     min-width: 0;
   }
-
-  .nr-passos {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    margin-left: auto;
-    padding: 2px 4px;
-    border: 1px solid var(--line-soft);
-    border-radius: var(--radius-md);
-    background: var(--surface-sunken);
+  button {
+    cursor: pointer;
   }
-
-  .nr-passos button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    min-height: 28px;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--ink);
-    font-size: var(--font-size-md);
-  }
-
-  .nr-passos button:hover:not(:disabled) {
-    border-color: var(--line);
-    background: var(--panel);
-    color: var(--accent);
-  }
-
-  .nr-passos button:disabled {
-    opacity: 0.3;
+  button:disabled {
+    opacity: 0.35;
     cursor: default;
   }
-
-  .nr-passos .nr-proximo {
-    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  button:hover:enabled,
+  .next,
+  [aria-pressed='true'],
+  tr[aria-current],
+  tbody tr:hover {
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--blue);
   }
-
-  .nr-passos input {
-    width: 30px;
-    height: 24px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-    color: var(--ink);
-    font: 800 var(--font-size-md) var(--font-mono);
+  nav input {
+    width: 36px;
     text-align: center;
   }
-
-  .nr-passos input:focus {
-    outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent);
-    outline-offset: 0;
+  nav button {
+    width: 29px;
   }
-
-  .nr-total {
-    color: var(--muted);
-    font: 700 var(--font-size-sm) var(--font-mono);
-    white-space: nowrap;
-  }
-
-  /* ── abas de raízes ── */
-  .nr-metodos {
+  .guess span {
     display: flex;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 4px;
-    padding: 6px 10px 0;
-    border-bottom: 1px solid var(--line-soft);
-    background: color-mix(in srgb, var(--panel) 94%, var(--surface-sunken));
   }
-
-  .nr-metodo {
-    display: inline-flex;
-    align-items: center;
-    min-height: 34px;
-    padding: 0 14px;
-    margin-bottom: -1px;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    background: transparent;
-    color: var(--muted);
-    font-size: var(--font-size-md);
-    font-weight: 700;
+  .manual {
+    width: 120px;
+    height: 26px;
+    font-weight: 600;
+    color: var(--blue);
   }
-
-  .nr-metodo:hover {
-    background: transparent;
-    color: var(--ink);
+  .result-head select {
+    width: auto;
   }
-
-  .nr-metodo--ativo {
-    color: var(--accent);
-    border-bottom-color: var(--accent);
+  .calc small {
+    font: calc(14px * var(--scale)) system-ui;
   }
-
-  /* ── área principal e cartões ── */
-  .nr-area {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: 20px 22px;
+  .fields[hidden] {
+    display: none;
   }
-
-  .nr-pilha {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    width: 100%;
-  }
-
-  .nr-cartao {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    width: min(100%, 880px);
-    padding: 20px 22px;
-    border: 1px solid var(--line-soft);
-    border-radius: var(--radius-md);
-    background: var(--panel);
-    box-shadow: var(--shadow-tile);
-  }
-
-  .nr-formula {
-    width: min(100%, 720px);
-    padding: 14px 20px;
-    overflow-x: auto;
-    border: 1px solid var(--line-soft);
-    border-radius: var(--radius-md);
-    background: var(--surface-sunken);
-    text-align: center;
-  }
-
-  .nr-formula--topo {
-    width: 100%;
-  }
-
-  .nr-latex {
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-
-  .nr-selo {
-    display: inline-block;
-    max-width: 100%;
-    padding: 3px 10px;
-    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-    border-radius: var(--radius-pill);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    color: var(--accent);
-    font-size: var(--font-size-sm);
-    font-weight: 700;
-  }
-
-  .nr-formula .nr-selo {
-    margin-bottom: 8px;
-  }
-
-  .nr-selo--neutro {
-    border-color: var(--line);
-    background: var(--surface-sunken);
-    color: var(--muted);
-  }
-
-  /* ── controles de parâmetros ── */
-  .nr-params {
+  .fields {
     display: grid;
-    grid-template-columns: minmax(150px, 190px) minmax(200px, 1fr) auto;
+    grid-template-columns: 1.2fr 1fr minmax(225px, 1.4fr) 1fr;
+    gap: 14px;
     align-items: end;
-    gap: 14px 18px;
-    width: 100%;
+    background: var(--soft);
   }
-
-  .nr-campo {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .nr-campo label {
-    font-size: var(--font-size-sm);
-    font-weight: 700;
-    color: var(--ink);
-  }
-
-  .nr-slider {
-    min-width: 0;
-  }
-
-  .nr-slider :global(.settings-row) {
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    padding: 0;
-  }
-
-  .nr-slider :global(.settings-slider-row) {
+  label,
+  .guess {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px 12px;
-  }
-
-  .nr-slider :global(.settings-slider-row > div:first-child) {
-    grid-column: 1;
-    grid-row: 1;
-    min-width: 0;
-  }
-
-  .nr-slider :global(.settings-slider-row b) {
-    font-size: var(--font-size-sm);
-    color: var(--ink);
-  }
-
-  .nr-slider :global(.settings-slider-value) {
-    grid-column: 2;
-    grid-row: 1;
-    display: inline-flex;
-    align-items: center;
     gap: 4px;
-    color: var(--ink);
-    font-size: var(--font-size-md);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
   }
-
-  .nr-slider :global(.settings-slider-row > input) {
-    grid-column: 1 / -1;
+  label span,
+  .guess span {
+    justify-content: space-between;
+    gap: 3px;
+  }
+  label output {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+  }
+  sup {
+    font-size: 0.9em;
+    line-height: 0;
+  }
+  .guess input[type='range'],
+  label input,
+  select {
+    height: 34px;
     width: 100%;
     margin: 0;
+    accent-color: var(--blue);
   }
-
-  .nr-slider :global(.settings-slider-limits) {
-    grid-column: 1 / -1;
-    display: flex;
-    justify-content: space-between;
-    margin-top: -4px;
-    color: var(--muted);
-    font-size: var(--font-size-xs);
+  article {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 40%);
+    gap: 12px;
+    padding: 12px;
+    min-height: 320px;
   }
-
-  .nr-btn-primario {
-    min-height: 36px;
-    padding: 0 16px;
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--ink-inverse);
-    font-size: var(--font-size-md);
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .nr-btn-primario:hover:not(:disabled) {
-    background: var(--accent-hover);
-  }
-
-  /* ── gráfico SVG ── */
-  .nr-grafico-wrap {
+  .chart,
+  .details {
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-  }
-
-  .nr-svg {
-    display: block;
-    flex: none;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 560 / 240;
-    max-height: 260px;
-    border: 1px solid var(--line-soft);
-    border-radius: var(--radius-md);
-    background: var(--surface-sunken);
-  }
-
-  .nr-chave {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px 16px;
-    color: var(--muted);
-    font-size: var(--font-size-sm);
-  }
-
-  .nr-chave-i {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .nr-gk {
-    display: inline-block;
-    flex: none;
-  }
-
-  .nr-gk--vert {
-    width: 18px;
-    border-top: 2px dashed var(--accent);
-  }
-
-  .nr-gk--tang {
-    width: 18px;
-    border-top: 2.5px solid var(--accent);
-  }
-
-  .nr-gk--prox {
-    width: 10px;
-    height: 10px;
-    border: 2px solid var(--accent);
-    border-radius: 50%;
-    background: var(--panel);
-  }
-
-  /* ── tabela de iterações (vocabulário SistemaLinear) ── */
-  .nr-moldura {
-    width: 100%;
-    max-height: 210px;
     overflow: auto;
-    border: 1px solid var(--line-soft);
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-    box-shadow: var(--shadow-preview);
   }
-
-  .nr-tab {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    font: var(--font-size-md) var(--font-mono);
-    font-variant-numeric: tabular-nums;
+  .chart:only-child {
+    grid-column: 1/-1;
   }
-
-  .nr-tab th,
-  .nr-tab td {
-    padding: 0.5rem 0.75rem;
-    border-right: 1px solid var(--line-soft);
-    border-bottom: 1px solid var(--line-soft);
-    text-align: right;
+  .chart {
+    border: 1px solid var(--line);
+    border-radius: 7px;
+  }
+  .legend,
+  .calc {
+    background: var(--soft);
+    padding: 9px;
+  }
+  .legend {
+    font-size: 13px;
+  }
+  .legend span {
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
+    color: var(--blue);
   }
-
-  .nr-tab th:last-child,
-  .nr-tab td:last-child {
-    border-right: 0;
+  .legend i {
+    color: #bd6500;
+    margin-right: auto;
   }
-
-  .nr-tab tbody tr:last-child th,
-  .nr-tab tbody tr:last-child td {
-    border-bottom: 0;
+  .viewport {
+    position: relative;
+    flex: 1;
+    min-height: 190px;
+    background: white;
   }
-
-  .nr-tab thead th {
+  .plot {
+    position: absolute;
+    inset: 0;
+  }
+  /* O tamanho global de ícones (16px) não se aplica às camadas do Plotly. */
+  .plot :global(.svg-container > svg.main-svg) {
+    width: 100%;
+    height: 100%;
+    flex: none;
+  }
+  .calc {
+    display: grid;
+    gap: 10px;
+    font: italic calc(21px * var(--scale)) Georgia;
+    overflow-wrap: anywhere;
+    border-radius: 7px;
+  }
+  .calc strong {
+    font: 600 calc(14px * var(--scale)) system-ui;
+  }
+  .adaptation {
+    color: var(--blue);
+    background: var(--accent-soft);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .calc output {
+    font: 600 calc(17px * var(--scale)) monospace;
+  }
+  .fraction {
+    display: inline-grid;
+    vertical-align: middle;
+    text-align: center;
+    font: calc(15px * var(--scale)) monospace;
+  }
+  .fraction span:first-child {
+    border-bottom: 1px solid;
+    padding-bottom: 3px;
+    margin-bottom: 3px;
+  }
+  .rows {
+    overflow: auto;
+    margin-top: 10px;
+    min-height: 110px;
+    scroll-padding-top: 40px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: right;
+    font: calc(14px * var(--scale)) monospace;
+  }
+  th {
     position: sticky;
     top: 0;
-    background: var(--surface-sunken);
-    color: var(--muted);
-    font: 700 var(--font-size-xs) var(--font-ui);
-    text-align: right;
+    background: var(--soft);
+    padding: 6px;
   }
-
-  .nr-tab thead th:first-child,
-  .nr-tab tbody th {
-    text-align: center;
+  td {
+    padding: 0;
+    border-bottom: 1px solid var(--line);
   }
-
-  .nr-tab tbody th {
-    padding: 0.25rem 0.45rem;
-    background: var(--surface-sunken);
-  }
-
-  .nr-tab td {
-    background: var(--panel);
-    color: var(--ink);
-    font-weight: 600;
-  }
-
-  .nr-tab .nr-rhs {
-    border-left: 1px solid var(--line-strong);
-  }
-
-  .nr-tab td.nr-rhs {
-    font-weight: 800;
-  }
-
-  .nr-tab tr.is-active td {
-    background: color-mix(in srgb, var(--accent) 10%, var(--panel));
-    color: var(--accent);
-  }
-
-  .nr-row-btn {
-    min-width: 28px;
-    min-height: 24px;
-    padding: 2px 7px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
+  td button {
     background: transparent;
-    color: var(--muted);
-    font: 700 var(--font-size-xs) var(--font-mono);
+    border: none;
+    text-align: right;
+    width: 100%;
+    padding: 8px 4px;
   }
-
-  .nr-row-btn:hover {
-    border-color: var(--line);
-    background: var(--panel);
-    color: var(--ink);
-  }
-
-  .nr-tab tr.is-active .nr-row-btn {
-    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-
-  .nr-aviso {
-    padding: 1.2rem;
-    max-width: 46ch;
-    color: var(--muted);
-    text-align: center;
-    line-height: 1.5;
-  }
-
-  @container nr (max-width: 620px) {
-    .nr-area {
-      padding: 12px;
-    }
-    .nr-cartao {
-      padding: 16px 12px;
-      gap: 12px;
-    }
-    .nr-params {
-      grid-template-columns: 1fr;
-      align-items: stretch;
+  @container (max-width:820px) {
+    .fields {
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 12px;
     }
   }
-
-  @container nr (max-width: 400px) {
-    .nr-barra {
-      gap: 4px;
-      padding: 6px;
+  @container (max-width:739px) {
+    article {
+      flex: none;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: 290px auto;
     }
-    .nr-extremo {
-      display: none;
+    .rows {
+      max-height: 260px;
     }
-    .nr-passos input {
-      width: 26px;
+    .fields,
+    .result-head {
+      padding: 8px;
     }
   }
 </style>
