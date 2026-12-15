@@ -1,22 +1,34 @@
-<script>
+<script lang="ts">
+  import type { MathNode } from 'mathjs';
+  type Scalar = (x: number) => number;
+  type Domain = ReturnType<typeof createDomain>;
+  type PlotApi = {
+    purge(host: HTMLElement): void;
+    react(host: HTMLElement, traces: unknown[], layout: object, config: object): Promise<unknown>;
+  };
   import { SvelteMap } from 'svelte/reactivity';
   import { onMount, tick } from 'svelte';
-  import { solve } from './solver';
-  import { scan } from './scan';
+  import { solve, type Step } from './solver';
+  import { scan, type ScanRoot } from './scan';
   import { createDomain } from './domain';
   let adaptive = $state(true);
-  let manual = $state(null);
-  let solution = $state(null);
-  let domain = $state.raw(null);
-  let { inicial, zoom, parametrosAbertos, parametrosId } = $props();
-  let math,
-    Plotly,
-    graph = $state(),
-    table = $state();
+  let manual = $state<number | null>(null);
+  let solution = $state<number | null>(null);
+  let domain = $state.raw<Domain | null>(null);
+  let {
+    inicial,
+    zoom,
+    parametrosAbertos,
+    parametrosId,
+  }: { inicial: string; zoom: number; parametrosAbertos: boolean; parametrosId: string } = $props();
+  let math: typeof import('mathjs'),
+    Plotly: PlotApi,
+    graph = $state<HTMLDivElement>(),
+    table = $state<HTMLDivElement>();
   let expr = $state(''),
-    roots = $state.raw([]),
-    guesses = $state.raw([]),
-    steps = $state.raw([]);
+    roots = $state.raw<ScanRoot[]>([]),
+    guesses = $state.raw<number[]>([]),
+    steps = $state.raw<Step[]>([]);
   let selected = $state(0),
     index = $state(0),
     power = $state(5),
@@ -24,18 +36,19 @@
     focused = $state(true);
   let message = $state('Calculando…'),
     plotError = $state(''),
-    timer;
-  let f, derivative;
+    timer: ReturnType<typeof setTimeout> | undefined;
+  let f = $state.raw<Scalar>(() => NaN);
+  let derivative: Scalar;
   const abs = Math.abs;
   const step = $derived(steps[current]);
   const adaptations = $derived.by(() => {
-    const first = new SvelteMap();
+    const first = new SvelteMap<string, number>();
     steps.forEach(({ method }, i) => {
       if (method !== 'Newton' && !first.has(method)) first.set(method, i);
     });
     return [...first];
   });
-  const fmt = (x, digits = 7) => Number(x.toPrecision(digits));
+  const fmt = (x: number, digits = 7) => Number(x.toPrecision(digits));
   onMount(() => {
     let alive = true;
     expr = inicial;
@@ -65,7 +78,7 @@
     };
   });
   let ready = $state(false);
-  function prepare(source) {
+  function prepare(source: string) {
     if (source.length > 1024) throw Error('Função muito longa');
     const tree = math.parse(source.replaceAll('**', '^').replace(/\bln\s*\(/g, 'log('));
     const allowed =
@@ -73,17 +86,17 @@
         ' ',
       );
     tree.traverse((node) => {
-      if (node.isSymbolNode && !allowed.includes(node.name)) throw Error('Símbolo inválido');
+      if (math.isSymbolNode(node) && !allowed.includes(node.name)) throw Error('Símbolo inválido');
       if (!(
-        node.isConstantNode ||
-        node.isParenthesisNode ||
-        node.isSymbolNode ||
-        (node.isFunctionNode && allowed.slice(3).includes(node.name)) ||
-        (node.isOperatorNode && ['+', '-', '*', '/', '^'].includes(node.op))
+        math.isConstantNode(node) ||
+        math.isParenthesisNode(node) ||
+        math.isSymbolNode(node) ||
+        (math.isFunctionNode(node) && allowed.slice(3).includes(node.fn.name)) ||
+        (math.isOperatorNode(node) && ['+', '-', '*', '/', '^'].includes(node.op))
       ))
         throw Error('Expressão inválida');
     });
-    const evaluate = (node) => {
+    const evaluate = (node: MathNode): Scalar => {
       const code = node.compile();
       return (x) => {
         try {
@@ -95,19 +108,19 @@
       };
     };
     f = evaluate(tree);
-    let exact;
+    let exact: Scalar | undefined;
     try {
       exact = evaluate(math.derivative(tree, 'x'));
     } catch {}
     derivative = (x) => {
       const d = exact?.(x);
-      if (Number.isFinite(d)) return d;
+      if (d !== undefined && Number.isFinite(d)) return d;
       const h = 1e-6 * Math.max(1, abs(x));
       return (f(x + h) - f(x - h)) / (2 * h);
     };
   }
 
-  function run(start, useBracket = true) {
+  function run(start: number, useBracket = true) {
     return solve(
       f,
       derivative,
@@ -115,16 +128,16 @@
       10 ** -power,
       adaptive,
       useBracket ? roots[selected]?.bracket : undefined,
-      domain.continuous,
+      domain?.continuous,
     );
   }
 
   // Try starts on either side without assuming that a whole interval converges.
-  function suggest(previous) {
+  function suggest(previous: number | undefined) {
     const r = roots[selected].value;
     const distance = Math.min(...roots.filter((_, i) => i !== selected).map((other) => abs(other.value - r)));
     const scale = Math.min(Math.max(1, abs(r)), distance * 0.48);
-    const options = [];
+    const options: number[] = [];
     let best = -Infinity,
       choice = 0;
     const offsets = [1e-9, 1e-6, 1e-3, ...Array.from({ length: 16 }, (_, i) => (i + 1) / 16)];
@@ -133,6 +146,7 @@
       if (!Number.isFinite(f(start)) || start === r) continue;
       const trial = run(start);
       const matches =
+        trial.root !== undefined &&
         Number.isFinite(trial.root) &&
         abs(trial.root - r) <= Math.min(distance / 3, Math.max(1e-8, 10 ** -power) * Math.max(1, abs(r)));
       if (!matches) continue;
@@ -144,21 +158,21 @@
       options.push(start);
     }
     guesses = options;
-    setIndex(options.includes(previous) ? options.indexOf(previous) : choice);
+    setIndex(previous !== undefined && options.includes(previous) ? options.indexOf(previous) : choice);
   }
-  function applyResult(result) {
+  function applyResult(result: ReturnType<typeof solve>) {
     current = 0;
     steps = result.path;
     solution = result.root ?? null;
     message = result.reason || (solution === null ? 'Sem convergência.' : '');
   }
-  function setIndex(i) {
+  function setIndex(i: number) {
     index = i;
     manual = null;
     if (guesses.length) applyResult(run(guesses[i]));
     else applyResult({ path: [], reason: 'Nenhum chute automático convergiu. Informe um valor inicial.' });
   }
-  function setManual(value) {
+  function setManual(value: number) {
     if (!Number.isFinite(value)) return;
     if (!domain && math) {
       clearTimeout(timer);
@@ -168,7 +182,7 @@
     if (!domain) return;
     applyResult(run(value, adaptive));
   }
-  function calculate(mode) {
+  function calculate(mode: 'scan' | 'root' | 'precision') {
     if (!math) return;
     if (mode === 'scan') {
       selected = 0;
@@ -197,7 +211,7 @@
     }
     suggest(mode === 'precision' ? guesses[index] : undefined);
   }
-  function edit(value) {
+  function edit(value: string) {
     expr = value;
     domain = null;
     manual = null;
@@ -210,26 +224,40 @@
     clearTimeout(timer);
     timer = setTimeout(() => calculate('scan'), 350);
   }
-  async function go(i) {
+  async function go(i: number) {
     if (!steps.length) return;
     current = Math.max(0, Math.min(steps.length - 1, Math.trunc(i) || 0));
     await tick();
     table?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
-  function keys(e) {
-    if (e.target.closest('input,select,textarea') || e.ctrlKey || e.altKey || e.metaKey) return;
-    const i = { Home: 0, End: steps.length - 1, ArrowLeft: current - 1, ArrowRight: current + 1 }[e.key];
+  function keys(e: KeyboardEvent) {
+    if (
+      !(e.target instanceof Element) ||
+      e.target.closest('input,select,textarea') ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey
+    )
+      return;
+    const positions: Record<string, number> = {
+      Home: 0,
+      End: steps.length - 1,
+      ArrowLeft: current - 1,
+      ArrowRight: current + 1,
+    };
+    const i = positions[e.key];
     if (i !== undefined) {
       e.preventDefault();
       go(i);
     }
   }
-  function sub(index) {
-    return String(index).replace(/\d/g, (c) => '₀₁₂₃₄₅₆₇₈₉'[c]);
+  function sub(index: number) {
+    return String(index).replace(/\d/g, (c) => '₀₁₂₃₄₅₆₇₈₉'[Number(c)]);
   }
   $effect(() => {
     const host = graph;
     if (host && ready) return () => Plotly.purge(host);
+    return undefined;
   });
   $effect(() => {
     if (!ready || !graph || !domain) return;
@@ -239,7 +267,7 @@
       scale = zoom,
       focus = focused,
       list = steps;
-    let frame;
+    let frame: number;
     function scheduleDraw() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
@@ -255,7 +283,14 @@
       cancelAnimationFrame(frame);
     };
   });
-  function draw(graph, active, scale, focused, steps, sampler) {
+  function draw(
+    graph: HTMLDivElement,
+    active: Step | undefined,
+    scale: number,
+    focused: boolean,
+    steps: Step[],
+    sampler: Domain,
+  ) {
     const { x, y, nx, d, n } = active ?? { x: 0, y: 0, nx: 0, d: 0, n: 0 };
     const points = !active ? [-5, 5] : focused ? [x, nx] : [0, ...steps.flatMap((s) => [s.x, s.nx])];
     const lo = Math.min(...points),
@@ -265,7 +300,7 @@
     const left = lo - margin,
       right = hi + margin;
     const { xs, ys, poles } = sampler.sample(left, right);
-    const visible = ys.filter(Number.isFinite).sort((a, b) => a - b);
+    const visible = ys.filter((v): v is number => v !== null && Number.isFinite(v)).sort((a, b) => a - b);
     const trim = poles.length ? Math.floor(visible.length * 0.04) : 0;
     const values = focused && active ? [0, y] : [0, y, ...visible.slice(trim, visible.length - trim)];
     const bottom = Math.min(...values),
@@ -307,7 +342,7 @@
     ];
     if (!active) traces.splice(1);
     else if (!Number.isFinite(d)) traces.splice(1, 1);
-    const label = (u, v, index, color, shift) => ({
+    const label = (u: number, v: number, index: number, color: string, shift: number) => ({
       x: u,
       y: v,
       text: 'x' + sub(index),
