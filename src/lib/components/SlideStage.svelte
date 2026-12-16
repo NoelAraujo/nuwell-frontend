@@ -102,6 +102,7 @@
   let editMode = $state(false);
   let inlineOriginal: { slideId: number; blockId: BlockId; data: Record<string, unknown> } | null = null;
   let inlineEditBlock = $state<BlockId | null>(null);
+  let larguraPalco = $state(0);
   let preview = $state<HTMLDivElement>();
   let slideView: DeckSlide;
   let toolTarget = $state<{ slideId: number; blockId: BlockId; anchor: HTMLElement } | null>(null);
@@ -699,6 +700,16 @@
     editor.aplicarGestoDeGrade(acao);
   }
 
+  function redistribuirTabela(linhas: number[]) {
+    if (somenteLeitura || deveRolarConteudo) return;
+    editor.registrarGesto();
+    editor.slide.grid = { ...editor.slide.grid, linhas: [...linhas] };
+    anunciarMensagem(
+      'Espaço redistribuído entre a tabela e o texto.',
+      'Space redistributed between the table and text.',
+    );
+  }
+
   function reequilibrarGradeSlide() {
     if (somenteLeitura || !editor.slide.grid || editor.slide.grid.colunas.length < 2) return;
     if (editor.balanceGridColumns()) anunciarMensagem('Colunas da grade equilibradas.', 'Grid columns balanced.');
@@ -771,6 +782,16 @@
         onconvertertabela={converterTabelaEmGrafico}
         oncorrigircontraste={corrigirContrasteBloco}
         onreequilibrargrade={reequilibrarGradeSlide}
+        {larguraPalco}
+        onredistribuir={somenteLeitura ||
+        deveRolarConteudo ||
+        previaExperimental ||
+        selecaoExperimental ||
+        editMode ||
+        inlineEditBlock ||
+        emSangria
+          ? undefined
+          : redistribuirTabela}
         onabrirnotas={() => {
           if (!slideNotes.isOpen) toggleNotes();
         }}
@@ -813,7 +834,13 @@
     >
       <Icon name="chevron-right" />
     </button>
-    <div bind:this={preview} class="main-preview" id="main-preview" style:--deck-content-scale={contentScale.css}>
+    <div
+      bind:this={preview}
+      bind:clientWidth={larguraPalco}
+      class="main-preview"
+      id="main-preview"
+      style:--deck-content-scale={contentScale.css}
+    >
       <DeckSlide
         projeto={autossave.nome || ''}
         bind:this={slideView}

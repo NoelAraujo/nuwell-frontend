@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { proporRedistribuicao, tabelaComTexto, type PropostaTabela } from './redistribuirTabela';
   import { untrack } from 'svelte';
   import {
     acumularVocabularioAnterior,
@@ -46,6 +47,8 @@
     slide: Slide;
     projeto?: string;
     somenteLeitura?: boolean;
+    larguraPalco?: number;
+    onredistribuir?: (linhas: number[]) => void;
     ondividir?: () => void;
     onquebrarblocos?: (blockId?: BlockId) => void;
     onotimizardeck?: () => ResultadoOtimizacaoDeck | null;
@@ -63,6 +66,8 @@
     slide,
     projeto = '',
     somenteLeitura = false,
+    larguraPalco = 0,
+    onredistribuir,
     ondividir,
     onquebrarblocos,
     onotimizardeck,
@@ -264,6 +269,48 @@
     void contentScale.value;
     void somenteLeitura;
     agendarAvaliacao();
+  });
+
+  let proposta = $state.raw<PropostaTabela | null>(null);
+  $effect(() => {
+    proposta = null;
+    if (
+      !aberto ||
+      somenteLeitura ||
+      !onredistribuir ||
+      !larguraPalco ||
+      contentScale.alturaAcompanha ||
+      !resultado.sugestoes.some((s) => s.codigo === 'dividir-slide') ||
+      slideEfetivo !== slide ||
+      !tabelaComTexto(slide)
+    )
+      return;
+    const copia = clonarJson(slide);
+    const largura = larguraPalco;
+    const labels = editor.showSlideLabels;
+    // O encaixe também depende destas preferências globais.
+    void editor.espacoBlocos;
+    void editor.margemSlide;
+    void editor.raioBlocos;
+    const opcoes = {
+      idioma: idioma.atual,
+      escalaConteudo: contentScale.value,
+      vocabularioAnterior: vocabularioAnteriorDoSlide(slide.id),
+    };
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void proporRedistribuicao(copia, largura, labels, opcoes, controller.signal)
+        .then((p) => {
+          if (!controller.signal.aborted) proposta = p;
+        })
+        .catch((erro) => {
+          if (!controller.signal.aborted) console.warn('Falha ao simular a grade da tabela', erro);
+        });
+    }, DEBOUNCE_AVALIACAO_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   });
 
   const limiares = $derived(LIMIARES_POR_ARQUETIPO[resultado.arquetipo]);
@@ -531,6 +578,28 @@
         <div class="entropy-section">
           <span class="entropy-section-title">{pt ? 'Sugestões' : 'Suggestions'}</span>
           <div class="entropy-sugestoes">
+            {#if proposta && onredistribuir && !somenteLeitura}
+              {@const ajuste = proposta}
+              <div class="entropy-sug-card" data-redistribuir-tabela>
+                <strong>{pt ? 'Dar mais espaço ao texto' : 'Give text more room'}</strong>
+                <p>
+                  {pt
+                    ? `Aproveite o espaço livre da tabela. A menor fonte dos parágrafos passa de ${Math.round(ajuste.antes)} para ${Math.round(ajuste.depois)} px nesta janela, sem reduzir a fonte da tabela. S-Score estimado de ${ajuste.score}.`
+                    : `Use spare space around the table. The smallest paragraph font grows from ${Math.round(ajuste.antes)} to ${Math.round(ajuste.depois)} px in this window without shrinking the table font. Estimated S-Score of ${ajuste.score}.`}
+                </p>
+                <button
+                  type="button"
+                  class="entropy-action-btn"
+                  onclick={() => {
+                    if (proposta !== ajuste) return;
+                    onredistribuir?.(ajuste.linhas);
+                    aberto = false;
+                  }}
+                >
+                  {pt ? 'Redistribuir espaço' : 'Redistribute space'}
+                </button>
+              </div>
+            {/if}
             {#each resultado.sugestoes as sug (sug.codigo)}
               <div class="entropy-sug-card">
                 <strong>{sug.titulo}</strong>
