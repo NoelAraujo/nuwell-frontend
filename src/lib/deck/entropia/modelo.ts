@@ -46,6 +46,11 @@ export interface SugestaoEntropia {
   codigo:
     | 'dividir-slide'
     | 'resumir-texto'
+    | 'revisar-fonte'
+    | 'explicitar-conclusao'
+    | 'complementar-legenda'
+    | 'priorizar-alerta'
+    | 'explicar-termos'
     | 'separar-imagem'
     | 'reduzir-blocos'
     | 'simplificar-tabela'

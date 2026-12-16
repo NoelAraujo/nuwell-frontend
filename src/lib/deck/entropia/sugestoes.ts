@@ -1,7 +1,10 @@
+import { detectarColunasNumericas } from '../../blocos/tabela/dados.ts';
 import type { BlockId, Slide } from '../../types.ts';
 import type { ContribuicaoBloco, NivelAlertaEntropia, SugestaoEntropia } from './modelo.ts';
 
 export interface OpcoesSugestoesEntropia {
+  diagnosticos?: readonly SugestaoEntropia[];
+  alertaEditorial?: boolean;
   idioma?: 'pt-BR' | 'en-US';
   /** Quando true (Modo Fonte ao Vivo), gera dicas concretas de Markdown/LaTeX para edição direta na fonte. */
   somenteLeitura?: boolean;
@@ -41,6 +44,20 @@ export function gerarSugestoes(
   const fonte = Boolean(opcoes.somenteLeitura);
 
   if (nivel === 'simples') {
+    if (
+      slide.blocks.some((b) => b.type === 'fonte') &&
+      slide.blocks.every((b) => b.type === 'titulo' || b.type === 'fonte')
+    ) {
+      return [
+        {
+          codigo: 'revisar-fonte',
+          titulo: en ? 'Review imported content' : 'Revisar o conteúdo importado',
+          descricao: en
+            ? 'Check that the source was rendered as intended before adding more elements.'
+            : 'Confira se o conteúdo da fonte foi exibido como esperado antes de acrescentar elementos.',
+        },
+      ];
+    }
     return [
       {
         codigo: 'adicionar-ancora-visual',
@@ -83,6 +100,10 @@ export function gerarSugestoes(
     });
   }
 
+  for (const dica of opcoes.diagnosticos ?? []) adicionar(dica);
+  // Um problema editorial isolado não justifica cortar conteúdo.
+  if (opcoes.alertaEditorial) return sugestoes.slice(0, 3);
+
   // Maior contribuinte geral e maior contribuinte associado a um bloco concreto
   const principal = contribuintes[0];
   const principalBloco = contribuintes.find((c) => c.blockId && c.tipo !== 'estrutura' && c.tipo !== 'conflito');
@@ -106,7 +127,11 @@ export function gerarSugestoes(
         blocoAlvo,
       });
 
-      if (slide.autoFragment !== true && alvo.tipo === 'lista') {
+      if (
+        slide.autoFragment !== true &&
+        alvo.tipo === 'lista' &&
+        slide.blocks.some((b) => b.id === blocoAlvo && b.type === 'lista' && (b.data.itens?.length ?? 0) > 1)
+      ) {
         adicionar({
           codigo: 'ativar-fragmentacao',
           titulo: en ? 'Enable progressive reveal' : 'Ativar revelação progressiva',
@@ -141,7 +166,12 @@ export function gerarSugestoes(
         blocoTabela.data.grafico?.ativo &&
         (blocoTabela.data.grafico.visao ?? 'grafico') === 'grafico',
       );
-      if (!jaEhGrafico) {
+      const temSerie =
+        blocoTabela?.type === 'tabela' &&
+        detectarColunasNumericas(blocoTabela.data.cabecalhos ?? [], blocoTabela.data.linhas ?? []).some(
+          (coluna) => coluna !== (blocoTabela.data.grafico?.colunaX ?? 0),
+        );
+      if (!jaEhGrafico && temSerie) {
         adicionar({
           codigo: 'converter-tabela-grafico',
           titulo: en ? 'Convert table to chart or heatmap' : 'Converter tabela em gráfico ou mapa de calor',

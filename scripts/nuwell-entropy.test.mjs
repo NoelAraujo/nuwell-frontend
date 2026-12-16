@@ -763,3 +763,112 @@ test('código com literais homogêneos e termos familiares da aula pesa menos qu
     `monotonicidade quebrada: ${r6.score}, ${r15.score}, ${r30.score}`,
   );
 });
+
+test('alertas editoriais orientam a correção e respeitam revelação e escala', () => {
+  const avaliar = (blocks, extra = {}) => avaliarEntropiaSlide({ blocks, ...extra });
+  const lista = { id: 'l', type: 'lista', data: { itens: ['Medir o tempo', 'Calcular a média', 'Repetir o ensaio'] } };
+  const grade = { colunas: [18, 82], linhas: [1], areas: [['l', '.']] };
+  const estreita = avaliar([lista], { grid: grade, contentScale: 0.7 });
+  assert.equal(estreita.nivel, 'atencao');
+  assert.equal(estreita.sugestoes[0].codigo, 'reequilibrar-grade');
+  assert.equal(estreita.sugestoes[0].blocoAlvo, 'l');
+  assert.equal(avaliar([lista], { contentScale: 0.7 }).nivel, 'ok');
+
+  const item = {
+    ...lista,
+    data: {
+      itens: [
+        'Compare o tempo medido em cada volta com o tempo previsto pelo modelo e registre a diferença entre os dois valores no fim de cada ensaio.',
+      ],
+    },
+  };
+  assert.deepEqual(
+    avaliar([item]).sugestoes.map((s) => s.codigo),
+    ['resumir-texto'],
+  );
+  const indicadores = Array.from({ length: 7 }, (_, i) => ({
+    id: 'i' + i,
+    type: 'indicador',
+    data: { valor: String(i), legenda: 'Massa' },
+  }));
+  assert.equal(avaliar(indicadores).sugestoes[0].codigo, 'ativar-fragmentacao');
+  assert.ok(!avaliar(indicadores, { autoFragment: true }).sugestoes.some((s) => s.codigo === 'ativar-fragmentacao'));
+
+  const latex = String.raw`\begin{aligned}a&=1\\b&=2\\c&=3\\d&=4\\e&=5\end{aligned}`;
+  const equacao = { id: 'e', type: 'equacao', data: { latex } };
+  assert.equal(avaliar([equacao]).sugestoes[0].codigo, 'quebrar-derivacao');
+  assert.equal(avaliar([{ ...equacao, data: { latex, linhasVisiveis: 2 } }]).nivel, 'ok');
+  assert.equal(avaliar([{ ...equacao, data: { latex, legenda: 'Valores de cada etapa' } }]).nivel, 'ok');
+});
+
+test('termos longos já apresentados não disparam a dica lexical', () => {
+  const slide = converterMarkdown(
+    '## Espectro\n\nOperadores compactos geram resolventes analíticos cujo espectro discreto determina a evolução unitária do sistema.',
+  ).deck.slides[0];
+  const novo = avaliarEntropiaSlide(slide, { idioma: 'en-US' });
+  assert.equal(novo.sugestoes[0].codigo, 'explicar-termos');
+  assert.match(novo.sugestoes[0].titulo, /terms/);
+  const anterior = new Map(
+    [
+      'operadores',
+      'compactos',
+      'resolventes',
+      'analiticos',
+      'espectro',
+      'discreto',
+      'determina',
+      'evolucao',
+      'unitaria',
+    ].map((t) => [t, 1]),
+  );
+  assert.equal(avaliarEntropiaSlide(slide, { vocabularioAnterior: anterior }).nivel, 'ok');
+});
+
+test('captura com instruções simultâneas usa estimativa só enquanto faltam pixels', () => {
+  const itens = Array.from({ length: 5 }, (_, i) => 'Confira os valores na linha de número ' + i);
+  const slide = {
+    blocks: [
+      { id: 'f', type: 'figura', data: { imagem: 'a.png', alt: 'Captura de tela' } },
+      { id: 'l', type: 'lista', data: { itens } },
+    ],
+  };
+  const r = avaliarEntropiaSlide(slide);
+  assert.equal(r.sugestoes[0].codigo, 'separar-imagem');
+  const comum = avaliarEntropiaSlide({
+    ...slide,
+    blocks: [{ id: 'f', type: 'figura', data: { imagem: 'a.png', alt: 'Paisagem' } }, slide.blocks[1]],
+  });
+  assert.ok(Math.abs(r.componentes.conflito - comum.componentes.conflito - 28) < 0.01);
+  const metrica = analisarPixelsRgba(criarSolida(80, 45), 80, 45);
+  const medido = avaliarEntropiaSlide(slide, { metricasImagem: new Map([['f', metrica]]) });
+  assert.equal(medido.componentes.conflito, comum.componentes.conflito);
+  assert.ok(
+    !avaliarEntropiaSlide({ ...slide, autoFragment: true }).sugestoes.some((s) => s.titulo.includes('captura')),
+  );
+});
+
+test('alertas concorrentes, legenda repetida e fonte importada recebem orientações distintas', () => {
+  const titulo = { id: 't', type: 'titulo', data: { titulo: 'O período aumenta com o comprimento' } };
+  const dica = (...blocks) => avaliarEntropiaSlide({ blocks: [titulo, ...blocks] }).sugestoes[0]?.codigo;
+  const aviso = { id: 'a', type: 'caixa', data: { estilo: 'alerta', texto: 'Medir' } };
+  assert.equal(dica(aviso, { ...aviso, id: 'b' }), 'priorizar-alerta');
+  const fig = { id: 'f', type: 'figura', data: { imagem: 'a.png', legenda: titulo.data.titulo } };
+  assert.equal(dica(fig), 'complementar-legenda');
+  assert.notEqual(dica({ ...fig, data: { ...fig.data, legenda: 'Escala em segundos' } }), 'complementar-legenda');
+  assert.equal(dica({ id: 's', type: 'fonte', data: { codigo: 'x = 1' } }), 'revisar-fonte');
+});
+
+test('tabela categórica densa pede simplificação sem gráfico numérico', () => {
+  const tabela = [
+    '## Comparação de métodos',
+    '',
+    '| Método | Tempo | Estável | Memória |',
+    '|---|---|---|---|',
+    ...Array.from({ length: 9 }, (_, i) => '| Método ' + i + ' | O(n log n) | Sim | Linear |'),
+  ];
+  const slide = converterMarkdown(tabela.join('\n')).deck.slides[0];
+  const r = avaliarEntropiaSlide(slide);
+  assert.equal(r.nivel, 'red-flag');
+  assert.ok(r.sugestoes.some((s) => s.codigo === 'simplificar-tabela'));
+  assert.ok(!r.sugestoes.some((s) => s.codigo === 'converter-tabela-grafico'));
+});

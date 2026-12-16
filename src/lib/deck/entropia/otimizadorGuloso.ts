@@ -1,3 +1,4 @@
+import { detectarColunasNumericas } from '../../blocos/tabela/dados.ts';
 import { contrastRatio } from '../../block-studio/cores.ts';
 import { etapasEquacao } from '../../block-studio/equacao/etapas.ts';
 import type { Block, BlockId, Slide } from '../../types.ts';
@@ -6,6 +7,7 @@ import { dividirBlocoEmPartes } from '../dividirBloco.ts';
 import { renumerar } from '../editar.ts';
 import { VAZIO, ordemDeLeitura, remover, semVagas, simplificarGrade } from '../grade.ts';
 import { gradeDoLayout } from '../presets.ts';
+import { LIMIARES_POR_ARQUETIPO } from './modelo.ts';
 import { avaliarEntropiaSlide, type OpcoesAvaliacaoEntropia } from './index.ts';
 
 export type TipoAcaoOtimizacao =
@@ -395,6 +397,7 @@ function gerarCandidatas(
     const jaEhGrafico = Boolean(graf?.ativo && (graf.visao ?? 'grafico') === 'grafico');
     if (jaEhGrafico) continue;
 
+    if (!detectarColunasNumericas(b.data.cabecalhos ?? [], b.data.linhas ?? []).length) continue;
     if (!b.data.mapaCalor?.ativo) {
       const copia = clonarJson(slide);
       const tab = copia.blocks.find((x) => x.id === b.id && x.type === 'tabela');
@@ -572,7 +575,24 @@ export function otimizarDeckGuloso(
       const atual = fila.shift()!;
       const evalAtual = avaliarEntropiaSlide(atual.slide, opcoesAval);
 
-      if ((evalAtual.nivel !== 'atencao' && evalAtual.nivel !== 'red-flag') || atual.passosDados >= maxPassosPorSlide) {
+      // Não dividir nem reformatar conteúdo para tentar sanar um alerta de redação.
+      const apenasRedacao =
+        evalAtual.score < LIMIARES_POR_ARQUETIPO[evalAtual.arquetipo].atencao &&
+        evalAtual.sugestoes.length > 0 &&
+        evalAtual.sugestoes.every((s) =>
+          [
+            'explicitar-conclusao',
+            'complementar-legenda',
+            'resumir-texto',
+            'explicar-termos',
+            'priorizar-alerta',
+          ].includes(s.codigo),
+        );
+      if (
+        apenasRedacao ||
+        (evalAtual.nivel !== 'atencao' && evalAtual.nivel !== 'red-flag') ||
+        atual.passosDados >= maxPassosPorSlide
+      ) {
         saida.push(atual.slide);
         continue;
       }

@@ -12,6 +12,7 @@ import {
   type NivelAlertaEntropia,
   type ResultadoEntropiaSlide,
 } from './modelo.ts';
+import { diagnosticarSlide } from './diagnosticos.ts';
 import { gerarSugestoes } from './sugestoes.ts';
 import { calcularEntropiaTextoBloco, calcularLixTexto, limparFormatacaoInline } from './texto.ts';
 import { normalizarPalavraLexical } from './lexicoFrequencia.ts';
@@ -216,7 +217,25 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
   // ou imagem sinalizada como fora do tema / detalhe sedutor (CLIP Só-Visão)
   let conflitoExtra = 0;
   let temImagemOffTopic = false;
-  if (somaImagem >= 65 && somaTexto >= 75) {
+  // Sem pixels, só presumir competição quando o autor identifica uma captura
+  // e há instruções extensas visíveis de uma vez. Não acumular os dois critérios.
+  const listaDeInstrucoes =
+    !slide.autoFragment &&
+    slide.blocks.find(
+      (b) =>
+        b.type === 'lista' &&
+        (b.data.itens?.length ?? 0) >= 5 &&
+        b.data.itens.join(' ').trim().split(/\s+/).length >= 35,
+    );
+  const capturaComInstrucoes =
+    listaDeInstrucoes &&
+    slide.blocks.some(
+      (b) =>
+        b.type === 'figura' &&
+        !opcoes.metricasImagem?.has(b.id) &&
+        /\b(?:print|screenshot|captura de (?:tela|ecrã))(?=\P{L}|$)/iu.test([b.data.alt, b.data.legenda].join(' ')),
+    );
+  if ((somaImagem >= 65 && somaTexto >= 75) || capturaComInstrucoes) {
     conflitoExtra += 28;
   }
   if (opcoes.metricasImagem) {
@@ -313,18 +332,26 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
   // Uma lista de dois ou mais itens é aula, não slide vazio. O pico da revelação
   // pode cair abaixo do mínimo de conteúdo (B10) sem o slide ser subestimulado.
   if (nivel === 'simples' && orat.listaComEtapas) nivel = 'ok';
-  // Defeitos que o volume não carrega até o limiar do arquétipo: contraste abaixo
-  // de 4,5:1, título de uma palavra, legenda igual ao título, dois alertas, bullet-parágrafo.
-  if (
-    (nivel === 'ok' || nivel === 'simples') &&
-    (blocosBaixoContraste.length > 0 ||
-      orat.tituloVago ||
-      orat.redundanciaExata ||
-      orat.alertasCompetindo ||
-      orat.bulletParagrafo)
-  ) {
-    nivel = 'atencao';
-  }
+  const diagnosticos = diagnosticarSlide(
+    slide,
+    orat,
+    geometria.larguraPorBloco,
+    escala,
+    opcoes.vocabularioAnterior,
+    en,
+  );
+  if (capturaComInstrucoes)
+    diagnosticos.unshift({
+      codigo: 'separar-imagem',
+      titulo: en ? 'Separate the screenshot from the instructions' : 'Separar a captura das instruções',
+      descricao: en
+        ? 'Show the screenshot first, then reveal the steps one at a time.'
+        : 'Mostre a captura primeiro e revele as instruções uma de cada vez.',
+      blocoAlvo: listaDeInstrucoes.id,
+    });
+  const alertaEditorial =
+    (nivel === 'ok' || nivel === 'simples') && (blocosBaixoContraste.length > 0 || diagnosticos.length > 0);
+  if (alertaEditorial) nivel = 'atencao';
 
   const denominador = Math.max(1, somaTexto + somaImagem + est.bitsEstrutura + bitsConflito);
   const contribuintes: ContribuicaoBloco[] = contribuicoesBrutas
@@ -338,6 +365,8 @@ export function avaliarEntropiaSlide(slide: Slide, opcoes: OpcoesAvaliacaoEntrop
   const sugestoes = gerarSugestoes(slide, contribuintes, nivel, est.bitsEstrutura, bitsConflito, {
     idioma,
     somenteLeitura: opcoes.somenteLeitura,
+    diagnosticos,
+    alertaEditorial,
     blocosEspremidos: est.blocosEspremidos,
     score,
     sugerirMoverParaNotas: orat.sugerirMoverParaNotas,

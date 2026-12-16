@@ -20,7 +20,7 @@ test('otimizador guloso (ganho/custo) elimina red-flags e preserva slides leves 
   const leve = slideBase(
     1,
     [
-      { id: 't1', type: 'titulo', data: { titulo: 'Introdução', subtitulo: 'Visão geral' } },
+      { id: 't1', type: 'titulo', data: { titulo: 'Ganho medido no ensaio', subtitulo: 'Visão geral' } },
       { id: 'i1', type: 'indicador', data: { valor: '42', unidade: '%', legenda: 'ganho medido' } },
     ],
     { colunas: [1], linhas: [0.25, 1], areas: [['t1'], ['i1']] },
@@ -29,7 +29,7 @@ test('otimizador guloso (ganho/custo) elimina red-flags e preserva slides leves 
   const tabelaDensa = slideBase(
     2,
     [
-      { id: 't2', type: 'titulo', data: { titulo: 'Resultados', subtitulo: '', semSubtitulo: true } },
+      { id: 't2', type: 'titulo', data: { titulo: 'Energia por amostra', subtitulo: '', semSubtitulo: true } },
       {
         id: 'tab',
         type: 'tabela',
@@ -213,4 +213,25 @@ test('otimizador remove vaga reservada (grid.vagas) acima de um quiz e expande o
   assert.ok(res.passos.some((p) => p.acao === 'limpar-vazios'));
   assert.equal(res.slides[0].grid.vagas, undefined);
   assert.deepEqual(res.slides[0].grid.areas, [['quiz']]);
+});
+
+test('otimizador preserva a evidência e deixa a conclusão a cargo do autor', () => {
+  for (const titulo of ['Introdução', 'Resultados']) {
+    const slide = slideBase(
+      1,
+      [
+        { id: 't', type: 'titulo', data: { titulo, subtitulo: 'Visão geral' } },
+        { id: 'i', type: 'indicador', data: { valor: '42', unidade: '%', legenda: 'ganho medido' } },
+      ],
+      { colunas: [1], linhas: [0.25, 1], areas: [['t'], ['i']] },
+    );
+    const res = otimizarDeckGuloso([slide]);
+    assert.equal(res.passos.length, 0);
+    assert.deepEqual(res.slides[0].blocks, slide.blocks);
+    assert.equal(res.resumo.alertasDepois, 1);
+    assert.deepEqual(
+      avaliarEntropiaSlide(res.slides[0]).sugestoes.map((s) => s.codigo),
+      ['explicitar-conclusao'],
+    );
+  }
 });

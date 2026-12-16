@@ -57,6 +57,7 @@ export interface ResultadoOratoriaDesign {
   alertasCompetindo: boolean;
   /** Um único item de lista com mais de 25 palavras (parágrafo disfarçado). */
   bulletParagrafo: boolean;
+  itemLongo?: BlockId;
   /** Lista com dois ou mais itens: o slide tem etapas, não é vazio. */
   listaComEtapas: boolean;
   /** Motivo principal legível quando há penalidade de oratória/design. */
@@ -245,7 +246,7 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
   let numCaixas = 0;
   let numAlertas = 0;
   let temMultiplasEtapasLista = false;
-  let bulletParagrafo = false;
+  let itemLongo: BlockId | undefined;
   let temEvidenciaVisual = false;
   let tituloPrincipal = '';
   const conjuntosTextuais: Set<string>[] = [];
@@ -304,7 +305,7 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
         palavrasTotais += pals;
         palavrasTextoLista += pals;
         if (itens.length >= 2) temMultiplasEtapasLista = true;
-        if (itens.length === 1 && extrairPalavras(itens[0]).length > 25) bulletParagrafo = true;
+        if (itens.length === 1 && extrairPalavras(itens[0]).length > 25) itemLongo ??= block.id;
         if (!autoFrag) {
           objetosSimultaneos += Math.max(0, itens.length - 1);
         }
@@ -583,7 +584,8 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
     tituloVago,
     redundanciaExata,
     alertasCompetindo,
-    bulletParagrafo,
+    bulletParagrafo: itemLongo !== undefined,
+    itemLongo,
     listaComEtapas: temMultiplasEtapasLista,
     resumoMotivo,
   };
