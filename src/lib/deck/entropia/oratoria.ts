@@ -1,6 +1,6 @@
 import type { Block, BlockId, Slide } from '../../types.ts';
 import { normalizarPalavraLexical, pesoLexicalPalavra } from './lexicoFrequencia.ts';
-import { latexVisivelEquacao } from './modelo.ts';
+import { comprimentoEquacaoVisivel } from './modelo.ts';
 import { analisarLinhasCodigo, limparFormatacaoInline } from './texto.ts';
 
 const TITULOS_VAGOS = new Set([
@@ -157,7 +157,7 @@ function blocoEhProtagonista(block: Block): boolean {
     case 'figura':
       return !figuraEhDecorativa(block);
     case 'equacao':
-      return latexVisivelEquacao(block).latex.trim().length >= 75;
+      return comprimentoEquacaoVisivel(block) >= 75;
     default:
       return false;
   }

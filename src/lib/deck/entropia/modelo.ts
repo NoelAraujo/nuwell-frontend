@@ -234,8 +234,15 @@ export function latexVisivelEquacao(block: Extract<Block, { type: 'equacao' }>):
       };
     }
   }
-  const total = bruto.split(/\\\\|\n/).filter((l) => l.trim()).length;
+  // A quebra no arquivo vale como espaço em matemática. Preserve as quebras
+  // explícitas de fileiras, inclusive as internas de matrizes.
+  const total = bruto.split(/\\\\/).filter((l) => l.trim()).length;
   return { latex: bruto, linhasVisiveis: total, totalLinhas: total, truncada: false };
+}
+
+/** Espaços e recuos do fonte não tornam a equação mais densa. */
+export function comprimentoEquacaoVisivel(block: Extract<Block, { type: 'equacao' }>): number {
+  return latexVisivelEquacao(block).latex.replace(/\s+/g, '').length;
 }
 
 export function blocoEhPesado(block: Block): boolean {
@@ -261,7 +268,7 @@ export function blocoEhPesado(block: Block): boolean {
     case 'lista':
       return (block.data.itens?.length ?? 0) >= 5;
     case 'equacao':
-      return latexVisivelEquacao(block).latex.length >= 85;
+      return comprimentoEquacaoVisivel(block) >= 85;
     case 'timeline':
       return (block.data.eventos?.length ?? 0) >= 5;
     case 'atividade':

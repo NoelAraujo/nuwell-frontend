@@ -913,3 +913,46 @@ test('tabela categórica densa pede simplificação sem gráfico numérico', () 
   assert.ok(r.sugestoes.some((s) => s.codigo === 'simplificar-tabela'));
   assert.ok(!r.sugestoes.some((s) => s.codigo === 'converter-tabela-grafico'));
 });
+
+test('quebras no arquivo LaTeX não criam linhas projetadas nem alertas extras', () => {
+  function medir(latex) {
+    const r = avaliarEntropiaSlide({
+      id: 502,
+      layout: 'coluna',
+      blocks: [
+        { id: 't', type: 'titulo', data: { titulo: 'Exemplo', semSubtitulo: true } },
+        { id: 'e', type: 'equacao', data: { latex } },
+      ],
+    });
+    return [r.componentes, r.bitsInstantaneos, r.score, r.nivel, r.sugestoes.map((s) => s.codigo)];
+  }
+  const compacta = '\\begin{aligned}x&=1\\\\y&=2\\\\z&=3\\\\u&=4\\\\v&=5\\end{aligned}';
+  const formatada = compacta.replaceAll('&', '&\n').replaceAll('=', '=\r\n');
+  assert.deepEqual(medir(formatada), medir(compacta));
+  assert.deepEqual(medir('x=\na+\nb'), medir('x=a+b'));
+  const matriz = '\\begin{bmatrix}\n1&2\\\\\n3&4\n\\end{bmatrix}';
+  const info = calcularEntropiaTextoBloco({ type: 'equacao', data: { latex: matriz } });
+  assert.match(info.detalhe, /2 linhas/);
+});
+
+test('recuos no LaTeX não criam competição entre duas equações nos cortes de 75 e 85', () => {
+  const longa = Array.from({ length: 14 }, (_, i) => 'a_{' + i + '}x^{' + i + '}').join('+') + '=0';
+  function medir(latex) {
+    const r = avaliarEntropiaSlide({
+      id: 2,
+      layout: 'coluna',
+      blocks: [
+        { type: 'titulo', id: 't', data: { titulo: 'Como variam as raízes do polinômio?', semSubtitulo: true } },
+        { type: 'equacao', id: 'a', data: { latex } },
+        { type: 'equacao', id: 'b', data: { latex: longa } },
+      ],
+    });
+    return { ...r.componentes, score: r.score, nivel: r.nivel, dicas: r.sugestoes.map((s) => s.codigo) };
+  }
+  const curta = 'x^2+3x+2=0';
+  const base = medir(curta);
+  for (const n of [74, 75, 84, 85, 100]) {
+    assert.deepEqual(medir(curta.replace('=', ' '.repeat(n - curta.length) + '=')), base);
+  }
+  assert.ok(medir(longa).conflito > base.conflito);
+});
