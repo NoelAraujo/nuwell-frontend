@@ -257,10 +257,12 @@ export function calcularEntropiaEstrutura(
     const somaArea = itensKL.reduce((acc, it) => acc + it.area, 0);
     if (somaBits > 0 && somaArea > 0) {
       let kl = 0;
+      let excessoDeCarga = 0;
       let temBlocoSobreComprimido = false;
       for (const it of itensKL) {
         const p = it.bits / somaBits;
         const q = it.area / somaArea;
+        excessoDeCarga += Math.max(0, it.bits - q * somaBits);
         if (p > 0.001 && q > 0.001) {
           kl += p * Math.log2(p / q);
         }
@@ -271,7 +273,16 @@ export function calcularEntropiaEstrutura(
       }
       desequilibrioEspacial = Math.max(0, Number(kl.toFixed(3)));
       if (temBlocoSobreComprimido && desequilibrioEspacial > 0.07) {
-        bitsDesequilibrio = Math.min(92, (desequilibrioEspacial - 0.07) * 145);
+        // Na sequência explicação + código/fórmula, a altura reservada a um exemplo
+        // curto pode dominar a KL. Limite o custo ao excesso sobre a área de cada
+        // bloco. Imagens, tabelas e colunas paralelas preservam o custo integral.
+        const exemploComentado =
+          colunasGrade === 1 &&
+          blocos.some((b) => b.type === 'texto') &&
+          blocos.some((b) => b.type === 'codigo' || b.type === 'equacao') &&
+          blocos.every((b) => b.type === 'titulo' || b.type === 'texto' || b.type === 'codigo' || b.type === 'equacao');
+        const teto = exemploComentado ? Math.min(92, excessoDeCarga) : 92;
+        bitsDesequilibrio = Math.min(teto, (desequilibrioEspacial - 0.07) * 145);
       }
     }
   }

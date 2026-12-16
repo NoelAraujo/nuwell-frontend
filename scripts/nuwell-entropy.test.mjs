@@ -7,6 +7,7 @@ import {
   analisarPixelsRgba,
   avaliarEntropiaSlide,
   calcularEntropiaTextoBloco,
+  calcularEntropiaEstrutura,
   calcularEntropiaVisualBloco,
   calcularGeometriaGrade,
   classificarArquetipoSlide,
@@ -856,6 +857,46 @@ test('alertas concorrentes, legenda repetida e fonte importada recebem orientaç
   assert.equal(dica(fig), 'complementar-legenda');
   assert.notEqual(dica({ ...fig, data: { ...fig.data, legenda: 'Escala em segundos' } }), 'complementar-legenda');
   assert.equal(dica({ id: 's', type: 'fonte', data: { codigo: 'x = 1' } }), 'revisar-fonte');
+});
+
+test('limita a penalidade de altura ao excesso de carga sem aliviar colunas estreitas', () => {
+  const blocks = [
+    { id: 'a', type: 'texto', data: { texto: 'Primeira explicação' } },
+    { id: 'b', type: 'codigo', data: { codigo: 'print(42)' } },
+  ];
+  const bitsPorBloco = new Map([
+    ['a', 40],
+    ['b', 10],
+  ]);
+  const medir = (grid) => calcularEntropiaEstrutura({ blocks, grid }, { bitsPorBloco });
+  const vertical = medir({ colunas: [1], linhas: [1, 4], areas: [['a'], ['b']] });
+  const horizontal = medir({ colunas: [1, 4], linhas: [1], areas: [['a', 'b']] });
+  // A ocupa 20% da área. Sua parcela seria 10 dos 50 bits, mas contém 40.
+  assert.equal(vertical.bitsDesequilibrio, 30);
+  const comFigura = calcularEntropiaEstrutura(
+    {
+      blocks: [blocks[0], { id: 'b', type: 'figura', data: { imagem: 'plot.png' } }],
+      grid: { colunas: [1], linhas: [1, 4], areas: [['a'], ['b']] },
+    },
+    { bitsPorBloco },
+  );
+  assert.equal(comFigura.bitsDesequilibrio, 92);
+  assert.equal(horizontal.bitsDesequilibrio, 92);
+  assert.ok(horizontal.bitsAperto > 0);
+  assert.equal(medir({ colunas: [1], linhas: [4, 1], areas: [['a'], ['b']] }).bitsDesequilibrio, 0);
+});
+
+test('duas linhas de Python com explicações curtas cabem em uma coluna', () => {
+  const slide = converterMarkdown(
+    [
+      '## Converter minutos em segundos',
+      'O relógio da bancada mostra minutos, mas o simulador espera a duração em segundos. Cada minuto corresponde a sessenta segundos.',
+      '```python\nminutos = 3\nsegundos = minutos * 60\n```',
+      'A nova variável guarda cento e oitenta segundos. A duração física continua igual depois da mudança de unidade.',
+    ].join('\n\n'),
+  ).deck.slides[0];
+  assert.ok(slide.blocks.some((b) => b.type === 'codigo'));
+  assert.equal(avaliarEntropiaSlide(slide).nivel, 'ok');
 });
 
 test('tabela categórica densa pede simplificação sem gráfico numérico', () => {
