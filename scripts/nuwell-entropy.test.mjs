@@ -82,6 +82,48 @@ test('analisarPixelsRgba resolve o paradoxo do degradê: degradê suave < ruído
   assert.ok(ruido.cargaVisual > degrade.cargaVisual * 2.5);
 });
 
+test('gradientes de 0 e 13 ocupam intervalos distintos e contribuem com 1 dos 5 bits', () => {
+  // Quatro colunas de cinza 100, 100, 100, 113. Só os dois pixels internos entram no Sobel.
+  const pixels = new Uint8ClampedArray(4 * 3 * 4);
+  for (let i = 0; i < 12; i++) {
+    const v = i % 4 === 3 ? 113 : 100;
+    pixels.set([v, v, v, 255], i * 4);
+  }
+  const m = analisarPixelsRgba(pixels, 4, 3);
+  assert.equal(m.entropiaGradiente, 1);
+  assert.equal(m.densidadeBordas, 0);
+  const tonal = (0.6 * entropiaShannon([9, 3])) / 5;
+  const espacial = (0.45 / 5) * 0.85;
+  const carga = espacial * (0.72 + 0.28 * tonal) + 0.08 * tonal;
+  assert.ok(Math.abs(m.cargaVisual - carga) < 1e-12);
+
+  const slide = converterMarkdown('## Curva\n\n![Curva](curva.png)').deck.slides[0];
+  const figura = slide.blocks.find((b) => b.type === 'figura');
+  assert.ok(figura);
+  const avaliar = (metrica) => avaliarEntropiaSlide(slide, { metricasImagem: new Map([[figura.id, metrica]]) });
+  // Com 16 intervalos, os dois gradientes caíam juntos e só restava o termo tonal.
+  const anterior = avaliar({ ...m, entropiaGradiente: 0, cargaVisual: 0.08 * tonal });
+  const atual = avaliar(m);
+  assert.ok(atual.componentes.imagem > anterior.componentes.imagem);
+  assert.ok(atual.score > anterior.score);
+  assert.equal(atual.nivel, anterior.nivel);
+});
+
+test('ruído de luminância ±3 em fundo uniforme não cria entropia de gradiente', () => {
+  const pixels = new Uint8ClampedArray(7 * 7 * 4);
+  for (let padrao = 0; padrao < 512; padrao++) {
+    pixels.fill(128);
+    for (let i = 0; i < 9; i++) {
+      const v = (padrao & (1 << i)) !== 0 ? 131 : 125;
+      const pos = (2 + Math.floor(i / 3)) * 7 + 2 + (i % 3);
+      pixels.set([v, v, v, 255], pos * 4);
+    }
+    const m = analisarPixelsRgba(pixels, 7, 7);
+    assert.equal(m.entropiaGradiente, 0, 'padrão ' + padrao);
+    assert.equal(m.densidadeBordas, 0);
+  }
+});
+
 test('avaliarEntropiaSlide distingue slides limpos de slides sobrecarregados e aponta top contribuinte', () => {
   const capa = converterMarkdown('# Título\n\n:::dinamico\ntitulo: Capa\nsubtitulo: Sub\n:::').deck.slides[0];
   assert.equal(classificarArquetipoSlide(capa), 'capa');

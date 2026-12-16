@@ -3,14 +3,16 @@ import { entropiaShannon, type MetricasImagemEntropia } from './modelo.ts';
 
 const BINS_LUMINANCIA = 32;
 const BINS_MATIZ = 12;
-const BINS_GRADIENTE = 16;
+// Intervalos de 8 níveis separam detalhes fracos e mantêm no primeiro intervalo
+// o ruído de luminância de até ±3 em fundo uniforme (pico de 3√5 ≈ 6,71).
+const BINS_GRADIENTE = 32;
 const LIMIAR_BORDA = 28; // magnitude de gradiente (0..255) para contar como borda visível
 
 /**
  * Analisa uma matriz RGBA (preferencialmente já reduzida para <= 160×90) e retorna:
  * - Entropia de Shannon do histograma de luminância (0..5 bits)
  * - Entropia de Shannon do histograma cromático (0..4.58 bits)
- * - Entropia de Shannon do histograma de gradientes Sobel 3×3 (0..4 bits)
+ * - Entropia de Shannon do histograma de gradientes Sobel 3×3 (0..5 bits)
  * - Densidade de bordas (0..1)
  * - `cargaVisual` (0..1): combina histograma + gradiente espacial de forma que
  *   um degradê suave tenha carga baixa, enquanto prints/diagramas lotados tenham carga alta.
