@@ -1,0 +1,831 @@
+#outline,
+aside {
+  overflow: auto;
+  background: white;
+  scrollbar-width: thin;
+}
+#outline {
+  border-right: 1px solid var(--line);
+}
+#outline section,
+aside section {
+  padding: 16px;
+}
+#outline .layer {
+  gap: 3px;
+}
+#outline .actions button {
+  padding: 7px 4px;
+  font-size: 12px;
+}
+#insert,
+#demo {
+  background: var(--accent);
+  color: white;
+}
+#insert {
+  width: 100%;
+  margin-top: 12px;
+}
+#bottom {
+  padding: 0 18px 15px;
+}
+#tree button {
+  justify-content: flex-start;
+  display: flex;
+  text-align: left;
+  width: 100%;
+  border: 0;
+  min-height: 36px;
+  margin: 3px 0;
+  padding: 6px 9px;
+}
+#tree span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#tree i {
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+}
+#tree small {
+  display: block;
+  margin: 12px 0 5px;
+  overflow-wrap: anywhere;
+}
+#inspector {
+  display: flex;
+  position: sticky;
+  top: 0;
+  background: white;
+  border-bottom: 1px solid var(--line);
+  z-index: 5;
+  padding: 8px 6px;
+}
+#inspector button {
+  flex: 1;
+  border: 0;
+  padding: 10px 4px;
+  font-size: 12px;
+}
+#selection h2 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+  margin-top: 2px;
+}
+#selection small,
+#save {
+  font-size: 12px;
+}
+#local label,
+#objects label {
+  margin-top: 10px;
+}
+#local label:first-child {
+  margin-top: 0;
+}
+#library,
+#cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 12px 0 18px;
+}
+#library button {
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 2px;
+  font-size: 12px;
+}
+#library button:hover {
+  border-color: var(--accent);
+}
+#settings {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+#objectName {
+  min-width: 0;
+  flex: 1;
+  font-weight: 600;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#axes label {
+  font-size: 12px;
+}
+#axes input {
+  margin: 4px 0 0;
+}
+#browse {
+  margin-left: 12px;
+}
+#gallery {
+  border: 0;
+  color: inherit;
+  border-radius: 18px;
+  width: min(540px, 94vw);
+  padding: 24px;
+}
+#gallery::backdrop {
+  background: #15193677;
+}
+#cards button {
+  margin: 0;
+  height: 88px;
+  padding: 5px;
+  background: #f3f4fb;
+  color: #302f61;
+}
+#cards #demo {
+  color: white;
+  background: #594adb;
+}
+#cards button:hover {
+  border-color: #705be4;
+}
+#discard,
+#remove {
+  color: #ad3442;
+}
+body:not(.editing) #tools {
+  display: none;
+}
+@media (min-width: 1000px) {
+  main {
+    grid-template-columns: clamp(236px, 18vw, 286px) minmax(0, 1fr) 306px;
+  }
+}
+@container (max-width:620px) {
+  nav {
+    left: 24px;
+    right: auto;
+    top: 76px;
+  }
+}
+@media (max-width: 999px) {
+  main {
+    display: grid;
+    height: auto;
+    grid-template-columns: 42% 58%;
+  }
+  article {
+    grid-area: 1/1/2/3;
+  }
+  #stage {
+    height: 62dvh;
+    min-height: 460px;
+  }
+  #outline,
+  aside {
+    overflow: visible;
+  }
+  #inspector {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 600px) {
+  main {
+    grid-template-columns: 100%;
+  }
+  article {
+    grid-column: 1;
+  }
+  #outline {
+    border: 0;
+  }
+  header strong {
+    display: none;
+  }
+  #browse {
+    margin-left: 0;
+  }
+  #inspector button {
+    font-size: 13px;
+  }
+  #cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  #stage .hint {
+    font-size: 11px;
+  }
+}
+#tree button:hover {
+  background: #f4f2ff;
+}
+#properties {
+  order: -1;
+}
+.editing aside {
+  display: flex;
+  flex-direction: column;
+}
+.editing #inspector,
+.editing #selection {
+  order: -2;
+}
+#moveBar,
+#feedback {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  box-shadow: 0 3px 16px #19183d1c;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+#moveBar {
+  bottom: 44px;
+  display: flex;
+  align-items: center;
+  padding: 6px;
+  gap: 5px;
+  color: #282545;
+  background: white;
+  border: 1px solid var(--line);
+  cursor: default;
+}
+#moveBar strong {
+  font-size: 13px;
+  letter-spacing: 0;
+  margin: 0 8px;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#moveBar label {
+  margin: 0;
+  gap: 6px;
+  font-size: 12px;
+}
+#moveBar select {
+  max-width: 140px;
+  font-weight: 600;
+  color: #4934c7;
+  background: #f4f2ff;
+}
+#moveBar button {
+  font-size: 18px;
+  padding: 4px 10px;
+}
+#feedback {
+  top: 18%;
+  padding: 10px 16px;
+  background: #342785;
+  color: white;
+  font-weight: 600;
+  font-size: 13px;
+  pointer-events: none;
+  max-width: 95%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tree button {
+  touch-action: none;
+  cursor: grab;
+}
+#tree button:before {
+  content: '⠿';
+  color: #74778d;
+}
+#tree button:active {
+  cursor: grabbing;
+}
+.layer.dropHere,
+.handle.dropHere {
+  background: #e2dcff;
+  outline: 2px solid #6247ef;
+  color: #4527d5;
+}
+@container (max-width:520px) {
+  #moveBar strong {
+    display: none;
+  }
+  #moveBar select {
+    max-width: 110px;
+  }
+  #feedback {
+    top: 27%;
+  }
+}
+.pads {
+  display: flex;
+  gap: 18px;
+  font-size: 12px;
+  margin: 16px 0 8px;
+}
+.pads > div {
+  flex: 1;
+}
+#startPad,
+#endPad {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  aspect-ratio: 1;
+  margin-top: 6px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #eef0fc;
+  position: relative;
+}
+.pads svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.68;
+}
+.pads button {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  position: relative;
+}
+.pads button:after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #35446a80;
+  box-shadow: 0 0 0 1px #fff8;
+}
+.pads button:hover,
+.pads button:focus-visible {
+  background: #ffffff90;
+}
+.pads button[aria-pressed='true']:after {
+  background: #5b3cff;
+  width: 10px;
+  height: 10px;
+  box-shadow:
+    0 0 0 3px white,
+    0 0 0 4px #5837cb;
+}
+#centerFlow {
+  width: 100%;
+  padding: 6px;
+}
+#endpoints {
+  display: flex;
+  flex-direction: column;
+}
+#endpoints label {
+  font-weight: 600;
+}
+#endpoints select {
+  max-width: 78%;
+  width: 78%;
+  font-weight: 500;
+}
+#flowPanel #direction {
+  margin: 10px 0;
+  color: #5240bc;
+  font-weight: 600;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.directionTools {
+  justify-content: space-between;
+  gap: 2px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.directionTools button,
+#incoming {
+  font-size: 12px;
+  padding: 8px;
+}
+#design .directionTools label {
+  font-size: 12px;
+  margin: 0;
+  gap: 3px;
+}
+#incoming {
+  width: 100%;
+  margin-bottom: 10px;
+}
+.flowMode .handle[data-caption]:not([data-caption='']):after {
+  content: attr(data-caption);
+  position: absolute;
+  top: 31px;
+  right: 0;
+  white-space: nowrap;
+  color: #342790;
+  background: white;
+  border-radius: 6px;
+  border: 1px solid #ccc6fb;
+  padding: 5px 8px;
+  font-size: 12px;
+  max-width: 145px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.flowMode .layer[data-role]:not([data-role='']):before {
+  content: attr(data-role);
+  color: #543ccc;
+  font-size: 11px;
+  font-weight: 700;
+}
+.flowMode .layer {
+  align-items: center;
+}
+.flowMode .layer input {
+  min-width: 0;
+}
+.flowMode .layer svg:first-child {
+  width: 24px;
+}
+#viewport {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.editing #viewport {
+  display: none;
+}
+#motion input:not([type='range'], [type='checkbox']),
+#motion textarea {
+  width: 77%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 7px;
+  font: 13px monospace;
+}
+#motion #data {
+  width: 100%;
+  height: 138px;
+  margin-top: 12px;
+}
+#motion #fileData {
+  width: 100%;
+}
+#motion label {
+  margin-top: 10px;
+}
+#motion small {
+  display: block;
+  margin: 8px 0;
+  line-height: 1.45;
+}
+#motion button,
+#modelButton,
+#surface button,
+#organic button {
+  margin-top: 10px;
+  width: 100%;
+}
+#modelButton {
+  margin: 0 0 12px;
+}
+#motion #applyMotion,
+#motion #run {
+  background: #5945d9;
+  color: white;
+}
+#inspector {
+  gap: 1px;
+}
+#inspector button {
+  padding-inline: 1px;
+  font-size: 12px;
+}
+#readings {
+  background: #f1f4fa;
+  padding: 9px;
+  margin: 10px 0;
+  line-height: 1.65;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#message {
+  color: #81401f;
+}
+#surface,
+#organic {
+  padding: 6px 0;
+}
+#coordinates {
+  margin: 12px 0;
+}
+#coordinates summary {
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 13px;
+}
+#motion #xyz {
+  width: 100%;
+  height: 142px;
+}
+#motion #pathColor {
+  width: 44px;
+  height: 30px;
+  padding: 2px;
+}
+#motion #data,
+#motion #xyz {
+  line-height: 1.4;
+}
+#motion label input[type='number'] {
+  max-width: 66%;
+}
+#motion input[type='checkbox'] {
+  flex-shrink: 0;
+}
+@media (min-width: 1100px) {
+  main {
+    grid-template-columns: clamp(236px, 18vw, 286px) minmax(0, 1fr) 330px;
+  }
+}
+#imports {
+  margin-top: 10px;
+}
+#imports summary {
+  cursor: pointer;
+  padding: 8px 10px;
+  background: #f0effc;
+  border-radius: 7px;
+  color: #4538a0;
+  font-weight: 600;
+}
+#imports button {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  border: 0;
+  min-height: 32px;
+  width: 100%;
+}
+#stage [role='alert'] {
+  position: absolute;
+  top: 40%;
+  padding: 30px;
+}
+#inspector {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+}
+#inspector button {
+  padding: 7px 2px;
+  font-size: 13px;
+}
+#cards #opticsDemo {
+  grid-column: 1/-1;
+  height: 50px;
+  background: #253255;
+  color: white;
+}
+#benchImport,
+#partReset {
+  width: 100%;
+  margin: 10px 0;
+}
+#fixtures {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 22px;
+}
+#fixtures button,
+.markTools button {
+  padding: 9px 3px;
+  flex: 1;
+}
+#fixtures svg {
+  width: 18px;
+  height: 18px;
+  stroke: #5643cd;
+  fill: none;
+  stroke-width: 1.7;
+}
+#bench small {
+  display: block;
+  line-height: 1.5;
+  margin: 10px 0;
+}
+.markTools {
+  margin-top: 10px;
+}
+#marks article {
+  display: block;
+  border-top: 1px solid var(--line);
+  padding: 11px 0;
+}
+#marks input[type='text'] {
+  min-width: 0;
+  width: 100%;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+#marks button {
+  padding: 6px;
+  font-size: 12px;
+}
+#marks .row {
+  gap: 5px;
+  margin-top: 6px;
+}
+#marks .row input[type='color'] {
+  flex-shrink: 0;
+}
+#pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+}
+.editing #pins {
+  display: none;
+}
+#pins button {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: move;
+  transform: translate(-50%, -50%);
+  font-size: 12px;
+  padding: 7px 10px;
+  box-shadow: 0 2px 8px #1027541c;
+  max-width: 170px;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  border-left: 3px solid var(--pin);
+}
+#pins i {
+  height: 1.4px;
+  background: var(--pin);
+  transform-origin: 0 50%;
+  position: absolute;
+}
+#pins i:before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  background: var(--pin);
+  border: 1px solid white;
+  border-radius: 50%;
+}
+body.marking #viewport {
+  cursor: crosshair;
+}
+body.marking #pins button {
+  pointer-events: none;
+}
+#parts {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+#support {
+  width: 100%;
+  margin: 12px 0 6px;
+}
+#supportTip {
+  display: block;
+  margin: 7px 0;
+}
+#stage.plotScene {
+  background: var(--plot-bg);
+  color: white;
+}
+.plotScene .hint,
+.plotScene small {
+  color: #c3c5e1;
+}
+.plotScene nav {
+  color: #242d43;
+}
+#openPlots,
+#editPlot {
+  width: 100%;
+  margin-top: 10px;
+  color: #4838bb;
+  background: #f6f5ff;
+}
+#codeDialog {
+  width: min(760px, 94vw);
+  max-height: 92dvh;
+  border: none;
+  padding: 24px;
+  border-radius: 16px;
+  color: inherit;
+}
+#codeDialog::backdrop {
+  background: #15193688;
+}
+#codeDialog textarea {
+  width: 100%;
+  font: 13px/1.5 monospace;
+  border: 1px solid #cdd2de;
+  padding: 12px;
+  border-radius: 8px;
+  margin: 6px 0;
+  resize: vertical;
+}
+#plotCode {
+  height: 32vh;
+  background: #11142a;
+  color: #bcedff;
+  tab-size: 2;
+}
+#plotData {
+  height: 78px;
+}
+#codeDialog p,
+#plotInfo {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #535e75;
+}
+#codeDialog .samples {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#plotInfo {
+  margin: 14px 0;
+}
+#codeDialog .demoChoice {
+  justify-content: flex-start;
+}
+#codeDialog #plotError {
+  color: #ad3442;
+}
+#applyPlot,
+#cards #atomsDemo {
+  background: #4032b1;
+  color: white;
+}
+#applyPlot {
+  margin-left: auto;
+}
+#plotList article {
+  display: block;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+#plotList article label {
+  margin: 4px 0;
+}
+#plotList article > label:first-child {
+  font-weight: 650;
+}
+#plotList small {
+  display: block;
+  margin-bottom: 8px;
+}
+#removePlot {
+  margin-top: 16px;
+  width: 100%;
+  color: #9a3849;
+}
+#mouseKeys {
+  padding: 24px;
+  width: min(540px, 94vw);
+  border: none;
+  border-radius: 14px;
+  color: inherit;
+}
+#mouseKeys::backdrop {
+  background: #15193677;
+}
+#mouseKeys dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  font-size: 13px;
+}
+#mouseKeys dt {
+  font-weight: 600;
+}
+#mouseKeys dd {
+  margin: 0;
+  color: #575d73;
+}
+#centerView,
+#helpMouse {
+  width: 100%;
+  margin-top: 12px;
+}
+#groupStatus {
+  background: #f3efff;
+  color: #5137b1;
+  padding: 12px 16px;
+  font-weight: 600;
+}
+#groupStatus button {
+  width: 100%;
+  margin-top: 7px;
+}

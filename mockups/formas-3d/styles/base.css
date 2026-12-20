@@ -1,0 +1,261 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #222939;
+  font:
+    14px system-ui,
+    sans-serif;
+  --line: #dfe3eb;
+  --accent: #5845d9;
+  accent-color: var(--accent);
+}
+header,
+footer,
+nav,
+.row,
+button,
+label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header,
+footer {
+  padding: 0 24px;
+  height: 68px;
+  border-bottom: 1px solid var(--line);
+}
+strong {
+  font-size: 21px;
+  letter-spacing: -1px;
+}
+small,
+.hint {
+  color: #657084;
+  font-size: 13px;
+}
+header small {
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+  margin-left: 10px;
+}
+button {
+  cursor: pointer;
+  font: 600 13px system-ui;
+  color: inherit;
+  background: white;
+  border: 1px solid var(--line);
+  padding: 9px 13px;
+  border-radius: 8px;
+  justify-content: center;
+}
+button:hover {
+  background: #f1f1fa;
+}
+button.active {
+  background: #efedff;
+  border-color: #ada4fc;
+  color: #4934c7;
+}
+#play {
+  margin-left: auto;
+  background: var(--accent);
+  color: white;
+  padding-inline: 19px;
+}
+svg {
+  display: block;
+}
+main {
+  display: grid;
+  grid-template-columns: 1fr 304px;
+  height: calc(100dvh - 68px);
+  min-height: 620px;
+}
+article {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-width: 0;
+}
+#stage {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background:
+    radial-gradient(#d8dce6 0.85px, transparent 1px) center/19px 19px,
+    #f7f9fc;
+  user-select: none;
+}
+#stage:active {
+  cursor: grabbing;
+}
+#stage > div:first-child {
+  position: absolute;
+  top: 25px;
+  left: 28px;
+  z-index: 2;
+}
+h1 {
+  font-size: 21px;
+  letter-spacing: -0.6px;
+  margin: 0 0 4px;
+}
+nav {
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  z-index: 2;
+  gap: 0;
+  background: white;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+nav button {
+  border: 0;
+  padding: 7px 12px;
+}
+#shadow {
+  position: absolute;
+  top: 80%;
+  left: 25%;
+  width: 50%;
+  height: 10%;
+  background: #25385229;
+  filter: blur(24px);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.hint {
+  position: absolute;
+  bottom: 19px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+}
+aside {
+  border-left: 1px solid var(--line);
+  overflow: auto;
+}
+section {
+  padding: 21px;
+  border-bottom: 1px solid var(--line);
+}
+h2 {
+  font-size: 15px;
+  margin: 0 auto 0 0;
+  letter-spacing: -0.3px;
+}
+.layer {
+  width: 100%;
+  justify-content: flex-start;
+  margin-top: 9px;
+  padding: 8px;
+  background: #fff;
+}
+.layer svg:first-child {
+  border-radius: 5px;
+}
+.layer svg:last-child {
+  margin-left: auto;
+}
+.layer.off {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+label {
+  justify-content: space-between;
+  font-size: 13px;
+  margin-top: 16px;
+}
+output {
+  font-variant-numeric: tabular-nums;
+  color: #5141b9;
+}
+input[type='range'] {
+  width: 100%;
+  margin: 9px 0 0;
+  cursor: pointer;
+  height: 14px;
+}
+input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+}
+#reset {
+  width: 100%;
+  margin-top: 18px;
+}
+footer {
+  border: 0;
+  border-top: 1px solid var(--line);
+  height: 98px;
+  gap: 12px;
+}
+footer button {
+  flex: 1;
+  gap: 12px;
+  height: 58px;
+}
+footer b {
+  font-size: 12px;
+  color: #727990;
+}
+footer .active b {
+  color: inherit;
+}
+@media (max-width: 930px) {
+  main {
+    grid-template-columns: 1fr 260px;
+  }
+  footer {
+    padding: 10px;
+    gap: 5px;
+  }
+  footer button {
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px;
+    font-size: 12px;
+  }
+  nav {
+    top: 76px;
+    left: 24px;
+    right: auto;
+  }
+}
+@media (max-width: 740px) {
+  main {
+    display: block;
+  }
+  #stage {
+    height: 65dvh;
+    min-height: 480px;
+  }
+  header {
+    padding: 0 12px;
+  }
+  header small {
+    display: none;
+  }
+  aside {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  footer {
+    height: 78px;
+  }
+  section {
+    padding: 16px;
+  }
+  nav {
+    top: 74px;
+  }
+  footer button {
+    font-size: 11px;
+  }
+}

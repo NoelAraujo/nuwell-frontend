@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Nuwell · Estúdio de formas</title>
+    <link rel="stylesheet" href="styles/base.css" />
+    <link rel="stylesheet" href="styles/editor.css" />
+    <link rel="stylesheet" href="styles/studio.css" />
+    <link rel="stylesheet" href="styles/timeline.css" />
+  </head>
+  <body>
+    <dialog id="gallery">
+      <div class="row">
+        <h2>Escolha uma cena</h2>
+        <button id="closeGallery" aria-label="Fechar">×</button>
+      </div>
+      <div id="cards">
+        <button id="atomsDemo">Átomos e laser</button><button id="opticsDemo">Bancada óptica</button
+        ><button id="physics">Lançamento</button><button id="helix">Hélice</button><button id="cloud">Nuvem</button
+        ><button id="blank">＋ Em branco</button><button id="example">Terreno</button
+        ><button id="demo">Sólidos 3D</button><button id="pyramid">Pirâmide de dados</button
+        ><button id="falls">Cachoeira</button><button id="cosmos">Planetas</button>
+      </div>
+      <small>A cena substitui a atual. Use Desfazer para voltar.</small>
+    </dialog>
+    <dialog id="codeDialog">
+      <div class="row">
+        <h2>Gráfico 3D a partir do código</h2>
+        <button id="exitCode" aria-label="Fechar">×</button>
+      </div>
+      <p>
+        O editor lê comandos de plotagem. Forneça os dados calculados fora do editor em matrizes ou no campo de dados.
+      </p>
+      <div class="row samples">
+        <button id="loadAtoms">GLMakie · Laser</button><button id="loadMatrix">Julia · Matriz</button
+        ><button id="loadPython">Matplotlib</button>
+      </div>
+      <label for="plotCode">Código de plotagem</label><textarea id="plotCode" spellcheck="false"></textarea>
+      <label for="plotData">Dados externos · JSON ou CSV de posições XYZ</label
+      ><textarea id="plotData" spellcheck="false" placeholder='{"atoms.r": [[1,2,3], [2,3,4], [3,4,5]]}'></textarea>
+      <div class="row samples">
+        <button id="sourceFile">Abrir .jl ou .py</button><button id="matrixFile">Abrir .json ou .csv</button>
+      </div>
+      <input hidden id="scriptFile" type="file" accept=".jl,.py,.txt" /><input
+        hidden
+        id="dataFile"
+        type="file"
+        accept=".json,.csv,.txt"
+      />
+      <label class="demoChoice"
+        ><input type="checkbox" id="illustrative" />Completar dados ausentes do exemplo com valores ilustrativos</label
+      >
+      <p id="plotError" role="alert"></p>
+      <div class="row samples">
+        <button id="newPlot">Nova camada</button><button id="applyPlot">Aplicar à camada</button>
+      </div>
+    </dialog>
+    <dialog id="mouseKeys">
+      <div class="row">
+        <h2>Mouse na cena 3D</h2>
+        <button id="closeKeys" aria-label="Fechar">×</button>
+      </div>
+      <dl>
+        <dt>Arrastar o fundo</dt>
+        <dd>Girar a cena</dd>
+        <dt>Botão direito ou Alt + arrastar</dt>
+        <dd>Girar sobre um sólido</dd>
+        <dt>Shift + arrastar</dt>
+        <dd>Deslocar a vista</dd>
+        <dt>Shift + clique</dt>
+        <dd>Incluir ou retirar um sólido da seleção</dd>
+        <dt>Ctrl + arrastar</dt>
+        <dd>Girar os selecionados nos próprios eixos</dd>
+        <dt>Ctrl + roda</dt>
+        <dd>Redimensionar os selecionados</dd>
+        <dt>Shift + roda</dt>
+        <dd>Ajustar o zoom com precisão</dd>
+        <dt>Dois cliques na roda</dt>
+        <dd>Centralizar sem alterar o zoom</dd>
+        <dt>Esc</dt>
+        <dd>Manter só o último objeto selecionado</dd>
+      </dl>
+    </dialog>
+    <header>
+      <svg width="32" height="32" viewBox="0 0 32 32" fill="#5845d9">
+        <path d="M1 9 16 1 31 9 16 17Z M1 16l5-3 10 6 10-6 5 3-15 8Z M1 23l5-3 10 6 10-6 5 3-15 8Z" />
+      </svg>
+      <strong>nuwell</strong><button id="browse">Cenas ⌄</button>
+      <div class="switch"><button id="edit">Desenhar 2D</button><button id="orbit">Cena 3D</button></div>
+      <button id="undo" title="Desfazer (Ctrl Z)">↶</button><button id="redo" title="Refazer (Ctrl Shift Z)">↷</button>
+      <button id="play">▶　Reproduzir</button>
+    </header>
+    <main>
+      <div id="outline">
+        <section>
+          <div class="row">
+            <h2>Camadas</h2>
+            <button id="new">+ Nova</button>
+          </div>
+          <div id="layers"></div>
+          <div class="row actions">
+            <button id="up" title="Subir camada">↑</button><button id="down" title="Descer camada">↓</button
+            ><button id="copy">Duplicar</button><button id="remove">Excluir</button>
+          </div>
+
+          <button id="insert">＋ Objeto 3D</button>
+          <button id="openPlots">Gráfico 3D · Código</button>
+          <details id="imports">
+            <summary>Importar</summary>
+            <button id="codeImport">GLMakie ou Matplotlib</button> <button data-load="tikz">TikZ 3D</button
+            ><button data-load="csv">Tabela de posições</button> <button data-load="glb">Modelo GLB</button
+            ><button data-load="svg">Fundo SVG ou imagem</button>
+          </details>
+        </section>
+        <div id="groupStatus" hidden>
+          <span id="groupCount"></span><button id="clearGroup">Manter só o último</button>
+        </div>
+        <section id="tree"></section>
+        <div id="bottom"><button id="helpMouse">Atalhos do mouse</button><small id="save"></small></div>
+      </div>
+      <article>
+        <div id="stage">
+          <div>
+            <h1 id="title">Camadas do terreno</h1>
+            <small id="status"></small>
+          </div>
+          <nav><button>Frontal</button><button>Perspectiva</button><button>Lateral</button></nav>
+          <div id="pins"></div>
+          <div id="shadow"></div>
+          <canvas id="viewport"></canvas>
+          <div id="board" hidden><svg id="sheet" viewBox="0 0 400 400"></svg></div>
+          <div id="tools"></div>
+          <canvas id="magic"></canvas><svg id="streams" aria-hidden="true"></svg>
+          <div id="handles"></div>
+          <div id="moveBar" hidden>
+            <strong id="movingName"></strong>
+            <label>Mover para<select id="parent"></select></label>
+            <button id="rise" title="Mover para a camada acima (Alt + ↑)" aria-label="Mover para a camada acima">
+              ↑
+            </button>
+            <button id="sink" title="Mover para a camada abaixo (Alt + ↓)" aria-label="Mover para a camada abaixo">
+              ↓
+            </button>
+          </div>
+          <div id="feedback" role="status" hidden></div>
+          <div class="hint">Arraste para girar · Use a roda para aproximar</div>
+        </div>
+        <footer></footer>
+      </article>
+      <aside>
+        <div id="inspector">
+          <button id="styleTab">Camada</button><button id="objectsTab">Objetos</button
+          ><button id="flowTab">Fluxo</button
+          ><button id="motionTab" title="Trajetórias, TikZ 3D e tabelas">Física</button
+          ><button id="benchTab">Montar</button><button id="viewTab">Câmera</button>
+        </div>
+        <section id="selection">
+          <small>Camada selecionada</small>
+          <h2 id="current"></h2>
+        </section>
+        <section id="motion" hidden>
+          <h2>Trajetória 3D</h2>
+          <label
+            >Fonte<select id="method">
+              <option value="formula">Equações</option>
+              <option value="tikz">TikZ 3D</option>
+              <option value="csv">Tabela t, x, y, z</option>
+              <option value="pen">Desenho livre</option>
+            </select></label
+          >
+          <div id="formula">
+            <label>x(t)<input id="fx" value="15*t" /></label><label>y(t)<input id="fy" value="0" /></label
+            ><label>z(t)<input id="fz" value="20*t-4.9*t^2" /></label>
+            <small>Use t em segundos e posições em metros. Ângulos em radianos.</small>
+          </div>
+          <div id="dataBox" hidden>
+            <textarea id="data" aria-label="Dados para importar" spellcheck="false"></textarea
+            ><input id="fileData" type="file" accept=".csv,.txt,.tex,.tikz" />
+          </div>
+          <label id="pathChoice">Caminho<select id="pathIndex"></select></label>
+          <button id="analyze">Ler TikZ</button>
+          <details id="coordinates" hidden>
+            <summary>Editar pontos XYZ</summary>
+            <small
+              >Uma linha por ponto. As alterações valem para a curva convertida. Ler TikZ novamente restaura o código
+              original.</small
+            >
+            <textarea id="xyz" aria-label="Pontos XYZ" spellcheck="false"></textarea>
+            <label>Cor da curva<input type="color" id="pathColor" /></label>
+          </details>
+          <label id="startTime">Início (s)<input type="number" id="t0" value="0" step="any" /></label>
+          <label id="endTime">Fim (s)<input type="number" id="t1" value="4.08163265" step="any" /></label>
+          <label>Corpo<select id="bodyChoice"></select></label>
+          <button id="applyMotion">Aplicar à camada</button>
+          <small id="message" role="status"></small>
+          <div id="transport" hidden>
+            <div class="row"><button id="run">▶ Simular</button><button id="rewind">↺ Início</button></div>
+            <label for="time">Tempo <output id="clock"></output></label
+            ><input type="range" id="time" min="0" max="1000" /> <button id="cue">Gravar tempo nesta etapa</button>
+            <div id="readings"></div>
+            <label
+              >Velocidade da simulação<select id="rate">
+                <option value=".25">¼×</option>
+                <option value=".5">½×</option>
+                <option selected>1×</option>
+                <option value="2">2×</option>
+              </select></label
+            >
+            <div id="overlays"></div>
+            <button id="clearMotion">Remover trajetória</button>
+          </div>
+        </section>
+        <section id="plots" hidden>
+          <h2>Gráfico 3D</h2>
+          <button id="editPlot">Editar código e dados</button>
+          <div id="plotInfo"></div>
+          <div id="plotList"></div>
+          <button id="removePlot">Remover gráfico</button>
+        </section>
+        <section id="bench" hidden>
+          <h2>Compor na camada</h2>
+          <button id="benchImport">＋ Modelo GLB</button>
+          <div id="fixtures"></div>
+          <h2>Marcar na cena</h2>
+          <div class="row markTools">
+            <button id="laserTool">＋ Feixe</button><button id="pinTool">＋ Anotação</button>
+          </div>
+          <small id="tip" role="status"></small>
+          <div id="marks"></div>
+          <small>O feixe segue os pontos marcados. Reflexão e refração não são calculadas.</small>
+        </section>
+        <section id="objects" hidden>
+          <h2>Adicionar à camada</h2>
+          <div id="library"></div>
+          <button id="modelButton">Importar modelo GLB</button><input type="file" hidden id="glb" accept=".glb" />
+          <div id="settings" hidden>
+            <div class="row">
+              <input id="objectName" aria-label="Nome do objeto" maxlength="32" /><input
+                id="tint"
+                type="color"
+                aria-label="Cor do objeto"
+              />
+            </div>
+            <button id="support">Apoiar na superfície</button
+            ><small id="supportTip" hidden>Clique na mesa ou em outra superfície. Esc cancela.</small>
+            <div id="parts" hidden>
+              <label>Peça<select id="part"></select></label>
+              <div id="partSettings" hidden>
+                <label>Visível<input type="checkbox" id="partVisible" /></label>
+                <label>Cor da peça<input type="color" id="partColor" /></label>
+                <div id="partAxes"></div>
+                <button id="partReset">Restaurar peça</button>
+              </div>
+            </div>
+            <label
+              >Material<select id="material">
+                <option value="matte">Fosco</option>
+                <option value="metal">Metálico</option>
+                <option value="neon">Luminoso</option>
+              </select></label
+            >
+            <div id="surface"></div>
+            <div id="axes"></div>
+            <label>Giro automático<input type="checkbox" id="spin" /></label>
+
+            <div class="row actions"><button id="duplicate">Duplicar</button><button id="discard">Excluir</button></div>
+          </div>
+          <small id="empty">Escolha uma forma acima para inserir nesta camada.</small>
+        </section>
+        <section id="local">
+          <label for="depth">Profundidade local <output></output></label
+          ><input type="range" min="-200" max="200" id="depth" />
+
+          <button id="changeMode"></button>
+        </section>
+        <section id="design">
+          <div id="stylePanel">
+            <label
+              >Plano<select id="plane">
+                <option>XY</option>
+                <option>XZ</option>
+                <option>YZ</option>
+                <option>Inclinado</option>
+              </select></label
+            >
+            <div id="angles"></div>
+            <label
+              >Fundo
+              <select id="fill">
+                <option value="none">Transparente</option>
+                <option value="solid">Cor sólida</option>
+                <option value="map">Mapa original</option>
+                <option value="image">Imagem</option>
+              </select></label
+            >
+            <div class="swatches"><input id="paint" aria-label="Cor de fundo" type="color" /></div>
+            <input hidden type="file" id="upload" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+            <button id="pick">Carregar imagem ou SVG…</button>
+            <label id="fitting"
+              >Encaixe<select id="fit">
+                <option value="slice">Cobrir</option>
+                <option value="meet">Conter</option>
+                <option value="none">Esticar</option>
+              </select></label
+            >
+            <label for="size">Tamanho <output></output></label><input type="range" id="size" min="15" max="150" />
+            <label for="ratio">Altura relativa <output></output></label
+            ><input type="range" id="ratio" min="25" max="150" />
+            <button id="arrange" title="Ajustar os tamanhos de todas as camadas, da menor à maior">
+              Distribuir em pirâmide
+            </button>
+            <label for="opacity">Opacidade do fundo <output></output></label
+            ><input type="range" id="opacity" min="0" max="100" />
+          </div>
+          <div id="flowPanel" hidden>
+            <h2>Direção do fluxo</h2>
+            <div id="endpoints">
+              <label id="firstEndpoint"
+                ><span>De</span
+                ><select id="source"></select
+              ></label>
+              <label id="secondEndpoint"
+                ><span>Para</span
+                ><select id="target"></select
+              ></label>
+            </div>
+            <div id="direction" aria-live="polite"></div>
+            <button id="incoming" hidden></button>
+            <div id="options">
+              <div class="row directionTools">
+                <button id="reverse">⇅ Inverter sentido</button
+                ><label>Ida e volta<input id="both" type="checkbox" /></label>
+              </div>
+              <label
+                >Efeito<select id="effect">
+                  <option value="path">Caminho com pulsos</option>
+                  <option value="water">Cachoeira</option>
+                  <option value="rain">Chuva</option>
+                  <option value="bubbles">Bolhas</option>
+                  <option value="embers">Brasas</option>
+                  <option value="orbit">Cometas</option>
+                  <option value="vortex">Vórtice</option>
+                  <option value="dots">Partículas</option>
+                  <option value="pulse">Pulsos</option>
+                </select></label
+              >
+              <div class="pads">
+                <div>
+                  <span>Saída</span>
+                  <div id="startPad"></div>
+                </div>
+                <div>
+                  <span>Chegada</span>
+                  <div id="endPad"></div>
+                </div>
+              </div>
+              <button id="centerFlow">Centralizar os dois pontos</button>
+              <label for="spread"><span id="widthLabel">Largura</span> <output></output></label
+              ><input type="range" id="spread" min="10" max="180" />
+              <label for="density"><span id="densityLabel">Densidade</span> <output></output></label
+              ><input type="range" id="density" min="10" max="150" />
+              <label>Cor<input type="color" id="ink" /></label>
+              <label for="speed">Velocidade <output></output></label><input type="range" id="speed" min="1" max="10" />
+            </div>
+            <small>Marque a saída e a chegada nas miniaturas. Para trocar a direção, use Inverter sentido.</small>
+          </div>
+        </section>
+        <section class="scene">
+          <h2>Vista explodida</h2>
+          <label for="gap">Separação <output></output></label><input type="range" id="gap" max="240" />
+          <label>Guias de alinhamento<input id="guides" type="checkbox" checked /></label>
+        </section>
+        <section class="scene">
+          <h2>Câmera</h2>
+          <label for="yaw">Rotação <output></output></label><input type="range" id="yaw" min="-180" max="180" />
+          <label for="tilt">Inclinação <output></output></label><input type="range" id="tilt" min="-180" max="180" />
+          <label for="sideTurn">Giro lateral <output></output></label
+          ><input id="sideTurn" type="range" min="-90" max="90" /> <label for="zoom">Zoom <output></output></label
+          ><input type="range" id="zoom" min="40" max="180" /> <button id="centerView">Centralizar vista</button
+          ><button id="reset">↺　Restaurar etapa</button>
+        </section>
+
+        <section id="properties" hidden>
+          <h2>Desenho</h2>
+          <label>Cor<input type="color" id="color" value="#6842e9" /></label>
+          <div id="palette"></div>
+          <div id="organic"></div>
+          <label>Ver outras camadas<input type="checkbox" id="trace" /></label>
+          <div class="row actions"><button id="clone">Duplicar</button><button id="delete">Excluir forma</button></div>
+        </section>
+      </aside>
+    </main>
+    <script src="vendor/offline.js"></script>
+    <script src="dist/editor.js"></script>
+  </body>
+</html>

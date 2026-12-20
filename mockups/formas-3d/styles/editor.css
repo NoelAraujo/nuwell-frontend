@@ -1,0 +1,341 @@
+[hidden] {
+  display: none !important;
+}
+header {
+  gap: 6px;
+}
+.switch,
+#tools {
+  display: flex;
+  background: white;
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 11px;
+  gap: 3px;
+}
+.switch {
+  margin: auto;
+}
+.switch button,
+#tools button {
+  border: 0;
+}
+#play {
+  margin: 0 0 0 8px;
+}
+#undo,
+#redo {
+  font-size: 19px;
+  padding: 4px 10px;
+}
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+section {
+  padding: 16px 19px;
+}
+.layer {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  margin-top: 6px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.layer.selected {
+  background: #eeebff;
+  border-color: #ada4fc;
+}
+.layer button {
+  background: none;
+  border: 0;
+  padding: 3px;
+}
+.layer button:hover {
+  background: #ffffffaa;
+}
+.layer input {
+  background: none;
+  border: none;
+  font: 600 13px system-ui;
+  min-width: 0;
+  width: 100%;
+  color: inherit;
+}
+.layer svg {
+  flex-shrink: 0;
+}
+.actions {
+  gap: 5px;
+  margin-top: 10px;
+}
+.actions button {
+  flex: 1;
+  padding: 6px;
+}
+#changeMode,
+#example,
+#blank {
+  width: 100%;
+  margin-top: 9px;
+}
+#changeMode {
+  background: var(--accent);
+  color: white;
+}
+#save {
+  display: block;
+  margin-top: 10px;
+}
+#tools {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+  box-shadow: 0 4px 14px #20294c0d;
+  z-index: 3;
+}
+#tools button {
+  padding: 10px;
+}
+#board {
+  aspect-ratio: 1;
+  position: absolute;
+  width: min(75%, calc(100cqh - 145px));
+  top: 53%;
+  left: 52%;
+  transform: translate(-50%, -50%);
+  background: white;
+  box-shadow: 0 6px 24px #23294316;
+  outline: 1px solid #cfd4e0;
+}
+#stage {
+  container-type: size;
+}
+#sheet {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+#palette {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+#palette button {
+  flex: 1;
+  height: 28px;
+  border-radius: 50%;
+  max-width: 28px;
+}
+.editing :is(.scene, nav, #handles, #shadow, [for='depth'], #depth) {
+  display: none;
+}
+.handle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  box-shadow: 0 2px 6px #17223729;
+  cursor: ns-resize;
+  color: #5042bd;
+  touch-action: none;
+}
+.handle.active {
+  background: var(--accent);
+  color: white;
+}
+h1 {
+  max-width: 240px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+@media (max-width: 1000px) {
+  header small {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  header {
+    flex-wrap: wrap;
+    height: 98px;
+    padding: 6px 12px;
+  }
+  .switch {
+    order: 5;
+    width: 100%;
+    padding: 2px;
+  }
+  .switch button {
+    flex: 1;
+    padding: 6px;
+  }
+  #play {
+    padding: 8px;
+    margin-left: auto;
+  }
+  #tools {
+    flex-direction: row;
+    left: 50%;
+    top: auto;
+    bottom: 40px;
+    transform: translateX(-50%);
+  }
+  #board {
+    width: min(86%, calc(100cqh - 182px));
+    top: 48%;
+    left: 50%;
+  }
+  .hint {
+    font-size: 11px;
+    bottom: 12px;
+  }
+  #stage {
+    height: 61dvh;
+  }
+}
+@media (max-width: 740px) {
+  #stage {
+    min-height: 520px;
+  }
+  .hint {
+    padding: 0 10px;
+  }
+}
+.examples {
+  padding: 12px 18px 0;
+}
+.examples button,
+#pick {
+  width: 100%;
+  color: #5240ca;
+  background: #f5f3ff;
+}
+.tabs,
+.swatches {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.tabs button {
+  flex: 1;
+  padding: 8px 2px;
+}
+.swatches {
+  margin: 10px 0;
+}
+.swatches button {
+  padding: 0;
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+}
+input[type='color'] {
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: white;
+  cursor: pointer;
+  width: 36px;
+  height: 29px;
+}
+select {
+  max-width: 62%;
+  font: inherit;
+  padding: 6px;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  border: 1px solid var(--line);
+}
+#flowPanel small {
+  display: block;
+  margin-top: 15px;
+}
+#source {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+#streams {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.editing #streams {
+  display: none;
+}
+@keyframes travel {
+  to {
+    stroke-dashoffset: -36;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .moving {
+    animation: travel var(--duration) linear infinite;
+  }
+}
+#design label {
+  margin-top: 10px;
+}
+#design input[type='range'] {
+  margin-top: 4px;
+}
+#changeMode {
+  margin-top: 12px;
+}
+#arrange {
+  width: 100%;
+  margin-top: 8px;
+}
+#magic {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+.editing #magic,
+.night #shadow {
+  display: none;
+}
+#stage.night {
+  background: radial-gradient(ellipse at 48% 50%, #21204a, #0e1230 55%, #070c20);
+  color: #fff;
+}
+.night .hint,
+.night small {
+  color: #bdc4ed;
+}
+.night nav,
+.night #tools {
+  color: #303754;
+}
+.examples .row {
+  margin-bottom: 6px;
+  gap: 6px;
+}
+.examples .row button {
+  padding: 8px 4px;
+  color: white;
+  background: #42358e;
+}
+#tools,
+nav,
+#stage > div:first-child {
+  z-index: 4;
+}
+.layer.symbol button:first-child {
+  background: #171938;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  font-size: 21px;
+}
