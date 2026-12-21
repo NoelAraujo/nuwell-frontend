@@ -556,11 +556,13 @@
       inlineEditBlock = null;
       return;
     }
-    // A atividade não tem campo inline: o botão abre direto o painel da pergunta.
-    if (editor.slide.blocks.find((bloco) => bloco.id === blockId)?.type === 'atividade') {
+    // A atividade e a cena 3D não têm campo inline: o botão e o duplo clique abrem direto o estúdio.
+    const tipo = editor.slide.blocks.find((bloco) => bloco.id === blockId)?.type;
+    if (tipo === 'atividade' || tipo === 'cena3d') {
       if (editor.swapActive) editor.setSwapMode(false);
       selectForTools(editor.slide.id, blockId);
-      if (estadoEstudio.abrir(editor.slide.id, blockId)) estadoEstudio.ferramentaAtiva = 'activityContent';
+      if (estadoEstudio.abrir(editor.slide.id, blockId) && tipo === 'atividade')
+        estadoEstudio.ferramentaAtiva = 'activityContent';
       return;
     }
     if (editor.swapActive) editor.setSwapMode(false);

@@ -1,0 +1,63 @@
+/* Cartão claro com texto escuro, igual nos dois temas: o slide pode ser claro ou escuro.
+   A letra acompanha o tamanho do bloco (que precisa de `container-type: size`). */
+.cena3d-cartao {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  max-width: min(39em, calc(100% - 32px));
+  padding: 0.7em 1em;
+  color: #1c2540;
+  background: rgb(255 255 255 / 0.97);
+  border: 1px solid #c9d1e4;
+  border-radius: 14px;
+  box-shadow: 0 8px 28px #10275433;
+  font-size: calc(clamp(14px, 2.6cqmin, 28px) * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
+  line-height: 1.45;
+  text-align: left;
+  pointer-events: none;
+}
+.cena3d-cartao[hidden] {
+  display: none;
+}
+.cena3d-cartao-cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em 0.6em;
+  margin-bottom: 0.3em;
+}
+.cena3d-cartao-cabeca b {
+  font-size: 1.1em;
+}
+.cena3d-cartao-selo {
+  padding: 0.2em 0.7em;
+  font-size: 0.8em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #2c3f9c;
+  background: #e6eaff;
+  border-radius: 999px;
+}
+.cena3d-cartao-corpo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.cena3d-cartao-ondas {
+  flex: none;
+  padding: 8px 10px;
+  text-align: center;
+  background: #f5f7fb;
+  border: 1px solid #dde3ef;
+  border-radius: 10px;
+}
+.cena3d-cartao-ondas svg {
+  width: 6.6em;
+  height: auto;
+}
+.cena3d-cartao-ondas small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.65em;
+  font-weight: 700;
+}

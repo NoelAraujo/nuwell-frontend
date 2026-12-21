@@ -42,6 +42,7 @@
   import Timeline from '../blocos/timeline/Timeline.svelte';
   import Formas from '../blocos/formas/Formas.svelte';
   import Grafos from '../blocos/grafos/Grafos.svelte';
+  import Cena3d from '../blocos/cena3d/Cena3d.svelte';
   import VideoBloco from '../blocos/video/VideoBloco.svelte';
   import RelogioBloco from '../blocos/relogio/RelogioBloco.svelte';
   import { accent } from '../state/accent.svelte';
@@ -1264,6 +1265,23 @@
               />
             {/if}
           </section>
+        {:else if block.type === 'cena3d'}
+          <section {...blockAttributes(block)} data-cena3d-grow={rolagem || undefined}>
+            {#if areas.has(block.id)}
+              <Cena3d
+                dados={block.data}
+                {projeto}
+                etapa={block.data.etapa + (block.data.porEtapas ? passosRevelados(block.id) : 0)}
+                estatico={ariaHidden ||
+                  Boolean(swap) ||
+                  Boolean(presentation && (presentation.mode === 'static' || presentation.active === false))}
+                apresentacao={Boolean(
+                  presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
+                )}
+                ativo={!ariaHidden && !swap && (!presentation || presentation.active !== false)}
+              />
+            {/if}
+          </section>
         {:else if block.type === 'video'}
           <section {...blockAttributes(block)}>
             <VideoBloco
@@ -2056,6 +2074,7 @@
     overflow: hidden;
   }
   .d-grafos,
+  .d-cena3d,
   .d-formas {
     container-type: normal;
     display: grid;
@@ -2067,6 +2086,10 @@
     min-height: 0;
     overflow: hidden;
     padding: 0;
+  }
+  /* Com rolagem a linha tem a altura do conteúdo, e a cena não tem altura própria. */
+  .d-cena3d[data-cena3d-grow] {
+    aspect-ratio: 16/9;
   }
   .d-timeline {
     position: relative;

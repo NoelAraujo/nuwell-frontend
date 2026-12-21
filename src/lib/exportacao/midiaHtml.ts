@@ -1,7 +1,13 @@
 import { Zip, ZipPassThrough } from 'fflate';
+import { disciplinasDe, type DadosCena3d } from '../blocos/cena3d/modelo';
+import type { IdDisciplina } from '../cenas3d/tipos';
 import { abrirAssetObjeto3d } from '../blocos/objeto3d/arquivos';
 import { enderecoVideo, lerVideoDoNavegador } from '../blocos/video/arquivos';
+import { urlDaImagem } from '../deck/projetos';
 import type { Slide } from '../types';
+import { carregarLeiturasTikz } from '../blocos/cena3d/carga';
+import { arquivosDeImagem } from '../blocos/cena3d/imagens';
+import { montarBlocoCena3d } from './cena3dHtml';
 import { escaparHtml } from './gerarHtmlApresentacao';
 
 const TAMANHO_PARTE = 3 * 1024 * 1024;
@@ -34,14 +40,45 @@ function base64(blob: Blob): Promise<string> {
   });
 }
 
+/** Imagem estática para quem abre sem WebGL: a etapa já desenhada na preparação ou o pôster da cena pronta. */
+async function posterDaCena({ cena, montagem }: DadosCena3d, secao: HTMLElement): Promise<string | undefined> {
+  const desenhada = secao.querySelector<HTMLImageElement>('.cena3d img[src^="data:image/"]')?.src;
+  if (desenhada || montagem) return desenhada;
+  try {
+    const poster = await buscar(`${import.meta.env.BASE_URL}cenas3d/${cena}.webp`);
+    return poster.type.startsWith('image/') ? `data:${poster.type};base64,${await base64(poster)}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Imagens de `imagens/` que as camadas da cena usam, como data URL. Uma que falte fica de fora: a camada usa a cor. */
+async function imagensDaCena(dados: DadosCena3d, projeto: string): Promise<[string, string][]> {
+  const lidas = await Promise.all(
+    arquivosDeImagem(dados.montagem).map(async (arquivo): Promise<[string, string] | null> => {
+      try {
+        const blob = await buscar(urlDaImagem(projeto, arquivo));
+        return blob.type.startsWith('image/') ? [arquivo, `data:${blob.type};base64,${await base64(blob)}`] : null;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return lidas.filter((par) => par !== null);
+}
+
 export class MidiaHtml {
   #arquivos = new Map<string, ArquivoMidia>();
+  #disciplinas3d = new Set<IdDisciplina>();
 
   get temArquivos() { return this.#arquivos.size > 0; }
 
   get temModelos() {
     return [...this.#arquivos.values()].some(({ caminho }) => caminho.endsWith('.glb'));
   }
+
+  /** Disciplinas das cenas 3D do deck: só elas entram no HTML. */
+  get disciplinasDeCenas() { return [...this.#disciplinas3d]; }
 
   async preparar(slide: Slide, clone: HTMLElement, projeto: string, formato: 'html' | 'zip') {
     const blocos = new Map(slide.blocks.map((bloco) => [bloco.id, bloco]));
@@ -82,6 +119,16 @@ export class MidiaHtml {
         }
         if (bloco?.type === 'video') video.toggleAttribute('muted', Boolean(bloco.data.mudo));
         secao.querySelectorAll('.d-video-play-overlay, .d-video-error').forEach((el) => el.remove());
+      }
+      if (bloco?.type === 'cena3d') {
+        const [poster, tikz, imagens] = await Promise.all([
+          posterDaCena(bloco.data, secao),
+          carregarLeiturasTikz(bloco.data).catch(() => []),
+          imagensDaCena(bloco.data, projeto),
+        ]);
+        secao.replaceChildren(montarBlocoCena3d(bloco.data, poster, tikz, imagens));
+        for (const id of disciplinasDe(bloco.data)) this.#disciplinas3d.add(id);
+        continue;
       }
       if (bloco?.type !== 'objeto3d' || !bloco.data.modelo.arquivo) continue;
       const host = secao.querySelector<HTMLElement>('.objeto3d');

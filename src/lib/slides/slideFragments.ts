@@ -1,3 +1,4 @@
+import { nomesDasEtapas } from '../blocos/cena3d/modelo.ts';
 import { quadrosGrafo } from '../blocos/grafos/quadros.ts';
 import { ordemDeLeitura } from '../deck/grade.ts';
 import type { Block, Slide } from '../types';
@@ -33,6 +34,14 @@ function blockParts(block: Block, granularity: FragmentGranularity, _equationMor
         (_, i) => 'passo:' + (i + 1),
       ),
     ];
+  if (block.type === 'cena3d' && block.data.porEtapas)
+    return [
+      '$block',
+      ...Array.from(
+        { length: Math.max(0, nomesDasEtapas(block.data).length - 1 - block.data.etapa) },
+        (_, i) => `passo:${i + 1}`,
+      ),
+    ];
   if (block.type === 'formas')
     return ['$block', ...Array.from({ length: block.data.passos - 1 }, (_, i) => `passo:${i + 1}`)];
   if (block.type === 'video') return [];
@@ -44,6 +53,7 @@ function blockParts(block: Block, granularity: FragmentGranularity, _equationMor
   if (
     block.type === 'atividade' ||
     block.type === 'grafos' ||
+    block.type === 'cena3d' ||
     block.type === 'objeto3d' ||
     block.type === 'vazado' ||
     block.type === 'comparacao' ||
@@ -184,7 +194,10 @@ export function collectSlideFragments(
     // resposta de exercício nunca aparece antes do clique. A lista é o passo da
     // chegada (o primeiro passo já vem mostrado); as soluções, os seguintes.
     if (slide.autoFragment === false) {
-      if ((block.type === 'formas' && block.data.passos > 1) || (block.type === 'grafos' && block.data.porEtapas))
+      if (
+        (block.type === 'formas' && block.data.passos > 1) ||
+        ((block.type === 'grafos' || block.type === 'cena3d') && block.data.porEtapas)
+      )
         return blockParts(block, granularity, equationMorph).map((part) => ({ blockId: id, part }));
       const solucoes =
         block.type === 'lista' ? solutionParts(block.data.estrutura ?? [], block.data.solucoes ?? 'cada') : [];

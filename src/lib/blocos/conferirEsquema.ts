@@ -4,6 +4,8 @@ interface Regra {
   enum?: unknown[];
   properties?: Record<string, unknown>;
   required?: string[];
+  /** `true` aceita chaves livres; por omissão, campo fora de `properties` é erro. */
+  additionalProperties?: boolean;
   minimum?: number;
   maximum?: number;
   exclusiveMinimum?: number;
@@ -41,7 +43,10 @@ function conferirObjeto(valor: unknown, regra: Regra, caminho: string): string |
   if (!objeto(valor)) return falha(caminho, 'precisa ser objeto');
   const campos = regra.properties ?? {};
   for (const chave of Object.keys(valor)) {
-    if (!Object.hasOwn(campos, chave)) return falha(caminho, `campo desconhecido "${chave}"`);
+    if (!Object.hasOwn(campos, chave)) {
+      if (regra.additionalProperties === true) continue;
+      return falha(caminho, `campo desconhecido "${chave}"`);
+    }
     const erro = conferir(valor[chave], campos[chave] as Regra, `${caminho}.${chave}`);
     if (erro) return erro;
   }

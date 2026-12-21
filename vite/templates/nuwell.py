@@ -522,6 +522,62 @@ def erro_formas(d):
     return None
 
 
+def valores_de_cena3d_validos(mapa):
+    """Mesma regra de `ehMapaDeValores` em blocos/cena3d/modelo.ts."""
+    return isinstance(mapa, dict) and all(
+        isinstance(v, (bool, str)) and (not isinstance(v, str) or len(v.encode("utf-16-le")) <= 2 * 4000)
+        or (isinstance(v, (int, float)) and not isinstance(v, bool))
+        for v in mapa.values()
+    )
+
+
+def erro_montagem_cena3d(montagem):
+    onde = "d.montagem"
+    pecas, marcas, etapas = montagem["pecas"], montagem["marcas"], montagem["etapas"]
+    ids = {p["id"] for p in pecas}
+    if len(ids) != len(pecas):
+        return onde + ".pecas repete um id."
+    if not etapas:
+        return onde + ".etapas precisa ter pelo menos uma etapa."
+    for i, marca in enumerate(marcas):
+        ancoras = marca["ancoras"]
+        if len(ancoras) < (1 if marca["tipo"] == "pin" else 2):
+            return "%s.marcas[%d] tem poucas âncoras." % (onde, i)
+        if any(a["peca"] not in ids or len(a["ponto"]) != 3 for a in ancoras):
+            return "%s.marcas[%d] tem âncora inválida." % (onde, i)
+        campos_do_fluxo = ("efeito", "largura", "densidade", "velocidade", "idaEVolta")
+        if marca["tipo"] == "fluxo" and (len(ancoras) != 2 or any(campo not in marca for campo in campos_do_fluxo)):
+            return "%s.marcas[%d]: fluxo incompleto." % (onde, i)
+    for i, etapa in enumerate(etapas):
+        params = etapa.get("params", {})
+        if any(id_ not in ids for id_ in [*etapa.get("foco", []), *params]):
+            return "%s.etapas[%d] cita peça inexistente." % (onde, i)
+        if not all(valores_de_cena3d_validos(v) for v in params.values()):
+            return "%s.etapas[%d].params tem valor inválido." % (onde, i)
+    if not all(valores_de_cena3d_validos(p.get("params", {})) for p in pecas):
+        return onde + ".pecas tem parâmetro inválido."
+    return None
+
+
+def erro_cena3d(d, cenas):
+    """Regras cruzadas de blocos/cena3d/modelo.ts; `cenas` vem do schema (x-nuwell-cenas)."""
+    montagem = d.get("montagem")
+    if montagem:
+        erro = erro_montagem_cena3d(montagem)
+        if erro:
+            return erro
+        etapas = [e["nome"] for e in montagem["etapas"]]
+    else:
+        cena = d.get("cena", "")
+        achada = next((c for c in cenas if c["id"] == cena), None)
+        if cena and not achada:
+            return 'd.cena: cena desconhecida "%s". Use cena3d --listar.' % cena
+        etapas = achada["etapas"] if achada else []
+    if d.get("etapa", 0) >= max(1, len(etapas)):
+        return "d.etapa: a cena tem %d etapas." % len(etapas)
+    return None
+
+
 def erro_semantico(item, ramo, conhecidos, pendencias):
     """Regras de um bloco (já aprovado pelo schema) que o schema não expressa."""
     tipo, d = item["T"], item["d"]
@@ -558,6 +614,10 @@ def erro_semantico(item, ramo, conhecidos, pendencias):
             if par in pares:
                 return "d.arestas[%d] repete uma ligação." % i
             pares.add(par)
+    if tipo == "cena3d":
+        erro = erro_cena3d(d, ramo["properties"]["d"].get("x-nuwell-cenas", []))
+        if erro:
+            return erro
     if tipo == "formas":
         erro = erro_formas(d)
         if erro:
@@ -1555,12 +1615,25 @@ def main():
     grafo.add_argument("--dx", type=float)
     grafo.add_argument("--dy", type=float)
     grafo.add_argument("--dz", type=float)
+    cena3d = comandos.add_parser(
+        "cena3d",
+        help="Lista as cenas 3D prontas (--listar) ou cria/atualiza um bloco de cena 3D. Ver SKILL.md.",
+    )
+    cena3d.add_argument("--listar", nargs="?", const="", metavar="DISCIPLINA", help="Lista cenas, dicas e etapas (de uma disciplina, se informada).")
+    cena3d.add_argument("--cena", help="ID de uma cena pronta (ver --listar). Troca a montagem própria, se houver.")
+    cena3d.add_argument("--bloco")
+    cena3d.add_argument("--slide")
+    cena3d.add_argument("--arquivo", type=Path, help='JSON da montagem própria: {"pecas": [], "marcas": [], "etapas": []}.')
+    cena3d.add_argument("--etapa", type=int, help="Etapa mostrada ao chegar no slide (a partir de 0).")
+    cena3d.add_argument("--titulo")
+    cena3d.add_argument("--sem-etapas", action="store_true", help="Não avança etapa a cada clique.")
+    cena3d.add_argument("--sem-notas", action="store_true", help="Esconde o cartão explicativo da etapa.")
     texto_cmd = comandos.add_parser("texto", help="Gera ou edita texto, cores inline (\\textcolor/\\colorbox), formatação e aparência do bloco.")
     opcoes_de_texto(texto_cmd)
     for comando in [alterar, aplicar, deck, slide]:
         comando.add_argument("--base", required=True, help="SHA-256 recebido em listar ou ler.")
         comando.add_argument("--simular", action="store_true", help="Valida sem gravar o deck ou criar backup.")
-    for comando in [lista, timeline, texto_cmd, grafo]:
+    for comando in [lista, timeline, texto_cmd, grafo, cena3d]:
         comando.add_argument("--base", help="SHA-256 recebido em listar ou ler (obrigatório com --slide).")
         comando.add_argument("--simular", action="store_true", help="Valida sem gravar o deck ou criar backup.")
     args = parser.parse_args()
@@ -2082,6 +2155,58 @@ def montar_grafo(args, atual=None):
     return registro, avisos
 
 
+PADROES_CENA3D = {"cena": "", "titulo": "", "etapa": 0, "porEtapas": True, "notas": True, "girar": True, "transicao": 1050}
+
+
+def listar_cenas3d(disciplina):
+    """Cenas do índice publicado no schema, agrupadas por disciplina."""
+    _, tipos = carregar_esquema()
+    if "cena3d" not in tipos:
+        falhar("Atualize deck.schema.json para incluir o bloco cena3d.")
+    esquema_d = tipos["cena3d"]["properties"]["d"]
+    grupos = [{"id": d["id"], "nome": d["nome"], "cenas": []} for d in esquema_d["x-nuwell-disciplinas"]]
+    for cena in esquema_d["x-nuwell-cenas"]:
+        next(g for g in grupos if g["id"] == cena["disciplina"])["cenas"].append(
+            {"id": cena["id"], "nome": cena["nome"], "dica": cena["dica"], "etapas": cena["etapas"]})
+    if disciplina:
+        grupos = [g for g in grupos if disciplina.lower() in (g["id"], g["nome"].lower())]
+        if not grupos:
+            falhar('Disciplina desconhecida "%s". Use cena3d --listar para ver as disciplinas.' % disciplina)
+    return [g for g in grupos if g["cenas"]]
+
+
+def montar_cena3d(args, atual=None):
+    """Cria ou atualiza os dados de um bloco de cena 3D, validando como o editor."""
+    dados = dict(atual or {})
+    if args.arquivo:
+        dados["montagem"] = ler_json(ler_texto(args.arquivo))
+        dados.pop("cena", None)
+    if args.cena:
+        dados["cena"] = args.cena
+        if not args.arquivo:
+            dados.pop("montagem", None)
+    if not dados.get("cena") and "montagem" not in dados:
+        falhar("Informe --cena (veja cena3d --listar) ou --arquivo com uma montagem.")
+    for campo, valor in {"etapa": args.etapa, "titulo": args.titulo}.items():
+        if valor is not None:
+            dados[campo] = valor
+    if args.sem_etapas:
+        dados["porEtapas"] = False
+    if args.sem_notas:
+        dados["notas"] = False
+    dados = {k: v for k, v in dados.items() if k not in PADROES_CENA3D or PADROES_CENA3D[k] != v}
+    registro = {"i": args.bloco, "T": "cena3d", "d": dados}
+    esquema, tipos = carregar_esquema()
+    if "cena3d" not in tipos:
+        falhar("Atualize deck.schema.json para incluir o bloco cena3d.")
+    ramo = tipos["cena3d"]
+    erro = (conferir_valores(registro, "cena3d") or erro_do_esquema(registro, ramo, esquema, "cena3d")
+            or erro_semantico(registro, ramo, set(), []))
+    if erro:
+        falhar(erro)
+    return registro
+
+
 def executar(args):
     if args.comando == "monitor":
         largura, altura, fonte = detectar_resolucao_monitor()
@@ -2092,6 +2217,12 @@ def executar(args):
         dados, aparencia, avisos = montar_lista(args)
         registro = {"i": args.bloco, "T": "lista", "d": dados, **({"aparencia": aparencia} if aparencia else {})}
         return {"ok": True, "registro": registro, "avisos": avisos}
+    if args.comando == "cena3d" and args.listar is not None:
+        return {"ok": True, "disciplinas": listar_cenas3d(args.listar)}
+    if args.comando == "cena3d" and (not args.bloco or not re.fullmatch(r"[a-z][a-z0-9-]*", args.bloco)):
+        falhar("Informe --bloco com um ID válido: [a-z][a-z0-9-]*.")
+    if args.comando == "cena3d" and not args.slide:
+        return {"ok": True, "registro": montar_cena3d(args)}
     if args.comando == "grafo" and not args.slide:
         registro, avisos = montar_grafo(args)
         return {"ok": True, "registro": registro, "avisos": avisos}
@@ -2154,7 +2285,7 @@ def executar(args):
             "passo": d.get("passo", 0),
             "dados": d,
         }
-    if args.comando in ("lista", "timeline", "texto", "grafo") and not args.base:
+    if args.comando in ("lista", "timeline", "texto", "grafo", "cena3d") and not args.base:
         falhar("Com --slide, informe --base (a revisão lida em listar ou ler).")
     if args.base != base:
         falhar("A revisão mudou. Leia o deck atual antes de preparar outra alteração.")
@@ -2165,6 +2296,13 @@ def executar(args):
             falhar("Escolha um bloco de grafos.")
         registro, avisos = montar_grafo(args, item.get("d"))
         item["d"] = registro["d"]
+        linhas[indice] = linha_json(item, linhas[indice])
+        proposto = "".join(linhas)
+    elif args.comando == "cena3d":
+        indice, item = selecionar(itens, args.slide, args.bloco)
+        if item["T"] != "cena3d":
+            falhar("O bloco %s é do tipo %s, não cena3d." % (args.bloco, item.get("T")))
+        item["d"] = montar_cena3d(args, item.get("d"))["d"]
         linhas[indice] = linha_json(item, linhas[indice])
         proposto = "".join(linhas)
     elif args.comando == "timeline":

@@ -8,6 +8,7 @@ export const BLOCK_CLASS: Readonly<Record<BlockType, string>> = {
   timeline: 'd-timeline',
   formas: 'd-formas',
   grafos: 'd-grafos',
+  cena3d: 'd-cena3d',
   video: 'd-video',
   relogio: 'd-relogio',
   atividade: 'd-activity',

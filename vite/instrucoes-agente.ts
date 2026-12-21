@@ -28,6 +28,10 @@ Texto preserva o markup suportado pelo aplicativo: matemática entre \`$…$\`, 
 
 Use T igual a "grafos" em uma célula da grade. Gere o registro com \`python3 nuwell.py grafo --bloco rede --arquivo rede.json\`. O arquivo aceita dados JSON com vertices [{id,x,y,z}] e arestas [{de,para,peso}] ou NDJSON avulso grafo v1. Para substituir uma rede existente, acrescente \`--slide s0000001 --base REVISAO\` com os valores de listar. Para alterações parciais, use alterar. A demonstração avança por clique quando porEtapas é true. Veja o exemplo em SKILL.md.
 
+## Cena 3D
+
+Use T igual a "cena3d" em uma célula da grade: física, química, óptica, processos, mecânica e elétrica, prontas e com etapas didáticas. \`d.cena\` é o ID de uma cena do catálogo; descubra IDs, dicas e etapas com \`python3 nuwell.py cena3d --listar [disciplina]\`, nunca invente um ID. Gere o registro com \`python3 nuwell.py cena3d --cena ID --bloco ID [--etapa N] [--titulo T] [--sem-etapas] [--sem-notas]\`; com \`--slide s0000001 --base REVISAO\` atualiza um bloco existente. Montagem própria (peças, marcas e etapas) entra por \`--arquivo montagem.json\` e vale no lugar da cena. Com \`porEtapas\` (padrão), cada clique avança uma etapa a partir de \`d.etapa\`. Padrões não são gravados. Veja SKILL.md.
+
 ## Linha do tempo (compacta ou repartida em slides)
 
 Use \`T: "timeline"\` em uma célula comum da grade, com \`d.eventos\` como array de \`{quando,titulo,texto?,imagem?,alt?,valor?}\`. \`quando\` e \`titulo\` são textos não vazios (até 200 e 500 pontos de código); \`texto\` até 4000; \`alt\` até 500; \`imagem\` aponta para \`imagens/...\`. \`valor\` é número finito opcional, inclusive zero ou negativo, na mesma unidade dos demais eventos, que substitui o ano derivado de \`quando\`. Preserve a ordem e o markup textual/matemático. Não há teto de eventos; array vazio é válido, sem criar exemplos na leitura.

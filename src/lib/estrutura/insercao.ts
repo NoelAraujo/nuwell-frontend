@@ -44,7 +44,7 @@ export const CATEGORIAS_DE_INSERCAO: Readonly<Record<CategoriaDeInsercao, Catego
   },
   midia: {
     icone: 'objeto3d',
-    tipos: ['formas', 'grafos', 'video', 'objeto3d', 'dispositivo', 'comparacao', 'vazado', 'dinamico'],
+    tipos: ['formas', 'grafos', 'cena3d', 'video', 'objeto3d', 'dispositivo', 'comparacao', 'vazado', 'dinamico'],
     nome: { pt: 'Mídia e visual', en: 'Media and visual' },
     descricao: {
       pt: 'Vídeo, objeto 3D, dispositivo, comparação e efeitos',
