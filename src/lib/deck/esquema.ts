@@ -1,3 +1,4 @@
+import { ESQUEMA_DADOS_GRAFOS } from '../blocos/grafos/esquema.ts';
 import { ESQUEMA_DADOS_ATIVIDADE } from '../blocos/atividade/esquema.ts';
 import { ESQUEMA_DADOS_FORMAS } from '../blocos/formas/esquema.ts';
 import { ESQUEMA_DADOS_TIMELINE } from '../blocos/timeline/esquema.ts';
@@ -801,48 +802,50 @@ export const ESQUEMA_REGISTROS = {
           i: { type: 'string', pattern: '^[a-z][a-z0-9-]*$' },
           T: { const: tipo },
           d:
-            tipo === 'formas'
-              ? ESQUEMA_DADOS_FORMAS
-              : tipo === 'atividade'
-                ? ESQUEMA_DADOS_ATIVIDADE
-                : tipo === 'timeline'
-                  ? ESQUEMA_DADOS_TIMELINE
-                  : tipo === 'video'
-                    ? ESQUEMA_DADOS_VIDEO
-                    : tipo === 'relogio'
-                      ? ESQUEMA_DADOS_RELOGIO
-                      : tipo === 'objeto3d'
-                        ? { ...ESQUEMA_DADOS_OBJETO3D, 'x-nuwell-camera': criarDadosObjeto3d().camera }
-                        : tipo === 'vazado'
-                          ? ESQUEMA_DADOS_VAZADO
-                          : tipo === 'dispositivo'
-                            ? ESQUEMA_DADOS_DISPOSITIVO
-                            : tipo === 'comparacao'
-                              ? ESQUEMA_DADOS_COMPARACAO
-                              : tipo === 'dinamico'
-                                ? {
-                                    ...ESQUEMA_DADOS_DINAMICO,
-                                    'x-nuwell-paletas': Object.fromEntries(
-                                      PALETAS_DINAMICO.filter((nome) => nome !== 'custom').map((nome) => [
-                                        nome,
-                                        coresDaPaleta(nome as PaletaNomeadaDinamico),
-                                      ]),
-                                    ),
-                                  }
-                                : {
-                                    type: 'object',
-                                    properties:
-                                      tipo === 'titulo'
-                                        ? {
-                                            ...properties,
-                                            titulo: titleRich,
-                                            subtitulo: titleRich,
-                                            descricao: texto,
-                                            tipoVisual: { enum: ['Título', 'Texto', 'Caixa'] },
-                                          }
-                                        : properties,
-                                    additionalProperties: true,
-                                  },
+            tipo === 'grafos'
+              ? ESQUEMA_DADOS_GRAFOS
+              : tipo === 'formas'
+                ? ESQUEMA_DADOS_FORMAS
+                : tipo === 'atividade'
+                  ? ESQUEMA_DADOS_ATIVIDADE
+                  : tipo === 'timeline'
+                    ? ESQUEMA_DADOS_TIMELINE
+                    : tipo === 'video'
+                      ? ESQUEMA_DADOS_VIDEO
+                      : tipo === 'relogio'
+                        ? ESQUEMA_DADOS_RELOGIO
+                        : tipo === 'objeto3d'
+                          ? { ...ESQUEMA_DADOS_OBJETO3D, 'x-nuwell-camera': criarDadosObjeto3d().camera }
+                          : tipo === 'vazado'
+                            ? ESQUEMA_DADOS_VAZADO
+                            : tipo === 'dispositivo'
+                              ? ESQUEMA_DADOS_DISPOSITIVO
+                              : tipo === 'comparacao'
+                                ? ESQUEMA_DADOS_COMPARACAO
+                                : tipo === 'dinamico'
+                                  ? {
+                                      ...ESQUEMA_DADOS_DINAMICO,
+                                      'x-nuwell-paletas': Object.fromEntries(
+                                        PALETAS_DINAMICO.filter((nome) => nome !== 'custom').map((nome) => [
+                                          nome,
+                                          coresDaPaleta(nome as PaletaNomeadaDinamico),
+                                        ]),
+                                      ),
+                                    }
+                                  : {
+                                      type: 'object',
+                                      properties:
+                                        tipo === 'titulo'
+                                          ? {
+                                              ...properties,
+                                              titulo: titleRich,
+                                              subtitulo: titleRich,
+                                              descricao: texto,
+                                              tipoVisual: { enum: ['Título', 'Texto', 'Caixa'] },
+                                            }
+                                          : properties,
+                                      additionalProperties: true,
+                                    },
           aparencia,
         },
         additionalProperties: false,

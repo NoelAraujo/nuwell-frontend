@@ -147,6 +147,69 @@ Use `alterar --slide S --bloco B --aparencia-arquivo visual.json` (`null` apaga 
 
 ## Blocos com subcomando dedicado
 
+### Bloco de grafos (`nuwell.py grafo`)
+
+Cria, inspeciona, gera, edita e exporta blocos `grafos` completamente offline (ou via `--servidor`).
+
+#### 1. Montar uma aula com algoritmo passo a passo (ex.: Dijkstra avançando a cada `→` / clique)
+
+Use `--por-etapas true --passo 0` para que cada aperto de `→` (ou clique no passador) durante a apresentação avance **1 iteração do algoritmo** dentro do mesmo slide (visita de vértices, relaxamento de arestas, rota ótima) e só passe para o slide seguinte após o último passo:
+
+```bash
+# Criar registro completo de grafo 3D dirigido com Dijkstra por etapas
+python3 nuwell.py grafo --bloco rede \
+  --titulo "Caminho Mínimo · Dijkstra (A → F)" \
+  --dirigido true --pesos true --plano 3d \
+  --add-vertice A:-7,0,0 --add-vertice B:-3,4,1.2 --add-vertice C:-2,-3.5,-1 \
+  --add-vertice D:2.5,3.8,-0.8 --add-vertice E:3,-3.2,1.2 --add-vertice F:7,0,0 \
+  --add-aresta A:B:2 --add-aresta A:C:5 --add-aresta B:C:1 --add-aresta B:D:6 \
+  --add-aresta C:E:2 --add-aresta D:F:2 --add-aresta E:D:1 --add-aresta E:F:6 \
+  --algoritmo Dijkstra --origem A --destino F --passo 0 --por-etapas true \
+  --velocidade 700 --zoom 1.1 --giro 18 --inclinacao 14
+```
+
+Para mostrar **um passo por slide separado** (caso queira textos/anotações diferentes em cada iteração), mantenha `--por-etapas false` e varie `--passo 0`, `--passo 1`, `--passo 2`, etc. em slides consecutivos.
+
+#### 2. Personalizar vértices com ícones limpos ou modelos 3D (`.glb`)
+
+Vértices aceitam `--icone` (emoji ou símbolo curto, exibido limpo sem bolinha de fundo) ou `--modelo` (arquivo `.glb` salvo em `modelos/` do projeto, normalizado automaticamente para o tamanho do vértice):
+
+```bash
+# Aplicar ícones e rótulos de cidades/locais nos vértices
+python3 nuwell.py grafo --slide s0000001 --bloco rede --edit-vertice A --icone '🏛️' --rotulo 'Centro' --base REVISAO
+python3 nuwell.py grafo --slide s0000001 --bloco rede --edit-vertice D --icone '🗼' --rotulo 'Torre' --base REVISAO
+python3 nuwell.py grafo --slide s0000001 --bloco rede --edit-vertice F --icone '✈️' --rotulo 'Aeroporto' --base REVISAO
+
+# Usar um modelo 3D (.glb) salvo em modelos/ do projeto como vértice
+python3 nuwell.py grafo --slide s0000001 --bloco rede --edit-vertice D --modelo modelos/torre.glb --tamanho 1.3 --base REVISAO
+
+# Remover ícone/modelo para voltar à forma geométrica (sphere, cube, cylinder, disc)
+python3 nuwell.py grafo --slide s0000001 --bloco rede --edit-vertice D --icone '' --modelo '' --forma cube --cor '#16a99b' --base REVISAO
+```
+
+#### 3. Geradores, layouts, edição incremental, inspeção e intercâmbio v1
+
+```bash
+# Importar JSON do bloco ou NDJSON avulso grafo v1
+python3 nuwell.py grafo --bloco rede --arquivo rede.json
+python3 nuwell.py grafo --slide s0000001 --bloco rede --arquivo rede.json --base REVISAO --simular
+python3 nuwell.py grafo --slide s0000001 --bloco rede --arquivo rede.json --base REVISAO
+
+# Gerar um dos 11 modelos parametrizados offline (tree, bipartite, neural, smallworld, random, hypercube, grid, communities, complete, ring, star)
+python3 nuwell.py grafo --slide s0000001 --bloco rede --gerar communities --param groups=3 --param each=5 --semente 42 --plano 3d --base REVISAO
+
+# Editar vértices, arestas, renomear preservando referências e reorganizar layout (force, circle, sphere, spiral, groups, layers, levels)
+python3 nuwell.py grafo --slide s0000001 --bloco rede --edit-aresta A:D --peso 1 --base REVISAO
+python3 nuwell.py grafo --slide s0000001 --bloco rede --renomear-vertice A=Origem --base REVISAO
+python3 nuwell.py grafo --slide s0000001 --bloco rede --layout sphere --plano 3d --zoom 1.2 --giro 30 --inclinacao 15 --base REVISAO
+
+# Inspecionar e exportar para o formato avulso v1 do protótipo
+python3 nuwell.py grafo --slide s0000001 --bloco rede --inspecionar
+python3 nuwell.py grafo --slide s0000001 --bloco rede --exportar-v1 saida.ndjson
+```
+
+Sem `--slide`, o comando devolve um registro para incluir na proposta de `aplicar`, com o ID também na grade. Com `--slide`, modifica ou substitui um bloco existente preservando os demais blocos do slide. Para múltiplos grafos no mesmo slide, informe o `--bloco` correspondente e leia a revisão atualizada entre gravações. Vértices usam IDs locais únicos (limite 64). A projeção `2d` preserva a coordenada Z. No formato avulso v1, `modo` é convertido para `modoInicial`, campos transitórios (`painel`, `apresentar`, `selecao`, `reproduzir`) geram avisos e `passo: "fim"` seleciona o resultado.
+
 ### Bloco de texto, cores inline e marca-texto (`nuwell.py texto`)
 
 `texto` edita o conteúdo, aplica formatação/cores em trechos específicos (`\textcolor{cor}{…}`,

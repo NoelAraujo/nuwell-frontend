@@ -662,6 +662,12 @@ function serializarBloco(bloco: Block, modo: ModoMarkdown, oculto: boolean): str
       return linhas;
     }
 
+    case 'grafos': {
+      const linhas = [completo ? `:::grafos #${bloco.id}` : ':::grafos'];
+      const extras: Record<string, unknown> = { cena: bloco.data };
+      if (completo) anexarCabecalhoComum(linhas, extras);
+      return [...linhas, '', ...blocoJsonExtras(extras), ':::'];
+    }
     case 'formas': {
       // A cena inteira vai em JSON: não há forma textual para contornos e passos.
       const linhas = [completo ? `:::formas #${bloco.id}` : ':::formas'];

@@ -41,6 +41,7 @@
   import Comparacao from '../blocos/comparacao/Comparacao.svelte';
   import Timeline from '../blocos/timeline/Timeline.svelte';
   import Formas from '../blocos/formas/Formas.svelte';
+  import Grafos from '../blocos/grafos/Grafos.svelte';
   import VideoBloco from '../blocos/video/VideoBloco.svelte';
   import RelogioBloco from '../blocos/relogio/RelogioBloco.svelte';
   import { accent } from '../state/accent.svelte';
@@ -442,9 +443,14 @@
   function etapaFormas(bloco: Extract<Block, { type: 'formas' }>): number {
     if (!presentation) return 0;
     if (presentation.mode === 'static') return bloco.data.passos - 1;
+    return passosRevelados(bloco.id);
+  }
+
+  function passosRevelados(id: string) {
+    if (!presentation || presentation.mode === 'static') return 0;
     let etapa = 0;
-    while (etapa < bloco.data.passos - 1) {
-      const inicio = fragmentIndexes.get(`${bloco.id}:passo:${etapa + 1}`);
+    while (etapa < fragmentIndexes.size) {
+      const inicio = fragmentIndexes.get(`${id}:passo:${etapa + 1}`);
       if (inicio === undefined || inicio > presentation.step) break;
       etapa++;
     }
@@ -1241,6 +1247,23 @@
               />
             {/if}
           </section>
+        {:else if block.type === 'grafos'}
+          <section {...blockAttributes(block)}>
+            {#if areas.has(block.id)}
+              <Grafos
+                dados={block.data}
+                {projeto}
+                etapa={block.data.passo + (block.data.porEtapas ? passosRevelados(block.id) : 0)}
+                estatico={ariaHidden ||
+                  Boolean(swap) ||
+                  Boolean(presentation && (presentation.mode === 'static' || presentation.active === false))}
+                apresentacao={Boolean(
+                  presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
+                )}
+                ativo={!ariaHidden && !swap && (!presentation || presentation.active !== false)}
+              />
+            {/if}
+          </section>
         {:else if block.type === 'video'}
           <section {...blockAttributes(block)}>
             <VideoBloco
@@ -2032,6 +2055,7 @@
     min-height: 0;
     overflow: hidden;
   }
+  .d-grafos,
   .d-formas {
     container-type: normal;
     display: grid;

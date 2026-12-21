@@ -487,3 +487,31 @@ test('ponta a ponta sem servidor: aplicar um slide com título, equação e TikZ
   const patch = await esperar('patch');
   assert.equal(patch.revisao, aplicada.revisao);
 });
+
+test('grafo importa rede v1, valida referências e preserva o outro bloco', async (t) => {
+  const env = await pasta(t);
+  const arquivo = join(env.dir, 'rede.ndjson');
+  await copyFile(new URL('./fixtures/grafo-rotas.ndjson', import.meta.url), arquivo);
+  const gerar = (...extra) => env.rodar('grafo', '--arquivo', arquivo, '--bloco', 'rede', ...extra);
+  const gerado = await gerar();
+  assert.equal(gerado.code, 0, JSON.stringify(gerado));
+  assert.equal(gerado.registro.d.vertices.length, 6);
+  const outro = { i: 'outra', T: 'grafos', d: {} };
+  const original = linhas(cabecalho, slide('s0000001', ['rede', 'outra']), { i: 'rede', T: 'grafos', d: {} }, outro);
+  const { abrirPastaDeProjetos } = await import('../vite/projetos.ts');
+  const pastaTeste = abrirPastaDeProjetos(env.dir);
+  const criado = await pastaTeste.salvar('demo', original, null);
+  assert.equal(criado.status, 200);
+  const local = await pasta(t, undefined, join(env.dir, 'projetos/demo'));
+  const aplicar = () =>
+    local.rodar('grafo', '--arquivo', arquivo, '--bloco', 'rede', '--slide', 's0000001', '--base', criado.revisao);
+  const salvo = await aplicar();
+  assert.equal(salvo.code, 0, JSON.stringify(salvo));
+  const registros = (await local.ler())
+    .trim()
+    .split('\n')
+    .map((s) => JSON.parse(s));
+  assert.deepEqual(registros.slice(-2), [gerado.registro, outro]);
+  await writeFile(arquivo, JSON.stringify({ origem: 'Z' }));
+  assert.equal((await gerar()).code, 1);
+});

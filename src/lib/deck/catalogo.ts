@@ -1,3 +1,4 @@
+import { criarDadosGrafos } from '../blocos/grafos/modelo.ts';
 // CATÁLOGO DE BLOCOS — o que existe, como se chama, com que dados um bloco novo
 // nasce e a descrição de uma linha que a IA lê (docs/PLANO-NDJSON-IA.md, F0/F0b/F0c).
 //
@@ -41,6 +42,7 @@ export const TIPOS: readonly BlockType[] = [
   'objeto3d',
   'timeline',
   'formas',
+  'grafos',
   'atividade',
   'video',
   'relogio',
@@ -63,6 +65,7 @@ export const CAPACIDADE_SANGRIA = {
 /** O nome do tipo na interface. */
 export const NOME_DO_TIPO: Readonly<Record<BlockType, string>> = {
   timeline: 'Linha do tempo',
+  grafos: 'Grafos',
   formas: 'Formas',
   video: 'Vídeo',
   relogio: 'Cronômetro',
@@ -88,6 +91,7 @@ export const NOME_DO_TIPO: Readonly<Record<BlockType, string>> = {
 /** Uma linha sobre o tipo, para quem escolhe no menu (e, no F1, para a IA). */
 export const DESCRICAO_DO_TIPO: Readonly<Record<BlockType, string>> = {
   timeline: 'Eventos em ordem, com datas, títulos e destaque progressivo',
+  grafos: 'Redes de vértices e arestas com algoritmos passo a passo',
   formas: 'Diagramas e formas que se transformam passo a passo',
   video: 'Vídeo local (.mp4/.webm) ou incorporado (YouTube, Vimeo, Dailymotion)',
   relogio: 'Relógio ao vivo ou cronômetro regressivo para intervalos e provas',
@@ -113,6 +117,7 @@ export const DESCRICAO_DO_TIPO: Readonly<Record<BlockType, string>> = {
 /** Tipo de bloco -> sufixo da chave i18n `structure.type.*` (nomes em inglês). */
 export const CHAVE_I18N_DO_TIPO = {
   timeline: 'timeline',
+  grafos: 'graphs',
   formas: 'shapes',
   video: 'video',
   relogio: 'clock',
@@ -138,6 +143,7 @@ export const CHAVE_I18N_DO_TIPO = {
 /** `DESCRICAO_DO_TIPO` em inglês. */
 export const DESCRICAO_EN_DO_TIPO: Readonly<Record<BlockType, string>> = {
   timeline: 'Ordered events with dates, titles and progressive focus',
+  grafos: 'Networks of vertices and edges with step-by-step algorithms',
   formas: 'Diagrams and shapes that transform step by step',
   video: 'Local video (.mp4/.webm) or privacy-preserving embed (YouTube, Vimeo, Dailymotion)',
   relogio: 'Live clock or countdown timer for breaks and exams',
@@ -230,6 +236,8 @@ export function blocoNovo(
   switch (tipo) {
     case 'atividade':
       return { id, type: 'atividade', data: criarDadosAtividade('quiz', idioma) };
+    case 'grafos':
+      return { id, type: 'grafos', data: criarDadosGrafos() };
     case 'formas':
       return { id, type: 'formas', data: criarDadosFormas(idioma) };
     case 'timeline':

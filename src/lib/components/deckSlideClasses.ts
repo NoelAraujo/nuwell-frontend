@@ -7,6 +7,7 @@ import type { BlockType } from '../types';
 export const BLOCK_CLASS: Readonly<Record<BlockType, string>> = {
   timeline: 'd-timeline',
   formas: 'd-formas',
+  grafos: 'd-grafos',
   video: 'd-video',
   relogio: 'd-relogio',
   atividade: 'd-activity',

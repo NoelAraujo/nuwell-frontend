@@ -1,4 +1,5 @@
 import { validarDadosObjeto3d } from '../blocos/objeto3d/modelo';
+import { validarDadosGrafos } from '../blocos/grafos/modelo';
 import { validarDadosFormas } from '../blocos/formas/modelo';
 import { agruparLinhasTimeline } from '../blocos/timeline/ligacao';
 import { validarDadosTimeline } from '../blocos/timeline/modelo';
@@ -161,6 +162,10 @@ class SessaoEstudio {
     if (!endereco || !base || !rascunho) return { ok: false, erro: 'Sessão de estúdio inválida.' };
     if (rascunho.type === 'objeto3d') {
       const erro = validarDadosObjeto3d(rascunho.data);
+      if (erro) return { ok: false, erro };
+    }
+    if (rascunho.type === 'grafos') {
+      const erro = validarDadosGrafos(rascunho.data);
       if (erro) return { ok: false, erro };
     }
     if (rascunho.type === 'formas') {

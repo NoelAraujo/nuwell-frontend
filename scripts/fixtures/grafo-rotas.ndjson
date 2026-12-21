@@ -1,0 +1,16 @@
+{"f":"grafo","v":1,"titulo":"Rotas e custos","dirigido":true,"pesos":true,"plano":"2d","origem":"A","destino":"D","modo":"demonstrar","algoritmo":"Dijkstra","passo":"fim","reproduzir":false}
+{"tipo":"vertice","id":"A","x":-7,"y":0,"z":0,"grupo":1}
+{"tipo":"vertice","id":"B","x":-3,"y":4,"z":1,"grupo":2}
+{"tipo":"vertice","id":"C","x":3,"y":4,"z":-1,"grupo":2}
+{"tipo":"vertice","id":"D","x":7,"y":0,"z":0,"grupo":1}
+{"tipo":"vertice","id":"E","x":-3,"y":-4,"z":-1,"grupo":3}
+{"tipo":"vertice","id":"F","x":3,"y":-4,"z":1,"grupo":3}
+{"tipo":"aresta","de":"A","para":"D","peso":9}
+{"tipo":"aresta","de":"A","para":"B","peso":2}
+{"tipo":"aresta","de":"B","para":"C","peso":0}
+{"tipo":"aresta","de":"C","para":"D","peso":3}
+{"tipo":"aresta","de":"A","para":"E","peso":3}
+{"tipo":"aresta","de":"E","para":"F","peso":4}
+{"tipo":"aresta","de":"F","para":"D","peso":2}
+{"tipo":"aresta","de":"B","para":"E","peso":2}
+{"tipo":"aresta","de":"C","para":"F","peso":6}
