@@ -157,20 +157,31 @@
   var encaixe = window.__NUWELL_ENCAIXE__;
   var quadroEncaixe = 0;
 
+  /** Devolve false se o bloco ainda não tem tamanho (slide fora de layout): o slide é refeito na próxima vez. */
   function reencaixarBloco(bloco) {
-    if (bloco.querySelector('.piece, [data-flow-lines-host]')) return;
+    if (bloco.querySelector('.piece, [data-flow-lines-host]')) return true;
     var filhos = Array.prototype.filter.call(bloco.children, function (filho) {
       return filho instanceof HTMLElement && !filho.hidden;
     });
-    if (!filhos.length) return;
+    if (!filhos.length) return true;
     filhos.forEach(function (filho) {
       if (!filho.hasAttribute('data-nw-zoom')) filho.setAttribute('data-nw-zoom', filho.style.zoom || '');
     });
+    var vertical = bloco.getAttribute('data-encaixe') !== 'largura';
+    var medidor;
     if (zoom === zoomDaCaptura) {
+      var capturados = new Map();
       filhos.forEach(function (filho) {
         filho.style.zoom = filho.getAttribute('data-nw-zoom');
+        capturados.set(filho, Number(filho.getAttribute('data-nw-zoom')) || 1);
       });
-      return;
+      if (!bloco.clientWidth || !bloco.clientHeight) return false;
+      // Outro navegador ou outra máquina pode desenhar o texto um pouco mais largo que o editor: uma linha a
+      // mais e o texto passava da caixa. Confere o capturado e, se não couber, encolhe a partir dele.
+      medidor = encaixe.medirTransbordo(bloco, { vertical: vertical });
+      if (!medidor.cabe())
+        encaixe.encaixarBloco(bloco, { vertical: vertical, teto: 1, originais: capturados, medidor: medidor });
+      return true;
     }
     // Como no editor: parte do zoom próprio de cada filho (sem o do encaixe) e encaixa de novo.
     var originais = new Map();
@@ -179,11 +190,11 @@
       originais.set(filho, Number(base) || 1);
       filho.style.zoom = base;
     });
-    if (!bloco.clientWidth || !bloco.clientHeight) return;
-    var vertical = bloco.getAttribute('data-encaixe') !== 'largura';
-    var medidor = encaixe.medirTransbordo(bloco, { vertical: vertical });
-    if (medidor.cabe()) return;
-    encaixe.encaixarBloco(bloco, { vertical: vertical, teto: 1, originais: originais, medidor: medidor });
+    if (!bloco.clientWidth || !bloco.clientHeight) return false;
+    medidor = encaixe.medirTransbordo(bloco, { vertical: vertical });
+    if (!medidor.cabe())
+      encaixe.encaixarBloco(bloco, { vertical: vertical, teto: 1, originais: originais, medidor: medidor });
+    return true;
   }
 
   /** Figura: a legenda divide o quadro com a imagem; as duas são refeitas juntas, como no editor. */
@@ -214,13 +225,24 @@
 
   function reencaixarSlide(wrap) {
     if (!encaixe || !wrap) return;
+    // Também no zoom da exportação, na primeira vez: confere se o capturado cabe neste navegador.
     var feito = wrap.getAttribute('data-nw-encaixe-zoom');
-    if ((feito === null ? zoomDaCaptura : Number(feito)) === zoom) return;
+    if (feito !== null && Number(feito) === zoom) return;
     reencaixarFiguras(wrap);
     var blocos = wrap.querySelectorAll('[data-encaixe]');
-    for (var i = 0; i < blocos.length; i++) reencaixarBloco(blocos[i]);
-    wrap.setAttribute('data-nw-encaixe-zoom', String(zoom));
+    var completo = true;
+    for (var i = 0; i < blocos.length; i++) if (reencaixarBloco(blocos[i]) === false) completo = false;
+    if (completo) wrap.setAttribute('data-nw-encaixe-zoom', String(zoom));
   }
+
+  // As fontes embutidas carregam depois do primeiro quadro: o texto muda de largura, então confere de novo.
+  if (document.fonts && document.fonts.ready)
+    document.fonts.ready.then(function () {
+      wraps.forEach(function (wrap) {
+        wrap.removeAttribute('data-nw-encaixe-zoom');
+      });
+      agendarEncaixe();
+    });
 
   /** O slider dispara a cada passo: refaz o slide da vez uma vez por quadro; os outros, quando entrarem. */
   function agendarEncaixe() {

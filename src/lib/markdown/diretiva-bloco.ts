@@ -2,6 +2,7 @@
  * Parser das diretivas de bloco (`:::titulo`, `:::equacao`, `:::caixa`, `:::quiz` etc.),
  * com os campos, aparências e sub-blocos aceitos por cada tipo.
  */
+import { completarDadosGrafos } from '../blocos/grafos/modelo.ts';
 import { completarDadosFormas, validarDadosFormas } from '../blocos/formas/modelo.ts';
 import {
   parsearDiretivaComparacao,
@@ -622,6 +623,17 @@ export function parsearDiretivaBloco(
     ];
   }
 
+  if (nome === 'grafos' || nome === 'graphs') {
+    const {
+      json,
+      aparencia: apFinal,
+      oculto,
+    } = lerCorpoDeDiretiva(corpo, linhaInicio, { json: ['cena', 'aparenciaTitulo'], tipo: [] }, erros);
+    const data = { ...completarDadosGrafos((json?.cena ?? {}) as Record<string, unknown>) };
+    return [
+      { idExplicito, type: 'grafos', data, aparencia: apFinal, oculto, modoDiretiva: true, linhaInicio, linhaFim },
+    ];
+  }
   // formas: a cena vai inteira num bloco JSON
   if (nome === 'formas' || nome === 'shapes') {
     const {

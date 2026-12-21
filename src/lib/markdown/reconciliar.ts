@@ -77,6 +77,8 @@ function assinaturaTextoBloco(type: BlockType, data: Record<string, unknown>): s
         : '';
     case 'video':
       return `${String(data.url ?? '')} ${String(data.legenda ?? '')}`.trim();
+    case 'grafos':
+      return String(data.titulo ?? '');
     case 'formas':
       return Array.isArray(data.formas)
         ? data.formas.map((f) => String((f as { base?: { rotulo?: string } }).base?.rotulo ?? '')).join(' ')
@@ -361,6 +363,7 @@ function mesclarDadosBlocoLimpo(anterior: Block, novoData: Record<string, unknow
       };
     }
 
+    case 'grafos':
     case 'formas':
       return { ...prev, ...novoData };
 

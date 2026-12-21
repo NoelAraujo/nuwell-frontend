@@ -1,3 +1,4 @@
+import { completarDadosGrafos, validarDadosGrafos, tirarPadroesGrafos } from '../blocos/grafos/modelo.ts';
 // O DECK EM NDJSON — docs/PLANO-NDJSON-IA.md §3 (F1).
 //
 // A 1ª linha é o cabeçalho (`f`, `v`, `t`) e cada linha seguinte é um item. O SLIDE
@@ -204,6 +205,7 @@ export const CAMPOS_DO_BLOCO: Readonly<Record<BlockType, Readonly<Record<string,
   video: {}, // Contrato próprio (blocos/video/modelo.ts).
   relogio: {}, // Contrato próprio (blocos/relogio/modelo.ts).
   timeline: {}, // Contrato próprio: padrões omitidos, estado vazio permitido.
+  grafos: {},
   formas: {}, // Contrato próprio (blocos/formas/modelo.ts).
   vazado: {}, // Contrato próprio: padrões omitidos.
   objeto3d: {}, // Contrato composto próprio; escolhas persistentes explícitas.
@@ -266,6 +268,7 @@ const igualAoPadrao = (valor: unknown, padrao: unknown) =>
 /** Leitura: devolve `d` com os campos obrigatórios que o arquivo omitiu. */
 export function completarPadroes(tipo: BlockType, dados: Record<string, unknown>): Record<string, unknown> {
   if (tipo === 'timeline') return completarDadosTimeline(dados);
+  if (tipo === 'grafos') return { ...completarDadosGrafos(dados) };
   if (tipo === 'formas') return completarDadosFormas(dados) as unknown as Record<string, unknown>;
   if (tipo === 'video') return completarDadosVideo(dados) as unknown as Record<string, unknown>;
   if (tipo === 'relogio') return completarDadosRelogio(dados) as unknown as Record<string, unknown>;
@@ -287,6 +290,7 @@ export function completarPadroes(tipo: BlockType, dados: Record<string, unknown>
 export function tirarPadroes(tipo: BlockType, dados: Record<string, unknown>): Record<string, unknown> {
   if (tipo === 'codigo') return tirarPadroesCodigo(dados);
   if (tipo === 'timeline') return tirarPadroesTimeline(dados);
+  if (tipo === 'grafos') return tirarPadroesGrafos(dados);
   if (tipo === 'formas') return tirarPadroesFormas(dados);
   if (tipo === 'video') return tirarPadroesVideo(dados as unknown as import('../blocos/video/modelo.ts').DadosVideo);
   if (tipo === 'relogio')
@@ -325,6 +329,7 @@ const VALIDADORES_DE_DADOS: Partial<Record<BlockType, ValidadorDeDados>> = {
   codigo: validarDadosCodigo,
   atividade: validarDadosAtividade,
   timeline: validarDadosTimeline,
+  grafos: validarDadosGrafos,
   formas: validarDadosFormas,
   video: validarDadosVideo,
   relogio: validarDadosRelogio,

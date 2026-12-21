@@ -24,8 +24,11 @@
   import DeckSlide from '../components/DeckSlide.svelte';
   import ComparacaoEstudio from './comparacao/ComparacaoEstudio.svelte';
   import TimelineEstudio from './timeline/TimelineEstudio.svelte';
+  import GrafosEstudio from './GrafosEstudio.svelte';
+  import GrafosPalco from './grafos/GrafosPalco.svelte';
   import FormasControles from './formas/FormasControles.svelte';
   import FormasPalco from './formas/FormasPalco.svelte';
+  import { validarDadosGrafos } from '../blocos/grafos/modelo';
   import { validarDadosFormas } from '../blocos/formas/modelo';
   import VideoEstudio from './video/VideoEstudio.svelte';
   import RelogioEstudio from './relogio/RelogioEstudio.svelte';
@@ -480,6 +483,13 @@
       estadoEstudio.mensagem = uiEquacao.erro || 'Aguarde a geração do gráfico antes de aplicar.';
       return;
     }
+    if (bloco?.type === 'grafos') {
+      const erro = validarDadosGrafos(bloco.data);
+      if (erro) {
+        estadoEstudio.mensagem = erro;
+        return;
+      }
+    }
     if (bloco?.type === 'formas') {
       const erro = validarDadosFormas(bloco.data);
       if (erro) {
@@ -666,6 +676,7 @@
   });
 
   const TIPOS_ESTUDIO_SVELTE = new Set([
+    'grafos',
     'formas',
     'timeline',
     'video',
@@ -981,6 +992,8 @@
                         />
                       {:else if estadoEstudio.vista === 'bloco' && bloco.type === 'formas'}
                         <FormasPalco onferramenta={abrirFerramenta} />
+                      {:else if estadoEstudio.vista === 'bloco' && bloco.type === 'grafos'}
+                        <GrafosPalco onferramenta={abrirFerramenta} projeto={projetoAtual} />
                       {:else if estadoEstudio.vista === 'bloco' && bloco.type === 'objeto3d'}
                         <DeckSlide
                           projeto={autossave.nome || ''}
@@ -1224,7 +1237,18 @@
                         data-tool-slot
                         bind:this={controlsEl}
                       >
-                        {#if bloco.type === 'formas'}
+                        {#if bloco.type === 'grafos'}
+                          <GrafosEstudio
+                            idioma={idioma.atual}
+                            projeto={projetoAtual}
+                            dados={bloco.data}
+                            aparencia={bloco.aparencia ?? {}}
+                            ferramenta={estadoEstudio.ferramentaAtiva}
+                            aula={estadoEstudio.ferramentaAtiva === 'grafosAula'}
+                            atualizar={(patch) => sessaoEstudio.atualizarDados(patch)}
+                            atualizarAparencia={(patch) => sessaoEstudio.atualizarAparencia(patch)}
+                          />
+                        {:else if bloco.type === 'formas'}
                           <FormasControles ferramenta={estadoEstudio.ferramentaAtiva} onferramenta={abrirFerramenta} />
                         {:else if bloco.type === 'timeline'}
                           <TimelineEstudio

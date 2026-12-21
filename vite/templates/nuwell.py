@@ -541,6 +541,23 @@ def erro_semantico(item, ramo, conhecidos, pendencias):
         return erro_atividade(d, item["i"])
     if tipo == "timeline" and d.get("destaque", 0) > max(0, len(d.get("eventos", [])) - 1):
         return "d.destaque passa do último evento."
+    if tipo == "grafos":
+        vertices = d.get("vertices", [])
+        ids = {v["id"] for v in vertices}
+        if len(ids) != len(vertices):
+            return "d.vertices repete um id."
+        for campo in ("origem", "destino"):
+            if campo in d and d[campo] not in (ids or {""}):
+                return "d.%s aponta para um vértice inexistente." % campo
+        pares = set()
+        for i, aresta in enumerate(d.get("arestas", [])):
+            a, b = aresta["de"], aresta["para"]
+            if a == b or a not in ids or b not in ids:
+                return "d.arestas[%d] tem extremos inválidos." % i
+            par = (a, b) if d.get("dirigido", True) else tuple(sorted((a, b)))
+            if par in pares:
+                return "d.arestas[%d] repete uma ligação." % i
+            pares.add(par)
     if tipo == "formas":
         erro = erro_formas(d)
         if erro:
@@ -1484,17 +1501,585 @@ def main():
     opcoes_de_lista(lista)
     timeline = comandos.add_parser("timeline", help="Gera ou altera uma linha do tempo (compacta ou repartida entre slides).")
     opcoes_de_timeline(timeline)
+    grafo = comandos.add_parser(
+        "grafo",
+        help="Cria, inspeciona, gera, edita ou exporta um bloco de grafos (offline ou via --servidor).",
+    )
+    grafo.add_argument("--slide")
+    grafo.add_argument("--bloco", required=True)
+    grafo.add_argument("--arquivo", type=Path, help="Dados JSON do bloco ou NDJSON grafo v1.")
+    grafo.add_argument("--exportar-v1", nargs="?", const="-", help="Exporta o grafo para NDJSON avulso v1 (stdout ou caminho).")
+    grafo.add_argument("--inspecionar", action="store_true", help="Mostra resumo estruturado e validação do grafo.")
+    grafo.add_argument("--gerar", choices=["tree", "bipartite", "neural", "smallworld", "random", "hypercube", "grid", "communities", "complete", "ring", "star"])
+    grafo.add_argument("--param", action="append", default=[], help="Parâmetro do gerador no formato chave=valor.")
+    grafo.add_argument("--semente", type=int, help="Semente determinística para geradores aleatórios.")
+    grafo.add_argument("--layout", choices=["force", "circle", "sphere", "spiral", "groups", "layers", "levels"])
+    grafo.add_argument("--add-vertice", action="append", default=[], help="Adiciona vértice ID ou ID:x,y,z.")
+    grafo.add_argument("--edit-vertice", help="ID do vértice a editar com --x/--y/--z/--rotulo/--cor/--grupo/--forma/--tamanho/--fixo.")
+    grafo.add_argument("--rm-vertice", action="append", default=[], help="Remove vértice e suas arestas.")
+    grafo.add_argument("--renomear-vertice", action="append", default=[], help="Renomeia vértice no formato ANTIGO=NOVO.")
+    grafo.add_argument("--add-aresta", action="append", default=[], help="Adiciona aresta DE:PARA ou DE:PARA:PESO.")
+    grafo.add_argument("--edit-aresta", help="Edita aresta DE:PARA com --peso/--cor/--rotulo.")
+    grafo.add_argument("--rm-aresta", action="append", default=[], help="Remove aresta DE:PARA.")
+    grafo.add_argument("--x", type=float)
+    grafo.add_argument("--y", type=float)
+    grafo.add_argument("--z", type=float)
+    grafo.add_argument("--peso", type=float)
+    grafo.add_argument("--rotulo")
+    grafo.add_argument("--cor")
+    grafo.add_argument("--grupo", type=int)
+    grafo.add_argument("--forma", choices=["sphere", "cube", "disc", "cylinder"])
+    grafo.add_argument("--tamanho", type=float)
+    grafo.add_argument("--fixo", choices=["true", "false"])
+    grafo.add_argument("--icone", help="Ícone/emoji do vértice (ex.: 🗼, 🏛️, 🏙️).")
+    grafo.add_argument("--modelo", help="Referência de modelo 3D .glb do projeto (ex.: modelos/torre.glb).")
+    grafo.add_argument("--titulo")
+    grafo.add_argument("--dirigido", choices=["true", "false"])
+    grafo.add_argument("--pesos", choices=["true", "false"])
+    grafo.add_argument("--plano", choices=["2d", "3d"])
+    grafo.add_argument("--modo-inicial", choices=["construir", "explorar", "demonstrar"])
+    grafo.add_argument("--algoritmo", choices=["BFS", "DFS", "Dijkstra", "Prim", "Kruskal", "Propagação"])
+    grafo.add_argument("--origem")
+    grafo.add_argument("--destino")
+    grafo.add_argument("--passo", type=int)
+    grafo.add_argument("--saltos", type=int)
+    grafo.add_argument("--velocidade", type=int)
+    grafo.add_argument("--por-etapas", choices=["true", "false"])
+    grafo.add_argument("--profundidade", type=int)
+    grafo.add_argument("--ocultar-exterior", choices=["true", "false"])
+    grafo.add_argument("--mostrar-distancias", choices=["true", "false"])
+    grafo.add_argument("--zoom", type=float)
+    grafo.add_argument("--giro", type=float)
+    grafo.add_argument("--inclinacao", type=float)
+    grafo.add_argument("--rolagem", type=float)
+    grafo.add_argument("--dx", type=float)
+    grafo.add_argument("--dy", type=float)
+    grafo.add_argument("--dz", type=float)
     texto_cmd = comandos.add_parser("texto", help="Gera ou edita texto, cores inline (\\textcolor/\\colorbox), formatação e aparência do bloco.")
     opcoes_de_texto(texto_cmd)
     for comando in [alterar, aplicar, deck, slide]:
         comando.add_argument("--base", required=True, help="SHA-256 recebido em listar ou ler.")
         comando.add_argument("--simular", action="store_true", help="Valida sem gravar o deck ou criar backup.")
-    for comando in [lista, timeline, texto_cmd]:
+    for comando in [lista, timeline, texto_cmd, grafo]:
         comando.add_argument("--base", help="SHA-256 recebido em listar ou ler (obrigatório com --slide).")
         comando.add_argument("--simular", action="store_true", help="Valida sem gravar o deck ou criar backup.")
     args = parser.parse_args()
     MODO["modo"] = "servidor" if args.servidor else "offline"
     return {**executar(args), **MODO}
+
+
+def _grafo_bool(val):
+    return None if val is None else val == "true"
+
+
+def _grafo_distribuir_forcas(pontos, arestas, iteracoes=145):
+    if not pontos:
+        return
+    import math
+    vels = [[0.0, 0.0, 0.0] for _ in pontos]
+    for step in range(iteracoes):
+        for i, p in enumerate(pontos):
+            vels[i] = [p[0] * -0.048, p[1] * -0.048, p[2] * -0.048]
+        for a in range(len(pontos)):
+            for b in range(a):
+                dx = pontos[a][0] - pontos[b][0]
+                dy = pontos[a][1] - pontos[b][1]
+                dz = pontos[a][2] - pontos[b][2]
+                d = math.sqrt(dx * dx + dy * dy + dz * dz)
+                f = 7.0 / max(0.02, d ** 3)
+                vels[a][0] += dx * f; vels[a][1] += dy * f; vels[a][2] += dz * f
+                vels[b][0] -= dx * f; vels[b][1] -= dy * f; vels[b][2] -= dz * f
+        for a, b in arestas:
+            dx = pontos[a][0] - pontos[b][0]
+            dy = pontos[a][1] - pontos[b][1]
+            dz = pontos[a][2] - pontos[b][2]
+            d = math.sqrt(dx * dx + dy * dy + dz * dz)
+            f = -0.4 * (1.0 - 3.6 / max(0.01, d))
+            vels[a][0] += dx * f; vels[a][1] += dy * f; vels[a][2] += dz * f
+            vels[b][0] -= dx * f; vels[b][1] -= dy * f; vels[b][2] -= dz * f
+        cool = 0.32 * (1.0 - step / iteracoes)
+        for i, v in enumerate(vels):
+            l = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+            esc = (2.0 / l) * cool if l > 2.0 else cool
+            pontos[i][0] += v[0] * esc
+            pontos[i][1] += v[1] * esc
+            pontos[i][2] += v[2] * esc
+    _grafo_normalizar(pontos, 7.7)
+
+
+def _grafo_normalizar(pontos, raio_alvo=7.7):
+    if not pontos:
+        return
+    import math
+    xs = [p[0] for p in pontos]; ys = [p[1] for p in pontos]; zs = [p[2] for p in pontos]
+    cx, cy, cz = (min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0, (min(zs) + max(zs)) / 2.0
+    raio = max(1.0, *(math.sqrt((p[0] - cx) ** 2 + (p[1] - cy) ** 2 + (p[2] - cz) ** 2) for p in pontos))
+    fator = raio_alvo / raio
+    for p in pontos:
+        p[0] = round((p[0] - cx) * fator, 3)
+        p[1] = round((p[1] - cy) * fator, 3)
+        p[2] = round((p[2] - cz) * fator, 3)
+
+
+def _grafo_layout(vertices, arestas, tipo, plano="3d", dirigido=False, origem=""):
+    import math
+    n = len(vertices)
+    if not n:
+        return vertices
+    plano2d = plano == "2d"
+    grupos = list(dict.fromkeys(v.get("grupo", 1) for v in vertices))
+    idx_map = {v["id"]: i for i, v in enumerate(vertices)}
+    dists = [0] * n
+    if tipo == "levels":
+        adj = [[] for _ in range(n)]
+        for a in arestas:
+            ia, ib = idx_map.get(a["de"]), idx_map.get(a["para"])
+            if ia is not None and ib is not None:
+                adj[ia].append(ib)
+                if not dirigido:
+                    adj[ib].append(ia)
+        dists = [-1] * n
+        start = idx_map.get(origem, 0)
+        dists[start] = 0
+        fila = [start]
+        while fila:
+            u = fila.pop(0)
+            for w in adj[u]:
+                if dists[w] == -1:
+                    dists[w] = dists[u] + 1
+                    fila.append(w)
+    contadores = {}
+    pontos = []
+    for i, v in enumerate(vertices):
+        ang = (i * 2.0 * math.pi) / n
+        g = (grupos.index(v.get("grupo", 1)) * 2.0 * math.pi) / max(1, len(grupos))
+        nivel = dists[i]
+        j = contadores.get(nivel, 0)
+        contadores[nivel] = j + 1
+        x, y, z = 7.0 * math.cos(ang), 7.0 * math.sin(ang), 0.0
+        if tipo == "force":
+            z = 4.0 * math.sin(ang * 3.0 + 0.3)
+        elif tipo == "sphere":
+            if plano2d:
+                cols = math.ceil(math.sqrt(n))
+                x, y, z = float(i % cols), float(-(i // cols)), 0.0
+            else:
+                yy = 1.0 - (2.0 * (i + 0.5)) / n
+                r = math.sqrt(max(0.0, 1.0 - yy * yy))
+                x, y, z = r * math.cos(i * 2.4), yy, r * math.sin(i * 2.4)
+        elif tipo == "spiral":
+            x, y, z = math.cos(i * 0.9) * 4.0, i - n / 2.0, math.sin(i * 0.9) * 4.0
+        elif tipo == "groups":
+            x = math.cos(g) * 6.0 + math.cos(i * 2.4) * 2.0
+            y = math.sin(g) * 6.0 + math.sin(i * 2.4) * 2.0
+            z = math.sin(i)
+        elif tipo == "layers":
+            x, y, z = float((i % 4) * 3), float(-(i // 4) * 3), float((i % 3) * 2)
+        elif tipo == "levels":
+            total_n = sum(1 for val in dists if val == nivel)
+            x, y, z = nivel * 4.0, 3.0 * (j - (total_n - 1) / 2.0), nivel * 1.5
+        pontos.append([x, y, 0.0 if plano2d else z])
+    if tipo == "force":
+        pares = [(idx_map[a["de"]], idx_map[a["para"]]) for a in arestas if a["de"] in idx_map and a["para"] in idx_map]
+        _grafo_distribuir_forcas(pontos, pares)
+    else:
+        _grafo_normalizar(pontos, 7.7)
+    saida = []
+    for i, v in enumerate(vertices):
+        nv = dict(v)
+        if not nv.get("fixo"):
+            nv["x"], nv["y"] = pontos[i][0], pontos[i][1]
+            nv["z"] = v.get("z", 0) if plano2d else pontos[i][2]
+        saida.append(nv)
+    return saida
+
+
+def _grafo_gerar(modelo, params_raw, plano="3d", semente=None):
+    import random
+    rng = random.Random(semente)
+    padroes = {
+        "tree": {"n": 12, "branch": 2},
+        "bipartite": {"left": 5, "right": 5},
+        "neural": {"layers": "3,5,2", "density": 0.7},
+        "smallworld": {"n": 16, "k": 4, "rewire": 0.15},
+        "random": {"n": 16, "p": 0.2},
+        "hypercube": {"dim": 3},
+        "grid": {"x": 3, "y": 3, "z": 2},
+        "communities": {"groups": 3, "each": 5, "inside": 0.7, "outside": 0.08},
+        "complete": {"n": 8},
+        "ring": {"n": 12},
+        "star": {"n": 12},
+    }
+    nomes = {
+        "tree": "Árvore", "bipartite": "Bipartido", "neural": "Rede neural",
+        "smallworld": "Pequeno mundo", "random": "Aleatório", "hypercube": "Hipercubo",
+        "grid": "Grade 3D", "communities": "Comunidades", "complete": "Completo",
+        "ring": "Anel", "star": "Estrela",
+    }
+    cfg = dict(padroes[modelo])
+    for item in params_raw:
+        if "=" not in item:
+            falhar("Use --param chave=valor.")
+        k, v = item.split("=", 1)
+        if k not in cfg:
+            falhar("Parâmetro desconhecido para %s: %s." % (modelo, k))
+        cfg[k] = v if k == "layers" else (float(v) if isinstance(cfg[k], float) else int(v))
+    if modelo == "hypercube":
+        n = 2 ** int(cfg["dim"])
+    elif modelo == "grid":
+        n = int(cfg["x"]) * int(cfg["y"]) * int(cfg["z"])
+    elif modelo == "bipartite":
+        n = int(cfg["left"]) + int(cfg["right"])
+    elif modelo == "communities":
+        n = int(cfg["groups"]) * int(cfg["each"])
+    elif modelo == "neural":
+        camadas = [int(x) for x in str(cfg["layers"]).split(",")]
+        if len(camadas) < 2 or any(c < 1 for c in camadas):
+            falhar("Camadas inválidas em --param layers.")
+        n = sum(camadas)
+    else:
+        n = int(cfg["n"])
+    if n < 1 or n > 64:
+        falhar("Número de vértices fora do limite (1..64).")
+    vertices = []
+    for i in range(n):
+        grupo = (1 if i < int(cfg["left"]) else 2) if modelo == "bipartite" else (
+            (i // int(cfg["each"])) + 1 if modelo == "communities" else 1
+        )
+        vertices.append({"id": "V%d" % (i + 1), "x": 0.0, "y": 0.0, "z": 0.0, "grupo": grupo})
+    arestas = []
+    pares = set()
+    def ligar(a, b):
+        if a == b:
+            return
+        chave = (a, b) if a < b else (b, a)
+        if chave in pares:
+            return
+        pares.add(chave)
+        arestas.append({"de": vertices[a]["id"], "para": vertices[b]["id"], "peso": 1})
+    if modelo == "tree":
+        b = max(1, int(cfg["branch"]))
+        for i in range(1, n):
+            ligar((i - 1) // b, i)
+    elif modelo == "bipartite":
+        for i in range(int(cfg["left"])):
+            for j in range(int(cfg["left"]), n):
+                ligar(i, j)
+    elif modelo == "neural":
+        camadas = [int(x) for x in str(cfg["layers"]).split(",")]
+        off = 0
+        for z in range(len(camadas) - 1):
+            for i in range(off, off + camadas[z]):
+                vertices[i]["grupo"] = z + 1
+            for i in range(off + camadas[z], off + camadas[z] + camadas[z + 1]):
+                vertices[i]["grupo"] = z + 2
+            for i in range(off, off + camadas[z]):
+                for j in range(off + camadas[z], off + camadas[z] + camadas[z + 1]):
+                    if rng.random() < float(cfg["density"]):
+                        ligar(i, j)
+            off += camadas[z]
+    elif modelo == "hypercube":
+        dim = int(cfg["dim"])
+        for i in range(n):
+            for bit in range(dim):
+                if not (i & (1 << bit)):
+                    ligar(i, i ^ (1 << bit))
+    elif modelo == "grid":
+        X, Y, Z = int(cfg["x"]), int(cfg["y"]), int(cfg["z"])
+        for z in range(Z):
+            for y in range(Y):
+                for x in range(X):
+                    i = x + X * (y + Y * z)
+                    if x + 1 < X: ligar(i, i + 1)
+                    if y + 1 < Y: ligar(i, i + X)
+                    if z + 1 < Z: ligar(i, i + X * Y)
+    elif modelo == "communities":
+        for i in range(n):
+            for j in range(i + 1, n):
+                prob = float(cfg["inside"]) if vertices[i]["grupo"] == vertices[j]["grupo"] else float(cfg["outside"])
+                if rng.random() < prob:
+                    ligar(i, j)
+    elif modelo == "complete":
+        for i in range(n):
+            for j in range(i + 1, n):
+                ligar(i, j)
+    elif modelo == "star":
+        for i in range(1, n):
+            ligar(0, i)
+    elif modelo in ("ring", "smallworld"):
+        k = 2 if modelo == "ring" else min(n - 1, int(cfg["k"]))
+        for i in range(n):
+            for d in range(1, k // 2 + 1):
+                ligar(i, (i + d) % n)
+        if modelo == "smallworld":
+            for e in list(arestas):
+                if rng.random() < float(cfg["rewire"]):
+                    arestas.remove(e)
+                    b = rng.randrange(n)
+                    alvo = vertices[b]["id"]
+                    if alvo != e["de"] and not any(
+                        (x["de"] == e["de"] and x["para"] == alvo) or (x["de"] == alvo and x["para"] == e["de"])
+                        for x in arestas
+                    ):
+                        arestas.append({"de": e["de"], "para": alvo, "peso": 1})
+    elif modelo == "random":
+        for i in range(n):
+            for j in range(i + 1, n):
+                if rng.random() < float(cfg["p"]):
+                    ligar(i, j)
+    dirigido = modelo == "neural"
+    vertices = _grafo_layout(vertices, arestas, "circle" if modelo == "ring" else "force", plano=plano, dirigido=dirigido)
+    return {
+        "titulo": nomes[modelo],
+        "dirigido": dirigido,
+        "pesos": True,
+        "plano": plano,
+        "vertices": vertices,
+        "arestas": arestas,
+        "origem": vertices[0]["id"] if vertices else "",
+        "destino": vertices[-1]["id"] if vertices else "",
+        "passo": 0,
+    }
+
+
+def exportar_grafo_v1(d):
+    header = {
+        "f": "grafo",
+        "v": 1,
+        "titulo": d.get("titulo") or "Grafo",
+        "dirigido": d.get("dirigido", True),
+        "pesos": d.get("pesos", True),
+        "plano": d.get("plano", "2d"),
+        "modo": d.get("modoInicial", "construir"),
+        "zoom": max(0.4, min(2.22, d.get("zoom", 1))),
+        "giro": d.get("giro", 25),
+        "inclinacao": d.get("inclinacao", 20),
+        "rolagem": d.get("rolagem", 0),
+        "dx": d.get("dx", 0),
+        "dy": d.get("dy", 0),
+        "dz": d.get("dz", 0),
+        "algoritmo": d.get("algoritmo", "BFS"),
+        "velocidade": d.get("velocidade", 800),
+        "saltos": d.get("saltos", 2),
+        "profundidade": d.get("profundidade", 100),
+        "ocultar": d.get("ocultarExterior", False),
+        "distancias": d.get("mostrarDistancias", False),
+    }
+    if d.get("origem"):
+        header["origem"] = d["origem"]
+    if d.get("destino"):
+        header["destino"] = d["destino"]
+    if d.get("passo", 0) > 0:
+        header["passo"] = d["passo"]
+    linhas = [header]
+    for v in d.get("vertices", []):
+        linhas.append({"tipo": "vertice", **v})
+    for a in d.get("arestas", []):
+        linhas.append({"tipo": "aresta", **a})
+    return "\n".join(json.dumps(l, ensure_ascii=False, separators=(",", ":")) for l in linhas) + "\n"
+
+
+def montar_grafo(args, atual=None):
+    """Cria, importa ou modifica dados de um bloco de grafos com validação completa."""
+    avisos = []
+    if args.arquivo:
+        texto = ler_texto(args.arquivo)
+        try:
+            dados = json.loads(texto)
+        except json.JSONDecodeError:
+            dados = None
+        if dados is None or isinstance(dados, dict) and "f" in dados:
+            itens = [ler_json(linha) for linha in texto.splitlines() if linha.strip()]
+            if not itens or not all(isinstance(r, dict) for r in itens):
+                falhar("Esperava registros de grafo.")
+            dados = itens[0]
+            if dados.pop("f", None) != "grafo" or dados.pop("v", None) != 1:
+                falhar("Formato avulso desconhecido. Esperava grafo v1.")
+            if "modo" in dados:
+                modo = dados.pop("modo")
+                if modo in ("construir", "explorar", "demonstrar"):
+                    dados["modoInicial"] = modo
+                avisos.append("O campo modo foi convertido para modoInicial.")
+            for campo in ("reproduzir", "painel", "apresentar", "selecao"):
+                if campo in dados:
+                    dados.pop(campo)
+                    avisos.append("O campo %s é exclusivo do protótipo." % campo)
+            if "ocultar" in dados:
+                dados["ocultarExterior"] = dados.pop("ocultar")
+            if "distancias" in dados:
+                dados["mostrarDistancias"] = dados.pop("distancias")
+            if dados.get("passo") == "fim":
+                dados["passo"] = 10000
+            if "vertices" in dados or "arestas" in dados:
+                falhar("No grafo v1, use uma linha por vértice ou aresta.")
+            dados.update(vertices=[], arestas=[])
+            for numero, item in enumerate(itens[1:], 2):
+                tipo = item.pop("tipo", None)
+                if tipo not in ("vertice", "aresta"):
+                    falhar("Registro de grafo inválido na posição %d." % numero)
+                if tipo == "vertice" and "z" not in item:
+                    item["z"] = 0
+                if tipo == "aresta" and "peso" not in item:
+                    item["peso"] = 1
+                dados["vertices" if tipo == "vertice" else "arestas"].append(item)
+    elif args.gerar:
+        dados = _grafo_gerar(args.gerar, args.param, plano=args.plano or (atual or {}).get("plano", "3d"), semente=args.semente)
+    elif atual is not None:
+        dados = json.loads(json.dumps(atual))
+    else:
+        dados = {"titulo": "", "dirigido": True, "pesos": True, "plano": "2d", "vertices": [], "arestas": []}
+
+    dados.setdefault("vertices", [])
+    dados.setdefault("arestas", [])
+
+    # Configurações gerais e câmera
+    for attr, campo in (
+        ("titulo", "titulo"), ("plano", "plano"), ("modo_inicial", "modoInicial"),
+        ("algoritmo", "algoritmo"), ("origem", "origem"), ("destino", "destino"),
+        ("passo", "passo"), ("saltos", "saltos"), ("velocidade", "velocidade"),
+        ("profundidade", "profundidade"), ("zoom", "zoom"), ("giro", "giro"),
+        ("inclinacao", "inclinacao"), ("rolagem", "rolagem"),
+        ("dx", "dx"), ("dy", "dy"), ("dz", "dz"),
+    ):
+        val = getattr(args, attr, None)
+        if val is not None:
+            dados[campo] = val
+    for attr, campo in (
+        ("dirigido", "dirigido"), ("pesos", "pesos"), ("por_etapas", "porEtapas"),
+        ("ocultar_exterior", "ocultarExterior"), ("mostrar_distancias", "mostrarDistancias"),
+    ):
+        val = _grafo_bool(getattr(args, attr, None))
+        if val is not None:
+            dados[campo] = val
+
+    # Adicionar vértices
+    for spec in args.add_vertice:
+        if ":" in spec:
+            vid, coords = spec.split(":", 1)
+            partes = [float(p) for p in coords.split(",")]
+            if len(partes) != 3:
+                falhar("--add-vertice exige ID ou ID:x,y,z.")
+            x, y, z = partes
+        else:
+            vid, x, y, z = spec, 0.0, 0.0, 0.0
+        v = {"id": vid, "x": x, "y": y, "z": z}
+        if args.rotulo is not None and not args.edit_vertice and not args.edit_aresta: v["rotulo"] = args.rotulo
+        if args.cor is not None and not args.edit_vertice and not args.edit_aresta: v["cor"] = args.cor
+        if args.grupo is not None and not args.edit_vertice: v["grupo"] = args.grupo
+        if args.forma is not None and not args.edit_vertice: v["forma"] = args.forma
+        if args.tamanho is not None and not args.edit_vertice: v["tamanho"] = args.tamanho
+        if args.fixo is not None and not args.edit_vertice: v["fixo"] = _grafo_bool(args.fixo)
+        if args.icone is not None and not args.edit_vertice: v["icone"] = args.icone
+        if args.modelo is not None and not args.edit_vertice: v["modelo"] = args.modelo
+        dados["vertices"].append(v)
+
+    # Editar vértice
+    if args.edit_vertice:
+        alvo = next((v for v in dados["vertices"] if v["id"] == args.edit_vertice), None)
+        if alvo is None:
+            falhar("Vértice inexistente: %s." % args.edit_vertice)
+        for attr in ("x", "y", "z", "rotulo", "cor", "grupo", "forma", "tamanho", "icone", "modelo"):
+            val = getattr(args, attr, None)
+            if val is not None:
+                if attr in ("icone", "modelo") and val == "":
+                    alvo.pop(attr, None)
+                else:
+                    alvo[attr] = val
+        if args.fixo is not None:
+            alvo["fixo"] = _grafo_bool(args.fixo)
+
+    # Editar aresta (antes de renomear, para usar os IDs atuais)
+    if args.edit_aresta:
+        if ":" not in args.edit_aresta:
+            falhar("--edit-aresta exige DE:PARA.")
+        de, para = args.edit_aresta.split(":", 1)
+        dirigido = dados.get("dirigido", True)
+        alvo = next(
+            (a for a in dados["arestas"] if (a["de"] == de and a["para"] == para) or (not dirigido and a["de"] == para and a["para"] == de)),
+            None,
+        )
+        if alvo is None:
+            falhar("Aresta inexistente: %s." % args.edit_aresta)
+        if args.peso is not None: alvo["peso"] = args.peso
+        if args.cor is not None: alvo["cor"] = args.cor
+        if args.rotulo is not None: alvo["rotulo"] = args.rotulo
+
+    # Renomear vértices
+    for spec in args.renomear_vertice:
+        if "=" not in spec:
+            falhar("Use --renomear-vertice ANTIGO=NOVO.")
+        antigo, novo = spec.split("=", 1)
+        if not any(v["id"] == antigo for v in dados["vertices"]):
+            falhar("Vértice inexistente: %s." % antigo)
+        if any(v["id"] == novo for v in dados["vertices"]):
+            falhar("Já existe vértice com id %s." % novo)
+        for v in dados["vertices"]:
+            if v["id"] == antigo:
+                v["id"] = novo
+        for a in dados["arestas"]:
+            if a["de"] == antigo: a["de"] = novo
+            if a["para"] == antigo: a["para"] = novo
+        if dados.get("origem") == antigo: dados["origem"] = novo
+        if dados.get("destino") == antigo: dados["destino"] = novo
+
+    # Remover vértices
+    if args.rm_vertice:
+        remover = set(args.rm_vertice)
+        dados["vertices"] = [v for v in dados["vertices"] if v["id"] not in remover]
+        dados["arestas"] = [a for a in dados["arestas"] if a["de"] not in remover and a["para"] not in remover]
+        if dados.get("origem") in remover:
+            dados["origem"] = dados["vertices"][0]["id"] if dados["vertices"] else ""
+        if dados.get("destino") in remover:
+            dados["destino"] = dados["vertices"][-1]["id"] if dados["vertices"] else ""
+
+    # Adicionar arestas
+    for spec in args.add_aresta:
+        partes = spec.split(":")
+        if len(partes) not in (2, 3):
+            falhar("--add-aresta exige DE:PARA ou DE:PARA:PESO.")
+        a = {"de": partes[0], "para": partes[1], "peso": float(partes[2]) if len(partes) == 3 else 1.0}
+        dados["arestas"].append(a)
+
+    # Remover arestas
+    for spec in args.rm_aresta:
+        if ":" not in spec:
+            falhar("--rm-aresta exige DE:PARA.")
+        de, para = spec.split(":", 1)
+        dirigido = dados.get("dirigido", True)
+        dados["arestas"] = [
+            a for a in dados["arestas"]
+            if not ((a["de"] == de and a["para"] == para) or (not dirigido and a["de"] == para and a["para"] == de))
+        ]
+
+    # Layout espacial
+    if args.layout:
+        dados["vertices"] = _grafo_layout(
+            dados["vertices"],
+            dados["arestas"],
+            args.layout,
+            plano=dados.get("plano", "2d"),
+            dirigido=dados.get("dirigido", True),
+            origem=dados.get("origem", ""),
+        )
+
+    # Garante origem/destino válidos quando vértices existem
+    ids = [v["id"] for v in dados["vertices"]]
+    if ids:
+        if "origem" not in dados or dados["origem"] == "":
+            dados["origem"] = ids[0]
+        if "destino" not in dados or dados["destino"] == "":
+            dados["destino"] = ids[-1]
+
+    registro = {"i": args.bloco, "T": "grafos", "d": dados}
+    esquema, tipos = carregar_esquema()
+    if "grafos" not in tipos:
+        falhar("Atualize deck.schema.json para incluir o bloco grafos.")
+    ramo = tipos["grafos"]
+    erro = (conferir_valores(registro, "grafo") or erro_do_esquema(registro, ramo, esquema, "grafo")
+            or erro_semantico(registro, ramo, set(), []))
+    if erro:
+        falhar(erro)
+    return registro, avisos
 
 
 def executar(args):
@@ -1506,6 +2091,9 @@ def executar(args):
             falhar("ID de bloco inválido: use [a-z][a-z0-9-]*.")
         dados, aparencia, avisos = montar_lista(args)
         registro = {"i": args.bloco, "T": "lista", "d": dados, **({"aparencia": aparencia} if aparencia else {})}
+        return {"ok": True, "registro": registro, "avisos": avisos}
+    if args.comando == "grafo" and not args.slide:
+        registro, avisos = montar_grafo(args)
         return {"ok": True, "registro": registro, "avisos": avisos}
     if args.comando == "timeline" and not args.slide:
         if not re.fullmatch(r"[a-z][a-z0-9-]*", args.bloco):
@@ -1543,12 +2131,43 @@ def executar(args):
             proprio = os.path.realpath(args.arquivo) == os.path.realpath(DECK)
             validado = validar_offline(proposta, None if proprio else alvos_conhecidos(texto))
         return {**resultado, "validacao": validado}
-    if args.comando in ("lista", "timeline", "texto") and not args.base:
+    if args.comando == "grafo" and args.slide and (args.inspecionar or args.exportar_v1 is not None):
+        _, item = selecionar(itens, args.slide, args.bloco)
+        if item.get("T") != "grafos":
+            falhar("Escolha um bloco de grafos.")
+        d = item.get("d", {})
+        if args.exportar_v1 is not None:
+            ndjson_v1 = exportar_grafo_v1(d)
+            if args.exportar_v1 != "-":
+                Path(args.exportar_v1).write_text(ndjson_v1, encoding="utf-8")
+            return {**resultado, "ndjson": ndjson_v1}
+        return {
+            **resultado,
+            "bloco": args.bloco,
+            "vertices": len(d.get("vertices", [])),
+            "arestas": len(d.get("arestas", [])),
+            "dirigido": d.get("dirigido", True),
+            "plano": d.get("plano", "2d"),
+            "algoritmo": d.get("algoritmo", "BFS"),
+            "origem": d.get("origem", ""),
+            "destino": d.get("destino", ""),
+            "passo": d.get("passo", 0),
+            "dados": d,
+        }
+    if args.comando in ("lista", "timeline", "texto", "grafo") and not args.base:
         falhar("Com --slide, informe --base (a revisão lida em listar ou ler).")
     if args.base != base:
         falhar("A revisão mudou. Leia o deck atual antes de preparar outra alteração.")
     avisos = []
-    if args.comando == "timeline":
+    if args.comando == "grafo":
+        indice, item = selecionar(itens, args.slide, args.bloco)
+        if item["T"] != "grafos":
+            falhar("Escolha um bloco de grafos.")
+        registro, avisos = montar_grafo(args, item.get("d"))
+        item["d"] = registro["d"]
+        linhas[indice] = linha_json(item, linhas[indice])
+        proposto = "".join(linhas)
+    elif args.comando == "timeline":
         indice, item = selecionar(itens, args.slide, args.bloco)
         if item.get("T") != "timeline":
             falhar("O bloco %s é do tipo %s, não timeline." % (args.bloco, item.get("T")))

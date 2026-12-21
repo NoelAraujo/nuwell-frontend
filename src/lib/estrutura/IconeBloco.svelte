@@ -100,6 +100,11 @@
     <path class="f" d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8Z" />
     <path class="m" d="M18 13.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z" />
     <circle class="f" cx="5" cy="19" r="1.2" />
+  {:else if tipo === 'grafos'}
+    <path class="s" d="M5 7 18 5 12 19 5 7 20 15" />
+    {#each [[5, 7], [18, 5], [12, 19], [20, 15]] as ponto}
+      <circle class="s" cx={ponto[0]} cy={ponto[1]} r="2.4" />
+    {/each}
   {:else if tipo === 'formas'}
     <circle class="m" cx="8.6" cy="15.2" r="5" />
     <path class="f" d="M15.4 3.6l5.4 9.4H10Z" />
