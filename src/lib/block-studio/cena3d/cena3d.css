@@ -1,0 +1,162 @@
+/* Ajustes do estúdio genérico para o editor de cenas 3D: colunas sem desperdício e palco que ocupa a prévia toda. */
+.block-studio-reference .titulo-editor .studio-body.studio-body--cena3d {
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+.block-studio-reference .titulo-editor .studio-body--cena3d .preview-toolbar {
+  padding: 8px 12px;
+}
+.block-studio-reference .titulo-editor .preview--cena3d .preview-canvas {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+.block-studio-reference .titulo-editor .studio-body--cena3d .cena3d-editor-host {
+  position: absolute;
+  inset: 0;
+}
+.block-studio-reference .titulo-editor .studio-body--cena3d .settings-panel .panel-content {
+  min-height: 0;
+}
+.block-studio-reference .titulo-editor .studio-body--cena3d .studio-tool .studio-controls {
+  max-height: none;
+  padding: 0;
+}
+@media (max-width: 850px) {
+  .block-studio-reference .titulo-editor .studio-body.studio-body--cena3d {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+@media (max-width: 650px) {
+  .block-studio-reference .titulo-editor .preview--cena3d .preview-canvas {
+    height: min(72dvh, 640px);
+    min-height: 420px;
+  }
+  .block-studio-reference .titulo-editor .studio-body--cena3d .preview {
+    min-height: 0;
+  }
+}
+
+/* A janela de edição usa a mesma bancada do mockup. A prévia do slide mantém os controles gerais. */
+dialog.block-studio-reference.formas3d {
+  container: formas / inline-size;
+  --accent: #5845d9;
+  --accent-hover: #4534b8;
+  --accent-soft: #eeebff;
+  --surface-sunken: #f7f9fc;
+  --line: #dfe3eb;
+  --line-mid: #dfe3eb;
+  --muted: #5a6479;
+}
+[data-theme='dark'] dialog.block-studio-reference.formas3d {
+  --accent: #a99bff;
+  --accent-hover: #9785ff;
+  --accent-soft: #353050;
+  --surface-sunken: #171922;
+  --line: #383c4d;
+  --line-mid: #44495f;
+  --muted: #b2b7cb;
+}
+[data-theme='dark'] .formas3d .titulo-editor button.primary {
+  color: #16132a;
+}
+dialog.block-studio-reference.formas3d.maximizada3d {
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+}
+.formas3d.maximizada3d .studio-resize,
+.formas3d .titulo-editor .preview--cena3d .preview-toolbar {
+  display: none;
+}
+.formas3d .titulo-editor .studio-header {
+  min-height: 52px;
+  padding: 0 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.formas3d .titulo-editor .studio-body.studio-body--cena3d {
+  grid-template-columns: minmax(0, 1fr) 304px;
+}
+.formas3d .titulo-editor .studio-body--cena3d .panel-content {
+  padding: 0;
+  scrollbar-width: thin;
+}
+.formas3d .titulo-editor .cena3d-abas {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: var(--layer-editor);
+}
+.formas3d .titulo-editor .c3p-deslizante {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 106px;
+  align-items: center;
+  padding-block: 4px;
+  gap: 10px;
+}
+.formas3d .titulo-editor .c3p-deslizante .settings-slider-row {
+  padding: 0;
+  min-width: 0;
+  gap: 4px;
+}
+.formas3d .titulo-editor .c3p-deslizante .settings-slider-limits,
+.formas3d .titulo-editor .c3p-deslizante .number-value-reset {
+  display: none;
+}
+.formas3d .titulo-editor .c3p-deslizante .number-value-input {
+  min-width: 0;
+  width: 100%;
+  grid-template-columns: 26px minmax(0, 1fr) 26px;
+}
+.formas3d .titulo-editor .c3p-deslizante .number-value-button {
+  min-width: 0;
+  width: 26px;
+  padding: 0;
+}
+.formas3d
+  .titulo-editor:has(.barra-formas.apresentando)
+  :is(.settings-panel, .cena3d-na-cena, .cena3d-gaveta-botao, .cena3d-faixa-acoes) {
+  display: none;
+}
+.formas3d .titulo-editor:has(.barra-formas.apresentando) :is(.studio-body.studio-body--cena3d, .cena3d-editor) {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container formas (max-width: 950px) {
+  .formas3d .titulo-editor .studio-body.studio-body--cena3d {
+    grid-template-columns: minmax(0, 1fr) 275px;
+  }
+  .formas3d .titulo-editor .cena3d-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.formas3d .titulo-editor .c3p .c3p-cabecalho {
+  top: 44px;
+}
+.formas3d .titulo-editor .c3p-deslizante .settings-row.settings-slider-row {
+  display: contents;
+}
+.formas3d .titulo-editor .c3p-deslizante .settings-slider-value {
+  grid-area: 1 / 2;
+  justify-self: end;
+}
+.formas3d .titulo-editor .c3p-deslizante .settings-slider-row > input {
+  grid-area: 2 / 1;
+  min-width: 0;
+}
+.formas3d .titulo-editor .c3p-deslizante .number-value-input {
+  grid-area: 2 / 2;
+}
+.formas3d .titulo-editor .c3p-deslizante .settings-slider-row > div:first-child {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.formas3d .titulo-editor .c3p .c3p-deslizante {
+  row-gap: 0;
+}
+.formas3d .titulo-editor .c3p-leituras dd {
+  white-space: nowrap;
+}
