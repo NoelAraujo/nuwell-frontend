@@ -205,7 +205,7 @@
     },
     {
       "path": "packages/core/src/semantic/coords/evaluate.ts",
-      "sha256": "ad7057becade28589dd949e5763bf86bd47fc2b42f729f807134685bc52227f2",
+      "sha256": "6a4dc54e1974bcbcd58eb9b05fa66ca23f4ddcc64639cfd0ed60c928206d93bc",
       "upstream_sha256": "dbe907d79a0cd3affc142179e1d0ee5cafa80ef19bbc9adc524ec5c9157f8a68"
     },
     {
@@ -672,7 +672,7 @@
     {
       "file": "origem/packages/core/src/semantic/coords/evaluate.ts",
       "patch": "nuwell-eixo-z.patch",
-      "reason": "aplica a componente z às coordenadas"
+      "reason": "aplica a componente z às coordenadas, inclusive relativas, e avança o ponto atual em toda coordenada absoluta"
     },
     {
       "file": "origem/packages/core/src/semantic/style/apply-kv.ts",

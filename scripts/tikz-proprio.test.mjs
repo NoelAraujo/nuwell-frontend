@@ -57,6 +57,30 @@ test('compilador próprio mantém estrutura, dimensão e limites dos 15 exemplos
   }
 });
 
+test('o trecho depois de uma curva parte do fim dela, e coordenadas 3D relativas somam ao ponto atual', async () => {
+  const nucleo = await carregarNucleoTikz();
+  const tracos = (corpo) =>
+    compilarTikzPreparadoSincrono(
+      { source: `\\begin{tikzpicture}${corpo}\\end{tikzpicture}`, libraries: [], packages: [] },
+      nucleo,
+    ).figura.elementos.flatMap((e) => e.trechos.map((t) => [t.pontos[0], t.pontos.at(-1)]));
+  const perto = (obtido, esperado, corpo) => {
+    assert.equal(obtido.length, esperado.length, corpo);
+    obtido.flat(2).forEach((v, i) => assert.ok(Math.abs(v - esperado.flat(2)[i]) < 1e-3, `${corpo}: ${obtido}`));
+  };
+  const inteiro = [[[0, 0, 0], [4, 0, 1]]]; // prettier-ignore
+  for (const corpo of [
+    '\\draw (0,0,0) .. controls (1,1,0) and (2,1,0) .. (3,0,0) -- (4,0,1);',
+    '\\coordinate (B) at (3,0); \\draw (0,0) .. controls (1,1) and (2,1) .. (B) -- (4,0,1);',
+    '\\draw (0,0,0) -- (1,0,0) -- ++(2,0,0) -- ++(1,0,1);',
+    '\\draw (0,0,0) sin (1,1,0) cos (2,0,0) -- (4,0,1);',
+  ])
+    perto(tracos(corpo), inteiro, corpo);
+  // Dentro de um escopo deslocado, só a coordenada absoluta recebe o deslocamento.
+  const deslocado = '\\begin{scope}[shift={(1,0)}]\\draw (0,0,0) -- ++(2,0,3);\\end{scope}';
+  perto(tracos(deslocado), [[[1, 0, 0], [3, 0, 3]]], deslocado); // prettier-ignore
+});
+
 test('limita fonte e quantidade expandida e preserva avisos estruturados', async () => {
   const nucleo = await carregarNucleoTikz();
   assert.throws(

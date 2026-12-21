@@ -31,7 +31,7 @@ index 87a8aa3..827b122 100644
  /** Source coordinates remain cm-equivalent pt; dimensional components skip the basis. */
  export function coordinateTransform(
 diff --git a/packages/core/src/semantic/coords/evaluate.ts b/packages/core/src/semantic/coords/evaluate.ts
-index 39fbe1d..99534e6 100644
+index 39fbe1d..3d30626 100644
 --- a/packages/core/src/semantic/coords/evaluate.ts
 +++ b/packages/core/src/semantic/coords/evaluate.ts
 @@ -1,5 +1,5 @@
@@ -41,7 +41,83 @@ index 39fbe1d..99534e6 100644
  import type { CoordinateSpelling } from "../site-context.js";
  import type { CoordinateForm, CoordinateItem } from "../../ast/types.js";
  import { pt } from "../../coords/scalars.js";
-@@ -200,16 +200,22 @@ export function evaluateCoordinate(item: CoordinateItem, context: SemanticContex
+@@ -68,6 +68,10 @@ export function evaluateTransformCoordinate(raw: string, context: SemanticContex
+   return evaluateRawCoordinate(raw, localContext).world;
+ }
+ 
++// Nuwell: uma coordenada absoluta também vira o ponto atual; só `+` não vira. Sem isso, o trecho depois de
++// `.. controls .. (x,y,z)` ou `.. (nome)` partia do ponto anterior à curva.
++function advancesCurrentPoint(item: CoordinateItem): boolean { return item.relativePrefix !== "+"; }
++
+ export function evaluateCoordinate(item: CoordinateItem, context: SemanticContext): EvaluatedCoordinate {
+   const diagnostics: string[] = [];
+   const frame = currentFrame(context);
+@@ -78,24 +82,24 @@ export function evaluateCoordinate(item: CoordinateItem, context: SemanticContex
+     const perpendicular = tryEvaluatePerpendicularCoordinate(rawName, context);
+     if (perpendicular?.point) {
+       diagnostics.push(...perpendicular.diagnostics);
+-      return worldOnlyCoordinate("named", perpendicular.point, diagnostics, item.relativePrefix === "++", "perpendicular");
++      return worldOnlyCoordinate("named", perpendicular.point, diagnostics, advancesCurrentPoint(item), "perpendicular");
+     }
+ 
+     const intersection = tryEvaluateIntersectionCoordinate(rawName, context);
+     if (intersection?.point) {
+       diagnostics.push(...intersection.diagnostics);
+-      return worldOnlyCoordinate("named", intersection.point, diagnostics, item.relativePrefix === "++", "intersection");
++      return worldOnlyCoordinate("named", intersection.point, diagnostics, advancesCurrentPoint(item), "intersection");
+     }
+ 
+     const candidates = scopedNameCandidates(rawName, frame.namePrefix, frame.nameSuffix);
+     const named = candidates.map((candidate) => readNamedCoordinate(context, candidate)).find((candidate) => candidate != null) ?? null;
+     if (named) {
+-      return worldOnlyCoordinate("named", named, diagnostics, item.relativePrefix === "++", "named");
++      return worldOnlyCoordinate("named", named, diagnostics, advancesCurrentPoint(item), "named");
+     }
+ 
+     const numericNodeAnchor = tryResolveNumericNodeAnchor(rawName, context, frame.namePrefix, frame.nameSuffix);
+     if (numericNodeAnchor) {
+-      return worldOnlyCoordinate("named", numericNodeAnchor, diagnostics, item.relativePrefix === "++", "numeric-anchor");
++      return worldOnlyCoordinate("named", numericNodeAnchor, diagnostics, advancesCurrentPoint(item), "numeric-anchor");
+     }
+ 
+     diagnostics.push(`unknown-named-coordinate:${rawName}`);
+@@ -110,7 +114,7 @@ export function evaluateCoordinate(item: CoordinateItem, context: SemanticContex
+     );
+     return evaluatedCalc.point
+       ? {
+-          ...worldOnlyCoordinate("calc", evaluatedCalc.point, evaluatedCalc.diagnostics, item.relativePrefix === "++", "calc", item.relativePrefix),
++          ...worldOnlyCoordinate("calc", evaluatedCalc.point, evaluatedCalc.diagnostics, advancesCurrentPoint(item), "calc", item.relativePrefix),
+           frame: asFrameTransform(frame.transform)
+         }
+       : invalidCoordinate("calc", evaluatedCalc.diagnostics, item.relativePrefix === "++");
+@@ -141,7 +145,7 @@ export function evaluateCoordinate(item: CoordinateItem, context: SemanticContex
+         frameMatrix,
+         CANVAS_SPELLING,
+         diagnostics,
+-        item.relativePrefix === "++",
++        advancesCurrentPoint(item),
+         item.relativePrefix,
+         { ...(optionalX1 === undefined ? {} : { x: optionalX1 }), ...(optionalY2 === undefined ? {} : { y: optionalY2 }) }
+       );
+@@ -159,7 +163,7 @@ export function evaluateCoordinate(item: CoordinateItem, context: SemanticContex
+         "explicit",
+         worldPoint(pt(vertical.world.x), pt(horizontal.world.y)),
+         diagnostics,
+-        item.relativePrefix === "++",
++        advancesCurrentPoint(item),
+         "perpendicular"
+       );
+     }
+@@ -188,7 +192,7 @@ export function evaluateCoordinate(item: CoordinateItem, context: SemanticContex
+       return invalidCoordinate("explicit", diagnostics, item.relativePrefix === "++");
+     }
+ 
+-    return worldOnlyCoordinate("explicit", intersection, diagnostics, item.relativePrefix === "++", "intersection");
++    return worldOnlyCoordinate("explicit", intersection, diagnostics, advancesCurrentPoint(item), "intersection");
+   }
+ 
+   if (item.form === "xyz") {
+@@ -200,20 +204,36 @@ export function evaluateCoordinate(item: CoordinateItem, context: SemanticContex
        return invalidCoordinate("xyz", diagnostics, item.relativePrefix === "++");
      }
  
@@ -57,10 +133,20 @@ index 39fbe1d..99534e6 100644
 +    const zUnits = z / 28.4527559055;
 +    const zdx = zVector.x * zUnits;
 +    const zdy = zVector.y * zUnits;
-+    const xyzWorld = worldPoint(
++    const absolute = worldPoint(
 +      pt(xyWorld.x + frame.transform.a * zdx + frame.transform.c * zdy),
 +      pt(xyWorld.y + frame.transform.b * zdx + frame.transform.d * zdy)
 +    );
++    // Nuwell: `+(x,y,z)` e `++(x,y,z)` partem do ponto atual, sem a translação do escopo.
++    const base = item.relativePrefix ? context.currentPoint : null;
++    if (item.relativePrefix && !base) {
++      diagnostics.push("relative-coordinate-without-current-point");
++      return invalidCoordinate("xyz", diagnostics, item.relativePrefix === "++", item.relativePrefix);
++    }
++    const origin = applyFrameTransform(frameMatrix, frameLocalPoint(pt(0), pt(0)));
++    const xyzWorld = base
++      ? worldPoint(pt(base.x + absolute.x - origin.x), pt(base.y + absolute.y - origin.y))
++      : absolute;
      return transformedCoordinate(
        "xyz",
        localPt,
@@ -69,6 +155,11 @@ index 39fbe1d..99534e6 100644
        frameMatrix,
        UNITLESS_SPELLING,
        diagnostics,
+-      item.relativePrefix === "++"
++      advancesCurrentPoint(item)
+     );
+   }
+ 
 diff --git a/packages/core/src/semantic/style/apply-kv.ts b/packages/core/src/semantic/style/apply-kv.ts
 index 39a7ec6..2477620 100644
 --- a/packages/core/src/semantic/style/apply-kv.ts
