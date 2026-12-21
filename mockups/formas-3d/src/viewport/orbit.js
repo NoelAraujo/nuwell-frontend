@@ -1,9 +1,11 @@
 import { $, stage } from '../core/dom.js';
 import { commit } from '../core/history.js';
-import { editor } from '../core/state.js';
+import { select, selection } from '../core/selection.js';
+import { activeLayer, editor, isLocked } from '../core/state.js';
 import { selectLayer, setDrawingMode } from '../layers/actions.js';
-import { pickSolid, showPanel, syncInspector } from '../objects/inspector.js';
+import { showPanel, syncInspector } from '../objects/inspector.js';
 import { feedback } from '../objects/transfer.js';
+import { syncHint } from './hint.js';
 import { updateView } from './input.js';
 import { T, vec } from './three.js';
 
@@ -31,6 +33,14 @@ function interpolateView(from, to, t) {
   return setOrientation(values, orientation(from).slerp(orientation(to), t));
 }
 function orbitBy(dx, dy) {
+  if (editor.lockHorizon) {
+    // Mesa fixa (turntable): gira ao redor do eixo Z vertical e mantém o horizonte nivelado.
+    // dx e dy são incrementais (input.js atualiza drag.x/y a cada quadro).
+    editor.view[1] = ((((editor.view[1] + dx * 0.45 + 180) % 360) + 360) % 360) - 180;
+    editor.view[2] = Math.max(5, Math.min(88, editor.view[2] + dy * 0.4));
+    editor.view[4 + editor.layers.length] = 0;
+    return;
+  }
   // Screen Y points down. Premultiplying applies the change in view space.
   const distance = Math.hypot(dx, dy);
   if (!distance) return;
@@ -52,6 +62,17 @@ function recenter() {
   commit();
   feedback('Cena centralizada', true);
 }
+/** Traz o objeto selecionado para o meio da prévia. */
+function focusSelection() {
+  if (selection().kind !== 'solid') return recenter();
+  const [x, y] = editor.engine.centerOf(editor.solidId),
+    offset = 5 + editor.layers.length;
+  pan(
+    (editor.view[offset] || 0) + 0.5 - x / stage.clientWidth,
+    (editor.view[offset + 1] || 0) + 0.5 - y / stage.clientHeight,
+  );
+  commit();
+}
 let middleClick;
 function middleDown(e) {
   e.preventDefault();
@@ -72,6 +93,7 @@ function chosenSolids() {
     (l.objects || []).filter((o) => o.id === editor.solidId || extraSelection.has(o.id)).map((o) => ({ i, o })),
   );
 }
+const freeSolids = () => chosenSolids().filter(({ i, o }) => !isLocked(o, editor.layers[i]));
 function toggleSolid(i, o) {
   if (!o) return;
   const list = chosenSolids();
@@ -95,7 +117,19 @@ function refreshSelection() {
   const list = chosenSolids();
   $('groupStatus').hidden = editor.editing || list.length < 2;
   $('groupCount').textContent = list.length + ' selecionados';
-  editor.engine.highlight(list.length > 1 ? list.map((s) => s.o.id) : []);
+  const { kind, layer, id } = selection();
+  const targets =
+    kind === 'solid'
+      ? list.map((s) => ({ kind, layer: s.i, id: s.o.id }))
+      : kind === 'scene'
+        ? []
+        : kind === 'flow'
+          ? [layer, editor.layers.findIndex((l) => l.uid === activeLayer().target)]
+              .filter((i) => i >= 0)
+              .map((i) => ({ kind: 'layer', layer: i, id: null }))
+          : [{ kind, layer, id }];
+  editor.engine?.highlight(targets);
+  syncHint();
 }
 function transformSelection(dx, dy) {
   const angle = Math.hypot(dx, dy);
@@ -123,12 +157,13 @@ function modifiedDrag(e) {
     return true;
   }
   const hit = editor.engine.hit(e);
-  if (hit?.o && !chosenSolids().length) pickSolid(hit.i, hit.o);
-  editor.drag.objects = chosenSolids().map(({ o }) => {
+  if (hit?.o && !chosenSolids().length) select('solid', hit.i, hit.o.id);
+  editor.drag.objects = freeSolids().map(({ o }) => {
     const mesh = editor.engine.solids.get(o.id);
     return { o, q: mesh.quaternion.clone(), parent: mesh.parent.getWorldQuaternion(new T.Quaternion()) };
   });
-  if (!editor.drag.objects.length) feedback('Selecione um objeto 3D para girar', true);
+  if (!editor.drag.objects.length)
+    feedback(chosenSolids().length ? 'Bloqueado. Use L para desbloquear' : 'Selecione um objeto 3D para girar', true);
   return true;
 }
 function viewportWheel(e) {
@@ -137,14 +172,18 @@ function viewportWheel(e) {
   const amount = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1);
   if (!amount) return;
   if (e.ctrlKey) {
-    const list = chosenSolids();
-    if (!list.length) return feedback('Selecione um objeto 3D para redimensionar', true);
+    const list = freeSolids();
+    if (!list.length)
+      return feedback(
+        chosenSolids().length ? 'Bloqueado. Use L para desbloquear' : 'Selecione um objeto 3D para redimensionar',
+        true,
+      );
     const factor = Math.exp(-Math.max(-600, Math.min(600, amount)) * 0.001);
     for (const { o } of list) o.size3 = Math.max(8, Math.min(500, Math.round(o.size3 * factor * 100) / 100));
     editor.engine.update(editor.cameraProjection);
     syncInspector();
   } else {
-    editor.view[3] = Math.min(180, Math.max(40, editor.view[3] - amount * (e.shiftKey ? 0.016 : 0.08)));
+    editor.view[3] = Math.min(280, Math.max(40, editor.view[3] - amount * (e.shiftKey ? 0.016 : 0.08)));
     updateView();
   }
   commit();
@@ -154,6 +193,7 @@ export {
   chosenSolids,
   clearGroup,
   extraSelection,
+  focusSelection,
   interpolateView,
   middleDown,
   modifiedDrag,

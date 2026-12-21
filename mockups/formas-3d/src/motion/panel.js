@@ -1,10 +1,11 @@
 import { $ } from '../core/dom.js';
 import { commit, restore } from '../core/history.js';
+import { select } from '../core/selection.js';
 import { activeLayer, createLayer, editor } from '../core/state.js';
 import { setupEffects } from '../drawing/effects.js';
 import { refreshDesign } from '../layers/appearance.js';
 import { buildMotion, penPaths, player, readTikz } from './model.js';
-import { makeSolid, showPanel } from '../objects/inspector.js';
+import { makeSolid } from '../objects/inspector.js';
 import { feedback } from '../objects/transfer.js';
 
 let draft = null;
@@ -29,7 +30,7 @@ const defaultCSV = 't,x,y,z\n0,0,0,0\n1,2,1,3\n2,4,2,4\n3,6,3,3\n4,8,4,0';
 let loadedLayer, lastMotion;
 const fmt = (x) => (Math.abs(x) < 0.005 ? '0' : x.toFixed(2));
 function showValues(m, state, p, v, acc) {
-  $('run').textContent = state.playing ? 'Ⅱ Pausar' : '▶ Simular';
+  $('run').textContent = state.playing ? 'Pausar' : 'Simular';
   $('clock').textContent = fmt(state.time) + ' s';
   $('time').value = (1000 * (state.time - m.t0)) / (m.t1 - m.t0);
   $('readings').innerHTML = [
@@ -39,6 +40,10 @@ function showValues(m, state, p, v, acc) {
   ]
     .map(([name, val, c]) => '<b style="color:' + c + '">' + name + '</b> (' + val.toArray().map(fmt).join(', ') + ')')
     .join('<br>');
+}
+function fail(text) {
+  $('message').textContent = text;
+  $('message').classList.add('error');
 }
 function fillPaths(paths, choice = 0) {
   $('pathIndex').replaceChildren(...paths.map((p, i) => new Option(i + 1 + ' · ' + p.name, i)));
@@ -68,6 +73,7 @@ function form(method, m) {
   ['fx', 'fy', 'fz'].forEach((id, i) => ($(id).value = m?.formulas?.[i] ?? $(id).defaultValue));
   fillPaths(method === 'pen' ? penPaths() : m?.paths || [], m?.pathIndex);
   previewXYZ();
+  $('message').classList.remove('error');
   $('message').textContent =
     m?.warnings ||
     {
@@ -87,13 +93,23 @@ function syncLab() {
     $(id).previousElementSibling.lastElementChild.value = $(id).value + '°';
   }
   const body = $('bodyChoice'),
-    signature = JSON.stringify(l.objects || [], ['id', 'name']);
+    signature = JSON.stringify(l.objects || [], ['id', 'name', 'locked']);
   if (loadedLayer !== l || lastMotion !== m || body.dataset.signature !== signature) {
     body.dataset.signature = signature;
-    body.replaceChildren(new Option('Esfera guia', ''), ...(l.objects || []).map((o) => new Option(o.name, o.id)));
+    body.replaceChildren(
+      new Option('Esfera guia', ''),
+      ...(l.objects || []).map((o) => {
+        const option = new Option(o.name + (o.locked ? ' (bloqueado)' : ''), o.id);
+        // Um objeto bloqueado não pode passar a seguir uma trajetória.
+        option.disabled = !!o.locked && m?.body !== o.id;
+        return option;
+      }),
+    );
     body.value = m?.body || '';
   }
   if (loadedLayer === l && lastMotion === m) return;
+  // Quem está ajustando a equação continua com o grupo aberto ao aplicar.
+  if (loadedLayer !== l || !m) $('motionSource').open = !m;
   loadedLayer = l;
   lastMotion = m;
   form(m?.method || 'formula', m);
@@ -138,7 +154,7 @@ function physicsDemo(helix) {
   const data = JSON.stringify({ layers: [l], index: 0, steps: { frames, current: 0 } });
   restore(data);
   player(activeLayer().motion).time = m.t1 * 0.34;
-  showPanel('motion');
+  select('motion');
   commit();
   editor.engine.invalidate();
 }
@@ -146,18 +162,15 @@ function setupLab() {
   for (const b of document.querySelectorAll('[data-load]'))
     b.onclick = () => {
       const kind = b.dataset.load;
-      $('imports').open = false;
       if (kind === 'svg') {
-        $('styleTab').click();
+        select('layer');
         $('pick').click();
-      } else if (kind === 'glb') {
-        $('objectsTab').click();
-        $('modelButton').click();
-      } else {
-        $('motionTab').click();
-        form(kind, activeLayer().motion?.method === kind ? activeLayer().motion : null);
-        $('data').focus();
+        return;
       }
+      select('motion');
+      form(kind, activeLayer().motion?.method === kind ? activeLayer().motion : null);
+      $('motionSource').open = true;
+      $('data').focus();
     };
   $('physics').onclick = () => physicsDemo(false);
   $('helix').onclick = () => physicsDemo(true);
@@ -176,7 +189,7 @@ function setupLab() {
         steps: { frames: [{ name: 'Nuvem', values, initial: values }], current: 0 },
       }),
     );
-    showPanel('objects');
+    select('solid', 0, o.id);
     commit();
   };
   $('method').onchange = () => form($('method').value);
@@ -195,14 +208,14 @@ function setupLab() {
       $('message').textContent =
         m.paths.length + ' caminhos. ' + (m.warnings || 'Escolha um caminho e aplique. Velocidade constante.');
     } catch (e) {
-      $('message').textContent = e.message;
+      fail(e.message);
     }
   };
   $('fileData').onchange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     if (file.size > 400000) {
-      $('message').textContent = 'Arquivo acima de 400 kB.';
+      fail('Arquivo acima de 400 kB. Use um arquivo menor.');
       return;
     }
     $('data').value = await file.text();
@@ -246,17 +259,14 @@ function setupLab() {
         editor.timeline.update();
       }
       refreshDesign();
+      feedback('Trajetória aplicada', true);
     } catch (e) {
-      $('message').textContent = e.message;
+      fail(e.message);
     }
   };
   $('cue').onclick = () => {
     editor.timeline.cue();
     feedback('Tempo gravado nesta etapa', true);
-  };
-  $('clearMotion').onclick = () => {
-    delete activeLayer().motion;
-    refreshDesign();
   };
   $('time').oninput = () => {
     editor.timeline.stop();

@@ -1,8 +1,11 @@
 import { $, stage } from '../core/dom.js';
-import { editor } from '../core/state.js';
-import { selectLayer, setDrawingMode } from '../layers/actions.js';
+import { select } from '../core/selection.js';
+import { editor, isLocked } from '../core/state.js';
+import { setDrawingMode } from '../layers/actions.js';
 import { fillOf, hasThickness, heightOf, widthOf } from '../layers/appearance.js';
 import { sides, svg } from '../layers/list.js';
+import { itemOf } from '../catalog/index.js';
+import { mountItem } from '../catalog/mount.js';
 import { mountMotion } from '../motion/renderer.js';
 import { makeAnnotations } from '../objects/annotations.js';
 import { attachToSurface, marking, placeAnchor } from '../objects/bench.js';
@@ -11,6 +14,9 @@ import { registerParts, syncParts } from '../objects/parts.js';
 import { dragSolid, feedback } from '../objects/transfer.js';
 import { mountPlot } from '../plots/renderer.js';
 import { softRenderer } from './blur.js';
+import { outlineRenderer } from './outline.js';
+import { findTarget } from './targets.js';
+import { makeOptics } from '../optics/system.js';
 import { T, lib3, vec } from './three.js';
 
 function makeEngine() {
@@ -39,25 +45,33 @@ function makeEngine() {
     solids = new Map(),
     animations = [];
   const soft = new Map(),
-    render = softRenderer(renderer, scene, camera);
-  const boxes = new Map();
-  function highlight(ids) {
-    for (const [id, box] of boxes) {
-      if (ids.includes(id) && box.object === solids.get(id)) continue;
-      scene.remove(box);
-      box.geometry.dispose();
-      box.material.dispose();
-      boxes.delete(id);
-    }
-    for (const id of ids) {
-      if (boxes.has(id) || !solids.has(id)) continue;
-      const box = new T.BoxHelper(solids.get(id), 0x8264ff);
-      box.material.depthTest = false;
-      box.renderOrder = 100;
-      boxes.set(id, box);
-      scene.add(box);
-    }
+    render = softRenderer(renderer, scene, camera),
+    outline = outlineRenderer(renderer, scene, camera);
+  // Alvos contornados, no formato { kind, layer, id } de core/selection.js.
+  let chosen = [],
+    hovered = null;
+  function highlight(list) {
+    chosen = list;
+    annotations.choose(list);
     invalidate();
+  }
+  /** Contorno leve. Aceita um alvo, o id de um objeto ou marcação, ou null. */
+  function hover(ref) {
+    hovered = findTarget(ref);
+    invalidate();
+  }
+  function nodesOf({ kind, layer, id }) {
+    if (kind === 'solid') return solids.has(id) ? [solids.get(id)] : [];
+    if (kind === 'mark') return annotations.nodes(id);
+    const group = planes[layer];
+    if (!group) return [];
+    if (kind === 'motion') {
+      const core = [];
+      for (const n of group.children)
+        if (n.userData.entity === kind) n.traverse((child) => child.userData.outlined && core.push(child));
+      return core;
+    }
+    return kind === 'layer' ? group.children.slice(0, hasThickness(editor.layers[layer]) ? 2 : 1) : [];
   }
   let queued = false;
   function invalidate() {
@@ -68,20 +82,55 @@ function makeEngine() {
   }
   function paint(ms) {
     queued = false;
-    if (editor.editing) return;
+    if (editor.editing || !$('studio').open) return;
     let again = false;
     for (const fn of animations) if (fn(ms / 1000)) again = true;
     root.updateMatrixWorld(true);
+    optics?.sync();
     if (annotations.paint(ms)) again = true;
-    for (const box of boxes.values()) {
-      box.visible = box.object.parent.visible;
-      box.update();
-    }
     render(soft);
+    outline(chosen.flatMap(nodesOf), hovered ? nodesOf(hovered) : []);
+    if (chosen.length || hovered) {
+      const mask = camera.layers.mask;
+      renderer.autoClear = false;
+      camera.layers.set(5);
+      renderer.render(scene, camera);
+      camera.layers.mask = mask;
+      renderer.autoClear = true;
+    }
     if (again) invalidate();
   }
   const annotations = makeAnnotations(scene, camera, planes, solids);
+  // Luz traçada entre as peças (src/optics). Recriada a cada cena, depois de dispose().
+  let optics = null;
+  const opticsApi = {
+    result: () => optics?.result() ?? { segments: [], hits: [], paths: {} },
+    lightOf: (id) => optics?.lightOf(id),
+    elementsOf: (id) => optics?.elementsOf(id) ?? [],
+    /** Traça já, sem esperar o próximo quadro (ex.: logo depois de adicionar uma peça). */
+    traceNow() {
+      root.updateMatrixWorld(true);
+      optics?.invalidate();
+      optics?.sync();
+    },
+    onTrace: (fn) => {
+      subscribers.add(fn);
+      return () => subscribers.delete(fn);
+    },
+    labToLayer: (p, i) => optics.labToLayer(p, i),
+    layerToLab: (p, i) => optics.layerToLab(p, i),
+    /** Ponto do lab [x, y, z] em pixels da prévia (mesmo sistema de project). */
+    screenOf: (p) => {
+      root.updateMatrixWorld();
+      const q = root.localToWorld(vec(...p)).project(camera);
+      return [((1 + q.x) * stage.clientWidth) / 2, ((1 - q.y) * stage.clientHeight) / 2];
+    },
+    invalidate: () => (optics ? optics.invalidate() : invalidate()),
+  };
+  const subscribers = new Set();
   function dispose() {
+    optics?.dispose();
+    optics = null;
     root.traverse((obj) => {
       obj.geometry?.dispose();
       for (const m of [].concat(obj.material || [])) {
@@ -138,10 +187,18 @@ function makeEngine() {
         group.add(edge);
       }
       for (const o of l.objects || []) addMesh(group, l, i, o);
-      if (l.plot) mountPlot(group, l.plot);
-      if (l.motion) mountMotion(group, l, animations, solids);
+      if (l.plot) mark(group, 'plot', () => mountPlot(group, l.plot));
+      if (l.motion) mark(group, 'motion', () => mountMotion(group, l, animations, solids));
     });
+    optics = makeOptics({ root, solids, planes, invalidate });
+    optics.onTrace((result) => subscribers.forEach((fn) => fn(result)));
     invalidate();
+  }
+  // Identifica os nós criados por outros módulos para que a cena possa selecioná-los.
+  function mark(group, kind, mount) {
+    const before = group.children.length;
+    mount();
+    for (const node of group.children.slice(before)) node.userData.entity = kind;
   }
   function addMesh(group, l, i, o) {
     const holder = new T.Group(),
@@ -150,7 +207,10 @@ function makeEngine() {
     holder.add(rotor);
     holder.userData.pick = { i, o };
     solids.set(o.id, holder);
-    if (o.fixture) buildFixture(rotor, o);
+    if (itemOf(o)) {
+      holder.userData.item = mountItem(rotor, o, l);
+      animations.push(holder.userData.item.tick);
+    } else if (o.fixture) buildFixture(rotor, o);
     else if (o.model) {
       const manager = new T.LoadingManager();
       manager.setURLModifier((url) => (/^(data:|blob:)/.test(url) ? url : ''));
@@ -245,6 +305,7 @@ function makeEngine() {
   function position(o, l) {
     const holder = solids.get(o.id);
     if (!holder) return;
+    holder.visible = !o.hidden;
     holder.userData.appearance?.();
     holder.scale.setScalar(o.size3);
     holder.rotation.set((o.lean * Math.PI) / 180, ((o.bank || 0) * Math.PI) / 180, (-o.turn * Math.PI) / 180, 'ZXY');
@@ -285,6 +346,18 @@ function makeEngine() {
   }
   function project(i, x, y) {
     const p = planes[i].localToWorld(vec(x, -y, 0)).project(camera);
+    return [((1 + p.x) * stage.clientWidth) / 2, ((1 - p.y) * stage.clientHeight) / 2];
+  }
+  /** Refaz só uma peça do catálogo depois de mudar seus parâmetros. */
+  function refreshItem(id) {
+    solids.get(id)?.userData.item?.refresh();
+    optics?.redeliver(id);
+    if (focusIds) applyFocus();
+    invalidate();
+  }
+  /** Centro de um objeto na tela, em pixels da prévia. */
+  function centerOf(id) {
+    const p = solids.get(id).getWorldPosition(vec()).project(camera);
     return [((1 + p.x) * stage.clientWidth) / 2, ((1 - p.y) * stage.clientHeight) / 2];
   }
   function pointer(e) {
@@ -332,6 +405,42 @@ function makeEngine() {
       }
     }
   }
+  /** Tudo o que pode ser selecionado sob o cursor, da frente para trás. */
+  function targets(e) {
+    pointer(e);
+    ray.params.Line.threshold = ray.params.Points.threshold = 7;
+    const found = [];
+    for (const { object, distance } of ray.intersectObjects(
+      planes.filter((g) => g.visible),
+      true,
+    )) {
+      let target = null,
+        shown = true;
+      for (let node = object; node; node = node.parent) {
+        if (!node.visible) shown = false;
+        if (target) continue;
+        const { pick, surface, entity } = node.userData,
+          layer = planes.indexOf(node.parent);
+        if (pick) target = { kind: 'solid', layer: pick.i, id: pick.o.id, o: pick.o, part: object.userData.part };
+        else if (entity) target = { kind: entity, layer, id: null };
+        else if (surface !== undefined) {
+          const l = editor.layers[surface];
+          if (fillOf(l) !== 'none' || l.items.length) target = { kind: 'layer', layer: surface, id: null };
+        }
+      }
+      // Linhas têm tolerância de clique. A folga evita que cubram um sólido encostado nelas.
+      if (shown && target) found.push({ ...target, distance: distance + (object.isMesh ? 0 : 30) });
+    }
+    const box = canvas.getBoundingClientRect();
+    found.push(...annotations.near(e.clientX - box.left, e.clientY - box.top));
+    const seen = new Set();
+    return found
+      .sort((a, b) => a.distance - b.distance)
+      .filter(({ kind, layer, id }) => {
+        const key = [kind, layer, id].join();
+        return !seen.has(key) && seen.add(key);
+      });
+  }
   function local(e, i, z) {
     pointer(e);
     const inv = planes[i].matrixWorld.clone().invert();
@@ -344,8 +453,8 @@ function makeEngine() {
   canvas.oncontextmenu = (e) => e.preventDefault();
   canvas.onpointerdown = (e) => {
     if (e.button !== 0 || e.altKey || e.shiftKey || e.ctrlKey) return;
-    const pick = hit(e);
-    if (marking && pick) {
+    const pick = marking && hit(e);
+    if (pick) {
       e.stopPropagation();
       if (marking.type === 'support') {
         const target = planes[editor.layerIndex].worldToLocal(pick.worldPoint.clone());
@@ -353,20 +462,91 @@ function makeEngine() {
       } else placeAnchor(pick.anchor);
       return;
     }
-    if (pick?.o) {
-      if (pick.part != null) editor.partIndex = pick.part;
-      dragSolid(e, canvas, pick.i, pick.o);
-    } else if (pick) selectLayer(pick.i);
+    if (marking) return;
+    // Os demais itens são escolhidos ao soltar, em input.js. Assim, arrastar só gira a vista.
+    const [target] = targets(e);
+    // Arrastar sobre um objeto bloqueado gira a vista; o clique ainda o seleciona.
+    if (target?.kind !== 'solid' || isLocked(target.o, editor.layers[target.layer])) return;
+    if (target.part != null) editor.partIndex = target.part;
+    dragSolid(e, canvas, target.layer, target.o);
   };
   canvas.ondblclick = (e) => {
     if (e.shiftKey || e.ctrlKey || e.altKey) return;
-    const p = hit(e);
-    if (!marking && p && !p.o) {
-      selectLayer(p.i);
-      setDrawingMode(true);
-    }
+    const [target] = targets(e);
+    if (marking || target?.kind !== 'layer') return;
+    select('layer', target.layer);
+    setDrawingMode(true);
   };
-  return { highlight, annotations, buildScene, update, project, hit, local, invalidate, solids };
+  let focusIds = null;
+  function applyFocus() {
+    const keep = focusIds?.length ? new Set(focusIds) : null;
+    for (const [id, holder] of solids) {
+      const fixture = holder.userData.object?.fixture;
+      const inFocus = !!keep && keep.has(id);
+      const dim = !!keep && !inFocus && fixture !== 'opt-mesa' && fixture !== 'opt-destaque';
+      holder.traverse((node) => {
+        if (!node.isMesh || !node.material) return;
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        for (const m of mats) {
+          if (m.userData.baseOpacity == null) {
+            m.userData.baseOpacity = m.opacity ?? 1;
+            m.userData.baseTransparent = !!m.transparent;
+            m.userData.baseDepthWrite = m.depthWrite ?? true;
+            if (m.emissive) {
+              m.userData.baseEmissive = m.emissive.getHex();
+              m.userData.baseEmissiveIntensity = m.emissiveIntensity ?? 1;
+            }
+          }
+          if (dim) {
+            m.transparent = true;
+            m.opacity = Math.min(m.userData.baseOpacity, 0.16);
+            m.depthWrite = false;
+            if (m.emissive) {
+              m.emissive.setHex(m.userData.baseEmissive);
+              m.emissiveIntensity = m.userData.baseEmissiveIntensity;
+            }
+          } else {
+            m.opacity = m.userData.baseOpacity;
+            m.transparent = m.userData.baseTransparent;
+            m.depthWrite = m.userData.baseDepthWrite;
+            if (m.emissive) {
+              if (inFocus && m.userData.baseEmissive === 0) {
+                // Brilho sutil para destacar as peças em foco da etapa.
+                m.emissive.setHex(0x4c6ef5);
+                m.emissiveIntensity = 0.28;
+              } else {
+                m.emissive.setHex(m.userData.baseEmissive);
+                m.emissiveIntensity = m.userData.baseEmissiveIntensity;
+              }
+            }
+          }
+          m.needsUpdate = true;
+        }
+      });
+    }
+    invalidate();
+  }
+  function setFocus(ids) {
+    focusIds = ids?.length ? ids.slice() : null;
+    applyFocus();
+  }
+  return {
+    centerOf,
+    highlight,
+    hover,
+    annotations,
+    buildScene,
+    update,
+    project,
+    hit,
+    targets,
+    local,
+    invalidate,
+    refreshItem,
+    setFocus,
+    solids,
+    optics: opticsApi,
+  };
 }
 
 export { makeEngine };

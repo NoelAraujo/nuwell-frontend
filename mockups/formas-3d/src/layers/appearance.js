@@ -8,6 +8,7 @@ import { setDrawingMode } from './actions.js';
 import { rebuildScene } from './list.js';
 import { maps } from './terrain.js';
 import { showPanel } from '../objects/inspector.js';
+import { feedback } from '../objects/transfer.js';
 import { updateView } from '../viewport/input.js';
 
 const widthOf = (l) => (l.size ?? 100) / 100;
@@ -38,11 +39,15 @@ const defaults = {
   both: false,
 };
 function syncDesign() {
-  $('arrange').disabled = editor.layers.length < 2;
-  const l = activeLayer();
-  $('fill').value = fillOf(l);
-  $('fill').querySelector('[value=map]').disabled = l.map === undefined;
-  $('fitting').hidden = fillOf(l) !== 'image';
+  $('arrange').hidden = editor.layers.length < 2;
+  const l = activeLayer(),
+    fill = fillOf(l),
+    map = $('fill').querySelector('[value=map]');
+  $('fill').value = fill;
+  map.hidden = map.disabled = l.map === undefined;
+  $('paintRow').hidden = fill !== 'solid';
+  $('pick').hidden = $('fitting').hidden = fill !== 'image';
+  $('opacityRow').hidden = fill === 'none';
   syncDirection(l);
   syncPads(l);
   for (const [key, fallback] of Object.entries(defaults)) {
@@ -83,7 +88,7 @@ async function loadImage(file) {
     l.fill = 'image';
     refreshDesign();
   } catch {
-    alert('Não foi possível abrir a imagem. Tente um arquivo PNG, JPEG ou WebP.');
+    feedback('Não foi possível abrir a imagem. Use PNG, JPEG, WebP ou SVG.', true);
   }
 }
 function tab(flow) {
@@ -96,6 +101,7 @@ function setupDesign() {
   setupDirection();
   $('arrange').onclick = () => {
     editor.layers.forEach((l, i) => {
+      if (l.locked) return;
       l.size = Math.round(32 + (68 * i) / (editor.layers.length - 1));
       l.ratio = 100;
     });
@@ -105,8 +111,6 @@ function setupDesign() {
     updateView();
     commit();
   };
-  $('styleTab').onclick = () => tab(false);
-  $('flowTab').onclick = () => tab(true);
   $('pyramid').onclick = pyramid;
   $('pick').onclick = () => $('upload').click();
   $('upload').onchange = (e) => {
@@ -119,15 +123,23 @@ function setupDesign() {
       $('upload').click();
     } else setFill(e.target.value);
   };
-  for (const paint of ['#263353', '#6053de', '#078aca', '#10aa91', '#ff8251', '#ffffff']) {
+  for (const [paint, name] of [
+    ['#263353', 'Azul-escuro'],
+    ['#6053de', 'Roxo'],
+    ['#078aca', 'Azul'],
+    ['#10aa91', 'Verde'],
+    ['#ff8251', 'Laranja'],
+    ['#ffffff', 'Branco'],
+  ]) {
     const b = document.createElement('button');
     b.style.background = paint;
-    b.title = paint;
+    b.title = name;
+    b.setAttribute('aria-label', name);
     b.onclick = () => {
       activeLayer().paint = paint;
       setFill('solid');
     };
-    document.querySelector('.swatches').append(b);
+    $('paintRow').append(b);
   }
   for (const key of Object.keys(defaults)) {
     const input = $(key);

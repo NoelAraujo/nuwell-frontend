@@ -84,7 +84,7 @@ try {
   assert.equal(await p.evaluate(() => Formas3D.editor.view[3]), 98.4);
   assert.equal(await p.evaluate(() => Formas3D.editor.layers[1].objects[0].size3), 80);
   await p
-    .locator('#tree button')
+    .locator('.node.solid')
     .first()
     .click({ modifiers: ['Shift'] });
   assert.equal(await p.evaluate(() => Formas3D.chosenSolids().length), 1);

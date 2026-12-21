@@ -9,6 +9,7 @@ const editor = {
   view: [165, -36, 61, 100, 0, 0, 0],
   cameraProjection: null,
   solidId: null,
+  markId: null,
   panel: 'style',
   drag: null,
   partIndex: -1,
@@ -22,4 +23,7 @@ editor.layers[0].items = [
 const activeLayer = () => editor.layers[editor.layerIndex],
   selectedShape = () => activeLayer().items.find((i) => i.id === editor.shapeId);
 
-export { activeLayer, createLayer, editor, selectedShape };
+// O bloqueio da camada vale para tudo que está nela.
+const isLocked = (o, l) => !!(o?.locked || l?.locked);
+
+export { activeLayer, createLayer, editor, isLocked, selectedShape };

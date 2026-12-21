@@ -7,9 +7,11 @@ import { Drawing } from './shapes.js';
 import { setDrawingMode } from '../layers/actions.js';
 import { heightOf, widthOf } from '../layers/appearance.js';
 import { art, rebuildScene } from '../layers/list.js';
+import { syncHint } from '../viewport/hint.js';
 
 function renderSheet() {
   syncEffects();
+  $('drawName').textContent = activeLayer().name;
   $('board').style.transform =
     'translate(-50%,-50%) scale(' +
     Math.min(1, 100 / (activeLayer().ratio || 100)) +
@@ -31,14 +33,11 @@ function renderSheet() {
 }
 function selectTool(name) {
   editor.tool = name;
-  for (const b of $('tools').children) b.classList.toggle('active', editor.editing && b.dataset.tool === name);
-  document.querySelector('.hint').textContent = !editor.editing
-    ? 'Arraste o fundo ou use o botão direito para girar · Duplo clique para editar'
-    : name === 'select'
-      ? 'Arraste para mover · Use os cantos para redimensionar'
-      : name === 'text'
-        ? 'Clique para escrever · Clique duas vezes para editar'
-        : 'Arraste na prancheta para desenhar';
+  for (const b of $('tools').children) {
+    b.classList.toggle('active', editor.editing && b.dataset.tool === name);
+    b.setAttribute('aria-pressed', b.dataset.tool === name);
+  }
+  syncHint();
   if (editor.editing) renderSheet();
 }
 function change(items, id, final) {
@@ -66,6 +65,7 @@ function setupDrawing() {
   for (const [name, title, path] of tools) {
     const b = document.createElement('button');
     b.title = title;
+    b.setAttribute('aria-label', title);
     b.dataset.tool = name;
     b.innerHTML = `<svg width="21" height="21" viewBox="0 0 24 24"><path stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" d="${path}"/></svg>`;
     b.onclick = () => {

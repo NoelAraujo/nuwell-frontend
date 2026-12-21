@@ -1,5 +1,8 @@
 import { $, stage } from './dom.js';
+import { downloadScene, externalScene, readSceneFile, sceneName } from './files.js';
 import { renderEditor } from './render.js';
+import { select } from './selection.js';
+import { closeSheet } from './sheets.js';
 import { createLayer, editor } from './state.js';
 import { selectTool } from '../drawing/tools.js';
 import { setDrawingMode } from '../layers/actions.js';
@@ -68,6 +71,19 @@ function setupHistory() {
   $('example').onclick = () => {
     editor.editing = false;
     restore(example);
+    select('layer', 0);
+    commit();
+  };
+  $('saveFile').onclick = () => downloadScene(last, sceneName());
+  $('openFile').onclick = () => $('sceneFile').click();
+  $('sceneFile').onchange = async (e) => {
+    const text = e.target.files[0] && (await readSceneFile(e.target.files[0]));
+    e.target.value = '';
+    if (!text) return;
+    closeSheet();
+    editor.editing = false;
+    restore(text);
+    select('scene');
     commit();
   };
   $('blank').onclick = () => {
@@ -96,6 +112,14 @@ async function boot() {
     last = example;
     restore(example);
     feedback('Não foi possível reabrir os dados locais. Importe o arquivo novamente.', true);
+  }
+  // Uma cena aberta pela URL entra como passo novo: Desfazer volta à cena anterior.
+  const outside = await externalScene();
+  if (outside) {
+    editor.editing = false;
+    restore(outside);
+    select('scene');
+    commit();
   }
   save();
   new ResizeObserver(renderEditor).observe(stage);

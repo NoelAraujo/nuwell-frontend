@@ -45,7 +45,7 @@ function syncPads(l) {
       current.setAttribute('aria-pressed', true);
       pad.active = current;
     }
-    const thumb = $('layers').children[editor.layers.indexOf(source)]?.querySelector('svg');
+    const thumb = $('layers').children[editor.layers.indexOf(source)]?.querySelector('svg.thumb');
     if (previews.get(pad) !== thumb) {
       pad.firstChild.innerHTML = source.star ? '' : thumb?.innerHTML || '';
       previews.set(pad, thumb);
@@ -114,7 +114,7 @@ function syncDirection(l) {
     ? (!l.visible || !dest.visible ? 'Uma camada está oculta. ' : '') + start.name + (l.both ? ' ↔ ' : ' → ') + end.name
     : editor.layers.length === 1
       ? 'Adicione uma segunda camada para criar um fluxo.'
-      : 'Escolha outra camada para criar o fluxo.';
+      : 'Escolha em “Para” a camada de destino.';
   $('firstEndpoint').style.order = swap ? 1 : 0;
   $('firstEndpoint').firstElementChild.textContent = swap ? 'Para' : 'De';
   $('secondEndpoint').firstElementChild.textContent = swap ? 'De' : 'Para';
@@ -139,8 +139,10 @@ function syncDirection(l) {
   editor.layers.forEach((o, i) => {
     const role = o === start ? 'De' : o === end ? 'Para' : '';
     const text = role ? role + ' · ' + o.name : '';
-    $('handles').children[i].dataset.caption = text;
-    $('layers').children[i].dataset.role = role;
+    const handle = $('handles').children[i],
+      row = $('layers').children[i];
+    if (handle) handle.dataset.caption = text;
+    if (row) row.dataset.role = role;
   });
 }
 

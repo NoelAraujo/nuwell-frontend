@@ -22,7 +22,7 @@ try {
   await click('editPlot');
   await page.fill('#plotCode', source);
   await click('applyPlot');
-  await page.waitForFunction(() => !Formas3D.$('codeDialog').open);
+  await page.waitForFunction(() => Formas3D.$('codeDialog').hidden);
   const summary = await page.evaluate(() => {
     const { series } = Formas3D.parseGraph(Formas3D.activeLayer().plot);
     return [series.length, series[1].x.length, series[4].z.length, series[2].x.length, series[2].z[49][0]];
@@ -65,7 +65,8 @@ try {
   });
   await click('applyPlot');
   await page.waitForFunction(() => !!Formas3D.activeLayer().plot.dataKey);
-  await page.locator('#plotList article input[type=range]').nth(1).press('ArrowLeft');
+  await page.evaluate(() => document.querySelectorAll('#plotList details').forEach((d) => (d.open = true)));
+  await page.locator('#plotList input[type=range]').nth(1).press('ArrowLeft');
   await page.reload();
   await page.waitForFunction(() => !!Formas3D.activeLayer().plot?.dataKey);
   assert.deepEqual(

@@ -43,7 +43,8 @@ const partControls = [
   ['size', 'Escala', 5, 250],
   ['turn', 'Rotação Y', -180, 180],
 ];
-let loadedParts;
+let loadedParts,
+  shownPart = -1;
 function syncParts() {
   const o = selectedSolid(),
     parts = editor.engine.solids.get(o?.id)?.userData.parts;
@@ -54,6 +55,9 @@ function syncParts() {
     loadedParts = parts;
   }
   if (!parts[editor.partIndex]) editor.partIndex = -1;
+  // Clicar em uma peça na cena abre os ajustes dela.
+  if (editor.partIndex >= 0 && editor.partIndex !== shownPart) $('parts').open = true;
+  shownPart = editor.partIndex;
   $('part').value = editor.partIndex;
   $('partSettings').hidden = editor.partIndex < 0;
   if (editor.partIndex < 0) return;

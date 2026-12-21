@@ -123,7 +123,8 @@ function magicScene(flows, nodes, scale, angle) {
       if (f.l.both) draw(f.l, f.b, f.a, t);
     }
     nodes.forEach((n) => body(n, t));
-    if (!reduced && (flows.length || night) && !editor.editing) magicFrame = requestAnimationFrame(paint);
+    if (!reduced && (flows.length || night) && !editor.editing && $('studio').open)
+      magicFrame = requestAnimationFrame(paint);
   }
   paint(performance.now());
 }

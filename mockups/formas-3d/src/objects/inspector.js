@@ -1,29 +1,44 @@
+import { itemOf } from '../catalog/index.js';
+import { syncItem } from '../catalog/panel.js';
+import { canDelete, canDuplicate, deleteSelection, duplicateSelection, toggleLock } from '../core/commands.js';
 import { $ } from '../core/dom.js';
 import { commit, restore } from '../core/history.js';
+import { icon } from '../core/icons.js';
 import { renderEditor } from '../core/render.js';
-import { activeLayer, createLayer, editor } from '../core/state.js';
+import { select, selection } from '../core/selection.js';
+import { closeSheet, openSheet } from '../core/sheets.js';
+import { activeLayer, createLayer, editor, isLocked } from '../core/state.js';
 import { syncEffects } from '../drawing/effects.js';
-import { selectLayer, setDrawingMode } from '../layers/actions.js';
+import { setDrawingMode } from '../layers/actions.js';
 import { refreshDesign } from '../layers/appearance.js';
 import { rebuildScene } from '../layers/list.js';
-import { syncLab } from '../motion/panel.js';
-import { removeAnchors, stopMarking, syncBench } from './bench.js';
-import { syncParts } from './parts.js';
-import { dragFromTree, moveTo, syncMoveBar } from './transfer.js';
 import { syncPlotPanel } from '../plots/panel.js';
-import { extraSelection, refreshSelection, toggleSolid } from '../viewport/orbit.js';
+import { syncOptics } from '../optics/ui.js';
+import { chosenSolids, extraSelection, refreshSelection } from '../viewport/orbit.js';
+import { syncBench } from './bench.js';
+import { syncParts } from './parts.js';
+import { moveTo } from './transfer.js';
+import { syncTree } from './tree.js';
 
-let treeKey = '';
+const sections = {
+  view: 'viewPanel',
+  style: 'stylePanel',
+  objects: 'objects',
+  bench: 'bench',
+  motion: 'motion',
+  plots: 'plots',
+  flow: 'flowPanel',
+};
 const kinds = ['Cubo', 'Esfera', 'Cilindro', 'Cone', 'Pirâmide', 'Cristal'];
 const colors = ['#6960e8', '#e86f34', '#148eb1', '#e19821', '#10a27e', '#b352df'];
 const fields = [
-  ['size3', 'Tamanho', 8, 500],
-  ['x', 'Posição X', -450, 450],
-  ['y', 'Posição Y', -450, 450],
-  ['lift', 'Elevação', -250, 500],
-  ['turn', 'Rotação', -180, 180],
-  ['lean', 'Inclinação', -180, 180],
-  ['bank', 'Inclinação Y', -180, 180],
+  ['sizeField', 'size3', 'Tamanho', 8, 500],
+  ['positionFields', 'x', 'Posição X', -450, 450],
+  ['positionFields', 'y', 'Posição Y', -450, 450],
+  ['positionFields', 'lift', 'Elevação', -250, 500],
+  ['rotationFields', 'turn', 'Rotação (°)', -180, 180],
+  ['rotationFields', 'lean', 'Inclinação X (°)', -180, 180],
+  ['rotationFields', 'bank', 'Inclinação Y (°)', -180, 180],
 ];
 function selectedSolid() {
   return activeLayer().objects?.find((o) => o.id === editor.solidId);
@@ -43,102 +58,150 @@ function makeSolid(kind, x = 0, y = 0) {
     material: 'matte',
   };
 }
-function showPanel(name) {
-  if (name !== 'bench') stopMarking();
+function display(name) {
   editor.panel = name;
-  syncMoveBar();
-  if (!editor.editing)
-    document.querySelector('.hint').textContent =
-      name === 'objects'
-        ? 'Arraste um sólido para mover · Arraste o fundo para girar'
-        : 'Arraste o fundo ou use o botão direito para girar · Duplo clique para editar';
-  for (const id of ['style', 'objects', 'flow', 'motion', 'bench', 'view']) {
-    $(id + 'Tab').classList.toggle('active', name === id);
-    $(id + 'Tab').setAttribute('aria-pressed', name === id);
-  }
-  $('design').hidden = !['style', 'flow'].includes(name);
-  $('flowPanel').hidden = name !== 'flow';
-  $('stylePanel').hidden = name !== 'style';
-  $('local').hidden = name !== 'style';
-  $('plots').hidden = name !== 'plots';
-  $('bench').hidden = name !== 'bench';
-  syncBench();
-  $('motion').hidden = name !== 'motion';
-  $('objects').hidden = name !== 'objects';
-  $('selection').hidden = name === 'view' || name === 'flow';
+  for (const [panel, id] of Object.entries(sections)) $(id).hidden = panel !== name;
+  const drawing = editor.editing && name === 'style';
+  $('properties').hidden = !drawing;
+  if (drawing) $('stylePanel').hidden = true;
   document.body.classList.toggle('flowMode', name === 'flow');
-  document.querySelectorAll('.scene').forEach((el) => (el.hidden = name !== 'view'));
-  $('properties').hidden = !editor.editing || name !== 'style';
-  document.querySelector('aside').scrollTop = 0;
 }
-function pickSolid(i, o) {
-  selectLayer(i);
-  editor.solidId = o.id;
-  if (editor.editing) setDrawingMode(false);
-  showPanel('objects');
+function showPanel(name) {
+  display(name);
   syncInspector();
 }
+function pickSolid(i, o) {
+  select('solid', i, o.id);
+}
+
+let headKey = '',
+  naming = null;
+// O clique em outro item troca a seleção antes de o campo perder o foco.
+function saveName() {
+  if (!naming) return;
+  const { target, field, fallback } = naming;
+  naming = null;
+  const value = $('selName').value.trim() || fallback;
+  if (target[field] === value) return;
+  target[field] = value;
+  if (field === 'text') editor.engine.invalidate();
+  commit();
+}
+function namedItem({ kind, id }) {
+  const l = activeLayer();
+  if (editor.editing) return null;
+  if (kind === 'layer') return { target: l, field: 'name', fallback: 'Camada' };
+  if (kind === 'solid') {
+    const o = selectedSolid();
+    if (chosenSolids().length > 1) return null;
+    return { target: o, field: 'name', fallback: kinds[o.kind] };
+  }
+  const mark = kind === 'mark' && l.marks.find((m) => m.id === id);
+  return mark?.type === 'pin' ? { target: mark, field: 'text', fallback: 'Anotação' } : null;
+}
+function syncHead(current) {
+  const { kind, id } = current,
+    l = activeLayer();
+  const key = [kind, l.uid, id, editor.editing, chosenSolids().length > 1].join();
+  if (key !== headKey) {
+    saveName();
+    headKey = key;
+    document.querySelector('aside').scrollTop = 0;
+  }
+  const item = namedItem(current);
+  const mark = kind === 'mark' && l.marks.find((m) => m.id === id);
+  const exists = (kind !== 'motion' || l.motion) && (kind !== 'flow' || l.target);
+  const symbol = editor.editing ? 'pencil' : mark ? mark.type : kind;
+  if ($('selIcon').dataset.icon !== symbol) {
+    $('selIcon').dataset.icon = symbol;
+    $('selIcon').innerHTML = icon(symbol);
+  }
+  const title = editor.editing
+    ? 'Desenho'
+    : {
+        scene: 'Câmera e vista',
+        solid: 'Vários objetos',
+        mark: 'Feixe',
+        motion: 'Trajetória',
+        plot: 'Gráfico 3D',
+        flow: 'Fluxo',
+      }[kind];
+  const name = $('selName');
+  name.readOnly = !item;
+  name.maxLength = kind === 'mark' ? 80 : 36;
+  const value = item ? item.target[item.field] : title;
+  if (!naming && name.value !== value) name.value = value;
+  const group = chosenSolids().length;
+  $('selKind').textContent = editor.editing
+    ? 'Em ' + l.name
+    : kind === 'solid' && group > 1
+      ? group + ' objetos selecionados'
+      : {
+          scene: 'Vale para a etapa atual',
+          layer: 'Camada',
+          solid: 'Objeto em ' + l.name,
+          mark: (mark?.type === 'pin' ? 'Anotação em ' : 'Marcação em ') + l.name,
+          motion: (exists ? 'Em ' : 'Nova, em ') + l.name,
+          plot: 'Em ' + l.name,
+          flow: (exists ? 'Sai de ' : 'Novo, a partir de ') + l.name,
+        }[kind];
+  $('selCopy').hidden = editor.editing || !canDuplicate(kind);
+  const chosen = kind === 'solid' ? chosenSolids().map((s) => s.o) : kind === 'layer' ? [l] : [];
+  const locked = chosen.length > 0 && chosen.every((item) => item.locked),
+    inLayer = kind === 'solid' && l.locked;
+  $('selLock').hidden = editor.editing || !chosen.length;
+  if ($('selLock').getAttribute('aria-pressed') !== String(locked)) {
+    $('selLock').setAttribute('aria-pressed', locked);
+    $('selLock').innerHTML = icon(locked ? 'lock' : 'unlock');
+    $('selLock').title = (locked ? 'Desbloquear' : 'Bloquear') + ' (L)';
+    $('selLock').setAttribute('aria-label', 'Bloqueado');
+  }
+  $('lockNote').hidden = editor.editing || (!locked && !inLayer);
+  $('lockText').textContent = inLayer ? 'Camada bloqueada' : kind === 'layer' ? 'Bloqueada' : 'Bloqueado';
+  // Aparência continua editável; o que muda de lugar ou de tamanho, não.
+  const fixed = kind === 'solid' ? isLocked(selectedSolid(), l) : !!l.locked;
+  for (const el of document.querySelectorAll(kind === 'solid' ? '#objects .fixable' : '#stylePanel .fixable'))
+    el.disabled = fixed;
+  $('selDelete').hidden = editor.editing || !canDelete(kind) || !exists;
+}
+let parentKey = '';
 function syncInspector() {
+  let current = selection();
+  if (editor.editing) current = { kind: 'layer', layer: editor.layerIndex, id: null };
+  display(current.kind === 'layer' ? 'style' : editor.panel);
   syncPlotPanel();
   syncEffects();
   syncParts();
+  syncItem();
+  syncOptics();
   syncBench();
-  $('current').textContent = activeLayer().name;
-  const o = selectedSolid();
-  $('settings').hidden = !o;
-  $('empty').hidden = !!o;
-  syncMoveBar();
-  const signature = JSON.stringify(
-    editor.layers.map((l) => [l.uid, l.name, l.objects?.map((s) => [s.id, s.name, s.color])]),
-  );
-  if (signature !== treeKey) {
-    treeKey = signature;
-    const tree = $('tree');
-    tree.innerHTML = '<h2>Objetos 3D</h2>';
-    $('parent').replaceChildren();
-    editor.layers.forEach((l, i) => {
-      $('parent').append(new Option(l.name, i));
-      if (!l.objects?.length) return;
-      const title = document.createElement('small');
-      title.textContent = l.name;
-      tree.append(title);
-      for (const s of l.objects) {
-        const b = document.createElement('button');
-        b.innerHTML = '<i></i><span></span>';
-        b.firstChild.style.background = s.color;
-        b.lastChild.textContent = s.name;
-        b.dataset.id = s.id;
-        b.title = 'Arraste para uma camada ou clique para selecionar';
-        b.onpointerdown = (e) => {
-          if (!e.shiftKey) dragFromTree(e, b, i, s.id);
-        };
-        b.onclick = (e) =>
-          (e.shiftKey ? toggleSolid : pickSolid)(
-            i,
-            editor.layers[i].objects.find((v) => v.id === s.id),
-          );
-        tree.append(b);
-      }
-    });
-    if (!tree.querySelector('button'))
-      tree.insertAdjacentHTML('beforeend', '<small>Selecione uma camada e adicione um sólido.</small>');
-  }
-  for (const b of $('tree').querySelectorAll('button'))
-    b.classList.toggle('active', b.dataset.id === o?.id || extraSelection.has(b.dataset.id));
+  syncHead(current);
+  syncTree();
   refreshSelection();
-  if (!editor.editing && editor.panel === 'objects' && $('moveBar').hidden)
-    document.querySelector('.hint').textContent = 'Arraste um sólido para mover · Arraste o fundo para girar';
+  const o = selectedSolid(),
+    many = chosenSolids().length;
+  $('objects').classList.toggle('many', many > 1);
+  $('spacing').hidden = many < 3;
   if (!o) return;
 
-  if (document.activeElement !== $('objectName')) $('objectName').value = o.name;
+  const signature = JSON.stringify(editor.layers.map((l) => l.name));
+  if (signature !== parentKey) {
+    parentKey = signature;
+    $('parent').replaceChildren(...editor.layers.map((l, i) => new Option(l.name, i)));
+  }
+  $('parent').value = editor.layerIndex;
+  $('parent').parentNode.hidden = editor.layers.length < 2;
   $('tint').value = o.color;
   $('material').value = o.material;
   $('spin').checked = !!o.spin;
-  $('parent').value = editor.layerIndex;
-  for (const [key] of fields) {
-    const c = $('obj-' + key);
-    c.value = o[key] ?? 0;
-    c.previousElementSibling.lastElementChild.value = c.value + (['turn', 'lean', 'bank'].includes(key) ? '°' : ' px');
+  for (const [, key] of fields) {
+    const value = Math.round((o[key] ?? 0) * 100) / 100,
+      number = $('num-' + key);
+    $('obj-' + key).value = value;
+    if (document.activeElement !== number || number.dataset.object !== o.id) {
+      number.value = value;
+      number.dataset.object = o.id;
+    }
   }
 }
 function addSolid(o) {
@@ -148,6 +211,7 @@ function addSolid(o) {
   l.objects.push(o);
   l.visible = true;
   editor.solidId = o.id;
+  editor.markId = null;
   rebuildScene();
   setDrawingMode(false);
   showPanel('objects');
@@ -179,25 +243,65 @@ function demoSolids() {
   showPanel('objects');
   commit();
 }
+const rotationFields = (key) => ['turn', 'lean', 'bank'].includes(key);
+function setupFields() {
+  for (const [parent, key, title, min, max] of fields) {
+    $(parent).insertAdjacentHTML(
+      'beforeend',
+      `<div class="field"><label for="obj-${key}">${title}</label><input id="num-${key}" type="number" step="any" min="${min}" max="${max}" aria-label="${title}, valor exato"><input id="obj-${key}" type="range" min="${min}" max="${max}"></div>`,
+    );
+    const range = $('obj-' + key),
+      number = $('num-' + key);
+    // Ângulos aceitam décimos; o controle deslizante acompanha.
+    if (rotationFields(key)) range.step = '0.1';
+    const apply = (value) => {
+      selectedSolid()[key] = value;
+      editor.engine.update(editor.cameraProjection);
+      syncInspector();
+    };
+    range.oninput = () => apply(+range.value);
+    range.onchange = commit;
+    number.oninput = () => {
+      const value = number.valueAsNumber;
+      if (value >= min && value <= max) apply(value);
+    };
+    number.onchange = () => {
+      const o = selectedSolid();
+      if (o && number.dataset.object === o.id) {
+        const value = number.valueAsNumber;
+        number.value = Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : Math.round(o[key] ?? 0);
+        apply(+number.value);
+      }
+      commit();
+    };
+  }
+}
 function setupStudio() {
-  $('browse').onclick = () => $('gallery').showModal();
-  $('closeGallery').onclick = () => $('gallery').close();
+  $('browse').onclick = () => openSheet('gallery');
+  $('closeGallery').onclick = closeSheet;
   $('cards').onclick = (e) => {
-    if (e.target.closest('button')) $('gallery').close();
+    if (e.target.closest('button')) closeSheet();
   };
   $('demo').onclick = demoSolids;
-  for (const name of ['style', 'objects', 'flow', 'motion', 'bench', 'view'])
-    $(name + 'Tab').onclick = () => {
-      if (name !== 'style' && editor.editing) setDrawingMode(false);
-      showPanel(name);
-      syncLab();
-      if (name === 'objects' && !selectedSolid() && activeLayer().objects?.length)
-        pickSolid(editor.layerIndex, activeLayer().objects[0]);
-    };
-  $('insert').onclick = () => {
-    $('objectsTab').click();
-    $('library').firstChild.focus();
+  const name = $('selName');
+  name.onfocus = () => (naming = namedItem(selection()));
+  name.onblur = () => {
+    saveName();
+    renderEditor();
   };
+  name.onkeydown = (e) => {
+    if (e.key === 'Enter') name.blur();
+    if (e.key === 'Escape' && naming) {
+      e.preventDefault();
+      e.stopPropagation();
+      name.value = naming.target[naming.field];
+      name.blur();
+    }
+  };
+  $('selCopy').onclick = duplicateSelection;
+  $('selDelete').onclick = deleteSelection;
+  $('selLock').onclick = () => toggleLock();
+  $('unlock').onclick = () => toggleLock(activeLayer().locked ? [activeLayer()] : undefined);
   const icons = [
     'M3 7L12 2L21 7V17L12 22L3 17ZM3 7L12 12L21 7M12 12V22',
     'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M3 10Q12 17 21 10M12 2Q4 12 12 22',
@@ -212,68 +316,24 @@ function setupStudio() {
     b.onclick = () => addSolid(makeSolid(i, [0, -100, 100][(activeLayer().objects?.length || 0) % 3]));
     $('library').append(b);
   });
-  for (const [key, title, min, max] of fields) {
-    $('axes').insertAdjacentHTML(
-      'beforeend',
-      `<label for="obj-${key}">${title}<output></output></label><input id="obj-${key}" type="range" min="${min}" max="${max}">`,
-    );
-    const c = $('obj-' + key);
-    c.oninput = () => {
-      const o = selectedSolid();
-      o[key] = +c.value;
-      editor.engine.update(editor.cameraProjection);
-      syncInspector();
-    };
-    c.onchange = commit;
-  }
-  $('objectName').onchange = (e) => {
-    selectedSolid().name = e.target.value.trim() || kinds[selectedSolid().kind];
-    e.target.value = selectedSolid().name;
-    syncInspector();
-    commit();
-  };
+  setupFields();
   $('tint').oninput = (e) => {
-    selectedSolid().color = e.target.value;
+    for (const { o } of chosenSolids())
+      if (!o.model && (!o.fixture || o.fixture === 'laser' || itemOf(o)?.color)) o.color = e.target.value;
     rebuildScene();
     renderEditor();
   };
   $('tint').onchange = commit;
   $('material').onchange = (e) => {
-    selectedSolid().material = e.target.value;
+    for (const { o } of chosenSolids()) o.material = e.target.value;
     refreshDesign();
   };
   $('spin').onchange = (e) => {
     selectedSolid().spin = e.target.checked;
     refreshDesign();
   };
-  $('duplicate').onclick = () => {
-    const o = selectedSolid();
-    addSolid({ ...o, id: crypto.randomUUID(), x: o.x > 100 ? o.x - 65 : o.x + 65, name: o.name + ' 2' });
-  };
-  $('discard').onclick = () => {
-    removeAnchors([editor.solidId]);
-    if (activeLayer().motion?.body === editor.solidId) activeLayer().motion.body = '';
-    activeLayer().objects = activeLayer().objects.filter((o) => o.id !== editor.solidId);
-    editor.solidId = null;
-    refreshDesign();
-  };
   $('parent').onchange = (e) => moveTo(+e.target.value);
-  $('rise').onclick = () => moveTo(editor.layerIndex - 1);
-  $('sink').onclick = () => moveTo(editor.layerIndex + 1);
-  window.addEventListener('keydown', (e) => {
-    if (
-      !e.altKey ||
-      $('moveBar').hidden ||
-      !['ArrowUp', 'ArrowDown'].includes(e.key) ||
-      e.target.matches('input,select')
-    )
-      return;
-    e.preventDefault();
-    moveTo(editor.layerIndex + (e.key === 'ArrowUp' ? -1 : 1));
-  });
-  showPanel('style');
+  display('style');
 }
-
-// Invert the perspective at the selected solid's elevation.
 
 export { addSolid, makeSolid, pickSolid, selectedSolid, setupStudio, showPanel, syncInspector };

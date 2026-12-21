@@ -1,6 +1,7 @@
 import { commit, restore } from '../core/history.js';
 import { createLayer, editor } from '../core/state.js';
-import { makeSolid, showPanel } from './inspector.js';
+import { select } from '../core/selection.js';
+import { makeSolid } from './inspector.js';
 import { T, lib3 } from '../viewport/three.js';
 
 // Optical fixtures use a common local origin at the base of the mounting post.
@@ -92,7 +93,8 @@ function buildFixture(rotor, o) {
 function benchDemo() {
   const l = createLayer('Bancada óptica');
   l.scene = l.name;
-  const table = fixture('table'),
+  // A mesa é o fundo da montagem: começa presa para não sair do lugar ao arrastar as peças.
+  const table = { ...fixture('table'), locked: true },
     laser = fixture('laser', -155, -65),
     lens = fixture('lens', -22, -65);
   const mirror = fixture('mirror', 110, -65),
@@ -132,7 +134,7 @@ function benchDemo() {
   editor.editing = false;
   editor.solidId = laser.id;
   restore(JSON.stringify({ layers: [l], index: 0, steps: { frames, current: 0 } }));
-  showPanel('bench');
+  select('solid', 0, laser.id);
   commit();
 }
 

@@ -1,34 +1,75 @@
 import { $ } from '../core/dom.js';
 import { commit } from '../core/history.js';
+import { select } from '../core/selection.js';
 import { activeLayer, editor } from '../core/state.js';
+import { setDrawingMode } from '../layers/actions.js';
 import { heightOf, widthOf } from '../layers/appearance.js';
-import { benchDemo, fixture, fixtures } from './fixtures.js';
-import { addSolid, selectedSolid, showPanel, syncInspector } from './inspector.js';
+import { fixture, fixtures } from './fixtures.js';
+import { subjects } from '../catalog/index.js';
+import { openScene } from '../catalog/scenes.js';
+import { addSolid, selectedSolid, syncInspector } from './inspector.js';
 import { partControls, syncParts, updatePart } from './parts.js';
 import { feedback } from './transfer.js';
+import { syncHint } from '../viewport/hint.js';
 
+// { type: 'pin' | 'beam' | 'support', layer, mark, at, obj, created }
 let marking = null,
   benchSignature = '';
 function stopMarking() {
+  const previous = marking;
   marking = null;
   document.body.classList.remove('marking');
-  $('laserTool').classList.remove('active');
-  $('pinTool').classList.remove('active');
   $('support').classList.remove('active');
-  $('supportTip').hidden = true;
-}
-function beginMark(type, m = null, at = null) {
-  if (marking && marking.type === type && !m) {
-    stopMarking();
-    syncBench();
-    return;
+  // Um feixe novo só existe a partir de dois pontos.
+  if (previous?.created && previous.mark.anchors.length < 2) {
+    previous.layer.marks = previous.layer.marks.filter((m) => m !== previous.mark);
+    if (editor.markId === previous.mark.id) editor.markId = null;
+    editor.engine.annotations.reset();
+    editor.engine.invalidate();
   }
+  syncModeBar();
+}
+function startMarking(next) {
   stopMarking();
   editor.timeline.stop();
-  marking = { type, layer: activeLayer(), mark: m, at };
+  if (editor.editing) setDrawingMode(false);
+  // Uma marcação nova não deixa a anterior selecionada.
+  if (!next.mark && !next.obj) select('layer');
+  marking = { layer: activeLayer(), mark: null, at: null, ...next };
   document.body.classList.add('marking');
-  $(type === 'beam' ? 'laserTool' : 'pinTool').classList.add('active');
-  syncBench();
+  syncModeBar();
+  syncHint();
+}
+function leaveMarking() {
+  stopMarking();
+  syncInspector();
+}
+function finishMarking() {
+  const { type, created, mark } = marking;
+  if (type !== 'beam') return;
+  const short = !mark || (created && mark.anchors.length < 2);
+  leaveMarking();
+  if (short) feedback('O feixe precisa de pelo menos dois pontos', true);
+}
+function syncModeBar() {
+  $('modeBar').hidden = !marking;
+  if (!marking) return;
+  const { type, at, mark, obj } = marking,
+    count = mark?.anchors.length || 0;
+  const adding = type === 'beam' && at == null;
+  $('tip').textContent =
+    type === 'support'
+      ? 'Clique na superfície onde apoiar ' + obj.name
+      : at != null
+        ? 'Clique na nova posição' + (type === 'beam' ? ' de P' + (at + 1) : '')
+        : type === 'pin'
+          ? 'Clique no ponto que deseja anotar'
+          : count
+            ? count + (count === 1 ? ' ponto marcado' : ' pontos marcados') + '. Clique no próximo'
+            : 'Clique no primeiro ponto do feixe';
+  $('markDone').hidden = !adding;
+  $('markDone').disabled = count < 2;
+  $('markCancel').hidden = adding && count >= 2;
 }
 function placeAnchor(anchor) {
   const { type, layer, mark, at } = marking;
@@ -49,153 +90,154 @@ function placeAnchor(anchor) {
   if (at != null) m.anchors[at] = anchor;
   else m.anchors.push(anchor);
   if (at != null || type === 'pin') stopMarking();
-  else marking.mark = m;
-  redrawMarks();
-  if (type === 'pin' && !mark) {
-    const input = $('mark-' + m.id);
-    input.focus();
-    input.select();
-  }
+  else if (!mark) Object.assign(marking, { mark: m, created: true });
+  if (!mark) select('mark', editor.layers.indexOf(layer), m.id);
+  // Com um ponto só, o feixe ainda pode ser descartado: fica fora do histórico.
+  redrawMarks(type === 'pin' || m.anchors.length > 1);
+  syncModeBar();
+  if (type === 'pin' && !mark)
+    // Depois do mousedown, que tiraria o foco do campo.
+    setTimeout(() => {
+      $('mark-' + m.id)?.focus();
+      $('mark-' + m.id)?.select();
+    });
 }
-function redrawMarks() {
+function redrawMarks(save = true) {
   editor.engine.annotations.reset();
+  syncInspector();
   editor.engine.invalidate();
-  syncBench();
-  commit();
+  if (save) commit();
 }
 function removeAnchors(ids, uid) {
   for (const l of editor.layers)
     if (l.marks) {
       for (const m of l.marks)
         m.anchors = m.anchors.filter((a) => !ids.includes(a.object) && (!uid || a.layer !== uid));
-      l.marks = l.marks.filter((m) => m.anchors.length);
+      l.marks = l.marks.filter((m) => m.anchors.length >= (m.type === 'beam' ? 2 : 1));
     }
 }
+function field(parent, title, type) {
+  const label = document.createElement('label'),
+    input = document.createElement('input');
+  input.type = type;
+  label.append(title, input);
+  parent.append(label);
+  return input;
+}
+function action(parent, title, run, wide = false) {
+  const b = document.createElement('button');
+  b.textContent = title;
+  b.onclick = run;
+  b.classList.toggle('wide', wide);
+  parent.append(b);
+  return b;
+}
+/** Propriedades da anotação ou do feixe selecionado. Nome, duplicar e excluir ficam no cabeçalho do painel. */
 function syncBench() {
   if (marking && (marking.layer !== activeLayer() || (marking.obj && marking.obj !== selectedSolid()))) stopMarking();
-  $('laserTool').textContent = marking?.type === 'beam' ? 'Concluir' : '＋ Feixe';
-  $('pinTool').textContent = marking?.type === 'pin' ? 'Cancelar' : '＋ Anotação';
-  $('tip').textContent = !marking
-    ? 'Escolha uma ferramenta e clique na superfície de um objeto.'
-    : marking.type === 'pin'
-      ? 'Clique no ponto que deseja anotar. Esc cancela.'
-      : marking.at != null
-        ? 'Clique na nova posição do ponto.'
-        : 'Clique nos pontos em ordem. Enter ou Concluir encerra o feixe.';
-  const marks = activeLayer().marks || [];
-  const signature = JSON.stringify([activeLayer().uid, marks]);
-  if (benchSignature === signature) return;
-  benchSignature = signature;
-  $('marks').replaceChildren();
-  for (const m of marks) {
-    const card = document.createElement('article');
-    const pin = m.type === 'pin';
-    card.innerHTML =
-      '<div class="row">' +
-      (pin
-        ? '<input type="text" maxlength="80" aria-label="Anotação">'
-        : '<h2>Feixe · ' + m.anchors.length + ' pontos</h2>') +
-      '<input type="color" aria-label="Cor"><button title="Excluir" aria-label="Excluir">×</button></div>';
-    if (pin) {
-      const input = card.querySelector('input');
-      input.id = 'mark-' + m.id;
-      input.value = m.text;
-      input.oninput = () => {
-        m.text = input.value;
-        editor.engine.invalidate();
-      };
-      input.onchange = () => {
-        benchSignature = JSON.stringify([activeLayer().uid, marks]);
-        commit();
-      };
-    }
-    const color = card.querySelector('[type=color]');
-    color.value = m.color;
-    color.oninput = () => {
-      m.color = color.value;
-      editor.engine.invalidate();
-    };
-    color.onchange = commit;
-    card.querySelector('button').onclick = () => {
-      stopMarking();
-      activeLayer().marks = marks.filter((v) => v !== m);
-      redrawMarks();
-    };
-    const controls = document.createElement('div');
-    controls.className = 'row';
-    controls.style.flexWrap = 'wrap';
-    const button = (title, fn) => {
-      const b = document.createElement('button');
-      b.textContent = title;
-      b.onclick = fn;
-      controls.append(b);
-    };
-    m.anchors.forEach((a, k) =>
-      button(pin ? 'Reposicionar' : 'P' + (k + 1), () => {
-        stopMarking();
-        beginMark(m.type, m, k);
-      }),
-    );
-    if (!pin) {
-      button('＋ Ponto', () => {
-        stopMarking();
-        beginMark('beam', m);
-      });
-      if (m.anchors.length > 1)
-        button('Retirar último', () => {
-          stopMarking();
-          m.anchors.pop();
-          redrawMarks();
-        });
-      button(m.animate ? 'Pausar' : 'Animar', () => {
-        m.animate = !m.animate;
-        redrawMarks();
-      });
-      button('Inverter', () => {
-        m.anchors.reverse();
-        redrawMarks();
-      });
-    }
-    card.append(controls);
-    $('marks').append(card);
+  const m = activeLayer().marks?.find((m) => m.id === editor.markId),
+    box = $('marks');
+  const signature = JSON.stringify(m ? [m.id, m.anchors.length] : null);
+  if (benchSignature !== signature || (m && box.mark !== m)) {
+    const open = box.querySelector('details')?.open;
+    benchSignature = signature;
+    box.mark = m;
+    box.replaceChildren();
+    if (m) buildMark(box, m);
+    if (open && box.querySelector('details')) box.querySelector('details').open = true;
+  }
+  if (!m) return;
+  const values = { text: m.text, color: m.color };
+  for (const input of box.querySelectorAll('[data-key]')) {
+    const { key } = input.dataset;
+    if (key === 'animate') input.checked = !!m.animate;
+    else if (document.activeElement !== input) input.value = values[key] ?? '';
   }
 }
-function setupBench() {
-  $('opticsDemo').onclick = benchDemo;
-  $('support').onclick = () => {
-    if (marking) {
-      stopMarking();
-      return;
-    }
-    if (activeLayer().motion?.body === selectedSolid().id) {
-      feedback('Desative a trajetória antes de posicionar o corpo.', true);
-      return;
-    }
-    editor.timeline.stop();
-    marking = { type: 'support', layer: activeLayer(), obj: selectedSolid() };
-    document.body.classList.add('marking');
-    $('support').classList.add('active');
-    $('supportTip').hidden = false;
+function buildMark(box, m) {
+  const pin = m.type === 'pin';
+  const bind = (input, key, read) => {
+    input.dataset.key = key;
+    input.oninput = () => {
+      m[key] = read();
+      editor.engine.invalidate();
+    };
+    input.onchange = () => {
+      syncInspector();
+      commit();
+    };
   };
-  $('benchImport').onclick = () => $('glb').click();
-  for (const [key, [name, icon]] of Object.entries(fixtures)) {
+  if (pin) {
+    const text = field(box, 'Texto', 'text');
+    text.id = 'mark-' + m.id;
+    text.maxLength = 80;
+    bind(text, 'text', () => text.value);
+  }
+  const color = field(box, 'Cor', 'color');
+  bind(color, 'color', () => color.value);
+  if (pin) {
+    action(box, 'Mudar posição', () => startMarking({ type: 'pin', mark: m, at: 0 }), true);
+    return;
+  }
+  const pulse = field(box, 'Pulso animado', 'checkbox');
+  bind(pulse, 'animate', () => pulse.checked);
+  action(
+    box,
+    'Inverter sentido',
+    () => {
+      m.anchors.reverse();
+      redrawMarks();
+    },
+    true,
+  );
+  const group = document.createElement('details');
+  group.className = 'group';
+  group.innerHTML = '<summary>Pontos</summary><small>Escolha um ponto para mudar sua posição.</small>';
+  const points = document.createElement('div');
+  points.className = 'row points';
+  m.anchors.forEach((_, k) => {
+    const b = action(points, 'P' + (k + 1), () => startMarking({ type: 'beam', mark: m, at: k }));
+    b.title = 'Mudar a posição do ponto ' + (k + 1);
+  });
+  const edit = document.createElement('div');
+  edit.className = 'row actions';
+  action(edit, 'Adicionar ponto', () => startMarking({ type: 'beam', mark: m }));
+  action(edit, 'Retirar último', () => {
+    stopMarking();
+    m.anchors.pop();
+    redrawMarks();
+  }).disabled = m.anchors.length < 3;
+  group.append(points, edit);
+  box.append(group);
+}
+function setupBench() {
+  // As peças antigas da bancada eram decorativas; a bancada agora usa as peças de óptica com luz calculada.
+  $('opticsDemo').onclick = () =>
+    openScene(subjects.flatMap((s) => s.scenes).find((c) => c.id === 'opt-cena-reflexao'));
+  $('toOptics').onclick = () => $('cat-optica')?.click();
+  $('support').onclick = () => {
+    const obj = selectedSolid();
+    if (marking) return leaveMarking();
+    if (activeLayer().motion?.body === obj.id) {
+      feedback('Remova a trajetória ou troque o corpo antes de apoiar este objeto', true);
+      return;
+    }
+    startMarking({ type: 'support', obj });
+    $('support').classList.add('active');
+  };
+  for (const [key, [name, image]] of Object.entries(fixtures)) {
     const b = document.createElement('button');
-    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + icon + '"/></svg>' + name;
+    b.innerHTML = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="' + image + '"/></svg>' + name;
     b.onclick = () => {
       stopMarking();
       addSolid(fixture(key, key === 'table' ? 0 : (((activeLayer().objects?.length || 1) % 5) - 2) * 50));
-      showPanel('bench');
     };
     $('fixtures').append(b);
   }
-  $('laserTool').onclick = () => beginMark('beam');
-  $('pinTool').onclick = () => beginMark('pin');
-  window.addEventListener('keydown', (e) => {
-    if (marking && ['Enter', 'Escape'].includes(e.key)) {
-      stopMarking();
-      syncBench();
-    }
-  });
+  $('laserTool').onclick = () => startMarking({ type: 'beam' });
+  $('pinTool').onclick = () => startMarking({ type: 'pin' });
+  $('markDone').onclick = finishMarking;
+  $('markCancel').onclick = leaveMarking;
   $('part').onchange = (e) => {
     editor.partIndex = +e.target.value;
     syncParts();
@@ -240,4 +282,14 @@ function attachToSurface(p) {
   feedback(o.name + ' posicionado', true);
 }
 
-export { attachToSurface, marking, placeAnchor, removeAnchors, setupBench, stopMarking, syncBench };
+export {
+  attachToSurface,
+  leaveMarking as cancelMarking,
+  finishMarking,
+  marking,
+  placeAnchor,
+  removeAnchors,
+  setupBench,
+  stopMarking,
+  syncBench,
+};

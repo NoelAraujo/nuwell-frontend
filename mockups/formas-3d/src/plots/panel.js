@@ -1,10 +1,10 @@
 import { $ } from '../core/dom.js';
 import { commit, restore } from '../core/history.js';
+import { select } from '../core/selection.js';
+import { closeSheet, openSheet } from '../core/sheets.js';
 import { activeLayer, createLayer, editor } from '../core/state.js';
-import { restructure, setDrawingMode } from '../layers/actions.js';
-import { refreshDesign } from '../layers/appearance.js';
+import { restructure } from '../layers/actions.js';
 import { rebuildScene } from '../layers/list.js';
-import { showPanel } from '../objects/inspector.js';
 import { laserSource, matrixSource, pySource } from './examples.js';
 import { parseGraph } from './reader.js';
 import { plotLive } from './renderer.js';
@@ -14,16 +14,11 @@ const plotNames = { volume: 'Cortes do campo', surface: 'Superfície', wire: 'Ma
 let shownPlot;
 function syncPlotPanel() {
   const p = activeLayer().plot;
-  $('openPlots').textContent = p ? 'Editar gráfico 3D' : 'Gráfico 3D · Código';
-  $('removePlot').hidden = !p;
   if (p === shownPlot) return;
   shownPlot = p;
   $('plotInfo').textContent = '';
   $('plotList').replaceChildren();
-  if (!p) {
-    $('plotInfo').textContent = 'Abra um código para adicionar um gráfico nesta camada.';
-    return;
-  }
+  if (!p) return;
   const result = parseGraph(p);
   $('plotInfo').textContent = result.warnings.length
     ? result.warnings.join(' · ') + '.'
@@ -60,9 +55,28 @@ function syncPlotPanel() {
     plotLive.get(p).axes();
   });
   result.series.forEach((s, i) => {
-    const card = document.createElement('article');
-    $('plotList').append(card);
-    const settings = p.settings[i];
+    const row = document.createElement('article'),
+      card = document.createElement('details'),
+      summary = document.createElement('summary'),
+      visible = document.createElement('input');
+    const settings = p.settings[i],
+      name = s.name || plotNames[s.kind];
+    const redraw = () => plotLive.get(p)[i]();
+    card.className = 'group';
+    summary.textContent = name + (s.kind === 'points' ? ' · ' + s.x.length.toLocaleString('pt-BR') : '');
+    card.append(summary);
+    visible.type = 'checkbox';
+    visible.checked = settings.visible;
+    visible.title = 'Mostrar ' + name;
+    visible.setAttribute('aria-label', visible.title);
+    visible.oninput = () => {
+      settings.visible = visible.checked;
+      redraw();
+      editor.engine.invalidate();
+    };
+    visible.onchange = commit;
+    row.append(card, visible);
+    $('plotList').append(row);
     function option(label, key, max, min) {
       control(
         card,
@@ -71,16 +85,11 @@ function syncPlotPanel() {
         max,
         (v) => {
           settings[key] = v;
-          plotLive.get(p)[i]();
+          redraw();
         },
         min,
       );
     }
-    option(
-      (s.name || plotNames[s.kind]) + (s.kind === 'points' ? ' · ' + s.x.length.toLocaleString('pt-BR') : ''),
-      'visible',
-      0,
-    );
     if (s.kind === 'points') option('Diâmetro', 'size', 50, 1);
     else option('Opacidade (%)', 'opacity', 100);
     if (s.kind === 'volume')
@@ -92,7 +101,7 @@ function syncPlotPanel() {
           s['xyz'[k]].length,
           (v) => {
             settings.slices[k] = v;
-            plotLive.get(p)[i]();
+            redraw();
           },
           1,
         );
@@ -124,7 +133,7 @@ function atomsDemo() {
   });
   editor.editing = false;
   restore(JSON.stringify({ layers: [l], index: 0, steps: { frames, current: 0 } }));
-  showPanel('plots');
+  select('plot');
   commit();
 }
 function setupPlots() {
@@ -137,16 +146,10 @@ function setupPlots() {
   function edit() {
     const p = activeLayer().plot;
     load(p?.source || matrixSource, p ? plotText(p) : '', p?.demo);
-    $('codeDialog').showModal();
+    openSheet('codeDialog');
   }
-  $('openPlots').onclick = () => (activeLayer().plot ? (setDrawingMode(false), showPanel('plots')) : edit());
-  $('removePlot').onclick = () => {
-    delete activeLayer().plot;
-    refreshDesign();
-    showPanel('style');
-  };
   $('codeImport').onclick = $('editPlot').onclick = edit;
-  $('exitCode').onclick = () => $('codeDialog').close();
+  $('exitCode').onclick = closeSheet;
   $('atomsDemo').onclick = atomsDemo;
   $('loadAtoms').onclick = () => load(laserSource, '', true);
   $('loadMatrix').onclick = () => load(matrixSource);
@@ -183,10 +186,9 @@ function setupPlots() {
         editor.view[2] = 65;
         editor.timeline.update();
       }
-      setDrawingMode(false);
-      showPanel('plots');
+      select('plot');
       commit();
-      $('codeDialog').close();
+      closeSheet();
     } catch (e) {
       $('plotError').textContent = e.message;
     }

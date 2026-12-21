@@ -1,3 +1,4 @@
+import { itemOf } from '../catalog/index.js';
 import { $ } from '../core/dom.js';
 import { commit } from '../core/history.js';
 import { renderEditor } from '../core/render.js';
@@ -116,12 +117,12 @@ function syncEffects() {
     ['organic', selectedShape()],
     ['surface', selectedSolid()],
   ]) {
-    $(key).hidden = !o || !!o.model || !!o.fixture;
+    $(key + 'Group').hidden = !o || !!o.model || !!o.fixture;
     if (!o) continue;
     if (key === 'surface') {
       $('breathe').checked = !!o.breathe;
-      $('material').disabled = !!o.model || !!o.fixture;
-      $('tint').disabled = !!o.model || (!!o.fixture && o.fixture !== 'laser');
+      $('materialRow').hidden = !!o.model || !!o.fixture;
+      $('tintRow').hidden = !!o.model || (!!o.fixture && o.fixture !== 'laser' && !itemOf(o)?.color);
     }
     for (const [name] of modifiers) {
       const c = $(key + name);

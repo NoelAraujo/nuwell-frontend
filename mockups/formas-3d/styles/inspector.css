@@ -1,0 +1,446 @@
+aside {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden auto;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+#selHead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 60px;
+  padding: 8px 10px 8px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+#selHead > div {
+  flex: 1;
+  min-width: 0;
+}
+#selIcon {
+  color: var(--accent);
+  margin-right: 4px;
+}
+#selHead #selName {
+  width: 100%;
+  min-height: 26px;
+  padding: 2px 6px;
+  font-size: 15px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  background: none;
+  border-color: transparent;
+}
+#selHead #selName:not(:read-only):hover {
+  border-color: var(--line-strong);
+}
+#selHead #selName:read-only {
+  cursor: default;
+}
+#selKind {
+  display: block;
+  padding-left: 7px;
+  overflow-wrap: anywhere;
+}
+aside > section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+aside label {
+  min-height: 28px;
+  overflow-wrap: anywhere;
+}
+aside label:has(+ input[type='range']) {
+  min-height: 20px;
+}
+aside label + input[type='range'] {
+  margin-top: -8px;
+}
+aside label > select,
+aside label > input:not([type='checkbox'], [type='color']) {
+  width: 62%;
+  flex: none;
+}
+aside label output {
+  flex: none;
+  white-space: nowrap;
+}
+aside small {
+  display: block;
+  line-height: 1.45;
+}
+aside .wide {
+  min-height: 34px;
+  height: auto;
+  line-height: 1.25;
+}
+#opacityRow,
+#formula,
+#dataBox,
+#options,
+#transport,
+#organic,
+#surface,
+#angles,
+#overlays,
+#partSettings,
+#partAxes,
+#sizeField,
+#positionFields,
+#rotationFields,
+#endpoints {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#options,
+#transport {
+  gap: 12px;
+}
+
+/* Valor digitável ao lado do nome e controle deslizante abaixo. */
+aside .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 78px;
+  align-items: center;
+  gap: 2px 8px;
+}
+aside .field input[type='number'] {
+  width: 100%;
+  min-height: 26px;
+  padding: 2px 6px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+aside .field input::-webkit-inner-spin-button {
+  display: none;
+}
+aside .field input[type='range'] {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+aside details.group {
+  margin: 0 -14px;
+  border-top: 1px solid var(--line);
+}
+aside details.group[open] {
+  padding-bottom: 14px;
+}
+aside summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+aside summary::-webkit-details-marker {
+  display: none;
+}
+aside summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 0 1px;
+  flex: none;
+  border: solid var(--muted);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(-45deg);
+}
+aside details[open] > summary::before {
+  transform: translateY(-1px) rotate(45deg);
+}
+aside details.group > summary {
+  padding: 0 14px;
+}
+aside details.group > summary:hover {
+  background: var(--hover);
+}
+aside summary:focus-visible {
+  outline-offset: -2px;
+}
+aside details.group > :not(summary) {
+  margin-inline: 14px;
+}
+aside details.group > * + * {
+  margin-top: 10px;
+}
+aside details.group > summary + * {
+  margin-top: 4px;
+}
+aside details.group > label + input[type='range'] {
+  width: calc(100% - 28px);
+  margin-top: 2px;
+}
+aside details.group > .wide {
+  width: calc(100% - 28px);
+}
+/* O último grupo encosta na borda do painel e não deixa faixa vazia. */
+aside section > details.group + details.group,
+aside section > div > details.group + details.group {
+  margin-top: -12px;
+}
+aside section > details.group:last-child,
+aside section > div > details.group:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+aside .swatches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+aside .swatches button {
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border-color: var(--line-strong);
+  border-radius: 50%;
+}
+
+aside .directionTools {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+#direction {
+  font-weight: 600;
+  color: var(--accent-ink);
+  overflow-wrap: anywhere;
+}
+#endpoints select {
+  width: 78%;
+}
+aside .pads {
+  display: flex;
+  gap: 14px;
+}
+aside .pads > div {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+#startPad,
+#endPad {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  aspect-ratio: 1;
+  margin-top: 6px;
+  overflow: hidden;
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+}
+aside .pads svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.68;
+}
+aside .pads button {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+aside .pads button::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  background: var(--ink);
+  border: 1px solid var(--panel);
+  border-radius: 50%;
+  box-sizing: content-box;
+}
+aside .pads button:hover,
+aside .pads button:focus-visible {
+  background: #ffffff90;
+}
+aside .pads button:focus-visible {
+  outline-offset: -2px;
+}
+aside .pads button[aria-pressed='true']::after {
+  width: 10px;
+  height: 10px;
+  background: var(--accent);
+  border-width: 3px;
+}
+
+#marks,
+#marks article {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#marks .row {
+  flex-wrap: wrap;
+}
+#marks .row:has(> input[type='text']) {
+  flex-wrap: nowrap;
+}
+#marks input[type='text'] {
+  flex: 1;
+  width: 100%;
+}
+#marks h2 {
+  flex: 1;
+}
+
+#transport > .row button {
+  flex: 1;
+}
+#motion textarea {
+  width: 100%;
+  height: 138px;
+  padding: 8px;
+  font:
+    12px/1.45 ui-monospace,
+    monospace;
+  resize: vertical;
+}
+#formula input,
+#startTime input,
+#endTime input {
+  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+#fileData {
+  width: 100%;
+  font-size: 12px;
+}
+#coordinates > * + * {
+  margin-top: 8px;
+}
+#readings {
+  padding: 9px 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  background: var(--ground);
+  border-radius: var(--radius);
+}
+#message.error {
+  color: var(--danger);
+}
+
+#plotInfo {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#plotList article {
+  position: relative;
+}
+#plotList article summary {
+  padding-right: 44px;
+  overflow-wrap: anywhere;
+}
+#plotList > label {
+  margin-bottom: 10px;
+}
+#plotList article > input {
+  position: absolute;
+  top: 12px;
+  right: 0;
+}
+
+/* Bloqueio e seleção múltipla */
+aside fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+aside fieldset:disabled {
+  opacity: 0.5;
+}
+aside fieldset:disabled :is(button, input, select) {
+  opacity: 1;
+  cursor: not-allowed;
+}
+#selLock[aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+#lockNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+#lockNote span {
+  flex: 1;
+  min-width: 0;
+}
+#lockNote button {
+  flex: none;
+}
+#groupTools,
+#spacing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+#groupTools button {
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+#objects:not(.many) > #groupTools,
+#objects.many > :not(#groupTools, #tintRow, #materialRow) {
+  display: none;
+}
+
+/* Peças do catálogo */
+#item,
+#itemFields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#itemReadings {
+  display: grid;
+  grid-template-columns: minmax(40%, 1fr) minmax(0, auto);
+  gap: 4px 10px;
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--ground);
+  border-radius: var(--radius);
+}
+#itemReadings dt {
+  color: var(--muted);
+}
+#itemReadings dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#itemModel {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#itemMotion label {
+  flex: 1;
+}

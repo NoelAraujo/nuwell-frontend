@@ -19,12 +19,81 @@ try {
     await click('browse');
     await click(id);
   };
+  const add = async (category, item) => {
+    await click('add');
+    await click('cat-' + category);
+    await page.click(item);
+  };
+  const reveal = (selector) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => {
+        for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+      });
   const shot = async (name) => {
     if (!process.argv.includes('--previas')) return;
     await page.waitForTimeout(450);
     await page.screenshot({ path: fileURLToPath(new URL(name + '.png', import.meta.url)) });
   };
+  const studio = page.locator('#studio');
+  assert.ok(await studio.isVisible());
+  const original = await studio.boundingBox();
+  await click('expandStudio');
+  assert.equal((await studio.boundingBox()).width, 1440);
+  await click('expandStudio');
+  assert.equal((await studio.boundingBox()).width, original.width);
+  // Esc fecha só o que está por cima; nunca a janela.
+  await click('add');
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#addMenu').isHidden());
+  for (const [opener, sheet] of [
+    ['helpMouse', 'mouseKeys'],
+    ['browse', 'gallery'],
+  ]) {
+    await click(opener);
+    const inner = await page.locator('#' + sheet).boundingBox(),
+      outer = await studio.boundingBox();
+    assert.ok(inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width + 1);
+    await page.keyboard.press('Escape');
+    assert.ok(await page.locator('#' + sheet).isHidden());
+  }
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Escape');
+  assert.ok(await studio.isVisible());
+  // A janela se move pelo cabeçalho.
+  const bar = await page.locator('#save').boundingBox();
+  await page.mouse.move(bar.x - 20, bar.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(bar.x - 40, bar.y + 15, { steps: 3 });
+  await page.mouse.up();
+  assert.equal((await studio.boundingBox()).x, original.x - 20);
+  // Clicar seleciona; arrastar gira sem trocar a seleção.
+  const at = (i, x, y) =>
+    page.evaluate(
+      ([i, x, y]) => {
+        const [a, b] = Formas3D.editor.engine.project(i, x, y),
+          rect = Formas3D.stage.getBoundingClientRect();
+        return [rect.left + a, rect.top + b];
+      },
+      [i, x, y],
+    );
+  const picked = () => page.evaluate(() => Formas3D.selection());
+  await page.mouse.click(...(await at(2, 150, 150)));
+  assert.deepEqual(await picked(), { kind: 'layer', layer: 2, id: null });
+  assert.equal(await page.inputValue('#selName'), 'Rocha');
+  const from = await at(0, 0, 0);
+  await page.mouse.move(...from);
+  await page.mouse.down();
+  await page.mouse.move(from[0] + 60, from[1], { steps: 4 });
+  await page.mouse.up();
+  assert.equal((await picked()).layer, 2);
+  await click('undo');
+  const corner = await page.locator('#viewport').boundingBox();
+  await page.mouse.click(corner.x + 12, corner.y + corner.height / 2);
+  assert.equal((await picked()).kind, 'scene');
   await scene('physics');
+  await click('doneStudio');
+  await click('openStudio');
   await shot('fisica');
   await page.locator('.strip button').nth(1).click();
   await page.waitForFunction(() => Math.abs(Formas3D.player(Formas3D.activeLayer().motion).time - 20 / 9.8) < 0.00001);
@@ -38,14 +107,13 @@ try {
   await page.waitForFunction(() => Formas3D.player(Formas3D.activeLayer().motion).time > 2.3);
   await click('run');
   await click('cue');
-  await page.click('#imports summary');
-  await page.click('[data-load=tikz]');
+  await add('motion', '[data-load=tikz]');
   await click('analyze');
   assert.equal(await page.locator('#pathIndex option').count(), 4);
   await click('applyMotion');
   await page.waitForFunction(() => Formas3D.activeLayer().motion.method === 'tikz');
   await shot('tikz');
-  await page.click('#coordinates summary');
+  await reveal('#xyz');
   await page.fill('#xyz', '0,0,0\n2,1,4\n4,3,0');
   await click('applyMotion');
   assert.equal(await page.evaluate(() => Formas3D.activeLayer().motion.samples[1][3]), 4);
@@ -55,6 +123,7 @@ try {
   await scene('blank');
   await page.click('[data-tool=circle]');
   await click('sheet');
+  await reveal('#organicwarp');
   await page.locator('#organicwarp').press('ArrowRight');
   await page.locator('#organicsoft').press('ArrowRight');
   await page.click('[data-tool=pen]');
@@ -63,17 +132,20 @@ try {
   await page.mouse.down();
   await page.mouse.move(box.x + 180, box.y + 130, { steps: 9 });
   await page.mouse.up();
-  await click('motionTab');
+  await add('motion', '#addMotion');
+  await reveal('#method');
   await page.selectOption('#method', 'pen');
   await click('applyMotion');
   assert.equal(await page.evaluate(() => Formas3D.activeLayer().motion.method), 'pen');
-  await click('styleTab');
+  await page.locator('#layers .layer[data-layer]').first().click();
+  await reveal('#plane');
   await page.selectOption('#plane', 'XZ');
   assert.equal(await page.evaluate(() => Formas3D.activeLayer().pitch), 90);
   await scene('helix');
   await shot('helice');
   await scene('cloud');
   await shot('nuvem');
+  await reveal('#surface button');
   await page.click('#surface button:last-child');
   await page.click('.timeline .actions button:first-child');
   await page.evaluate(() => {
@@ -101,11 +173,10 @@ try {
   await page.mouse.up();
   assert.notEqual(await page.evaluate(() => Formas3D.selectedSolid().x), -88);
   await click('undo');
-  await page.locator('#tree button').first().dragTo(page.locator('.layer').last());
+  await page.locator('.node.solid').first().dragTo(page.locator('#layers .layer[data-layer]').last());
   assert.equal(await page.evaluate(() => Formas3D.editor.layerIndex), 2);
   await click('undo');
   assert.equal(await page.evaluate(() => Formas3D.editor.layerIndex), 0);
-  await click('objectsTab');
   const json = {
     asset: { version: '2.0' },
     scene: 0,
@@ -130,6 +201,7 @@ try {
       Formas3D.selectedSolid()?.model &&
       Formas3D.editor.engine.solids.get(Formas3D.editor.solidId).children[0].children.length > 0,
   );
+  await reveal('#part');
   await page.selectOption('#part', '0');
   await page.locator('#part-x').press('ArrowRight');
   assert.equal(await page.evaluate(() => Formas3D.selectedSolid().parts[0].x), 1);
@@ -153,7 +225,7 @@ try {
       },
       [x, y],
     );
-  await click('pinTool');
+  await add('marks', '#pinTool');
   await page.mouse.click(...(await point(-100, 10)));
   await page.locator('#marks input[type=text]').last().fill('Referência');
   await page.keyboard.press('Tab');
@@ -163,13 +235,14 @@ try {
     ),
     true,
   );
-  await click('laserTool');
+  await add('marks', '#laserTool');
   await page.mouse.click(...(await point(-80, 10)));
   await page.mouse.click(...(await point(40, 10)));
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => Formas3D.activeLayer().marks.at(-1).anchors.length), 2);
-  await page.locator('#tree button').nth(2).click();
+  await page.locator('.node.solid').nth(2).click();
   const before = await page.locator('#pins button').nth(1).boundingBox();
+  await reveal('#support');
   await click('support');
   await page.mouse.click(...(await point(-80, -90)));
   await page.waitForTimeout(150);
@@ -184,14 +257,17 @@ try {
   await click('reverse');
   assert.match(await page.innerText('#direction'), /Lago → Nascente/);
   await page.reload();
-  await click('flowTab');
+  await page.locator('#layers .node.flow').first().click();
   assert.match(await page.innerText('#direction'), /Lago → Nascente/);
   await scene('example');
-  await click('styleTab');
   await shot('previa');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(200);
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
+  for (const id of ['doneStudio', 'add', 'selDelete']) {
+    const box = await page.locator('#' + id).boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 390, id + ' cortado na tela estreita');
+  }
   assert.deepEqual(errors, []);
   console.log('Verificação concluída. Ápice (z, vz, az)', apex);
 } finally {

@@ -104,11 +104,14 @@ function mountMotion(group, l, animations, solids) {
     else sphere(mark.r || 3 * radius, '#654be8').position.copy(p);
   }
   if (m.static) return;
+  const outlined = [];
   if (m.path && !m.paths.length) {
-    if (m.method === 'formula' && pts[0].distanceTo(pts[1]) > 0) tube(pts, '#6752d6', 1.45);
-    else stroke(pts, '#6752d6');
+    if (m.method === 'formula' && pts[0].distanceTo(pts[1]) > 0) outlined.push(tube(pts, '#6752d6', 1.45));
+    else outlined.push(stroke(pts, '#6752d6'));
   }
   const trail = stroke(pts, '#e96837');
+  // A seleção contorna a curva e o corpo, não a grade nem os eixos.
+  outlined.push(trail);
   const head = stroke([pts[0], pts[0]], '#e96837');
   head.frustumCulled = false;
   const projections = [];
@@ -124,6 +127,8 @@ function mountMotion(group, l, animations, solids) {
   }
   const solid = solids.get(m.body);
   const ball = solid || sphere(10 * radius, '#ff6c25');
+  if (!solid) outlined.push(ball);
+  for (const node of outlined) node.userData.outlined = true;
   const arrows = ['#128561', '#e34459', '#354fc1'].map((color) => {
     const arrow = new T.ArrowHelper(vec(1, 0, 0), vec(), 1, color);
     view.add(arrow);

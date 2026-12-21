@@ -6,26 +6,28 @@ import { selectTool } from '../drawing/tools.js';
 import { rebuildScene } from './list.js';
 import { removeAnchors } from '../objects/bench.js';
 import { showPanel } from '../objects/inspector.js';
+import { feedback } from '../objects/transfer.js';
 import { extraSelection } from '../viewport/orbit.js';
 
 function selectLayer(i) {
   extraSelection.clear();
-  if (editor.layerIndex !== i) editor.solidId = editor.layers[i].objects?.[0]?.id || null;
-  if (editor.layerIndex !== i) editor.shapeId = null;
+  if (editor.layerIndex !== i) editor.solidId = editor.markId = editor.shapeId = null;
   editor.layerIndex = i;
   renderEditor();
 }
 function setDrawingMode(value) {
+  if (value && activeLayer().locked) {
+    feedback(activeLayer().name + ' está bloqueada', true);
+    if (!editor.editing) return;
+    value = false;
+  }
   if (value) editor.timeline.stop();
-  if (value) showPanel('style');
   editor.editing = value;
   if (value) stage.classList.remove('night');
   document.body.classList.toggle('editing', value);
-  $('edit').classList.toggle('active', value);
-  $('orbit').classList.toggle('active', !value);
-  $('board').hidden = $('properties').hidden = !value;
+  $('board').hidden = $('drawBar').hidden = !value;
+  if (value) showPanel('style');
   selectTool(editor.tool);
-  $('changeMode').textContent = value ? 'Ver resultado em 3D' : '✎　Desenhar na camada';
   renderEditor();
 }
 function restructure(action) {
@@ -37,7 +39,7 @@ function restructure(action) {
   editor.timeline.restore(data);
   commit();
 }
-function insert(copy) {
+function insertLayer(copy) {
   restructure((data) => {
     const l = copy ? structuredClone(activeLayer()) : createLayer('Camada ' + (editor.layers.length + 1));
     l.uid = crypto.randomUUID();
@@ -55,13 +57,16 @@ function insert(copy) {
       }
     if (copy) l.name += ' (cópia)';
     l.visible = true;
+    l.locked = false;
     editor.layers.splice(editor.layerIndex, 0, l);
     for (const f of data.frames) for (const a of [f.values, f.initial]) a.splice(4 + editor.layerIndex, 0, 0);
   });
+  showPanel('style');
+  if (copy) return;
   setDrawingMode(true);
-  selectTool(copy ? 'select' : 'rect');
+  selectTool('rect');
 }
-function reorder(dir) {
+function reorderLayer(dir) {
   restructure((data) => {
     const swap = (a, i) => {
       [a[i], a[i + dir]] = [a[i + dir], a[i]];
@@ -71,27 +76,26 @@ function reorder(dir) {
     editor.layerIndex += dir;
   });
 }
+function removeLayer() {
+  restructure((data) => {
+    for (const l of editor.layers) if (l.target === activeLayer().uid) delete l.target;
+    removeAnchors(
+      (activeLayer().objects || []).map((o) => o.id),
+      activeLayer().uid,
+    );
+    editor.layers.splice(editor.layerIndex, 1);
+    for (const f of data.frames) for (const a of [f.values, f.initial]) a.splice(4 + editor.layerIndex, 1);
+    editor.layerIndex = Math.min(editor.layerIndex, editor.layers.length - 1);
+  });
+  showPanel('style');
+}
 function setupLayers() {
   $('edit').onclick = () => setDrawingMode(true);
   $('orbit').onclick = () => setDrawingMode(false);
-  $('changeMode').onclick = () => setDrawingMode(!editor.editing);
-  $('new').onclick = () => insert(false);
-  $('copy').onclick = () => insert(true);
-  $('remove').onclick = () =>
-    restructure((data) => {
-      for (const l of editor.layers) if (l.target === activeLayer().uid) delete l.target;
-      removeAnchors(
-        (activeLayer().objects || []).map((o) => o.id),
-        activeLayer().uid,
-      );
-      editor.layers.splice(editor.layerIndex, 1);
-      for (const f of data.frames) for (const a of [f.values, f.initial]) a.splice(4 + editor.layerIndex, 1);
-      editor.layerIndex = Math.min(editor.layerIndex, editor.layers.length - 1);
-    });
-  $('up').onclick = () => reorder(-1);
-  $('down').onclick = () => reorder(1);
-
+  $('new').onclick = () => insertLayer(false);
+  $('up').onclick = () => reorderLayer(-1);
+  $('down').onclick = () => reorderLayer(1);
   $('trace').onchange = renderEditor;
 }
 
-export { restructure, selectLayer, setDrawingMode, setupLayers };
+export { insertLayer, removeLayer, reorderLayer, restructure, selectLayer, setDrawingMode, setupLayers };
