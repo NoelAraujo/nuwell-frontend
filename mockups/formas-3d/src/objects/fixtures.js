@@ -43,16 +43,26 @@ function buildFixture(rotor, o) {
   }
   if (o.fixture === 'table') {
     box(456, 296, 17, black, 0, 0, -13);
-    box(456, 296, 6, 0x9dacc4, 0, 0, -3.2);
-    const holes = new T.InstancedMesh(
-      new T.CircleGeometry(1.75, 12),
-      new T.MeshBasicMaterial({ color: 0x46556a }),
-      29 * 19,
-    );
-    let n = 0;
-    for (let x = -14; x <= 14; x++)
-      for (let y = -9; y <= 9; y++) holes.setMatrixAt(n++, new T.Matrix4().makeTranslation(x * 15, y * 15, 0));
-    g.add(holes);
+    const plate = new T.Shape();
+    plate.moveTo(-228, -148);
+    plate.lineTo(228, -148);
+    plate.lineTo(228, 148);
+    plate.lineTo(-228, 148);
+    plate.closePath();
+    for (let x = -14; x <= 14; x++) {
+      for (let y = -9; y <= 9; y++) {
+        const hole = new T.Path();
+        hole.absarc(x * 15, y * 15, 1.75, 0, Math.PI * 2, true);
+        plate.holes.push(hole);
+      }
+    }
+    const plateGeometry = new T.ExtrudeGeometry(plate, {
+      depth: 6,
+      bevelEnabled: false,
+      curveSegments: 16,
+    });
+    plateGeometry.translate(0, 0, -6.2);
+    mesh(plateGeometry, 0x9dacc4, 0, 0, 0);
     for (const x of [-198, 198]) for (const y of [-121, 121]) drum(15, 14, dark, x, y, -27);
     return;
   }

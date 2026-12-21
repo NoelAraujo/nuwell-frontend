@@ -82,9 +82,88 @@ var Formas3D = (() => {
     }
     return Number(x.toPrecision(digits)).toLocaleString("pt-BR", { maximumFractionDigits: 8 });
   }
+  var surfaceMaps = null;
+  function getSurfaceMaps() {
+    if (surfaceMaps || typeof document === "undefined") return surfaceMaps;
+    const make = (size, draw, repeat2 = [2, 2]) => {
+      const c = document.createElement("canvas");
+      c.width = c.height = size;
+      draw(c.getContext("2d"), size);
+      const tex = new T.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = T.RepeatWrapping;
+      tex.repeat.set(repeat2[0], repeat2[1]);
+      tex.anisotropy = 4;
+      return tex;
+    };
+    const brushed = make(
+      128,
+      (ctx, s) => {
+        ctx.fillStyle = "#909090";
+        ctx.fillRect(0, 0, s, s);
+        let seed = 1337;
+        const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        for (let y = 0; y < s; y++) {
+          const v = Math.round(126 + (rand() - 0.5) * 44);
+          ctx.fillStyle = `rgb(${v},${v},${v})`;
+          ctx.fillRect(0, y, s, 1);
+        }
+        for (let i = 0; i < 60; i++) {
+          const v = Math.round(115 + rand() * 55);
+          ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+          ctx.fillRect(rand() * s, rand() * s, 24 + rand() * 64, 1);
+        }
+      },
+      [2, 2]
+    );
+    const knurl = make(
+      128,
+      (ctx, s) => {
+        ctx.fillStyle = "#707070";
+        ctx.fillRect(0, 0, s, s);
+        const step = 16;
+        ctx.lineWidth = 3.2;
+        for (let i = -s; i < s * 2; i += step) {
+          ctx.strokeStyle = "#d8d8d8";
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i + s, s);
+          ctx.moveTo(i + s, 0);
+          ctx.lineTo(i, s);
+          ctx.stroke();
+          ctx.strokeStyle = "#383838";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(i + 4, 0);
+          ctx.lineTo(i + s + 4, s);
+          ctx.moveTo(i + s - 4, 0);
+          ctx.lineTo(i - 4, s);
+          ctx.stroke();
+          ctx.lineWidth = 3.2;
+        }
+      },
+      [3, 2]
+    );
+    const grain = make(
+      128,
+      (ctx, s) => {
+        const img = ctx.createImageData(s, s);
+        let seed = 4242;
+        const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        for (let i = 0; i < img.data.length; i += 4) {
+          const v = Math.round(128 + (rand() - 0.5) * 32);
+          img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+          img.data[i + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+      },
+      [3, 3]
+    );
+    surfaceMaps = { brushed, knurl, grain };
+    return surfaceMaps;
+  }
   function makeKit(root) {
     function material(color, { look = "matte", opacity = 1, double = false } = {}) {
-      const glass = look === "glass", alpha = glass && opacity === 1 ? 0.28 : opacity;
+      const glass = look === "glass", mirror = look === "mirror", metal = look === "metal", knurl = look === "knurl", alpha = glass && opacity === 1 ? 0.28 : opacity;
       const common = {
         color,
         transparent: alpha < 1,
@@ -93,10 +172,26 @@ var Formas3D = (() => {
         side: glass || double ? T.DoubleSide : T.FrontSide
       };
       if (look === "flat") return new T.MeshBasicMaterial(common);
+      const maps2 = getSurfaceMaps();
+      if (glass || mirror) {
+        return new T.MeshPhysicalMaterial({
+          ...common,
+          metalness: mirror ? 0.94 : 0.05,
+          roughness: mirror ? 0.05 : 0.06,
+          clearcoat: 1,
+          clearcoatRoughness: mirror ? 0.03 : 0.05,
+          reflectivity: 0.92,
+          envMapIntensity: mirror ? 1.05 : 0.9
+        });
+      }
       return new T.MeshStandardMaterial({
         ...common,
-        metalness: look === "metal" ? 0.55 : 0.05,
-        roughness: look === "metal" ? 0.3 : glass ? 0.12 : 0.55,
+        metalness: metal ? 0.72 : knurl ? 0.76 : 0.06,
+        roughness: metal ? 0.34 : knurl ? 0.42 : look === "glow" ? 0.45 : 0.62,
+        bumpMap: maps2 ? metal ? maps2.brushed : knurl ? maps2.knurl : look === "matte" ? maps2.grain : null : null,
+        bumpScale: metal ? 0.24 : knurl ? 0.75 : 0.14,
+        roughnessMap: maps2 ? metal ? maps2.brushed : knurl ? maps2.knurl : null : null,
+        envMapIntensity: metal || knurl ? 0.65 : 0.28,
         emissive: look === "glow" ? color : 0,
         emissiveIntensity: 0.75
       });
@@ -106,7 +201,14 @@ var Formas3D = (() => {
       to.add(node);
       return node;
     }
-    const mesh = (geometry, color, opts = {}) => add5(new T.Mesh(geometry, material(color, opts)), opts);
+    const mesh = (geometry, color, opts = {}) => {
+      const mat = material(color, opts);
+      const node = add5(new T.Mesh(geometry, mat), opts);
+      const translucent = opts.look === "glass" || opts.look === "glow" || (opts.opacity ?? 1) < 0.9;
+      node.castShadow = opts.castShadow ?? !translucent;
+      node.receiveShadow = opts.receiveShadow ?? (opts.look !== "glow" && opts.look !== "flat");
+      return node;
+    };
     const group = (at, to = root) => add5(new T.Group(), { at, to });
     function turned(geometry, axis = "z") {
       if (axis === "z") geometry.rotateX(Math.PI / 2);
@@ -316,16 +418,28 @@ var Formas3D = (() => {
     }
     function panel(w, h, draw, opts = {}) {
       const density = opts.density ?? 5, { ctx, map } = canvasTexture(Math.round(w * density), Math.round(h * density));
+      if (opts.alpha) {
+        map.generateMipmaps = false;
+        map.minFilter = T.LinearFilter;
+      }
       const geometry = new T.PlaneGeometry(w, h);
       if (!opts.flat) geometry.rotateX(Math.PI / 2);
-      const surface2 = new T.MeshBasicMaterial({
+      const common = {
         map,
         side: T.DoubleSide,
+        ...opts.alpha ? { alphaTest: 0.5 } : null,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2
-      });
+      };
+      const surface2 = opts.lit ? new T.MeshStandardMaterial({
+        ...common,
+        metalness: opts.metalness ?? 0.35,
+        roughness: opts.roughness ?? 0.42,
+        envMapIntensity: 0.55
+      }) : new T.MeshBasicMaterial(common);
       const node = add5(new T.Mesh(geometry, surface2), opts);
+      if (opts.lit) node.receiveShadow = true;
       node.redraw = (paint) => {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = opts.background ?? "#ffffff";
@@ -14419,7 +14533,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     const hold = Math.min(20, len);
     k.cylinder(8.5, hold, aco.holder, { at: [x, 0, 6 + hold / 2], look: "metal", to });
     k.cylinder(2, 8, palette.steel, { axis: "y", at: [x, -11, 6 + hold * 0.6], look: "metal", to });
-    k.cylinder(4, 4, aco.knob, { axis: "y", at: [x, -16, 6 + hold * 0.6], look: "metal", to });
+    k.cylinder(4, 4, aco.knob, { axis: "y", at: [x, -16, 6 + hold * 0.6], look: "knurl", to });
   }
   function decal2(k, w, h, draw, { at, to = k.root } = {}) {
     const d = 6, canvas = document.createElement("canvas");
@@ -14832,7 +14946,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       [0, AXIS + off]
     ]) {
       k.cylinder(2, 14, palette.steel, { axis: "x", at: [22, y, z], look: "metal", to });
-      k.cylinder(5, 6, aco.knob, { axis: "x", at: [30, y, z], look: "metal", to });
+      k.cylinder(5, 6, aco.knob, { axis: "x", at: [30, y, z], look: "knurl", to });
     }
   }
   var espelho = {
@@ -14864,7 +14978,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       head.rotation.z = -v.giro * D2R;
       pedestal(k, AXIS - r - 5);
       k.cylinder(r, 6, "#e8eef6", { axis: "x", at: [3, 0, AXIS], look: "metal", to: head });
-      k.cylinder(r - 0.4, 0.3, "#ffffff", { axis: "x", at: [-0.1, 0, AXIS], look: "metal", to: head });
+      k.cylinder(r - 0.4, 0.3, "#f8fafc", { axis: "x", at: [-0.1, 0, AXIS], look: "mirror", to: head });
       suporteEspelho(k, r, head);
     }
   };
@@ -14907,7 +15021,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       for (let i = N; i >= 0; i--) prof.push([r * i / N, face(r * i / N)]);
       const centro2 = face(0), lat = k.group([centro2, 0, AXIS], head);
       lat.rotation.y = -Math.PI / 2;
-      k.lathe(prof, "#e8eef6", { to: lat, look: "metal" });
+      k.lathe(prof, "#eef4fb", { to: lat, look: "mirror" });
       const base2 = k.group([centro2, 0, 0], head);
       suporteEspelho(k, r, base2);
     }
@@ -15122,28 +15236,86 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     model: "Mesa \xF3ptica com furos roscados a cada 25 mm, de tamanho real, para prender as pe\xE7as na altura do eixo \xF3ptico.",
     build(k, v) {
       const W = v.largura, D = v.profundidade;
-      k.box(W, D, 8, "#8d99ab", { at: [0, 0, -4], look: "metal", round: 1.5 });
-      k.panel(
+      k.box(W, D, 5.6, "#7f8b9e", { at: [0, 0, -5.2], look: "metal", round: 1.2 });
+      k.box(W, 3, 2.5, "#8d99ab", { at: [0, D / 2 - 1.5, -1.25], look: "metal", round: 0.4 });
+      k.box(W, 3, 2.5, "#8d99ab", { at: [0, -D / 2 + 1.5, -1.25], look: "metal", round: 0.4 });
+      k.box(3, D - 6, 2.5, "#8d99ab", { at: [W / 2 - 1.5, 0, -1.25], look: "metal", round: 0.4 });
+      k.box(3, D - 6, 2.5, "#8d99ab", { at: [-W / 2 + 1.5, 0, -1.25], look: "metal", round: 0.4 });
+      const kx = Math.floor((W / 2 - 12) / 25) * 25, ky = Math.floor((D / 2 - 12) / 25) * 25;
+      const plate2 = k.panel(
         W,
         D,
         (ctx, w, h) => {
-          const sc = w / W;
-          const kx = Math.floor((W / 2 - 12) / 25) * 25, ky = Math.floor((D / 2 - 12) / 25) * 25;
-          for (let x = -kx; x <= kx; x += 25)
-            for (let y = -ky; y <= ky; y += 25) {
-              const px = w / 2 + x * sc, py = h / 2 - y * sc;
-              ctx.fillStyle = "#c9d2de";
-              ctx.beginPath();
-              ctx.arc(px, py, 4.1 * sc, 0, 7);
-              ctx.fill();
-              ctx.fillStyle = "#232b39";
-              ctx.beginPath();
-              ctx.arc(px, py, 3 * sc, 0, 7);
-              ctx.fill();
-            }
+          const bg = ctx.createLinearGradient(0, 0, w, h);
+          bg.addColorStop(0, "#b5c0cf");
+          bg.addColorStop(0.5, "#a6b2c2");
+          bg.addColorStop(1, "#b1bccb");
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, w, h);
+          let seed = 9182;
+          const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+          for (let y = 0; y < h; y += 2) {
+            ctx.fillStyle = rand() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(25,35,50,0.05)";
+            ctx.fillRect(0, y, w, 1);
+          }
+          ctx.strokeStyle = "rgba(255,255,255,0.28)";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(2, 2, w - 4, h - 4);
         },
-        { flat: true, at: [0, 0, 0.1], density: 1.5, background: "#aab6c6" }
+        { flat: true, density: 2, lit: true, metalness: 0.32, roughness: 0.44 }
       );
+      const { T: T2 } = k;
+      const outline = new T2.Shape();
+      outline.moveTo(-W / 2, -D / 2);
+      outline.lineTo(W / 2, -D / 2);
+      outline.lineTo(W / 2, D / 2);
+      outline.lineTo(-W / 2, D / 2);
+      outline.closePath();
+      const coords = [];
+      const radius = 4, sides2 = 24;
+      for (let x = -kx; x <= kx; x += 25) {
+        for (let y = -ky; y <= ky; y += 25) {
+          coords.push([x, y]);
+          outline.holes.push(new T2.Path().absarc(x, y, radius, 0, Math.PI * 2, true));
+        }
+      }
+      const top = new T2.ShapeGeometry(outline, sides2 / 2);
+      const { position, uv } = top.attributes;
+      for (let i = 0; i < position.count; i++)
+        uv.setXY(i, position.getX(i) / W + 0.5, position.getY(i) / D + 0.5);
+      plate2.geometry.dispose();
+      plate2.geometry = top;
+      plate2.material.polygonOffset = false;
+      const bevelGeo = new T2.CylinderGeometry(radius, 3, 0.55, sides2, 1, true).rotateX(Math.PI / 2);
+      const bevelMat = new k.T.MeshStandardMaterial({
+        color: "#526075",
+        metalness: 0.65,
+        roughness: 0.35,
+        envMapIntensity: 0.35,
+        side: k.T.DoubleSide
+      });
+      const bevels = new k.T.InstancedMesh(bevelGeo, bevelMat, coords.length);
+      bevels.receiveShadow = true;
+      const threadGeo = new T2.CylinderGeometry(3, 3, 2, sides2, 1, true).rotateX(Math.PI / 2);
+      const threadMat = new k.T.MeshStandardMaterial({
+        color: "#0e141f",
+        metalness: 0.1,
+        roughness: 0.92,
+        envMapIntensity: 0.05,
+        side: k.T.DoubleSide
+      });
+      const threads = new k.T.InstancedMesh(threadGeo, threadMat, coords.length);
+      k.box(W - 6, D - 6, 0.4, "#0c111a", { at: [0, 0, -2.5], look: "flat", castShadow: false, receiveShadow: false });
+      const m = new k.T.Matrix4();
+      coords.forEach(([x, y], i) => {
+        m.makeTranslation(x, y, -0.275);
+        bevels.setMatrixAt(i, m);
+        m.makeTranslation(x, y, -1.55);
+        threads.setMatrixAt(i, m);
+      });
+      bevels.instanceMatrix.needsUpdate = true;
+      threads.instanceMatrix.needsUpdate = true;
+      k.root.add(bevels, threads);
     }
   };
   var trilho = {
@@ -16327,14 +16499,20 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       ];
     },
     build(k, v) {
-      stand(k, AXIS2 - 18, { depth: 44, width: 32 });
+      stand(k, AXIS2 - 15, { depth: 44, width: 32 });
       const head = k.group([0, 0, 0]);
       head.rotation.z = -v.giro * RAD;
-      k.cylinder(12.5, 6, "#e8eef6", { axis: "x", at: [3, 0, AXIS2], look: "metal", to: head });
-      k.cylinder(12.1, 0.3, "#ffffff", { axis: "x", at: [-0.1, 0, AXIS2], look: "metal", to: head });
-      k.cylinder(16, 6, palette.dark, { axis: "x", at: [8, 0, AXIS2], look: "metal", to: head });
-      k.cylinder(2.5, 18, palette.steel, { axis: "x", at: [20, 0, AXIS2], look: "metal", to: head });
-      k.cylinder(6, 10, palette.brass, { axis: "x", at: [34, 0, AXIS2], look: "metal", to: head });
+      k.box(16, 14, 10, palette.dark, { at: [4, 0, AXIS2 - 16], look: "metal", round: 1.2, to: head });
+      k.cylinder(16, 9, palette.dark, { axis: "x", at: [7.5, 0, AXIS2], look: "metal", to: head });
+      k.cylinder(12.5, 5, "#e8eef6", { axis: "x", at: [2.5, 0, AXIS2], look: "metal", to: head });
+      k.cylinder(12.1, 0.3, "#f8fafc", { axis: "x", at: [-0.1, 0, AXIS2], look: "mirror", to: head });
+      k.cylinder(6.5, 10, palette.steel, { axis: "x", at: [16, 0, AXIS2], look: "metal", to: head });
+      k.cylinder(3.4, 10, "#cbd5e1", { axis: "x", at: [24, 0, AXIS2], look: "metal", to: head });
+      const knob = k.group([32, 0, AXIS2], head);
+      knob.rotation.x = v.deslocamento / 500 * Math.PI * 2;
+      k.cylinder(6.8, 12, palette.brass, { axis: "x", at: [0, 0, 0], look: "knurl", to: knob });
+      k.cylinder(4.5, 3, palette.dark, { axis: "x", at: [7, 0, 0], look: "knurl", to: knob });
+      k.box(10, 1.4, 1.4, "#172338", { at: [0, 0, 6.6], to: knob });
     }
   };
   var view = (turn, zoom) => ({ turn, tilt: 62, zoom });
@@ -17872,10 +18050,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       });
       const focoMed = part("opt-destaque", {
         x: 100,
-        y: 220,
+        y: 250,
         locked: true,
         name: "Destaque Sa\xEDda 2",
-        params: { ativo: false, raio: 48, cor: "verde" }
+        params: { ativo: false, raio: 56, cor: "verde" }
       });
       pin("D1 divide (50/50)", d1, [0, 0, 50], [-20, 62], "#4053bb", [0]);
       pin("Bra\xE7o M2 (m\xF3vel)", m2, [0, 0, 84], [-40, -56], "#ee7d2b", [0]);
@@ -17886,7 +18064,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       pin("Agora o centro est\xE1 ESCURO!", scr, [0, 0, 75], [165, -20], "#e0433f", [4]);
       pin("Visor salta para 4,87 mW!", met, [0, 0, 72], [0, -48], "#1d9a68", [5]);
       const camAnteparo = { turn: -72, tilt: 72, zoom: 245, pan: [-0.12, 0.14] };
-      const camMedidor = { turn: -26, tilt: 54, zoom: 240, pan: [-0.06, 0.28] };
+      const camMedidor = { turn: -48, tilt: 45, zoom: 230, pan: [-0.08, 0.24] };
       step(
         "1. A montagem",
         { turn: -24, tilt: 56, zoom: 108, pan: [0, 0] },
@@ -21255,16 +21433,26 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     }
     if (o.fixture === "table") {
       box(456, 296, 17, black, 0, 0, -13);
-      box(456, 296, 6, 10333380, 0, 0, -3.2);
-      const holes = new T.InstancedMesh(
-        new T.CircleGeometry(1.75, 12),
-        new T.MeshBasicMaterial({ color: 4609386 }),
-        29 * 19
-      );
-      let n = 0;
-      for (let x = -14; x <= 14; x++)
-        for (let y = -9; y <= 9; y++) holes.setMatrixAt(n++, new T.Matrix4().makeTranslation(x * 15, y * 15, 0));
-      g3.add(holes);
+      const plate2 = new T.Shape();
+      plate2.moveTo(-228, -148);
+      plate2.lineTo(228, -148);
+      plate2.lineTo(228, 148);
+      plate2.lineTo(-228, 148);
+      plate2.closePath();
+      for (let x = -14; x <= 14; x++) {
+        for (let y = -9; y <= 9; y++) {
+          const hole = new T.Path();
+          hole.absarc(x * 15, y * 15, 1.75, 0, Math.PI * 2, true);
+          plate2.holes.push(hole);
+        }
+      }
+      const plateGeometry = new T.ExtrudeGeometry(plate2, {
+        depth: 6,
+        bevelEnabled: false,
+        curveSegments: 16
+      });
+      plateGeometry.translate(0, 0, -6.2);
+      mesh(plateGeometry, 10333380, 0, 0, 0);
       for (const x of [-198, 198]) for (const y of [-121, 121]) drum(15, 14, dark, x, y, -27);
       return;
     }
@@ -25529,13 +25717,48 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     }
     const renderer = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.VSMShadowMap;
     const camera2 = new T.PerspectiveCamera(30, 1, 1, 8e3), scene = new T.Scene(), root = new T.Group();
     camera2.position.z = 2200;
-    const sun = new T.DirectionalLight(16775660, 2.15);
+    const sun = new T.DirectionalLight(16775660, 0.75);
     sun.position.set(-3, 5, 4);
-    const rim = new T.DirectionalLight(13952767, 1.5);
+    const rim = new T.DirectionalLight(13952767, 0.85);
     rim.position.set(2, 1, -3);
-    scene.add(root, sun, rim, new T.HemisphereLight(16777215, 11317710, 1.6));
+    const labLight = new T.DirectionalLight(16776696, 1.55);
+    labLight.position.set(-95, -110, 620);
+    labLight.castShadow = true;
+    labLight.shadow.mapSize.set(1024, 1024);
+    labLight.shadow.camera.left = -480;
+    labLight.shadow.camera.right = 480;
+    labLight.shadow.camera.top = 480;
+    labLight.shadow.camera.bottom = -480;
+    labLight.shadow.camera.near = 120;
+    labLight.shadow.camera.far = 1400;
+    labLight.shadow.bias = -6e-4;
+    labLight.shadow.radius = 5.5;
+    labLight.shadow.blurSamples = 14;
+    labLight.target.position.set(0, 0, 15);
+    root.add(labLight, labLight.target);
+    scene.add(root, sun, rim, new T.HemisphereLight(16777215, 11845078, 1.25));
+    try {
+      const pmrem = new T.PMREMGenerator(renderer);
+      const envScene = new T.Scene();
+      envScene.background = new T.Color(15331062);
+      const softbox = (w, h, color, pos, rot) => {
+        const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color, side: T.DoubleSide }));
+        m.position.set(...pos);
+        if (rot) m.rotation.set(...rot);
+        envScene.add(m);
+      };
+      softbox(18, 12, 16777215, [0, 8, 6], [Math.PI / 3, 0, 0]);
+      softbox(14, 10, 14412542, [-10, 4, 2], [0, Math.PI / 2, 0]);
+      softbox(14, 10, 16775149, [10, 3, -2], [0, -Math.PI / 2, 0]);
+      softbox(24, 24, 9741240, [0, -9, 0], [-Math.PI / 2, 0, 0]);
+      scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+      pmrem.dispose();
+    } catch {
+    }
     const ray = new T.Raycaster(), planes = [], solids2 = /* @__PURE__ */ new Map(), animations = [];
     const soft = /* @__PURE__ */ new Map(), render = softRenderer(renderer, scene, camera2), outline = outlineRenderer(renderer, scene, camera2);
     let chosen = [], hovered2 = null;
@@ -25627,6 +25850,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       });
       soft.clear();
       root.clear();
+      root.add(labLight, labLight.target);
       planes.length = animations.length = 0;
       solids2.clear();
     }
@@ -25942,6 +26166,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         const dim = !!keep && !inFocus && fixture2 !== "opt-mesa" && fixture2 !== "opt-destaque";
         holder.traverse((node) => {
           if (!node.isMesh || !node.material) return;
+          if (node.userData.baseCastShadow == null) node.userData.baseCastShadow = node.castShadow;
+          node.castShadow = dim ? false : node.userData.baseCastShadow;
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           for (const m of mats) {
             if (m.userData.baseOpacity == null) {

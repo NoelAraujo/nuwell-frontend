@@ -65,7 +65,7 @@ function pedestal(k, top, { x = 0, round = false, to = k.root } = {}) {
   const hold = Math.min(20, len);
   k.cylinder(8.5, hold, aco.holder, { at: [x, 0, 6 + hold / 2], look: 'metal', to });
   k.cylinder(2, 8, palette.steel, { axis: 'y', at: [x, -11, 6 + hold * 0.6], look: 'metal', to });
-  k.cylinder(4, 4, aco.knob, { axis: 'y', at: [x, -16, 6 + hold * 0.6], look: 'metal', to });
+  k.cylinder(4, 4, aco.knob, { axis: 'y', at: [x, -16, 6 + hold * 0.6], look: 'knurl', to });
 }
 /** Textura com fundo transparente. draw(ctx) usa mm e origem no centro; y para baixo no canvas. */
 function decal(k, w, h, draw, { at, to = k.root } = {}) {
@@ -527,7 +527,7 @@ function suporteEspelho(k, r, to) {
     [0, AXIS + off],
   ]) {
     k.cylinder(2, 14, palette.steel, { axis: 'x', at: [22, y, z], look: 'metal', to });
-    k.cylinder(5, 6, aco.knob, { axis: 'x', at: [30, y, z], look: 'metal', to });
+    k.cylinder(5, 6, aco.knob, { axis: 'x', at: [30, y, z], look: 'knurl', to });
   }
 }
 const espelho = {
@@ -561,7 +561,7 @@ const espelho = {
     head.rotation.z = -v.giro * D2R;
     pedestal(k, AXIS - r - 5);
     k.cylinder(r, 6, '#e8eef6', { axis: 'x', at: [3, 0, AXIS], look: 'metal', to: head });
-    k.cylinder(r - 0.4, 0.3, '#ffffff', { axis: 'x', at: [-0.1, 0, AXIS], look: 'metal', to: head });
+    k.cylinder(r - 0.4, 0.3, '#f8fafc', { axis: 'x', at: [-0.1, 0, AXIS], look: 'mirror', to: head });
     suporteEspelho(k, r, head);
   },
 };
@@ -614,7 +614,7 @@ const espelhoCurvo = {
     const centro = face(0),
       lat = k.group([centro, 0, AXIS], head);
     lat.rotation.y = -Math.PI / 2;
-    k.lathe(prof, '#e8eef6', { to: lat, look: 'metal' });
+    k.lathe(prof, '#eef4fb', { to: lat, look: 'mirror' });
     const base = k.group([centro, 0, 0], head);
     suporteEspelho(k, r, base);
   },
@@ -851,30 +851,93 @@ const mesa = {
   build(k, v) {
     const W = v.largura,
       D = v.profundidade;
-    k.box(W, D, 8, '#8d99ab', { at: [0, 0, -4], look: 'metal', round: 1.5 });
-    k.panel(
+    // Corpo principal da mesa rebaixado sob a chapa superior (z = -8..-2.4) para abrir cavidade real nos furos.
+    k.box(W, D, 5.6, '#7f8b9e', { at: [0, 0, -5.2], look: 'metal', round: 1.2 });
+    // Laterais finas fechando o perímetro de z = -2.4 até z = 0.
+    k.box(W, 3, 2.5, '#8d99ab', { at: [0, D / 2 - 1.5, -1.25], look: 'metal', round: 0.4 });
+    k.box(W, 3, 2.5, '#8d99ab', { at: [0, -D / 2 + 1.5, -1.25], look: 'metal', round: 0.4 });
+    k.box(3, D - 6, 2.5, '#8d99ab', { at: [W / 2 - 1.5, 0, -1.25], look: 'metal', round: 0.4 });
+    k.box(3, D - 6, 2.5, '#8d99ab', { at: [-W / 2 + 1.5, 0, -1.25], look: 'metal', round: 0.4 });
+    const kx = Math.floor((W / 2 - 12) / 25) * 25,
+      ky = Math.floor((D / 2 - 12) / 25) * 25;
+    const plate = k.panel(
       W,
       D,
       (ctx, w, h) => {
-        const sc = w / W;
-        const kx = Math.floor((W / 2 - 12) / 25) * 25,
-          ky = Math.floor((D / 2 - 12) / 25) * 25;
-        for (let x = -kx; x <= kx; x += 25)
-          for (let y = -ky; y <= ky; y += 25) {
-            const px = w / 2 + x * sc,
-              py = h / 2 - y * sc;
-            ctx.fillStyle = '#c9d2de';
-            ctx.beginPath();
-            ctx.arc(px, py, 4.1 * sc, 0, 7);
-            ctx.fill();
-            ctx.fillStyle = '#232b39';
-            ctx.beginPath();
-            ctx.arc(px, py, 3 * sc, 0, 7);
-            ctx.fill();
-          }
+        // Chapa superior em aço inox escovado horizontal.
+        const bg = ctx.createLinearGradient(0, 0, w, h);
+        bg.addColorStop(0, '#b5c0cf');
+        bg.addColorStop(0.5, '#a6b2c2');
+        bg.addColorStop(1, '#b1bccb');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+        let seed = 9182;
+        const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        for (let y = 0; y < h; y += 2) {
+          ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(25,35,50,0.05)';
+          ctx.fillRect(0, y, w, 1);
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(2, 2, w - 4, h - 4);
       },
-      { flat: true, at: [0, 0, 0.1], density: 1.5, background: '#aab6c6' },
+      { flat: true, density: 2, lit: true, metalness: 0.32, roughness: 0.44 },
     );
+    // A textura só dá acabamento ao aço. Cada abertura compartilha o contorno do chanfro.
+    const { T } = k;
+    const outline = new T.Shape();
+    outline.moveTo(-W / 2, -D / 2);
+    outline.lineTo(W / 2, -D / 2);
+    outline.lineTo(W / 2, D / 2);
+    outline.lineTo(-W / 2, D / 2);
+    outline.closePath();
+    const coords = [];
+    const radius = 4, sides = 24;
+    for (let x = -kx; x <= kx; x += 25) {
+      for (let y = -ky; y <= ky; y += 25) {
+        coords.push([x, y]);
+        outline.holes.push(new T.Path().absarc(x, y, radius, 0, Math.PI * 2, true));
+      }
+    }
+    const top = new T.ShapeGeometry(outline, sides / 2);
+    const { position, uv } = top.attributes;
+    for (let i = 0; i < position.count; i++)
+      uv.setXY(i, position.getX(i) / W + 0.5, position.getY(i) / D + 0.5);
+    plate.geometry.dispose();
+    plate.geometry = top;
+    plate.material.polygonOffset = false;
+
+    const bevelGeo = new T.CylinderGeometry(radius, 3, 0.55, sides, 1, true).rotateX(Math.PI / 2);
+    const bevelMat = new k.T.MeshStandardMaterial({
+      color: '#526075',
+      metalness: 0.65,
+      roughness: 0.35,
+      envMapIntensity: 0.35,
+      side: k.T.DoubleSide,
+    });
+    const bevels = new k.T.InstancedMesh(bevelGeo, bevelMat, coords.length);
+    bevels.receiveShadow = true;
+    const threadGeo = new T.CylinderGeometry(3, 3, 2, sides, 1, true).rotateX(Math.PI / 2);
+    const threadMat = new k.T.MeshStandardMaterial({
+      color: '#0e141f',
+      metalness: 0.1,
+      roughness: 0.92,
+      envMapIntensity: 0.05,
+      side: k.T.DoubleSide,
+    });
+    const threads = new k.T.InstancedMesh(threadGeo, threadMat, coords.length);
+    // Fundo escuro dentro da cavidade (sem brilho de envMap) para dar sensação real de furo profundo.
+    k.box(W - 6, D - 6, 0.4, '#0c111a', { at: [0, 0, -2.5], look: 'flat', castShadow: false, receiveShadow: false });
+    const m = new k.T.Matrix4();
+    coords.forEach(([x, y], i) => {
+      m.makeTranslation(x, y, -0.275);
+      bevels.setMatrixAt(i, m);
+      m.makeTranslation(x, y, -1.55);
+      threads.setMatrixAt(i, m);
+    });
+    bevels.instanceMatrix.needsUpdate = true;
+    threads.instanceMatrix.needsUpdate = true;
+    k.root.add(bevels, threads);
   },
 };
 
