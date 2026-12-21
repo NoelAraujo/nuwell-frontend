@@ -915,14 +915,25 @@ const espelhoMicro = {
     ];
   },
   build(k, v) {
-    stand(k, AXIS - 18, { depth: 44, width: 32 });
+    // Base e poste centrados em x = 0 (eixo de giro da face do espelho), com colar conectando ao suporte traseiro.
+    stand(k, AXIS - 15, { depth: 44, width: 32 });
     const head = k.group([0, 0, 0]);
     head.rotation.z = -v.giro * RAD;
-    k.cylinder(12.5, 6, '#e8eef6', { axis: 'x', at: [3, 0, AXIS], look: 'metal', to: head });
-    k.cylinder(12.1, 0.3, '#ffffff', { axis: 'x', at: [-0.1, 0, AXIS], look: 'metal', to: head });
-    k.cylinder(16, 6, palette.dark, { axis: 'x', at: [8, 0, AXIS], look: 'metal', to: head });
-    k.cylinder(2.5, 18, palette.steel, { axis: 'x', at: [20, 0, AXIS], look: 'metal', to: head });
-    k.cylinder(6, 10, palette.brass, { axis: 'x', at: [34, 0, AXIS], look: 'metal', to: head });
+    // Bloco de união (colar do poste → carcaça do espelho), sem vãos flutuando.
+    k.box(16, 14, 10, palette.dark, { at: [4, 0, AXIS - 16], look: 'metal', round: 1.2, to: head });
+    // Carcaça cilíndrica do suporte + espelho polido encaixado na frente.
+    k.cylinder(16, 9, palette.dark, { axis: 'x', at: [7.5, 0, AXIS], look: 'metal', to: head });
+    k.cylinder(12.5, 5, '#e8eef6', { axis: 'x', at: [2.5, 0, AXIS], look: 'metal', to: head });
+    k.cylinder(12.1, 0.3, '#f8fafc', { axis: 'x', at: [-0.1, 0, AXIS], look: 'mirror', to: head });
+    // Corpo integrado do micrômetro: bucha fixa + fuso graduado + tambor serrilhado de latão que gira com o recuo.
+    k.cylinder(6.5, 10, palette.steel, { axis: 'x', at: [16, 0, AXIS], look: 'metal', to: head });
+    k.cylinder(3.4, 10, '#cbd5e1', { axis: 'x', at: [24, 0, AXIS], look: 'metal', to: head });
+    const knob = k.group([32, 0, AXIS], head);
+    knob.rotation.x = (v.deslocamento / 500) * Math.PI * 2;
+    k.cylinder(6.8, 12, palette.brass, { axis: 'x', at: [0, 0, 0], look: 'knurl', to: knob });
+    k.cylinder(4.5, 3, palette.dark, { axis: 'x', at: [7, 0, 0], look: 'knurl', to: knob });
+    // Marca indicadora no tambor para mostrar a rotação do micrômetro na transição.
+    k.box(10, 1.4, 1.4, '#172338', { at: [0, 0, 6.6], to: knob });
   },
 };
 

@@ -763,10 +763,10 @@ const cenaMachZehnder = {
     });
     const focoMed = part('opt-destaque', {
       x: 100,
-      y: 220,
+      y: 250,
       locked: true,
       name: 'Destaque Saída 2',
-      params: { ativo: false, raio: 48, cor: 'verde' },
+      params: { ativo: false, raio: 56, cor: 'verde' },
     });
 
     // 1 a 2 rótulos curtos por etapa, sem poluir
@@ -782,7 +782,7 @@ const cenaMachZehnder = {
 
     // Vistas fixas de comparação (Antes vs Depois)
     const camAnteparo = { turn: -72, tilt: 72, zoom: 245, pan: [-0.12, 0.14] };
-    const camMedidor = { turn: -26, tilt: 54, zoom: 240, pan: [-0.06, 0.28] };
+    const camMedidor = { turn: -48, tilt: 45, zoom: 230, pan: [-0.08, 0.24] };
 
     step(
       '1. A montagem',

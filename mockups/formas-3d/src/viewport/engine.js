@@ -31,15 +31,54 @@ function makeEngine() {
   }
   const renderer = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.VSMShadowMap;
   const camera = new T.PerspectiveCamera(30, 1, 1, 8000),
     scene = new T.Scene(),
     root = new T.Group();
   camera.position.z = 2200;
-  const sun = new T.DirectionalLight(0xfff9ec, 2.15);
+  const sun = new T.DirectionalLight(0xfff9ec, 0.75);
   sun.position.set(-3, 5, 4);
-  const rim = new T.DirectionalLight(0xd4e6ff, 1.5);
+  const rim = new T.DirectionalLight(0xd4e6ff, 0.85);
   rim.position.set(2, 1, -3);
-  scene.add(root, sun, rim, new T.HemisphereLight(0xffffff, 0xacb1ce, 1.6));
+  // Luz principal difusa quase vertical no teto do laboratório (re-adicionada a `root` após cada buildScene):
+  // VSMShadowMap gera penumbra macia e natural ancorada sob as peças, como sob luminárias difusas de teto.
+  const labLight = new T.DirectionalLight(0xfffdf8, 1.55);
+  labLight.position.set(-95, -110, 620);
+  labLight.castShadow = true;
+  labLight.shadow.mapSize.set(1024, 1024);
+  labLight.shadow.camera.left = -480;
+  labLight.shadow.camera.right = 480;
+  labLight.shadow.camera.top = 480;
+  labLight.shadow.camera.bottom = -480;
+  labLight.shadow.camera.near = 120;
+  labLight.shadow.camera.far = 1400;
+  labLight.shadow.bias = -0.0006;
+  labLight.shadow.radius = 5.5;
+  labLight.shadow.blurSamples = 14;
+  labLight.target.position.set(0, 0, 15);
+  root.add(labLight, labLight.target);
+  scene.add(root, sun, rim, new T.HemisphereLight(0xffffff, 0xb4bdd6, 1.25));
+  // Ambiente procedural de estúdio para reflexos realistas em metais escovados, vidros ópticos e espelhos.
+  try {
+    const pmrem = new T.PMREMGenerator(renderer);
+    const envScene = new T.Scene();
+    envScene.background = new T.Color(0xe9eef6);
+    const softbox = (w, h, color, pos, rot) => {
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color, side: T.DoubleSide }));
+      m.position.set(...pos);
+      if (rot) m.rotation.set(...rot);
+      envScene.add(m);
+    };
+    softbox(18, 12, 0xffffff, [0, 8, 6], [Math.PI / 3, 0, 0]);
+    softbox(14, 10, 0xdbeafe, [-10, 4, 2], [0, Math.PI / 2, 0]);
+    softbox(14, 10, 0xfff7ed, [10, 3, -2], [0, -Math.PI / 2, 0]);
+    softbox(24, 24, 0x94a3b8, [0, -9, 0], [-Math.PI / 2, 0, 0]);
+    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+    pmrem.dispose();
+  } catch {
+    // Segue sem mapa de ambiente se o contexto WebGL não suportar PMREM.
+  }
   const ray = new T.Raycaster(),
     planes = [],
     solids = new Map(),
@@ -140,6 +179,7 @@ function makeEngine() {
     });
     soft.clear();
     root.clear();
+    root.add(labLight, labLight.target);
     planes.length = animations.length = 0;
     solids.clear();
   }
@@ -486,6 +526,8 @@ function makeEngine() {
       const dim = !!keep && !inFocus && fixture !== 'opt-mesa' && fixture !== 'opt-destaque';
       holder.traverse((node) => {
         if (!node.isMesh || !node.material) return;
+        if (node.userData.baseCastShadow == null) node.userData.baseCastShadow = node.castShadow;
+        node.castShadow = dim ? false : node.userData.baseCastShadow;
         const mats = Array.isArray(node.material) ? node.material : [node.material];
         for (const m of mats) {
           if (m.userData.baseOpacity == null) {

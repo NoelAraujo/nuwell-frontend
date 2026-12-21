@@ -44,9 +44,96 @@ function num(x, digits = 3) {
   return Number(x.toPrecision(digits)).toLocaleString('pt-BR', { maximumFractionDigits: 8 });
 }
 
+/** Texturas procedurais leves (128×128) cacheadas uma única vez para dar acabamento realista de laboratório. */
+let surfaceMaps = null;
+function getSurfaceMaps() {
+  if (surfaceMaps || typeof document === 'undefined') return surfaceMaps;
+  const make = (size, draw, repeat = [2, 2]) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    draw(c.getContext('2d'), size);
+    const tex = new T.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.repeat.set(repeat[0], repeat[1]);
+    tex.anisotropy = 4;
+    return tex;
+  };
+  // Metal escovado/anodizado: riscos horizontais finos e sutis.
+  const brushed = make(
+    128,
+    (ctx, s) => {
+      ctx.fillStyle = '#909090';
+      ctx.fillRect(0, 0, s, s);
+      let seed = 1337;
+      const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let y = 0; y < s; y++) {
+        const v = Math.round(126 + (rand() - 0.5) * 44);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(0, y, s, 1);
+      }
+      for (let i = 0; i < 60; i++) {
+        const v = Math.round(115 + rand() * 55);
+        ctx.fillStyle = `rgba(${v},${v},${v},0.35)`;
+        ctx.fillRect(rand() * s, rand() * s, 24 + rand() * 64, 1);
+      }
+    },
+    [2, 2],
+  );
+  // Serrilhado em losango (knurling) para botões e tambores micrométricos.
+  const knurl = make(
+    128,
+    (ctx, s) => {
+      ctx.fillStyle = '#707070';
+      ctx.fillRect(0, 0, s, s);
+      const step = 16;
+      ctx.lineWidth = 3.2;
+      for (let i = -s; i < s * 2; i += step) {
+        ctx.strokeStyle = '#d8d8d8';
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + s, s);
+        ctx.moveTo(i + s, 0);
+        ctx.lineTo(i, s);
+        ctx.stroke();
+        ctx.strokeStyle = '#383838';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(i + 4, 0);
+        ctx.lineTo(i + s + 4, s);
+        ctx.moveTo(i + s - 4, 0);
+        ctx.lineTo(i - 4, s);
+        ctx.stroke();
+        ctx.lineWidth = 3.2;
+      }
+    },
+    [3, 2],
+  );
+  // Micro-grão fosco (pintura eletrostática de bancada).
+  const grain = make(
+    128,
+    (ctx, s) => {
+      const img = ctx.createImageData(s, s);
+      let seed = 4242;
+      const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = Math.round(128 + (rand() - 0.5) * 32);
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+    },
+    [3, 3],
+  );
+  surfaceMaps = { brushed, knurl, grain };
+  return surfaceMaps;
+}
+
 function makeKit(root) {
   function material(color, { look = 'matte', opacity = 1, double = false } = {}) {
     const glass = look === 'glass',
+      mirror = look === 'mirror',
+      metal = look === 'metal',
+      knurl = look === 'knurl',
       alpha = glass && opacity === 1 ? 0.28 : opacity;
     const common = {
       color,
@@ -56,10 +143,26 @@ function makeKit(root) {
       side: glass || double ? T.DoubleSide : T.FrontSide,
     };
     if (look === 'flat') return new T.MeshBasicMaterial(common);
+    const maps = getSurfaceMaps();
+    if (glass || mirror) {
+      return new T.MeshPhysicalMaterial({
+        ...common,
+        metalness: mirror ? 0.94 : 0.05,
+        roughness: mirror ? 0.05 : 0.06,
+        clearcoat: 1,
+        clearcoatRoughness: mirror ? 0.03 : 0.05,
+        reflectivity: 0.92,
+        envMapIntensity: mirror ? 1.05 : 0.9,
+      });
+    }
     return new T.MeshStandardMaterial({
       ...common,
-      metalness: look === 'metal' ? 0.55 : 0.05,
-      roughness: look === 'metal' ? 0.3 : glass ? 0.12 : 0.55,
+      metalness: metal ? 0.72 : knurl ? 0.76 : 0.06,
+      roughness: metal ? 0.34 : knurl ? 0.42 : look === 'glow' ? 0.45 : 0.62,
+      bumpMap: maps ? (metal ? maps.brushed : knurl ? maps.knurl : look === 'matte' ? maps.grain : null) : null,
+      bumpScale: metal ? 0.24 : knurl ? 0.75 : 0.14,
+      roughnessMap: maps ? (metal ? maps.brushed : knurl ? maps.knurl : null) : null,
+      envMapIntensity: metal || knurl ? 0.65 : 0.28,
       emissive: look === 'glow' ? color : 0,
       emissiveIntensity: 0.75,
     });
@@ -70,7 +173,14 @@ function makeKit(root) {
     return node;
   }
   /** Qualquer geometria do Three.js. */
-  const mesh = (geometry, color, opts = {}) => add(new T.Mesh(geometry, material(color, opts)), opts);
+  const mesh = (geometry, color, opts = {}) => {
+    const mat = material(color, opts);
+    const node = add(new T.Mesh(geometry, mat), opts);
+    const translucent = opts.look === 'glass' || opts.look === 'glow' || (opts.opacity ?? 1) < 0.9;
+    node.castShadow = opts.castShadow ?? !translucent;
+    node.receiveShadow = opts.receiveShadow ?? (opts.look !== 'glow' && opts.look !== 'flat');
+    return node;
+  };
   const group = (at, to = root) => add(new T.Group(), { at, to });
   function turned(geometry, axis = 'z') {
     if (axis === 'z') geometry.rotateX(Math.PI / 2);
@@ -312,17 +422,31 @@ function makeKit(root) {
   function panel(w, h, draw, opts = {}) {
     const density = opts.density ?? 5,
       { ctx, map } = canvasTexture(Math.round(w * density), Math.round(h * density));
+    if (opts.alpha) {
+      map.generateMipmaps = false;
+      map.minFilter = T.LinearFilter;
+    }
     const geometry = new T.PlaneGeometry(w, h);
     if (!opts.flat) geometry.rotateX(Math.PI / 2);
     // O deslocamento de profundidade evita cintilação quando o painel encosta numa face.
-    const surface = new T.MeshBasicMaterial({
+    const common = {
       map,
       side: T.DoubleSide,
+      ...(opts.alpha ? { alphaTest: 0.5 } : null),
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
-    });
+    };
+    const surface = opts.lit
+      ? new T.MeshStandardMaterial({
+          ...common,
+          metalness: opts.metalness ?? 0.35,
+          roughness: opts.roughness ?? 0.42,
+          envMapIntensity: 0.55,
+        })
+      : new T.MeshBasicMaterial(common);
     const node = add(new T.Mesh(geometry, surface), opts);
+    if (opts.lit) node.receiveShadow = true;
     node.redraw = (paint) => {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = opts.background ?? '#ffffff';
