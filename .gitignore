@@ -2,6 +2,7 @@ node_modules/
 dist/
 .venv-assets/
 .nuwell/
+/projetos/
 .servidor.*
 scripts/_tmp-*.mjs
 experimentos/nuwell-entropy/dados/corpus/

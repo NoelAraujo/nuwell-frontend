@@ -1,6 +1,6 @@
 dist
 node_modules
-projetos
+/projetos/
 public
 vendor
 experimentos
