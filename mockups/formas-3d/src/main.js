@@ -1,4 +1,4 @@
-import { items, subjects, valuesOf } from './catalog/index.js';
+import { items, subjects, valuesOf } from '../../../src/lib/cenas3d/catalog/index.js';
 import { setupCatalog } from './catalog/panel.js';
 import { makeItem, openScene } from './catalog/scenes.js';
 import { setupAddMenu } from './core/add-menu.js';

@@ -2,9 +2,9 @@
 // systemd-run limita Node + Vite + Chrome; veja docs/TESTES-E-MEMORIA.md.
 //
 // Bancada óptica: caminho da luz, encaixe no feixe, Colocar no feixe, Mandar a luz para…, rotação fina com [ e ].
-// Se as peças reais (src/catalog/optica/geometrica.js) ainda não existem, usa peças mínimas de teste.
+// Se as peças reais (src/lib/cenas3d/catalog/optica/geometrica.js) ainda não existem, usa peças mínimas de teste.
 import '../../scripts/exigir-limite-memoria.mjs';
-import { build } from 'esbuild';
+import { empacotarEditor } from './empacotar.mjs';
 import { chromium } from 'playwright';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -12,8 +12,9 @@ import assert from 'node:assert/strict';
 
 const photo = process.argv[2] === '--foto' ? process.argv[3] : null;
 const here = fileURLToPath(new URL('.', import.meta.url));
-const real = readFileSync(here + 'src/catalog/optica/geometrica.js', 'utf8').includes('opt-laser');
-const wavesMissing = !existsSync(here + 'src/optics/waves.js');
+const compartilhado = fileURLToPath(new URL('../../src/lib/cenas3d/', import.meta.url));
+const real = readFileSync(compartilhado + 'catalog/optica/geometrica.js', 'utf8').includes('opt-laser');
+const wavesMissing = !existsSync(compartilhado + 'optics/waves.js');
 // Peças mínimas: só o que a bancada precisa (elementos ópticos e uma forma reconhecível).
 const piece = (id, name, element, shape) => `{
   id: '${id}', name: '${name}', words: '${name}', icon: 'M3 12h18',
@@ -32,24 +33,21 @@ const stubParts = `export default { scenes: [], groups: [{ name: 'Teste', parts:
 const plugin = {
   name: 'bancada',
   setup(b) {
-    if (!real) b.onLoad({ filter: /src\/catalog\/optica\/geometrica\.js$/ }, () => ({ contents: stubParts }));
+    if (!real) b.onLoad({ filter: /cenas3d\/catalog\/optica\/geometrica\.js$/ }, () => ({ contents: stubParts }));
     if (wavesMissing)
-      b.onLoad({ filter: /src\/catalog\/optica\/ondas\.js$/ }, () => ({
+      b.onLoad({ filter: /cenas3d\/catalog\/optica\/ondas\.js$/ }, () => ({
         contents: 'export default { groups: [], scenes: [] };',
       }));
   },
 };
-const { outputFiles } = await build({
-  absWorkingDir: here,
+const { outputFiles } = await empacotarEditor({
+  entryPoints: [],
   stdin: {
     contents:
       "export * from './src/main.js'; export * as ui from './src/optics/ui.js'; export * as aim from './src/optics/aim.js';",
     resolveDir: here,
   },
-  bundle: true,
   write: false,
-  format: 'iife',
-  globalName: 'Formas3D',
   plugins: [plugin],
 });
 console.log(real ? 'Peças reais de óptica' : 'Peças mínimas de teste', wavesMissing ? '(sem waves.js)' : '');

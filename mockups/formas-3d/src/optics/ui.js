@@ -1,4 +1,4 @@
-import { itemOf } from '../catalog/index.js';
+import { itemOf } from '../../../../src/lib/cenas3d/catalog/index.js';
 import { $, stage } from '../core/dom.js';
 import { commit } from '../core/history.js';
 import { select } from '../core/selection.js';
@@ -22,7 +22,7 @@ import {
   usableSegments,
   wrap,
 } from './aim.js';
-import { AXIS } from './space.js';
+import { AXIS } from '../../../../src/lib/cenas3d/optics/space.js';
 
 // Experiência da bancada óptica: caminho da luz, encaixe no feixe, pontaria, leitura e marcas de ângulo.
 // A geometria pura mora em aim.js; aqui ficam o DOM e a ligação com o motor (`editor.engine.optics`).

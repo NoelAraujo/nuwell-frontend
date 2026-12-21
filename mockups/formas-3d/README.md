@@ -85,7 +85,7 @@ O ponto de entrada é [src/main.js](src/main.js). Ele inicializa os controles, c
 | `src/core`                    | Estado, seleção, comandos, janela, folhas internas, histórico e atualização da interface |
 | `src/viewport`                | Cena Three.js, câmera, gestos e desfoque                                                 |
 | `src/layers` e `src/drawing`  | Camadas, fundos, ferramentas 2D e efeitos                                                |
-| `src/catalog`                 | Peças e cenas de cada disciplina. Veja [LEIA.md](src/catalog/LEIA.md)                    |
+| `src/catalog` e `src/optics`  | Painéis do editor. Peças, cenas e traçador ficam em [src/lib/cenas3d](../../src/lib/cenas3d/catalog/LEIA.md), compartilhados com o site |
 | `src/objects`                 | Árvore da cena, propriedades, sólidos, peças importadas, bancada e anotações             |
 | `src/flows`                   | Configuração e desenho de fluxos                                                         |
 | `src/motion` e `src/timeline` | Trajetórias, simulação e etapas                                                          |
@@ -114,9 +114,22 @@ Execute as verificações de navegador em sequência a partir da raiz do reposit
 ./scripts/teste-memoria-limitada.sh node mockups/formas-3d/verificar-catalogo.mjs fisica   # uma disciplina por vez
 ```
 
+## Matemática e mapas
+
+Em **Adicionar → Matemática e mapas**, cinco peças comuns ao mockup e ao site (`src/lib/cenas3d/catalog/matematica/`):
+
+- **Terreno** (`mat-terreno`): cinco relevos, curvas de nível, nível da água e camadas do subsolo.
+- **Fluxo** (`mat-fluxo`): queda de água, chuva, bolhas, brasas, redemoinho, espiral, pulsos, partículas e setas. É ilustrativo.
+- **Trajetória** (`mat-trajetoria`): por fórmulas, x(t), y(t) e z(t), que aceitam `2t`, `sen(t)` e vírgula decimal; ou por um desenho em TikZ, percorrido com rapidez constante. Mostra setas de velocidade e aceleração.
+  No TikZ, cada `\draw` é uma curva e o campo **Curva a seguir** escolhe qual. No site, o compilador só é baixado quando a cena usa TikZ, e o HTML exportado leva a curva já lida (`src/lib/cenas3d/tikz.js`).
+- **Superfície z = f(x, y)** (`mat-superficie`): plano tangente, gradiente e cortes.
+- **Gráfico por código** (`mat-grafico`): lê um subconjunto de Matplotlib e Makie, sem executar o código.
+
+As fórmulas (`expressao.js`) e o leitor de código (`leitorGrafico.js`) são os mesmos do editor de trajetórias e do painel de gráficos do mockup. Só existem no mockup: volumes a partir de matrizes JSON ou CSV, trajetórias desenhadas à mão ou por tabela de posições e o sistema planetário.
+
 ## Laboratório de óptica 3D
 
-Em **Adicionar → Óptica** e **Cenas prontas → Bancada óptica** (ou nas cenas da aba Óptica), a luz é traçada fisicamente em tempo real entre as peças da bancada (`src/optics/`). O motor calcula raios, reflexão, refração com dispersão de Cauchy e Fresnel, polarização por matrizes de Jones, interferência coerente, difração de Fraunhofer (fendas, anéis de Airy em abertura circular e fio de Babinet), fibras ópticas (abertura numérica e atenuação em dB/km) e birrefringência (raios ordinário e extraordinário na calcita).
+Em **Adicionar → Óptica** e **Cenas prontas → Bancada óptica** (ou nas cenas da aba Óptica), a luz é traçada fisicamente em tempo real entre as peças da bancada (`src/lib/cenas3d/optics/`). O motor calcula raios, reflexão, refração com dispersão de Cauchy e Fresnel, polarização por matrizes de Jones, interferência coerente, difração de Fraunhofer (fendas, anéis de Airy em abertura circular e fio de Babinet), fibras ópticas (abertura numérica e atenuação em dB/km) e birrefringência (raios ordinário e extraordinário na calcita).
 
 - **Grupos de peças**: Fontes (`opt-laser`, `opt-luz-branca`, `opt-objeto`), Lentes e espelhos (`opt-lente`, `opt-lente-espessa`, `opt-espelho`, `opt-espelho-curvo`, `opt-divisor`), Prismas e blocos (`opt-prisma`, `opt-bloco`), Bancada (`opt-mesa`, `opt-trilho`), Detectores (`opt-anteparo`, `opt-medidor`), Ondas e difração (`opt-fenda` com fenda simples/dupla/múltipla/circular/fio, `opt-rede`, `opt-iris`, `opt-espelho-micro`), Polarização e filtros (`opt-polarizador`, `opt-lamina`, `opt-filtro`), Instrumentos (`opt-prisma-reto`, `opt-cubeta`, `opt-expansor`, `opt-lupa`, `opt-olho`, `opt-microscopio`, `opt-camera`) e Espectroscopia e óptica moderna (`opt-lampada`, `opt-espectroscopio`, `opt-fibra`, `opt-calcita`, `opt-fotodiodo`).
 - **Cenas prontas (17 cenas)**: reflexão, lei de Snell e reflexão total, imagem real, prisma e espectro, telescópio de Kepler, lei de Malus, dupla fenda de Young, rede de difração, interferômetro de Michelson, associação de lentes, olho humano e correção, ângulo de Brewster, interferômetro de Mach-Zehnder, desvio mínimo do prisma, espectro de lâmpadas, fibra óptica e anéis de Airy/Babinet.

@@ -349,6 +349,30 @@
     grid-template-columns: 1fr;
   }
 }
+/* Celular: o cabeçalho cabe inteiro e as etapas ganham uma linha só delas. */
+@container studio (max-width: 480px) {
+  #helpMouse,
+  #presentBtn span {
+    display: none;
+  }
+  #presentBtn {
+    margin-left: auto;
+  }
+  .preview {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .timeline {
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
+  .timeline .strip {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .timeline .actions {
+    margin-left: auto;
+  }
+}
 @media (max-width: 800px) {
   #studio {
     width: 100vw;

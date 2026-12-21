@@ -1,4 +1,4 @@
-import { itemOf } from '../catalog/index.js';
+import { itemOf } from '../../../../src/lib/cenas3d/catalog/index.js';
 import { $ } from '../core/dom.js';
 import { commit } from '../core/history.js';
 import { renderEditor } from '../core/render.js';

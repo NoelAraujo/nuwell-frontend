@@ -8,7 +8,7 @@ description: >-
 
 # Animações e cenas didáticas no Estúdio 3D
 
-Esta skill define o padrão visual, narrativo e técnico para criar cenas 3D legíveis para sala de aula e projetor em `mockups/formas-3d`. Use `cenaMachZehnder` em `src/catalog/optica/avancada.js` como implementação de referência.
+Esta skill define o padrão visual, narrativo e técnico para criar cenas 3D legíveis para sala de aula e projetor em `mockups/formas-3d`. Use `cenaMachZehnder` em `src/lib/cenas3d/catalog/optica/avancada.js` como implementação de referência.
 
 ## 1. Regra de ouro: mostre, não diga apenas
 
@@ -19,20 +19,22 @@ Esta skill define o padrão visual, narrativo e técnico para criar cenas 3D leg
   3. **Ação (close-up na peça ajustada)**: foca exclusivamente na peça cujo parâmetro muda (ex.: micrômetro, polarizador, prisma, lente).
   4. **Depois (mesma câmera de Antes em cada detector)**: voltar exatamente à mesma `camAnteparo` / `camMedidor` torna a diferença imediata ao alternar etapas.
 - **Nunca pule para um estado visualmente idêntico.** Em interferência, não salte de `0` direto para `λ` (as franjas parecem iguais); mostre `0` → `λ/2` (inversão claro ↔ escuro).
+- **Todo clique muda algo visível.** Entre etapas vizinhas muda um parâmetro, o foco (esmaecendo alguma peça), o giro (8° ou mais) ou o zoom (1,3 vez ou mais). Se a visão geral e o "Antes" são a mesma imagem, junte os dois. `scripts/cena3d-contrato.test.mjs` confere.
 
 ## 2. Câmera, zoom e orientação espacial
 
 - **Mesa fixa (`lockHorizon`)**: cenas com `opt-mesa` ativam automaticamente o modo turntable (eixo Z vertical, `roll = 0`, `tilt` entre `5°` e `88°`), mantendo a noção espacial estável ao girar a cena.
-- **Zoom generoso + `pan` por etapa**: `stepValues` em `src/catalog/data.js` aceita `{ turn, tilt, zoom, pan: [px, py] }` (zoom até `280`).
+- **Zoom generoso + `pan` por etapa**: `stepValues` em `src/lib/cenas3d/catalog/data.js` aceita `{ turn, tilt, zoom, pan: [px, py] }` (zoom até `280`).
+- **Sentido do `pan`**: `py` positivo desce a cena (contra o cartão) e negativo sobe. Centralize o assunto entre o cabeçalho e o cartão.
   - Use `zoom: 200–250` nos close-ups, ajustando `pan` para centralizar a peça longe do cabeçalho (topo) e do cartão explicativo (base).
   - Para anteparos e telas, posicione a câmera **de frente para a face ativa** (não de raspão) e use `ampliacao` alta + `grade: true` para tornar deslocamentos óbvios.
 - **Tempo de transição**: o usuário ajusta a duração pelo seletor **Transição** (`#stepDuration`) na barra de etapas. Evite depender de uma duração fixa única.
 
 ## 3. Destaque visual limpo
 
-- **Foco por opacidade (`focus`)**: passe `focus: [obj1, ...]` no objeto de metadados de `step(...)`. O motor (`engine.setFocus`) esmaece automaticamente os demais itens para `16%` de opacidade (preservando `opt-mesa` e `opt-destaque`) e aplica um brilho emissivo discreto nos itens em foco.
+- **Foco por opacidade (`focus`)**: passe `focus: [obj1, ...]` no objeto de metadados de `step(...)`. O motor (`engine.setFocus`) esmaece automaticamente os demais itens para `16%` de opacidade (preservando `opt-mesa` e `opt-destaque`); as cores dos itens em foco não mudam, porque informam.
 - **Círculo no chão (`opt-destaque`)**: quando precisar reforçar a posição de uma peça na mesa, use `opt-destaque` com `ativo: true` apenas nas etapas desejadas — ele desenha somente um círculo fino e discreto no plano da mesa, sem auras verticais nem marcadores excessivos.
-- **Sentido dos feixes**: o sistema óptico (`src/optics/system.js`) já desenha pontas de seta discretas ao longo de segmentos ≥ 45 mm.
+- **Sentido dos feixes**: o sistema óptico (`src/lib/cenas3d/optics/system.js`) já desenha pontas de seta discretas ao longo de segmentos ≥ 45 mm.
 
 ## 4. Legibilidade para aula e projetor
 

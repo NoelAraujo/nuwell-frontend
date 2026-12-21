@@ -4,8 +4,8 @@ import { editor, isLocked } from '../core/state.js';
 import { setDrawingMode } from '../layers/actions.js';
 import { fillOf, hasThickness, heightOf, widthOf } from '../layers/appearance.js';
 import { sides, svg } from '../layers/list.js';
-import { itemOf } from '../catalog/index.js';
-import { mountItem } from '../catalog/mount.js';
+import { itemOf } from '../../../../src/lib/cenas3d/catalog/index.js';
+import { mountItem } from '../../../../src/lib/cenas3d/catalog/mount.js';
 import { mountMotion } from '../motion/renderer.js';
 import { makeAnnotations } from '../objects/annotations.js';
 import { attachToSurface, marking, placeAnchor } from '../objects/bench.js';
@@ -16,7 +16,9 @@ import { mountPlot } from '../plots/renderer.js';
 import { softRenderer } from './blur.js';
 import { outlineRenderer } from './outline.js';
 import { findTarget } from './targets.js';
-import { makeOptics } from '../optics/system.js';
+import { makeOptics } from '../../../../src/lib/cenas3d/optics/system.js';
+import { aplicarFoco } from '../../../../src/lib/cenas3d/foco.js';
+import { ambienteDeEstudio, luzDeBancada, luzesDeEstudio } from '../../../../src/lib/cenas3d/palco.js';
 import { T, lib3, vec } from './three.js';
 
 function makeEngine() {
@@ -37,48 +39,10 @@ function makeEngine() {
     scene = new T.Scene(),
     root = new T.Group();
   camera.position.z = 2200;
-  const sun = new T.DirectionalLight(0xfff9ec, 0.75);
-  sun.position.set(-3, 5, 4);
-  const rim = new T.DirectionalLight(0xd4e6ff, 0.85);
-  rim.position.set(2, 1, -3);
-  // Luz principal difusa quase vertical no teto do laboratório (re-adicionada a `root` após cada buildScene):
-  // VSMShadowMap gera penumbra macia e natural ancorada sob as peças, como sob luminárias difusas de teto.
-  const labLight = new T.DirectionalLight(0xfffdf8, 1.55);
-  labLight.position.set(-95, -110, 620);
-  labLight.castShadow = true;
-  labLight.shadow.mapSize.set(1024, 1024);
-  labLight.shadow.camera.left = -480;
-  labLight.shadow.camera.right = 480;
-  labLight.shadow.camera.top = 480;
-  labLight.shadow.camera.bottom = -480;
-  labLight.shadow.camera.near = 120;
-  labLight.shadow.camera.far = 1400;
-  labLight.shadow.bias = -0.0006;
-  labLight.shadow.radius = 5.5;
-  labLight.shadow.blurSamples = 14;
-  labLight.target.position.set(0, 0, 15);
+  const labLight = luzDeBancada();
   root.add(labLight, labLight.target);
-  scene.add(root, sun, rim, new T.HemisphereLight(0xffffff, 0xb4bdd6, 1.25));
-  // Ambiente procedural de estúdio para reflexos realistas em metais escovados, vidros ópticos e espelhos.
-  try {
-    const pmrem = new T.PMREMGenerator(renderer);
-    const envScene = new T.Scene();
-    envScene.background = new T.Color(0xe9eef6);
-    const softbox = (w, h, color, pos, rot) => {
-      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color, side: T.DoubleSide }));
-      m.position.set(...pos);
-      if (rot) m.rotation.set(...rot);
-      envScene.add(m);
-    };
-    softbox(18, 12, 0xffffff, [0, 8, 6], [Math.PI / 3, 0, 0]);
-    softbox(14, 10, 0xdbeafe, [-10, 4, 2], [0, Math.PI / 2, 0]);
-    softbox(14, 10, 0xfff7ed, [10, 3, -2], [0, -Math.PI / 2, 0]);
-    softbox(24, 24, 0x94a3b8, [0, -9, 0], [-Math.PI / 2, 0, 0]);
-    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-    pmrem.dispose();
-  } catch {
-    // Segue sem mapa de ambiente se o contexto WebGL não suportar PMREM.
-  }
+  scene.add(root, ...luzesDeEstudio());
+  scene.environment = ambienteDeEstudio(renderer)?.texture ?? null;
   const ray = new T.Raycaster(),
     planes = [],
     solids = new Map(),
@@ -230,7 +194,14 @@ function makeEngine() {
       if (l.plot) mark(group, 'plot', () => mountPlot(group, l.plot));
       if (l.motion) mark(group, 'motion', () => mountMotion(group, l, animations, solids));
     });
-    optics = makeOptics({ root, solids, planes, invalidate });
+    optics = makeOptics({
+      root,
+      solids,
+      planes,
+      invalidate,
+      layers: () => editor.layers,
+      sizeOf: (l) => [widthOf(l), heightOf(l)],
+    });
     optics.onTrace((result) => subscribers.forEach((fn) => fn(result)));
     invalidate();
   }
@@ -519,53 +490,7 @@ function makeEngine() {
   };
   let focusIds = null;
   function applyFocus() {
-    const keep = focusIds?.length ? new Set(focusIds) : null;
-    for (const [id, holder] of solids) {
-      const fixture = holder.userData.object?.fixture;
-      const inFocus = !!keep && keep.has(id);
-      const dim = !!keep && !inFocus && fixture !== 'opt-mesa' && fixture !== 'opt-destaque';
-      holder.traverse((node) => {
-        if (!node.isMesh || !node.material) return;
-        if (node.userData.baseCastShadow == null) node.userData.baseCastShadow = node.castShadow;
-        node.castShadow = dim ? false : node.userData.baseCastShadow;
-        const mats = Array.isArray(node.material) ? node.material : [node.material];
-        for (const m of mats) {
-          if (m.userData.baseOpacity == null) {
-            m.userData.baseOpacity = m.opacity ?? 1;
-            m.userData.baseTransparent = !!m.transparent;
-            m.userData.baseDepthWrite = m.depthWrite ?? true;
-            if (m.emissive) {
-              m.userData.baseEmissive = m.emissive.getHex();
-              m.userData.baseEmissiveIntensity = m.emissiveIntensity ?? 1;
-            }
-          }
-          if (dim) {
-            m.transparent = true;
-            m.opacity = Math.min(m.userData.baseOpacity, 0.16);
-            m.depthWrite = false;
-            if (m.emissive) {
-              m.emissive.setHex(m.userData.baseEmissive);
-              m.emissiveIntensity = m.userData.baseEmissiveIntensity;
-            }
-          } else {
-            m.opacity = m.userData.baseOpacity;
-            m.transparent = m.userData.baseTransparent;
-            m.depthWrite = m.userData.baseDepthWrite;
-            if (m.emissive) {
-              if (inFocus && m.userData.baseEmissive === 0) {
-                // Brilho sutil para destacar as peças em foco da etapa.
-                m.emissive.setHex(0x4c6ef5);
-                m.emissiveIntensity = 0.28;
-              } else {
-                m.emissive.setHex(m.userData.baseEmissive);
-                m.emissiveIntensity = m.userData.baseEmissiveIntensity;
-              }
-            }
-          }
-          m.needsUpdate = true;
-        }
-      });
-    }
+    aplicarFoco(solids, focusIds);
     invalidate();
   }
   function setFocus(ids) {

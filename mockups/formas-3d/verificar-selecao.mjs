@@ -50,8 +50,8 @@ try {
 
   // Um painel por vez, e cada item da lista abre o seu.
   for (const [label, kind] of [
-    ['Espelho: giro', 'mark'],
-    ['Espelho', 'solid'],
+    [/Espelho: giro/, 'mark'],
+    [/Espelho(?!:)/, 'solid'],
   ]) {
     await page.locator('#layers .node').filter({ hasText: label }).first().click();
     assert.equal((await picked()).kind, kind);

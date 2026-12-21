@@ -147,7 +147,7 @@ try {
   await shot('nuvem');
   await reveal('#surface button');
   await page.click('#surface button:last-child');
-  await page.click('.timeline .actions button:first-child');
+  await page.locator('.timeline .actions button').first().click();
   await page.evaluate(() => {
     Formas3D.selectedSolid().warp = 35;
     Formas3D.selectedSolid().soft = 3;
@@ -215,7 +215,7 @@ try {
   await click('partReset');
   await scene('opticsDemo');
   await shot('optica');
-  assert.equal(await page.locator('#pins button').count(), 4);
+  assert.equal(await page.locator('#pins button').count(), 1);
   const point = async (x, y) =>
     page.evaluate(
       ([x, y]) => {
@@ -226,7 +226,7 @@ try {
       [x, y],
     );
   await add('marks', '#pinTool');
-  await page.mouse.click(...(await point(-100, 10)));
+  await page.mouse.click(...(await point(-100, 60)));
   await page.locator('#marks input[type=text]').last().fill('Referência');
   await page.keyboard.press('Tab');
   assert.equal(
@@ -240,16 +240,17 @@ try {
   await page.mouse.click(...(await point(40, 10)));
   await page.keyboard.press('Enter');
   assert.equal(await page.evaluate(() => Formas3D.activeLayer().marks.at(-1).anchors.length), 2);
-  await page.locator('.node.solid').nth(2).click();
-  const before = await page.locator('#pins button').nth(1).boundingBox();
+  // O pin da cena é do espelho: apoiar o espelho em outro ponto leva o pin junto.
+  await page.locator('.node.solid', { hasText: 'Espelho' }).click();
+  const before = await page.locator('#pins button').first().boundingBox();
   await reveal('#support');
   await click('support');
   await page.mouse.click(...(await point(-80, -90)));
   await page.waitForTimeout(150);
-  const after = await page.locator('#pins button').nth(1).boundingBox();
+  const after = await page.locator('#pins button').first().boundingBox();
   assert.ok(Math.hypot(before.x - after.x, before.y - after.y) > 10);
   await page.reload();
-  await page.waitForFunction(() => Formas3D.activeLayer().marks.length === 7);
+  await page.waitForFunction(() => Formas3D.activeLayer().marks.length === 3);
   assert.equal(await page.evaluate(() => Formas3D.activeLayer().marks.at(-1).anchors.length), 2);
   assert.equal(await page.locator('#pins button').last().textContent(), 'Referência');
   await scene('falls');

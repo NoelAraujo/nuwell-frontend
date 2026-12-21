@@ -3,8 +3,8 @@ import { commit } from '../core/history.js';
 import { activeLayer, editor } from '../core/state.js';
 import { addSolid, selectedSolid } from '../objects/inspector.js';
 import { feedback } from '../objects/transfer.js';
-import { itemOf, subjects, valuesOf } from './index.js';
-import { restartItem } from './mount.js';
+import { itemOf, subjects, valuesOf } from '../../../../src/lib/cenas3d/catalog/index.js';
+import { restartItem } from '../../../../src/lib/cenas3d/catalog/mount.js';
 import { makeItem, openScene } from './scenes.js';
 import { placeInBeam } from '../optics/ui.js';
 
@@ -33,12 +33,13 @@ function makeField(p) {
     row.append(p.label, select);
     return row;
   }
-  const input = document.createElement('input');
+  const input = document.createElement(p.lines ? 'textarea' : 'input');
   input.id = id;
   row.append(p.label, input);
   if (p.min == null) {
     const flag = typeof p.value === 'boolean';
-    input.type = flag ? 'checkbox' : 'text';
+    if (p.lines) Object.assign(input, { rows: p.lines, spellcheck: false });
+    else input.type = flag ? 'checkbox' : 'text';
     if (!flag) input.maxLength = p.max ?? 40;
     input.oninput = () => change(p.key, flag ? input.checked : input.value);
     input.onchange = commit;
@@ -104,7 +105,7 @@ function syncItem() {
     const input = $(fieldId(p)),
       number = $(fieldId(p) + '-number');
     if (input.type === 'checkbox') input.checked = values[p.key];
-    else if (input !== document.activeElement || input.type !== 'text') input.value = values[p.key];
+    else if (input !== document.activeElement || !['text', 'textarea'].includes(input.type)) input.value = values[p.key];
     if (number && number !== document.activeElement) number.value = Math.round(values[p.key] * 1e6) / 1e6;
     const row = input.closest('#itemFields > *');
     row.hidden = !!p.when && !p.when(values);

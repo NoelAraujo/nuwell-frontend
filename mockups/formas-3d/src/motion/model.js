@@ -1,54 +1,12 @@
+import { compilar } from '../../../../src/lib/cenas3d/catalog/matematica/expressao.js';
+import { desenhoDaFigura, usarLeitorTikz } from '../../../../src/lib/cenas3d/tikz.js';
 import { activeLayer } from '../core/state.js';
 import { lib3, vec } from '../viewport/three.js';
 
-// Parse arithmetic only. Formula input is never executed as JavaScript.
-function expression(source, scope = null) {
-  const text = '(' + source.replaceAll('^', '**') + ')';
-  if (text.length > 400) throw Error('Expressão muito longa.');
-  const tree = lib3.parseExpressionAt(text, 0, { ecmaVersion: 2022, preserveParens: true });
-  if (tree.end !== text.length) throw Error('Expressão incompleta.');
-  const funcs = {
-    sinh: Math.sinh,
-    cosh: Math.cosh,
-    tanh: Math.tanh,
-    sin: Math.sin,
-    sen: Math.sin,
-    cos: Math.cos,
-    tan: Math.tan,
-    sqrt: Math.sqrt,
-    exp: Math.exp,
-    abs: Math.abs,
-    log: Math.log,
-  };
-  const ops = {
-    '+': (a, b) => a + b,
-    '-': (a, b) => a - b,
-    '*': (a, b) => a * b,
-    '/': (a, b) => a / b,
-    '**': (a, b) => a ** b,
-  };
-  function parse(n) {
-    if (n.type === 'ParenthesizedExpression') return parse(n.expression);
-    if (n.type === 'Literal' && typeof n.value === 'number') return () => n.value;
-    if (n.type === 'Identifier' && scope && Object.hasOwn(scope, n.name)) return () => scope[n.name];
-    if (n.type === 'Identifier' && n.name === 't') return (t) => t;
-    if (n.type === 'Identifier' && n.name === 'pi') return () => Math.PI;
-    if (n.type === 'UnaryExpression' && ['-', '+'].includes(n.operator)) {
-      const f = parse(n.argument);
-      return (t) => (n.operator === '-' ? -f(t) : f(t));
-    }
-    if (n.type === 'BinaryExpression' && Object.hasOwn(ops, n.operator)) {
-      const a = parse(n.left),
-        b = parse(n.right);
-      return (t) => ops[n.operator](a(t), b(t));
-    }
-    if (n.type === 'CallExpression' && Object.hasOwn(funcs, n.callee.name) && n.arguments.length === 1) {
-      const f = parse(n.arguments[0]);
-      return (t) => funcs[n.callee.name](f(t));
-    }
-    throw Error('Use números, t, pi, + − * / ^ e funções como sin(t).');
-  }
-  return parse(tree);
+/** Fórmula de t. */
+function expression(source) {
+  const formula = compilar(source, ['t']);
+  return (t) => formula({ t });
 }
 const sessions = new WeakMap();
 function player(m) {
@@ -79,30 +37,16 @@ function sampleAt(m, t) {
   const v = lerp(a, b).addScaledVector(acc, t - (s[a][0] + s[b][0]) / 2);
   return { p, v, acc, a };
 }
+// O mockup já traz o compilador: as peças com TikZ leem o desenho na hora.
+usarLeitorTikz((fonte) => lib3.compile(fonte).figura);
 function readTikz(text) {
-  const result = lib3.compile(text);
-  const paths = [],
-    markers = [];
-  for (const e of result.figura.elementos) {
-    if (e.oculto) continue;
-    if (e.tipo === 'traco') {
-      for (const part of e.trechos) {
-        const pts = part.pontos.slice();
-        if (part.fechado) pts.push(pts[0]);
-        if (pts.length > 1)
-          paths.push({
-            pts,
-            name: e.nome || 'Curva ' + (paths.length + 1),
-            color: e.cor || { vermelho: '#dc4431', azul: '#326dd7', verde: '#119678' }[e.papel] || '#485677',
-            arrow: e.setaFim,
-          });
-      }
-    } else if (e.tipo === 'esfera' || e.tipo === 'ponto' || e.tipo === 'texto') {
-      markers.push({ point: e.centro || e.pos, r: e.raio, text: e.tex });
-    }
-  }
-  if (!paths.length && !markers.length) throw Error('Nenhum elemento 3D compatível.');
-  return { paths, markers, warnings: result.avisos.map((a) => a.mensagem).join(' ') };
+  const { figura, avisos } = lib3.compile(text);
+  const { curvas, pontos } = desenhoDaFigura(figura);
+  return {
+    paths: curvas.map((c) => ({ pts: c.pontos, name: c.nome, color: c.cor, arrow: c.seta })),
+    markers: pontos.map((p) => ({ point: p.ponto, r: p.raio, text: p.texto })),
+    warnings: avisos.map((a) => a.mensagem).join(' '),
+  };
 }
 function buildMotion(config) {
   const m = { ...config, path: true, trail: true, velocity: true, accel: false, grid: true, paths: [], markers: [] };

@@ -6,22 +6,9 @@
 // (exceto nas etapas explicitamente de extinção).
 import '../../scripts/exigir-limite-memoria.mjs';
 import assert from 'node:assert/strict';
-import { build } from 'esbuild';
-import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { carregarCatalogo } from './empacotar.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const { outputFiles } = await build({
-  absWorkingDir: here,
-  entryPoints: ['src/catalog/cli.js'],
-  bundle: true,
-  write: false,
-  format: 'esm',
-  platform: 'node',
-  logLevel: 'silent',
-});
-globalThis.window ??= { lib3: { THREE: await import('three') } };
-const C = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
+const C = await carregarCatalogo();
 
 // Etapas onde a extinção (potência ≈ 0 no detector) é o resultado físico esperado.
 const EXTINCAO = new Set(['opt-cena-malus:3']);

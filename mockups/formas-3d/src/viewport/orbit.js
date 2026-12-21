@@ -7,31 +7,12 @@ import { showPanel, syncInspector } from '../objects/inspector.js';
 import { feedback } from '../objects/transfer.js';
 import { syncHint } from './hint.js';
 import { updateView } from './input.js';
+import { definirOrientacao, interpolarVista, orientacao } from '../../../../src/lib/cenas3d/vista.js';
 import { T, vec } from './three.js';
 
-// Older decks store just pitch and yaw. The extra angle follows all layer depths.
-function orientation(values) {
-  const r = Math.PI / 180;
-  return new T.Quaternion().setFromEuler(
-    new T.Euler(-values[2] * r, (values[4 + editor.layers.length] || 0) * r, -values[1] * r),
-  );
-}
-function setOrientation(values, q) {
-  const e = new T.Euler().setFromQuaternion(q),
-    d = 180 / Math.PI;
-  values[1] = -e.z * d;
-  values[2] = -e.x * d;
-  values[4 + editor.layers.length] = e.y * d;
-  return values;
-}
-function interpolateView(from, to, t) {
-  if (t >= 1) return to.slice();
-  const values = Array.from(
-    { length: Math.max(from.length, to.length) },
-    (_, i) => (from[i] ?? 0) * (1 - t) + (to[i] ?? 0) * t,
-  );
-  return setOrientation(values, orientation(from).slerp(orientation(to), t));
-}
+const orientation = (values) => orientacao(values, editor.layers.length);
+const setOrientation = (values, q) => definirOrientacao(values, q, editor.layers.length);
+const interpolateView = (from, to, t) => interpolarVista(from, to, t, editor.layers.length);
 function orbitBy(dx, dy) {
   if (editor.lockHorizon) {
     // Mesa fixa (turntable): gira ao redor do eixo Z vertical e mantém o horizonte nivelado.

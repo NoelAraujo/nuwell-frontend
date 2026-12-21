@@ -1,4 +1,4 @@
-import { itemOf } from '../catalog/index.js';
+import { itemOf } from '../../../../src/lib/cenas3d/catalog/index.js';
 import { syncItem } from '../catalog/panel.js';
 import { canDelete, canDuplicate, deleteSelection, duplicateSelection, toggleLock } from '../core/commands.js';
 import { $ } from '../core/dom.js';

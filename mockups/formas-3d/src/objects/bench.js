@@ -5,7 +5,7 @@ import { activeLayer, editor } from '../core/state.js';
 import { setDrawingMode } from '../layers/actions.js';
 import { heightOf, widthOf } from '../layers/appearance.js';
 import { fixture, fixtures } from './fixtures.js';
-import { subjects } from '../catalog/index.js';
+import { subjects } from '../../../../src/lib/cenas3d/catalog/index.js';
 import { openScene } from '../catalog/scenes.js';
 import { addSolid, selectedSolid, syncInspector } from './inspector.js';
 import { partControls, syncParts, updatePart } from './parts.js';

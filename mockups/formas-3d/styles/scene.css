@@ -440,6 +440,10 @@ body:not(.editing) #tools,
   }
 }
 @container stage (max-width: 480px) {
+  #stage nav button {
+    padding-inline: 7px;
+    white-space: nowrap;
+  }
   #tools {
     top: auto;
     bottom: 34px;

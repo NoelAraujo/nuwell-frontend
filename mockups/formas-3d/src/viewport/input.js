@@ -140,7 +140,9 @@ function setupCamera() {
     presentBtn.onclick = () => {
       const on = !$('studio').classList.toggle('presenting');
       presentBtn.setAttribute('aria-pressed', String(!on));
-      presentBtn.textContent = !on ? 'Sair da apresentação' : 'Apresentar';
+      const nome = !on ? 'Sair da apresentação' : 'Apresentar';
+      presentBtn.setAttribute('aria-label', nome);
+      presentBtn.lastElementChild.textContent = nome;
       renderEditor();
     };
   }

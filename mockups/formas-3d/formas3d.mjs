@@ -1,32 +1,19 @@
 #!/usr/bin/env node
 // CLI do estúdio de formas 3D. Lê e grava cenas .json com as mesmas definições de peça do editor.
 // Ajuda: node mockups/formas-3d/formas3d.mjs ajuda
-import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { carregarCatalogo } from './empacotar.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 
-const { outputFiles } = await build({
-  absWorkingDir: here,
-  entryPoints: ['src/catalog/cli.js'],
-  bundle: true,
-  write: false,
-  format: 'esm',
-  platform: 'node',
-  logLevel: 'silent',
+const C = await carregarCatalogo().catch((e) => {
+  console.error('Não foi possível carregar o catálogo: ' + e.message);
+  process.exit(1);
 });
-// No navegador o Three.js vem de vendor/offline.js; aqui, do node_modules do projeto.
-globalThis.window ??= { lib3: { THREE: await import('three') } };
-const C = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64')).catch(
-  (e) => {
-    console.error('Não foi possível carregar o catálogo: ' + e.message);
-    process.exit(1);
-  },
-);
 
 /** Campos do objeto editáveis pela CLI, com os mesmos limites do painel de propriedades. */
 const fields = {

@@ -5,10 +5,10 @@
 // polarização, Fresnel, fendas, Michelson e a matriz do objeto.
 import '../../scripts/exigir-limite-memoria.mjs';
 import assert from 'node:assert/strict';
-import { indexOf, rgbOf } from './src/optics/light.js';
-import { objectMatrix, place } from './src/optics/space.js';
-import { trace } from './src/optics/trace.js';
-import { fringeSpacing, profile, screenField, screenImage } from './src/optics/waves.js';
+import { indexOf, rgbOf } from '../../src/lib/cenas3d/optics/light.js';
+import { objectMatrix, place } from '../../src/lib/cenas3d/optics/space.js';
+import { trace } from '../../src/lib/cenas3d/optics/trace.js';
+import { fringeSpacing, profile, screenField, screenImage } from '../../src/lib/cenas3d/optics/waves.js';
 
 const I4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 const DEG = Math.PI / 180;

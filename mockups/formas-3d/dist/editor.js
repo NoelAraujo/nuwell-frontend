@@ -1,9 +1,18 @@
 "use strict";
 var Formas3D = (() => {
+  var __create = Object.create;
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
   var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __getProtoOf = Object.getPrototypeOf;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __commonJS = (cb, mod) => function __require() {
+    try {
+      return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+    } catch (e) {
+      throw mod = 0, e;
+    }
+  };
   var __export = (target, all) => {
     for (var name in all)
       __defProp(target, name, { get: all[name], enumerable: true });
@@ -16,7 +25,29 @@ var Formas3D = (() => {
     }
     return to;
   };
+  var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+    // If the importer is in node compatibility mode or this is not an ESM
+    // file that has been converted to a CommonJS file using a Babel-
+    // compatible transform (i.e. "__esModule" has not been set), then set
+    // "default" to the CommonJS "module.exports" for node compatibility.
+    isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+    mod
+  ));
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // three-offline:three
+  var require_three = __commonJS({
+    "three-offline:three"(exports, module) {
+      module.exports = window.lib3.THREE;
+    }
+  });
+
+  // three-offline:three/addons/geometries/RoundedBoxGeometry.js
+  var require_RoundedBoxGeometry = __commonJS({
+    "three-offline:three/addons/geometries/RoundedBoxGeometry.js"(exports, module) {
+      module.exports = window.lib3;
+    }
+  });
 
   // src/main.js
   var main_exports = {};
@@ -40,15 +71,15 @@ var Formas3D = (() => {
     stage: () => stage,
     subjects: () => subjects,
     valuesOf: () => valuesOf,
-    vec: () => vec
+    vec: () => vec2
   });
 
-  // src/viewport/three.js
-  var lib3 = window.lib3;
-  var T = lib3.THREE;
+  // ../../src/lib/cenas3d/three.js
+  var T = __toESM(require_three(), 1);
+  var import_RoundedBoxGeometry = __toESM(require_RoundedBoxGeometry(), 1);
   var vec = (...args) => new T.Vector3(...args);
 
-  // src/catalog/kit.js
+  // ../../src/lib/cenas3d/catalog/kit.js
   var palette = {
     dark: "#273548",
     black: "#172338",
@@ -215,14 +246,14 @@ var Formas3D = (() => {
       if (axis === "x") geometry.rotateZ(-Math.PI / 2);
       return geometry;
     }
-    const box = (w, d, h, color, opts = {}) => mesh(new lib3.RoundedBoxGeometry(w, d, h, 2, opts.round ?? Math.min(1.6, w / 6, d / 6, h / 6)), color, opts);
+    const box = (w, d, h, color, opts = {}) => mesh(new import_RoundedBoxGeometry.RoundedBoxGeometry(w, d, h, 2, opts.round ?? Math.min(1.6, w / 6, d / 6, h / 6)), color, opts);
     const sphere = (r, color, opts) => mesh(new T.SphereGeometry(r, 40, 24), color, opts);
     const cylinder = (r, h, color, opts = {}) => mesh(
       turned(new T.CylinderGeometry(opts.top ?? r, r, h, opts.sides ?? 40, 1, !!opts.open), opts.axis),
       color,
       opts.open ? { double: true, ...opts } : opts
     );
-    const cone = (r, h, color, opts = {}) => cylinder(r, h, color, { ...opts, top: 0 });
+    const cone2 = (r, h, color, opts = {}) => cylinder(r, h, color, { ...opts, top: 0 });
     function torus(R2, r, color, opts = {}) {
       const geometry = new T.TorusGeometry(R2, r, 14, 72, opts.arc ?? Math.PI * 2);
       if (opts.axis === "x") geometry.rotateY(Math.PI / 2);
@@ -550,7 +581,7 @@ var Formas3D = (() => {
       box,
       sphere,
       cylinder,
-      cone,
+      cone: cone2,
       torus,
       lathe,
       prism,
@@ -568,7 +599,7 @@ var Formas3D = (() => {
     };
   }
 
-  // src/catalog/fisica.js
+  // ../../src/lib/cenas3d/catalog/fisica.js
   var g = 9.8;
   var R = 8.314;
   var rad = Math.PI / 180;
@@ -738,7 +769,7 @@ var Formas3D = (() => {
       );
       k.label(num(v.ang) + "\xB0", [-x0 - 54 * Math.cos(a / 2), front - 2, foot + 54 * Math.sin(a / 2) - 2], { size: 11 });
       const y = -depth2 / 2 - 5, unit3 = 40;
-      const P2 = named(k, "P", palette.green), N = named(k, "N", palette.blue), F2 = named(k, "F\u2090", palette.orange), A = named(k, "a", palette.red, { r: 1.2 });
+      const P2 = named(k, "P", palette.green), N2 = named(k, "N", palette.blue), F2 = named(k, "F\u2090", palette.orange), A = named(k, "a", palette.red, { r: 1.2 });
       const parts = k.line(
         [
           [0, 0, 0],
@@ -755,9 +786,9 @@ var Formas3D = (() => {
         const s = 24 + Math.min(100, 50 * acc * tau * tau);
         block.position.x = s;
         const c = h / 2 + 2, at = [x0 + s * Math.cos(a) + c * Math.sin(a), y, top - s * Math.sin(a) + c * Math.cos(a)];
-        const on = v.vetores ? unit3 : 0, live = moving ? on : 0;
+        const on = v.vetores ? unit3 : 0, live = slides || moving ? on : 0;
         P2.place(at, [0, -on]);
-        N.place(at, [on * Math.cos(a) * Math.sin(a), on * Math.cos(a) ** 2]);
+        N2.place(at, [on * Math.cos(a) * Math.sin(a), on * Math.cos(a) ** 2]);
         F2.place(at, [-live * rub * Math.cos(a), live * rub * Math.sin(a)]);
         const lift = c + 8, up = [at[0] + lift * Math.sin(a) + 8 * Math.cos(a), y, at[2] + lift * Math.cos(a) - 8 * Math.sin(a)];
         A.place(up, [live * acc * Math.cos(a) / g, -live * acc * Math.sin(a) / g]);
@@ -967,7 +998,7 @@ var Formas3D = (() => {
           body.position.x = x;
           arrow.place([x, 0, top], [x + speed * 24, 0, top]);
           tag.write(num(speed, 2) + " m/s");
-          tag.position.set(x + speed * 12, 0, top + 14);
+          tag.position.set(x, 0, top + 14);
         };
       };
       const a = cart(m1, palette.teal, 1), b = cart(m2, palette.orange, -1);
@@ -1206,7 +1237,7 @@ var Formas3D = (() => {
     ],
     model: "T \u2248 2\u03C0\u221A(L/g) para pequenos \xE2ngulos, com g = 9,8 m/s\xB2. O primeiro per\xEDodo j\xE1 inclui o efeito da amplitude.",
     build(k, { L, amp, vetores }) {
-      const top = 160, length2 = 30 + 50 * L;
+      const top = 160, length2 = 65 * L;
       k.box(90, 44, 5, palette.dark, { at: [0, 34, 2.5] });
       k.rod([0, 34, 5], [0, 34, top + 6], 2.4, palette.steel, { look: "metal" });
       k.rod([0, 38, top], [0, -5, top], 2.4, palette.steel, { look: "metal" });
@@ -1450,18 +1481,18 @@ var Formas3D = (() => {
       { key: "T", label: "Tra\xE7\xE3o", unit: "N", min: 5, max: 100, step: 1, value: 40 },
       { key: "mu", label: "Densidade linear", unit: "g/m", min: 1, max: 20, step: 0.5, value: 5 }
     ],
-    readings: ({ n, L, T: T2, mu }) => {
-      const v = Math.sqrt(T2 / (mu / 1e3));
+    readings: ({ n, L, T: T3, mu }) => {
+      const v = Math.sqrt(T3 / (mu / 1e3));
       return [
         ["Comprimento de onda", num(2 * L / n) + " m"],
         ["Velocidade na corda", num(v) + " m/s"],
         ["Frequ\xEAncia", num(n * v / (2 * L)) + " Hz"],
-        ["Massa que traciona", num(T2 / g) + " kg"]
+        ["Massa que traciona", num(T3 / g) + " kg"]
       ];
     },
     model: "f\u2099 = n v/(2L), com v = \u221A(T/\u03BC). Vibra\xE7\xE3o em c\xE2mera lenta e amplitude ampliada.",
-    build(k, { n, L, T: T2 }) {
-      const S = 100, half = L * S / 2, z = 78, A = 20, N = Math.max(1, n);
+    build(k, { n, L, T: T3 }) {
+      const S = 100, half = L * S / 2, z = 78, A = 20, N2 = Math.max(1, n);
       k.box(L * S + 44, 46, 5, palette.dark, { at: [0, 0, 2.5] });
       k.box(24, 26, z - 14, palette.steel, { at: [-half - 8, 0, 5 + (z - 14) / 2], look: "metal" });
       k.box(20, 18, 14, palette.teal, { at: [-half - 10, 0, z - 2] });
@@ -1484,9 +1515,9 @@ var Formas3D = (() => {
         0.9,
         palette.water
       );
-      const weight = 10 + 0.34 * T2;
+      const weight = 10 + 0.34 * T3;
       k.cylinder(6, weight, palette.brass, { at: [hang, 0, 56 - weight / 2], look: "metal" });
-      const x = Array.from({ length: 49 }, (_, i) => -half + i * 2 * half / 48), shape = x.map((p) => A * Math.sin(N * Math.PI * (p + half) / (2 * half)));
+      const x = Array.from({ length: 49 }, (_, i) => -half + i * 2 * half / 48), shape = x.map((p) => A * Math.sin(N2 * Math.PI * (p + half) / (2 * half)));
       for (const s of [-1, 1])
         k.line(
           x.map((p, i) => [p, 0, z + s * shape[i]]),
@@ -1499,12 +1530,12 @@ var Formas3D = (() => {
         palette.water,
         { sides: 6 }
       );
-      const whole = Math.round(N);
-      for (let i = 1; i < whole; i++) k.sphere(2.6, palette.red, { at: [-half + i * 2 * half / N, 0, z] });
-      if (whole > 1) k.label("n\xF3", [-half + 2 * half / N, 0, z - 15], { size: 12, color: palette.red });
-      k.label("ventre", [-half + half / N, 0, z + A + 12], { size: 12 });
+      const whole = Math.round(N2);
+      for (let i = 1; i < whole; i++) k.sphere(2.6, palette.red, { at: [-half + i * 2 * half / N2, 0, z] });
+      if (whole > 1) k.label("n\xF3", [-half + 2 * half / N2, 0, z - 15], { size: 12, color: palette.red });
+      k.label("ventre", [-half + half / N2, 0, z + A + 12], { size: 12 });
       return (t) => {
-        const c = Math.cos(2 * Math.PI * 0.4 * N * t);
+        const c = Math.cos(2 * Math.PI * 0.4 * N2 * t);
         wire2.place(x.map((p, i) => [p, 0, z + c * shape[i]]));
       };
     }
@@ -1574,7 +1605,7 @@ var Formas3D = (() => {
       });
       if (v.linhas)
         for (const delta of nodal(v)) {
-          const a = -delta * S / 2, b = Math.sqrt(Math.max(0, c * c - a * a)), list = [];
+          const a = delta * S / 2, b = Math.sqrt(Math.max(0, c * c - a * a)), list = [];
           for (let i = 0; i <= 40; i++) {
             const y = (D / 2 - y0) * i / 40, x = b > 1e-6 ? a * Math.sqrt(1 + (y / b) ** 2) : a;
             if (Math.abs(x) <= W / 2) list.push([x, y0 + y, z + 1.5]);
@@ -1604,8 +1635,8 @@ var Formas3D = (() => {
     ["alcool", "\xC1lcool", 790, "#c9b6f2", 0.5],
     ["mercurio", "Merc\xFArio", 13600, "#9aa7b8", 0.88]
   ];
-  var bath = ({ corpo, rho, liquido: liquido2, V }) => {
-    const solid = solids.find(([id]) => id === corpo), liquid = liquids.find(([id]) => id === liquido2) || liquids[0];
+  var bath = ({ corpo: corpo2, rho, liquido: liquido2, V }) => {
+    const solid = solids.find(([id]) => id === corpo2), liquid = liquids.find(([id]) => id === liquido2) || liquids[0];
     const dense = solid ? solid[2] : rho, part = Math.min(1, dense / liquid[2]);
     return {
       liquid,
@@ -1847,16 +1878,16 @@ var Formas3D = (() => {
       { key: "n", label: "Quantidade de g\xE1s", unit: "mol", min: 0.5, max: 2, step: 0.1, value: 1 },
       { key: "grafico", label: "Mostrar gr\xE1fico pV", value: true }
     ],
-    readings: ({ T: T2, V, n }) => [
-      ["Press\xE3o", num(n * R * T2 / V) + " kPa"],
-      ["Temperatura", num(T2 - 273.15) + " \xB0C"],
-      ["Energia interna", num(1.5 * n * R * T2 / 1e3) + " kJ"],
-      ["Energia m\xE9dia por mol\xE9cula", num(1.5 * 1381e-26 * T2) + " J"]
+    readings: ({ T: T3, V, n }) => [
+      ["Press\xE3o", num(n * R * T3 / V) + " kPa"],
+      ["Temperatura", num(T3 - 273.15) + " \xB0C"],
+      ["Energia interna", num(1.5 * n * R * T3 / 1e3) + " kJ"],
+      ["Energia m\xE9dia por mol\xE9cula", num(1.5 * 1381e-26 * T3) + " J"]
     ],
     model: "pV = nRT e U = 3nRT/2, para g\xE1s ideal monoat\xF4mico. A rapidez das mol\xE9culas segue \u221AT; a curva tracejada \xE9 1 mol a 300 K.",
-    build(k, { T: T2, V, n, grafico: grafico2 }) {
-      const x0 = grafico2 ? -72 : 0, r = 34, floor2 = 16, tall = 118, H = V * 2.5, p = n * R * T2 / V;
-      const tone = heat(k, (T2 - 200) / 400);
+    build(k, { T: T3, V, n, grafico: grafico2 }) {
+      const x0 = grafico2 ? -72 : 0, r = 34, floor2 = 16, tall = 118, H = V * 2.5, p = n * R * T3 / V;
+      const tone = heat(k, (T3 - 200) / 400);
       k.box(96, 88, 5, palette.dark, { at: [x0, 0, 2.5] });
       k.cylinder(r + 4, 9, "#" + tone.getHexString(), { at: [x0, 0, 9.5], look: "glow" });
       k.cylinder(r + 3, 2, palette.steel, { at: [x0, 0, 15], look: "metal" });
@@ -1884,7 +1915,7 @@ var Formas3D = (() => {
       k.rod(...ray(clamp(p / 1e3, 0, 1), -2, 9.5, -1.8), 0.9, palette.red, { to: dial2 });
       k.cylinder(2, 2.4, palette.dark, { to: dial2, at: [0, -1.4, 0], axis: "y" });
       const roll = dice(11), bell = () => Math.sqrt(-2 * Math.log(roll() + 1e-9)) * Math.cos(2 * Math.PI * roll());
-      const size = 2, wall = r - size - 1, speed = 26 * Math.sqrt(T2 / 300);
+      const size = 2, wall = r - size - 1, speed = 26 * Math.sqrt(T3 / 300);
       const balls = Array.from({ length: Math.round(40 * n) }, () => {
         const a = roll() * Math.PI * 2, b = Math.sqrt(roll()) * wall;
         return {
@@ -1906,7 +1937,7 @@ var Formas3D = (() => {
             ylabel: "p (kPa)",
             series: [
               { points: iso(1, 300), color: palette.steel, dashed: true, width: 3 },
-              { points: iso(n, T2), color: "#" + tone.getHexString() }
+              { points: iso(n, T3), color: "#" + tone.getHexString() }
             ],
             marks: [{ at: [V, p], text: num(p) + " kPa", color: palette.dark }]
           },
@@ -1961,8 +1992,8 @@ var Formas3D = (() => {
     build(k, { Tq, Tf, razao }) {
       const grow = (Tq / Tf) ** 1.5, v = [10, 10 * razao, 10 * razao * grow, 10 * grow, 10];
       const state = (stage2, f) => {
-        const V = v[stage2] * (v[stage2 + 1] / v[stage2]) ** f, T2 = [Tq, Tq * (v[1] / V) ** (2 / 3), Tf, Tf * (v[3] / V) ** (2 / 3)][stage2];
-        return [V, R * T2 / V, T2];
+        const V = v[stage2] * (v[stage2 + 1] / v[stage2]) ** f, T3 = [Tq, Tq * (v[1] / V) ** (2 / 3), Tf, Tf * (v[3] / V) ** (2 / 3)][stage2];
+        return [V, R * T3 / V, T3];
       };
       const tints = [palette.red, palette.steel, palette.water, palette.steel];
       const legs = tints.map((color, i) => ({
@@ -2001,11 +2032,11 @@ var Formas3D = (() => {
       const title = k.label(names[0], [x0, 0, 186], { size: 13 });
       const due = pace();
       return (t) => {
-        const at = t / 2.5 % 4, stage2 = Math.floor(at), f = at - stage2, [V, p, T2] = state(stage2, (1 - Math.cos(Math.PI * f)) / 2);
+        const at = t / 2.5 % 4, stage2 = Math.floor(at), f = at - stage2, [V, p, T3] = state(stage2, (1 - Math.cos(Math.PI * f)) / 2);
         const height = 92 * V / v[2];
         fill.fill(height);
         piston.position.z = floor2 + height;
-        fill.material.color.copy(heat(k, 0.08 + 0.92 * (T2 - Tf) / (Tq - Tf)));
+        fill.material.color.copy(heat(k, 0.08 + 0.92 * (T3 - Tf) / (Tq - Tf)));
         plate2.material.color.set([palette.red, "#aeb9c8", palette.water, "#aeb9c8"][stage2]);
         title.write(names[stage2]);
         warm2.place([x0 - 62, 0, 12], [stage2 === 0 ? 24 : 0, 0]);
@@ -2050,16 +2081,16 @@ var Formas3D = (() => {
     build(k, v) {
       const { bar, power } = flow(v);
       const half = (70 + 90 * v.L) / 2, r = 3.6 * Math.sqrt(v.A), z = 36;
-      const at = (u) => mix(v.Tq, v.Tf, u), tone = (T2) => heat(k, T2 / 200).getHex();
+      const at = (u) => mix(v.Tq, v.Tf, u), tone = (T3) => heat(k, T3 / 200).getHex();
       k.box(2 * half + 112, 70, 5, palette.dark, { at: [0, 0, 2.5] });
-      for (const [s, T2] of [
+      for (const [s, T3] of [
         [-1, v.Tq],
         [1, v.Tf]
       ]) {
         const x = s * (half + 24);
-        k.box(48, 58, 60, tone(T2), { at: [x, 0, 35] });
+        k.box(48, 58, 60, tone(T3), { at: [x, 0, 35] });
         k.box(50, 60, 5, palette.steel, { at: [x, 0, 66], look: "metal" });
-        k.label(num(T2) + " \xB0C", [x, -31, 36], { size: 12 });
+        k.label(num(T3) + " \xB0C", [x, -31, 36], { size: 12 });
       }
       k.surface(
         (a, b) => [mix(-half, half, a), r * Math.cos(b * 2 * Math.PI), z + r * Math.sin(b * 2 * Math.PI)],
@@ -2072,7 +2103,7 @@ var Formas3D = (() => {
           axis: "x",
           look: bar[2] > 10 ? "metal" : "matte"
         });
-      const rise = (T2) => 8 + T2 * 0.24, tops = [];
+      const rise = (T3) => 8 + T3 * 0.24, tops = [];
       for (let i = 0; i < 5; i++) {
         const u = (i + 0.5) / 5, x = mix(-half, half, u), foot = z + r;
         k.cylinder(2.8, 62, palette.glass, { at: [x, 0, foot + 30], look: "glass" });
@@ -2101,14 +2132,21 @@ var Formas3D = (() => {
       hint: "O comprimento muda o per\xEDodo",
       build({ part, pin, step }) {
         const a = part("fis-pendulo", { x: -90, params: { L: 0.5 } }), b = part("fis-pendulo", { x: 90, params: { L: 2 } });
-        pin("P\xEAndulo A", a, [0, 0, 160], [0, -50]);
-        pin("P\xEAndulo B", b, [0, 0, 160], [0, -50]);
-        step("A curto, B longo", { turn: -20, tilt: 72, zoom: 150 });
-        step("Comprimentos iguais", { turn: 0, tilt: 84, zoom: 150 }, [[a, { L: 2 }]]);
-        step("A com amplitude maior", { turn: 0, tilt: 84, zoom: 150 }, [
-          [a, { L: 2, amp: 40 }],
-          [b, { amp: 5 }]
-        ]);
+        const detalhe = { turn: -20, tilt: 72, zoom: 180, pan: [0, 0.06] };
+        pin("Curto", a, [0, 0, 160], [-45, -45], "#4053bb", [0]);
+        pin("Longo", b, [0, 0, 160], [45, -45], "#4053bb", [0]);
+        step("Per\xEDodos diferentes", detalhe, [], {
+          badge: "T\u2080,\u2085 = 1,43 s \xB7 T\u2082 = 2,86 s",
+          note: "A montagem compara 0,5 m e 2 m: quadruplicar L dobra T, de 1,43 s para 2,86 s."
+        });
+        step("Igualar comprimentos", detalhe, [[a, { L: 2 }]], {
+          badge: "T\u2081 = T\u2082 = 2,86 s",
+          note: "Como T \u221D \u221AL, quadruplicar L dobra o per\xEDodo; ambos agora marcam 2,86 s."
+        });
+        step("Comprimento intermedi\xE1rio", detalhe, [[a, { L: 1 }]], {
+          badge: "T\u2081 = 2,02 s \xB7 T\u2082 = 2,86 s",
+          note: "Com L\u2081 = 1 m, seu per\xEDodo \xE9 2,02 s; o p\xEAndulo de 2 m mant\xE9m 2,86 s."
+        });
       }
     },
     {
@@ -2117,17 +2155,31 @@ var Formas3D = (() => {
       hint: "Quando o bloco come\xE7a a deslizar",
       build({ part, pin, step }) {
         const a = part("fis-plano-inclinado", { x: -110, params: { ang: 15, muE: 0.5, muC: 0.3 } }), b = part("fis-plano-inclinado", { x: 110, params: { ang: 15, muE: 0, muC: 0 } });
-        pin("Com atrito", a, [0, 0, 0], [0, 60]);
-        pin("Sem atrito", b, [0, 0, 0], [0, 60]);
-        step("Preso pelo atrito", { turn: -14, tilt: 76, zoom: 160 });
-        step("Quase deslizando", { turn: -14, tilt: 76, zoom: 160 }, [
-          [a, { ang: 26 }],
-          [b, { ang: 26 }]
-        ]);
-        step("Os dois deslizam", { turn: -8, tilt: 80, zoom: 160 }, [
-          [a, { ang: 40 }],
-          [b, { ang: 40 }]
-        ]);
+        const geral = { turn: -14, tilt: 76, zoom: 130 }, detalhe = { turn: -14, tilt: 76, zoom: 190 };
+        pin("Com atrito", a, [0, 0, 0], [-45, 55], "#4053bb", [0, 1, 2]);
+        pin("Sem atrito", b, [0, 0, 0], [45, 55], "#4053bb", [0, 1, 2]);
+        step("Atrito e inclina\xE7\xE3o", { ...geral, zoom: 150 }, [], {
+          badge: "\u03B8c = arctan(0,5) = 26,6\xB0",
+          note: "Com \u03BCe = 0,5, o bloco na rampa rugosa come\xE7a a deslizar acima de 26,6\xB0."
+        });
+        step(
+          "\xC2ngulo quase cr\xEDtico",
+          detalhe,
+          [
+            [a, { ang: 26 }],
+            [b, { ang: 26 }]
+          ],
+          { badge: "26\xB0 < \u03B8c = 26,6\xB0", note: "A rampa mostra 26\xB0; o bloco rugoso ainda n\xE3o atingiu \u03B8c = 26,6\xB0." }
+        );
+        step(
+          "Acima do limite",
+          detalhe,
+          [
+            [a, { ang: 40 }],
+            [b, { ang: 40 }]
+          ],
+          { badge: "40\xB0 > 26,6\xB0", note: "A 40\xB0, ambos deslizam; a inclina\xE7\xE3o supera o limite da rampa rugosa." }
+        );
       }
     },
     {
@@ -2137,17 +2189,38 @@ var Formas3D = (() => {
       build({ part, pin, step }) {
         const start = { m1: 2, m2: 2, v1: 1.5, v2: 0 };
         const a = part("fis-colisao", { y: 115, params: { ...start, tipo: "elastica" } }), b = part("fis-colisao", { y: -115, params: { ...start, tipo: "inelastica" } });
-        pin("El\xE1stica", a, [-126, 0, 20], [-60, -30]);
-        pin("Perfeitamente inel\xE1stica", b, [-126, 0, 20], [-40, 50]);
-        step("Massas iguais", { turn: -12, tilt: 60, zoom: 150 });
-        step("Alvo mais pesado", { turn: -12, tilt: 60, zoom: 150 }, [
-          [a, { m2: 5, m1: 1 }],
-          [b, { m2: 5, m1: 1 }]
-        ]);
-        step("Choque de frente", { turn: 0, tilt: 60, zoom: 150 }, [
-          [a, { v2: -1.5 }],
-          [b, { v2: -1.5 }]
-        ]);
+        pin("El\xE1stica", a, [-126, 0, 20], [-60, -30], "#4053bb", [0]);
+        pin("Inel\xE1stica", b, [-126, 0, 20], [-40, -30], "#4053bb", [0]);
+        const detalhe = { turn: -12, tilt: 60, zoom: 180 };
+        step("Massas iguais", detalhe, [], {
+          badge: "p = 3 kg\xB7m/s \xB7 Ec: 2,25 \u2192 2,25 / 1,125 J",
+          focus: [a, b],
+          note: "A montagem compara os choques: no el\xE1stico saem a 0 e 1,5 m/s; no inel\xE1stico, 0,75 m/s juntos."
+        });
+        step(
+          "Alvo mais pesado",
+          detalhe,
+          [
+            [a, { m2: 5, m1: 1 }],
+            [b, { m2: 5, m1: 1 }]
+          ],
+          {
+            badge: "p = 1,5 kg\xB7m/s \xB7 Ec: 1,125 / 0,188 J",
+            note: "Com massas de 1 e 5 kg, saem a \u22121 e 0,5 m/s no el\xE1stico; no inel\xE1stico, juntos a 0,25 m/s."
+          }
+        );
+        step(
+          "Choque de frente",
+          detalhe,
+          [
+            [a, { v2: -1.5 }],
+            [b, { v2: -1.5 }]
+          ],
+          {
+            badge: "p = 0 \xB7 Ec: 4,5 \u2192 4,5 / 0 J",
+            note: "Com velocidades opostas, o el\xE1stico rebate a 1,5 m/s e mant\xE9m 4,5 J; no inel\xE1stico, param e perdem tudo."
+          }
+        );
       }
     },
     {
@@ -2159,15 +2232,28 @@ var Formas3D = (() => {
           ["cortica", "Corti\xE7a", -155],
           ["gelo", "Gelo", 0],
           ["ferro", "Ferro", 155]
-        ].map(([corpo, text, x]) => {
-          const o = part("fis-empuxo", { x, params: { corpo, V: 2 } });
-          pin(text, o, [0, 0, 102], [0, -56]);
+        ].map(([corpo2, text, x]) => {
+          const o = part("fis-empuxo", { x, params: { corpo: corpo2, V: 2 } });
+          pin(text, o, [0, 0, 102], [0, -56], "#4053bb", [0]);
           return o;
         });
         const pour = (liquido2) => all.map((o) => [o, { liquido: liquido2 }]);
-        step("Na \xE1gua", { turn: -10, tilt: 76, zoom: 148 });
-        step("No \xF3leo, o gelo afunda", { turn: 10, tilt: 76, zoom: 148 }, pour("oleo"));
-        step("No merc\xFArio, o ferro flutua", { turn: -10, tilt: 70, zoom: 148 }, pour("mercurio"));
+        const detalhe = { turn: -10, tilt: 76, zoom: 145, pan: [0, 0] };
+        step("Flutua\xE7\xE3o na \xE1gua", { ...detalhe, pan: [0, 0] }, [], {
+          focus: all,
+          badge: "\xC1gua: \u03C1 = 1000 kg/m\xB3",
+          note: "A montagem compara corti\xE7a, gelo e ferro na \xE1gua; s\xF3 os corpos menos densos que 1 000 kg/m\xB3 flutuam."
+        });
+        step("Gelo afunda no \xF3leo", { ...detalhe, pan: [0, 0] }, pour("oleo"), {
+          focus: all,
+          badge: "\u03C1gelo = 917 > \u03C1\xF3leo = 900 kg/m\xB3",
+          note: "Como \u03C1gelo = 917 kg/m\xB3 supera \u03C1\xF3leo = 900 kg/m\xB3, o gelo afunda."
+        });
+        step("Ferro flutua", { ...detalhe, pan: [0, 0] }, pour("mercurio"), {
+          focus: all,
+          badge: "\u03C1Hg = 13 600 kg/m\xB3",
+          note: "No merc\xFArio, at\xE9 o ferro flutua porque o l\xEDquido \xE9 mais denso."
+        });
       }
     },
     {
@@ -2177,9 +2263,22 @@ var Formas3D = (() => {
       build({ part, pin, step }) {
         const a = part("fis-interferencia", { size: 110 });
         pin("Eixo central", a, [0, 70, 28], [0, -80]);
-        step("Em fase, o eixo se refor\xE7a", { turn: -18, tilt: 52, zoom: 160 });
-        step("Em oposi\xE7\xE3o, o eixo se anula", { turn: 0, tilt: 44, zoom: 160 }, [[a, { fase: 180 }]]);
-        step("Onda mais curta, mais linhas", { turn: 0, tilt: 34, zoom: 160 }, [[a, { lambda: 3 }]]);
+        const detalhe = { turn: -18, tilt: 52, zoom: 190 };
+        step("Fontes em fase", { ...detalhe, pan: [0, 0] }, [], {
+          phase: "in",
+          badge: "\u0394\u03C6 = 0",
+          note: "As duas fontes est\xE3o em fase; observe o refor\xE7o no eixo e as linhas vermelhas de cancelamento."
+        });
+        step("Oposi\xE7\xE3o de fase", { ...detalhe, pan: [0, 0] }, [[a, { fase: 180 }]], {
+          phase: "out",
+          badge: "\u0394\u03C6 = \u03C0",
+          note: "A oposi\xE7\xE3o de fase transforma refor\xE7o em cancelamento no eixo."
+        });
+        step("Encurtar a onda", { ...detalhe, pan: [0, 0] }, [[a, { lambda: 3, fase: 180 }]], {
+          phase: "out",
+          badge: "\u03BB = 3 cm \xB7 \u0394\u03C6 = \u03C0",
+          note: "Com menor comprimento de onda, as linhas de interfer\xEAncia ficam mais pr\xF3ximas."
+        });
       }
     },
     {
@@ -2188,10 +2287,19 @@ var Formas3D = (() => {
       hint: "Volume, temperatura ou mais g\xE1s",
       build({ part, step }) {
         const a = part("fis-gas", { size: 100 }), view2 = { turn: -10, tilt: 78, zoom: 160 };
-        step("Estado inicial", view2);
-        step("Metade do volume", view2, [[a, { V: 12.5 }]]);
-        step("Dobro da temperatura", view2, [[a, { T: 600 }]]);
-        step("Dobro de g\xE1s", view2, [[a, { n: 2 }]]);
+        const detalhe = { ...view2, zoom: 185, pan: [0, 0.06] };
+        step("Estado inicial", detalhe, [], {
+          badge: "P\u2080 = 99,8 kPa",
+          note: "O cilindro e o gr\xE1fico mostram o estado inicial: V = 25 L, T = 300 K e P = 99,8 kPa."
+        });
+        step("Metade do volume", detalhe, [[a, { V: 12.5 }]], {
+          badge: "P = 200 kPa",
+          note: "Reduzir o volume \xE0 metade eleva a press\xE3o de 99,8 para 200 kPa."
+        });
+        step("Dobrar a temperatura", detalhe, [[a, { T: 600 }]], {
+          badge: "V = 25 L \xB7 T = 600 K \xB7 P = 200 kPa",
+          note: "O volume retorna a 25 L enquanto T dobra de 300 para 600 K; P sobe de 99,8 para 200 kPa."
+        });
       }
     }
   ];
@@ -2209,7 +2317,7 @@ var Formas3D = (() => {
     scenes
   };
 
-  // src/catalog/campos.js
+  // ../../src/lib/cenas3d/catalog/campos.js
   var COR = {
     E: palette.orange,
     B: palette.teal,
@@ -2289,24 +2397,24 @@ var Formas3D = (() => {
       if (pts.length < 2) continue;
       tubo2(pts, () => r);
       for (const f of pontas) {
-        const i = clamp2(Math.round(f * (pts.length - 1)), 1, pts.length - 1), [a, b] = [pts[i - 1], pts[i]], d = b.map((c, e) => c - a[e]), m = Math.hypot(...d) || 1, x = pts.length === 2 ? f * m : m, em = (s) => a.map((c, e) => c + d[e] / m * (x + s * ponta));
-        tubo2([em(-0.5), em(-0.5), em(0.5)], (j) => j === 1 ? ponta * 0.36 : 0, d);
+        const i = clamp2(Math.round(f * (pts.length - 1)), 1, pts.length - 1), [a, b] = [pts[i - 1], pts[i]], d = b.map((c, e) => c - a[e]), m = Math.hypot(...d) || 1, x = pts.length === 2 ? f * m : m, em2 = (s) => a.map((c, e) => c + d[e] / m * (x + s * ponta));
+        tubo2([em2(-0.5), em2(-0.5), em2(0.5)], (j) => j === 1 ? ponta * 0.36 : 0, d);
       }
     }
-    const { T: T2 } = k, g3 = new T2.BufferGeometry();
-    g3.setAttribute("position", new T2.Float32BufferAttribute(pos.length ? pos : [0, 0, 0], 3));
-    g3.setAttribute("normal", new T2.Float32BufferAttribute(nor.length ? nor : [0, 0, 1], 3));
+    const { T: T3 } = k, g3 = new T3.BufferGeometry();
+    g3.setAttribute("position", new T3.Float32BufferAttribute(pos.length ? pos : [0, 0, 0], 3));
+    g3.setAttribute("normal", new T3.Float32BufferAttribute(nor.length ? nor : [0, 0, 1], 3));
     g3.setIndex(idx);
     return k.mesh(g3, cor, { look: "glow", ...opts });
   }
   function tracos(a, b, traco = 5, vao = 4) {
-    const m = Math.hypot(...b.map((c, e) => c - a[e])), em = (s) => a.map((c, e) => c + (b[e] - c) * Math.min(s, m) / (m || 1)), lista = [];
-    for (let s = 0; s < m; s += traco + vao) lista.push([em(s), em(s + traco)]);
+    const m = Math.hypot(...b.map((c, e) => c - a[e])), em2 = (s) => a.map((c, e) => c + (b[e] - c) * Math.min(s, m) / (m || 1)), lista = [];
+    for (let s = 0; s < m; s += traco + vao) lista.push([em2(s), em2(s + traco)]);
     return lista;
   }
-  function seguir(campo, x, y, sentido, fim, passo = 4, max3 = 110) {
+  function seguir(campo, x, y, sentido, fim, passo = 4, max4 = 110) {
     const pts = [[x, y]];
-    for (let i = 0; i < max3; i++) {
+    for (let i = 0; i < max4; i++) {
       let [u, v] = campo(x, y), m = Math.hypot(u, v);
       if (!(m > 1e-12)) break;
       [u, v] = campo(x + sentido * passo * u / m / 2, y + sentido * passo * v / m / 2);
@@ -2324,26 +2432,26 @@ var Formas3D = (() => {
     return pts.map(([x, y]) => [cx + x, cy + y * s, cz + y * c]);
   });
   function cel(kc, p, c, s) {
-    let k = Math.abs(kc) || 1e-9, pp = Math.sqrt(p), cc = c, ss = s / pp, em = 1, f = cc;
+    let k = Math.abs(kc) || 1e-9, pp = Math.sqrt(p), cc = c, ss = s / pp, em2 = 1, f = cc;
     cc += ss / pp;
     let g3 = k / pp;
     ss = 2 * (ss + f * g3);
     pp += g3;
-    g3 = em;
-    em += k;
+    g3 = em2;
+    em2 += k;
     let kk = k;
     for (let i = 0; i < 20 && Math.abs(g3 - k) > g3 * 1e-5; i++) {
       k = 2 * Math.sqrt(kk);
-      kk = k * em;
+      kk = k * em2;
       f = cc;
       cc += ss / pp;
       g3 = kk / pp;
       ss = 2 * (ss + f * g3);
       pp += g3;
-      g3 = em;
-      em += k;
+      g3 = em2;
+      em2 += k;
     }
-    return Math.PI / 2 * (ss + cc * em) / (em * (em + pp));
+    return Math.PI / 2 * (ss + cc * em2) / (em2 * (em2 + pp));
   }
   var campoSolenoide = (a, b) => (x, r) => {
     const p = Math.abs(Math.abs(r) - a) < 1e-4 ? a - 1e-4 : Math.abs(r), g3 = (a - p) / (a + p);
@@ -2457,8 +2565,10 @@ var Formas3D = (() => {
       }
       fios(k, linhas, COR.E, { r: plano2 ? 1.1 : 0.95, lados: 6, pontas: [0.5], ponta: plano2 ? 9 : 8 });
       for (const { x, q } of lista) {
-        k.sphere(raio, q > 0 ? COR.mais : q < 0 ? COR.menos : palette.steel, { at: [x, 0, cz] });
-        if (q) k.label(sinal(q), [x, 0, cz], { plate: false, color: "#ffffff", size: 19 });
+        if (q) {
+          k.sphere(raio, q > 0 ? COR.mais : COR.menos, { at: [x, 0, cz] });
+          k.label(sinal(q), [x, 0, cz], { plate: false, color: "#ffffff", size: 19 });
+        }
       }
       if (forcas && q1 * q2) {
         const s = Math.sign(q1 * q2) * clamp2(14 + 5 * Math.abs(q1 * q2) * (8 / d) ** 2, 14, 46);
@@ -2581,10 +2691,10 @@ var Formas3D = (() => {
         }
       }
       if (u <= 0) return;
-      const n = clamp2(Math.round(3 + 5 * Math.sqrt(q * 1e9 / 900)), 3, 8), malha = faixa(n * n, (i) => [(i % n + 0.5) / n - 0.5, (Math.floor(i / n) + 0.5) / n - 0.5]);
+      const n = clamp2(Math.round(3 + 5 * Math.sqrt(q * 1e9 / 900)), 3, 8), malha2 = faixa(n * n, (i) => [(i % n + 0.5) / n - 0.5, (Math.floor(i / n) + 0.5) / n - 0.5]);
       for (const s of [-1, 1])
         k.dots(
-          malha.map(([y, z]) => [s * g3 / 2, y * lado, cz + z * lado]),
+          malha2.map(([y, z]) => [s * g3 / 2, y * lado, cz + z * lado]),
           1.9,
           s < 0 ? COR.mais : COR.menos
         );
@@ -2837,9 +2947,9 @@ var Formas3D = (() => {
       cargasNoFio.visible = false;
     }
   };
-  var solenoideDe = ({ N, I: I2, L, nucleo }) => {
-    const R2 = 0.04, l = L / 100, ar = MU0 * N * I2 / Math.hypot(l, 2 * R2), m = l / (2 * 0.028), q = Math.sqrt(m * m - 1), nd = (m / q * Math.log(m + q) - 1) / (m * m - 1), ganho = nucleo === "ferro" ? 1e3 / (1 + nd * 999) : 1;
-    return { B: ar * ganho, ganho, n: N / l };
+  var solenoideDe = ({ N: N2, I: I2, L, nucleo }) => {
+    const R2 = 0.04, l = L / 100, ar = MU0 * N2 * I2 / Math.hypot(l, 2 * R2), m = l / (2 * 0.028), q = Math.sqrt(m * m - 1), nd = (m / q * Math.log(m + q) - 1) / (m * m - 1), ganho = nucleo === "ferro" ? 1e3 / (1 + nd * 999) : 1;
+    return { B: ar * ganho, ganho, n: N2 / l };
   };
   var solenoide = {
     id: "cam-solenoide",
@@ -2870,14 +2980,14 @@ var Formas3D = (() => {
       ];
     },
     model: ({ nucleo }) => nucleo === "ferro" ? "B = \u03BCef\xB7\u03BC\u2080NI/\u221A(L\xB2 + 4R\xB2), com R = 4 cm. \u03BCef estima o n\xFAcleo curto de ferro com \u03BCr = 1000, sem satura\xE7\xE3o." : "B = \u03BC\u2080NI/\u221A(L\xB2 + 4R\xB2) no centro, com R = 4 cm. As linhas s\xE3o as de um solenoide finito com corrente uniforme.",
-    build(k, { N, I: I2, L, nucleo }) {
-      const R2 = 20, l = L * 5, cz = 86, s = Math.sign(I2), passo = l / N, grossura = Math.min(2, passo * 0.4);
+    build(k, { N: N2, I: I2, L, nucleo }) {
+      const R2 = 20, l = L * 5, cz = 86, s = Math.sign(I2), passo = l / N2, grossura = Math.min(2, passo * 0.4);
       k.box(Math.max(130, l + 44), 56, 6, palette.wood, { at: [0, 0, 3] });
       const helice = (f) => {
-        const a = f * N * 2 * Math.PI - Math.PI / 2;
+        const a = f * N2 * 2 * Math.PI - Math.PI / 2;
         return [-l / 2 + f * l, R2 * Math.cos(a), cz + R2 * Math.sin(a)];
       };
-      const pontos = faixa(N * 28 + 1, (i) => helice(i / (N * 28)));
+      const pontos = faixa(N2 * 28 + 1, (i) => helice(i / (N2 * 28)));
       fios(k, [[[-l / 2, 0, 8], [-l / 2, 0, 40], ...pontos, [l / 2, 0, 40], [l / 2, 0, 8]]], palette.copper, {
         r: grossura,
         lados: 8,
@@ -2902,11 +3012,11 @@ var Formas3D = (() => {
       const ponta = l / 2 + (nucleo === "ferro" ? 18 : 12);
       k.label("N", [s * ponta, 0, cz], { color: COR.norte, size: 14 });
       k.label("S", [-s * ponta, 0, cz], { color: COR.sul, size: 14 });
-      const m = Math.min(60, N * 3), em = (t) => faixa(m, (i) => {
+      const m = Math.min(60, N2 * 3), em2 = (t) => faixa(m, (i) => {
         const f = ((i + t * I2 * 0.5) % m + m) % m;
         return helice(f / m);
-      }), corre = k.dots(em(0), grossura + 1.1, COR.corrente, { look: "glow" });
-      return (t) => corre.place(em(t));
+      }), corre = k.dots(em2(0), grossura + 1.1, COR.corrente, { look: "glow" });
+      return (t) => corre.place(em2(t));
     }
   };
   var PARTICULAS = {
@@ -2989,8 +3099,8 @@ var Formas3D = (() => {
       };
     }
   };
-  var inducaoDe = ({ N, f, polo, mov }) => {
-    const meio = 0.043, raio = 0.041, fluxo0 = 1.1 * 32e-5 * (polo === "norte" ? 1 : -1), g3 = (x2) => x2 / Math.hypot(x2, raio), w = mov === "parado" ? 0 : 2 * Math.PI * f, x = (t) => -0.083 + 0.066 * Math.cos(w * t + Math.PI), fluxo = (t) => fluxo0 / 2 * (g3(x(t) + meio) - g3(x(t) - meio)), fem = (t) => -N * (fluxo(t + 1e-4) - fluxo(t - 1e-4)) / 2e-4;
+  var inducaoDe = ({ N: N2, f, polo, mov }) => {
+    const meio = 0.043, raio = 0.041, fluxo0 = 1.1 * 32e-5 * (polo === "norte" ? 1 : -1), g3 = (x2) => x2 / Math.hypot(x2, raio), w = mov === "parado" ? 0 : 2 * Math.PI * f, x = (t) => -0.083 + 0.066 * Math.cos(w * t + Math.PI), fluxo = (t) => fluxo0 / 2 * (g3(x(t) + meio) - g3(x(t) - meio)), fem = (t) => -N2 * (fluxo(t + 1e-4) - fluxo(t - 1e-4)) / 2e-4;
     const pico = w ? Math.max(...faixa(240, (i) => Math.abs(fem(i / 240 / f)))) : 0;
     return { x, fluxo, fem, pico };
   };
@@ -3041,7 +3151,7 @@ var Formas3D = (() => {
     },
     model: "\u03B5 = \u2212N \u0394\u03A6/\u0394t. \xCDm\xE3 de 1,1 T com polos pontuais, bobina de raio 4,1 cm e circuito de 100 \u03A9, sem autoindu\xE7\xE3o.",
     build(k, v) {
-      const { x, fem, pico } = inducaoDe(v), e = 650, xc = 22, cz = 48, R2 = 27;
+      const { x, fem } = inducaoDe(v), e = 650, xc = 22, cz = 48, R2 = 27;
       k.box(290, 76, 6, palette.dark, { at: [0, 0, 3] });
       k.box(150, 10, 4, palette.steel, { at: [-68, 0, 8], look: "metal" });
       for (const s of [-1, 1]) {
@@ -3110,10 +3220,10 @@ var Formas3D = (() => {
       k.box(7, 9, cz - 7, palette.steel, { to: movel, at: [-meio - 18, 0, -(cz - 13) / 2 + 2], look: "metal" });
       k.box(24, 18, 6, palette.orange, { to: movel, at: [-meio - 18, 0, 13 - cz] });
       const corrente = k.arrow([0, 0, 0], [0, 0, 1], COR.corrente, { r: 2 }), induzido = k.arrow([0, 0, 0], [0, 0, 1], COR.B, { r: 2 });
-      const teto = [0.02, 0.05, 0.1, 0.2, 0.5, 1].find((l) => l >= pico) ?? 2, dura = v.mov === "parado" ? 2 : 1 / v.f;
+      const dura = v.mov === "parado" ? 2 : 1 / v.f;
       const curva = {
         x: [0, dura],
-        y: [-teto * 1e3, teto * 1e3],
+        y: [-300, 300],
         xlabel: "tempo (s)",
         ylabel: "fem (mV)",
         series: [{ points: faixa(121, (i) => [i / 120 * dura, fem(i / 120 * dura) * 1e3]), color: palette.purple }]
@@ -3193,15 +3303,15 @@ var Formas3D = (() => {
         [E, COR.E],
         [B, COR.B]
       ].map(([F2, cor]) => {
-        const folha = (t) => (a, b) => {
+        const folha2 = (t) => (a, b) => {
           const x = (a - 0.5) * largo, [y, z] = F2(x, t);
           return [x, y * b, cz + z * b];
         };
         const passo = 8, xs = faixa(Math.floor(largo / passo) + 1, (i) => -largo / 2 + i * passo);
         return {
           F: F2,
-          folha,
-          pele: k.surface(folha(0), cor, { nu: 96, nv: 1, opacity: 0.2, look: "flat" }),
+          folha: folha2,
+          pele: k.surface(folha2(0), cor, { nu: 96, nv: 1, opacity: 0.2, look: "flat" }),
           curva: k.line(
             faixa(145, (i) => [(i / 144 - 0.5) * largo, 0, cz]),
             cor
@@ -3210,8 +3320,8 @@ var Formas3D = (() => {
         };
       });
       return (t) => {
-        for (const { F: F2, folha, pele, curva, setas } of campos) {
-          pele.place(folha(t));
+        for (const { F: F2, folha: folha2, pele, curva, setas } of campos) {
+          pele.place(folha2(t));
           curva.place(
             faixa(145, (i) => {
               const x = (i / 144 - 0.5) * largo, [y, z] = F2(x, t);
@@ -3294,24 +3404,24 @@ var Formas3D = (() => {
             opacity: clamp2(0.18 + (n - 1) * 0.32, 0, 0.5),
             double: true
           });
-      const em = (g3, d) => [d * Math.sin(g3), 0, cz + d * Math.cos(g3)];
+      const em2 = (g3, d) => [d * Math.sin(g3), 0, cz + d * Math.cos(g3)];
       fios(k, tracos([0, 0, cz - 62], [0, 0, cz + 62], 4, 4), palette.dark, { r: 0.5, look: "matte" });
       const O = [0, 0, cz], forca = (x) => x < 1e-4 ? 0 : clamp2(0.16 + 0.84 * x, 0, 1);
-      fios(k, [[em(-i, 96), O]], COR.luz, { r: 1.3, pontas: [0.6], ponta: 10 });
-      fios(k, [[O, em(i, 96)]], COR.luz, { r: 1.3, pontas: [0.62], ponta: 10, opacity: forca(refletida) });
+      fios(k, [[em2(-i, 96), O]], COR.luz, { r: 1.3, pontas: [0.6], ponta: 10 });
+      fios(k, [[O, em2(i, 96)]], COR.luz, { r: 1.3, pontas: [0.62], ponta: 10, opacity: forca(refletida) });
       if (!total)
-        fios(k, [[O, em(Math.PI - r, 96)]], COR.luz, { r: 1.3, pontas: [0.5], ponta: 10, opacity: forca(1 - refletida) });
+        fios(k, [[O, em2(Math.PI - r, 96)]], COR.luz, { r: 1.3, pontas: [0.5], ponta: 10, opacity: forca(1 - refletida) });
       const laser2 = k.group([0, 0, cz]);
       laser2.rotation.y = -i;
       k.cylinder(6, 30, palette.black, { to: laser2, at: [0, 0, 111] });
       k.cylinder(6.3, 4, palette.red, { to: laser2, at: [0, 0, 120] });
       k.cylinder(3, 3, palette.brass, { to: laser2, at: [0, 0, 95], look: "metal" });
-      const arco = (de, ate, d) => faixa(17, (j) => em(de + (ate - de) * j / 16, d)), arcos = [];
+      const arco = (de, ate, d) => faixa(17, (j) => em2(de + (ate - de) * j / 16, d)), arcos = [];
       if (ang > 2) arcos.push(arco(-i, 0, 26));
       if (!total && r > 0.04) arcos.push(arco(Math.PI, Math.PI - r, 26));
       fios(k, arcos, palette.dark, { r: 0.6, look: "matte" });
-      if (ang > 2) k.label(num(ang) + "\xB0", em(-i / 2, 41), { size: 11 });
-      if (!total && r > 0.04) k.label(num(graus(r)) + "\xB0", em(Math.PI - r / 2, 41), { size: 11 });
+      if (ang > 2) k.label(num(ang) + "\xB0", em2(-i / 2, 41), { size: 11 });
+      if (!total && r > 0.04) k.label(num(graus(r)) + "\xB0", em2(Math.PI - r / 2, 41), { size: 11 });
     }
   };
   var VIDROS = {
@@ -3399,17 +3509,17 @@ var Formas3D = (() => {
       }
     ],
     readings(v) {
-      const desvio = (nm2) => prismaDe(v, indiceDe(v.material, nm2)).desvio, texto = (x) => x == null ? "reflex\xE3o total" : num(x) + "\xB0", a = desvio(680), b = desvio(410);
+      const desvio = (nm2) => prismaDe(v, indiceDe(v.material, nm2)).desvio, texto2 = (x) => x == null ? "reflex\xE3o total" : num(x) + "\xB0", a = desvio(680), b = desvio(410);
       if (v.luz !== "branca") {
         const nm2 = LUZES[v.luz][0];
         return [
           ["\xCDndice de refra\xE7\xE3o", num(indiceDe(v.material, nm2), 4)],
-          ["Desvio", texto(desvio(nm2))]
+          ["Desvio", texto2(desvio(nm2))]
         ];
       }
       return [
-        ["Desvio do vermelho (680 nm)", texto(a)],
-        ["Desvio do violeta (410 nm)", texto(b)],
+        ["Desvio do vermelho (680 nm)", texto2(a)],
+        ["Desvio do violeta (410 nm)", texto2(b)],
         ["Abertura do espectro", a == null || b == null ? "\u2014" : num(b - a) + "\xB0"]
       ];
     },
@@ -3482,9 +3592,9 @@ var Formas3D = (() => {
     readings(v) {
       const { q, m, hi, infinito } = imagemDe(v);
       if (infinito) return [["Imagem", "no infinito: os raios saem paralelos"]];
-      const tamanho = Math.abs(m) > 1.005 ? "maior" : Math.abs(m) < 0.995 ? "menor" : "do mesmo tamanho";
+      const tamanho2 = Math.abs(m) > 1.005 ? "maior" : Math.abs(m) < 0.995 ? "menor" : "do mesmo tamanho";
       return [
-        ["Imagem", `${q > 0 ? "real, invertida" : "virtual, direita"}, ${tamanho}`],
+        ["Imagem", `${q > 0 ? "real, invertida" : "virtual, direita"}, ${tamanho2}`],
         ["Dist\xE2ncia da imagem", num(q) + " cm"],
         ["Aumento", num(m) + " vezes"],
         ["Altura da imagem", num(Math.abs(hi)) + " cm"]
@@ -3507,14 +3617,14 @@ var Formas3D = (() => {
       k.rod([-144, 0, cz], [144, 0, cz], 0.5, palette.dark);
       k.rod([0, 0, 6], [0, 0, cz - a - 2], 2.4, palette.steel, { look: "metal" });
       k.box(16, 18, 6, palette.steel, { at: [0, 0, 8], look: "metal" });
-      const corpo = k.group([0, 0, cz]);
-      corpo.rotation.y = Math.PI / 2;
+      const corpo2 = k.group([0, 0, cz]);
+      corpo2.rotation.y = Math.PI / 2;
       const curva = clamp2(60 / v.f, 4, 9) * Math.sign(foco);
       if (espelho2) {
         const perfil2 = (extra) => faixa(13, (i) => [a * i / 12, extra - curva * (i / 12) ** 2]);
-        k.lathe(perfil2(0), "#b9cbe0", { to: corpo, look: "metal" });
-        k.lathe(perfil2(2.4), palette.dark, { to: corpo });
-        k.torus(a, 1.6, palette.dark, { to: corpo, at: [0, 0, 1.2 - curva] });
+        k.lathe(perfil2(0), "#b9cbe0", { to: corpo2, look: "metal" });
+        k.lathe(perfil2(2.4), palette.dark, { to: corpo2 });
+        k.torus(a, 1.6, palette.dark, { to: corpo2, at: [0, 0, 1.2 - curva] });
       } else {
         const meia = (r) => curva > 0 ? 1 + curva * (1 - r * r) : 1.4 - curva * r * r;
         k.lathe(
@@ -3523,9 +3633,9 @@ var Formas3D = (() => {
             ...faixa(13, (i) => [a * (12 - i) / 12, meia((12 - i) / 12)])
           ],
           "#6fb6dc",
-          { to: corpo, look: "glass", opacity: 0.42 }
+          { to: corpo2, look: "glass", opacity: 0.42 }
         );
-        k.torus(a, 1.6, palette.dark, { to: corpo });
+        k.torus(a, 1.6, palette.dark, { to: corpo2 });
       }
       k.rod([-P2, 0, 6], [-P2, 0, cz], 1.2, palette.steel, { look: "metal" });
       k.arrow([-P2, 0, cz], [-P2, 0, cz + H], palette.green, { r: 2.3 });
@@ -4002,24 +4112,24 @@ var Formas3D = (() => {
     },
     model: "T\xB2 = a\xB3/M, em anos, UA e massas solares. A posi\xE7\xE3o sai da equa\xE7\xE3o de Kepler E \u2212 e sen E = 2\u03C0t/T. Cada setor tem a mesma \xE1rea e dura 1/12 do per\xEDodo. Astros fora de escala.",
     build(k, { a, e, M, setores, vetores }) {
-      const A = a * 58, B = A * Math.sqrt(1 - e * e), foco = A * e, z = 14, perto = A * (1 - e), em = (f) => {
+      const A = a * 58, B = A * Math.sqrt(1 - e * e), foco = A * e, z = 14, perto = A * (1 - e), em2 = (f) => {
         const E = excentrica(f * 2 * Math.PI, e);
         return [A * Math.cos(E), B * Math.sin(E), z];
       };
       if (setores)
         for (const par of [0, 1]) {
-          const pos = [], { T: T3 } = k;
+          const pos = [], { T: T4 } = k;
           for (let s = par; s < 12; s += 2)
             for (let j = 0; j < 12; j++)
               pos.push(
                 foco,
                 0,
                 z - 1.5,
-                ...em((s + j / 12) / 12).map((c, i) => c - (i === 2 ? 1.5 : 0)),
-                ...em((s + (j + 1) / 12) / 12).map((c, i) => c - (i === 2 ? 1.5 : 0))
+                ...em2((s + j / 12) / 12).map((c, i) => c - (i === 2 ? 1.5 : 0)),
+                ...em2((s + (j + 1) / 12) / 12).map((c, i) => c - (i === 2 ? 1.5 : 0))
               );
-          const g3 = new T3.BufferGeometry();
-          g3.setAttribute("position", new T3.Float32BufferAttribute(pos, 3));
+          const g3 = new T4.BufferGeometry();
+          g3.setAttribute("position", new T4.Float32BufferAttribute(pos, 3));
           g3.computeVertexNormals();
           k.mesh(g3, par ? palette.purple : palette.yellow, { look: "flat", opacity: par ? 0.3 : 0.5, double: true });
         }
@@ -4036,9 +4146,9 @@ var Formas3D = (() => {
         k.label("Af\xE9lio", [-A - 4, 0, z + 14], { size: 9 });
       }
       const planeta = k.sphere(Math.min(5.5, perto * 0.32), COR.menos), vel = k.arrow([0, 0, 0], [0, 0, 1], COR.v, { r: 1.7 }), forca = k.arrow([0, 0, 0], [0, 0, 1], COR.forca, { r: 1.7 }), raio = k.rod([foco, 0, z], [A, 0, z], 0.5, palette.dark);
-      const T2 = Math.sqrt(a ** 3 / M);
+      const T3 = Math.sqrt(a ** 3 / M);
       return (t) => {
-        const at = em(t / 5 / T2 % 1), d = [foco - at[0], -at[1]], r = Math.hypot(...d), E = Math.atan2(at[1] / B, at[0] / A), u = [-A * Math.sin(E), B * Math.cos(E)], m = Math.hypot(...u), v = 29.78 * Math.sqrt(M * (2 * 58 / r - 1 / a)) * 0.75, F2 = Math.min(r * 0.6, 34 * (perto / r) ** 2);
+        const at = em2(t / 5 / T3 % 1), d = [foco - at[0], -at[1]], r = Math.hypot(...d), E = Math.atan2(at[1] / B, at[0] / A), u = [-A * Math.sin(E), B * Math.cos(E)], m = Math.hypot(...u), v = 29.78 * Math.sqrt(M * (2 * 58 / r - 1 / a)) * 0.75, F2 = Math.min(r * 0.6, 34 * (perto / r) ** 2);
         planeta.position.set(...at);
         raio.place([foco, 0, z], at);
         vel.place(at, vetores ? [at[0] + u[0] / m * v, at[1] + u[1] / m * v, z] : at);
@@ -4179,7 +4289,7 @@ var Formas3D = (() => {
     [-5, 50, 1, 52, -3, 58, -6, 56]
   ];
   function globo(k, r, at, inclinacao, sol) {
-    const { T: T2 } = k, tela = document.createElement("canvas");
+    const { T: T3 } = k, tela = document.createElement("canvas");
     tela.width = 512;
     tela.height = 256;
     const ctx = tela.getContext("2d");
@@ -4195,15 +4305,15 @@ var Formas3D = (() => {
     eixo.rotation.y = inclinacao;
     const gira = k.group(void 0, eixo), bola = k.sphere(r, "#ffffff", { to: gira });
     bola.geometry.rotateX(Math.PI / 2);
-    bola.material.map = new T2.CanvasTexture(tela);
-    bola.material.map.colorSpace = T2.SRGBColorSpace;
+    bola.material.map = new T3.CanvasTexture(tela);
+    bola.material.map.colorSpace = T3.SRGBColorSpace;
     k.rod([0, 0, -r * 1.4], [0, 0, r * 1.4], r * 0.035, palette.dark, { to: eixo });
     const noite = k.mesh(
-      new T2.SphereGeometry(r * 1.015, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2),
+      new T3.SphereGeometry(r * 1.015, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2),
       "#0b1428",
       { at, look: "flat", opacity: 0.6 }
     );
-    noite.quaternion.setFromUnitVectors(new T2.Vector3(0, 0, 1), new T2.Vector3(...sol).negate().normalize());
+    noite.quaternion.setFromUnitVectors(new T3.Vector3(0, 0, 1), new T3.Vector3(...sol).negate().normalize());
     return { eixo, gira };
   }
   var MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -4238,8 +4348,8 @@ var Formas3D = (() => {
     },
     model: "sen \u03B4 = sen \u03B5 \xB7 cos \u03BB e cos H = \u2212tan \u03C6 \xB7 tan \u03B4, com \xF3rbita circular e sem refra\xE7\xE3o do ar. O eixo aponta sempre para a mesma dire\xE7\xE3o. Tamanhos e dist\xE2ncias fora de escala.",
     build(k, { dia, lat, eixo }) {
-      const R2 = 100, z = 34, r = 24, l = fimDeJunho(dia), em = (a, d = R2) => [-d * Math.cos(a), -d * Math.sin(a)], [x, y] = em(l), sol = [-x / R2, -y / R2, 0];
-      fios(k, [faixa(129, (i) => [...em(i * Math.PI / 64), z])], palette.steel, {
+      const R2 = 100, z = 34, r = 24, l = fimDeJunho(dia), em2 = (a, d = R2) => [-d * Math.cos(a), -d * Math.sin(a)], [x, y] = em2(l), sol = [-x / R2, -y / R2, 0];
+      fios(k, [faixa(129, (i) => [...em2(i * Math.PI / 64), z])], palette.steel, {
         r: 0.7,
         look: "matte",
         pontas: [0.375, 0.875],
@@ -4252,9 +4362,9 @@ var Formas3D = (() => {
         [355, "21 dez"],
         [80, "21 mar"]
       ]) {
-        const a = fimDeJunho(d), longe = Math.hypot(em(a)[0] - x, em(a)[1] - y) < 40 ? 44 : 18;
-        k.sphere(2.4, palette.dark, { at: [...em(a), z] });
-        k.label(nome, [...em(a, R2 + longe), z + 6], { size: 11 });
+        const a = fimDeJunho(d), longe = Math.hypot(em2(a)[0] - x, em2(a)[1] - y) < 40 ? 44 : 18;
+        k.sphere(2.4, palette.dark, { at: [...em2(a), z] });
+        k.label(nome, [...em2(a, R2 + longe), z + 6], { size: 11 });
       }
       const raios = [];
       for (const h of [-15, 0, 15])
@@ -4316,15 +4426,15 @@ var Formas3D = (() => {
     },
     model: "Parte iluminada = (1 \u2212 cos \u03C8)/2, com \u03C8 = 360\xB0 \xB7 idade/29,53 d e movimento uniforme. A \xF3rbita real \xE9 inclinada 5\xB0, por isso n\xE3o h\xE1 eclipse todo m\xEAs. Fora de escala.",
     build(k, { idade, de }) {
-      const z = 24, R2 = 76, psi = idade / SINODICO * 2 * Math.PI, em = (a) => [-R2 * Math.cos(a), -R2 * Math.sin(a), z];
-      const { T: T2 } = k, meia = (r, at, lado, cor, look) => {
-        const g3 = new T2.SphereGeometry(r, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(lado * Math.PI / 2);
+      const z = 24, R2 = 76, psi = idade / SINODICO * 2 * Math.PI, em2 = (a) => [-R2 * Math.cos(a), -R2 * Math.sin(a), z];
+      const { T: T3 } = k, meia = (r, at, lado, cor, look) => {
+        const g3 = new T3.SphereGeometry(r, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(lado * Math.PI / 2);
         return k.mesh(g3, cor, { at, look });
       }, bolinha = (r, at) => {
         meia(r, at, 1, "#efe6cf", "matte");
         meia(r, at, -1, "#2b3446", "matte");
       };
-      fios(k, [faixa(97, (i) => em(i * Math.PI / 48))], palette.steel, {
+      fios(k, [faixa(97, (i) => em2(i * Math.PI / 48))], palette.steel, {
         r: 0.6,
         look: "matte",
         pontas: [0.06, 0.56],
@@ -4332,11 +4442,11 @@ var Formas3D = (() => {
       });
       for (let i = 0; i < 8; i++) {
         const a = i * Math.PI / 4;
-        if (Math.abs(Math.sin((a - psi) / 2)) > 0.14) bolinha(5, em(a));
+        if (Math.abs(Math.sin((a - psi) / 2)) > 0.14) bolinha(5, em2(a));
       }
-      bolinha(11, em(psi));
+      bolinha(11, em2(psi));
       globo(k, 17, [0, 0, z], rad2(23.4), [-1, 0, 0]);
-      fios(k, tracos([0, 0, z], em(psi), 4, 4), palette.dark, { r: 0.5, look: "matte" });
+      fios(k, tracos([0, 0, z], em2(psi), 4, 4), palette.dark, { r: 0.5, look: "matte" });
       const raios = [-60, -30, 0, 30, 60].map((y) => [
         [-146, y, z],
         [-104, y, z]
@@ -4348,7 +4458,7 @@ var Formas3D = (() => {
       k.panel(
         80,
         94,
-        (ctx, w, h) => {
+        (ctx, w, _h) => {
           const s = w / 80, cx = w / 2, cy = 40 * s, r = 29 * s, cresce = psi <= Math.PI, dir = cresce === (de === "norte") ? 1 : -1;
           ctx.fillStyle = "#39445a";
           ctx.beginPath();
@@ -4413,10 +4523,19 @@ var Formas3D = (() => {
         hint: "De uma carga ao dipolo",
         build({ part, step }) {
           const a = part("cam-cargas", { size: 140, params: { q1: 2, q2: 0 } });
-          step("Uma carga", { turn: -18, tilt: 72, zoom: 100 });
-          step("Dipolo", { turn: -18, tilt: 74, zoom: 104 }, [[a, { q2: -2 }]]);
-          step("Sinais iguais", { turn: 0, tilt: 84, zoom: 104 }, [[a, { q2: 2, forcas: true }]]);
-          step("Cargas diferentes", { turn: -12, tilt: 80, zoom: 104 }, [[a, { q1: 4, q2: -1 }]]);
+          const detalhe = { turn: -18, tilt: 72, zoom: 150, pan: [0, 0.15] };
+          step("Carga positiva", detalhe, [], {
+            badge: "q\u2081 = +2 nC",
+            note: "As linhas saem da carga positiva e se afastam dela."
+          });
+          step("Dipolo el\xE9trico", detalhe, [[a, { q2: -2 }]], {
+            badge: "F = 5,62 \xB5N \xB7 atra\xE7\xE3o",
+            note: "Uma carga negativa cria um dipolo; as linhas passam de uma carga \xE0 outra."
+          });
+          step("Cargas de mesmo sinal", detalhe, [[a, { q2: 2, forcas: true }]], {
+            badge: "F = 5,62 \xB5N \xB7 repuls\xE3o",
+            note: "Com sinais iguais, as linhas n\xE3o conectam as cargas e a repuls\xE3o aparece."
+          });
         }
       },
       {
@@ -4425,11 +4544,24 @@ var Formas3D = (() => {
         hint: "S\xF3 a varia\xE7\xE3o do fluxo conta",
         build({ part, pin, step }) {
           const a = part("cam-inducao", { size: 104, params: { mov: "parado", N: 100 } });
-          pin("Galvan\xF4metro", a, [110, -17, 60], [20, -50]);
-          step("\xCDm\xE3 parado", { turn: -14, tilt: 70, zoom: 100 });
-          step("\xCDm\xE3 em movimento", { turn: -14, tilt: 70, zoom: 100 }, [[a, { mov: "move" }]]);
-          step("Mais espiras", { turn: -24, tilt: 72, zoom: 108 }, [[a, { mov: "move", N: 300 }]]);
-          step("Polo invertido", { turn: -14, tilt: 70, zoom: 100 }, [[a, { mov: "move", N: 300, polo: "sul" }]]);
+          pin("Galvan\xF4metro", a, [110, -17, 60], [20, -50], "#4053bb", [0, 1, 2, 3]);
+          const detalhe = { turn: -14, tilt: 70, zoom: 140, pan: [0, 0] };
+          step("Fluxo constante", detalhe, [], {
+            badge: "\u03B5m\xE1x = 0 mV",
+            note: "\xCDm\xE3 e bobina est\xE3o parados; o galvan\xF4metro fica em zero porque o fluxo n\xE3o varia."
+          });
+          step("Mover o \xEDm\xE3", detalhe, [[a, { mov: "move" }]], {
+            badge: "\u03B5m\xE1x = 68,8 mV",
+            note: "Com 100 espiras, o movimento varia o fluxo e gera fem de pico de 68,8 mV."
+          });
+          step("Aumentar espiras", detalhe, [[a, { mov: "move", N: 300 }]], {
+            badge: "\u03B5m\xE1x = 206 mV",
+            note: "Com 300 espiras, a mesma varia\xE7\xE3o de fluxo eleva a fem de pico para 206 mV."
+          });
+          step("Inverter o polo", detalhe, [[a, { mov: "move", N: 300, polo: "sul" }]], {
+            badge: "\u03B5m\xE1x = 206 mV \xB7 sinal invertido",
+            note: "A fem mant\xE9m pico de 206 mV, mas trocar o polo inverte seu sinal e o ponteiro."
+          });
         }
       },
       {
@@ -4437,11 +4569,20 @@ var Formas3D = (() => {
         name: "Da refra\xE7\xE3o \xE0 reflex\xE3o total",
         hint: "O \xE2ngulo limite do vidro",
         build({ part, step }) {
-          const a = part("cam-refracao", { size: 118, params: { ang: 45 } });
-          step("Do ar para o vidro", { turn: -10, tilt: 82, zoom: 104 });
-          step("Do vidro para o ar", { turn: -10, tilt: 82, zoom: 104 }, [[a, { n1: "vidro", n2: "ar", ang: 30 }]]);
-          step("Quase no limite", { turn: -10, tilt: 82, zoom: 104 }, [[a, { n1: "vidro", n2: "ar", ang: 41 }]]);
-          step("Reflex\xE3o total", { turn: -10, tilt: 82, zoom: 104 }, [[a, { n1: "vidro", n2: "ar", ang: 60 }]]);
+          const a = part("cam-refracao", { size: 118, params: { n1: "vidro", n2: "ar", ang: 30 } });
+          const detalhe = { turn: -10, tilt: 82, zoom: 125, pan: [0, 0.18] };
+          step("Raio refratado", detalhe, [], {
+            badge: "\u03B8 = 30\xB0 < \u03B8c = 41,1\xB0",
+            note: "Do vidro para o ar, abaixo do \xE2ngulo limite, parte da luz atravessa a interface."
+          });
+          step("\xC2ngulo limite", detalhe, [[a, { n1: "vidro", n2: "ar", ang: 41 }]], {
+            badge: "\u03B8c = 41,1\xB0 \xB7 \u03B8r = 85,7\xB0",
+            note: "Ao se aproximar do limite, o raio refratado segue junto \xE0 interface."
+          });
+          step("Reflex\xE3o total", detalhe, [[a, { n1: "vidro", n2: "ar", ang: 60 }]], {
+            badge: "60\xB0 > \u03B8c = 41,1\xB0",
+            note: "Acima do \xE2ngulo limite, a luz retorna ao vidro por reflex\xE3o total."
+          });
         }
       },
       {
@@ -4449,23 +4590,41 @@ var Formas3D = (() => {
         name: "Do projetor \xE0 lupa",
         hint: "Aproxime o objeto da lente",
         build({ part, step }) {
-          const a = part("cam-imagem", { size: 118, params: { f: 10, p: 35, h: 9 } });
-          step("Objeto distante", { turn: -8, tilt: 80, zoom: 100 });
-          step("No dobro da dist\xE2ncia focal", { turn: -8, tilt: 80, zoom: 100 }, [[a, { p: 20 }]]);
-          step("No foco", { turn: -8, tilt: 80, zoom: 100 }, [[a, { p: 10 }]]);
-          step("Lupa", { turn: -8, tilt: 80, zoom: 112 }, [[a, { p: 5 }]]);
+          const a = part("cam-imagem", { size: 118, params: { f: 10, p: 15, h: 8 } });
+          const detalhe = { turn: -8, tilt: 80, zoom: 150, pan: [0, 0] };
+          step("Imagem real ampliada", detalhe, [], {
+            badge: "p = 15 cm \xB7 q = 30 cm \xB7 A = \u22122",
+            note: "Com p = 15 cm e f = 10 cm, a imagem real fica invertida e duas vezes maior, a 30 cm."
+          });
+          step("Objeto no foco", detalhe, [[a, { p: 10 }]], {
+            badge: "p = f = 10 cm \xB7 q \u2192 \u221E",
+            note: "No foco, os raios emergem paralelos e a imagem se forma muito distante."
+          });
+          step("Imagem de lupa", detalhe, [[a, { p: 5 }]], {
+            badge: "p = 5 cm \xB7 q = \u221210 cm \xB7 A = +2",
+            note: "Dentro da dist\xE2ncia focal, a imagem \xE9 virtual, direita e ampliada."
+          });
         }
       },
       {
         id: "cam-cena-fotoeletrico",
         name: "Um f\xF3ton para cada el\xE9tron",
-        hint: "A cor importa mais que a intensidade",
+        hint: "F\xF3tons energ\xE9ticos liberam el\xE9trons",
         build({ part, step }) {
           const a = part("cam-fotoeletrico", { size: 110, params: { lambda: 650, I: 100, V: 0 } });
-          step("Luz vermelha intensa", { turn: -14, tilt: 74, zoom: 100 });
-          step("Luz violeta fraca", { turn: -14, tilt: 74, zoom: 100 }, [[a, { lambda: 400, I: 20 }]]);
-          step("Luz violeta intensa", { turn: -14, tilt: 74, zoom: 100 }, [[a, { lambda: 400, I: 100 }]]);
-          step("Potencial de corte", { turn: -14, tilt: 74, zoom: 100 }, [[a, { lambda: 400, I: 100, V: -0.8 }]]);
+          const detalhe = { turn: -14, tilt: 74, zoom: 125, pan: [0, 0] };
+          step("Luz vermelha", detalhe, [], {
+            badge: "E\u03B3 = 1,91 eV < \u03C6 = 2,3 eV",
+            note: "A luz vermelha de 650 nm fornece 1,91 eV por f\xF3ton, abaixo da fun\xE7\xE3o trabalho de 2,3 eV."
+          });
+          step("Luz violeta", detalhe, [[a, { lambda: 400, I: 20 }]], {
+            badge: "E\u03B3 = 3,10 eV > \u03C6 = 2,3 eV",
+            note: "A luz violeta tem f\xF3tons mais energ\xE9ticos e libera el\xE9trons."
+          });
+          step("Mais intensidade", detalhe, [[a, { lambda: 400, I: 100 }]], {
+            badge: "20% \u2192 100%",
+            note: "A intensidade passa a 100%; aumenta a corrente, mas n\xE3o a energia do f\xF3ton (3,10 eV)."
+          });
         }
       },
       {
@@ -4474,16 +4633,24 @@ var Formas3D = (() => {
         hint: "O eixo mant\xE9m a inclina\xE7\xE3o",
         build({ part, step }) {
           const a = part("cam-estacoes", { size: 124, params: { dia: 355 } });
-          step("Ver\xE3o no sul", { turn: -22, tilt: 68, zoom: 100 });
-          step("Equin\xF3cio de setembro", { turn: -22, tilt: 68, zoom: 100 }, [[a, { dia: 265 }]]);
-          step("Inverno no sul", { turn: -22, tilt: 68, zoom: 100 }, [[a, { dia: 172 }]]);
-          step("E se o eixo n\xE3o fosse inclinado?", { turn: -22, tilt: 68, zoom: 100 }, [[a, { dia: 172, eixo: 0 }]]);
+          const detalhe = { turn: -22, tilt: 68, zoom: 145, pan: [0, 0] };
+          step("Ver\xE3o austral", detalhe, [], {
+            badge: "21 de dezembro",
+            note: "No ver\xE3o austral, o hemisf\xE9rio sul recebe luz mais direta e tem dias mais longos."
+          });
+          step("Inverno austral", detalhe, [[a, { dia: 172 }]], {
+            badge: "21 de junho",
+            note: "Do outro lado da \xF3rbita, com o eixo na mesma dire\xE7\xE3o, \xE9 o hemisf\xE9rio norte que recebe mais luz."
+          });
+          step("Sem inclina\xE7\xE3o axial", detalhe, [[a, { dia: 172, eixo: 0 }]], {
+            note: "Sem inclina\xE7\xE3o axial, a incid\xEAncia fica igual ao longo do ano e n\xE3o h\xE1 esta\xE7\xF5es."
+          });
         }
       }
     ]
   };
 
-  // src/catalog/quimica.js
+  // ../../src/lib/cenas3d/catalog/quimica.js
   var DEG = Math.PI / 180;
   var { sin, cos, sqrt, PI, min, max, abs, hypot } = Math;
   var clamp3 = (x, a = 0, b = 1) => min(b, max(a, x));
@@ -4550,14 +4717,14 @@ var Formas3D = (() => {
       ...perfil2.filter(([, z]) => z > z0 + 0.05 && z < z1 - 0.05).map(([r, z]) => [max(0, r - 0.35), z]),
       [raio(z1), z1]
     ];
-    const corpo = k.lathe(pontos, color, { opacity, to, sides: sides2, double: false });
+    const corpo2 = k.lathe(pontos, color, { opacity, to, sides: sides2, double: false });
     const topo = k.cylinder(raio(z1), 0.3, mistura(k, color, "#ffffff", 0.35), {
       at: [0, 0, z1],
       opacity: min(1, opacity + 0.2),
       to
     });
     for (const [node, order] of [
-      [corpo, 1],
+      [corpo2, 1],
       [topo, 2]
     ]) {
       node.material.depthWrite = true;
@@ -4565,7 +4732,7 @@ var Formas3D = (() => {
     }
   }
   function escala(k, [r0, z0], [r1, z1], marcas2, { arco = 1.1, letra = 7, to } = {}) {
-    const { T: T2 } = k, d = 6, w = Math.round((r0 + r1) / 2 * arco * d), h = Math.round((z1 - z0) * d);
+    const { T: T3 } = k, d = 6, w = Math.round((r0 + r1) / 2 * arco * d), h = Math.round((z1 - z0) * d);
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
@@ -4573,19 +4740,19 @@ var Formas3D = (() => {
     ctx.fillStyle = ctx.strokeStyle = "#1f4a66";
     ctx.font = `600 ${letra * d}px system-ui, sans-serif`;
     ctx.textBaseline = "middle";
-    for (const [z, texto] of marcas2) {
+    for (const [z, texto2] of marcas2) {
       const y = (1 - (z - z0) / (z1 - z0)) * h;
-      ctx.lineWidth = (texto ? 0.9 : 0.6) * d;
+      ctx.lineWidth = (texto2 ? 0.9 : 0.6) * d;
       ctx.beginPath();
       ctx.moveTo(0, y);
-      ctx.lineTo(w * (texto ? 0.42 : 0.26), y);
+      ctx.lineTo(w * (texto2 ? 0.42 : 0.26), y);
       ctx.stroke();
-      if (texto) ctx.fillText(texto, w * 0.47, y, w * 0.53);
+      if (texto2) ctx.fillText(texto2, w * 0.47, y, w * 0.53);
     }
-    const map = new T2.CanvasTexture(canvas);
-    map.colorSpace = T2.SRGBColorSpace;
+    const map = new T3.CanvasTexture(canvas);
+    map.colorSpace = T3.SRGBColorSpace;
     map.anisotropy = 4;
-    const geometry = new T2.CylinderGeometry(r1 + 0.3, r0 + 0.3, z1 - z0, 24, 1, true, -arco / 2, arco).rotateX(PI / 2);
+    const geometry = new T3.CylinderGeometry(r1 + 0.3, r0 + 0.3, z1 - z0, 24, 1, true, -arco / 2, arco).rotateX(PI / 2);
     const node = k.mesh(geometry, "#ffffff", { look: "flat", opacity: 0.99, at: [0, 0, (z0 + z1) / 2], to });
     node.material.map = map;
     node.renderOrder = 5;
@@ -4597,15 +4764,15 @@ var Formas3D = (() => {
     (opts.to || k.root).add(node);
     return node;
   }
-  function hastes(k, pares, r, color, opts = {}) {
-    const { T: T2, vec: vec2 } = k, cima = vec2(0, 0, 1);
-    const geometry = new T2.CylinderGeometry(r, r, 1, 10, 1, true).rotateX(PI / 2);
-    const matrizes = pares.map(([a, b]) => {
-      const p = vec2(...a), q = vec2(...b), dir = q.clone().sub(p), L = dir.length();
-      return new T2.Matrix4().compose(
+  function hastes(k, pares2, r, color, opts = {}) {
+    const { T: T3, vec: vec3 } = k, cima = vec3(0, 0, 1);
+    const geometry = new T3.CylinderGeometry(r, r, 1, 10, 1, true).rotateX(PI / 2);
+    const matrizes = pares2.map(([a, b]) => {
+      const p = vec3(...a), q = vec3(...b), dir = q.clone().sub(p), L = dir.length();
+      return new T3.Matrix4().compose(
         p.add(q).multiplyScalar(0.5),
-        new T2.Quaternion().setFromUnitVectors(cima, dir.divideScalar(L)),
-        vec2(1, 1, L)
+        new T3.Quaternion().setFromUnitVectors(cima, dir.divideScalar(L)),
+        vec3(1, 1, L)
       );
     });
     return copias(k, geometry, color, matrizes, opts);
@@ -4828,7 +4995,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       ];
     },
     model: ({ tipo }) => HIBRIDOS[tipo] ? "Combina\xE7\xE3o linear de s e p da mesma camada. L\xF3bulos afinados para leitura; azul e laranja s\xE3o fases opostas de \u03C8." : "Raio proporcional a |Y(\u03B8, \u03C6)|\xB2, a parte angular da probabilidade. Azul e laranja s\xE3o fases opostas de \u03C8. A parte radial n\xE3o aparece.",
-    build(k, { tipo, puros, eixos }) {
+    build(k, { tipo, puros, eixos: eixos2 }) {
       const cz = 78, R2 = tipo === "s" ? 46 : 70, h = HIBRIDOS[tipo], g3 = k.group([0, 0, cz]);
       const lobulos = (f, escala2, cores, opts = {}) => {
         const dir = (u, v) => {
@@ -4857,7 +5024,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
               opacity: 0.6
             });
       } else lobulos(ANGULAR[tipo], R2, fases);
-      if (eixos)
+      if (eixos2)
         [
           ["x", [1, 0, 0]],
           ["y", [0, 1, 0]],
@@ -4877,7 +5044,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     nitrogenio: ["Nitrog\xEAnio", -210, -195.8, "#3659d6"],
     enxofre: ["Enxofre", 115.2, 444.6, "#e8b21f"]
   };
-  var faseDe2 = ({ subst, T: T2 }) => T2 < SUBSTANCIAS[subst][1] ? 0 : T2 < SUBSTANCIAS[subst][2] ? 1 : 2;
+  var faseDe2 = ({ subst, T: T3 }) => T3 < SUBSTANCIAS[subst][1] ? 0 : T3 < SUBSTANCIAS[subst][2] ? 1 : 2;
   var estados = {
     id: "qui-estados",
     name: "Estados da mat\xE9ria",
@@ -4892,19 +5059,19 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       },
       { key: "T", label: "Temperatura", unit: "\xB0C", min: -220, max: 500, step: 1, value: 25 }
     ],
-    readings({ subst, T: T2 }) {
+    readings({ subst, T: T3 }) {
       const [, fusao, ebulicao] = SUBSTANCIAS[subst];
       return [
-        ["Estado a 1 atm", ["S\xF3lido", "L\xEDquido", "Gasoso"][faseDe2({ subst, T: T2 })]],
-        ["Temperatura", num(T2 + 273.15, 4) + " K"],
+        ["Estado a 1 atm", ["S\xF3lido", "L\xEDquido", "Gasoso"][faseDe2({ subst, T: T3 })]],
+        ["Temperatura", num(T3 + 273.15, 4) + " K"],
         ["Fus\xE3o", num(fusao, 4) + " \xB0C"],
         ["Ebuli\xE7\xE3o", num(ebulicao, 4) + " \xB0C"],
-        ["Energia cin\xE9tica m\xE9dia", num(1.5 * 1380649e-29 * (T2 + 273.15)) + " J"]
+        ["Energia cin\xE9tica m\xE9dia", num(1.5 * 1380649e-29 * (T3 + 273.15)) + " J"]
       ];
     },
     model: "Esferas r\xEDgidas gen\xE9ricas a 1 atm. Energia cin\xE9tica m\xE9dia de transla\xE7\xE3o: Ec = 3/2\xB7k\xB7T. Tamanho e dist\xE2ncia das part\xEDculas fora de escala.",
-    build(k, { subst, T: T2 }) {
-      const fase = faseDe2({ subst, T: T2 }), cor = SUBSTANCIAS[subst][3], W = 42, H = 112, r = 6, N = 100;
+    build(k, { subst, T: T3 }) {
+      const fase = faseDe2({ subst, T: T3 }), cor = SUBSTANCIAS[subst][3], W = 42, H = 112, r = 6, N2 = 100;
       k.box(2 * W + 8, 2 * W + 8, 4, palette.dark, { at: [0, 0, 2] });
       for (const [x, y] of [
         [-1, -1],
@@ -4924,9 +5091,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       }
       const caixa = k.box(2 * W, 2 * W, H - 4, COR_VIDRO, { at: [0, 0, 4 + (H - 4) / 2], opacity: 0.09, round: 0.5 });
       caixa.renderOrder = 3;
-      const sorte = sorteio(), base2 = 4 + r, rapidez = sqrt((T2 + 273.15) / 298);
+      const sorte = sorteio(), base2 = 4 + r, rapidez = sqrt((T3 + 273.15) / 298);
       if (fase === 0) {
-        const rede2 = Array.from({ length: N }, (_, i) => [
+        const rede2 = Array.from({ length: N2 }, (_, i) => [
           (i % 5 - 2) * 12.4,
           (Math.floor(i / 5) % 5 - 2) * 12.4,
           base2 + 1 + Math.floor(i / 25) * 12.4
@@ -4937,13 +5104,13 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         return (t) => esferas2.place(rede2.map((p2, i) => p2.map((c, j) => c + A * sin(ritmo2[i][j][0] * t + ritmo2[i][j][1]))));
       }
       const topo = H - r, lado = W - r, p = [], v = [];
-      for (let i = 0; i < N; i++) {
+      for (let i = 0; i < N2; i++) {
         p.push([(2 * sorte() - 1) * lado, (2 * sorte() - 1) * lado, base2 + sorte() * (fase === 1 ? 50 : topo - base2)]);
         v.push([0, 0, 0].map(() => (sorte() + sorte() + sorte() - 1.5) * 2));
       }
       const passo = (dt) => {
-        for (let i = 0; i < N; i++)
-          for (let j = i + 1; j < N; j++) {
+        for (let i = 0; i < N2; i++)
+          for (let j = i + 1; j < N2; j++) {
             const dx = p[j][0] - p[i][0], dy = p[j][1] - p[i][1], dz = p[j][2] - p[i][2], d2 = dx * dx + dy * dy + dz * dz;
             if (d2 >= 4 * r * r || d2 < 1e-6) continue;
             const d = sqrt(d2), n = [dx / d, dy / d, dz / d], entra = (2 * r - d) / 2, rel = n[0] * (v[j][0] - v[i][0]) + n[1] * (v[j][1] - v[i][1]) + n[2] * (v[j][2] - v[i][2]);
@@ -4956,7 +5123,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
               }
             }
           }
-        for (let i = 0; i < N; i++)
+        for (let i = 0; i < N2; i++)
           for (let c = 0; c < 3; c++) {
             if (fase === 1) {
               v[i][c] = v[i][c] * (1 - 1.6 * dt) + (sorte() - 0.5) * 34 * rapidez * sqrt(dt);
@@ -5302,9 +5469,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     benzeno: ["Benzeno", "C\u2086H\u2086", "hexagonal plana, 120\xB0", "C\u2013C 1,40 \xC5, todas iguais", 0, benzeno],
     glicose: ["Glicose", "C\u2086H\u2081\u2082O\u2086", "anel em cadeira", "C\u2013O 1,42 \xC5", null, glicose]
   };
-  var massaDe = (formula) => {
-    const texto = formula.replace(/[₀-₉]/g, (c) => c.charCodeAt(0) - 8320);
-    return [...texto.matchAll(/([A-Z][a-z]?)(\d*)/g)].reduce((m, [, el, n]) => m + ATOMOS[el][3] * (n || 1), 0);
+  var massaDe = (formula2) => {
+    const texto2 = formula2.replace(/[₀-₉]/g, (c) => c.charCodeAt(0) - 8320);
+    return [...texto2.matchAll(/([A-Z][a-z]?)(\d*)/g)].reduce((m, [, el, n]) => m + ATOMOS[el][3] * (n || 1), 0);
   };
   var molecula = {
     id: "qui-molecula",
@@ -5315,7 +5482,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       {
         key: "mol",
         label: "Mol\xE9cula",
-        options: Object.entries(MOLECULAS).map(([id, [nome, formula]]) => [id, `${nome} \xB7 ${formula}`]),
+        options: Object.entries(MOLECULAS).map(([id, [nome, formula2]]) => [id, `${nome} \xB7 ${formula2}`]),
         value: "agua"
       },
       {
@@ -5329,27 +5496,28 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         value: "bastao"
       },
       { key: "nomes", label: "Mostrar s\xEDmbolos", value: false },
+      { key: "fixa", label: "Mesma escala entre mol\xE9culas", value: false },
       { key: "girar", label: "Girar", value: false }
     ],
     readings({ mol }) {
-      const [, formula, geometria, ligacao, dipolo] = MOLECULAS[mol];
+      const [, formula2, geometria, ligacao, dipolo] = MOLECULAS[mol];
       return [
-        ["F\xF3rmula", formula],
-        ["Massa molar", num(massaDe(formula), 4) + " g/mol"],
+        ["F\xF3rmula", formula2],
+        ["Massa molar", num(massaDe(formula2), 4) + " g/mol"],
         ["Geometria", geometria],
         ["Liga\xE7\xE3o", ligacao],
         ["Polaridade", dipolo === 0 ? "apolar" : dipolo ? `polar, \u03BC = ${num(dipolo)} D` : "polar"]
       ];
     },
-    model: ({ mol, modelo }) => (modelo === "cheio" ? "Esferas com o raio de van der Waals. " : "Dist\xE2ncias e \xE2ngulos em propor\xE7\xE3o; esferas reduzidas. ") + (mol === "benzeno" ? "A altern\xE2ncia de duplas \xE9 uma das formas de resson\xE2ncia." : mol === "glicose" ? "\u03B2-D-glicose com anel idealizado." : "A amplia\xE7\xE3o muda de uma mol\xE9cula para outra."),
-    build(k, { mol, modelo, nomes, girar: girar5 }) {
+    model: ({ mol, modelo, fixa }) => (modelo === "cheio" ? "Esferas com o raio de van der Waals. " : "Dist\xE2ncias e \xE2ngulos em propor\xE7\xE3o; esferas reduzidas. ") + (mol === "benzeno" ? "A altern\xE2ncia de duplas \xE9 uma das formas de resson\xE2ncia." : mol === "glicose" ? "\u03B2-D-glicose com anel idealizado." : fixa ? "Mesma amplia\xE7\xE3o para todas as mol\xE9culas." : "A amplia\xE7\xE3o muda de uma mol\xE9cula para outra."),
+    build(k, { mol, modelo, nomes, girar: girar5, fixa }) {
       const { at, lig } = MOLECULAS[mol][5](k), cheio = modelo === "cheio", palito = modelo === "palito";
       const raio = (el) => (palito ? 0.16 : cheio ? 1 : 0.26) * (palito ? 1 : ATOMOS[el][1]);
       const faixa3 = [1, 2, 3].map((c) => [
         min(...at.map((a) => a[c] - raio(a[0]))),
         max(...at.map((a) => a[c] + raio(a[0])))
       ]);
-      const s = min(cheio ? 34 : 52, (at.length > 12 ? 150 : 125) / max(...faixa3.map(([a, b]) => b - a))), meio = faixa3.map(([a, b]) => (a + b) / 2);
+      const s = fixa ? cheio ? 22 : 32 : min(cheio ? 34 : 52, (at.length > 12 ? 150 : 125) / max(...faixa3.map(([a, b]) => b - a))), meio = faixa3.map(([a, b]) => (a + b) / 2);
       const g3 = k.group([0, 0, (faixa3[2][1] - faixa3[2][0]) * s / 2]), pos = at.map(([, ...p]) => k.vec(...p.map((c, i) => (c - meio[i]) * s)));
       at.forEach(([el], i) => {
         k.sphere(raio(el) * s, ATOMOS[el][0], { at: pos[i].toArray(), to: g3 });
@@ -5493,39 +5661,39 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       { key: "angulo", label: "Mostrar \xE2ngulos", value: true }
     ],
     readings({ forma }) {
-      const [nome, tipo, arranjo, , exemplo, lig, pares, angulos] = VSEPR[forma];
+      const [nome, tipo, arranjo, , exemplo, lig, pares2, angulos] = VSEPR[forma];
       return [
         ["Exemplo e tipo", `${exemplo}, ${tipo}`],
         ["Geometria", nome.replace(/ \(.*/, "")],
         ["Arranjo dos pares", arranjo],
-        ["Pares", `${lig.length} ligantes e ${pares.length} ${pares.length === 1 ? "isolado" : "isolados"}`],
+        ["Pares", `${lig.length} ligantes e ${pares2.length} ${pares2.length === 1 ? "isolado" : "isolados"}`],
         ["\xC2ngulos", angulos]
       ];
     },
     model: "Repuls\xE3o dos pares da camada de val\xEAncia. Pares isolados repelem mais e fecham os \xE2ngulos, aqui experimentais. Liga\xE7\xF5es m\xFAltiplas contam como uma; comprimentos iguais por clareza.",
-    build(k, { forma, pares, angulo }) {
+    build(k, { forma, pares: pares2, angulo }) {
       const [, , , elementos, , lig, livres, , arcos] = VSEPR[forma], [A, X] = elementos.split(" "), L = 54, raio = (el) => 7 + 6.5 * ATOMOS[el][2];
       const alcance = (dirs, d, r) => dirs.map((v) => -v[2] * d + r);
-      const g3 = k.group([0, 0, max(raio(A), ...alcance(lig, L, raio(X)), ...pares ? alcance(livres, 45, 4) : [0])]);
-      const em = (v, d) => v.map((c) => c * d);
+      const g3 = k.group([0, 0, max(raio(A), ...alcance(lig, L, raio(X)), ...pares2 ? alcance(livres, 45, 4) : [0])]);
+      const em2 = (v, d) => v.map((c) => c * d);
       k.sphere(raio(A), ATOMOS[A][0], { to: g3 });
       for (const v of lig) {
-        k.rod([0, 0, 0], em(v, L), 2.8, "#97a4b5", { to: g3 });
-        k.sphere(raio(X), ATOMOS[X][0], { at: em(v, L), to: g3 });
+        k.rod([0, 0, 0], em2(v, L), 2.8, "#97a4b5", { to: g3 });
+        k.sphere(raio(X), ATOMOS[X][0], { at: em2(v, L), to: g3 });
       }
-      if (pares)
+      if (pares2)
         for (const v of livres) {
-          const nuvem = k.group(void 0, g3);
-          nuvem.quaternion.setFromUnitVectors(k.vec(0, 0, 1), k.vec(...v));
+          const nuvem2 = k.group(void 0, g3);
+          nuvem2.quaternion.setFromUnitVectors(k.vec(0, 0, 1), k.vec(...v));
           const perfil2 = Array.from({ length: 25 }, (_, i) => [
             15 * sin(PI * i / 24) ** 0.8 * (0.35 + 0.65 * i / 24),
             8 + 38 * i / 24
           ]);
-          k.lathe(perfil2, palette.purple, { opacity: 0.38, to: nuvem, double: false }).renderOrder = 2;
-          for (const x of [-4.4, 4.4]) k.sphere(2.5, "#3d2a94", { at: [x, 0, 33], to: nuvem });
+          k.lathe(perfil2, palette.purple, { opacity: 0.38, to: nuvem2, double: false }).renderOrder = 2;
+          for (const x of [-4.4, 4.4]) k.sphere(2.5, "#3d2a94", { at: [x, 0, 33], to: nuvem2 });
         }
       if (angulo)
-        for (const [i, j, texto] of arcos) {
+        for (const [i, j, texto2] of arcos) {
           const a = k.vec(...lig[i]), b = k.vec(...lig[j]), oposto = a.dot(b) < -0.999;
           const ponto = (t) => {
             if (oposto) return [cos(PI * t), 0, sin(PI * t)];
@@ -5534,12 +5702,12 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           };
           const R2 = raio(A) + 10;
           k.tube(
-            Array.from({ length: 13 }, (_, n) => em(ponto(n / 12), R2)),
+            Array.from({ length: 13 }, (_, n) => em2(ponto(n / 12), R2)),
             0.9,
             palette.pink,
             { to: g3, look: "flat" }
           );
-          k.label(texto, em(ponto(0.5), R2 + 13), { to: g3, size: 11, color: "#a12c66" });
+          k.label(texto2, em2(ponto(0.5), R2 + 13), { to: g3, size: 11, color: "#a12c66" });
         }
     }
   };
@@ -5600,8 +5768,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       ]
     ]
   };
-  function esferaCortada({ T: T2 }, r, lado, fino) {
-    const geometry = fino ? new T2.SphereGeometry(r, 32, 16) : new T2.SphereGeometry(r, 20, 10), p = geometry.attributes.position, n = geometry.attributes.normal;
+  function esferaCortada({ T: T3 }, r, lado, fino) {
+    const geometry = fino ? new T3.SphereGeometry(r, 32, 16) : new T3.SphereGeometry(r, 20, 10), p = geometry.attributes.position, n = geometry.attributes.normal;
     for (let i = 0; i < p.count; i++)
       lado.forEach((s, c) => {
         if (!s || p.getComponent(i, c) * s > -1e-4 * r) return;
@@ -5681,20 +5849,20 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           copias(k, esferaCortada(k, r * a, chave.split(",").map(Number), n === 1), cor, lista, { to: g3 });
       });
       if (modo === "bola") {
-        const [A, B] = todos.length > 1 ? todos : [todos[0], todos[0]], pares = [];
+        const [A, B] = todos.length > 1 ? todos : [todos[0], todos[0]], pares2 = [];
         let menor = Infinity;
         for (const p of A)
           for (const q of B) if (p !== q) menor = min(menor, hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]));
         A.forEach(
           (p, i) => B.forEach((q, j) => {
             if ((A !== B || j > i) && hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < menor * 1.02)
-              pares.push([mundo(p), mundo(q)]);
+              pares2.push([mundo(p), mundo(q)]);
           })
         );
-        hastes(k, pares, rede2 === "cfc" ? 0.8 : 1.5, "#a9b5c6", { to: g3 });
+        hastes(k, pares2, rede2 === "cfc" ? 0.8 : 1.5, "#a9b5c6", { to: g3 });
       }
       const moldura = (o, L, r, cor) => {
-        const pares = [];
+        const pares2 = [];
         for (const [u, v] of [
           [0, 0],
           [0, L],
@@ -5703,9 +5871,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         ])
           for (let c = 0; c < 3; c++) {
             const ponto = (w) => o.map((b, i) => b + (i === c ? w : i === (c + 1) % 3 ? u : v));
-            pares.push([ponto(0), ponto(L)]);
+            pares2.push([ponto(0), ponto(L)]);
           }
-        hastes(k, pares, r, cor, { to: g3 });
+        hastes(k, pares2, r, cor, { to: g3 });
       };
       moldura([-lado / 2, -lado / 2, -lado / 2], lado, 0.8, palette.dark);
       if (n > 1) moldura([lado / 2 - a, -lado / 2, lado / 2 - a], a, 1.5, palette.red);
@@ -5796,7 +5964,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         s = 9;
         cores = ["#3f4856", "#5c6b82"];
       }
-      const pares = [];
+      const pares2 = [];
       const vizinhos = atomos.map(() => []);
       atomos.forEach((p, i) => {
         for (let j = i + 1; j < atomos.length; j++)
@@ -5815,15 +5983,15 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           }
         });
       }
-      const r = (forma === "diamante" ? 0.36 : 0.34) * s, z0 = min(...atomos.filter((_, i) => vivo[i]).map((p) => p[2])), em = (p) => [p[0] * s, p[1] * s, (p[2] - z0) * s + r];
+      const r = (forma === "diamante" ? 0.36 : 0.34) * s, z0 = min(...atomos.filter((_, i) => vivo[i]).map((p) => p[2])), em2 = (p) => [p[0] * s, p[1] * s, (p[2] - z0) * s + r];
       atomos.forEach(
-        (p, i) => vizinhos[i].forEach((j) => j > i && vivo[i] && vivo[j] && pares.push([em(p), em(atomos[j])]))
+        (p, i) => vizinhos[i].forEach((j) => j > i && vivo[i] && vivo[j] && pares2.push([em2(p), em2(atomos[j])]))
       );
-      hastes(k, pares, 0.13 * s, "#93a1b5");
+      hastes(k, pares2, 0.13 * s, "#93a1b5");
       cores.forEach((cor, c) => {
         const lista = atomos.filter((p, i) => vivo[i] && Math.round(p[2] / 3.35) % 2 === c % 2);
         const meus = cores.length > 1 ? lista : atomos.filter((_, i) => vivo[i]);
-        if (meus.length) k.dots(meus.map(em), r, cor);
+        if (meus.length) k.dots(meus.map(em2), r, cor);
       });
       if (forma === "grafite") {
         const liga = [];
@@ -5833,7 +6001,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           [4.92, 0]
         ])
           for (let z = 0.9; z < (camadas - 1) * 3.35 - 0.6; z += 0.5)
-            if (z % 3.35 > 0.6 && z % 3.35 < 2.8) liga.push([em([x, y, z]), em([x, y, z + 0.25])]);
+            if (z % 3.35 > 0.6 && z % 3.35 < 2.8) liga.push([em2([x, y, z]), em2([x, y, z + 0.25])]);
         hastes(k, liga, 0.45, palette.teal);
       }
     }
@@ -5878,10 +6046,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     options: lista.map((c) => [c, `${num(+c, 4)} mL`]),
     value
   });
-  function marcas(dentro, cheio, cap, passo, texto) {
+  function marcas(dentro, cheio, cap, passo, texto2) {
     const total = volumeAte(dentro, cheio), lista = [];
     for (let v = passo; v <= cap + 1e-9; v += passo)
-      lista.push([alturaDe(dentro, total * v / cap), Math.round(v / passo) % texto ? null : String(Math.round(v))]);
+      lista.push([alturaDe(dentro, total * v / cap), Math.round(v / passo) % texto2 ? null : String(Math.round(v))]);
     return lista;
   }
   var bequer = {
@@ -6019,10 +6187,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       if (tipo === "proveta") {
         k.cylinder(27, 4, "#5f86a0", { sides: 6, at: [0, 0, 2], to: g3 });
         k.cylinder(15, 3, "#86a9be", { at: [0, 0, 5.2], to: g3 });
-        const corpo = k.group([0, 0, 6.5], g3), dentro2 = vaso(k, PERFIS.proveta, { to: corpo }), cheio = 136;
-        bico(corpo, 144);
-        liquido(k, dentro2, MINIMO, alturaDe(dentro2, volumeAte(dentro2, cheio) * vol / 100), o.color, { to: corpo });
-        escala(k, [13, 3], [13, 144], marcas(dentro2, cheio, +cap, +cap / 50, 5), { to: corpo, arco: 1.7, letra: 6 });
+        const corpo2 = k.group([0, 0, 6.5], g3), dentro2 = vaso(k, PERFIS.proveta, { to: corpo2 }), cheio = 136;
+        bico(corpo2, 144);
+        liquido(k, dentro2, MINIMO, alturaDe(dentro2, volumeAte(dentro2, cheio) * vol / 100), o.color, { to: corpo2 });
+        escala(k, [13, 3], [13, 144], marcas(dentro2, cheio, +cap, +cap / 50, 5), { to: corpo2, arco: 1.7, letra: 6 });
         return;
       }
       const perfil2 = [[0, 0], ...bojo(37, 34, 15, 8), [6.5, 76], [6.2, 82], [6.2, 148], [8, 150]], dentro = vaso(k, perfil2, { to: g3 }), traco = 118;
@@ -6102,11 +6270,11 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       garra(k, 0, 46, 82 + 43, [0, 0], 22.3);
       const copo = k.group([0, 0, 4.2]);
       copo.scale.setScalar(0.56);
-      const fundo = vaso(k, PERFIS.bequer, { to: copo }), recolhido = total * embaixo * saida / 100 / 0.56 ** 3, nivel = alturaDe(fundo, recolhido);
+      const fundo = vaso(k, PERFIS.bequer, { to: copo }), recolhido = total * embaixo * saida / 100 / 0.56 ** 3, nivel2 = alturaDe(fundo, recolhido);
       bico(copo, 84);
-      liquido(k, fundo, MINIMO, nivel, corBaixo, { to: copo, opacity: 0.72 });
+      liquido(k, fundo, MINIMO, nivel2, corBaixo, { to: copo, opacity: 0.72 });
       if (aberta) {
-        const fio3 = k.cylinder(0.9, 1, corBaixo, {}), alto = 52, pe = 4.2 + nivel * 0.56;
+        const fio3 = k.cylinder(0.9, 1, corBaixo, {}), alto = 52, pe = 4.2 + nivel2 * 0.56;
         fio3.scale.z = alto - pe;
         fio3.position.z = (alto + pe) / 2;
         return (t) => fio3.scale.x = fio3.scale.y = 1 + 0.15 * sin(t * 23);
@@ -6246,9 +6414,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       { key: "frac", label: "J\xE1 destilado", unit: "%", min: 0, max: 80, step: 1, value: 30 }
     ],
     readings({ mist, frac: frac2 }) {
-      const [, , T2, fica, sai] = MISTURAS[mist];
+      const [, , T3, fica, sai] = MISTURAS[mist];
       return [
-        ["Temperatura do vapor", `${mist === "acetona" ? "\u2248 " : ""}${T2} \xB0C no in\xEDcio`],
+        ["Temperatura do vapor", `${mist === "acetona" ? "\u2248 " : ""}${T3} \xB0C no in\xEDcio`],
         ["Destilado", `${num(frac2 * 1.2)} mL de ${sai}`],
         ["Fica no bal\xE3o", fica],
         ["\xC1gua do condensador", "entra por baixo"]
@@ -6256,7 +6424,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     },
     model: "Parte de 120 mL a 1 atm. O vapor do mais vol\xE1til condensa no tubo resfriado. Com sal, a solu\xE7\xE3o ferve um pouco acima de 100 \xB0C; com acetona, a temperatura sobe ao longo do processo.",
     build(k, { mist, frac: frac2 }) {
-      const [, cor, T2] = MISTURAS[mist], bx = -78;
+      const [, cor, T3] = MISTURAS[mist], bx = -78;
       k.lathe(
         [
           [0, 4],
@@ -6274,8 +6442,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       k.cylinder(3.4, 2.4, palette.orange, { axis: "y", at: [bx, -38, 18], look: "glow" });
       const R2 = 29, cz = 50, g3 = k.group([bx, 0, cz - R2]);
       const perfil2 = [[0, 0], ...bojo(R2, R2, 0, 7.5).slice(1), [7.5, 70]], dentro = vaso(k, perfil2, { to: g3, parede: 1.1 });
-      const cheio = volumeAte(dentro, 35), resta = 1 - frac2 / 100, nivel = alturaDe(dentro, cheio * resta);
-      liquido(k, dentro, 1.2, nivel, mist === "cuso4" ? mistura(k, "#4aa3ee", "#0a4fb0", frac2 / 80) : cor, {
+      const cheio = volumeAte(dentro, 35), resta = 1 - frac2 / 100, nivel2 = alturaDe(dentro, cheio * resta);
+      liquido(k, dentro, 1.2, nivel2, mist === "cuso4" ? mistura(k, "#4aa3ee", "#0a4fb0", frac2 / 80) : cor, {
         to: g3,
         opacity: 0.72
       });
@@ -6285,7 +6453,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       k.cylinder(6.6, 8, "#5b6b84", { at: [bx, 0, 128] });
       k.cylinder(1.5, 70, "#f4f8fb", { at: [bx, 0, 140] });
       k.sphere(2.3, palette.red, { at: [bx, 0, 105] });
-      k.cylinder(0.7, 12 + T2 * 0.4, palette.red, { at: [bx, -1.2, 108 + (12 + T2 * 0.4) / 2] });
+      k.cylinder(0.7, 12 + T3 * 0.4, palette.red, { at: [bx, -1.2, 108 + (12 + T3 * 0.4) / 2] });
       const fim = 158;
       const tubo2 = k.rod(ponto(6), ponto(fim), 4, COR_VIDRO, { look: "glass" });
       vidro(tubo2, 0.16);
@@ -6299,12 +6467,12 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         [9, L - 4],
         [4.2, L]
       ];
-      const agua = k.lathe(
+      const agua2 = k.lathe(
         camisa.map(([r, z]) => [r - 0.5, z]),
         palette.water,
         { opacity: 0.35, to: eixo, double: false }
       );
-      agua.renderOrder = 4;
+      agua2.renderOrder = 4;
       const casca = vidro(k.lathe(camisa, COR_VIDRO, { look: "glass", to: eixo }), 0.08);
       casca.renderOrder = 5;
       const entra = ponto(126), sai = ponto(46);
@@ -6345,7 +6513,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       const interno = vaso(k, PERFIS.erlen, { to: copo }), recebido = alturaDe(interno, cheio * frac2 / 100 / 0.4 ** 3);
       liquido(k, interno, MINIMO, recebido, "#a5d4ee", { to: copo });
       const sorte = sorteio(11), vapor = Array.from({ length: 16 }, (_, i) => [i / 16, sorte() * 7]), ferve = Array.from({ length: 12 }, () => [sorte() * 15, sorte() * 7, sorte()]);
-      const nuvem = k.dots(
+      const nuvem2 = k.dots(
         vapor.map(() => [0, 0, 0]),
         1.3,
         "#f2f8fc"
@@ -6357,7 +6525,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       ), gota = k.sphere(1.7, "#4da3d8");
       const alto = ponta[2] - 18, baixo = recebido * 0.4;
       return (t) => {
-        nuvem.place(
+        nuvem2.place(
           vapor.map(([f, b]) => {
             const s = (f + t * 0.12) % 1 * 115, d = 2.3 * sin(b + t);
             if (s < 45) return [bx + d, 2 * cos(b + t), zArm - 45 + s];
@@ -6365,7 +6533,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
             return [p[0], d, p[2] + 1.5 * cos(b)];
           })
         );
-        bolhas.place(ferve.map(([r, b, f]) => [r * cos(b), r * sin(b), 6 + (nivel - 8) * ((f + t * 0.8) % 1)]));
+        bolhas.place(ferve.map(([r, b, f]) => [r * cos(b), r * sin(b), 6 + (nivel2 - 8) * ((f + t * 0.8) % 1)]));
         const u = (t * 0.9 + 0.2) % 1;
         gota.position.set(ex, 0, alto - (alto - baixo) * u * u);
       };
@@ -6606,8 +6774,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       k.box(54, 46, 1.6, "#ffffff", { at: [x, -2, 4.9] });
       const copo = k.group([x, 0, 5.8]), s = 0.56;
       copo.scale.setScalar(s);
-      const dentro = vaso(k, PERFIS.erlen, { to: copo }), cheio = volumeAte(dentro, 78), nivel = alturaDe(dentro, cheio * (VA + V) / 110);
-      liquido(k, dentro, MINIMO, nivel, corDe(k, indicador, pH), { to: copo, opacity: 0.85 });
+      const dentro = vaso(k, PERFIS.erlen, { to: copo }), cheio = volumeAte(dentro, 78), nivel2 = alturaDe(dentro, cheio * (VA + V) / 110);
+      liquido(k, dentro, MINIMO, nivel2, corDe(k, indicador, pH), { to: copo, opacity: 0.85 });
       const z0 = 100, z1 = 208, b = k.group([x, 0, 0]), tubo2 = [
         [1.2, 76],
         [1.6, 84],
@@ -6669,7 +6837,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         { at: [58, 11.6, 84] }
       );
       if (!aberta) return;
-      const gota = k.sphere(1.6, "#4da3d8"), pe = 5.8 + nivel * s;
+      const gota = k.sphere(1.6, "#4da3d8"), pe = 5.8 + nivel2 * s;
       return (t) => {
         const u = (t * 1.4 + 0.45) % 1;
         gota.position.set(x, 0, 75 - (75 - pe) * u * u);
@@ -6824,7 +6992,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           "centripetal"
         )
       ];
-      const N = 6, eletrons = k.dots(Array(2 * N).fill([0, 0, 0]), 2.9, "#2f6bff", { look: "glow" });
+      const N2 = 6, eletrons = k.dots(Array(2 * N2).fill([0, 0, 0]), 2.9, "#2f6bff", { look: "glow" });
       eletrons.visible = liga;
       if (liga)
         for (const s of [-1, 1])
@@ -6839,10 +7007,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         );
         if (!liga) return;
         const passeio = (u, i) => {
-          const s = i < N ? -1 : 1, sobe = s * sentido < 0, d = sobe ? u : 1 - u;
-          return trilho2[i < N ? 0 : 1].getPoint(d).toArray();
+          const s = i < N2 ? -1 : 1, sobe = s * sentido < 0, d = sobe ? u : 1 - u;
+          return trilho2[i < N2 ? 0 : 1].getPoint(d).toArray();
         };
-        eletrons.place(Array.from({ length: 2 * N }, (_, i) => passeio((i % N / N + t * 0.22) % 1, i)));
+        eletrons.place(Array.from({ length: 2 * N2 }, (_, i) => passeio((i % N2 / N2 + t * 0.22) % 1, i)));
         for (const [i, rumo] of [sentido, -sentido].entries())
           sais[i].place(
             Array.from({ length: 6 }, (_, j) => {
@@ -6905,8 +7073,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         k.torus(r + 1.4, 1.4, palette.steel, { at: [x, 0, 122], look: "metal" });
       }
       const centro2 = k.group([0, 0, 47]), perfil2 = [[4, 0], [4, 98], ...bojo(22, 121, 5, 12, 14), [12, 144], [13.5, 146]], dentro = vaso(k, perfil2, { to: centro2, parede: 0.9, sides: 36 });
-      const inicio = 117, v0 = volumeAte(dentro, inicio), unidade = PI * (r - 0.9) ** 2 * porMl, nivel = alturaDe(dentro, v0 + (mL(cat[1]) + mL(an[1])) * unidade);
-      liquido(k, dentro, 0, nivel, neutra, { to: centro2, sides: 36, opacity: 0.75 });
+      const inicio = 117, v0 = volumeAte(dentro, inicio), unidade = PI * (r - 0.9) ** 2 * porMl, nivel2 = alturaDe(dentro, v0 + (mL(cat[1]) + mL(an[1])) * unidade);
+      liquido(k, dentro, 0, nivel2, neutra, { to: centro2, sides: 36, opacity: 0.75 });
       vidro(k.cylinder(4, 2 * X - 2 * r + 4, COR_VIDRO, { axis: "x", open: true, look: "glass", at: [0, 0, 50] }), 0.15);
       const cano = k.cylinder(3.2, 2 * X - 2 * r + 2, neutra, { axis: "x", at: [0, 0, 50], opacity: 0.75 });
       cano.material.depthWrite = true;
@@ -6929,12 +7097,12 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         const fim = H - 5, altura = fim - mL(z) * porMl;
         liquido(k, oco, 1, altura, cor, { to: g3, sides: 36, opacity: 0.62 });
         if (gas2 === "Cl\u2082" && mL(z) > 0.2) {
-          const nuvem = k.cylinder(r - 1.2, fim - altura - 0.6, "#cfe08a", {
+          const nuvem2 = k.cylinder(r - 1.2, fim - altura - 0.6, "#cfe08a", {
             at: [0, 0, (fim + altura) / 2],
             opacity: 0.5,
             to: g3
           });
-          nuvem.renderOrder = 2;
+          nuvem2.renderOrder = 2;
         }
         const lista = Array.from({ length: 13 }, (_, n) => [
           fim - 5 * n * porMl,
@@ -7078,105 +7246,198 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   var cenas = [
     {
       id: "qui-cena-vsepr",
-      name: "Pares isolados fecham o \xE2ngulo",
-      hint: "Metano, am\xF4nia e \xE1gua comparados",
+      name: "Pares isolados fecham liga\xE7\xF5es",
+      hint: "Geometria molecular e repuls\xE3o",
       build({ part, pin, step }) {
         const base2 = { lift: -50, size: 100 }, a = part("qui-vsepr", { ...base2, x: -175, params: { forma: "ax4" }, name: "Metano" }), b = part("qui-vsepr", { ...base2, x: 0, params: { forma: "ax3e", pares: false }, name: "Am\xF4nia" }), c = part("qui-vsepr", { ...base2, x: 175, params: { forma: "ax2e2", pares: false }, name: "\xC1gua" });
-        pin("CH\u2084: sem par isolado", a, [0, 0, 27], [-30, -130]);
-        pin("NH\u2083: um par", b, [0, 0, 29], [0, -130]);
-        pin("H\u2082O: dois pares", c, [0, 0, 42], [30, -130]);
-        step("S\xF3 os \xE1tomos", { turn: -14, tilt: 74, zoom: 150 });
-        step("Com os pares isolados", { turn: -14, tilt: 74, zoom: 150 }, [
-          [b, { pares: true }],
-          [c, { pares: true }]
-        ]);
-        step("Vista de cima", { turn: -20, tilt: 42, zoom: 150 }, [
-          [b, { pares: true }],
-          [c, { pares: true }]
-        ]);
+        const geral = { turn: -14, tilt: 74, zoom: 150 };
+        pin("CH\u2084 \xB7 0 pares", a, [0, 0, 27], [-30, -90], "#4053bb", [0]);
+        pin("NH\u2083 \xB7 1 par", b, [0, 0, 29], [0, -90], "#4053bb", [0]);
+        pin("H\u2082O \xB7 2 pares", c, [0, 0, 42], [30, -90], "#4053bb", [0]);
+        step("Tr\xEAs mol\xE9culas", geral, [], {
+          badge: "0, 1 e 2 pares isolados",
+          note: "S\xF3 com as liga\xE7\xF5es desenhadas, n\xE3o d\xE1 para ver por que o \xE2ngulo diminui de CH\u2084 para H\u2082O."
+        });
+        step(
+          "Pares isolados vis\xEDveis",
+          { turn: -14, tilt: 74, zoom: 150 },
+          [
+            [b, { pares: true }],
+            [c, { pares: true }]
+          ],
+          {
+            focus: [a, b, c],
+            badge: "Pares isolados \u2192 maior repuls\xE3o",
+            note: "Os pares isolados ocupam mais espa\xE7o e empurram as liga\xE7\xF5es umas contra as outras."
+          }
+        );
+        step(
+          "\xC2ngulos menores",
+          { turn: -20, tilt: 65, zoom: 125, pan: [0, -0.08] },
+          [
+            [b, { pares: true }],
+            [c, { pares: true }]
+          ],
+          {
+            focus: [a, b, c],
+            badge: "109,5\xB0 > 106,7\xB0 > 104,5\xB0",
+            note: "Do metano \xE0 \xE1gua, mais pares isolados acompanham \xE2ngulos de liga\xE7\xE3o menores."
+          }
+        );
       }
     },
     {
       id: "qui-cena-ligacoes",
-      name: "Liga\xE7\xF5es simples, dupla e tripla",
-      hint: "Etano, etileno e acetileno",
+      name: "Ordens de liga\xE7\xE3o no carbono",
+      hint: "Simples, dupla e tripla",
       build({ part, pin, step }) {
-        const base2 = { size: 95, lift: -20 }, a = part("qui-molecula", { ...base2, x: -180, params: { mol: "etano" }, name: "Etano" }), b = part("qui-molecula", { ...base2, x: 0, params: { mol: "etileno" }, name: "Etileno" }), c = part("qui-molecula", { ...base2, x: 180, lift: 10, params: { mol: "acetileno" }, name: "Acetileno" });
-        pin("C\u2013C 1,54 \xC5", a, [0, 0, 45], [0, -90]);
-        pin("C=C 1,34 \xC5", b, [0, 0, 48], [0, -90]);
-        pin("C\u2261C 1,20 \xC5", c, [0, 0, 14], [0, -120]);
-        step("Bola e bast\xE3o", { turn: -18, tilt: 70, zoom: 150 });
-        step("Palitos", { turn: -18, tilt: 70, zoom: 150 }, [
-          [a, { modelo: "palito" }],
-          [b, { modelo: "palito" }],
-          [c, { modelo: "palito" }]
-        ]);
-        step("Espa\xE7o preenchido", { turn: -18, tilt: 70, zoom: 150 }, [
-          [a, { modelo: "cheio" }],
-          [b, { modelo: "cheio" }],
-          [c, { modelo: "cheio" }]
-        ]);
+        const base2 = { size: 130 }, a = part("qui-molecula", { ...base2, x: -205, params: { mol: "etano", fixa: true }, name: "Etano" }), b = part("qui-molecula", { ...base2, x: 0, params: { mol: "etileno", fixa: true }, name: "Etileno" }), c = part("qui-molecula", {
+          ...base2,
+          x: 205,
+          params: { mol: "acetileno", fixa: true },
+          name: "Acetileno"
+        });
+        const geral = { turn: -18, tilt: 70, zoom: 130 };
+        pin("Liga\xE7\xE3o simples", a, [0, 0, 45], [0, -70], "#4053bb", [0]);
+        pin("Liga\xE7\xE3o dupla", b, [0, 0, 48], [0, -70], "#4053bb", [0]);
+        pin("Liga\xE7\xE3o tripla", c, [0, 0, 14], [0, -80], "#4053bb", [0]);
+        step("Bola e bast\xE3o", geral, [], {
+          focus: [a, b, c],
+          badge: "1,54 \xC5 \xB7 1,34 \xC5 \xB7 1,20 \xC5",
+          note: "Compare \xE1tomos e conectividade: C\u2013C mede 1,54 \xC5, C=C 1,34 \xC5 e C\u2261C 1,20 \xC5."
+        });
+        step(
+          "Liga\xE7\xF5es em palitos",
+          { turn: -18, tilt: 70, zoom: 125 },
+          [
+            [a, { modelo: "palito" }],
+            [b, { modelo: "palito" }],
+            [c, { modelo: "palito" }]
+          ],
+          {
+            focus: [a, b, c],
+            badge: "1,54 \xC5 \xB7 1,34 \xC5 \xB7 1,20 \xC5",
+            note: "O modelo de palitos separa visualmente as liga\xE7\xF5es simples, duplas e triplas."
+          }
+        );
+        step(
+          "Volume dos \xE1tomos",
+          { turn: -18, tilt: 70, zoom: 125 },
+          [
+            [a, { modelo: "cheio" }],
+            [b, { modelo: "cheio" }],
+            [c, { modelo: "cheio" }]
+          ],
+          {
+            focus: [a, b, c],
+            badge: "Modelo de espa\xE7o preenchido",
+            note: "As nuvens mostram o volume ocupado pelos \xE1tomos, mas escondem parte das liga\xE7\xF5es."
+          }
+        );
       }
     },
     {
       id: "qui-cena-empacotamento",
-      name: "Empacotamento dos metais",
-      hint: "Quanto da c\xE9lula est\xE1 ocupado",
-      build({ part, pin, step }) {
+      name: "\xC1tomos ocupam a c\xE9lula met\xE1lica",
+      hint: "Comparar tr\xEAs redes cristalinas",
+      build({ part, step }) {
         const base2 = { lift: -50 }, a = part("qui-celula", { ...base2, x: -165, params: { rede: "cs" }, name: "C\xFAbica simples" }), b = part("qui-celula", { ...base2, x: 0, params: { rede: "ccc" }, name: "CCC" }), c = part("qui-celula", { ...base2, x: 165, params: { rede: "cfc" }, name: "CFC" });
-        pin("CS: 52 %", a, [0, 0, 93], [0, -60]);
-        pin("CCC: 68 %", b, [0, 0, 93], [0, -60]);
-        pin("CFC: 74 %", c, [0, 0, 93], [0, -60]);
+        const geral = { turn: -28, tilt: 68, zoom: 145 };
         const todos = (p) => [a, b, c].map((o) => [o, p]);
-        step("Dentro da c\xE9lula", { turn: -28, tilt: 68, zoom: 150 });
-        step("Posi\xE7\xF5es dos \xE1tomos", { turn: -18, tilt: 72, zoom: 150 }, todos({ modo: "bola" }));
-        step("Cristal maior", { turn: -32, tilt: 64, zoom: 130 }, todos({ n: 2 }));
+        step("\xC1tomos na c\xE9lula", geral, todos({ modo: "bola" }), {
+          focus: [a, b, c],
+          badge: "1 \xB7 2 \xB7 4 \xE1tomos/c\xE9lula",
+          note: "CS tem 1 \xE1tomo; CCC, 2; CFC, 4. No modo bola, localize os \xE1tomos nos v\xE9rtices e no interior."
+        });
+        step("Fra\xE7\xF5es ocupadas", { turn: -28, tilt: 68, zoom: 135 }, todos({ modo: "corte" }), {
+          focus: [a, b, c],
+          badge: "52,4% \xB7 68% \xB7 74%",
+          note: "O corte mostra a fra\xE7\xE3o ocupada: CS 52,4%, CCC 68% e CFC 74%."
+        });
+        step("Repeti\xE7\xE3o no cristal", { turn: -28, tilt: 68, zoom: 125 }, todos({ n: 2 }), {
+          focus: [a, b, c],
+          badge: "Repeti\xE7\xE3o 2 \xD7 2 \xD7 2",
+          note: "A repeti\xE7\xE3o da c\xE9lula mostra como o arranjo local se prolonga no cristal."
+        });
       }
     },
     {
       id: "qui-cena-titulacao",
-      name: "Viragem do indicador",
-      hint: "\xC1cido forte com base forte",
+      name: "Quando a titula\xE7\xE3o muda de cor",
+      hint: "Ponto final com fenolftale\xEDna",
       build({ part, pin, step }) {
-        const a = part("qui-titulacao", { size: 115, lift: -150, params: { V: 0 } });
-        pin("NaOH 0,1 mol/L", a, [-72, 0, 205], [-70, -30]);
-        pin("HCl com fenolftale\xEDna", a, [-72, -10, 24], [-60, 70]);
-        const vista = { turn: -12, tilt: 76, zoom: 145 };
-        step("Antes de come\xE7ar", vista);
-        step("Um mL antes", vista, [[a, { V: 24 }]]);
-        step("Uma gota depois", { turn: -8, tilt: 78, zoom: 150 }, [[a, { V: 25.1 }]]);
-        step("Excesso de base", vista, [[a, { V: 40 }]]);
+        const a = part("qui-titulacao", { size: 115, params: { V: 0 } });
+        const geral = { turn: -12, tilt: 76, zoom: 115, pan: [0, 0.09] }, detalhe = { turn: -12, tilt: 76, zoom: 115, pan: [0, 0.09] };
+        pin("NaOH", a, [-72, 0, 205], [-70, -30], "#4053bb", [0]);
+        pin("HCl + indicador", a, [-72, -10, 24], [-60, 70], "#4053bb", [0]);
+        step("Solu\xE7\xE3o e titulante", geral, [], {
+          badge: "0 mL \xB7 pH 1",
+          note: "A base entra no \xE1cido at\xE9 o indicador revelar a mudan\xE7a de pH."
+        });
+        step("Antes do ponto final", detalhe, [[a, { V: 24 }]], {
+          badge: "24 mL \xB7 pH 2,69",
+          note: "Com 24 mL de base, a solu\xE7\xE3o ainda est\xE1 \xE1cida e o indicador permanece incolor."
+        });
+        step("Viragem do indicador", detalhe, [[a, { V: 25.1 }]], {
+          badge: "25,1 mL \xB7 pH 10,3",
+          note: "Ap\xF3s a viragem, 25,1 mL de base deixam o indicador rosa e o pH b\xE1sico."
+        });
+        step("Base em excesso", detalhe, [[a, { V: 40 }]], {
+          badge: "40 mL \xB7 pH 12,4",
+          note: "Com 40 mL, o excesso de base mant\xE9m a solu\xE7\xE3o rosa e o pH fortemente b\xE1sico."
+        });
       }
     },
     {
       id: "qui-cena-daniell",
-      name: "Como a pilha funciona",
-      hint: "Zinco, cobre e ponte salina",
-      build({ part, pin, step }) {
+      name: "Como a pilha Daniell funciona",
+      hint: "El\xE9trons e ponte salina",
+      build({ part, step }) {
         const a = part("qui-pilha", { size: 125, lift: -125, params: { ponte: false } });
-        pin("Ponte salina de KNO\u2083", a, [0, 0, 98], [0, -170], "#6f52d9");
-        pin("Cu\xB2\u207A + 2 e\u207B \u2192 Cu", a, [62, -30, 40], [150, 40]);
-        pin("Zn \u2192 Zn\xB2\u207A + 2 e\u207B", a, [-62, -30, 40], [-150, 40]);
-        step("Sem a ponte: 0 V", { turn: -10, tilt: 74, zoom: 138 });
-        step("El\xE9trons do zinco ao cobre", { turn: -10, tilt: 74, zoom: 138 }, [[a, { ponte: true }]]);
-        step("Cobre dilu\xEDdo", { turn: 12, tilt: 70, zoom: 138 }, [[a, { ponte: true, cDir: 0.01 }]]);
+        const geral = { turn: -10, tilt: 74, zoom: 135 }, detalhe = { turn: -10, tilt: 74, zoom: 130 };
+        step("Duas semic\xE9lulas", geral, [], {
+          badge: "Ponte ausente \xB7 0 V",
+          note: "A pilha separa a oxida\xE7\xE3o do zinco da redu\xE7\xE3o dos \xEDons cobre."
+        });
+        step("Ponte salina conecta", detalhe, [[a, { ponte: true }]], {
+          badge: "E = 1,10 V \xB7 Zn \u2192 Zn\xB2\u207A + 2 e\u207B",
+          note: "A ponte conduz \xEDons entre as semic\xE9lulas; observe o caminho e a tens\xE3o de 1,10 V."
+        });
+        step("Concentra\xE7\xE3o dos \xEDons", detalhe, [[a, { ponte: true, cDir: 0.01 }]], {
+          badge: "0,01 mol/L \xB7 E = 1,04 V",
+          note: "Reduzir Cu\xB2\u207A de 1 para 0,01 mol/L baixa o potencial da pilha para 1,04 V."
+        });
       }
     },
     {
       id: "qui-cena-estados",
-      name: "Do gelo ao vapor",
-      hint: "A mesma \xE1gua em tr\xEAs temperaturas",
+      name: "Estados f\xEDsicos da \xE1gua",
+      hint: "Temperatura altera o estado",
       build({ part, pin, step }) {
         const base2 = { lift: -60 }, a = part("qui-estados", { ...base2, x: -150, params: { T: -20 }, name: "Gelo" }), b = part("qui-estados", { ...base2, x: 0, params: { T: 25 }, name: "\xC1gua l\xEDquida" }), c = part("qui-estados", { ...base2, x: 150, params: { T: 120 }, name: "Vapor" });
-        pin("S\xF3lido", a, [0, 0, 112], [0, -50]);
-        pin("L\xEDquido", b, [0, 0, 112], [0, -50]);
-        pin("Gasoso", c, [0, 0, 112], [0, -50]);
-        step("Tr\xEAs estados", { turn: -16, tilt: 74, zoom: 150 });
-        step("Derreter o gelo", { turn: 0, tilt: 74, zoom: 150 }, [[a, { T: 10 }]]);
-        step("Tudo a 120 \xB0C", { turn: 16, tilt: 74, zoom: 150 }, [
-          [a, { T: 120 }],
-          [b, { T: 120 }]
-        ]);
+        const geral = { turn: -16, tilt: 74, zoom: 145 }, detalhe = { turn: -16, tilt: 74, zoom: 145 };
+        pin("S\xF3lido", a, [0, 0, 112], [0, -50], "#4053bb", [0]);
+        pin("L\xEDquido", b, [0, 0, 112], [0, -50], "#4053bb", [0]);
+        pin("Gasoso", c, [0, 0, 112], [0, -50], "#4053bb", [0]);
+        step("Tr\xEAs temperaturas", geral, [], {
+          badge: "S\xF3lido \xB7 l\xEDquido \xB7 gasoso",
+          note: "Compare a organiza\xE7\xE3o e o movimento das mol\xE9culas nos tr\xEAs estados da \xE1gua."
+        });
+        step("Gelo a \u221220 \xB0C", detalhe, [], {
+          focus: [a],
+          badge: "\u221220 \xB0C \xB7 s\xF3lido",
+          note: "A \u221220 \xB0C, as mol\xE9culas da amostra vibram em posi\xE7\xF5es pr\xF3ximas e ordenadas."
+        });
+        step("\xC1gua a 25 \xB0C", detalhe, [], {
+          focus: [b],
+          badge: "25 \xB0C \xB7 l\xEDquido",
+          note: "A 25 \xB0C, as mol\xE9culas ficam pr\xF3ximas, mas podem se deslocar umas em rela\xE7\xE3o \xE0s outras."
+        });
+        step("Vapor a 120 \xB0C", detalhe, [], {
+          focus: [c],
+          badge: "120 \xB0C \xB7 vapor",
+          note: "A 120 \xB0C, as mol\xE9culas da amostra ficam mais afastadas e ocupam todo o recipiente."
+        });
       }
     }
   ];
@@ -7193,7 +7454,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     scenes: cenas
   };
 
-  // src/catalog/processos.js
+  // ../../src/lib/cenas3d/catalog/processos.js
   var g2 = 9.8;
   var { PI: PI2, sin: sin2, cos: cos2, sqrt: sqrt2, exp, log, min: min2, max: max2, abs: abs2, round, floor } = Math;
   var clamp4 = (x, a, b) => min2(b, max2(a, x));
@@ -7450,9 +7711,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     }
   };
   var KIN = { k25: 0.02, Ea: 5e4 };
-  var rateK = (T2) => KIN.k25 * exp(-KIN.Ea / 8.314 * (1 / (T2 + 273.15) - 1 / 298.15));
-  function conversion({ V, Q, T: T2, n, C0 }, kind) {
-    const kt = rateK(T2) * V / Q, m = kt * C0;
+  var rateK = (T3) => KIN.k25 * exp(-KIN.Ea / 8.314 * (1 / (T3 + 273.15) - 1 / 298.15));
+  function conversion({ V, Q, T: T3, n, C0 }, kind) {
+    const kt = rateK(T3) * V / Q, m = kt * C0;
     if (n === "1") return kind === "cstr" ? kt / (1 + kt) : 1 - exp(-kt);
     return kind === "cstr" ? 2 * m / (2 * m + 1 + sqrt2(1 + 4 * m)) : m / (1 + m);
   }
@@ -7776,7 +8037,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     },
     model: "Q = UA\xB7\u0394T\u2097\u2098 = \u1E41\xB7c\xB7\u0394T em cada corrente, resolvido por \u03B5-NTU. Um passe, \xE1gua l\xEDquida (c = 4,18 kJ/kg\xB7K), UA constante e sem perdas para o ambiente.",
     build(k, v) {
-      const e = exchange(v), z = 75 + v.base, R2 = 26, L = 132, tone = (T2) => mix2(k, HEAT, (T2 - v.Tf) / (v.Tq - v.Tf)), pos = (x) => clamp4((x + L / 2) / L, 0, 1);
+      const e = exchange(v), z = 75 + v.base, R2 = 26, L = 132, tone = (T3) => mix2(k, HEAT, (T3 - v.Tf) / (v.Tq - v.Tf));
       frame(k, 110, 56, v.base);
       const lift = k.group([0, 0, v.base]), low = { ...k, prism: (o, d, c, opts) => k.prism(o, d, c, { ...opts, to: lift }) };
       for (const x of [-27, 27]) saddle(low, x, 75, R2 + 1.5);
@@ -7804,7 +8065,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         node.rotation.y = PI2 / 2;
       }
       for (const x of [-1, 1]) {
-        const T2 = e.A(x < 0 ? 0 : 1);
+        const T3 = e.A(x < 0 ? 0 : 1);
         for (const d of [0, 5])
           k.cylinder(R2 + 6, 4, palette.steel, { at: [x * (L / 2 + 2 + d), 0, z], axis: "x", look: "metal" });
         const head = k.lathe(
@@ -7815,7 +8076,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
             [R2 * 0.4, 17],
             [6, 18]
           ],
-          tone(T2),
+          tone(T3),
           { at: [x * (L / 2 + 9), 0, z], opacity: 0.75 }
         );
         head.rotation.y = x * PI2 / 2;
@@ -7891,11 +8152,11 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     const xs = (lo + hi) / 2, ys = eq(xs), Rmin = (xD - ys) / (ys - xs), R2 = fator * Rmin, rect = (x2) => (R2 * x2 + xD) / (R2 + 1);
     const xi = (zF - (1 - q) * xD / (R2 + 1)) / (q + (1 - q) * R2 / (R2 + 1)), yi = rect(xi), strip = (x2) => xB + (yi - xB) / (xi - xB) * (x2 - xB);
     const steps = [[xD, xD]], xsOnTray = [];
-    let x = xD, y = xD, N = 0, feed = 0;
-    while (x > xB && N < 200) {
+    let x = xD, y = xD, N2 = 0, feed = 0;
+    while (x > xB && N2 < 200) {
       const next = y / (alfa - (alfa - 1) * y);
       steps.push([next, y]);
-      N += next < xB ? (x - xB) / (x - next) : 1;
+      N2 += next < xB ? (x - xB) / (x - next) : 1;
       if (!feed && next < xi) feed = xsOnTray.length + 1;
       xsOnTray.push(next);
       x = next;
@@ -7903,7 +8164,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       if (x > xB) steps.push([x, y]);
     }
     steps.push([x, max2(0, min2(y, x))]);
-    return { eq, Rmin, R: R2, xi, yi, steps, N, feed, xsOnTray, D: (zF - xB) / (xD - xB) };
+    return { eq, Rmin, R: R2, xi, yi, steps, N: N2, feed, xsOnTray, D: (zF - xB) / (xD - xB) };
   }
   var coluna = {
     id: "pro-coluna",
@@ -8494,8 +8755,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           return [r * cos2(a2), zc + r * sin2(a2)];
         });
         let a = (a0 + 11 * 0.16) % (2 * PI2);
-        if (a < PI2 / 3) a = min2(a, 0.25);
-        else for (; a < 2 * PI2; a += 0.15) points.push([(28 + a * 0.45) * cos2(a), zc + (28 + a * 0.45) * sin2(a)]);
+        if (a >= PI2 / 3)
+          for (; a < 2 * PI2; a += 0.15) points.push([(28 + a * 0.45) * cos2(a), zc + (28 + a * 0.45) * sin2(a)]);
         return track([...points, [27, 66], [25, 98]].map(([x, z]) => [x, -2, z]));
       });
       const spots = (t) => paths.flatMap((path, i) => times(7, (j) => path(frac(j / 7 + i * 0.037 + t * (0.02 * p.Q)))));
@@ -9011,7 +9272,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     },
     model: "Decantador ideal de Hazen: remo\xE7\xE3o = v\u209B/(Q/A), at\xE9 95 %. O filtro ret\xE9m 97 % do que resta, valor t\xEDpico adotado. Tanques fora de escala.",
     build(k, v) {
-      const c = clarify(v), muddy = ["#4aa7de", "#7fa9a8", "#b08a55"], tone = (N) => mix2(k, muddy, sqrt2(N / 300)), cement = "#cfd6de", zf = 8, zw = 56, D = 60;
+      const c = clarify(v), muddy = ["#4aa7de", "#7fa9a8", "#b08a55"], tone = (N2) => mix2(k, muddy, sqrt2(N2 / 300)), cement = "#cfd6de", zf = 8, zw = 56, D = 60;
       const tanks = [
         ["Coagula\xE7\xE3o", -150, -114, tone(v.N0)],
         ["Flocula\xE7\xE3o", -110, -50, tone(v.N0)],
@@ -9653,10 +9914,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   var warm = palette.orange;
   var fluxograma = {
     id: "pro-cena-fluxograma",
-    name: "Do tanque ao reator",
-    hint: "Bombear, aquecer e reagir",
+    name: "Do tanque ao reator aquecido",
+    hint: "Fluxo, calor e rea\xE7\xE3o",
     build({ part, pin, step }) {
-      const feed = { Q: 50, mf: 0.83, Qe: 0.83 }, base2 = { Tq: 90, Tf: 25, mq: 1.5, mf: feed.mf, UA: 3, arranjo: "contra", tubos: "frio" }, heated = (change3) => round(exchange({ ...base2, ...change3 }).coldOut);
+      const feed = { Q: 50, mf: 0.83, Qe: 0.83 }, base2 = { Tq: 90, Tf: 25, mq: 1.5, mf: feed.mf, UA: 3, arranjo: "contra", tubos: "frio" }, heated = (change3) => round(exchange({ ...base2, ...change3 }).coldOut), displayTemp = (change3) => num(Math.round(exchange({ ...base2, ...change3 }).coldOut * 10) / 10);
       const tank = part("pro-tanque", {
         x: -325,
         y: -25,
@@ -9664,7 +9925,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         params: { Qe: feed.Qe, saida: "bomba", Qs: feed.Qe, A: 2, h0: 1.4, grafico: false }
       });
       part("pro-linha", { x: -225, y: -25, color: cold, params: { x: 50, z0: 50, z1: 50 } });
-      const pump = part("pro-bomba", { x: -125, params: { n: 900, Hs: 6, K: 0.5, grafico: false } });
+      part("pro-bomba", { x: -125, params: { n: 1020, Hs: 10.5, K: 0.5, grafico: false } });
       part("pro-linha", { x: -50, color: cold, params: { x: 100, z0: 100, z1: 150, quebra: "inicio" } });
       const heater = part("pro-trocador", { x: 100, name: "Aquecedor", params: { ...base2, base: 75, grafico: false } });
       part("pro-linha", { x: 225, color: warm, params: { x: 50, z0: 150, z1: 125 } });
@@ -9672,27 +9933,56 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         x: 325,
         params: { Q: feed.Q, V: 1e3, T: heated({}), n: "1", C0: 1, grafico: false }
       });
-      pin("Carga", tank, [0, 0, 140], [-30, -55]);
-      pin("Bomba", pump, [0, 50, 69], [-10, -120]);
-      pin("\xC1gua quente", heater, [100, 0, 25], [40, 60]);
-      pin("Reator", reactor, [0, 0, 175], [0, -40]);
-      step("Processo", { turn: -14, tilt: 70, zoom: 80 });
-      step("Mais \xE1rea de troca", { turn: 10, tilt: 72, zoom: 110 }, [
-        [heater, { UA: 12 }],
-        [reactor, { T: heated({ UA: 12 }) }]
-      ]);
-      step("Reator maior", { turn: -24, tilt: 68, zoom: 86 }, [
-        [heater, { UA: 12 }],
-        [reactor, { T: heated({ UA: 12 }), V: 2e3 }]
-      ]);
+      const geral = { turn: -14, tilt: 70, zoom: 88 }, detalhe = { turn: -14, tilt: 70, zoom: 120, pan: [0.1, 0] };
+      pin("Carga", tank, [0, 0, 140], [-30, -55], "#4053bb", [0]);
+      pin("Aquecedor", heater, [0, 0, 190], [0, -45], "#ee7d2b", [0, 1]);
+      pin("Reator", reactor, [0, 0, 175], [0, -40], "#4053bb", [0, 3]);
+      step("Fluxo do processo", geral, [], {
+        badge: "Carga \u2192 aquecimento \u2192 rea\xE7\xE3o",
+        note: "A solu\xE7\xE3o sai do tanque, recebe calor no trocador e segue para o reator."
+      });
+      step("Sa\xEDda do aquecedor", detalhe, [], {
+        focus: [heater],
+        badge: `UA = 3 kW/K \xB7 ${displayTemp({})} \xB0C`,
+        note: `A \xE1gua entra a 25 \xB0C e sai a ${displayTemp({})} \xB0C, aquecida pela corrente quente de 90 \xB0C.`
+      });
+      step(
+        "Mais troca t\xE9rmica",
+        detalhe,
+        [
+          [heater, { UA: 12 }],
+          [reactor, { T: heated({ UA: 12 }) }]
+        ],
+        {
+          focus: [heater],
+          badge: `UA = 12 kW/K \xB7 ${displayTemp({ UA: 12 })} \xB0C`,
+          note: `Com mais \xE1rea de troca, a sa\xEDda sobe de ${displayTemp({})} para ${displayTemp({ UA: 12 })} \xB0C.`
+        }
+      );
+      step(
+        "Maior tempo no reator",
+        { turn: -14, tilt: 70, zoom: 110, pan: [-0.25, 0] },
+        [
+          [heater, { UA: 12 }],
+          [reactor, { T: heated({ UA: 12 }), V: 2e3 }]
+        ],
+        {
+          focus: [reactor],
+          badge: `${displayTemp({ UA: 12 })} \xB0C \xB7 \u03C4 = 40 min`,
+          note: `O reator de 2.000 L recebe a corrente a ${displayTemp({ UA: 12 })} \xB0C; V/Q d\xE1 40 min.`
+        }
+      );
     }
   };
   var bombeamento = {
     id: "pro-cena-bombeamento",
-    name: "Bomba e sistema",
-    hint: "A v\xE1lvula muda o ponto de opera\xE7\xE3o",
+    name: "Como a v\xE1lvula afeta a bomba",
+    hint: "Restri\xE7\xE3o muda vaz\xE3o e altura",
     build({ part, pin, step }) {
-      const open = { n: 1750, Hs: 10, K: 0.03 }, shut = { ...open, K: 0.3 }, fast = { ...shut, n: 2300 }, flow2 = (p) => round(pumpPoint(p).Q * 10) / 10;
+      const open = { n: 1750, Hs: 10, K: 0.03 }, shut = { ...open, K: 0.3 }, fast = { ...shut, n: 2300 }, flow2 = (p) => round(pumpPoint(p).Q * 10) / 10, valveState = (p) => {
+        const q = pumpPoint(p).Q, kvEq = 3.6 / Math.sqrt(p.K * 0.0978), kv = 3.6 / Math.sqrt(open.K * 0.0978), dp = Math.min(400, Math.max(5, Math.round((q * 3.6 / kvEq) ** 2 * 100 / 5) * 5));
+        return { x: Math.round(kvEq / kv * 100), kv: Math.round(kv), dp };
+      };
       const low = part("pro-tanque", {
         x: -325,
         y: -25,
@@ -9702,92 +9992,170 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       part("pro-linha", { x: -225, y: -25, color: cold, params: { x: 50, z0: 50, z1: 50 } });
       const pump = part("pro-bomba", { x: -125, params: open });
       part("pro-linha", { x: -50, color: cold, params: { x: 100, z0: 100, z1: 250, quebra: "inicio" } });
-      const valve = part("pro-valvula", { x: 50, lift: 200, params: { tipo: "globo", x: 100, kv: 80, grafico: false } });
+      const valve = part("pro-valvula", {
+        x: 50,
+        lift: 200,
+        params: { tipo: "globo", ...valveState(open), grafico: false }
+      });
       part("pro-linha", { x: 150, color: cold, params: { x: 100, z0: 250, z1: 250 } });
       const high = part("pro-tanque", {
         x: 275,
         name: "Reservat\xF3rio superior",
         params: { Qe: flow2(open), saida: "bomba", Qs: flow2(open), A: 3, h0: 1, base: 100, grafico: false }
       });
-      pin("V\xE1lvula", valve, [0, 0, 112], [0, -34]);
-      const at = (p, x) => [
+      const geral = { turn: -8, tilt: 76, zoom: 85 }, detalhe = { turn: -8, tilt: 76, zoom: 115, pan: [0, 0.08] };
+      pin("V\xE1lvula", valve, [0, 0, 112], [0, -42], "#ee7d2b", [0, 1]);
+      const at = (p) => [
         [pump, p],
-        [valve, { x }],
+        [valve, valveState(p)],
         [low, { Qe: flow2(p), Qs: flow2(p) }],
         [high, { Qe: flow2(p), Qs: flow2(p) }]
       ];
-      step("V\xE1lvula aberta", { turn: -8, tilt: 76, zoom: 84 }, at(open, 100));
-      step("V\xE1lvula quase fechada", { turn: 6, tilt: 78, zoom: 108 }, at(shut, 20));
-      step("Mais rota\xE7\xE3o", { turn: -16, tilt: 74, zoom: 90 }, at(fast, 20));
+      step("Bomba e circuito", geral, at(open), {
+        badge: "Q = 19,1 L/s \xB7 H = 21 m",
+        note: "Com a v\xE1lvula aberta, a curva da bomba e a do sistema se cruzam em 19,1 L/s e 21 m."
+      });
+      step("V\xE1lvula aberta", detalhe, at(open), {
+        focus: [pump, valve],
+        badge: "Q = 19,1 L/s \xB7 H = 21 m",
+        note: "Com a v\xE1lvula aberta, o ponto de opera\xE7\xE3o fica em 19,1 L/s e 21 m."
+      });
+      step("V\xE1lvula restringida", detalhe, at(shut), {
+        focus: [pump, valve],
+        badge: "Q = 8,16 L/s \xB7 H = 30 m",
+        note: "Fechar parcialmente a v\xE1lvula reduz a vaz\xE3o para 8,16 L/s e eleva a altura para 30 m."
+      });
+      step("Rota\xE7\xE3o maior", detalhe, at(fast), {
+        focus: [pump, valve],
+        badge: "Q = 11,7 L/s \xB7 H = 51,2 m",
+        note: "A 2.300 rpm e com a mesma v\xE1lvula, a opera\xE7\xE3o muda para 11,7 L/s e 51,2 m."
+      });
     }
   };
   var reatores = {
     id: "pro-cena-reatores",
-    name: "CSTR ou PFR?",
-    hint: "Mesmo volume, convers\xF5es diferentes",
+    name: "Mistura completa ou fluxo pistonado?",
+    hint: "CSTR e PFR lado a lado",
     build({ part, pin, step }) {
       const same = { Q: 50, V: 1e3, T: 50, n: "1", C0: 1 };
-      const a = part("pro-cstr", { x: -230, params: { ...same, grafico: true } }), b = part("pro-pfr", { x: 165, params: { ...same, ver: "levenspiel" } });
-      pin("CSTR: tudo na composi\xE7\xE3o de sa\xEDda", a, [0, 0, 175], [0, -36]);
-      pin("PFR: composi\xE7\xE3o muda no caminho", b, [-60, 0, 68], [-30, 120]);
-      step("Mesmo volume", { turn: -6, tilt: 74, zoom: 96 });
-      step("Mais vaz\xE3o", { turn: -6, tilt: 74, zoom: 96 }, [
-        [a, { Q: 150 }],
-        [b, { Q: 150 }]
-      ]);
-      step("Perfil no PFR", { turn: 6, tilt: 78, zoom: 104 }, [[b, { ver: "perfil" }]]);
-      step("Segunda ordem", { turn: -6, tilt: 74, zoom: 96 }, [
-        [a, { n: "2" }],
-        [b, { n: "2" }]
-      ]);
+      const a = part("pro-cstr", { x: -180, params: { ...same, grafico: true } }), b = part("pro-pfr", { x: 180, params: { ...same, ver: "levenspiel" } });
+      const geral = { turn: -6, tilt: 74, zoom: 115 }, detalhe = { turn: -6, tilt: 74, zoom: 115 };
+      pin("Sa\xEDda do CSTR", a, [60, 0, 72], [30, 55], "#4053bb", [0]);
+      pin("PFR: perfil no caminho", b, [-60, 0, 68], [-30, 110], "#4053bb", [0]);
+      step("Mistura e perfil", geral, [], {
+        focus: [a, b],
+        badge: "X: CSTR 65,6 % \xB7 PFR 85,1 %",
+        note: "Com 1.000 L e 50 L/min, o tanque mistura a carga; X = 65,6% no CSTR e 85,1% no PFR."
+      });
+      step(
+        "Vaz\xE3o maior",
+        detalhe,
+        [
+          [a, { Q: 150 }],
+          [b, { Q: 150 }]
+        ],
+        {
+          focus: [a, b],
+          badge: "X: CSTR 38,8 % \xB7 PFR 47 %",
+          note: "A 150 L/min, o tempo cai para 6,67 min e X cai nos dois reatores."
+        }
+      );
+      step(
+        "Cin\xE9tica ordem 2",
+        detalhe,
+        [
+          [a, { n: "2" }],
+          [b, { n: "2" }]
+        ],
+        {
+          focus: [a, b],
+          badge: "n = 2 \xB7 X: CSTR 49,2 % \xB7 PFR 65,6 %",
+          note: "Com n = 2 e 50 L/min, a convers\xE3o \xE9 49,2% no CSTR e 65,6% no PFR."
+        }
+      );
     }
   };
   var reynolds = {
     id: "pro-cena-reynolds",
-    name: "Laminar e turbulento",
-    hint: "Experi\xEAncia de Reynolds com corante",
+    name: "Quando o escoamento fica turbulento",
+    hint: "Corante revela o regime",
     build({ part, pin, step }) {
       const size = { D: 30, L: 300 };
       const oil = part("pro-tubo", { y: 70, lift: 45, params: { ...size, v: 0.05, fluido: "oleo" } }), water = part("pro-tubo", { y: -50, params: { ...size, v: 0.05 } });
-      pin("\xD3leo", oil, [-60, 0, 74], [-20, -60]);
-      pin("\xC1gua", water, [-60, 0, 28], [-30, 60]);
+      const geral = { turn: -10, tilt: 70, zoom: 130 }, detalhe = { turn: -10, tilt: 70, zoom: 150, pan: [0, 0] };
+      pin("\xD3leo", oil, [-60, 0, 74], [-20, -60], "#4053bb", [0, 1, 2]);
+      pin("\xC1gua", water, [-60, 0, 28], [-30, 60], "#4053bb", [0, 1, 2]);
       const both = (v) => [
         [oil, { v }],
         [water, { v }]
       ];
-      step("0,05 m/s: os dois laminares", { turn: -10, tilt: 70, zoom: 132 }, both(0.05));
-      step("0,1 m/s: \xE1gua em transi\xE7\xE3o", { turn: -10, tilt: 70, zoom: 132 }, both(0.1));
-      step("1 m/s: \xE1gua turbulenta", { turn: -16, tilt: 68, zoom: 136 }, both(1));
+      step("Regime laminar", geral, both(0.05), {
+        focus: [oil, water],
+        badge: "\xC1gua: Re = 1.500 \xB7 \xF3leo: Re \u2248 26",
+        note: "Nos tubos iguais, a \xE1gua tem Re = 1.500 e o \xF3leo \u2248 26; ambos mant\xEAm filete laminar."
+      });
+      step("\xC1gua em transi\xE7\xE3o", detalhe, both(0.1), {
+        focus: [water],
+        badge: "\xC1gua: Re = 2.990 \xB7 transi\xE7\xE3o",
+        note: "Ao acelerar a \xE1gua, Re chega a 2.990 e o filete come\xE7a a se espalhar."
+      });
+      step("\xC1gua turbulenta", detalhe, both(1), {
+        focus: [water],
+        badge: "\xC1gua: Re = 29.900",
+        note: "Com Re = 29.900, a \xE1gua mistura o corante e deixa o regime laminar."
+      });
     }
   };
   var destilacao2 = {
     id: "pro-cena-destilacao",
-    name: "Refluxo na destila\xE7\xE3o",
-    hint: "Refluxo, est\xE1gios e carga",
+    name: "Como o refluxo muda a destila\xE7\xE3o",
+    hint: "Refluxo e vaporiza\xE7\xE3o da carga",
     build({ part, pin, step }) {
       const c = part("pro-coluna", { x: -30 });
-      pin("Destilado", c, [50, 0, 200], [40, -40]);
-      pin("Carga", c, [-150, 0, 125], [-20, -50]);
-      pin("Produto de fundo", c, [50, 0, 50], [30, 70]);
-      step("R = 1,5\xB7Rm\xEDn", { turn: -10, tilt: 76, zoom: 122 });
-      step("Perto do m\xEDnimo", { turn: 6, tilt: 80, zoom: 128 }, [[c, { fator: 1.05 }]]);
-      step("Muito refluxo", { turn: 6, tilt: 80, zoom: 128 }, [[c, { fator: 5 }]]);
-      step("Carga meio vaporizada", { turn: -10, tilt: 76, zoom: 122 }, [[c, { q: 0.5 }]]);
+      const geral = { turn: -10, tilt: 76, zoom: 125, pan: [0, 0.07] }, detalhe = { turn: -10, tilt: 76, zoom: 130, pan: [0, 0.07] };
+      pin("Carga", c, [-150, 0, 125], [-30, -55], "#4053bb", [0]);
+      pin("Destilado", c, [50, 0, 200], [45, -45], "#4053bb", [0]);
+      pin("Produto de fundo", c, [50, 0, 50], [35, 65], "#4053bb", [0]);
+      step("Coluna e produtos", geral, [], {
+        badge: "R/Rm\xEDn = 1,5 \xB7 11,7 est\xE1gios",
+        note: "A coluna separa a carga em um produto de topo e outro de fundo."
+      });
+      step("Perto do refluxo m\xEDnimo", detalhe, [[c, { fator: 1.05 }]], {
+        badge: "R/Rm\xEDn = 1,05 \xB7 19,8 est\xE1gios",
+        note: "Ao baixar o refluxo para 1,05\xB7Rm\xEDn, a coluna precisa de 19,8 est\xE1gios te\xF3ricos."
+      });
+      step("Refluxo alto", detalhe, [[c, { fator: 5 }]], {
+        badge: "R/Rm\xEDn = 5 \xB7 7,68 est\xE1gios",
+        note: "Com refluxo cinco vezes o m\xEDnimo, o c\xE1lculo mostra 7,68 est\xE1gios te\xF3ricos."
+      });
     }
   };
   var controle = {
     id: "pro-cena-pid",
-    name: "Sintonia PID",
-    hint: "O que muda em cada a\xE7\xE3o",
+    name: "Como cada a\xE7\xE3o do PID responde",
+    hint: "P, PI e PID comparados",
     build({ part, pin, step }) {
-      const c = part("pro-pid", { x: -20, params: { acao: "P", Kc: 3, Ti: 70, Td: 12 } });
-      pin("V\xE1lvula", c, [-115, 0, 189], [-30, -40]);
-      pin("Controlador", c, [-115, 0, 76], [-60, 70]);
-      pin("Sensor de n\xEDvel", c, [-66, 0, 82], [30, 120]);
-      step("P: sobra erro", { turn: -10, tilt: 76, zoom: 124 });
-      step("PI: erro vai a zero", { turn: -10, tilt: 76, zoom: 124 }, [[c, { acao: "PI", Kc: 5 }]]);
-      step("PI com ganho alto", { turn: 6, tilt: 80, zoom: 128 }, [[c, { acao: "PI", Kc: 14, Ti: 25 }]]);
-      step("PID amortece", { turn: 6, tilt: 80, zoom: 128 }, [[c, { acao: "PID", Kc: 14, Ti: 25 }]]);
+      const c = part("pro-pid", { x: -20, params: { acao: "P", Kc: 5, Ti: 60, Td: 10, sp: 55, carga: 40 } });
+      const geral = { turn: -10, tilt: 76, zoom: 130 }, detalhe = { turn: -10, tilt: 76, zoom: 190, pan: [-0.16, 0.02] };
+      pin("Controlador", c, [-115, 0, 76], [-65, 70], "#4053bb", [0]);
+      pin("V\xE1lvula", c, [-115, 0, 189], [-30, -45], "#4053bb", [0]);
+      pin("Sensor", c, [-66, 0, 82], [30, 115], "#4053bb", [0]);
+      step("Proporcional, ganho baixo", geral, [], {
+        badge: "P \xB7 Kc = 5 \xB7 erro final = 4,3 %",
+        note: "O sensor mede o n\xEDvel e a a\xE7\xE3o P abre a v\xE1lvula na medida do erro; o n\xEDvel para abaixo do desejado."
+      });
+      step("Proporcional, ganho alto", detalhe, [[c, { acao: "P", Kc: 20 }]], {
+        badge: "P \xB7 Kc = 20 \xB7 erro final = 1,2 %",
+        note: "Aumentar o ganho reduz o erro, mas n\xE3o o elimina, e o n\xEDvel sobe demais antes de acomodar (sobressinal de 17 %)."
+      });
+      step("A\xE7\xE3o integral", detalhe, [[c, { acao: "PI", Kc: 20 }]], {
+        badge: "PI \xB7 erro final = 0 % \xB7 acomoda em 175 s",
+        note: "A integral acumula o erro at\xE9 zer\xE1-lo, mas o n\xEDvel ainda ultrapassa e oscila."
+      });
+      step("A\xE7\xE3o derivativa", detalhe, [[c, { acao: "PID", Kc: 20 }]], {
+        badge: "PID \xB7 sobressinal 18 % \u2192 5,5 % \xB7 86 s",
+        note: "A derivativa freia a subida: o n\xEDvel quase n\xE3o ultrapassa e acomoda na metade do tempo."
+      });
     }
   };
   var processos_default = {
@@ -9803,7 +10171,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     scenes: [fluxograma, bombeamento, reatores, reynolds, destilacao2, controle]
   };
 
-  // src/catalog/mecanica.js
+  // ../../src/lib/cenas3d/catalog/mecanica.js
   var TRACAO = palette.blue;
   var COMPRESSAO = palette.red;
   var CARGA = palette.green;
@@ -9843,8 +10211,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     }
     return x;
   }
-  function chapa(k, contorno, furos, espessura, color, opts = {}) {
-    const pt = ([x, y]) => new k.T.Vector2(x, y), shape = new k.T.Shape(contorno.map(pt));
+  function chapa(k, contorno2, furos, espessura, color, opts = {}) {
+    const pt = ([x, y]) => new k.T.Vector2(x, y), shape = new k.T.Shape(contorno2.map(pt));
     for (const furo of furos) shape.holes.push(new k.T.Path(furo.map(pt)));
     const geometry = new k.T.ExtrudeGeometry(shape, { depth: espessura, bevelEnabled: false });
     geometry.translate(0, 0, -espessura / 2).rotateX(Math.PI / 2);
@@ -9894,8 +10262,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     geometry.computeVertexNormals();
     return k.mesh(geometry, color, { look: "flat", double: true, opacity: 0.35, ...opts });
   }
-  function corte(k, contorno, inicio, arco, color, opts = {}) {
-    const g3 = k.group(opts.at, opts.to), pts = contorno.map(([r, z]) => new k.T.Vector2(r, z)), look = { ...opts, at: void 0, to: g3, double: true };
+  function corte(k, contorno2, inicio, arco, color, opts = {}) {
+    const g3 = k.group(opts.at, opts.to), pts = contorno2.map(([r, z]) => new k.T.Vector2(r, z)), look = { ...opts, at: void 0, to: g3, double: true };
     k.mesh(new k.T.LatheGeometry([...pts, pts[0]], opts.sides ?? 48, inicio, arco).rotateX(Math.PI / 2), color, look);
     for (const a of [inicio, inicio + arco])
       k.mesh(
@@ -9906,14 +10274,14 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return g3;
   }
   function seta(k, [x, y, z], r, antihorario, color, opts = {}) {
-    const s = antihorario ? 1 : -1, em = (a) => [x + s * r * Math.cos(a), y, z + r * Math.sin(a)], fim = (opts.fim ?? 190) * rad3, g3 = k.group(void 0, opts.to);
+    const s = antihorario ? 1 : -1, em2 = (a) => [x + s * r * Math.cos(a), y, z + r * Math.sin(a)], fim = (opts.fim ?? 190) * rad3, g3 = k.group(void 0, opts.to);
     k.tube(
-      faixa2(20, (u) => em((opts.de ?? -40) * rad3 + u * (fim - (opts.de ?? -40) * rad3))),
+      faixa2(20, (u) => em2((opts.de ?? -40) * rad3 + u * (fim - (opts.de ?? -40) * rad3))),
       opts.r ?? 1.1,
       color,
       { look: "glow", to: g3 }
     );
-    const p = em(fim);
+    const p = em2(fim);
     k.arrow(p, [p[0] - s * 7 * Math.sin(fim), y, p[2] + 7 * Math.cos(fim)], color, { r: opts.r ?? 1.1, to: g3 });
     return g3;
   }
@@ -9954,7 +10322,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     [-b, -h + t]
   ];
   function calcularViga({ apoio: apoio2, carga, P: P2, q, L, pos, mat, I: I2 }) {
-    const EI = MODULO[mat] * I2 * 0.01, a = L * pos / 100, b = L - a, p = carga === "q" ? 0 : P2, w = carga === "p" ? 0 : q, S = p * b + w * L * L / 2, T2 = p * b * b / 2 + w * L ** 3 / 6, Y = p * b ** 3 / 6 + w * L ** 4 / 24;
+    const EI = MODULO[mat] * I2 * 0.01, a = L * pos / 100, b = L - a, p = carga === "q" ? 0 : P2, w = carga === "p" ? 0 : q, S = p * b + w * L * L / 2, T3 = p * b * b / 2 + w * L ** 3 / 6, Y = p * b ** 3 / 6 + w * L ** 4 / 24;
     let R0, M0 = 0, giro = 0;
     if (apoio2 === "bi") {
       R0 = S / L;
@@ -9966,8 +10334,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       R0 = 3 * (S * L * L / 2 - Y) / L ** 3;
       M0 = S - R0 * L;
     } else {
-      R0 = 12 * (T2 * L / 2 - Y) / L ** 3;
-      M0 = T2 / L - R0 * L / 2;
+      R0 = 12 * (T3 * L / 2 - Y) / L ** 3;
+      M0 = T3 / L - R0 * L / 2;
     }
     const pos0 = (x) => Math.max(0, x - a), V = (x, depois = x > a) => R0 - w * x - (depois ? p : 0), M = (x) => M0 + R0 * x - p * pos0(x) - w * x * x / 2, y = (x) => (giro * x + M0 * x * x / 2 + R0 * x ** 3 / 6 - p * pos0(x) ** 3 / 6 - w * x ** 4 / 24) / EI;
     const xs = faixa2(60, (u) => u * L);
@@ -10221,14 +10589,14 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     },
     model: (v) => "\u03A3Fx = \u03A3Fy = 0 em cada n\xF3, resolvido em conjunto. N\xF3s rotulados, sem peso pr\xF3prio. Azul: tra\xE7\xE3o; vermelho: compress\xE3o; cinza: barra sem esfor\xE7o. Grossura proporcional \xE0 for\xE7a." + (v.onde === "um" && v.no > v.n - 1 ? " O n\xF3 pedido n\xE3o existe; a carga foi para o \xFAltimo n\xF3 interno." : ""),
     build(k, v) {
-      const n = +v.n, r = calcularTrelica({ ...v, n }), s = 190 / v.L, z0 = 46, fundo = 19, em = (i, y) => [(r.nos[i][0] - v.L / 2) * s, y, z0 + r.nos[i][1] * s], maior = Math.max(...r.barras.map((b) => Math.abs(b.N))), cor = (N) => N === 0 ? palette.steel : N > 0 ? TRACAO : COMPRESSAO;
+      const n = +v.n, r = calcularTrelica({ ...v, n }), s = 190 / v.L, z0 = 46, fundo = 19, em2 = (i, y) => [(r.nos[i][0] - v.L / 2) * s, y, z0 + r.nos[i][1] * s], maior = Math.max(...r.barras.map((b) => Math.abs(b.N))), cor = (N2) => N2 === 0 ? palette.steel : N2 > 0 ? TRACAO : COMPRESSAO;
       for (const y of [-fundo, fundo]) {
         for (const b of r.barras)
-          k.rod(em(b.a, y), em(b.b, y), 0.9 + 2.3 * Math.abs(b.N) / maior, cor(b.N), { sides: 14 });
-        r.nos.forEach((_, i) => k.cylinder(3.6, 5.4, palette.dark, { axis: "y", at: em(i, y), sides: 20 }));
+          k.rod(em2(b.a, y), em2(b.b, y), 0.9 + 2.3 * Math.abs(b.N) / maior, cor(b.N), { sides: 14 });
+        r.nos.forEach((_, i) => k.cylinder(3.6, 5.4, palette.dark, { axis: "y", at: em2(i, y), sides: 20 }));
       }
-      for (let i = 0; i <= n; i++) k.rod(em(i, -fundo), em(i, fundo), 1.4, palette.steel, { sides: 10 });
-      r.nos.forEach((_, i) => i > n && k.rod(em(i, -fundo), em(i, fundo), 0.9, palette.steel, { sides: 10 }));
+      for (let i = 0; i <= n; i++) k.rod(em2(i, -fundo), em2(i, fundo), 1.4, palette.steel, { sides: 10 });
+      r.nos.forEach((_, i) => i > n && k.rod(em2(i, -fundo), em2(i, fundo), 0.9, palette.steel, { sides: 10 }));
       k.box(190, 30, 2, "#59667a", { at: [0, 0, z0 + 2.6] });
       for (let i = 0; i < 9; i++) k.box(10, 1, 0.5, palette.white, { at: [(i - 4) * 20, 0, z0 + 3.8], round: 0.1 });
       for (const lado of [-1, 1]) {
@@ -10238,14 +10606,14 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       }
       r.cargas.forEach((p, i) => {
         if (!p) return;
-        const [x, , z] = em(i, 0);
+        const [x, , z] = em2(i, 0);
         k.arrow([x, -fundo, z - 5], [x, -fundo, z - 17 - v.P * 0.11], CARGA, { r: 1.5 });
       });
       const alvo = v.onde === "um" ? clamp5(Math.round(v.no), 1, n - 1) : n / 2;
-      k.label("P = " + num(v.P) + " kN", [em(alvo, 0)[0], -fundo - 2, z0 - 25 - v.P * 0.11], { size: 8, color: CARGA });
+      k.label("P = " + num(v.P) + " kN", [em2(alvo, 0)[0], -fundo - 2, z0 - 25 - v.P * 0.11], { size: 8, color: CARGA });
       if (v.valores)
         for (const b of r.barras) {
-          const p = em(b.a, -fundo - 4), q = em(b.b, 0);
+          const p = em2(b.a, -fundo - 4), q = em2(b.b, 0);
           k.label(num(b.N), [(p[0] + q[0]) / 2, p[1], (p[2] + q[2]) / 2], { size: 6.5, color: cor(b.N) });
         }
     }
@@ -10349,18 +10717,18 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     },
     model: "M\xE9todo da rigidez com K\xB7u = F, barras de a\xE7o iguais, n\xF3s r\xEDgidos, \xE1rea de 80 cm\xB2 e sem efeito de segunda ordem. O momento \xE9 desenhado no lado tracionado.",
     build(k, v) {
-      const r = calcularPortico(v), s = 18, amp = flechaPortico(v, r), z0 = 20, em = (b, x) => [(b.x1 + b.c * x - v.L / 2) * s, z0 + (b.z1 + b.s * x) * s];
+      const r = calcularPortico(v), s = 18, amp = flechaPortico(v, r), z0 = 20, em2 = (b, x) => [(b.x1 + b.c * x - v.L / 2) * s, z0 + (b.z1 + b.s * x) * s];
       k.box(v.L * s + 60, 50, 2, palette.light, { at: [0, 0, -1] });
       const rotas = r.barras.map(
         (b) => faixa2(24, (t) => {
-          const [x, z] = em(b, t * b.l), [dx, dz] = b.desloc(t * b.l);
+          const [x, z] = em2(b, t * b.l), [dx, dz] = b.desloc(t * b.l);
           return [x + dx * amp * s, z + dz * amp * s];
         })
       );
       for (const rota of rotas) varrido(k, secaoI(4.5, 4.5, 1.6), rota, palette.steel, { look: "metal" });
       for (const [x, z] of [rotas[1][0], rotas[1].at(-1)]) k.box(10, 10, 10, palette.dark, { at: [x, 0, z] });
       k.line(
-        [em(r.barras[0], 0), em(r.barras[1], 0), em(r.barras[2], 0), em(r.barras[2], v.h)].map(([x, z]) => [x, -7, z]),
+        [em2(r.barras[0], 0), em2(r.barras[1], 0), em2(r.barras[2], 0), em2(r.barras[2], v.h)].map(([x, z]) => [x, -7, z]),
         palette.black,
         { dashed: true }
       );
@@ -10391,7 +10759,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       for (const b of r.barras) {
         const pe = [], ponta = [];
         for (const t of faixa2(40, (u) => u)) {
-          const M = b.M(t * b.l), [x, z] = em(b, t * b.l), d = -M / r.maior * 24, p = [x - b.s * d, -8, z + b.c * d];
+          const M = b.M(t * b.l), [x, z] = em2(b, t * b.l), d = -M / r.maior * 24, p = [x - b.s * d, -8, z + b.c * d];
           pe.push([x, -8, z]);
           ponta.push(p);
           if (Math.abs(M) > Math.abs(pico.M) + 1e-6) pico = { M, p };
@@ -10497,25 +10865,25 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   };
   function calcularPerfil({ forma, h, b, tw, tf, M }) {
     const w = Math.min(tw, b * 0.45), t = Math.min(tf, h * 0.45), alma = h - 2 * t;
-    let partes, contorno, furos = [];
+    let partes, contorno2, furos = [];
     if (forma === "i") {
       partes = [[b, t, 0, t / 2], [w, alma, 0, h / 2], [b, t, 0, h - t / 2]];
-      contorno = [[-b / 2, 0], [b / 2, 0], [b / 2, t], [w / 2, t], [w / 2, h - t], [b / 2, h - t], [b / 2, h], [-b / 2, h], [-b / 2, h - t], [-w / 2, h - t], [-w / 2, t], [-b / 2, t]];
+      contorno2 = [[-b / 2, 0], [b / 2, 0], [b / 2, t], [w / 2, t], [w / 2, h - t], [b / 2, h - t], [b / 2, h], [-b / 2, h], [-b / 2, h - t], [-w / 2, h - t], [-w / 2, t], [-b / 2, t]];
     } else if (forma === "t") {
       partes = [[w, h - t, 0, (h - t) / 2], [b, t, 0, h - t / 2]];
-      contorno = [[-w / 2, 0], [w / 2, 0], [w / 2, h - t], [b / 2, h - t], [b / 2, h], [-b / 2, h], [-b / 2, h - t], [-w / 2, h - t]];
+      contorno2 = [[-w / 2, 0], [w / 2, 0], [w / 2, h - t], [b / 2, h - t], [b / 2, h], [-b / 2, h], [-b / 2, h - t], [-w / 2, h - t]];
     } else if (forma === "u") {
       partes = [[b, t, 0, t / 2], [w, alma, w / 2 - b / 2, h / 2], [b, t, 0, h - t / 2]];
-      contorno = [[-b / 2, 0], [b / 2, 0], [b / 2, t], [w - b / 2, t], [w - b / 2, h - t], [b / 2, h - t], [b / 2, h], [-b / 2, h]];
+      contorno2 = [[-b / 2, 0], [b / 2, 0], [b / 2, t], [w - b / 2, t], [w - b / 2, h - t], [b / 2, h - t], [b / 2, h], [-b / 2, h]];
     } else {
-      contorno = [[-b / 2, 0], [b / 2, 0], [b / 2, h], [-b / 2, h]];
+      contorno2 = [[-b / 2, 0], [b / 2, 0], [b / 2, h], [-b / 2, h]];
       if (forma === "caixao") {
         partes = [[b, t, 0, t / 2], [w, alma, w / 2 - b / 2, h / 2], [w, alma, b / 2 - w / 2, h / 2], [b, t, 0, h - t / 2]];
         furos = [[[w - b / 2, t], [b / 2 - w, t], [b / 2 - w, h - t], [w - b / 2, h - t]]];
       } else partes = [[b, h, 0, h / 2]];
     }
     const A = partes.reduce((s, [B, H]) => s + B * H, 0), xc = partes.reduce((s, [B, H, x]) => s + B * H * x, 0) / A, zc = partes.reduce((s, [B, H, , z]) => s + B * H * z, 0) / A, Ix = partes.reduce((s, [B, H, , z]) => s + B * H ** 3 / 12 + B * H * (z - zc) ** 2, 0), Iy = partes.reduce((s, [B, H, x]) => s + H * B ** 3 / 12 + B * H * (x - xc) ** 2, 0);
-    return { partes, contorno, furos, A, xc, zc, Ix, Iy, sigma: (z) => -M * 1e6 * (z - zc) / Ix };
+    return { partes, contorno: contorno2, furos, A, xc, zc, Ix, Iy, sigma: (z) => -M * 1e6 * (z - zc) / Ix };
   }
   var perfil = {
     id: "mec-perfil",
@@ -10606,15 +10974,15 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     ],
     model: "V\xEDnculos no plano xz. Cada movimento impedido gera uma rea\xE7\xE3o na mesma dire\xE7\xE3o.",
     build(k, { tipo, reacoes, mover }) {
-      const z0 = 34, esquerda = tipo === "engaste" || tipo === "guiado", x0 = esquerda ? -44 : 0, corpo = k.group([x0, 0, z0]);
+      const z0 = 34, esquerda = tipo === "engaste" || tipo === "guiado", x0 = esquerda ? -44 : 0, corpo2 = k.group([x0, 0, z0]);
       k.box(130, 44, 4, palette.light, { at: [0, 0, 2] });
-      const barra2 = varrido(k, secaoI(5.5, 7, 2), esquerda ? [[0, 0], [96, 0]] : [[-52, 0], [52, 0]], palette.steel, { look: "metal", to: corpo });
+      const barra2 = varrido(k, secaoI(5.5, 7, 2), esquerda ? [[0, 0], [96, 0]] : [[-52, 0], [52, 0]], palette.steel, { look: "metal", to: corpo2 });
       const rolos = [];
       if (tipo === "fixo") {
         apoioFixo(k, 0, z0 - 7, k.group([0, 0, 0]));
         k.box(34, 28, 6, CONCRETO, { at: [0, 0, 6] });
       } else if (tipo === "movel") {
-        const g3 = k.group([0, 0, -z0], corpo);
+        const g3 = k.group([0, 0, -z0], corpo2);
         k.prism([[-9, -10], [9, -10], [1.6, 0], [-1.6, 0]], 13, palette.steel, { plane: "xz", at: [0, 0, z0 - 7], to: g3, look: "metal" });
         k.cylinder(2.6, 17, palette.yellow, { axis: "y", at: [0, 0, z0 - 8.5], to: g3 });
         for (const i of [-1, 1]) rolos.push(k.cylinder(3.4, 15, palette.brass, { axis: "y", at: [i * 5.5, 0, 13.6], look: "metal" }));
@@ -10646,7 +11014,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       if (!mover || tipo === "engaste") return;
       return (t) => {
         const s = Math.sin(t * 1.6), dx = tipo === "fixo" ? 0 : 9 * s;
-        corpo.position.x = x0 + dx;
+        corpo2.position.x = x0 + dx;
         if (tipo !== "guiado") barra2.rotation.y = 0.11 * Math.sin(t * 1.6 + 1.2);
         for (const [i, r] of rolos.entries())
           if (r !== rolos.at(-1) || tipo === "guiado") {
@@ -10751,9 +11119,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     }
   };
   var EIXOS = { aco: ["A\xE7o", 80, 145], aluminio: ["Alum\xEDnio", 26, 160], latao: ["Lat\xE3o", 38, 70] };
-  function calcularTorcao({ T: T2, L, d, vazio, mat }) {
-    const R2 = d / 2e3, r = R2 * vazio, J = Math.PI * (R2 ** 4 - r ** 4) / 2, G = EIXOS[mat][1] * 1e9, teta = T2 * L / (G * J);
-    return { J, teta, tau: T2 * R2 / J / 1e6, dentro: T2 * r / J / 1e6, amp: ampliacao(teta / rad3, 10, 60) };
+  function calcularTorcao({ T: T3, L, d, vazio, mat }) {
+    const R2 = d / 2e3, r = R2 * vazio, J = Math.PI * (R2 ** 4 - r ** 4) / 2, G = EIXOS[mat][1] * 1e9, teta = T3 * L / (G * J);
+    return { J, teta, tau: T3 * R2 / J / 1e6, dentro: T3 * r / J / 1e6, amp: ampliacao(teta / rad3, 10, 60) };
   }
   var torcao = {
     id: "mec-torcao",
@@ -10779,19 +11147,19 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     },
     model: "\u03B8 = TL/(GJ) e \u03C4 = Tr/J, eixo circular em regime el\xE1stico. Cada reta da superf\xEDcie vira uma h\xE9lice; a se\xE7\xE3o continua plana.",
     build(k, v) {
-      const r = calcularTorcao(v), W = 60 + 34 * v.L, R2 = 5 + v.d * 0.2, dentro = R2 * v.vazio, z0 = 44, x0 = -W / 2, giro = r.teta * r.amp, em = (u, a, raio = R2) => [x0 + u * W, -raio * Math.cos(a), z0 + raio * Math.sin(a)], hel = (u, a) => a - giro * u;
+      const r = calcularTorcao(v), W = 60 + 34 * v.L, R2 = 5 + v.d * 0.2, dentro = R2 * v.vazio, z0 = 44, x0 = -W / 2, giro = r.teta * r.amp, em2 = (u, a, raio = R2) => [x0 + u * W, -raio * Math.cos(a), z0 + raio * Math.sin(a)], hel = (u, a) => a - giro * u;
       k.box(12, 74, 88, CONCRETO, { at: [x0 - 6, 0, 44] });
       k.box(W + 50, 74, 4, palette.light, { at: [6, 0, -2] });
       for (const y of [-26, 26])
         for (const z of [18, 70]) k.cylinder(2.6, 3, palette.dark, { axis: "x", at: [x0 + 1, y, z], sides: 6 });
       k.cylinder(R2 + 7, 5, palette.dark, { axis: "x", at: [x0 + 2.5, 0, z0] });
-      k.surface((u, w) => em(u, w * 2 * Math.PI), palette.light, { nu: 1, nv: 56, look: "metal" });
-      if (dentro) k.surface((u, w) => em(u, w * 2 * Math.PI, dentro), palette.steel, { nu: 1, nv: 40 });
+      k.surface((u, w) => em2(u, w * 2 * Math.PI), palette.light, { nu: 1, nv: 56, look: "metal" });
+      if (dentro) k.surface((u, w) => em2(u, w * 2 * Math.PI, dentro), palette.steel, { nu: 1, nv: 40 });
       const n = 12;
       for (let i = 0; i < n; i++)
-        k.tube(faixa2(16, (u) => em(u, hel(u, i / n * 2 * Math.PI), R2 + 0.1)), i ? 0.4 : 1.1, i ? palette.dark : palette.red, { sides: 6, smooth: true });
+        k.tube(faixa2(16, (u) => em2(u, hel(u, i / n * 2 * Math.PI), R2 + 0.1)), i ? 0.4 : 1.1, i ? palette.dark : palette.red, { sides: 6, smooth: true });
       for (let i = 1; i < 8; i++) k.torus(R2 + 0.1, 0.35, palette.dark, { axis: "x", at: [x0 + i / 8 * W, 0, z0] });
-      k.line([em(0, 0, R2 + 0.6), em(1, 0, R2 + 0.6)], palette.red, { dashed: true });
+      k.line([em2(0, 0, R2 + 0.6), em2(1, 0, R2 + 0.6)], palette.red, { dashed: true });
       const xf = x0 + W;
       const claro = new k.T.Color("#f3f0ff"), forte = new k.T.Color(CORTANTE);
       k.surface(
@@ -10856,20 +11224,20 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     },
     model: "Estado plano de tens\xF5es. Tra\xE7\xE3o positiva; \u03C4 positivo aponta para +y na face +x. Com \u03C4 para baixo no gr\xE1fico, girar o elemento de \u03B8 anti-hor\xE1rio gira o di\xE2metro de 2\u03B8 no mesmo sentido.",
     build(k, v) {
-      const r = calcularMohr(v), g3 = k.group([-68, 0, 78]), lado = 21, fr = 0, s = 0.17, corpo = k.group(void 0, g3);
+      const r = calcularMohr(v), g3 = k.group([-68, 0, 78]), lado = 21, fr = 0, s = 0.17, corpo2 = k.group(void 0, g3);
       k.box(60, 44, 5, palette.dark, { at: [-68, 12, 2.5] });
       k.rod([-68, 22, 5], [-68, 22, 78], 2.6, palette.steel, { look: "metal" });
       k.rod([-68, 8, 78], [-68, 24, 78], 4, palette.steel, { look: "metal" });
-      corpo.rotation.y = -v.ang * rad3;
-      k.box(2 * lado, 16, 2 * lado, palette.light, { to: corpo });
-      k.line([[0, -9, 0], [lado, -9, 0]], palette.black, { to: corpo });
+      corpo2.rotation.y = -v.ang * rad3;
+      k.box(2 * lado, 16, 2 * lado, palette.light, { to: corpo2 });
+      k.line([[0, -9, 0], [lado, -9, 0]], palette.black, { to: corpo2 });
       k.line([[-58, -8.6, 0], [58, -8.6, 0]], "#7c8799", { dashed: true, to: g3 });
       const normal = (dir, sigma) => {
         const l = Math.abs(sigma) * s;
         if (l < 0.3) return;
         for (const o of [-1, 1]) {
           const a = dir.map((c2) => c2 * o * (lado + 3)), b = dir.map((c2) => c2 * o * (lado + 3 + l + 6));
-          k.arrow(sigma > 0 ? a : b, sigma > 0 ? b : a, sigma > 0 ? TRACAO : COMPRESSAO, { to: corpo, r: 2 });
+          k.arrow(sigma > 0 ? a : b, sigma > 0 ? b : a, sigma > 0 ? TRACAO : COMPRESSAO, { to: corpo2, r: 2 });
         }
       };
       normal([1, 0, 0], r.sn);
@@ -10877,8 +11245,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       const c = Math.sign(r.tn) * Math.min(lado - 2, 5 + Math.abs(r.tn) * 0.14);
       if (Math.abs(r.tn) > 0.5)
         for (const o of [-1, 1]) {
-          k.arrow([o * (lado + 2.5), -5 + fr, -c * o], [o * (lado + 2.5), -5 + fr, c * o], CORTANTE, { to: corpo, r: 1.4 });
-          k.arrow([-c * o, -5 + fr, o * (lado + 2.5)], [c * o, -5 + fr, o * (lado + 2.5)], CORTANTE, { to: corpo, r: 1.4 });
+          k.arrow([o * (lado + 2.5), -5 + fr, -c * o], [o * (lado + 2.5), -5 + fr, c * o], CORTANTE, { to: corpo2, r: 1.4 });
+          k.arrow([-c * o, -5 + fr, o * (lado + 2.5)], [c * o, -5 + fr, o * (lado + 2.5)], CORTANTE, { to: corpo2, r: 1.4 });
         }
       const A = 122;
       for (const x of [-1, 1]) k.rod([62 + x * 50, 8, 0], [62 + x * 50, 8, 30], 1.6, palette.steel);
@@ -10887,7 +11255,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         A,
         A,
         (ctx, w, h) => {
-          const u = w / A, alcance = Math.max(20, Math.abs(r.C) + r.R, r.R) * 1.28, e = w / 2 / alcance, X = (x) => w / 2 + x * e, Y = (y) => h / 2 + y * e, texto = (t, x, y, cor, tam = 6.5, al = "center") => {
+          const u = w / A, alcance = Math.max(20, Math.abs(r.C) + r.R, r.R) * 1.28, e = w / 2 / alcance, X = (x) => w / 2 + x * e, Y = (y) => h / 2 + y * e, texto2 = (t, x, y, cor, tam = 6.5, al = "center") => {
             ctx.font = `600 ${tam * u}px system-ui, sans-serif`;
             ctx.textAlign = al;
             ctx.textBaseline = "middle";
@@ -10908,8 +11276,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           };
           reta([4 * u, h / 2], [w - 4 * u, h / 2], "#39455c", 0.6);
           reta([w / 2, 4 * u], [w / 2, h - 4 * u], "#39455c", 0.6);
-          texto("\u03C3", w - 7 * u, h / 2 - 6 * u, "#39455c", 8);
-          texto("\u03C4", w / 2 + 6 * u, h - 8 * u, "#39455c", 8);
+          texto2("\u03C3", w - 7 * u, h / 2 - 6 * u, "#39455c", 8);
+          texto2("\u03C4", w / 2 + 6 * u, h - 8 * u, "#39455c", 8);
           ctx.beginPath();
           ctx.arc(X(r.C), Y(0), r.R * e, 0, 7);
           ctx.fillStyle = "#6f52d91c";
@@ -10921,16 +11289,16 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           reta([X(r.sn), Y(r.tn)], [X(r.st), Y(-r.tn)], palette.black, 1);
           ponto(X(r.C), Y(0), "#39455c", 1.4);
           for (const x of [r.C + r.R, r.C - r.R]) ponto(X(x), Y(0), palette.yellow, 2.2);
-          texto(num(r.C + r.R), X(r.C + r.R) + 2 * u, Y(0) - 6 * u, "#8a5a00", 6, "center");
-          if (r.R > alcance * 0.12) texto(num(r.C - r.R), X(r.C - r.R) - 2 * u, Y(0) - 6 * u, "#8a5a00", 6, "center");
+          texto2(num(r.C + r.R), X(r.C + r.R) + 2 * u, Y(0) - 6 * u, "#8a5a00", 6, "center");
+          if (r.R > alcance * 0.12) texto2(num(r.C - r.R), X(r.C - r.R) - 2 * u, Y(0) - 6 * u, "#8a5a00", 6, "center");
           ponto(X(r.st), Y(-r.tn), palette.teal);
           ponto(X(r.sn), Y(r.tn), palette.red);
           const fora = (x, y) => {
             const dx = X(x) - X(r.C), dy = Y(y) - Y(0), l = Math.hypot(dx, dy) || 1;
             return [X(x) + dx / l * 8 * u, Y(y) + dy / l * 8 * u + (l === 1 ? 9 * u : 0)];
           };
-          texto("x\u2032", ...fora(r.sn, r.tn), palette.red, 8);
-          if (r.R > 1e-9) texto("y\u2032", ...fora(r.st, -r.tn), palette.teal, 8);
+          texto2("x\u2032", ...fora(r.sn, r.tn), palette.red, 8);
+          if (r.R > 1e-9) texto2("y\u2032", ...fora(r.st, -r.tn), palette.teal, 8);
         },
         { at: [62, 6.2, 86] }
       );
@@ -11003,8 +11371,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       const lp = 5 + 1.2 * v.p ** 0.8;
       for (const x of meio ? [-12, -28, -44] : [-R2 * 0.3, -R2 * 0.62])
         for (const a of [100, 135, 170, 205, 240, 275]) {
-          const raio = (meio ? R2 : Math.sqrt(R2 * R2 - x * x)) - 0.8, em = (q) => [x, -q * Math.cos(a * rad3), z0 + q * Math.sin(a * rad3)];
-          k.arrow(em(Math.max(1, raio - lp)), em(raio), CARGA, { r: 0.9 });
+          const raio = (meio ? R2 : Math.sqrt(R2 * R2 - x * x)) - 0.8, em2 = (q) => [x, -q * Math.cos(a * rad3), z0 + q * Math.sin(a * rad3)];
+          k.arrow(em2(Math.max(1, raio - lp)), em2(raio), CARGA, { r: 0.9 });
         }
       const xe = meio ? 20 : R2 * 0.45, ae = 48 * rad3, raioEm2 = (x) => (meio ? R2 : Math.sqrt(Math.max(1, (R2 + esp) ** 2 - x * x)) - esp) + esp + 0.5, sup2 = (x, a, e = 0) => [x, -(raioEm2(x) + e) * Math.cos(a), z0 + (raioEm2(x) + e) * Math.sin(a)], m = 7, da = m / (R2 + esp);
       k.surface((a, b) => sup2(xe + (a - 0.5) * 2 * m, ae + (b - 0.5) * 2 * da), palette.yellow, { nu: 10, nv: 10 });
@@ -11497,7 +11865,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         const x = (B[0] - A[0]) / v.b, z = (B[1] - A[1]) / v.b;
         return [(A[0] + B[0]) / 2 - v.alt * z, (A[1] + B[1]) / 2 + v.alt * x];
       };
-      const fases = faixa2(160, (u) => r.posicao(u * 2 * Math.PI)), baixo = r.monta ? Math.min(0, ...fases.flatMap((f) => [f.A[1], f.B[1], P2(f)[1]])) : 0, z0 = 20 - baixo * s, em = ([x, z], y) => [x * s - meio, y, z0 + z * s];
+      const fases = faixa2(160, (u) => r.posicao(u * 2 * Math.PI)), baixo = r.monta ? Math.min(0, ...fases.flatMap((f) => [f.A[1], f.B[1], P2(f)[1]])) : 0, z0 = 20 - baixo * s, em2 = ([x, z], y) => [x * s - meio, y, z0 + z * s];
       k.box(Math.max(90, v.d * s + 50), 46, 6, palette.dark, { at: [0, 8, 3] });
       for (const x of [-1, 1]) {
         k.box(12, 6, z0 + 2, "#59667a", { at: [x * meio, 20, (z0 + 2) / 2 + 3] });
@@ -11516,11 +11884,11 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         k.label("N\xE3o fecha: uma barra \xE9 maior que a soma das outras", [0, -20, z0 + Math.max(v.a, v.c) * s + 18], { size: 8, color: palette.red });
         return;
       }
-      k.line(fases.map((f) => em(P2(f), -13)), palette.purple, {});
-      k.tube(fases.map((f) => em(P2(f), -13)), 0.6, palette.purple, { sides: 6 });
+      k.line(fases.map((f) => em2(P2(f), -13)), palette.purple, {});
+      k.tube(fases.map((f) => em2(P2(f), -13)), 0.6, palette.purple, { sides: 6 });
       const pinoA = k.cylinder(2.4, 13, palette.light, { axis: "y", look: "metal" }), pinoB = k.cylinder(2.4, 13, palette.light, { axis: "y", look: "metal" }), lados = v.alt > 6 ? [0, 1].map(() => k.rod([0, 0, 0], [0, 0, 1], 1.4, palette.teal, { look: "metal" })) : [], ponto = k.sphere(3, palette.purple, { look: "glow" });
       return (t) => {
-        const f = r.posicao((v.rpm / 60 * 2 * Math.PI * t + 0.9) % (2 * Math.PI)), A = em(f.A, -4), B = em(f.B, -4), p = em(P2(f), -4);
+        const f = r.posicao((v.rpm / 60 * 2 * Math.PI * t + 0.9) % (2 * Math.PI)), A = em2(f.A, -4), B = em2(f.B, -4), p = em2(P2(f), -4);
         ma.rotation.y = -f.th;
         mb.position.set(...A);
         mb.rotation.y = -Math.atan2(f.B[1] - f.A[1], f.B[0] - f.A[0]);
@@ -11654,8 +12022,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       [25 * esp * 0.9 * H, ponta + esp / 2],
       [25 * esp * B, B / 2],
       [gama * talao * 0.9 * H, B - talao / 2]
-    ], N = pesos.reduce((s, [w]) => s + w, 0), Mr = pesos.reduce((s, [w, x]) => s + w * x, 0);
-    return { K, E, z: Mt / E, B, ponta, esp, talao, N, tomba: Mr / Mt, desliza: N * Math.tan(f) / E, topo: K * q, base: K * (q + gama * H) };
+    ], N2 = pesos.reduce((s, [w]) => s + w, 0), Mr = pesos.reduce((s, [w, x]) => s + w * x, 0);
+    return { K, E, z: Mt / E, B, ponta, esp, talao, N: N2, tomba: Mr / Mt, desliza: N2 * Math.tan(f) / E, topo: K * q, base: K * (q + gama * H) };
   }
   var muro = {
     id: "mec-muro",
@@ -11721,9 +12089,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       k.label(num(v.H) + " m", [xc, -1, piso + alto / 2], { size: 9 });
     }
   };
-  function calcularEdificio({ N, m, kp, excita, f, zeta }) {
-    const w0 = Math.sqrt(kp * 1e6 / (m * 1e3)), modos = Array.from({ length: N }, (_, j) => {
-      const a = (2 * j + 1) * Math.PI / (2 * N + 1), phi = Array.from({ length: N }, (_2, i) => Math.sin((i + 1) * a)), soma = phi.reduce((s, p) => s + p, 0), quad = phi.reduce((s, p) => s + p * p, 0);
+  function calcularEdificio({ N: N2, m, kp, excita, f, zeta }) {
+    const w0 = Math.sqrt(kp * 1e6 / (m * 1e3)), modos = Array.from({ length: N2 }, (_, j) => {
+      const a = (2 * j + 1) * Math.PI / (2 * N2 + 1), phi = Array.from({ length: N2 }, (_2, i) => Math.sin((i + 1) * a)), soma = phi.reduce((s, p) => s + p, 0), quad = phi.reduce((s, p) => s + p * p, 0);
       return { w: 2 * w0 * Math.sin(a / 2), phi, gama: soma / quad };
     });
     const relativo = (i, w) => {
@@ -11736,7 +12104,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       return [re, im];
     };
     const amplia = (hz) => {
-      const [re, im] = relativo(N - 1, hz * 2 * Math.PI);
+      const [re, im] = relativo(N2 - 1, hz * 2 * Math.PI);
       return Math.hypot(1 + re, im);
     };
     const modo = excita === "base" ? null : modos[+excita - 1];
@@ -11747,6 +12115,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     name: "Edif\xEDcio sob sismo",
     words: "vibra\xE7\xE3o modos din\xE2mica das estruturas resson\xE2ncia terremoto frequ\xEAncia natural shear building",
     icon: "M6 21q-2-9 1-18h10q-3 9-1 18M5.5 15h10M6 9h10M2 21h20",
+    still: 0.635,
     params: [
       { key: "N", label: "Pavimentos", min: 3, max: 10, step: 1, value: 5 },
       {
@@ -11779,15 +12148,15 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     },
     model: "Edif\xEDcio de cisalhamento: lajes r\xEDgidas, massas e rigidezes iguais, M\xB7\xFC + C\xB7u\u0307 + K\xB7u = 0 ou \u2212M\xB7\xFCg em regime permanente. Deslocamentos ampliados e anima\xE7\xE3o em c\xE2mera lenta.",
     build(k, v) {
-      const N = Math.round(v.N), r = calcularEdificio({ ...v, N }), gx = v.grafico ? -62 : 0, pe = Math.min(26, 170 / N), z0 = 14, w = 31, d = 22;
+      const N2 = Math.round(v.N), r = calcularEdificio({ ...v, N: N2 }), gx = v.grafico ? -62 : 0, pe = Math.min(26, 170 / N2), z0 = 14, w = 31, d = 22;
       k.box(116, 76, 8, SOLO, { at: [gx, 0, 4] });
       const terra = k.box(84, 60, 6, palette.dark, { at: [gx, 0, 11] });
       const lajes = Array.from(
-        { length: N },
-        (_, i) => k.box(2 * w + 8, 2 * d + 8, 3.4, i === N - 1 ? palette.teal : palette.light, { at: [gx, 0, z0 + (i + 1) * pe] })
+        { length: N2 },
+        (_, i) => k.box(2 * w + 8, 2 * d + 8, 3.4, i === N2 - 1 ? palette.teal : palette.light, { at: [gx, 0, z0 + (i + 1) * pe] })
       );
       const aneis = 8, pos = [], ref = [], index = [];
-      for (let i = 0; i < N; i++)
+      for (let i = 0; i < N2; i++)
         for (const x of [-w, 0, w])
           for (const y of [-d, d])
             for (const [p, q] of [
@@ -11810,12 +12179,12 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       geometry.computeVertexNormals();
       const pilares = k.mesh(geometry, palette.steel, { double: true, at: [gx, 0, 0] });
       pilares.frustumCulled = false;
-      const forma = r.modo ? r.modo.phi.map((p) => [p / Math.max(...r.modo.phi.map(Math.abs)), 0]) : Array.from({ length: N }, (_, i) => r.relativo(i, v.f * 2 * Math.PI));
+      const forma = r.modo ? r.modo.phi.map((p) => [p / Math.max(...r.modo.phi.map(Math.abs)), 0]) : Array.from({ length: N2 }, (_, i) => r.relativo(i, v.f * 2 * Math.PI));
       const base2 = r.modo ? 0 : 3.2, maior = Math.max(...forma.map((p) => Math.hypot(...p))), escala2 = r.modo ? 17 : Math.min(base2, 22 / maior);
-      const eixo = k.line(Array.from({ length: N + 1 }, () => [0, 0, 0]), palette.red, {}), nos = k.dots(Array.from({ length: N }, () => [0, 0, 0]), 2.2, palette.red, { look: "glow" });
+      const eixo = k.line(Array.from({ length: N2 + 1 }, () => [0, 0, 0]), palette.red, {}), nos = k.dots(Array.from({ length: N2 }, () => [0, 0, 0]), 2.2, palette.red, { look: "glow" });
       if (!r.modo) for (const s of [-1, 1]) k.arrow([gx + s * 46, -34, 11], [gx + s * 60, -34, 11], CARGA, { r: 1.6 });
       if (v.grafico) {
-        const fim = Math.min(10, Math.max(4, r.modos[2].w / (2 * Math.PI) * 1.25)), zeta5 = calcularEdificio({ ...v, N, zeta: r.modo ? 5 : v.zeta }), pts = faixa2(200, (u) => [u * fim, zeta5.amplia(Math.max(1e-3, u * fim))]), teto = Math.ceil(Math.max(...pts.map((p) => p[1])) / 2) * 2;
+        const fim = Math.min(10, Math.max(4, r.modos[2].w / (2 * Math.PI) * 1.25)), zeta5 = calcularEdificio({ ...v, N: N2, zeta: r.modo ? 5 : v.zeta }), pts = faixa2(200, (u) => [u * fim, zeta5.amplia(Math.max(1e-3, u * fim))]), teto = Math.ceil(Math.max(...pts.map((p) => p[1])) / 2) * 2;
         for (const s of [-1, 1]) k.rod([64 + s * 46, 8, 0], [64 + s * 46, 8, 34], 1.6, palette.steel);
         k.box(122, 3, 94, palette.dark, { at: [64, 8, 80] });
         k.chart(
@@ -11834,7 +12203,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       }
       const at = geometry.attributes.position;
       return (t) => {
-        const a = t * 2 * Math.PI * 0.55, s = Math.sin(a), c = Math.cos(a), ug = base2 * s, x = [ug, ...forma.map(([re, im]) => ug + escala2 * (re * s - im * c))];
+        const a = t * 2 * Math.PI * v.f, s = Math.sin(a), c = Math.cos(a), ug = base2 * s, x = [ug, ...forma.map(([re, im]) => ug + escala2 * (re * s - im * c))];
         terra.position.x = gx + ug;
         lajes.forEach((l, i) => l.position.x = gx + x[i + 1]);
         for (let n = 0; n < ref.length; n++) {
@@ -11860,99 +12229,184 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     scenes: [
       {
         id: "mec-cena-viga",
-        name: "Caminho do momento na viga",
-        hint: "Carga e apoio mudam os diagramas",
+        name: "Onde o momento fletor cresce",
+        hint: "Posi\xE7\xE3o da carga e momento",
         build({ part, step }) {
           const a = part("mec-viga", { params: { L: 6, P: 60, amp: 60 } });
-          step("Carga no meio", { turn: -14, tilt: 74, zoom: 150 });
-          step("Carga perto do apoio", { turn: -8, tilt: 78, zoom: 150 }, [[a, { pos: 85 }]]);
-          step("Pontas engastadas", { turn: 12, tilt: 76, zoom: 150 }, [[a, { apoio: "engaste" }]]);
-          step("Carga distribu\xEDda", { turn: -14, tilt: 74, zoom: 150 }, [[a, { carga: "q", q: 20 }]]);
+          const geral = { turn: -14, tilt: 74, zoom: 170 }, detalhe = { turn: -14, tilt: 74, zoom: 170, pan: [0, 0] };
+          step("Carga no meio", geral, [], {
+            badge: "Mm\xE1x = 90 kN\xB7m \xB7 RA = RB = 30 kN",
+            note: "A carga central de 60 kN gera Mm\xE1x de 90 kN\xB7m e rea\xE7\xF5es de 30 kN; veja o diagrama."
+          });
+          step("Carga a 65% do v\xE3o", detalhe, [[a, { pos: 65 }]], {
+            badge: "Mm\xE1x = 81,9 kN\xB7m \xB7 RA/RB = 21/39 kN",
+            note: "A 65% do v\xE3o, a carga de 60 kN d\xE1 81,9 kN\xB7m e rea\xE7\xF5es de 21 e 39 kN."
+          });
+          step("Carga junto ao apoio", detalhe, [[a, { pos: 85 }]], {
+            badge: "Mm\xE1x = 45,9 kN\xB7m \xB7 RA/RB = 9/51 kN",
+            note: "A mesma carga de 60 kN, movida a 85% do v\xE3o, reduz Mm\xE1x a 45,9 kN\xB7m."
+          });
         }
       },
       {
         id: "mec-cena-trelica",
-        name: "Pratt ou Howe",
-        hint: "A diagonal troca de esfor\xE7o",
+        name: "Tra\xE7\xE3o e compress\xE3o nas treli\xE7as",
+        hint: "Pratt e Howe sob carga",
         build({ part, pin, step }) {
-          const a = part("mec-trelica", { x: -125, params: { tipo: "pratt" }, name: "Pratt" }), b = part("mec-trelica", { x: 125, params: { tipo: "howe" }, name: "Howe" });
-          pin("Pratt: diagonais puxadas", a, [0, 0, 88], [0, -46]);
-          pin("Howe: diagonais comprimidas", b, [0, 0, 88], [0, -46]);
-          step("Mesma carga", { turn: -10, tilt: 74, zoom: 88 });
-          step("Carga em um n\xF3", { turn: 0, tilt: 84, zoom: 90 }, [
-            [a, { onde: "um", no: 2, P: 120 }],
-            [b, { onde: "um", no: 2, P: 120 }]
-          ]);
-          step("Treli\xE7a mais alta", { turn: -18, tilt: 70, zoom: 84 }, [
-            [a, { H: 8 }],
-            [b, { H: 8 }]
-          ]);
+          const a = part("mec-trelica", { x: -125, params: { tipo: "pratt", P: 30 }, name: "Pratt" }), b = part("mec-trelica", { x: 125, params: { tipo: "howe", P: 30 }, name: "Howe" });
+          const geral = { turn: -10, tilt: 74, zoom: 130 }, detalhe = { turn: -10, tilt: 74, zoom: 130, pan: [0, 0] };
+          pin("Pratt", a, [0, 0, 85], [0, -38], "#4053bb", [0, 1, 2]);
+          pin("Howe", b, [0, 0, 85], [0, -38], "#4053bb", [0, 1, 2]);
+          step("Pratt e Howe", geral, [], {
+            badge: "P = 30 kN/n\xF3 \xB7 diagonal = 96,1 kN",
+            note: "Pratt e Howe recebem 30 kN por n\xF3; azul indica tra\xE7\xE3o e vermelho, compress\xE3o."
+          });
+          step(
+            "Carga distribu\xEDda",
+            detalhe,
+            [
+              [a, { P: 60 }],
+              [b, { P: 60 }]
+            ],
+            {
+              focus: [a, b],
+              badge: "P = 60 kN/n\xF3 \xB7 |diagonal| = 192 kN",
+              note: "Com 60 kN em cada n\xF3 interno, Pratt e Howe t\xEAm 192 kN na diagonal extrema."
+            }
+          );
+          step(
+            "Carga concentrada no n\xF3",
+            detalhe,
+            [
+              [a, { onde: "um", no: 2, P: 120 }],
+              [b, { onde: "um", no: 2, P: 120 }]
+            ],
+            {
+              focus: [a, b],
+              badge: "P = 120 kN \xB7 diagonais = 102,4/51,2 kN",
+              note: "A carga no n\xF3 2 gera 102,4 kN na diagonal esquerda e 51,2 kN na direita."
+            }
+          );
         }
       },
       {
         id: "mec-cena-flambagem",
-        name: "Apoio decide a flambagem",
-        hint: "Mesmo pilar, quatro apoios",
+        name: "Como os apoios afetam a flambagem",
+        hint: "Quatro condi\xE7\xF5es de apoio",
         build({ part, pin, step }) {
           const tipos = ["livre", "rotulas", "misto", "engastes"], p = tipos.map((apoio2, i) => part("mec-pilar", { x: (i - 1.5) * 118, params: { apoio: apoio2, P: 20 }, name: FLAMBAGEM[apoio2].nome })), carga = (P2) => p.map((o) => [o, { P: P2 }]);
-          ["K = 2", "K = 1", "K = 0,7", "K = 0,5"].forEach((texto, i) => pin(texto, p[i], [0, -20, 2], [0, 44]));
-          step("20 kN: todos firmes", { turn: -8, tilt: 76, zoom: 88 }, carga(20));
-          step("60 kN: cai o livre", { turn: -4, tilt: 78, zoom: 88 }, carga(60));
-          step("200 kN: caem as r\xF3tulas", { turn: 4, tilt: 78, zoom: 88 }, carga(200));
-          step("300 kN: resta o biengastado", { turn: 8, tilt: 76, zoom: 88 }, carga(300));
+          const geral = { turn: -8, tilt: 76, zoom: 120 }, detalhe = { turn: -8, tilt: 76, zoom: 120, pan: [0, 0] };
+          pin("K = 2", p[0], [0, -20, 2], [0, 42], "#4053bb", [0, 1, 2, 3]);
+          pin("K = 1", p[1], [0, -20, 2], [0, 42], "#4053bb", [0, 1, 2, 3]);
+          pin("K = 0,7", p[2], [0, -20, 2], [0, 42], "#4053bb", [0, 1, 2, 3]);
+          pin("K = 0,5", p[3], [0, -20, 2], [0, 42], "#4053bb", [0, 1, 2, 3]);
+          step("Quatro tipos de apoio", geral, carga(20), {
+            badge: "P = 20 kN \xB7 Pcr = 34,9/140/285/558 kN",
+            note: "Compare os pilares lado a lado; o tipo de apoio altera o comprimento efetivo de flambagem."
+          });
+          step("Compress\xE3o de 200 kN", detalhe, carga(200), {
+            focus: p,
+            badge: "P = 200 kN \xB7 Pcr = 34,9/140/285/558 kN",
+            note: "Ao elevar a carga, os pilares menos restringidos perdem estabilidade primeiro."
+          });
+          step("Compress\xE3o de 300 kN", detalhe, carga(300), {
+            focus: p,
+            badge: "P = 300 kN \xB7 Pcr = 34,9/140/285/558 kN",
+            note: "A 300 kN, s\xF3 o pilar biengastado permanece est\xE1vel, pois Pcr = 558 kN."
+          });
         }
       },
       {
         id: "mec-cena-tracao",
-        name: "D\xFActil e fr\xE1gil",
-        hint: "A\xE7o avisa, ferro fundido n\xE3o",
+        name: "Como materiais d\xFActeis rompem",
+        hint: "A\xE7o e ferro fundido",
         build({ part, step }) {
           const a = part("mec-tracao", { x: -135, params: { mat: "aco", avanco: 15 }, name: "A\xE7o doce" }), b = part("mec-tracao", { x: 135, params: { mat: "fofo", avanco: 50 }, name: "Ferro fundido" });
-          step("In\xEDcio el\xE1stico", { turn: -10, tilt: 76, zoom: 80 });
-          step("Ferro fundido rompe", { turn: -6, tilt: 78, zoom: 82 }, [
-            [a, { avanco: 45 }],
-            [b, { avanco: 100 }]
-          ]);
-          step("A\xE7o forma o pesco\xE7o", { turn: 4, tilt: 80, zoom: 82 }, [
-            [a, { avanco: 96 }],
-            [b, { avanco: 100 }]
-          ]);
-          step("A\xE7o rompe", { turn: -10, tilt: 76, zoom: 80 }, [
-            [a, { avanco: 100 }],
-            [b, { avanco: 100 }]
-          ]);
+          const geral = { turn: -10, tilt: 76, zoom: 125 }, detalhe = { turn: -10, tilt: 76, zoom: 125, pan: [0, 0] };
+          step("Regime el\xE1stico", geral, [], {
+            focus: [a, b],
+            badge: "A\xE7o doce \xB7 ferro fundido",
+            note: "Compare os corpos de prova e os gr\xE1ficos: ambos alongam sem deforma\xE7\xE3o permanente nesta etapa."
+          });
+          step(
+            "Ruptura fr\xE1gil",
+            detalhe,
+            [
+              [a, { avanco: 45 }],
+              [b, { avanco: 100 }]
+            ],
+            {
+              focus: [b],
+              badge: "Ferro fundido \xB7 \u03C3rupt = 200 MPa",
+              note: "O ferro fundido rompe com pouca deforma\xE7\xE3o pl\xE1stica e sem formar um pesco\xE7o pronunciado."
+            }
+          );
+          step(
+            "Estric\xE7\xE3o do a\xE7o",
+            detalhe,
+            [
+              [a, { avanco: 96 }],
+              [b, { avanco: 100 }]
+            ],
+            {
+              focus: [a],
+              badge: "A\xE7o \xB7 \u03C3 = 359 MPa \xB7 estric\xE7\xE3o",
+              note: "Com 359 MPa, o a\xE7o j\xE1 estreita localmente antes da ruptura e d\xE1 um aviso visual."
+            }
+          );
         }
       },
       {
         id: "mec-cena-reducao",
-        name: "Dois jeitos de reduzir",
-        hint: "Planet\xE1ria reduz no mesmo eixo",
+        name: "Redutores paralelos e planet\xE1rios",
+        hint: "Rela\xE7\xE3o e sentido de rota\xE7\xE3o",
         build({ part, pin, step }) {
           const a = part("mec-engrenagens", { x: -115, params: { z1: 18, z2: 54, rpm: 20 } }), b = part("mec-planetaria", { x: 115, params: { zs: 24, zp: 24, rpm: 20 } });
-          pin("Sa\xEDda gira ao contr\xE1rio", a, [20, 0, 140], [0, -40]);
-          pin("Entrada e sa\xEDda no mesmo eixo", b, [0, 0, 152], [0, -40]);
-          step("Redu\xE7\xE3o 3 e 4", { turn: -16, tilt: 74, zoom: 92 });
-          step("Coroa girando", { turn: 0, tilt: 84, zoom: 94 }, [[b, { fixo: "braco" }]]);
-          step("Sol travado", { turn: 14, tilt: 76, zoom: 92 }, [[b, { fixo: "sol" }]]);
+          const geral = { turn: -16, tilt: 74, zoom: 125 }, detalhe = { turn: -16, tilt: 74, zoom: 135, pan: [0, 0] };
+          pin("Eixos paralelos", a, [20, 0, 140], [0, -44], "#4053bb", [0]);
+          pin("Entrada e sa\xEDda coaxiais", b, [0, 0, 98], [30, 150], "#4053bb", [0]);
+          step("Dois redutores", geral, [], {
+            badge: "Engrenagens \xB7 planet\xE1ria",
+            note: "Compare o redutor de eixos paralelos com o conjunto planet\xE1rio compacto."
+          });
+          step("Coroa como sa\xEDda", detalhe, [[b, { fixo: "braco" }]], {
+            focus: [b],
+            badge: "Rela\xE7\xE3o = 3:1",
+            note: "Com o porta-planetas fixo, acompanhe a rota\xE7\xE3o oposta entre sol e coroa."
+          });
+          step("Porta-planetas de sa\xEDda", { turn: -16, tilt: 55, zoom: 135, pan: [0, 0] }, [[b, { fixo: "sol" }]], {
+            focus: [b],
+            badge: "Rela\xE7\xE3o = 1,33:1",
+            note: "Com o sol fixo, o porta-planetas gira no mesmo sentido da coroa de entrada."
+          });
         }
       },
       {
         id: "mec-cena-sismo",
-        name: "Altura e resson\xE2ncia",
-        hint: "O mesmo sismo, dois pr\xE9dios",
-        build({ part, pin, step }) {
-          const a = part("mec-edificio", { x: -135, params: { N: 3, f: 0.6 }, name: "Pr\xE9dio baixo" }), b = part("mec-edificio", { x: 135, params: { N: 9, f: 0.6 }, name: "Pr\xE9dio alto" }), base2 = (f) => [a, b].map((o) => [o, { f }]);
-          pin("3 pavimentos", a, [-62, 0, 98], [0, -44]);
-          pin("9 pavimentos", b, [-62, 0, 188], [0, -44]);
-          step("Sismo lento", { turn: -12, tilt: 74, zoom: 78 }, base2(0.6));
-          step("Alto em resson\xE2ncia", { turn: -4, tilt: 80, zoom: 78 }, base2(1.18));
-          step("Baixo em resson\xE2ncia", { turn: 4, tilt: 80, zoom: 78 }, base2(3.17));
+        name: "Qual pr\xE9dio entra em resson\xE2ncia?",
+        hint: "Altura muda a resposta s\xEDsmica",
+        build({ part, step }) {
+          const a = part("mec-edificio", { x: -135, params: { N: 3, f: 0.6 }, name: "Pr\xE9dio baixo" }), b = part("mec-edificio", { x: 135, params: { N: 9, f: 0.6 }, name: "Pr\xE9dio alto" }), base2 = (f) => [a, b].map((o) => [o, { f }]), geral = { turn: -12, tilt: 74, zoom: 145 }, detalhe = { turn: -12, tilt: 74, zoom: 135, pan: [0, 0] };
+          step("Excita\xE7\xE3o lenta", geral, base2(0.6), {
+            badge: "f = 0,6 Hz \xB7 f\u2080 = 3,17/1,18 Hz",
+            note: "Compare os dois pr\xE9dios: a base oscila a 0,6 Hz, longe das frequ\xEAncias naturais 3,17 e 1,18 Hz."
+          });
+          step("Pr\xE9dio alto ressoa", detalhe, base2(1.18), {
+            focus: [b],
+            badge: "f = f\u2080 = 1,18 Hz",
+            note: "Quando a excita\xE7\xE3o se aproxima da frequ\xEAncia natural, o pr\xE9dio alto oscila mais."
+          });
+          step("Pr\xE9dio baixo ressoa", detalhe, base2(3.17), {
+            focus: [a],
+            badge: "f = f\u2080 = 3,17 Hz",
+            note: "Na mesma c\xE2mera, outra frequ\xEAncia destaca a resposta maior do pr\xE9dio baixo."
+          });
         }
       }
     ]
   };
 
-  // src/catalog/eletrica.js
+  // ../../src/lib/cenas3d/catalog/eletrica.js
   var TERM = 50;
   var TRACK = 8;
   var TAU = 2 * Math.PI;
@@ -12474,10 +12928,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     retificador: [0.7, 0.1, 1, 1, "#20242c"]
   };
   function ledState({ tipo, E, R: R2, inverso }) {
-    const [Vf, rd, nominal, max3] = DIODES[tipo], I2 = inverso ? 0 : Math.max(0, (E - Vf) / (R2 + rd));
+    const [Vf, rd, nominal, max4] = DIODES[tipo], I2 = inverso ? 0 : Math.max(0, (E - Vf) / (R2 + rd));
     const drop = inverso ? -E : I2 > 0 ? Vf + rd * I2 : E;
-    const state = inverso ? "bloqueado" : I2 === 0 ? "n\xE3o conduz" : I2 > max3 ? "queima" : I2 > nominal ? "acima do nominal" : "conduz";
-    return { I: I2, drop, state, burnt: I2 > max3, light: clamp6(I2 / nominal, 0, 1.4) };
+    const state = inverso ? "bloqueado" : I2 === 0 ? "n\xE3o conduz" : I2 > max4 ? "queima" : I2 > nominal ? "acima do nominal" : "conduz";
+    return { I: I2, drop, state, burnt: I2 > max4, light: clamp6(I2 / nominal, 0, 1.4) };
   }
   var led = {
     id: "ele-led",
@@ -13435,11 +13889,11 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       { key: "R", label: "Carga", unit: "\u03A9", min: 50, max: 1e3, step: 10, value: 220 }
     ],
     readings(v) {
-      const { max: max3, min: min3, mean } = rectify(v);
+      const { max: max4, min: min4, mean } = rectify(v);
       return [
         ["Tens\xE3o m\xE9dia", num(mean) + " V"],
-        ["Pico na carga", num(max3) + " V"],
-        ["Ondula\xE7\xE3o pico a pico", num(max3 - min3) + " V"],
+        ["Pico na carga", num(max4) + " V"],
+        ["Ondula\xE7\xE3o pico a pico", num(max4 - min4) + " V"],
         ["Frequ\xEAncia da ondula\xE7\xE3o", (v.tipo === "ponte" ? 120 : 60) + " Hz"],
         ["Corrente m\xE9dia", si(mean / v.R, "A")]
       ];
@@ -13736,19 +14190,19 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       { key: "N", label: "Espiras", min: 5, max: 20, step: 1, value: 15 },
       { key: "vetores", label: "Mostrar for\xE7as e campo", value: true }
     ],
-    readings({ I: I2, B, N }) {
-      const F2 = N * B * Math.abs(I2) * 0.08, max3 = F2 * 0.05;
+    readings({ I: I2, B, N: N2 }) {
+      const F2 = N2 * B * Math.abs(I2) * 0.08, max4 = F2 * 0.05;
       return [
         ["For\xE7a em cada lado", num(F2) + " N"],
-        ["Torque m\xE1ximo", si(max3, "N\xB7m")],
-        ["Torque m\xE9dio", si(max3 * 2 / Math.PI, "N\xB7m")],
+        ["Torque m\xE1ximo", si(max4, "N\xB7m")],
+        ["Torque m\xE9dio", si(max4 * 2 / Math.PI, "N\xB7m")],
         ["Giro visto do coletor", I2 === 0 ? "parado" : I2 > 0 ? "anti-hor\xE1rio" : "hor\xE1rio"]
       ];
     },
     model: "F = NBIL, perpendicular a I e a B (regra da m\xE3o direita), e \u03C4 = NBIA|cos \u03B8|. Bobina de 8 cm \xD7 5 cm. Pontos: corrente convencional. Velocidade de giro ilustrativa, proporcional ao torque.",
     still: 0.4,
-    build(k, { I: I2, B, N, vetores }) {
-      const z = 64, a = 31, push = N * B * I2;
+    build(k, { I: I2, B, N: N2, vetores }) {
+      const z = 64, a = 31, push = N2 * B * I2;
       k.box(168, 128, 6, palette.dark, { at: [0, -8, 3] });
       for (const [s2, color, name] of [
         [-1, PLUS, "N"],
@@ -13764,7 +14218,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       }
       const rotor = k.group([0, 0, z]);
       k.rod([0, -71, 0], [0, 56, 0], 2.6, palette.steel, { to: rotor, look: "metal" });
-      const r = 1.2 + N * 0.07, loop = [
+      const r = 1.2 + N2 * 0.07, loop = [
         [-8, -40, 0],
         [-8, -27, 0],
         [-a, -27, 0],
@@ -13780,10 +14234,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         k.mesh(half, palette.brass, { at: [0, -45, 0], to: rotor, look: "metal", double: true });
       }
       const current2 = stream(k, loop, { r: r + 0.9, gap: 16, to: rotor });
-      for (const [s2, color] of [
-        [-1, PLUS],
-        [1, MINUS]
-      ]) {
+      for (const s2 of [-1, 1]) {
+        const color = s2 < 0 === I2 >= 0 ? PLUS : MINUS;
         k.box(8, 9, 9, palette.black, { at: [s2 * 14.5, -45, z] });
         k.rod([s2 * 18, -45, z], [s2 * 40, -45, z], 1.6, color);
         k.rod([s2 * 40, -45, z], [s2 * 40, -45, 6], 1.6, color);
@@ -13940,20 +14392,20 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       const base2 = 10, W = 124, H = 112, limb = 25;
       k.box(228, 76, 5, palette.dark, { at: [0, 0, 2.5] });
       for (const x of [-46, 46]) k.box(14, 44, 6, palette.steel, { at: [x, 0, 8], look: "metal" });
-      const { T: T2 } = k, rect = (w, h) => [new T2.Vector2(-w, -h), new T2.Vector2(w, -h), new T2.Vector2(w, h), new T2.Vector2(-w, h)];
-      const shape = new T2.Shape(rect(W / 2, H / 2));
-      shape.holes.push(new T2.Path(rect(W / 2 - limb, H / 2 - limb)));
+      const { T: T3 } = k, rect = (w, h) => [new T3.Vector2(-w, -h), new T3.Vector2(w, -h), new T3.Vector2(w, h), new T3.Vector2(-w, h)];
+      const shape = new T3.Shape(rect(W / 2, H / 2));
+      shape.holes.push(new T3.Path(rect(W / 2 - limb, H / 2 - limb)));
       const middle = base2 + H / 2;
       for (let i = 0; i < 7; i++) {
-        const sheet = new T2.ExtrudeGeometry(shape, { depth: 3.4, bevelEnabled: false }).rotateX(Math.PI / 2);
+        const sheet = new T3.ExtrudeGeometry(shape, { depth: 3.4, bevelEnabled: false }).rotateX(Math.PI / 2);
         k.mesh(sheet, i % 2 ? "#8494aa" : "#9dacc0", { at: [0, -14 + 4 * i + 3.7, middle] });
       }
       const xc = W / 2 - limb / 2, tall = H - 2 * limb - 8;
-      for (const [side, N, color] of [
+      for (const [side, N3, color] of [
         [-1, N1, palette.copper],
         [1, N2, palette.orange]
       ]) {
-        const turns = Math.max(1, Math.round(N / 50)), pitch = Math.min(5.6, tall / turns), r = Math.min(2.3, pitch * 0.46), height = pitch * turns;
+        const turns = Math.max(1, Math.round(N3 / 50)), pitch = Math.min(5.6, tall / turns), r = Math.min(2.3, pitch * 0.46), height = pitch * turns;
         const hx = limb / 2 + r + 0.8, hy = 14 + r + 1;
         const coil = range(turns * 20 + 1, (i) => {
           const a = (side > 0 ? 0 : Math.PI) + i / 20 * TAU, c = Math.cos(a), s = Math.sin(a);
@@ -14158,9 +14610,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     if (onda2 === "triangular") return 1 - 4 * Math.abs((p + 0.25) % 1 - 0.5);
     return 2 * ((p + 0.5) % 1) - 1;
   };
-  function harmonics({ onda: onda2, N }) {
+  function harmonics({ onda: onda2, N: N2 }) {
     const { order, b } = SERIES[onda2];
-    return range(N, (i) => [order(i + 1), b(order(i + 1))]);
+    return range(N2, (i) => [order(i + 1), b(order(i + 1))]);
   }
   var sumAt = (terms, u) => terms.reduce((sum4, [h, b]) => sum4 + b * Math.sin(TAU * h * u), 0);
   var fourier = {
@@ -14276,7 +14728,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       const [, f] = GATES[v.tipo], one = v.tipo === "not", family = one ? "not" : v.tipo.replace(/^n(?=and|or)/, "").replace("xnor", "xor"), bubble = ["not", "nand", "nor", "xnor"].includes(v.tipo);
       const z = 62, x0 = -62;
       k.box(250, 46, 5, palette.dark, { at: [0, 4, 2.5] });
-      const { T: T2 } = k, shape = new T2.Shape();
+      const { T: T3 } = k, shape = new T3.Shape();
       let tip = 34, entry = -26;
       if (family === "and") {
         shape.moveTo(-26, -28).lineTo(6, -28).absarc(6, 0, 28, -Math.PI / 2, Math.PI / 2, false).lineTo(-26, 28);
@@ -14290,7 +14742,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         tip = 37;
         entry = -20;
       }
-      const body = new T2.ExtrudeGeometry(shape, {
+      const body = new T3.ExtrudeGeometry(shape, {
         depth: 14,
         bevelEnabled: true,
         bevelSize: 1.5,
@@ -14398,7 +14850,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       const led2 = part("ele-led", { x: 100, y: 50, turn: 180, params: { E: 0 } });
       const noResistor = part("ele-multimetro", { x: -100, y: 50, name: "Tens\xE3o no resistor", params: { U: 0 } });
       const noLed = part("ele-multimetro", { x: 100, y: 50, name: "Tens\xE3o no LED", params: { U: 0 } });
-      pin("Chave", chave, [0, -9, 2], [-30, 60]);
+      pin("Chave", chave, [0, -9, 2], [-75, 24], "#4053bb", [0]);
       const state = (R2, label, I2, closed = true) => {
         const [base2, escala2] = label;
         return [
@@ -14411,10 +14863,26 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         ];
       };
       const view2 = { turn: -14, tilt: 58, zoom: 165 };
-      step("Chave aberta", view2, state(470, ["47", "2"], 0, false));
-      step("470 \u03A9: brilho normal", view2, state(470, ["47", "2"], 15));
-      step("1 k\u03A9: brilho menor", { turn: -6, tilt: 62, zoom: 170 }, state(1e3, ["10", "3"], 7200 / 1010));
-      step("100 \u03A9: o LED queima", { turn: 10, tilt: 60, zoom: 165 }, state(100, ["10", "2"], 0));
+      const close = { ...view2, zoom: 155 };
+      step("Circuito aberto", { ...view2, zoom: 175 }, state(470, ["47", "2"], 0, false), {
+        badge: "I = 0 mA",
+        note: "A chave aberta interrompe a corrente; o LED permanece apagado."
+      });
+      step("Chave aberta", close, state(470, ["47", "2"], 0, false), {
+        focus: [chave, resistor2, led2, noResistor, noLed],
+        badge: "I = 0 mA \xB7 U = 0 V",
+        note: "Com a chave aberta, os mult\xEDmetros marcam 0 V e n\xE3o h\xE1 corrente."
+      });
+      step("Resistor de 470 \u03A9", close, state(470, ["47", "2"], 15), {
+        focus: [resistor2, led2, noResistor, noLed],
+        badge: "I = 15 mA \xB7 UR = 7,05 V",
+        note: "Com 470 \u03A9, passam 15 mA e o resistor recebe 7,05 V."
+      });
+      step("Resistor de 1 k\u03A9", close, state(1e3, ["10", "3"], 7200 / 1010), {
+        focus: [resistor2, led2, noResistor, noLed],
+        badge: "I = 7,13 mA \xB7 UR = 7,13 V \xB7 ULED = 1,87 V",
+        note: "Com 1 k\u03A9, a corrente cai a 7,13 mA; o LED recebe 1,87 V e perde brilho."
+      });
     }
   };
   var cenaLampadas = {
@@ -14425,15 +14893,38 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       const a = part("ele-lampadas", { x: -125, params: { modo: "serie" }, name: "Em s\xE9rie" }), b = part("ele-lampadas", { x: 125, name: "Em paralelo" });
       pin("S\xE9rie", a, [0, -66, 4], [0, 60]);
       pin("Paralelo", b, [0, -66, 4], [0, 60]);
-      step("L\xE2mpadas iguais", { turn: -8, tilt: 58, zoom: 142 });
-      step("L\xE2mpadas diferentes", { turn: 8, tilt: 60, zoom: 142 }, [
-        [a, { R2: 30 }],
-        [b, { R2: 30 }]
-      ]);
-      step("Uma queima", { turn: -8, tilt: 58, zoom: 142 }, [
-        [a, { queimada: true }],
-        [b, { queimada: true }]
-      ]);
+      const detalhe = { turn: -8, tilt: 58, zoom: 150 };
+      step("L\xE2mpadas iguais", detalhe, [], {
+        badge: "S\xE9rie: 6 V \xB7 paralelo: 12 V",
+        focus: [a, b],
+        note: "Na s\xE9rie, os 12 V da bateria se dividem entre as l\xE2mpadas; em paralelo, cada uma recebe 12 V e brilha mais."
+      });
+      step(
+        "Resist\xEAncias diferentes",
+        detalhe,
+        [
+          [a, { R2: 30 }],
+          [b, { R2: 30 }]
+        ],
+        {
+          focus: [a, b],
+          badge: "S\xE9rie: 9 V / 3 V \xB7 paralelo: 12 V / 12 V",
+          note: "A resist\xEAncia desigual reparte a tens\xE3o na s\xE9rie; em paralelo, cada l\xE2mpada recebe 12 V."
+        }
+      );
+      step(
+        "Uma l\xE2mpada queima",
+        detalhe,
+        [
+          [a, { queimada: true }],
+          [b, { queimada: true }]
+        ],
+        {
+          focus: [a, b],
+          badge: "S\xE9rie: 12 V / 0 V \xB7 paralelo: 12 V / 12 V",
+          note: "Na s\xE9rie, uma l\xE2mpada queimada interrompe o circuito; no paralelo, o outro ramo segue ligado."
+        }
+      );
     }
   };
   var cenaRetificador = {
@@ -14442,10 +14933,19 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     hint: "Diodos retificam, capacitor alisa",
     build({ part, step }) {
       const a = part("ele-retificador", { size: 100, params: { tipo: "meia", C: 0 } });
-      step("Meia onda", { turn: -14, tilt: 60, zoom: 172 });
-      step("Onda completa", { turn: -14, tilt: 60, zoom: 172 }, [[a, { tipo: "ponte", C: 0 }]]);
-      step("Com capacitor", { turn: 10, tilt: 62, zoom: 172 }, [[a, { tipo: "ponte", C: 100 }]]);
-      step("Capacitor maior", { turn: 0, tilt: 70, zoom: 172 }, [[a, { tipo: "ponte", C: 1e3 }]]);
+      const detalhe = { turn: -14, tilt: 60, zoom: 145, pan: [0, 0] };
+      step("Meia onda", detalhe, [], {
+        badge: "C = 0 \xB5F",
+        note: "A meia onda converte a entrada: s\xF3 uma altern\xE2ncia alimenta a sa\xEDda no gr\xE1fico."
+      });
+      step("Onda completa", detalhe, [[a, { tipo: "ponte", C: 0 }]], {
+        badge: "Ponte \xB7 C = 0 \xB5F",
+        note: "A ponte aproveita as duas altern\xE2ncias e reduz os intervalos sem sa\xEDda."
+      });
+      step("Alisar com capacitor", detalhe, [[a, { tipo: "ponte", C: 1e3 }]], {
+        badge: "C = 1000 \xB5F",
+        note: "O capacitor armazena carga e reduz a ondula\xE7\xE3o da tens\xE3o de sa\xEDda."
+      });
     }
   };
   var cenaRessonancia = {
@@ -14454,22 +14954,40 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     hint: "A corrente cresce na resson\xE2ncia",
     build({ part, step }) {
       const a = part("ele-rlc", { size: 92, params: { f: 150 } });
-      step("Abaixo: capacitivo", { turn: -12, tilt: 64, zoom: 172 });
-      step("Na resson\xE2ncia", { turn: 0, tilt: 68, zoom: 172 }, [[a, { f: 318 }]]);
-      step("Acima: indutivo", { turn: 12, tilt: 64, zoom: 172 }, [[a, { f: 600 }]]);
-      step("Menos resist\xEAncia", { turn: 0, tilt: 70, zoom: 172 }, [[a, { f: 318, R: 8 }]]);
+      const detalhe = { turn: -12, tilt: 64, zoom: 145, pan: [0, 0] };
+      step("Abaixo da resson\xE2ncia", detalhe, [], {
+        badge: "f = 150 Hz \xB7 f\u2080 \u2248 318 Hz",
+        note: "O gr\xE1fico e o circuito mostram 150 Hz, abaixo de f\u2080 \u2248 318 Hz; predomina o efeito capacitivo."
+      });
+      step("Na resson\xE2ncia", detalhe, [[a, { f: 318 }]], {
+        badge: "f\u2080 \u2248 318 Hz \xB7 I \u2248 0,50 A",
+        note: "Na resson\xE2ncia, as reat\xE2ncias se compensam e a corrente \xE9 m\xE1xima."
+      });
+      step("Acima da resson\xE2ncia", detalhe, [[a, { f: 600 }]], {
+        badge: "f = 600 Hz > f\u2080",
+        note: "Acima da resson\xE2ncia, a reat\xE2ncia indutiva predomina."
+      });
     }
   };
   var cenaMotor = {
     id: "ele-cena-motor",
     name: "Como gira um motor CC",
     hint: "For\xE7a, torque e sentido do giro",
-    build({ part, pin, step }) {
+    build({ part, step }) {
       const a = part("ele-motor-cc", { size: 110, params: { I: 1 } });
-      pin("Comutador e escovas", a, [0, -52, 64], [120, 120]);
-      step("Corrente baixa", { turn: -30, tilt: 64, zoom: 172 });
-      step("Mais corrente", { turn: -10, tilt: 74, zoom: 176 }, [[a, { I: 3 }]]);
-      step("Corrente invertida", { turn: 24, tilt: 66, zoom: 172 }, [[a, { I: -3 }]]);
+      const detalhe = { turn: -30, tilt: 64, zoom: 150, pan: [0, 0] };
+      step("Corrente de 1 A", detalhe, [], {
+        badge: "I = 1 A \xB7 F = 0,36 N",
+        note: "A corrente de 1 A produz for\xE7a de 0,36 N em cada lado da bobina e gera torque."
+      });
+      step("Corrente de 3 A", detalhe, [[a, { I: 3 }]], {
+        badge: "I = 3 A \xB7 F = 1,08 N",
+        note: "Corrente maior aumenta a for\xE7a magn\xE9tica e o torque do motor."
+      });
+      step("Inverter a corrente", detalhe, [[a, { I: -3 }]], {
+        badge: "I = \u22123 A \xB7 F = 1,08 N",
+        note: "Ao inverter a corrente, inverte-se o sentido do torque e da rota\xE7\xE3o."
+      });
     }
   };
   var cenaFourier = {
@@ -14478,10 +14996,19 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     hint: "Cada harm\xF4nica melhora a forma",
     build({ part, step }) {
       const a = part("ele-fourier", { size: 105, params: { N: 1 } });
-      step("S\xF3 a fundamental", { turn: -22, tilt: 64, zoom: 172 });
-      step("Tr\xEAs termos", { turn: -22, tilt: 64, zoom: 172 }, [[a, { N: 3 }]]);
-      step("Doze termos", { turn: -30, tilt: 58, zoom: 172 }, [[a, { N: 12 }]]);
-      step("Dente de serra", { turn: -10, tilt: 70, zoom: 172 }, [[a, { N: 12, onda: "serra" }]]);
+      const detalhe = { turn: -22, tilt: 64, zoom: 150, pan: [0, 0] };
+      step("Uma harm\xF4nica", detalhe, [], {
+        badge: "1 harm\xF4nica",
+        note: "Com uma harm\xF4nica, a soma ainda \xE9 senoidal e n\xE3o reproduz os trechos retos da onda quadrada."
+      });
+      step("Somar harm\xF4nicas", detalhe, [[a, { N: 12 }]], {
+        badge: "12 harm\xF4nicas",
+        note: "Mais harm\xF4nicas aproximam melhor os trechos planos e as transi\xE7\xF5es abruptas."
+      });
+      step("Dente de serra", detalhe, [[a, { N: 12, onda: "serra" }]], {
+        badge: "12 harm\xF4nicas",
+        note: "A mesma soma constr\xF3i outra forma quando muda a rela\xE7\xE3o entre as harm\xF4nicas."
+      });
     }
   };
   var eletrica_default = {
@@ -14497,7 +15024,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     scenes: [cenaLed, cenaLampadas, cenaRetificador, cenaRessonancia, cenaMotor, cenaFourier]
   };
 
-  // src/catalog/optica/geometrica.js
+  // ../../src/lib/cenas3d/catalog/optica/geometrica.js
   var MATERIAIS = {
     vidro: { n: 1.517, nome: "Vidro (BK7)", cor: "#9ed6ee" },
     flint: { n: 1.62, nome: "Vidro flint", cor: "#b9a8ea" },
@@ -14514,7 +15041,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   var C_LUZ = 299792.458;
   var HC = 1239.84;
   function corDe2(nm2) {
-    let r = 0, g3 = 0, b = 0;
+    let r, g3, b;
     if (nm2 < 440) [r, g3, b] = [(440 - nm2) / 60, 0, 1];
     else if (nm2 < 490) [r, g3, b] = [0, (nm2 - 440) / 50, 1];
     else if (nm2 < 510) [r, g3, b] = [0, 1, (510 - nm2) / 20];
@@ -14774,7 +15301,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     ],
     readings: (v) => [
       ["Largura do feixe", num(v.largura) + " mm"],
-      ["Faixa de \u03BB", "380 a 750 nm (7 cores)"]
+      ["Faixa de \u03BB", "410 a 650 nm (7 cores)"]
     ],
     model: "Feixe colimado de luz branca, representada por sete comprimentos de onda de 410 a 650 nm com a pot\xEAncia dividida.",
     build(k, v) {
@@ -14789,6 +15316,11 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       k.sphere(2.4, v.ligado ? "#38ff74" : "#1a3322", { at: [-30, -23.2, 76], look: v.ligado ? "glow" : "matte" });
     }
   };
+  function pontosDaSeta(altura) {
+    const haste = Array.from({ length: 12 }, (_, i) => [0, altura * i / 11]);
+    const abas = [1, 2, 3].flatMap((i) => [-1, 1].map((lado) => [lado * altura * i / 10, altura * (1 - i / 9)]));
+    return [...haste, ...abas];
+  }
   var objeto = {
     id: "opt-objeto",
     name: "Objeto luminoso",
@@ -14818,13 +15350,29 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           [2 + v.deslocamento, 0, AXIS + v.altura]
         ],
         coherent: false
+      },
+      {
+        // O resto da seta: forma a imagem no anteparo sem encher a cena de raios.
+        id: "seta",
+        type: "source",
+        hidden: true,
+        at: [2 + v.deslocamento, 0, AXIS],
+        normal: [1, 0, 0],
+        wavelength: 600,
+        power: 40,
+        on: v.ligado,
+        beam: 2.4,
+        rays: 3,
+        spread: v.abertura,
+        points: pontosDaSeta(v.altura).map(([y, z]) => [2 + v.deslocamento, y, AXIS + z]),
+        coherent: false
       }
     ],
     readings: (v) => [
       ["Altura do objeto", num(v.altura) + " mm"],
       ["Posi\xE7\xE3o", num(v.deslocamento) + " mm"]
     ],
-    model: "Dois pontos emissores (base no eixo e topo da seta), cada um com sete raios em leque; a imagem se forma onde os raios se cruzam.",
+    model: "A seta inteira emite luz. S\xF3 os raios da base (no eixo) e do topo s\xE3o desenhados, sete de cada; a imagem se forma onde eles se cruzam.",
     build(k, v) {
       const g3 = k.group([v.deslocamento, 0, 0]), top = AXIS + v.altura + 10;
       pedestal(k, 42, { x: -24, to: g3 });
@@ -14840,10 +15388,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     }
   };
   function lenteVidro(k, f, r, to) {
-    const S = clamp7(r * r / Math.abs(f), 1.2, 0.4 * r), Rs = (r * r + S * S) / (2 * S), sag = (p) => Rs - Math.sqrt(Rs * Rs - p * p), te = f > 0 ? 1.6 : 1.6, N = 12, half = (p) => f > 0 ? te / 2 + (S - sag(p)) : te / 2 + sag(p);
+    const S = clamp7(r * r / Math.abs(f), 1.2, 0.4 * r), Rs = (r * r + S * S) / (2 * S), sag = (p) => Rs - Math.sqrt(Rs * Rs - p * p), te = f > 0 ? 1.6 : 1.6, N2 = 12, half = (p) => f > 0 ? te / 2 + (S - sag(p)) : te / 2 + sag(p);
     const prof = [];
-    for (let i = 0; i <= N; i++) prof.push([r * i / N, -half(r * i / N)]);
-    for (let i = N; i >= 0; i--) prof.push([r * i / N, half(r * i / N)]);
+    for (let i = 0; i <= N2; i++) prof.push([r * i / N2, -half(r * i / N2)]);
+    for (let i = N2; i >= 0; i--) prof.push([r * i / N2, half(r * i / N2)]);
     const head = k.group([0, 0, AXIS], to);
     head.rotation.y = Math.PI / 2;
     k.lathe(prof, palette.glass, { to: head, look: "glass", opacity: 0.4 });
@@ -14884,7 +15432,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     }
   };
   function poligonoLente(forma, R2, a, te) {
-    const N = 64, sag = (y) => R2 - Math.sqrt(R2 * R2 - y * y), frente = forma !== "plano-convexa-inv", traseira = forma !== "plano-convexa", tc = te + (frente ? sag(a) : 0) + (traseira ? sag(a) : 0), ys = Array.from({ length: N + 1 }, (_, i) => -a + 2 * a * i / N);
+    const N2 = 64, sag = (y) => R2 - Math.sqrt(R2 * R2 - y * y), frente = forma !== "plano-convexa-inv", traseira = forma !== "plano-convexa", tc = te + (frente ? sag(a) : 0) + (traseira ? sag(a) : 0), ys = Array.from({ length: N2 + 1 }, (_, i) => -a + 2 * a * i / N2);
     const xb = (y) => tc / 2 - (traseira ? sag(y) : 0), xf = (y) => -tc / 2 + (frente ? sag(y) : 0);
     const poly = [];
     if (traseira) ys.forEach((y) => poly.push([xb(y), y]));
@@ -15015,10 +15563,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       const r = v.diametro / 2, head = k.group([0, 0, 0]);
       head.rotation.z = -v.giro * D2R;
       pedestal(k, AXIS - r - 5);
-      const S = clamp7(r * r / (2 * Math.abs(v.R)), 1.2, 0.35 * r), Rs = (r * r + S * S) / (2 * S), sag = (p) => Rs - Math.sqrt(Rs * Rs - p * p), te = 2, conc = v.R > 0, N = 10, prof = [];
+      const S = clamp7(r * r / (2 * Math.abs(v.R)), 1.2, 0.35 * r), Rs = (r * r + S * S) / (2 * S), sag = (p) => Rs - Math.sqrt(Rs * Rs - p * p), te = 2, conc = v.R > 0, N2 = 10, prof = [];
       const face = (p) => conc ? te + sag(p) : te + S - sag(p);
       prof.push([0, 0], [r, 0]);
-      for (let i = N; i >= 0; i--) prof.push([r * i / N, face(r * i / N)]);
+      for (let i = N2; i >= 0; i--) prof.push([r * i / N2, face(r * i / N2)]);
       const centro2 = face(0), lat = k.group([centro2, 0, AXIS], head);
       lat.rotation.y = -Math.PI / 2;
       k.lathe(prof, "#eef4fb", { to: lat, look: "mirror" });
@@ -15156,9 +15704,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         [4, 35],
         [-4, 35]
       ];
-    const R2 = 40, N = 64, poly = [];
-    for (let i = 0; i <= N; i++) {
-      const a = Math.PI / 2 + Math.PI * i / N;
+    const R2 = 40, N2 = 64, poly = [];
+    for (let i = 0; i <= N2; i++) {
+      const a = Math.PI / 2 + Math.PI * i / N2;
       poly.push([R2 * Math.cos(a), R2 * Math.sin(a)]);
     }
     return poly;
@@ -15264,8 +15812,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         },
         { flat: true, density: 2, lit: true, metalness: 0.32, roughness: 0.44 }
       );
-      const { T: T2 } = k;
-      const outline = new T2.Shape();
+      const { T: T3 } = k;
+      const outline = new T3.Shape();
       outline.moveTo(-W / 2, -D / 2);
       outline.lineTo(W / 2, -D / 2);
       outline.lineTo(W / 2, D / 2);
@@ -15276,17 +15824,16 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       for (let x = -kx; x <= kx; x += 25) {
         for (let y = -ky; y <= ky; y += 25) {
           coords.push([x, y]);
-          outline.holes.push(new T2.Path().absarc(x, y, radius, 0, Math.PI * 2, true));
+          outline.holes.push(new T3.Path().absarc(x, y, radius, 0, Math.PI * 2, true));
         }
       }
-      const top = new T2.ShapeGeometry(outline, sides2 / 2);
+      const top = new T3.ShapeGeometry(outline, sides2 / 2);
       const { position, uv } = top.attributes;
-      for (let i = 0; i < position.count; i++)
-        uv.setXY(i, position.getX(i) / W + 0.5, position.getY(i) / D + 0.5);
+      for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i) / W + 0.5, position.getY(i) / D + 0.5);
       plate2.geometry.dispose();
       plate2.geometry = top;
       plate2.material.polygonOffset = false;
-      const bevelGeo = new T2.CylinderGeometry(radius, 3, 0.55, sides2, 1, true).rotateX(Math.PI / 2);
+      const bevelGeo = new T3.CylinderGeometry(radius, 3, 0.55, sides2, 1, true).rotateX(Math.PI / 2);
       const bevelMat = new k.T.MeshStandardMaterial({
         color: "#526075",
         metalness: 0.65,
@@ -15296,7 +15843,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       });
       const bevels = new k.T.InstancedMesh(bevelGeo, bevelMat, coords.length);
       bevels.receiveShadow = true;
-      const threadGeo = new T2.CylinderGeometry(3, 3, 2, sides2, 1, true).rotateX(Math.PI / 2);
+      const threadGeo = new T3.CylinderGeometry(3, 3, 2, sides2, 1, true).rotateX(Math.PI / 2);
       const threadMat = new k.T.MeshStandardMaterial({
         color: "#0e141f",
         metalness: 0.1,
@@ -15363,98 +15910,188 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   var polar = (cx, cy, dist, ang) => [cx + dist * Math.cos(ang * D2R), cy + dist * Math.sin(ang * D2R)];
   var cenaReflexao = {
     id: "opt-cena-reflexao",
-    name: "Lei da reflex\xE3o",
-    hint: "Incid\xEAncia igual \xE0 reflex\xE3o",
+    name: "Como o espelho desvia a luz",
+    hint: "Giro duplica o desvio",
     build({ part, pin, step }) {
       bancada(part);
-      part("opt-laser", { x: -320, name: "Laser" });
+      const laser2 = part("opt-laser", { x: -320, name: "Laser" });
       const m = part("opt-espelho", { x: -100, params: { giro: 20 }, name: "Espelho" });
-      for (const theta of [20, 35, 50]) {
+      const telas = [];
+      for (const theta of [20, 50]) {
         const alfa = 180 - 2 * theta, [x, y] = polar(-100, 0, 200, alfa);
-        part("opt-anteparo", { x, y, turn: -alfa, name: `Anteparo ${theta}\xB0` });
+        telas.push(part("opt-anteparo", { x, y, turn: -alfa, name: `Anteparo ${theta}\xB0` }));
       }
-      pin("Espelho: giro \u03B8, desvio 2\u03B8", m, [0, 0, 90], [0, -70]);
-      step("Incid\xEAncia de 20\xB0", { turn: -20, tilt: 62, zoom: 100 });
-      step("Incid\xEAncia de 35\xB0", { turn: -20, tilt: 62, zoom: 100 }, [[m, { giro: 30 }]]);
-      step("Incid\xEAncia de 50\xB0", { turn: -20, tilt: 62, zoom: 100 }, [[m, { giro: 50 }]]);
+      const camMontagem = { turn: -25, tilt: 42, zoom: 92, pan: [0.14, 0] };
+      const camComparacao = { turn: -25, tilt: 38, zoom: 105, pan: [0.14, 0] };
+      const camEspelho = { turn: -25, tilt: 42, zoom: 145, pan: [0.14, 0] };
+      pin("Espelho: giro \u03B8, desvio 2\u03B8", m, [0, 0, 90], [60, -60], "#4053bb", [0]);
+      step("Montagem refletora", camMontagem, [], {
+        badge: "\u03B8\u1D62 = \u03B8\u1D63",
+        note: "O raio incidente e o refletido ficam em lados opostos da normal ao espelho."
+      });
+      step("Incid\xEAncia a 20\xB0", camComparacao, [], {
+        badge: "Desvio = 140\xB0",
+        focus: [laser2, m, ...telas],
+        note: "Observe o feixe no anteparo mais pr\xF3ximo: a incid\xEAncia de 20\xB0 produz desvio de 140\xB0."
+      });
+      step("Espelho gira 30\xB0", camEspelho, [[m, { giro: 50 }]], {
+        badge: "Giro: 20\xB0 \u2192 50\xB0",
+        focus: [m],
+        note: "Ao girar o espelho, a normal tamb\xE9m gira; o raio refletido muda o dobro do \xE2ngulo."
+      });
+      step("Incid\xEAncia a 50\xB0", camComparacao, [[m, { giro: 50 }]], {
+        badge: "Desvio = 80\xB0",
+        focus: [laser2, m, ...telas],
+        note: "Na mesma vista, o raio refletido mudou 60\xB0: o dobro do giro de 30\xB0 no espelho."
+      });
     }
   };
   var cenaSnell = {
     id: "opt-cena-snell",
-    name: "Lei de Snell e reflex\xE3o total",
-    hint: "Girando o semicilindro de acr\xEDlico",
-    build({ part, pin, step }) {
+    name: "Quando ocorre reflex\xE3o total",
+    hint: "\xC2ngulo cr\xEDtico no acr\xEDlico",
+    build({ part, step }) {
       bancada(part);
-      part("opt-laser", { x: -320, name: "Laser" });
+      const laser2 = part("opt-laser", { x: -320, name: "Laser" });
       const b = part("opt-bloco", { x: 0, params: { giro: 20 }, name: "Semicilindro" });
-      for (const d of [10.66, 33.4, 90]) {
+      const telas = [];
+      for (const d of [10.66, 90]) {
         const [x, y] = polar(0, 0, 190, d);
-        part("opt-anteparo", { x, y, turn: -d, name: `Anteparo ${num(d, 3)}\xB0` });
+        telas.push(part("opt-anteparo", { x, y, turn: -d, name: `Anteparo ${num(d, 3)}\xB0` }));
       }
-      pin("Face plana no centro do disco", b, [0, 0, 74], [0, -70]);
-      step("20\xB0: o raio sai afastado da normal", { turn: -15, tilt: 64, zoom: 100 });
-      step("40\xB0: perto do \xE2ngulo cr\xEDtico", { turn: -15, tilt: 64, zoom: 100 }, [[b, { giro: 40 }]]);
-      step("45\xB0: reflex\xE3o total", { turn: -15, tilt: 64, zoom: 100 }, [[b, { giro: 45 }]]);
+      const camMontagem = { turn: -15, tilt: 40, zoom: 92 };
+      const camComparacao = { turn: -15, tilt: 42, zoom: 118 };
+      const camBloco = { turn: -15, tilt: 42, zoom: 155 };
+      step("Luz no acr\xEDlico", camMontagem, [], {
+        badge: "n = 1,491",
+        note: "A luz entra pela face curva e encontra a face plana por dentro do semicilindro."
+      });
+      step("Abaixo do \xE2ngulo cr\xEDtico", camComparacao, [], {
+        badge: "\u03B8c = 42,1\xB0",
+        focus: [laser2, b, ...telas],
+        note: "A 20\xB0, abaixo do \xE2ngulo cr\xEDtico, parte da luz atravessa a face plana."
+      });
+      step("Incid\xEAncia aumenta", camBloco, [[b, { giro: 45 }]], {
+        badge: "20\xB0 \u2192 45\xB0",
+        focus: [b],
+        note: "Gire o bloco at\xE9 a incid\xEAncia superar o \xE2ngulo cr\xEDtico do acr\xEDlico."
+      });
+      step("Reflex\xE3o total interna", camComparacao, [[b, { giro: 45 }]], {
+        badge: "45\xB0 > 42,1\xB0",
+        focus: [laser2, b, ...telas],
+        note: "Na mesma vista, o feixe deixa de sair pela face plana e sofre reflex\xE3o total interna."
+      });
     }
   };
   var cenaImagem = {
     id: "opt-cena-imagem",
-    name: "Imagem real de uma lente",
-    hint: "Objeto, lente f = 100 mm e anteparo",
-    build({ part, pin, step }) {
+    name: "Como a dist\xE2ncia muda a imagem",
+    hint: "Imagem real em uma lente",
+    build({ part, step }) {
       bancada(part);
-      const o = part("opt-objeto", { x: -202, params: { altura: 15, abertura: 6 }, name: "Objeto" });
+      const o = part("opt-objeto", { x: -202, params: { altura: 15, abertura: 7 }, name: "Objeto" });
       const l = part("opt-lente", { x: 0, params: { f: 100, diametro: 50 }, name: "Lente f = 100 mm" });
-      part("opt-anteparo", { x: 200, name: "Anteparo" });
-      pin("Lente: f = 100 mm", l, [0, 0, 90], [0, -60]);
-      step("Objeto em 2f: imagem do mesmo tamanho", { turn: -25, tilt: 66, zoom: 90 });
-      step("Objeto mais perto: imagem maior", { turn: -25, tilt: 66, zoom: 90 }, [
-        [o, { deslocamento: -50 }],
-        [l, { deslocamento: -100 }]
-      ]);
-      step("Objeto mais longe: imagem menor", { turn: -25, tilt: 66, zoom: 90 }, [
-        [o, { deslocamento: -50 }],
-        [l, { deslocamento: 50 }]
-      ]);
+      const tela = part("opt-anteparo", {
+        x: 200,
+        name: "Anteparo",
+        params: { ampliacao: 1, grade: true }
+      });
+      const camMontagem = { turn: -25, tilt: 42, zoom: 92 };
+      const camAula = { turn: -42, tilt: 60, zoom: 118, pan: [0, 0.02] };
+      step("Objeto, lente e tela", camMontagem, [], {
+        badge: "f = 100 mm",
+        note: "A lente forma uma imagem real na tela; a posi\xE7\xE3o do objeto determina seu tamanho."
+      });
+      step("Objeto em 2f", camAula, [], {
+        badge: "p = 200 mm \xB7 m \u2248 \u22121",
+        focus: [o, l, tela],
+        note: "Com o objeto perto de 2f, veja na tela uma imagem invertida de tamanho semelhante."
+      });
+      step(
+        "Objeto entre f e 2f",
+        camAula,
+        [
+          [o, { deslocamento: -50 }],
+          [l, { deslocamento: -100 }]
+        ],
+        {
+          badge: "p = 150 mm \xB7 m \u2248 \u22122",
+          focus: [o, l, tela],
+          note: "Com p = 150 mm, a imagem se forma a 300 mm da lente e fica duas vezes maior."
+        }
+      );
+      step(
+        "Objeto al\xE9m de 2f",
+        camAula,
+        [
+          [o, { deslocamento: -50 }],
+          [l, { deslocamento: 50 }]
+        ],
+        {
+          badge: "p = 300 mm \xB7 m \u2248 \u22120,5",
+          focus: [o, l, tela],
+          note: "Afastando o objeto, a imagem real diminui para cerca de metade do tamanho."
+        }
+      );
     }
   };
   var cenaPrisma = {
     id: "opt-cena-prisma",
-    name: "Prisma e espectro",
-    hint: "Luz branca se separa em cores",
+    name: "Como o prisma separa as cores",
+    hint: "\xCDndice muda o desvio",
     build({ part, pin, step }) {
       bancada(part);
       part("opt-luz-branca", { x: -340, y: 130, params: { raios: 3, largura: 3 }, name: "Luz branca" });
-      const p = part("opt-prisma", { x: -250, y: 130, params: { giro: 19 }, name: "Prisma" });
+      const p = part("opt-prisma", { x: -250, y: 130, params: { giro: 24 }, name: "Prisma" });
       const [x, y] = polar(-250, 130, 400, -44);
-      part("opt-anteparo", { x, y, turn: 44, name: "Anteparo" });
-      pin("Prisma sobre mesa graduada", p, [0, 0, 90], [0, -60]);
-      step("Vidro BK7 no desvio m\xEDnimo", { turn: -10, tilt: 64, zoom: 85 });
-      step("Flint: mais desvio e mais dispers\xE3o", { turn: -10, tilt: 64, zoom: 85 }, [
-        [p, { material: "flint", giro: 24 }]
-      ]);
-      step("Girado al\xE9m do m\xEDnimo: desvio cresce", { turn: -10, tilt: 64, zoom: 85 }, [
-        [p, { material: "flint", giro: 30 }]
-      ]);
+      const tela = part("opt-anteparo", { x, y, turn: 44, name: "Anteparo", params: { ampliacao: 5 } });
+      const camMontagem = { turn: -10, tilt: 42, zoom: 90 };
+      const camComparacao = { turn: -60, tilt: 50, zoom: 115, pan: [0, -0.12] };
+      pin("Prisma", p, [0, 0, 90], [-50, -60], "#4053bb", [0]);
+      step("Luz branca no prisma", camMontagem, [], {
+        badge: "7 cores",
+        note: "O prisma refrata cada comprimento de onda por um \xE2ngulo diferente e forma um espectro."
+      });
+      step("Espectro no vidro BK7", camComparacao, [], {
+        badge: "n = 1,517",
+        focus: [p, tela],
+        note: "Observe a faixa colorida na tela: o vidro dispersa as cores da luz branca."
+      });
+      step("Maior dispers\xE3o no flint", camComparacao, [[p, { material: "flint", giro: 24 }]], {
+        badge: "n = 1,62",
+        focus: [p, tela],
+        note: "O vidro flint desvia mais a luz e separa mais as cores: a faixa na tela fica mais larga."
+      });
     }
   };
   var cenaTelescopio = {
     id: "opt-cena-telescopio",
-    name: "Telesc\xF3pio de Kepler",
-    hint: "Duas lentes: f\u2081 = 200, f\u2082 = 50 mm",
+    name: "Como funciona o telesc\xF3pio de Kepler",
+    hint: "Lentes deixam o feixe afocal",
     build({ part, pin, step }) {
       bancada(part);
       part("opt-laser", { x: -320, params: { raios: 9 }, name: "Feixe paralelo" });
-      const l1 = part("opt-lente", { x: -150, params: { f: 200, diametro: 30 }, name: "Objetiva" });
-      const l2 = part("opt-lente", { x: 100, params: { f: 50, diametro: 30 }, name: "Ocular" });
-      part("opt-anteparo", { x: 300, name: "Anteparo" });
-      pin("Objetiva", l1, [0, 0, 90], [0, -50]);
-      pin("Ocular", l2, [0, 0, 90], [0, -50]);
-      step("f\u2081 + f\u2082 = 250 mm: feixe paralelo 4\xD7 mais fino", { turn: -15, tilt: 62, zoom: 95 });
-      step("Ocular afastada: deixa de ser afocal", { turn: -15, tilt: 62, zoom: 95 }, [[l2, { deslocamento: 60 }]]);
-      step("Ocular f = 25 mm: feixe 8\xD7 mais fino", { turn: -15, tilt: 62, zoom: 95 }, [
-        [l2, { f: 25, deslocamento: -25 }]
-      ]);
+      const l1 = part("opt-lente", { x: -100, params: { f: 50, diametro: 30 }, name: "Objetiva" });
+      const l2 = part("opt-lente", { x: -25, params: { f: 25, diametro: 30 }, name: "Ocular" });
+      const tela = part("opt-anteparo", { x: 300, name: "Anteparo" });
+      const camMontagem = { turn: -15, tilt: 40, zoom: 90 };
+      const camSaida = { turn: -15, tilt: 30, zoom: 110 };
+      pin("Objetiva", l1, [0, 0, 90], [-30, -55], "#4053bb", [0]);
+      pin("Ocular", l2, [0, 0, 90], [30, -55], "#4053bb", [0]);
+      step("Duas lentes de Kepler", camMontagem, [], {
+        badge: "L = f\u2081 + f\u2082 = 75 mm",
+        note: "A objetiva e a ocular ficam separadas pela soma das dist\xE2ncias focais."
+      });
+      step("Sa\xEDda paralela", camSaida, [], {
+        badge: "Aumento angular = 2\xD7",
+        focus: [l1, l2, tela],
+        note: "Com as lentes focadas uma na outra, raios paralelos voltam a sair paralelos."
+      });
+      step("Ocular mais pr\xF3xima", camSaida, [[l2, { deslocamento: -15 }]], {
+        badge: "L = 60 mm < 75 mm",
+        focus: [l1, l2, tela],
+        note: "Com a ocular 15 mm mais perto da objetiva, os raios saem divergindo."
+      });
     }
   };
   var geometrica_default = {
@@ -15467,15 +16104,15 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     scenes: [cenaReflexao, cenaSnell, cenaImagem, cenaPrisma, cenaTelescopio]
   };
 
-  // src/optics/light.js
+  // ../../src/lib/cenas3d/optics/light.js
   var WHITE = [410, 450, 490, 530, 570, 610, 650];
   function rgbOf(nm2) {
     let r = 0, g3 = 0, b = 0;
-    if (nm2 >= 380 && nm2 < 440) r = (440 - nm2) / 60, b = 1;
-    else if (nm2 < 490) g3 = (nm2 - 440) / 50, b = 1;
-    else if (nm2 < 510) g3 = 1, b = (510 - nm2) / 20;
-    else if (nm2 < 580) r = (nm2 - 510) / 70, g3 = 1;
-    else if (nm2 < 645) r = 1, g3 = (645 - nm2) / 65;
+    if (nm2 >= 380 && nm2 < 440) [r, b] = [(440 - nm2) / 60, 1];
+    else if (nm2 < 490) [g3, b] = [(nm2 - 440) / 50, 1];
+    else if (nm2 < 510) [g3, b] = [1, (510 - nm2) / 20];
+    else if (nm2 < 580) [r, g3] = [(nm2 - 510) / 70, 1];
+    else if (nm2 < 645) [r, g3] = [1, (645 - nm2) / 65];
     else if (nm2 <= 750) r = 1;
     else return [0, 0, 0];
     if (nm2 < 380) return [0, 0, 0];
@@ -15512,7 +16149,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     };
   }
 
-  // src/optics/waves.js
+  // ../../src/lib/cenas3d/optics/waves.js
   var sinc2 = (x) => Math.abs(x) < 1e-9 ? 1 : (Math.sin(x) / x) ** 2;
   function j1(x) {
     const sg = x < 0 ? -1 : 1;
@@ -15553,11 +16190,11 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     if (p.shape === "wire") return sinc2(beta);
     const alpha = Math.PI * p.spacing * 1e-3 * s / lam;
     let I2 = sinc2(beta);
-    const N = p.count || 1;
-    if (N === 2) I2 *= Math.cos(alpha) ** 2;
-    else if (N > 2) {
-      const den = N * Math.sin(alpha);
-      I2 *= Math.abs(den) < 1e-9 ? 1 : (Math.sin(N * alpha) / den) ** 2;
+    const N2 = p.count || 1;
+    if (N2 === 2) I2 *= Math.cos(alpha) ** 2;
+    else if (N2 > 2) {
+      const den = N2 * Math.sin(alpha);
+      I2 *= Math.abs(den) < 1e-9 ? 1 : (Math.sin(N2 * alpha) / den) ** 2;
     }
     return I2;
   }
@@ -15586,7 +16223,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     for (const G of groups.values()) {
       const nm2 = G[0].wavelength, lam = nm2 * 1e-6, rgb = G[0].rgb || rgbOf(nm2);
       const coh = G.length > 1;
-      const vec2 = coh && G.every((k) => k.jones);
+      const vec3 = coh && G.every((k) => k.jones);
       const info = G.map((k) => {
         const sig = Math.max((k.radius ?? 1) / 2, 0.7 * pxmm);
         return {
@@ -15648,13 +16285,18 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
             }
             const d = q.k.dir, ph = 2 * Math.PI / lam * (q.k.opl - o0 + d[0] * (du * q.a[0] + dv * q.b[0]) + d[1] * (du * q.a[1] + dv * q.b[1]) + d[2] * (du * q.a[2] + dv * q.b[2]));
             const A = Math.sqrt(amp), c = Math.cos(ph) * A, s = Math.sin(ph) * A;
-            if (vec2)
-              for (let j = 0; j < 3; j++)
-                sr[j] += c * q.k.jones.r[j] - s * q.k.jones.i[j], si2[j] += s * q.k.jones.r[j] + c * q.k.jones.i[j];
-            else qr += c, qi += s;
+            if (vec3)
+              for (let j = 0; j < 3; j++) {
+                sr[j] += c * q.k.jones.r[j] - s * q.k.jones.i[j];
+                si2[j] += s * q.k.jones.r[j] + c * q.k.jones.i[j];
+              }
+            else {
+              qr += c;
+              qi += s;
+            }
           }
           if (coh)
-            I2 = vec2 ? sr[0] ** 2 + sr[1] ** 2 + sr[2] ** 2 + si2[0] ** 2 + si2[1] ** 2 + si2[2] ** 2 : qr * qr + qi * qi;
+            I2 = vec3 ? sr[0] ** 2 + sr[1] ** 2 + sr[2] ** 2 + si2[0] ** 2 + si2[1] ** 2 + si2[2] ** 2 : qr * qr + qi * qi;
           const o = (py * w + px) * 3;
           out[o] += I2 * rgb[0];
           out[o + 1] += I2 * rgb[1];
@@ -15685,7 +16327,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return p;
   }
 
-  // src/catalog/optica/ondas.js
+  // ../../src/lib/cenas3d/catalog/optica/ondas.js
   var AXIS2 = 60;
   var RAD = Math.PI / 180;
   var LAMBDA0 = 633;
@@ -15914,7 +16556,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
             Math.round(h.power * 1e4),
             Math.round(h.wavelength),
             Math.round(((h.opl || 0) - o0) * 1e9),
-            h.pattern?.length || 0,
+            h.pattern ?? 0,
+            h.dir.map((d) => Math.round(d * 1e6)),
             Math.round((h.distance || 0) * 10)
           ])
         ]);
@@ -16052,7 +16695,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     readings(v, light) {
       const hits = hitsOf(light, "fenda");
       const lambda = hits.length ? wavelengthOf(hits) : LAMBDA0, L = lambda * 1e-6;
-      const a = v.largura * 1e-3, d = v.distancia * 1e-3, N = slitCount(v), shape = slitShape(v);
+      const a = v.largura * 1e-3, d = v.distancia * 1e-3, N2 = slitCount(v), shape = slitShape(v);
       const ang = (s) => s < 1 ? grau(Math.asin(s) / RAD) : "\u2014";
       const rows = [["Comprimento de onda", nm(lambda) + (hits.length ? "" : " (padr\xE3o)")]];
       if (shape === "circle") {
@@ -16060,10 +16703,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         rows.push(["Di\xE2metro angular do disco de Airy", ang(2.44 * L / a)]);
       } else {
         rows.push(["1\xBA m\xEDnimo da difra\xE7\xE3o (sen \u03B8 = \u03BB/a)", ang(L / a)]);
-        if (N >= 2) {
+        if (N2 >= 2) {
           rows.push(["1\xBA m\xE1ximo de interfer\xEAncia (sen \u03B8 = \u03BB/d)", ang(L / d)]);
           rows.push(["Franjas no m\xE1ximo central", "\u2248 " + num(2 * d / a, 3)]);
-          if (N > 2) rows.push(["M\xE1ximos secund\xE1rios entre os principais", String(N - 2)]);
+          if (N2 > 2) rows.push(["M\xE1ximos secund\xE1rios entre os principais", String(N2 - 2)]);
         } else rows.push(["Largura angular do m\xE1ximo central", grau(2 * (Math.asin(Math.min(1, L / a)) / RAD))]);
       }
       return rows.slice(0, 5);
@@ -16071,7 +16714,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     model: (v) => v.tipo === "circular" ? "Difra\xE7\xE3o em abertura circular (Airy): I(\u03B8) \u221D [2J\u2081(x)/x]\xB2, primeiro m\xEDnimo em sen \u03B8 = 1,22 \u03BB/D. Orif\xEDcio exagerado na figura." : v.tipo === "fio" ? "Princ\xEDpio de Babinet: um fio fino de espessura a produz o mesmo padr\xE3o de difra\xE7\xE3o de uma fenda simples (m\xEDnimos em a sen \u03B8 = m\u03BB), fora do feixe direto." : "Fraunhofer: m\xEDnimos da fenda a sen \u03B8 = m\u03BB; m\xE1ximos da interfer\xEAncia d sen \u03B8 = m\u03BB" + (slitCount(v) > 2 ? " (N fendas: N\u22122 m\xE1ximos secund\xE1rios entre os principais)." : ".") + " Na figura, fendas e espa\xE7amentos est\xE3o exagerados, fora de escala.",
     size: 80,
     optics(v) {
-      const N = slitCount(v);
+      const N2 = slitCount(v);
       return [
         {
           id: "fenda",
@@ -16079,7 +16722,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           at: [0, 0, AXIS2],
           normal: [1, 0, 0],
           size: [PLATE_W - 4, PLATE_H - 4],
-          count: N,
+          count: N2,
           width: v.largura,
           spacing: v.distancia,
           shape: slitShape(v),
@@ -16088,7 +16731,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       ];
     },
     build(k, v) {
-      const N = slitCount(v), shape = slitShape(v);
+      const N2 = slitCount(v), shape = slitShape(v);
       stand(k, AXIS2 - PLATE_H / 2 + 1);
       if (shape === "circle") {
         k.box(2.4, PLATE_W, PLATE_H, palette.black, { at: [1.2, 0, AXIS2], round: 0.3 });
@@ -16104,9 +16747,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           look: "metal"
         });
       } else {
-        const pitch = clamp8(v.distancia / 50, 3, (PLATE_W - 8) / N);
+        const pitch = clamp8(v.distancia / 50, 3, (PLATE_W - 8) / N2);
         const open = Math.min(pitch * 0.6, 1 + v.largura / 100);
-        const centers = Array.from({ length: N }, (_, i) => (i - (N - 1) / 2) * pitch);
+        const centers = Array.from({ length: N2 }, (_, i) => (i - (N2 - 1) / 2) * pitch);
         const edges = [-PLATE_W / 2];
         centers.forEach((c) => edges.push(c - open / 2, c + open / 2));
         edges.push(PLATE_W / 2);
@@ -16118,7 +16761,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       }
       k.box(3, PLATE_W + 4, 2.5, palette.steel, { at: [1.2, 0, AXIS2 + PLATE_H / 2 + 0.6], look: "metal", round: 0.4 });
       k.box(3, PLATE_W + 4, 2.5, palette.steel, { at: [1.2, 0, AXIS2 - PLATE_H / 2 - 0.6], look: "metal", round: 0.4 });
-      const legenda = shape === "circle" ? "abertura circular \xB7 Airy" : shape === "wire" ? "fio fino \xB7 Babinet" : N === 1 ? "fenda simples" : N + " fendas \xB7 fora de escala";
+      const legenda = shape === "circle" ? "abertura circular \xB7 Airy" : shape === "wire" ? "fio fino \xB7 Babinet" : N2 === 1 ? "fenda simples" : N2 + " fendas \xB7 fora de escala";
       decal3(
         k,
         60,
@@ -16134,7 +16777,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   };
   var rede = {
     id: "opt-rede",
-    name: "Rede de difra\xE7\xE3o",
+    name: "Espectro na rede",
     words: "grade difra\xE7\xE3o espectro linhas por mm dispers\xE3o ordens",
     icon: "M5 3v18M9 3v18M13 3v18M17 3v18M21 3v18M2 12h20",
     params: [{ key: "linhas", label: "Linhas por mil\xEDmetro", unit: "mm\u207B\xB9", min: 50, max: 1e3, step: 10, value: 300 }],
@@ -16229,11 +16872,11 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       const h = hits[0];
       if (h.pol && h.pol.degree > 0.5) {
         const dth = h.pol.angle - v.eixo;
-        const T2 = Math.cos(dth * RAD) ** 2;
+        const T3 = Math.cos(dth * RAD) ** 2;
         rows.push(
           ["Polariza\xE7\xE3o incidente", grau(h.pol.angle)],
-          ["I/I\u2080 = cos\xB2(\u0394\u03B8)", num(T2, 3)],
-          ["Pot\xEAncia que sai", mW(P2 * T2)]
+          ["I/I\u2080 = cos\xB2(\u0394\u03B8)", num(T3, 3)],
+          ["Pot\xEAncia que sai", mW(P2 * T3)]
         );
       } else rows.push(["Luz n\xE3o polarizada", "I/I\u2080 = 0,5"], ["Pot\xEAncia que sai", mW(P2 / 2)]);
       return rows;
@@ -16520,32 +17163,46 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   var LASER = { ligado: true, raios: 1 };
   var cenaMalus = {
     id: "opt-cena-malus",
-    name: "Lei de Malus",
-    hint: "Luz polarizada e polarizador girando",
-    build({ part, pin, step }) {
+    name: "Transmiss\xE3o e \xE2ngulo",
+    hint: "Pot\xEAncia transmitida por \xE2ngulo",
+    build({ part, step }) {
       bancada2(part);
-      const laser2 = part("opt-laser", {
-        x: -300,
+      part("opt-laser", {
+        x: -220,
         y: 0,
         lift: 0,
         params: { ...LASER, lambda: "633", potencia: 5, polarizado: true, angulo: 0 }
       });
-      const pol = part("opt-polarizador", { x: -90, y: 0, lift: 0, params: { eixo: 0 } });
-      const meter = part("opt-medidor", { x: 130, y: 0, lift: 0, params: { ref: 5 } });
-      pin("Laser polarizado verticalmente", laser2, [0, 0, 70], [0, -30]);
-      pin("Polarizador (analisador)", pol, [0, 0, 100], [0, -20]);
-      step("Eixo paralelo: passa tudo", view(0, 120), [[pol, { eixo: 0 }]]);
-      step("Eixo a 45\xB0: metade da pot\xEAncia", view(0, 120), [[pol, { eixo: 45 }]]);
-      step("Eixo a 60\xB0: cos\xB2 60\xB0 = 0,25", view(0, 120), [[pol, { eixo: 60 }]]);
-      step("Eixo cruzado a 90\xB0: extin\xE7\xE3o", view(0, 120), [[pol, { eixo: 90 }]]);
-      void meter;
+      const pol = part("opt-polarizador", { x: -50, y: 0, lift: 0, params: { eixo: 0 } });
+      const meter = part("opt-medidor", { x: 70, y: 0, lift: 0, params: { ref: 5 } });
+      const overview = { turn: 0, tilt: 62, zoom: 135 };
+      const close = { turn: -35, tilt: 58, zoom: 330, pan: [-0.05, 0] };
+      step("Montagem: polariza\xE7\xE3o", overview, [[pol, { eixo: 0 }]], {
+        badge: "P\u2080 = 5 mW",
+        note: "O analisador controla quanta pot\xEAncia chega ao medidor."
+      });
+      step("Eixos paralelos", close, [[pol, { eixo: 0 }]], {
+        badge: "0\xB0 \xB7 5 mW",
+        focus: [pol, meter],
+        note: "A 0\xB0, os eixos paralelos transmitem 5 mW ao visor."
+      });
+      step("Eixo analisador: 60\xB0", close, [[pol, { eixo: 60 }]], {
+        badge: "1,25 mW \xB7 cos\xB2 60\xB0 = 0,25",
+        focus: [pol, meter],
+        note: "A 60\xB0, Malus prev\xEA um quarto da pot\xEAncia de entrada no medidor."
+      });
+      step("Eixos cruzados", close, [[pol, { eixo: 90 }]], {
+        badge: "90\xB0 \xB7 \u2248 0 mW",
+        focus: [pol, meter],
+        note: "A 90\xB0, os eixos cruzados extinguem a luz; o medidor fica sem leitura."
+      });
     }
   };
   var cenaYoung = {
     id: "opt-cena-young",
-    name: "Dupla fenda de Young",
-    hint: "Franjas de interfer\xEAncia numa tela",
-    build({ part, pin, step }) {
+    name: "Franjas de Young",
+    hint: "Espa\xE7amento entre franjas",
+    build({ part, step }) {
       bancada2(part);
       const laser2 = part("opt-laser", {
         x: -320,
@@ -16554,44 +17211,125 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         params: { ...LASER, lambda: "633", potencia: 2, polarizado: false }
       });
       const slit = part("opt-fenda", { x: -120, y: 0, lift: 0, params: { tipo: "dupla", largura: 80, distancia: 250 } });
-      const screen = part("opt-anteparo", { x: 280, y: 0, lift: 0, params: { ampliacao: 12, grade: true } });
-      pin("Dupla fenda: d = 250 \xB5m", slit, [0, 0, 100], [0, -20]);
-      pin("Tela a 400 mm", screen, [0, 0, 112], [0, -20]);
-      step("Vermelho (633 nm): franjas", view(-50, 110), [[screen, { ampliacao: 12 }]]);
-      step("Verde (532 nm): franjas mais finas", view(-50, 110), [[laser2, { lambda: "532" }]]);
-      step("Fendas mais afastadas (d = 500 \xB5m)", view(-50, 110), [
-        [laser2, { lambda: "532" }],
-        [slit, { distancia: 500 }],
-        [screen, { ampliacao: 20 }]
-      ]);
+      const screen = part("opt-anteparo", { x: 280, y: 0, lift: 0, params: { ampliacao: 28, grade: true } });
+      const overview = { turn: -50, tilt: 62, zoom: 125 };
+      const cam = { turn: -90, tilt: 82, zoom: 145, pan: [0.12, 0.02] };
+      step(
+        "Montagem: dupla fenda",
+        overview,
+        [
+          [laser2, { lambda: "633" }],
+          [slit, { distancia: 250 }],
+          [screen, { ampliacao: 12 }]
+        ],
+        { badge: "d = 250 \xB5m", note: "A dupla fenda cria franjas no anteparo; a amplia\xE7\xE3o torna o padr\xE3o vis\xEDvel." }
+      );
+      step(
+        "Franjas vermelhas",
+        cam,
+        [
+          [laser2, { lambda: "633" }],
+          [slit, { distancia: 250 }],
+          [screen, { ampliacao: 28 }]
+        ],
+        {
+          badge: "\u0394y = 1,01 mm",
+          focus: [screen],
+          note: "Com 633 nm, as franjas ficam separadas por 1,01 mm no anteparo."
+        }
+      );
+      step(
+        "Troca para verde",
+        overview,
+        [
+          [laser2, { lambda: "532" }],
+          [slit, { distancia: 250 }],
+          [screen, { ampliacao: 28 }]
+        ],
+        { badge: "\u03BB: 633 \u2192 532 nm", note: "O comprimento de onda cai; por isso o espa\xE7amento das franjas diminui." }
+      );
+      step(
+        "Franjas verdes",
+        cam,
+        [
+          [laser2, { lambda: "532" }],
+          [slit, { distancia: 250 }],
+          [screen, { ampliacao: 28 }]
+        ],
+        {
+          badge: "\u0394y = 0,85 mm",
+          focus: [screen],
+          note: "Na mesma tela, 532 nm reduz o espa\xE7amento para 0,85 mm."
+        }
+      );
     }
   };
   var cenaRede = {
     id: "opt-cena-rede",
     name: "Rede de difra\xE7\xE3o",
-    hint: "Luz branca vira espectro",
-    build({ part, pin, step }) {
+    hint: "Separa\xE7\xE3o das cores na rede",
+    build({ part, step }) {
       bancada2(part);
-      const lamp = part("opt-luz-branca", { x: -320, y: 0, lift: 0, params: { ligado: true, raios: 1, largura: 2 } });
+      part("opt-luz-branca", { x: -320, y: 0, lift: 0, params: { ligado: true, raios: 1, largura: 2 } });
       const grating = part("opt-rede", { x: -80, y: 0, lift: 0, params: { linhas: 300 } });
-      const screen = part("opt-anteparo", { x: 170, y: 0, lift: 0, params: { ampliacao: 2, grade: true } });
-      pin("Rede de difra\xE7\xE3o", grating, [0, 0, 100], [0, -20]);
-      step("300 linhas/mm: espectro de 1\xAA ordem", view(-50, 110), [[grating, { linhas: 300 }]]);
-      step("Amplia\xE7\xE3o menor: 2\xAA ordem aparece", view(-50, 110), [
-        [grating, { linhas: 300 }],
-        [screen, { ampliacao: 1 }]
-      ]);
-      step("600 linhas/mm: dispers\xE3o maior", view(-50, 110), [
-        [grating, { linhas: 600 }],
-        [screen, { ampliacao: 1 }]
-      ]);
-      void lamp;
+      const screen = part("opt-anteparo", { x: 170, y: 0, lift: 0, params: { ampliacao: 1, grade: true } });
+      const cam = { turn: -75, tilt: 50, zoom: 260, pan: [0, 0.2] };
+      step(
+        "Montagem: luz e rede",
+        view(-50, 125),
+        [
+          [grating, { linhas: 100 }],
+          [screen, { ampliacao: 1 }]
+        ],
+        {
+          badge: "100 linhas/mm",
+          note: "A rede separa a luz branca: o centro continua branco e as cores se abrem dos dois lados."
+        }
+      );
+      step(
+        "Ordem em 100 linhas",
+        cam,
+        [
+          [grating, { linhas: 100 }],
+          [screen, { ampliacao: 1 }]
+        ],
+        {
+          badge: "d = 10 \xB5m",
+          focus: [screen],
+          note: "Com 100 linhas/mm, a primeira ordem colorida cabe inteira na tela."
+        }
+      );
+      step(
+        "Mais linhas na rede",
+        view(-50, 125),
+        [
+          [grating, { linhas: 150 }],
+          [screen, { ampliacao: 1 }]
+        ],
+        {
+          badge: "100 \u2192 150 linhas/mm",
+          note: "Mais linhas por mil\xEDmetro aumentam a separa\xE7\xE3o angular das cores."
+        }
+      );
+      step(
+        "Ordem em 150 linhas",
+        cam,
+        [
+          [grating, { linhas: 150 }],
+          [screen, { ampliacao: 1 }]
+        ],
+        {
+          badge: "d = 6,67 \xB5m",
+          focus: [screen],
+          note: "Com 150 linhas/mm, a primeira ordem se afasta e continua inteira na tela."
+        }
+      );
     }
   };
   var cenaMichelson = {
     id: "opt-cena-michelson",
-    name: "Interfer\xF4metro de Michelson",
-    hint: "Recuo de \u03BB/4 inverte o centro",
+    name: "Interfer\xF4metro Michelson",
+    hint: "Recuo do espelho muda a fase",
     build({ part, pin, step }) {
       bancada2(part);
       part("opt-laser", { x: -300, y: 0, lift: 0, params: { ...LASER, lambda: "633", potencia: 5, polarizado: false } });
@@ -16602,13 +17340,49 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         y: 130,
         lift: 0,
         name: "Espelho m\xF3vel",
-        params: { giro: -90 }
+        params: { giro: -90, inclinacao: 0.04 }
       });
-      const screen = part("opt-anteparo", { x: 0, y: -150, lift: 0, turn: 90, params: { ampliacao: 1, grade: false } });
-      const v = { turn: 150, tilt: 62, zoom: 90 };
-      step("Bra\xE7os iguais: centro claro", v, [[mobile, { deslocamento: 0 }]]);
-      step("Recuo de \u03BB/4 (158 nm): centro escuro", v, [[mobile, { deslocamento: 158.25 }]]);
-      step("Recuo de \u03BB/2 (317 nm): claro de novo", v, [[mobile, { deslocamento: 316.5 }]]);
+      const screen = part("opt-anteparo", { x: 0, y: -150, lift: 0, turn: 90, params: { ampliacao: 28, grade: true } });
+      const overview = { turn: 150, tilt: 62, zoom: 100 };
+      const cam = { turn: 160, tilt: 65, zoom: 250, pan: [0, 0.05] };
+      pin("Espelho m\xF3vel", mobile, [0, 0, 84], [-50, -30], "#ee7d2b", [0, 2]);
+      step("Dois bra\xE7os", overview, [[mobile, { deslocamento: 0 }]], {
+        badge: "\u03BB = 633 nm",
+        note: "O divisor re\xFAne os feixes refletidos; o anteparo mostra a interfer\xEAncia."
+      });
+      step(
+        "Faixa clara no centro",
+        cam,
+        [
+          [mobile, { deslocamento: 0 }],
+          [screen, { ampliacao: 28 }]
+        ],
+        {
+          badge: "Recuo = 0 nm",
+          phase: "in",
+          focus: [screen],
+          note: "Com bra\xE7os iguais, as ondas somam no centro: a cruz da grade cai sobre uma faixa clara."
+        }
+      );
+      step("Recuo do espelho", overview, [[mobile, { deslocamento: 158.25 }]], {
+        badge: "\u0394d = 158 nm \xB7 \u0394OPL = 316,5 nm",
+        focus: [mobile],
+        note: "O caminho de ida e volta aumenta duas vezes o recuo do espelho."
+      });
+      step(
+        "Faixa escura no centro",
+        cam,
+        [
+          [mobile, { deslocamento: 158.25 }],
+          [screen, { ampliacao: 28 }]
+        ],
+        {
+          badge: "\u0394OPL \u2248 \u03BB/2",
+          phase: "out",
+          focus: [screen],
+          note: "Meia onda de diferen\xE7a desloca o padr\xE3o meia franja: no mesmo ponto agora h\xE1 uma faixa escura."
+        }
+      );
     }
   };
   var ondas_default = {
@@ -16620,7 +17394,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     scenes: [cenaMalus, cenaYoung, cenaRede, cenaMichelson]
   };
 
-  // src/catalog/optica/instrumentos.js
+  // ../../src/lib/cenas3d/catalog/optica/instrumentos.js
   var AXIS3 = 60;
   var D2R2 = Math.PI / 180;
   var clamp9 = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -16659,10 +17433,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return points.map(([x, y]) => [x * c + y * s, -x * s + y * c]);
   }
   function lenteVidro2(k, f, r, to, x = 0) {
-    const S = clamp9(r * r / Math.abs(f || 1e6), 1.1, 0.38 * r), Rs = (r * r + S * S) / (2 * S), sag = (p) => Rs - Math.sqrt(Rs * Rs - p * p), te = 1.5, N = 10, half = (p) => f > 0 ? te / 2 + (S - sag(p)) : te / 2 + sag(p);
+    const S = clamp9(r * r / Math.abs(f || 1e6), 1.1, 0.38 * r), Rs = (r * r + S * S) / (2 * S), sag = (p) => Rs - Math.sqrt(Rs * Rs - p * p), te = 1.5, N2 = 10, half = (p) => f > 0 ? te / 2 + (S - sag(p)) : te / 2 + sag(p);
     const prof = [];
-    for (let i = 0; i <= N; i++) prof.push([r * i / N, -half(r * i / N)]);
-    for (let i = N; i >= 0; i--) prof.push([r * i / N, half(r * i / N)]);
+    for (let i = 0; i <= N2; i++) prof.push([r * i / N2, -half(r * i / N2)]);
+    for (let i = N2; i >= 0; i--) prof.push([r * i / N2, half(r * i / N2)]);
     const head = k.group([x, 0, AXIS3], to);
     head.rotation.y = Math.PI / 2;
     k.lathe(prof, palette.glass, { to: head, look: "glass", opacity: 0.42, sides: 32 });
@@ -16677,7 +17451,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         Math.round(h.power * 1e4),
         Math.round(h.wavelength),
         Math.round(((h.opl || 0) - o0) * 1e9),
-        h.pattern?.length || 0,
+        h.pattern ?? 0,
         Math.round((h.distance || 0) * 10)
       ])
     ]);
@@ -17327,35 +18101,58 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   };
   var cenaAssociacao = {
     id: "opt-cena-associacao",
-    name: "Associa\xE7\xE3o de lentes",
-    hint: "Duas lentes: foco equivalente",
+    name: "Como lentes mudam a converg\xEAncia",
+    hint: "Convergente e divergente",
     build({ part, pin, step }) {
       bancada3(part);
-      part("opt-laser", { x: -300, params: { raios: 7 }, name: "Laser" });
-      const l1 = part("opt-lente", { x: -60, params: { f: 150, diametro: 35 }, name: "Lente 1" });
-      const l2 = part("opt-lente", { x: -40, params: { f: 150, diametro: 35 }, name: "Lente 2" });
-      part("opt-anteparo", { x: 220, name: "Anteparo" });
-      pin("L1: f = 150 mm", l1, [0, 0, 90], [-40, -60]);
-      pin("L2: ajust\xE1vel", l2, [0, 0, 90], [40, -60]);
-      const cam = { turn: -18, tilt: 64, zoom: 95 };
-      step("Duas convergentes: f_eq = 75 mm", cam);
-      step("Convergente + divergente: foco afasta", cam, [[l2, { f: -300 }]]);
-      step("Lentes afastadas: f_eq muda", cam, [[l2, { deslocamento: 80 }]]);
+      const laser2 = part("opt-laser", { x: -300, params: { raios: 9 }, name: "Laser" });
+      const l1 = part("opt-lente", { x: -100, params: { f: 100, diametro: 35 }, name: "Lente convergente" });
+      const l2 = part("opt-lente", { x: 100, params: { f: 50, diametro: 35 }, name: "Lente ajust\xE1vel" });
+      const tela = part("opt-anteparo", { x: 200, name: "Anteparo" });
+      const camMontagem = { turn: -18, tilt: 38, zoom: 90 };
+      const camSaida = { turn: -18, tilt: 28, zoom: 125 };
+      pin("Lente convergente", l1, [0, 0, 90], [-40, -60], "#4053bb", [0]);
+      pin("Lente ajust\xE1vel", l2, [0, 0, 90], [40, -60], "#4053bb", [0]);
+      step("Duas lentes convergentes", camMontagem, [], {
+        badge: "f\u2081 = 100 mm \xB7 f\u2082 = 50 mm",
+        note: "A primeira lente focaliza o feixe no meio do caminho; depois desse foco, os raios se abrem at\xE9 a segunda lente."
+      });
+      step("Duas lentes positivas", camSaida, [], {
+        badge: "f\u2081 = 100 mm \xB7 f\u2082 = 50 mm",
+        focus: [laser2, l1, l2, tela],
+        note: "A segunda lente converge os raios no anteparo, que marca o foco real."
+      });
+      step("Segunda lente divergente", camSaida, [[l2, { f: -300 }]], {
+        badge: "f\u2082 = \u2212300 mm",
+        focus: [laser2, l1, l2, tela],
+        note: "O foco entre as lentes continua l\xE1, mas a lente divergente abre ainda mais os raios: n\xE3o h\xE1 foco no anteparo."
+      });
     }
   };
   var cenaOlho = {
     id: "opt-cena-olho",
-    name: "Olho humano e corre\xE7\xE3o",
-    hint: "Miopia, hipermetropia e \xF3culos",
-    build({ part, pin, step }) {
+    name: "Como corrigir a miopia",
+    hint: "Lente divergente antes do olho",
+    build({ part, step }) {
       bancada3(part);
-      part("opt-laser", { x: -260, params: { raios: 5, lambda: "532" }, name: "Feixe paralelo" });
+      const laser2 = part("opt-laser", { x: -260, params: { raios: 9, lambda: "532" }, name: "Feixe paralelo" });
       const eye = part("opt-olho", { x: 80, params: { condicao: "normal" }, name: "Olho humano" });
-      pin("Cristalino e retina", eye, [10, 0, 95], [0, -55]);
-      const cam = { turn: -24, tilt: 64, zoom: 115 };
-      step("Olho normal: foco na retina", cam);
-      step("Miopia: foco antes da retina", cam, [[eye, { condicao: "miopia", correcao: "nenhuma" }]]);
-      step("Lente divergente corrige a miopia", cam, [[eye, { condicao: "miopia", correcao: "ideal" }]]);
+      const camMontagem = { turn: -24, tilt: 48, zoom: 100 };
+      const camOlho = { turn: -15, tilt: 20, zoom: 280, pan: [-0.45, 0] };
+      step("Luz entra no olho", camMontagem, [], {
+        badge: "Foco na retina",
+        note: "No olho normal, o cristalino converge a luz at\xE9 a superf\xEDcie da retina."
+      });
+      step("Foco antes da retina", camOlho, [[eye, { condicao: "miopia", correcao: "nenhuma" }]], {
+        badge: "4,91 mm antes da retina",
+        focus: [laser2, eye],
+        note: "Na miopia, os raios convergem antes da retina e chegam desfocados \xE0 imagem."
+      });
+      step("Lente divergente corrige", camOlho, [[eye, { condicao: "miopia", correcao: "ideal" }]], {
+        badge: "\u22123,68 di \xB7 foco na retina",
+        focus: [laser2, eye],
+        note: "A lente divergente abre um pouco os raios antes do olho e compensa o excesso de converg\xEAncia."
+      });
     }
   };
   var instrumentos_default = {
@@ -17368,7 +18165,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     scenes: [cenaAssociacao, cenaOlho]
   };
 
-  // src/catalog/optica/avancada.js
+  // ../../src/lib/cenas3d/catalog/optica/avancada.js
   var AXIS4 = 60;
   var D2R3 = Math.PI / 180;
   var clamp10 = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -17978,9 +18775,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   var polar2 = (cx, cy, dist, ang) => [cx + dist * Math.cos(ang * D2R3), cy + dist * Math.sin(ang * D2R3)];
   var cenaBrewster = {
     id: "opt-cena-brewster",
-    name: "\xC2ngulo de Brewster",
-    hint: "Polariza\xE7\xE3o p n\xE3o reflete em \u03B8_B",
-    build({ part, pin, step }) {
+    name: "Reflex\xE3o de Brewster",
+    hint: "Reflex\xE3o m\xEDnima no vidro",
+    build({ part, step }) {
       bancada4(part);
       part("opt-laser", {
         x: -260,
@@ -17992,17 +18789,35 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         name: "Placa de vidro",
         params: { forma: "placa", material: "vidro", giro: 40 }
       });
-      for (const theta of [40, 56.3, 70]) {
+      const detectors = [];
+      for (const theta of [40, 56.6, 70]) {
         const alfa = 180 - 2 * theta;
         const [x, y] = polar2(0, 0, 180, alfa);
-        part("opt-medidor", { x, y, turn: -alfa, name: `Refletido ${num(theta, 3)}\xB0`, params: { ref: 10 } });
+        detectors.push(
+          part("opt-medidor", { x, y, turn: -alfa, name: `Refletido ${num(theta, 3)}\xB0`, params: { ref: 10 } })
+        );
       }
       part("opt-anteparo", { x: 220, name: "Feixe transmitido", params: { ampliacao: 1, grade: false } });
-      pin("Placa BK7: \u03B8_B \u2248 56,6\xB0", b, [0, 0, 86], [0, -60]);
-      const cam = { turn: -20, tilt: 62, zoom: 95 };
-      step("40\xB0: h\xE1 reflex\xE3o parcial", cam, [[b, { giro: 40 }]]);
-      step("56,3\xB0: \xE2ngulo de Brewster (Rp \u2248 0)", cam, [[b, { giro: 56.3 }]]);
-      step("70\xB0: reflex\xE3o volta a crescer", cam, [[b, { giro: 70 }]]);
+      const overview = { turn: -20, tilt: 58, zoom: 125 };
+      const cam = { turn: -20, tilt: 48, zoom: 215, pan: [-0.08, 0.2] };
+      step("Montagem: reflex\xE3o p", overview, [[b, { giro: 40 }]], {
+        note: "A rota\xE7\xE3o da placa muda a reflex\xE3o p, medida nos detectores ao redor."
+      });
+      step("Reflex\xE3o a 40\xB0", cam, [[b, { giro: 40 }]], {
+        badge: "40\xB0 \xB7 0,142 mW",
+        focus: [b, detectors[0]],
+        note: "A 40\xB0, o detector correspondente recebe 0,142 mW do feixe refletido."
+      });
+      step("M\xEDnimo de Brewster", cam, [[b, { giro: 56.6 }]], {
+        badge: "\u03B8B \u2248 56,6\xB0 \xB7 \u2248 0 mW",
+        focus: [b, detectors[1]],
+        note: "No \xE2ngulo de Brewster, a reflex\xE3o p cai praticamente a zero."
+      });
+      step("Reflex\xE3o a 70\xB0", cam, [[b, { giro: 70 }]], {
+        badge: "70\xB0 \xB7 0,331 mW",
+        focus: [b, detectors[2]],
+        note: "A 70\xB0, o detector recebe 0,331 mW; a reflex\xE3o p voltou a crescer."
+      });
     }
   };
   var cenaMachZehnder = {
@@ -18163,55 +18978,84 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   var cenaDesvioMinimo = {
     id: "opt-cena-desvio-minimo",
     name: "Desvio m\xEDnimo do prisma",
-    hint: "Medindo o \xEDndice de refra\xE7\xE3o n",
-    build({ part, pin, step }) {
+    hint: "\xCDndice altera o desvio",
+    build({ part, step }) {
       bancada4(part);
       part("opt-laser", {
-        x: -300,
-        y: 100,
+        x: -150,
+        y: 0,
         name: "Laser 594 nm",
         params: { ligado: true, lambda: "594", potencia: 5, raios: 1, polarizado: false }
       });
       const p = part("opt-prisma", {
-        x: -150,
-        y: 100,
+        x: 0,
+        y: 0,
         name: "Prisma 60\xB0",
         params: { angulo: 60, material: "vidro", giro: 19 }
       });
-      const [x, y] = polar2(-150, 100, 320, -40);
+      const [x, y] = polar2(0, 0, 220, -40);
       part("opt-anteparo", { x, y, turn: 40, name: "Anteparo", params: { ampliacao: 1, grade: true } });
-      pin("Prisma no desvio m\xEDnimo", p, [0, 0, 90], [0, -60]);
-      const cam = { turn: -15, tilt: 64, zoom: 90 };
-      step("Vidro BK7 no desvio m\xEDnimo (\u03B4 \u2248 38,7\xB0)", cam, [[p, { material: "vidro", giro: 19 }]]);
-      step("Acr\xEDlico (n menor \u2192 desvio menor)", cam, [[p, { material: "acrilico", giro: 18 }]]);
-      step("Flint (n maior \u2192 desvio maior)", cam, [[p, { material: "flint", giro: 24 }]]);
+      const cam = { turn: -10, tilt: 28, zoom: 195, pan: [0, 0] };
+      step("Prisma e feixe", { turn: -15, tilt: 35, zoom: 145, pan: [0, 0] }, [[p, { material: "vidro", giro: 19 }]], {
+        note: "O prisma desvia o feixe; o \xE2ngulo depende do \xEDndice de refra\xE7\xE3o do material."
+      });
+      step("Desvio no BK7", cam, [[p, { material: "vidro", giro: 19 }]], {
+        badge: "\u03B4 \u2248 38,7\xB0",
+        focus: [p],
+        note: "No BK7, o desvio m\xEDnimo calculado \xE9 cerca de 38,7\xB0."
+      });
+      step("Desvio no acr\xEDlico", cam, [[p, { material: "acrilico", giro: 18 }]], {
+        badge: "\u03B4m\xEDn = 36,4\xB0",
+        focus: [p],
+        note: "O \xEDndice 1,491 do acr\xEDlico reduz o desvio m\xEDnimo para 36,4\xB0."
+      });
+      step("Desvio no flint", cam, [[p, { material: "flint", giro: 24 }]], {
+        badge: "\u03B4m\xEDn = 48,2\xB0",
+        focus: [p],
+        note: "O \xEDndice 1,62 do flint aumenta o desvio m\xEDnimo para 48,2\xB0."
+      });
     }
   };
   var cenaEspectro = {
     id: "opt-cena-espectro",
-    name: "Espectro de l\xE2mpadas",
-    hint: "Linhas at\xF4micas de H, Hg e Ne",
-    build({ part, pin, step }) {
+    name: "Linhas de emiss\xE3o",
+    hint: "Assinaturas de tr\xEAs gases",
+    build({ part, step }) {
       bancada4(part);
       const lamp = part("opt-lampada", {
         x: -280,
         name: "L\xE2mpada espectral",
         params: { gas: "hidrogenio", ligado: true, potencia: 8 }
       });
-      const esp = part("opt-espectroscopio", { x: -60, name: "Espectrosc\xF3pio", params: { linhas: 600 } });
-      part("opt-anteparo", { x: 180, name: "Anteparo", params: { ampliacao: 1, grade: true } });
-      pin("Rede 600 linhas/mm", esp, [0, 0, 96], [0, -40]);
-      const cam = { turn: -35, tilt: 62, zoom: 95 };
-      step("Hidrog\xEAnio (s\xE9rie de Balmer)", cam, [[lamp, { gas: "hidrogenio" }]]);
-      step("Merc\xFArio (linhas violeta, verde e amarela)", cam, [[lamp, { gas: "mercurio" }]]);
-      step("Ne\xF4nio (linhas laranja e vermelhas)", cam, [[lamp, { gas: "neonio" }]]);
+      part("opt-espectroscopio", { x: -60, name: "Espectrosc\xF3pio", params: { linhas: 300 } });
+      const screen = part("opt-anteparo", { x: 100, name: "Anteparo", params: { ampliacao: 1, grade: true } });
+      const cam = { turn: -75, tilt: 50, zoom: 260, pan: [0, 0.1] };
+      step("L\xE2mpada e espectro", { turn: -35, tilt: 62, zoom: 120 }, [[lamp, { gas: "hidrogenio" }]], {
+        badge: "Rede: 300 linhas/mm",
+        note: "O espectrosc\xF3pio separa os comprimentos de onda emitidos pela l\xE2mpada."
+      });
+      step("Balmer: hidrog\xEAnio", cam, [[lamp, { gas: "hidrogenio" }]], {
+        badge: "410 \xB7 434 \xB7 486 \xB7 656 nm",
+        focus: [screen],
+        note: "As quatro linhas do hidrog\xEAnio aparecem no anteparo, entre 410 e 656 nm."
+      });
+      step("Linhas do merc\xFArio", cam, [[lamp, { gas: "mercurio" }]], {
+        badge: "405 \xB7 436 \xB7 546 \xB7 577 \xB7 579 nm",
+        focus: [screen],
+        note: "As cinco linhas do merc\xFArio aparecem no anteparo, entre 405 e 579 nm."
+      });
+      step("Linhas do ne\xF4nio", cam, [[lamp, { gas: "neonio" }]], {
+        badge: "585 \xB7 610 \xB7 614 \xB7 640 \xB7 651 \xB7 703 nm",
+        focus: [screen],
+        note: "As seis linhas do ne\xF4nio aparecem no anteparo, entre 585 e 703 nm."
+      });
     }
   };
   var cenaFibra = {
     id: "opt-cena-fibra",
     name: "Fibra \xF3ptica",
-    hint: "Abertura num\xE9rica e atenua\xE7\xE3o",
-    build({ part, pin, step }) {
+    hint: "Luz guiada e atenua\xE7\xE3o",
+    build({ part, step }) {
       bancada4(part);
       part("opt-laser", {
         x: -260,
@@ -18223,19 +19067,35 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         name: "Fibra \xF3ptica",
         params: { na: 0.35, comprimento: 500, atenuacao: 2, giro: 0 }
       });
-      part("opt-fotodiodo", { x: 170, name: "Fotodiodo de sil\xEDcio", params: { carga: 1 } });
-      pin("Fibra NA = 0,35 (\u03B8_m\xE1x \u2248 20,5\xB0)", f, [0, 20, 82], [0, -50]);
-      const cam = { turn: -20, tilt: 60, zoom: 100 };
-      step("Dentro da abertura num\xE9rica: luz guiada", cam, [[f, { giro: 0, comprimento: 500 }]]);
-      step("Fibra mais longa (3 km): atenua\xE7\xE3o", cam, [[f, { giro: 0, comprimento: 3e3 }]]);
-      step("Inclinada perto do limite da NA (15\xB0)", cam, [[f, { giro: 15, comprimento: 500 }]]);
+      const diode = part("opt-fotodiodo", { x: 170, name: "Fotodiodo de sil\xEDcio", params: { carga: 1 } });
+      const camFibra = { turn: -20, tilt: 60, zoom: 200, pan: [0, 0] };
+      const camDiode = { turn: 0, tilt: 68, zoom: 210, pan: [-0.4, 0.04] };
+      step("Fibra e fotodiodo", { turn: -20, tilt: 60, zoom: 125 }, [[f, { giro: 0, comprimento: 500 }]], {
+        badge: "500 m \u2192 1 dB",
+        note: "O cabo desenhado \xE9 s\xF3 um trecho; 500 m de fibra acumulam 1 dB de perda."
+      });
+      step("Sa\xEDda ap\xF3s 500 m", camDiode, [[f, { giro: 0, comprimento: 500 }]], {
+        badge: "4,77 mW \xB7 2,1 mA",
+        focus: [diode],
+        note: "Ap\xF3s 500 m e 1 dB de perda, o fotodiodo l\xEA 4,77 mW e 2,1 mA."
+      });
+      step("Fibra de 3 km", camFibra, [[f, { giro: 0, comprimento: 3e3 }]], {
+        badge: "3 km \u2192 6 dB",
+        focus: [f],
+        note: "Em 3 km, a atenua\xE7\xE3o de 2 dB/km acumula 6 dB; o cabo \xE9 desenhado em trecho."
+      });
+      step("Sa\xEDda ap\xF3s 3 km", camDiode, [[f, { giro: 0, comprimento: 3e3 }]], {
+        badge: "1,51 mW \xB7 663 \xB5A",
+        focus: [diode],
+        note: "Ap\xF3s 3 km e 6 dB de perda, a leitura cai para 1,51 mW e 663 \xB5A."
+      });
     }
   };
   var cenaAiry = {
     id: "opt-cena-airy",
-    name: "An\xE9is de Airy e Babinet",
-    hint: "Difra\xE7\xE3o em abertura circular e fio",
-    build({ part, pin, step }) {
+    name: "An\xE9is de Airy",
+    hint: "Abertura e padr\xE3o de difra\xE7\xE3o",
+    build({ part, step }) {
       bancada4(part);
       part("opt-laser", {
         x: -280,
@@ -18247,12 +19107,44 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         name: "Abertura / fio",
         params: { tipo: "circular", largura: 150 }
       });
-      part("opt-anteparo", { x: 280, name: "Anteparo", params: { ampliacao: 12, grade: true } });
-      pin("Abertura circular ou fio fino", fenda2, [0, 0, 96], [0, -40]);
-      const cam = { turn: -45, tilt: 62, zoom: 100 };
-      step("Abertura circular (D = 150 \xB5m): an\xE9is de Airy", cam, [[fenda2, { tipo: "circular", largura: 150 }]]);
-      step("Abertura menor (D = 80 \xB5m): disco maior", cam, [[fenda2, { tipo: "circular", largura: 80 }]]);
-      step("Fio fino (Babinet, a = 100 \xB5m)", cam, [[fenda2, { tipo: "fio", largura: 100 }]]);
+      const screen = part("opt-anteparo", { x: 280, name: "Anteparo", params: { ampliacao: 28, grade: true } });
+      const overview = { turn: -45, tilt: 62, zoom: 125 };
+      const cam = { turn: -62, tilt: 68, zoom: 270, pan: [-0.5, 0.35] };
+      step(
+        "Abertura e anteparo",
+        overview,
+        [
+          [fenda2, { tipo: "circular", largura: 150 }],
+          [screen, { ampliacao: 6 }]
+        ],
+        { note: "O di\xE2metro da abertura controla o tamanho do disco central de Airy." }
+      );
+      step(
+        "Abertura de 150 \xB5m",
+        cam,
+        [
+          [fenda2, { tipo: "circular", largura: 150 }],
+          [screen, { ampliacao: 6 }]
+        ],
+        {
+          badge: "D = 150 \xB5m \xB7 disco \u2248 3,7 mm",
+          focus: [screen],
+          note: "Com 150 \xB5m, o disco central calculado mede cerca de 3,7 mm."
+        }
+      );
+      step(
+        "Abertura de 50 \xB5m",
+        cam,
+        [
+          [fenda2, { tipo: "circular", largura: 50 }],
+          [screen, { ampliacao: 6 }]
+        ],
+        {
+          badge: "D = 50 \xB5m \xB7 disco \u2248 11,1 mm",
+          focus: [screen],
+          note: "Com um ter\xE7o da abertura, o disco central fica tr\xEAs vezes maior: cerca de 11,1 mm."
+        }
+      );
     }
   };
   var avancada_default = {
@@ -18262,7 +19154,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     scenes: [cenaBrewster, cenaMachZehnder, cenaDesvioMinimo, cenaEspectro, cenaFibra, cenaAiry]
   };
 
-  // src/catalog/optica.js
+  // ../../src/lib/cenas3d/catalog/optica.js
   var optica_default = {
     id: "optica",
     name: "\xD3ptica",
@@ -18271,12 +19163,2578 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     scenes: [...geometrica_default.scenes, ...ondas_default.scenes, ...instrumentos_default.scenes, ...avancada_default.scenes]
   };
 
-  // src/catalog/index.js
-  var subjects = [fisica_default, campos_default, quimica_default, processos_default, mecanica_default, eletrica_default, optica_default];
-  var items = new Map(subjects.flatMap((s) => s.groups.flatMap((g3) => g3.parts.map((p) => [p.id, p]))));
+  // ../../src/lib/cenas3d/catalog/matematica/fluxo.js
+  var { cos: cos3, max: max3, min: min3, PI: PI3, sin: sin3, sqrt: sqrt3 } = Math;
+  var VOLTA = PI3 * 2;
+  var ESPUMA = "#eaf8ff";
+  var sorteio2 = (i, canal) => {
+    const v = sin3(i * 121.345 + canal * 37.7 + 2) * 12841.67;
+    return v - Math.floor(v);
+  };
+  function copias2(k, geometria, quantidade, cor, opcoes) {
+    const { InstancedMesh, Object3D } = k.T;
+    const no = new InstancedMesh(geometria, k.material(cor, opcoes), quantidade);
+    no.frustumCulled = false;
+    k.root.add(no);
+    const ajuste = new Object3D();
+    return {
+      por(i, [x, y, z], escala2 = 1, girar5) {
+        ajuste.position.set(x, y, z);
+        ajuste.rotation.set(0, 0, 0);
+        girar5?.(ajuste);
+        ajuste.scale.setScalar(max3(1e-4, escala2));
+        ajuste.updateMatrix();
+        no.setMatrixAt(i, ajuste.matrix);
+      },
+      pronto: () => no.instanceMatrix.needsUpdate = true
+    };
+  }
+  var bolinhas = (k, quantidade, cor, opcoes) => copias2(k, new k.T.SphereGeometry(1, 10, 7), quantidade, cor, { look: "glow", ...opcoes });
+  var EFEITOS = {
+    caminho(k, { a, b, r, cor, n }) {
+      const em2 = (p) => a.map((v, i) => v + (b[i] - v) * p + (i === 2 ? 4 * r * p * (1 - p) : 0));
+      k.tube(
+        Array.from({ length: 33 }, (_, i) => em2(i / 32)),
+        1.4,
+        cor,
+        { look: "glow" }
+      );
+      for (const p of [a, b]) k.sphere(4, cor, { at: p });
+      const quantas = n(6);
+      const pontas = copias2(k, new k.T.ConeGeometry(4, 10, 16), quantas, cor, { look: "glow" });
+      const [de, para, cima] = [k.vec(), k.vec(), k.vec(0, 1, 0)];
+      return (t) => {
+        for (let i = 0; i < quantas; i++) {
+          const p = (t * 0.25 + i / quantas) % 1;
+          de.set(...em2(p - 0.01));
+          para.set(...em2(p + 0.01));
+          pontas.por(
+            i,
+            em2(p),
+            min3(1, 8 * p, 8 * (1 - p)),
+            (o) => o.quaternion.setFromUnitVectors(cima, para.sub(de).normalize())
+          );
+        }
+        pontas.pronto();
+      };
+    },
+    agua(k, { a, b, r, cor, n }) {
+      const queda = (p) => p * (0.3 + 0.7 * p);
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const comprimento = Math.hypot(dx, dy) || 1;
+      const lateral = [-dy / comprimento, dx / comprimento];
+      const lugar = (p, f, frente = 0) => {
+        const largura = r * f * (0.8 + 0.25 * p * p);
+        return [
+          a[0] + dx * sqrt3(p) + lateral[0] * largura + dx / comprimento * frente,
+          a[1] + dy * sqrt3(p) + lateral[1] * largura + dy / comprimento * frente,
+          a[2] + (b[2] - a[2]) * queda(p)
+        ];
+      };
+      const onda2 = (p, f, t) => 1.6 * sin3(12 * p - 7 * t + f * 5) + 0.8 * sin3(26 * p - 11 * t + f * 12);
+      const folha2 = k.surface((u, v) => lugar(v, u * 2 - 1), cor, { nu: 24, nv: 30, opacity: 0.78, castShadow: false });
+      const poca = k.cylinder(r * 1.5, 2, cor, { at: [b[0], b[1], b[2] + 1], opacity: 0.7, castShadow: false });
+      const aneis = [0, 1, 2].map(
+        () => k.torus(r, 0.7, ESPUMA, { at: [b[0], b[1], b[2] + 2.2], look: "flat", opacity: 0.7 })
+      );
+      const [gotas, respingos] = [n(150), n(110)];
+      const espuma = bolinhas(k, gotas + respingos, ESPUMA);
+      return (t) => {
+        folha2.place((u, v) => lugar(v, u * 2 - 1, onda2(v, u * 2 - 1, t) * v));
+        poca.scale.setScalar(1 + 0.01 * sin3(t * 3));
+        aneis.forEach((anel, i) => {
+          const p = (t * 0.45 + i / 3) % 1;
+          anel.scale.set(0.8 + p * 0.7, 0.8 + p * 0.7, 1);
+          anel.material.opacity = 0.7 * (1 - p);
+        });
+        for (let i = 0; i < gotas; i++) {
+          const p = (t * (0.6 + 0.5 * sorteio2(i, 1)) + sorteio2(i, 2)) % 1;
+          const f = sorteio2(i, 3) * 2 - 1;
+          espuma.por(i, lugar(p, f, 2 + onda2(p, f, t) * p), 0.5 + 0.9 * sorteio2(i, 4));
+        }
+        for (let i = 0; i < respingos; i++) {
+          const p = (t * (0.9 + 0.6 * sorteio2(i, 5)) + sorteio2(i, 6)) % 1;
+          const [angulo, forca] = [VOLTA * sorteio2(i, 7), sorteio2(i, 8)];
+          const longe = r * (0.3 + 1.1 * forca * p);
+          const z = b[2] + 2 + 4 * p * (1 - p) * r * 0.7 * forca;
+          espuma.por(gotas + i, [b[0] + longe * cos3(angulo), b[1] + longe * sin3(angulo), z], 1.6 * (1 - p));
+        }
+        espuma.pronto();
+      };
+    },
+    chuva(k, { a, b, r, cor, n }) {
+      const quantas = n(140);
+      const pares2 = Array.from({ length: quantas * 2 }, () => [0, 0, 0]);
+      const riscos = k.line(pares2, cor, { pairs: true });
+      const aneis = Array.from({ length: 10 }, () => k.torus(1, 0.12, cor, { look: "flat", opacity: 0.8 }));
+      const lugar = (i) => {
+        const [longe, angulo] = [r * sqrt3(sorteio2(i, 1)), VOLTA * sorteio2(i, 2)];
+        return [longe * cos3(angulo), longe * sin3(angulo)];
+      };
+      return (t) => {
+        for (let i = 0; i < quantas; i++) {
+          const p = (t * (0.7 + 0.3 * sorteio2(i, 3)) + sorteio2(i, 4)) % 1;
+          const [x, y] = lugar(i);
+          for (const [j, q] of [p, min3(1, p + 0.06)].entries())
+            pares2[2 * i + j] = a.map((v, c) => v + (b[c] - v) * q + [x, y, 0][c]);
+        }
+        riscos.place(pares2);
+        aneis.forEach((anel, i) => {
+          const p = (t * 0.9 + i / aneis.length) % 1;
+          const [x, y] = lugar(i + Math.floor(t * 0.9 + i / aneis.length) * 13);
+          anel.position.set(b[0] + x, b[1] + y, b[2] + 1);
+          anel.scale.set(1 + 7 * p, 1 + 7 * p, 1);
+          anel.material.opacity = 0.8 * (1 - p);
+        });
+      };
+    },
+    bolhas: (k, fluxo) => particulas(k, fluxo, 46, { look: "glass", opacity: 0.55 }, (i, p, t, r) => ({
+      x: r * (0.8 * (sorteio2(i, 2) * 2 - 1) + 0.16 * sin3(i + p * 10)),
+      y: r * (0.8 * (sorteio2(i, 3) * 2 - 1) + 0.16 * cos3(i * 2 + p * 8)),
+      escala: (1.6 + 3 * sorteio2(i, 4)) * (1 + 0.8 * p) * sqrt3(sin3(PI3 * p))
+    })),
+    brasas: (k, fluxo) => particulas(k, fluxo, 110, {}, (i, p, t, r) => ({
+      x: r * ((sorteio2(i, 2) * 2 - 1) * (1 - 0.6 * p) + 0.18 * sin3(i + 9 * p + t)),
+      y: r * ((sorteio2(i, 3) * 2 - 1) * (1 - 0.6 * p) + 0.18 * cos3(i + 7 * p + t)),
+      escala: (0.8 + 1.6 * sorteio2(i, 4)) * sin3(PI3 * p)
+    })),
+    redemoinho: (k, fluxo) => particulas(k, fluxo, 190, {}, (i, p, t, r) => {
+      const angulo = 5 * VOLTA * p + 2 * t;
+      const longe = r * (0.15 + Math.abs(2 * p - 1)) * (0.8 + 0.2 * sorteio2(i, 2));
+      return { x: longe * cos3(angulo), y: longe * sin3(angulo), escala: 0.8 + 1.4 * sorteio2(i, 4) };
+    }),
+    pontos: (k, fluxo) => particulas(k, fluxo, 80, {}, (i, p, t, r) => ({
+      x: r * (sorteio2(i, 2) * 2 - 1) * sin3(PI3 * p),
+      y: r * (sorteio2(i, 3) * 2 - 1) * sin3(PI3 * p),
+      escala: (1 + 1.8 * sorteio2(i, 4)) * sqrt3(sin3(PI3 * p))
+    })),
+    orbita(k, { a, b, r, cor, n }) {
+      const [quantos, rastro] = [n(6), 24];
+      const partes = bolinhas(k, quantos * rastro, cor);
+      return (t) => {
+        for (let i = 0; i < quantos; i++)
+          for (let j = 0; j < rastro; j++) {
+            const q = max3(0, (t * (0.16 + 0.12 * sorteio2(i, 1)) + sorteio2(i, 2)) % 1 - 5e-3 * j);
+            const [longe, angulo] = [r * sin3(PI3 * q), VOLTA * q * 2 + i * 4 + t];
+            const eixo = a.map((v, c) => v + (b[c] - v) * q);
+            partes.por(
+              i * rastro + j,
+              [eixo[0] + longe * cos3(angulo), eixo[1] + longe * sin3(angulo), eixo[2]],
+              3.4 * (1 - j / rastro) * min3(1, 12 * q)
+            );
+          }
+        partes.pronto();
+      };
+    },
+    pulso(k, { a, b, r, cor, n }) {
+      const quantos = n(5);
+      const aneis = Array.from({ length: quantos }, () => k.torus(r, 1.4, cor, { look: "glow", opacity: 0.9 }));
+      return (t) => aneis.forEach((anel, i) => {
+        const p = (t * 0.3 + i / quantos) % 1;
+        anel.position.set(...a.map((v, c) => v + (b[c] - v) * p));
+        anel.scale.set(0.45 + 0.55 * p, 0.45 + 0.55 * p, 1);
+        anel.material.opacity = 0.9 * sin3(PI3 * p);
+      });
+    }
+  };
+  function particulas(k, { a, b, r, cor, n }, base2, opcoes, desvio) {
+    const quantas = n(base2);
+    const partes = bolinhas(k, quantas, cor, opcoes);
+    return (t) => {
+      for (let i = 0; i < quantas; i++) {
+        const p = (t * (0.18 + 0.28 * sorteio2(i, 1)) + sorteio2(i, 5)) % 1;
+        const { x, y, escala: escala2 } = desvio(i, p, t, r);
+        partes.por(i, [a[0] + (b[0] - a[0]) * p + x, a[1] + (b[1] - a[1]) * p + y, a[2] + (b[2] - a[2]) * p], escala2);
+      }
+      partes.pronto();
+    };
+  }
+  var fluxo_default = {
+    id: "mat-fluxo",
+    name: "Fluxo",
+    words: "\xE1gua cachoeira chuva bolhas fuma\xE7a calor corrente part\xEDculas seta caminho vento energia ciclo",
+    icon: "M3 6h11M10 3l4 3-4 3M3 12h16M15 9l4 3-4 3M3 18h9M8 15l4 3-4 3",
+    color: palette.water,
+    still: 1.8,
+    params: [
+      {
+        key: "efeito",
+        label: "O que se move",
+        value: "agua",
+        options: [
+          ["agua", "Queda de \xE1gua"],
+          ["caminho", "Setas em um caminho"],
+          ["chuva", "Chuva"],
+          ["bolhas", "Bolhas"],
+          ["brasas", "Brasas ou calor"],
+          ["redemoinho", "Redemoinho"],
+          ["orbita", "Espiral com rastro"],
+          ["pulso", "An\xE9is em pulso"],
+          ["pontos", "Part\xEDculas"]
+        ]
+      },
+      { key: "altura", label: "Altura do in\xEDcio", min: 0, max: 200, step: 5, value: 110 },
+      { key: "alcance", label: "Dist\xE2ncia at\xE9 o fim", min: 0, max: 250, step: 5, value: 25 },
+      { key: "largura", label: "Largura", min: 5, max: 180, step: 5, value: 60 },
+      { key: "densidade", label: "Quantidade", unit: "%", min: 10, max: 200, step: 10, value: 100 },
+      { key: "velocidade", label: "Velocidade", unit: "%", min: 10, max: 300, step: 10, value: 100 },
+      { key: "inverter", label: "Inverter o sentido", value: false }
+    ],
+    model: "Ilustra o sentido e a intensidade de um fluxo. As part\xEDculas n\xE3o resultam de c\xE1lculo.",
+    build(k, v, o) {
+      const [inicio, fim] = [
+        [-v.alcance / 2, 0, v.altura],
+        [v.alcance / 2, 0, 0]
+      ];
+      const [a, b] = v.inverter ? [fim, inicio] : [inicio, fim];
+      const desenhar = EFEITOS[v.efeito](k, {
+        a,
+        b,
+        r: v.largura / 2,
+        cor: o.color,
+        n: (base2) => max3(1, Math.round(base2 * v.densidade / 100))
+      });
+      return (t) => desenhar(t * v.velocidade / 100);
+    }
+  };
+
+  // ../../src/lib/cenas3d/catalog/matematica/desenho.js
+  var TOM_DOS_EIXOS = "#5b6b84";
+  var EIXO_MINIMO = 24;
+  var VIRIDIS = ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"];
+  var mix3 = (a, b, f) => a + (b - a) * f;
+  function limitesDe(pontos) {
+    return [0, 1, 2].map((i) => {
+      let [min4, max4] = [Infinity, -Infinity];
+      for (const p of pontos) {
+        min4 = Math.min(min4, p[i]);
+        max4 = Math.max(max4, p[i]);
+      }
+      return max4 - min4 > 1e-9 ? [min4, max4] : [i < 2 ? min4 - 1 : min4, max4 + 1];
+    });
+  }
+  function criarEscala(limites, { lado = 170, caixa, base: base2 = 0 } = {}) {
+    const tamanhos = limites.map(([a, b]) => b - a);
+    const igual = lado / Math.max(...tamanhos);
+    const [ex, ey, ez] = tamanhos.map((t, i) => caixa ? caixa[i] / t : igual);
+    const [[x0, x1], [y0, y1], [z0]] = limites;
+    return {
+      limites,
+      base: base2,
+      lados: [tamanhos[0] * ex, tamanhos[1] * ey, tamanhos[2] * ez],
+      ponto: ([x, y, z]) => [(x - (x0 + x1) / 2) * ex, (y - (y0 + y1) / 2) * ey, base2 + (z - z0) * ez]
+    };
+  }
+  function eixos(k, { limites, base: base2, lados: [w, d, h] }, nomes = ["x", "y", "z"]) {
+    const [x, y] = [w / 2, d / 2];
+    const grade = [];
+    for (let i = 0; i <= 8; i++) {
+      const f = i / 4 - 1;
+      grade.push([x * f, -y, base2], [x * f, y, base2], [-x, y * f, base2], [x, y * f, base2]);
+    }
+    k.line(grade, "#b9c4d6", { pairs: true });
+    const arestas = [
+      [
+        [-x, -y, base2],
+        [x, -y, base2],
+        [0, -11, 0]
+      ],
+      [
+        [x, -y, base2],
+        [x, y, base2],
+        [13, 0, 0]
+      ],
+      [
+        [-x, y, base2],
+        [-x, y, base2 + h],
+        [-13, 0, 0]
+      ]
+    ];
+    k.line(
+      arestas.flatMap(([a, b]) => [a, b]),
+      TOM_DOS_EIXOS,
+      { pairs: true }
+    );
+    arestas.forEach(([a, b, fora], i) => {
+      if (Math.hypot(...b.map((v, j) => v - a[j])) < EIXO_MINIMO) return;
+      const em2 = (f) => a.map((v, j) => mix3(v, b[j], f) + fora[j]);
+      k.label(nomes[i], em2(0.5), { size: 13, color: palette.black });
+      limites[i].forEach(
+        (valor, ponta) => k.label(num(valor, 3), em2(ponta ? 0.97 : 0.03), { size: 9, color: TOM_DOS_EIXOS, plate: false })
+      );
+    });
+  }
+  function gradiente(k, cores = VIRIDIS) {
+    const tons = cores.map((c) => new k.T.Color(c));
+    return (f) => {
+      const em2 = Math.min(0.999999, Math.max(0, f)) * (tons.length - 1);
+      const i = Math.floor(em2);
+      return tons[i].clone().lerp(tons[i + 1], em2 - i);
+    };
+  }
+  function malha(k, n, m, ponto, cor, opcoes = {}) {
+    const [posicoes, cores, indices, existe] = [[], [], [], []];
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < m; j++) {
+        const p = ponto(i, j);
+        existe.push(!!p);
+        posicoes.push(...p ?? [0, 0, 0]);
+        cores.push(...p ? cor(i, j).toArray() : [0, 0, 0]);
+      }
+    for (let i = 0; i + 1 < n; i++)
+      for (let j = 0; j + 1 < m; j++) {
+        const a = i * m + j;
+        const [b, c, d] = [a + 1, a + m, a + m + 1];
+        if (existe[a] && existe[b] && existe[c]) indices.push(a, c, b);
+        if (existe[b] && existe[c] && existe[d]) indices.push(b, c, d);
+      }
+    const { BufferGeometry, Float32BufferAttribute } = k.T;
+    const geometria = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(posicoes, 3)).setAttribute("color", new Float32BufferAttribute(cores, 3));
+    geometria.setIndex(indices);
+    geometria.computeVertexNormals();
+    const no = k.mesh(geometria, "#ffffff", { double: true, ...opcoes });
+    no.material.vertexColors = true;
+    return no;
+  }
+  function nuvem(k, pontos, r, cores) {
+    const detalhe = pontos.length > 1500 ? [8, 5] : [16, 10];
+    const { Color, InstancedMesh, Matrix4, SphereGeometry } = k.T;
+    const no = new InstancedMesh(new SphereGeometry(r, ...detalhe), k.material("#ffffff"), pontos.length);
+    const matriz = new Matrix4();
+    pontos.forEach((p, i) => {
+      no.setMatrixAt(i, matriz.makeTranslation(...p));
+      no.setColorAt(i, cores[i] instanceof Color ? cores[i] : new Color(cores[i]));
+    });
+    no.computeBoundingSphere();
+    k.root.add(no);
+    return no;
+  }
+  function avisar(k, texto2) {
+    k.box(120, 50, 4, palette.light, { at: [0, 0, 2] });
+    k.label(texto2.length > 64 ? `${texto2.slice(0, 63)}\u2026` : texto2, [0, 0, 26], { size: 11, color: palette.red });
+  }
+  function lembrar(calcular3, capacidade = 12) {
+    const guardados = /* @__PURE__ */ new Map();
+    return (chave) => {
+      if (!guardados.has(chave)) {
+        if (guardados.size >= capacidade) guardados.delete(guardados.keys().next().value);
+        guardados.set(chave, calcular3(chave));
+      }
+      return guardados.get(chave);
+    };
+  }
+  function tentar(calcular3) {
+    try {
+      return { valor: calcular3() };
+    } catch (e) {
+      return { erro: e.message };
+    }
+  }
+
+  // ../../src/lib/cenas3d/catalog/matematica/expressao.js
+  var FUNCOES = {
+    sen: Math.sin,
+    sin: Math.sin,
+    cos: Math.cos,
+    tan: Math.tan,
+    tg: Math.tan,
+    asin: Math.asin,
+    acos: Math.acos,
+    atan: Math.atan,
+    sinh: Math.sinh,
+    cosh: Math.cosh,
+    tanh: Math.tanh,
+    sqrt: Math.sqrt,
+    raiz: Math.sqrt,
+    exp: Math.exp,
+    ln: Math.log,
+    log: Math.log,
+    log10: Math.log10,
+    abs: Math.abs
+  };
+  var CONSTANTES = { pi: Math.PI, \u03C0: Math.PI, e: Math.E };
+  var LIMITE = 400;
+  var PECAS = /\s*(?:(\d+(?:[.,]\d+)?(?:[eE][+-]?\d+)?|[.,]\d+)|([\p{L}_][\p{L}\p{N}_]*)|(\*\*|[-+*/^()−·×]))/uy;
+  var SINONIMOS = { "**": "^", "\u2212": "-", "\xB7": "*", "\xD7": "*" };
+  function separar(texto2) {
+    const pecas = [];
+    PECAS.lastIndex = 0;
+    while (texto2.slice(PECAS.lastIndex).trim()) {
+      const inicio = PECAS.lastIndex;
+      const achado = PECAS.exec(texto2);
+      if (!achado) throw Error(`N\xE3o entendi \u201C${texto2.slice(inicio).trim().slice(0, 12)}\u201D.`);
+      const [, numero, nome, sinal2] = achado;
+      if (numero) pecas.push({ numero: Number(numero.replace(",", ".")) });
+      else if (nome) pecas.push({ nome });
+      else pecas.push({ sinal: SINONIMOS[sinal2] ?? sinal2 });
+    }
+    return pecas;
+  }
+  function compilar(texto2, nomes = []) {
+    if (texto2.length > LIMITE) throw Error("F\xF3rmula muito longa.");
+    const pecas = separar(texto2);
+    if (!pecas.length) throw Error("Escreva uma f\xF3rmula.");
+    let i = 0;
+    const eh = (sinal3) => pecas[i]?.sinal === sinal3;
+    const consumir = (sinal3) => eh(sinal3) && (i += 1, true);
+    function soma() {
+      let a = produto();
+      while (eh("+") || eh("-")) {
+        const [esquerda, menos2] = [a, pecas[i++].sinal === "-"];
+        const direita = produto();
+        a = menos2 ? (v) => esquerda(v) - direita(v) : (v) => esquerda(v) + direita(v);
+      }
+      return a;
+    }
+    function produto() {
+      let a = sinal2();
+      for (; ; ) {
+        const esquerda = a;
+        if (consumir("/")) {
+          const direita = sinal2();
+          a = (v) => esquerda(v) / direita(v);
+        } else if (consumir("*") || pecas[i]?.nome || pecas[i]?.numero !== void 0 || eh("(")) {
+          const direita = sinal2();
+          a = (v) => esquerda(v) * direita(v);
+        } else return a;
+      }
+    }
+    function sinal2() {
+      if (consumir("-")) {
+        const a = sinal2();
+        return (v) => -a(v);
+      }
+      return consumir("+") ? sinal2() : potencia();
+    }
+    function potencia() {
+      const base2 = atomo2();
+      if (!consumir("^")) return base2;
+      const expoente = sinal2();
+      return (v) => base2(v) ** expoente(v);
+    }
+    function parenteses() {
+      const a = soma();
+      if (!consumir(")")) throw Error("Falta fechar um par\xEAntese.");
+      return a;
+    }
+    function atomo2() {
+      const peca = pecas[i++];
+      if (peca?.numero !== void 0) return () => peca.numero;
+      if (peca?.sinal === "(") return parenteses();
+      const nome = peca?.nome;
+      if (!nome) throw Error(peca ? `\u201C${peca.sinal}\u201D est\xE1 fora do lugar.` : "A f\xF3rmula est\xE1 incompleta.");
+      if (nomes.includes(nome)) return (v) => v[nome];
+      if (Object.hasOwn(FUNCOES, nome)) {
+        if (!consumir("(")) throw Error(`Use par\xEAnteses: ${nome}(\u2026).`);
+        const [f, a] = [FUNCOES[nome], parenteses()];
+        return (v) => f(a(v));
+      }
+      if (Object.hasOwn(CONSTANTES, nome)) return () => CONSTANTES[nome];
+      throw Error(`N\xE3o conhe\xE7o \u201C${nome}\u201D.${nomes.length ? ` Use ${nomes.join(", ")}, pi e fun\xE7\xF5es como sen().` : ""}`);
+    }
+    const formula2 = soma();
+    if (i < pecas.length) throw Error(`\u201C${pecas[i].sinal}\u201D est\xE1 fora do lugar.`);
+    return formula2;
+  }
+
+  // ../../src/lib/cenas3d/catalog/matematica/leitorGrafico.js
+  var FUNDO_PADRAO = "#06051c";
+  var formula = (texto2, escopo) => {
+    const f = compilar(texto2, Object.keys(escopo));
+    return () => f(escopo);
+  };
+  var corValida = (texto2) => globalThis.CSS?.supports("color", texto2) ?? /^(?:#[\da-f]{3,8}|[a-z]+)$/i.test(texto2);
+  function lerGrafico(source, { data = "", demo = false } = {}) {
+    if (!source.trim() || source.length > 2e5 || data.length > 24e6)
+      throw Error("Informe c\xF3digo com at\xE9 200 mil caracteres e dados com at\xE9 24 MB.");
+    const vars = /* @__PURE__ */ Object.create(null), scalars = /* @__PURE__ */ Object.create(null), warnings = [], series = [], colors2 = /* @__PURE__ */ Object.create(null);
+    const palette2 = ["#040015", "#00517b", "#00ddec", "#c9fbff"];
+    const limits = [null, null, null];
+    const names = ["X", "Y", "Z"];
+    const python = /\b(?:np\.|matplotlib|ax\.scatter)/.test(source);
+    const expr = (s) => s.replaceAll("np.", "").replaceAll("\u03C0", "pi").replaceAll("\u2080", "0").replace(/(\d)pi\b/g, "$1*pi").replace(/(\d)f0\b/g, "$1");
+    const num2 = (s) => {
+      const n = formula(expr(s.trim()), scalars)();
+      if (!Number.isFinite(n)) throw Error("N\xFAmero inv\xE1lido em " + s);
+      return n;
+    };
+    const rgb = (s) => "#" + s.split(",").map(
+      (v) => Math.round(Math.max(0, Math.min(1, num2(v))) * 255).toString(16).padStart(2, "0")
+    ).join("");
+    function color(text) {
+      const v = text?.trim().replace(/^:|['"]/g, "");
+      if (!v) return null;
+      return colors2[v] || (corValida(v) ? v : null);
+    }
+    function args(s) {
+      let depth3 = 0, from = 0;
+      const out = [];
+      for (let i = 0; i < s.length; i++) {
+        if ("([".includes(s[i])) depth3++;
+        if (")]".includes(s[i])) depth3--;
+        if (!depth3 && ",;".includes(s[i])) {
+          out.push(s.slice(from, i).trim());
+          from = i + 1;
+        }
+      }
+      return out.concat(s.slice(from).trim()).filter(Boolean);
+    }
+    function external() {
+      if (!data.trim()) return;
+      if (data.trim().startsWith("{")) {
+        const d = JSON.parse(data);
+        for (const [key3, val] of Object.entries(d)) {
+          if (typeof val === "number") scalars[key3] = val;
+          else if (Array.isArray(val)) vars[key3] = val;
+          else throw Error("O JSON deve conter matrizes ou n\xFAmeros nomeados.");
+        }
+      } else {
+        const rows = data.trim().split(/\r?\n/).map((row3) => row3.trim().split(/[,;\s]+/));
+        if (rows[0][0].toLowerCase() === "x") rows.shift();
+        if (!rows.length || rows.some((row3) => row3.length !== 3 || row3.some((v) => !v || !Number.isFinite(+v))))
+          throw Error("CSV esperado com tr\xEAs colunas x,y,z.");
+        vars["atoms.r"] = [0, 1, 2].map((i) => rows.map((row3) => +row3[i]));
+        vars.R = vars["atoms.r"];
+        if (!source.includes("volumeslices!")) [vars.x, vars.y, vars.z] = vars.R;
+      }
+    }
+    external();
+    const supplied = new Set(Object.keys(vars));
+    const code = source.replace(/#(?![0-9a-fA-F]{6}['"]).*/g, "").replaceAll("\u2080", "0").replaceAll("\u2208", " in ");
+    const statements = [];
+    let depth2 = 0, start = 0;
+    for (let i = 0; i < code.length; i++) {
+      if ("([".includes(code[i])) depth2++;
+      if (")]".includes(code[i])) depth2--;
+      if (depth2 === 0 && "\n;".includes(code[i])) {
+        statements.push(code.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    statements.push(code.slice(start).trim());
+    const missing = (name) => {
+      throw Error("Dados ausentes para " + name + ". Informe a matriz no c\xF3digo ou no JSON.");
+    };
+    let seed = Number(code.match(/seed!\((\d+)\)/)?.[1] || 3456);
+    function rand() {
+      seed = 1664525 * seed + 1013904223 >>> 0;
+      return seed / 4294967296;
+    }
+    function demoMatrix(name) {
+      if (!demo || !["atoms.r", "sensors"].includes(name)) missing(name);
+      const [x, y, z] = [[], [], []];
+      if (name === "atoms.r") {
+        const match = code.match(/Sphere\(\)\s*,\s*(\d+)\s*,\s*([\d.]+)/);
+        const count = Math.min(5e4, Number(match?.[1] || 6e3)), radius = Number(match?.[2] || 10);
+        while (x.length < count) {
+          const a = 2 * rand() - 1, b = 2 * rand() - 1, c = 2 * rand() - 1;
+          if (a * a + b * b + c * c <= 1) {
+            x.push(a * radius);
+            y.push(b * radius);
+            z.push(c * radius);
+          }
+        }
+        warnings.push("\xC1tomos ilustrativos");
+      } else {
+        const count = Math.min(5e4, Number(code.match(/num_pts\s*=\s*(\d+)/)?.[1] || 64));
+        const radius = Number(code.match(/kR\s*=\s*([\d.]+)/)?.[1] || 15);
+        const theta = num2(code.match(/θ\s*=\s*([^,)\n]+)/)?.[1] || "5*pi/12");
+        for (let i = 0; i < count; i++) {
+          x.push(radius * Math.sin(theta) * Math.cos(i * 2 * Math.PI / count));
+          y.push(radius * Math.sin(theta) * Math.sin(i * 2 * Math.PI / count));
+          z.push(radius * Math.cos(theta));
+        }
+        warnings.push("Anel ilustrativo");
+      }
+      return vars[name] = [x, y, z];
+    }
+    function array(text) {
+      let s = text.trim().replace(/^np\.array\(([\s\S]*)\)$/, "$1");
+      if (vars[s]) return vars[s];
+      const row3 = s.match(/^([\w.]+)\[\s*(\d+|:)\s*,\s*(\d+|:)\s*\]$/);
+      if (row3) {
+        const m = vars[row3[1]] || demoMatrix(row3[1]), shift = python ? 0 : 1;
+        return row3[2] === ":" ? m.map((r) => r[+row3[3] - shift]) : m[+row3[2] - shift];
+      }
+      const subset = s.match(/^(\w+)\[(\w+)\]$/);
+      if (subset) {
+        const v = vars[subset[1]] || missing(subset[1]), range2 = vars[subset[2]];
+        if (!range2) missing(subset[2]);
+        return v.slice(range2[0] - 1, range2[1]);
+      }
+      if (s.startsWith("[")) {
+        if (/^\[\s*\[/.test(s)) return JSON.parse(s);
+        const rows = s.slice(1, -1).trim().split(/;|\n/).filter((r) => r.trim()).map(
+          (r) => r.trim().split(/[,\s]+/).map(Number)
+        );
+        return rows.length === 1 ? rows[0] : rows;
+      }
+      missing(s);
+    }
+    let gridSize = 0;
+    function grid(n, m, fn) {
+      gridSize += n * m;
+      if (gridSize > 5e5) throw Error("Malha muito grande.");
+      return Array.from({ length: n }, (_, i) => Array.from({ length: m }, (_2, j) => fn(i, j)));
+    }
+    function assign(key3, s) {
+      if (supplied.has(key3)) return;
+      const range2 = s.match(/^(?:LinRange|np\.linspace)\((.+)\)$/);
+      if (range2) {
+        const [a, b, n = 50] = args(range2[1]).map(num2);
+        if (!Number.isInteger(n) || n < 2 || n > 5e4) throw Error("Intervalo inv\xE1lido.");
+        vars[key3] = Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+        return;
+      }
+      const comprehension = s.match(/^\[(.+?)\s+for\s+(\w+)\s+in\s+(\w+)\s*,\s*(\w+)\s+in\s+(\w+)\]$/);
+      if (comprehension) {
+        const [, body, a, u, b, v] = comprehension, scope2 = { ...scalars, [a]: 0, [b]: 0 };
+        const f = formula(expr(body), scope2);
+        vars[key3] = grid(vars[u].length, vars[v].length, (i, j) => {
+          scope2[a] = vars[u][i];
+          scope2[b] = vars[v][j];
+          return f();
+        });
+        return;
+      }
+      if (/^\d+:\d+$/.test(s)) {
+        vars[key3] = s.split(":").map(Number);
+        return;
+      }
+      if (/^RGBf\(/.test(s)) {
+        colors2[key3] = rgb(s.slice(5, -1));
+        return;
+      }
+      if (/^cgrad\s*\(/.test(s)) {
+        const stops = [...s.matchAll(/RGBf\(([^)]+)\)/g)].map((m) => rgb(m[1]));
+        if (stops.length > 1) palette2.splice(0, palette2.length, ...stops);
+        return;
+      }
+      if (/^(Atom\(|get_sensors_ring\(|\[norm\(|Laser\(|Axis3\(|Figure\(|fig\.|plt\.|let$)/.test(s)) return;
+      if (s.startsWith("[") || s.startsWith("np.array") || /^[\w.]+\[/.test(s)) {
+        vars[key3] = array(s);
+        return;
+      }
+      if (python && vars.X && vars.Y && /\b[XY]\b/.test(s)) {
+        const scope2 = { ...scalars, X: 0, Y: 0 }, f = formula(expr(s), scope2);
+        vars[key3] = grid(vars.X.length, vars.X[0].length, (i, j) => {
+          scope2.X = vars.X[i][j];
+          scope2.Y = vars.Y[i][j];
+          return f();
+        });
+        return;
+      }
+      const refs = [...new Set(expr(s).match(/[A-Za-z_]\w*/g) || [])].filter(
+        (k) => Array.isArray(vars[k]) && !Array.isArray(vars[k][0])
+      );
+      if (refs.length) {
+        const scope2 = { ...scalars };
+        for (const k of refs) scope2[k] = 0;
+        const f = formula(
+          expr(s).replace(/\.(?=[*+^/-])/g, "").replace(/(cos|sin|sqrt)\.\(/g, "$1("),
+          scope2
+        );
+        vars[key3] = vars[refs[0]].map((_, i) => {
+          for (const k of refs) scope2[k] = vars[k][i];
+          return f();
+        });
+        return;
+      }
+      scalars[key3] = num2(s);
+    }
+    for (const stmt of statements) {
+      if (!stmt) continue;
+      if (/^(?:using |import |from |end$|fig$)/.test(stmt)) continue;
+      const match = stmt.match(
+        /(?:^|=\s*)(?:ax\.)?(scatter3D|scatter|lines|plot3D|plot_surface|plot_wireframe|plot|surface|wireframe|volumeslices|[xyz]lims)!?\(([\s\S]*)\)$/
+      );
+      if (!match) {
+        const a = stmt.match(/^([\w., Δ]+?)\s*=\s*([\s\S]+)$/);
+        if (!a) continue;
+        const keys = args(a[1]), s = a[2].trim();
+        if (s.startsWith("np.meshgrid(")) {
+          const [x2, y2] = args(s.slice(12, -1)).map(array);
+          vars[keys[0]] = grid(y2.length, x2.length, (i, j) => x2[j]);
+          vars[keys[1]] = grid(y2.length, x2.length, (i) => y2[i]);
+        } else if (keys.length === 1) assign(keys[0], s);
+        else args(s).forEach((v, i) => assign(keys[i], v));
+        continue;
+      }
+      const op = match[1], params = args(match[2]);
+      if (params[0] === "ax") params.shift();
+      if (op.endsWith("lims")) {
+        limits["xyz".indexOf(op[0])] = params.map(num2);
+        continue;
+      }
+      const opts = Object.fromEntries(
+        params.filter((p) => p.includes("=")).map((p) => p.split("=").map((x2) => x2.trim()))
+      );
+      const coordArgs = params.filter((p) => !p.includes("="));
+      let [x, y, z] = coordArgs.slice(0, 3).map(array);
+      if (coordArgs.length === 1 && Array.isArray(x) && x.length === 3 && Array.isArray(x[0])) [x, y, z] = x;
+      const kind = op.includes("scatter") ? "points" : op.includes("wire") ? "wire" : op.includes("surface") ? "surface" : op === "volumeslices" ? "volume" : "line";
+      if (![x, y, z].every(Array.isArray)) throw Error("Use tr\xEAs vetores ou matrizes de coordenadas.");
+      const item = {
+        kind,
+        x,
+        y,
+        z,
+        ink: color(opts.color || opts.c),
+        size: Number(opts.markersize || Math.sqrt(+opts.s) * 2 || 16),
+        outline: !!opts.strokewidth
+      };
+      if (kind === "volume") {
+        item.values = vars[params[3]];
+        if (!item.values) {
+          if (!demo) missing(params[3]);
+          warnings.push("Campo gaussiano ilustrativo");
+          item.waist = scalars.w0 || 3 * Math.PI;
+        }
+        if ([x, y, z].some((axis) => axis.length < 2 || axis.length > 1024))
+          throw Error("Os eixos do volume precisam de 2 a 1024 coordenadas.");
+        if (item.values) {
+          const volume = item.values;
+          if (volume.length !== x.length || volume.some(
+            (plane) => !Array.isArray(plane) || plane.length !== y.length || plane.some((row3) => !Array.isArray(row3) || row3.length !== z.length || !row3.every(Number.isFinite))
+          ))
+            throw Error("vol deve seguir as dimens\xF5es [x][y][z].");
+        }
+        item.slices = ["yz", "xz", "xy"].map(
+          (s, i) => Math.min([x, y, z][i].length, Number(code.match(new RegExp("update_" + s + "[^0-9]+([0-9]+)"))?.[1] || 1))
+        );
+      }
+      if (kind === "points" || kind === "line") {
+        if (!x.length || x.length > 1e5 || x.length !== y.length || y.length !== z.length)
+          throw Error("X, Y e Z devem ter o mesmo n\xFAmero de pontos (at\xE9 100 mil).");
+        if ((opts.color || opts.c) && !item.ink) item.scalar = array(opts.color || opts.c);
+        if (item.scalar && (item.scalar.length !== x.length || !item.scalar.every(Number.isFinite)))
+          throw Error("O vetor de cores deve ter um valor num\xE9rico por ponto.");
+        item.name = params[0] === "sx" ? "Sensores" : params[0].startsWith("x_a") ? "\xC1tomos" : kind === "line" ? "Linha" : "Pontos";
+      } else if (kind !== "volume") {
+        if (!Array.isArray(z[0]) || z.length < 2 || z[0].length < 2 || z.length * z[0].length > 1e5)
+          throw Error("Z deve ser uma matriz de at\xE9 100 mil v\xE9rtices.");
+        if (!Array.isArray(x[0])) item.x = grid(z.length, z[0].length, (i, j) => python ? x[j] : x[i]);
+        if (!Array.isArray(y[0])) item.y = grid(z.length, z[0].length, (i, j) => python ? y[i] : y[j]);
+        if ([item.x, item.y, item.z].some((a) => a.length !== z.length || a.some((row3) => row3.length !== z[0].length)))
+          throw Error("Dimens\xF5es das malhas incompat\xEDveis.");
+        item.radial = opts.color?.includes("sqrt");
+      }
+      if (!Number.isFinite(item.size) || item.size <= 0) item.size = 16;
+      item.size = Math.min(item.size, 50);
+      if (kind === "volume" && !item.values && x.length * y.length > 3e5) throw Error("Cortes muito grandes.");
+      if (series.length >= 30) throw Error("Limite de 30 s\xE9ries por gr\xE1fico.");
+      series.push(item);
+    }
+    if (!series.length) throw Error("Nenhum scatter, linha, superf\xEDcie ou corte reconhecido.");
+    for (let i = 0; i < 3; i++) {
+      let min4 = Infinity, max4 = -Infinity;
+      for (const seriesItem of series) {
+        for (const v of seriesItem["xyz"[i]].flat()) {
+          if (!Number.isFinite(v)) throw Error("Coordenada inv\xE1lida.");
+          min4 = Math.min(min4, v);
+          max4 = Math.max(max4, v);
+        }
+      }
+      limits[i] ??= min4 === max4 ? [min4 - 1, max4 + 1] : [min4, max4];
+    }
+    if (limits.some(([a, b]) => !(b > a))) throw Error("Limites inv\xE1lidos.");
+    return { series, limits, palette: palette2, warnings, names, background: colors2.myBG || FUNDO_PADRAO };
+  }
+
+  // ../../src/lib/cenas3d/catalog/matematica/grafico.js
+  var MAXIMO_DE_PONTOS = 6e3;
+  var CAIXA = [170, 170, 110];
+  var NOMES = { points: "pontos", line: "linha", surface: "superf\xEDcie", wire: "malha de arame" };
+  var EXEMPLO = `import numpy as np
+import matplotlib.pyplot as plt
+fig = plt.figure()
+ax = fig.add_subplot(projection="3d")
+x = np.linspace(-6, 6, 60)
+y = np.linspace(-6, 6, 60)
+X, Y = np.meshgrid(x, y)
+Z = np.sin(np.sqrt(X**2 + Y**2))
+ax.plot_surface(X, Y, Z, cmap="viridis")`;
+  var ler = lembrar(
+    (codigo) => tentar(() => {
+      const grafico2 = lerGrafico(codigo);
+      for (const { kind, x } of grafico2.series) {
+        if (kind === "volume") throw Error("Cortes de volume precisam de uma matriz de dados. Use surface ou scatter.");
+        if (x.length > MAXIMO_DE_PONTOS) throw Error(`Use at\xE9 ${num(MAXIMO_DE_PONTOS)} pontos por s\xE9rie.`);
+      }
+      return grafico2;
+    })
+  );
+  function desenharSerie(k, serie2, { ponto }, cores, tamanho2) {
+    const { kind, x, y, z, scalar, ink, size, radial } = serie2;
+    if (kind === "points" || kind === "line") {
+      const lugares = x.map((_, i) => ponto([x[i], y[i], z[i]]));
+      if (kind === "line") return k.tube(lugares, 1.3, ink ?? palette.blue, { smooth: false, look: "glow", sides: 8 });
+      const valores = scalar ?? z;
+      const [min5, max5] = [valores.reduce((a, b) => Math.min(a, b)), valores.reduce((a, b) => Math.max(a, b))];
+      const tons = valores.map((v) => ink ? new k.T.Color(ink) : cores((v - min5) / (max5 - min5 || 1)));
+      return nuvem(k, lugares, size * tamanho2 / 480, tons);
+    }
+    const [n, m] = [z.length, z[0].length];
+    const lugar = (i, j) => ponto([x[i][j], y[i][j], z[i][j]]);
+    if (kind === "wire") {
+      const linhas = [];
+      const passo = Math.max(1, Math.round(Math.max(n, m) / 24));
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < m; j++) {
+          if (j % passo === 0 && i + 1 < n) linhas.push(lugar(i, j), lugar(i + 1, j));
+          if (i % passo === 0 && j + 1 < m) linhas.push(lugar(i, j), lugar(i, j + 1));
+        }
+      return k.line(linhas, ink ?? palette.black, { pairs: true, opacity: 0.55 });
+    }
+    const valor = (i, j) => radial ? Math.hypot(x[i][j], y[i][j], z[i][j]) : z[i][j];
+    let [min4, max4] = [Infinity, -Infinity];
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < m; j++) {
+        min4 = Math.min(min4, valor(i, j));
+        max4 = Math.max(max4, valor(i, j));
+      }
+    return malha(k, n, m, lugar, (i, j) => ink ? new k.T.Color(ink) : cores((valor(i, j) - min4) / (max4 - min4 || 1)));
+  }
+  var grafico_default = {
+    id: "mat-grafico",
+    name: "Gr\xE1fico por c\xF3digo",
+    words: "python matplotlib julia makie scatter superf\xEDcie dispers\xE3o dados matriz plot programa\xE7\xE3o",
+    icon: "M3 3v18h18M8 14l-3-3 3-3M13 6l-2 10M16 8l3 3-3 3",
+    params: [
+      { key: "codigo", label: "C\xF3digo em Python (Matplotlib) ou Julia (Makie)", value: EXEMPLO, max: 4e3, lines: 12 },
+      { key: "pontos", label: "Tamanho dos pontos", unit: "%", min: 40, max: 250, step: 10, value: 100 },
+      { key: "igual", label: "Mesma escala nos tr\xEAs eixos", value: false }
+    ],
+    readings({ codigo }) {
+      const { valor, erro } = ler(codigo);
+      if (erro) return [["C\xF3digo", erro]];
+      const amostras = (s) => Array.isArray(s.z[0]) ? s.z.length * s.z[0].length : s.z.length;
+      return [
+        ["S\xE9ries", valor.series.map((s) => NOMES[s.kind]).join(", ")],
+        [
+          "Valores lidos",
+          num(
+            valor.series.reduce((soma, s) => soma + amostras(s), 0),
+            6
+          )
+        ],
+        ...["x", "y", "z"].map((eixo, i) => [`Eixo ${eixo}`, valor.limits[i].map((n) => num(n)).join(" a ")])
+      ];
+    },
+    model: "O c\xF3digo \xE9 lido, n\xE3o executado: valem linspace, meshgrid, vetores, f\xF3rmulas e as chamadas plot_surface, plot_wireframe, scatter e plot (em Julia, surface!, wireframe!, scatter! e lines!).",
+    build(k, v) {
+      const { valor, erro } = ler(v.codigo);
+      if (erro) return avisar(k, erro);
+      const escala2 = criarEscala(valor.limits, { caixa: v.igual ? void 0 : CAIXA });
+      eixos(k, escala2);
+      const cores = gradiente(k, /cgrad/.test(v.codigo) ? valor.palette : void 0);
+      for (const serie2 of valor.series) desenharSerie(k, serie2, escala2, cores, v.pontos);
+    }
+  };
+
+  // ../../src/lib/cenas3d/catalog/matematica/superficie.js
+  var LADOS = 56;
+  var PASSO = 1e-4;
+  var LADO = 160;
+  var ALTURA = 110;
+  var calcular = lembrar(
+    (chave) => tentar(() => {
+      const { formula: formula2, dominio } = JSON.parse(chave);
+      const compilada = compilar(formula2, ["x", "y"]);
+      const f = (x, y) => compilada({ x, y });
+      const alturas = Array.from(
+        { length: LADOS + 1 },
+        (_, i) => Array.from({ length: LADOS + 1 }, (_2, j) => {
+          const z = f(mix3(-dominio, dominio, i / LADOS), mix3(-dominio, dominio, j / LADOS));
+          return Number.isFinite(z) && Math.abs(z) < 1e7 ? z : null;
+        })
+      );
+      const finitas = alturas.flat().filter((z) => z !== null);
+      if (!finitas.length) throw Error("A fun\xE7\xE3o n\xE3o tem valor neste dom\xEDnio.");
+      const [min4, max4] = [Math.min(...finitas), Math.max(...finitas)];
+      return {
+        f,
+        alturas,
+        limiteZ: max4 - min4 > 1e-9 ? [min4, max4] : [min4 - 1, max4 + 1],
+        furos: finitas.length < (LADOS + 1) ** 2
+      };
+    })
+  );
+  var resolver2 = ({ formula: formula2, dominio }) => calcular(JSON.stringify({ formula: formula2, dominio }));
+  var noDominio = (valor, { dominio }) => Math.max(-dominio, Math.min(dominio, valor));
+  function analisar({ f }, v) {
+    const [x, y] = [noDominio(v.x0, v), noDominio(v.y0, v)];
+    return {
+      x,
+      y,
+      z: f(x, y),
+      fx: (f(x + PASSO, y) - f(x - PASSO, y)) / (2 * PASSO),
+      fy: (f(x, y + PASSO) - f(x, y - PASSO)) / (2 * PASSO)
+    };
+  }
+  var limpar = (n) => Math.abs(n) < 1e-7 ? 0 : n;
+  var superficie_default = {
+    id: "mat-superficie",
+    name: "Superf\xEDcie z = f(x, y)",
+    words: "fun\xE7\xE3o duas vari\xE1veis c\xE1lculo gradiente derivada parcial plano tangente sela m\xE1ximo m\xEDnimo corte",
+    icon: "M2 15Q7 5 12 12T22 9M2 20Q7 10 12 17T22 14M2 15v5M22 9v5M12 12v5",
+    params: [
+      { key: "formula", label: "f(x, y)", value: "x^2 - y^2", max: 160 },
+      { key: "dominio", label: "Dom\xEDnio: x e y at\xE9 \xB1", min: 0.5, max: 12, step: 0.5, value: 2 },
+      {
+        key: "mostrar",
+        label: "Mostrar no ponto",
+        value: "tangente",
+        options: [
+          ["nada", "S\xF3 a superf\xEDcie"],
+          ["tangente", "Plano tangente e gradiente"],
+          ["corteX", "Corte com y constante"],
+          ["corteY", "Corte com x constante"]
+        ]
+      },
+      { key: "x0", label: "Ponto: x", min: -12, max: 12, step: 0.1, value: 1, when: (v) => v.mostrar !== "nada" },
+      { key: "y0", label: "Ponto: y", min: -12, max: 12, step: 0.1, value: 0, when: (v) => v.mostrar !== "nada" },
+      { key: "grade", label: "Linhas da malha", value: true }
+    ],
+    readings(v) {
+      const { valor, erro } = resolver2(v);
+      if (erro) return [["F\xF3rmula", erro]];
+      const faixa3 = ["Valores de f no dom\xEDnio", valor.limiteZ.map((z2) => num(z2)).join(" a ")];
+      if (v.mostrar === "nada") return [faixa3];
+      const { x, y, z, fx, fy } = analisar(valor, v);
+      return [
+        [`f(${num(x)}; ${num(y)})`, num(limpar(z))],
+        ["\u2202f/\u2202x", num(limpar(fx))],
+        ["\u2202f/\u2202y", num(limpar(fy))],
+        ["|\u2207f|", num(limpar(Math.hypot(fx, fy)))],
+        faixa3
+      ];
+    },
+    model: (v) => "As cores v\xE3o do menor ao maior valor de f. O eixo z tem escala pr\xF3pria quando f varia muito mais que x e y." + (v.mostrar === "tangente" ? " A seta sobe pelo plano tangente na dire\xE7\xE3o de \u2207f = (\u2202f/\u2202x, \u2202f/\u2202y), aquela em que f mais cresce." : ""),
+    build(k, v) {
+      const { valor, erro } = resolver2(v);
+      if (erro) return avisar(k, erro);
+      const { alturas, limiteZ, f } = valor;
+      const D = v.dominio;
+      const escala2 = criarEscala([[-D, D], [-D, D], limiteZ], {
+        caixa: [LADO, LADO, Math.min(ALTURA, (limiteZ[1] - limiteZ[0]) * LADO / (2 * D))]
+      });
+      const { ponto } = escala2;
+      const coordenada = (i) => mix3(-D, D, i / LADOS);
+      const noVertice = (i, j) => alturas[i][j] !== null && ponto([coordenada(i), coordenada(j), alturas[i][j]]);
+      const cor = gradiente(k);
+      const altura = (z2) => (z2 - limiteZ[0]) / (limiteZ[1] - limiteZ[0]);
+      eixos(k, escala2, ["x", "y", "f"]);
+      malha(
+        k,
+        LADOS + 1,
+        LADOS + 1,
+        (i, j) => noVertice(i, j) || null,
+        (i, j) => cor(altura(alturas[i][j]))
+      );
+      if (v.grade) {
+        const linhas = [];
+        for (let i = 0; i <= LADOS; i += 4)
+          for (let j = 0; j < LADOS; j++)
+            for (const [a, b] of [
+              [noVertice(i, j), noVertice(i, j + 1)],
+              [noVertice(j, i), noVertice(j + 1, i)]
+            ])
+              if (a && b) linhas.push(a, b);
+        k.line(linhas, palette.black, { pairs: true, opacity: 0.35 });
+      }
+      if (v.mostrar === "nada") return;
+      const { x, y, z, fx, fy } = analisar(valor, v);
+      if (![z, fx, fy].every(Number.isFinite)) return;
+      const P2 = ponto([x, y, z]);
+      k.sphere(4.5, palette.red, { at: P2 });
+      k.line([P2, [P2[0], P2[1], 0.5]], palette.red, { dashed: true });
+      if (v.mostrar === "tangente") {
+        const queda = Math.abs(fx) + Math.abs(fy);
+        const alcance = Math.max(D * 0.05, Math.min(D * 0.42, (z - limiteZ[0]) / (queda || 1e-9)));
+        const noPlano = (dx, dy) => ponto([x + dx, y + dy, z + dx * fx + dy * fy]);
+        const pintura = new k.T.Color(palette.orange);
+        const canto2 = (i, j) => noPlano((i * 2 - 1) * alcance, (j * 2 - 1) * alcance);
+        malha(k, 2, 2, canto2, () => pintura, { opacity: 0.62, castShadow: false });
+        const modulo = Math.hypot(fx, fy);
+        if (modulo > 1e-6) {
+          const fim = noPlano(fx / modulo * D * 0.42, fy / modulo * D * 0.42);
+          k.arrow([P2[0], P2[1], P2[2] + 2], [fim[0], fim[1], fim[2] + 2], palette.red);
+          k.label("\u2207f", [fim[0], fim[1], fim[2] + 16], { size: 13, color: palette.red });
+        }
+        return;
+      }
+      const emX = v.mostrar === "corteX";
+      const curva = Array.from({ length: LADOS + 1 }, (_, i) => {
+        const s = coordenada(i);
+        return emX ? [s, y, f(s, y)] : [x, s, f(x, s)];
+      }).filter((p) => Number.isFinite(p[2]));
+      if (curva.length > 1) k.tube(curva.map(ponto), 1.8, palette.red, { look: "glow" });
+      const topo = escala2.lados[2] + 8;
+      const parede = emX ? [escala2.lados[0], 0.8, topo] : [0.8, escala2.lados[1], topo];
+      k.box(...parede, palette.red, {
+        at: emX ? [0, P2[1], topo / 2] : [P2[0], 0, topo / 2],
+        opacity: 0.16,
+        castShadow: false,
+        round: 0.1
+      });
+    }
+  };
+
+  // ../../src/lib/cenas3d/catalog/matematica/terreno.js
+  var LADO2 = 200;
+  var N = 64;
+  var ALTITUDE_MAXIMA = 100;
+  var UNIDADES_POR_METRO = LADO2 / 1e3;
+  var HIPSOMETRIA = ["#5f9e58", "#8cbd66", "#c6d57c", "#ecdc9a", "#dcb27a", "#b9825a", "#96694f", "#f4f1ec"];
+  var AGUA = ["#7cc7ea", "#1d6fae"];
+  var CAMADAS = [
+    ["Solo", "#8a6242", 9],
+    ["Aqu\xEDfero", "#4aa3d8", 16],
+    ["Rocha", "#7c8496", Infinity]
+  ];
+  var FUNDO = 46;
+  var degrau = (a, b, v) => {
+    const f = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return f * f * (3 - 2 * f);
+  };
+  var monte = (x, y, cx, cy, r) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r));
+  var rio = (y) => 0.26 * Math.sin(3 * y) + 0.08 * Math.sin(7 * y + 1);
+  var FORMAS = {
+    montanhas: (x, y) => 0.06 + 0.88 * monte(x, y, -0.35, 0.2, 0.42) + 0.62 * monte(x, y, 0.45, -0.2, 0.36) + 0.2 * monte(x, y, 0.2, 0.75, 0.3) + 0.025 * Math.sin(9 * x + 2 * y) * Math.sin(8 * y),
+    vale(x, y) {
+      const d = Math.abs(x - rio(y));
+      return 0.14 + 0.7 * (1 - Math.exp(-((d / 0.6) ** 2))) * (0.88 + 0.12 * Math.sin(4 * y + 2 * x)) - 0.1 * Math.exp(-((d / 0.09) ** 2));
+    },
+    canion(x, y) {
+      const encosta = Math.max(0, Math.min(1, (Math.abs(x - rio(y)) - 0.08) / 0.5)) * 4;
+      const patamar = Math.floor(encosta);
+      return 0.05 + 0.2 * (patamar + degrau(0.62, 1, encosta - patamar)) + 0.05 * degrau(0.6, 1, Math.abs(x));
+    },
+    dunas(x, y) {
+      const fase = 2.1 * x + 0.32 * Math.sin(2.4 * y) + 0.12 * Math.sin(5 * y + 1);
+      const u = fase - Math.floor(fase);
+      return 0.12 + (0.46 + 0.1 * Math.sin(3 * y)) * (u < 0.72 ? degrau(0, 0.72, u) : 1 - degrau(0.72, 1, u));
+    },
+    lago(x, y) {
+      const angulo = Math.atan2(y, x);
+      const r = Math.hypot(x, y) * (1 + 0.09 * Math.sin(3 * angulo + 1) + 0.05 * Math.cos(5 * angulo));
+      return 0.06 + 0.78 * degrau(0.18, 1.15, r);
+    }
+  };
+  var em = (i) => i / N * 2 - 1;
+  var relevos = Object.fromEntries(
+    Object.entries(FORMAS).map(([nome, f]) => {
+      let alturas;
+      return [
+        nome,
+        () => alturas ??= Array.from(
+          { length: N + 1 },
+          (_, i) => Array.from({ length: N + 1 }, (_2, j) => ALTITUDE_MAXIMA * Math.max(0, Math.min(1, f(em(i), em(j)))))
+        )
+      ];
+    })
+  );
+  function curvaDeNivel(alturas, nivel2, lugar) {
+    const segmentos = [];
+    const cruzar2 = ([i, j], [p, q]) => {
+      const [a, b] = [alturas[i][j], alturas[p][q]];
+      if (a < nivel2 === b < nivel2) return null;
+      const f = (nivel2 - a) / (b - a);
+      return lugar(mix3(i, p, f), mix3(j, q, f), nivel2);
+    };
+    for (let i = 0; i < N; i++)
+      for (let j = 0; j < N; j++)
+        for (const [a, b, c] of [
+          [
+            [i, j],
+            [i + 1, j],
+            [i, j + 1]
+          ],
+          [
+            [i + 1, j],
+            [i + 1, j + 1],
+            [i, j + 1]
+          ]
+        ]) {
+          const pontas = [cruzar2(a, b), cruzar2(b, c), cruzar2(c, a)].filter(Boolean);
+          if (pontas.length === 2) segmentos.push(...pontas);
+        }
+    return segmentos;
+  }
+  var terreno_default = {
+    id: "mat-terreno",
+    name: "Terreno",
+    words: "mapa topografia relevo curva de n\xEDvel montanha vale rio lago dunas c\xE2nion geografia aqu\xEDfero camadas subsolo",
+    icon: "M2 20L9 7l4 7 3-5 6 11zM2 20h20M7 11q2 2 4 0",
+    size: 100,
+    params: [
+      {
+        key: "forma",
+        label: "Relevo",
+        value: "montanhas",
+        options: [
+          ["montanhas", "Dois morros"],
+          ["vale", "Vale com rio"],
+          ["canion", "C\xE2nion em degraus"],
+          ["dunas", "Dunas"],
+          ["lago", "Bacia de um lago"]
+        ]
+      },
+      { key: "exagero", label: "Exagero vertical (0 \xE9 o mapa plano)", unit: "\xD7", min: 0, max: 5, step: 0.1, value: 4 },
+      { key: "agua", label: "N\xEDvel da \xE1gua", unit: "m", min: 0, max: 100, step: 1, value: 0 },
+      { key: "curvas", label: "Curvas de n\xEDvel", value: true },
+      {
+        key: "equidistancia",
+        label: "Dist\xE2ncia entre as curvas",
+        value: "10",
+        options: [
+          ["5", "5 m"],
+          ["10", "10 m"],
+          ["20", "20 m"]
+        ],
+        when: (v) => v.curvas
+      },
+      { key: "camadas", label: "Camadas do subsolo", value: false }
+    ],
+    readings({ forma, agua: agua2, curvas, equidistancia }) {
+      const alturas = relevos[forma]().flat();
+      const alagadas = alturas.filter((h) => h < agua2).length / alturas.length;
+      return [
+        ["Ponto mais alto", `${num(Math.max(...alturas), 2)} m`],
+        ["Ponto mais baixo", `${num(Math.min(...alturas), 2)} m`],
+        ["\xC1rea alagada", `${num(alagadas * 100, 2)} % do terreno`],
+        ...curvas ? [["Entre duas curvas vizinhas", `${equidistancia} m de altura`]] : []
+      ];
+    },
+    model: "Relevo ilustrativo de 1 km por 1 km. A altura \xE9 ampliada pelo exagero vertical. Curvas pr\xF3ximas indicam encosta \xEDngreme. As camadas do subsolo n\xE3o est\xE3o em escala.",
+    build(k, { forma, exagero, agua: agua2, curvas, equidistancia, camadas }) {
+      const alturas = relevos[forma]();
+      const vertical = UNIDADES_POR_METRO * exagero;
+      const chao = camadas ? FUNDO : 5;
+      const lugar = (i, j, h) => [em(i) * (LADO2 / 2), em(j) * (LADO2 / 2), chao + h * vertical];
+      const tons = HIPSOMETRIA.map((c) => new k.T.Color(c));
+      const [rasa, funda] = AGUA.map((c) => new k.T.Color(c));
+      const cor = (h) => {
+        if (h < agua2) return rasa.clone().lerp(funda, Math.min(1, (agua2 - h) / 45));
+        const posicao = Math.min(0.9999, h / ALTITUDE_MAXIMA) * (tons.length - 1);
+        const i = Math.floor(posicao);
+        return tons[i].clone().lerp(tons[i + 1], posicao - i);
+      };
+      malha(
+        k,
+        N + 1,
+        N + 1,
+        (i, j) => lugar(i, j, alturas[i][j]),
+        (i, j) => cor(alturas[i][j])
+      );
+      const lados = [(s) => [s, 0], (s) => [N, s], (s) => [N - s, N], (s) => [0, N - s]];
+      const faixas = camadas ? CAMADAS : [["", CAMADAS[0][1], Infinity]];
+      for (const lado of lados) {
+        let acima = 0;
+        for (const [, tom, espessura] of faixas) {
+          const [inicio, fim] = [acima, acima + espessura];
+          const pintura = new k.T.Color(tom);
+          malha(
+            k,
+            2,
+            N + 1,
+            (linha3, s) => {
+              const [i, j] = lado(s);
+              const [x, y, topo] = lugar(i, j, alturas[i][j]);
+              return [x, y, Math.max(0, topo - (linha3 ? fim : inicio))];
+            },
+            () => pintura
+          );
+          acima = fim;
+        }
+      }
+      if (agua2 > 0 && agua2 * vertical > 0.5) {
+        const altura = agua2 * vertical;
+        k.box(LADO2 - 1, LADO2 - 1, altura, palette.water, {
+          at: [0, 0, chao + altura / 2],
+          opacity: 0.42,
+          round: 0.1,
+          castShadow: false
+        });
+      }
+      if (curvas) {
+        const passo = Number(equidistancia);
+        const [finas, mestras] = [[], []];
+        for (let nivel2 = passo; nivel2 < ALTITUDE_MAXIMA; nivel2 += passo) {
+          const acima = (i, j, h) => {
+            const [x, y, z] = lugar(i, j, h);
+            return [x, y, z + 0.6];
+          };
+          (nivel2 % (passo * 5) ? finas : mestras).push(...curvaDeNivel(alturas, nivel2, acima));
+        }
+        if (finas.length) k.line(finas, "#5b4632", { pairs: true, opacity: 0.6 });
+        if (mestras.length) k.line(mestras, "#2f2115", { pairs: true });
+      }
+      if (camadas) {
+        const [, , topo] = lugar(0, 0, alturas[0][0]);
+        let acima = 0;
+        for (const [nome, , espessura] of CAMADAS) {
+          const fim = Math.min(topo, acima + espessura);
+          k.label(nome, [-LADO2 / 2 - 4, -LADO2 / 2, topo - (acima + fim) / 2], { size: 13 });
+          acima = fim;
+        }
+      }
+    }
+  };
+
+  // ../../src/lib/cenas3d/catalog/registro.js
+  var items = /* @__PURE__ */ new Map();
+  function registrar(subject) {
+    for (const { parts } of subject.groups) for (const part of parts) items.set(part.id, part);
+    return subject;
+  }
   var itemOf = (o) => items.get(o?.fixture);
   var defaultsOf = (def) => Object.fromEntries((def.params || []).map((p) => [p.key, p.value]));
   var valuesOf = (o) => ({ ...defaultsOf(itemOf(o)), ...o.params });
+
+  // ../../src/lib/cenas3d/tikz.js
+  var CORES = {
+    azul: "#326dd7",
+    vermelho: "#dc4431",
+    laranja: "#e58a2f",
+    amarelo: "#d9a514",
+    verde: "#119678",
+    ciano: "#2b9fc4",
+    roxo: "#7a54c7",
+    rosa: "#cf4f8f",
+    cinza: "#8a94a6"
+  };
+  var EMENDA = 1e-3;
+  var COR_PADRAO = "#485677";
+  var leituras = /* @__PURE__ */ new Map();
+  var lerAgora = null;
+  var arredondar = (p) => p.map((v) => Math.round(v * 1e4) / 1e4);
+  var distancia = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  var mesmoComando = (a, b) => !!a && !!b && a[0] < b[1] && b[0] < a[1];
+  function desenhoDaFigura({ elementos }) {
+    const [curvas, pontos] = [[], []];
+    let anterior = null;
+    for (const e of elementos) {
+      if (e.oculto) continue;
+      if (e.tipo !== "traco") {
+        pontos.push({ ponto: arredondar(e.centro ?? e.pos), texto: e.tex ?? "", raio: e.raio ?? 0 });
+        continue;
+      }
+      for (const trecho of e.trechos) {
+        const lugares = (trecho.fechado ? [...trecho.pontos, trecho.pontos[0]] : trecho.pontos).map(arredondar);
+        if (lugares.length < 2) continue;
+        if (anterior && mesmoComando(anterior.origem, e.origem) && distancia(anterior.curva.pontos.at(-1), lugares[0]) < EMENDA) {
+          anterior.curva.pontos.push(...lugares.slice(1));
+          anterior.curva.seta ||= !!e.setaFim;
+          continue;
+        }
+        const curva = {
+          nome: `Curva ${curvas.length + 1}`,
+          cor: e.cor || CORES[e.papel] || COR_PADRAO,
+          seta: !!e.setaFim,
+          pontos: lugares
+        };
+        curvas.push(curva);
+        anterior = { curva, origem: e.origem };
+      }
+    }
+    if (!curvas.length && !pontos.length) throw Error("N\xE3o encontrei curvas nem pontos no TikZ.");
+    return { curvas, pontos };
+  }
+  function leituraTikz(fonte) {
+    if (!leituras.has(fonte) && lerAgora) {
+      try {
+        guardarLeituraTikz(fonte, { desenho: desenhoDaFigura(lerAgora(fonte)) });
+      } catch (e) {
+        guardarLeituraTikz(fonte, { erro: e.message });
+      }
+    }
+    return leituras.get(fonte);
+  }
+  var guardarLeituraTikz = (fonte, leitura) => void leituras.set(fonte, leitura);
+  var usarLeitorTikz = (compilar2) => void (lerAgora = compilar2);
+
+  // ../../src/lib/cenas3d/catalog/matematica/movimento.js
+  var AMOSTRAS = 180;
+  var COORDENADAS = ["x", "y", "z"];
+  var CANTO_VIVO = 0.52;
+  var RETA = 4;
+  var norma = (p) => Math.hypot(...p);
+  var menos = (a, b) => a.map((v, i) => v - b[i]);
+  function deFormulas({ x, y, z, t0, t1 }) {
+    const formulas = [x, y, z].map((texto2, i) => {
+      const { valor, erro } = tentar(() => compilar(texto2, ["t"]));
+      if (erro) throw Error(`${COORDENADAS[i]}(t): ${erro}`);
+      return valor;
+    });
+    const em2 = (t) => formulas.map((f) => f({ t }));
+    const passo = (t1 - t0) * 1e-3;
+    return {
+      em: em2,
+      velocidade: (t) => menos(em2(t + passo), em2(t - passo)).map((v) => v / (2 * passo)),
+      aceleracao(t) {
+        const [a, m, b] = [em2(t - passo), em2(t), em2(t + passo)];
+        return m.map((v, i) => (a[i] - 2 * v + b[i]) / passo ** 2);
+      }
+    };
+  }
+  function curvaturas(caminho, arco) {
+    const direcoes = caminho.slice(1).map((p, i) => menos(p, caminho[i]).map((v) => v / (arco[i + 1] - arco[i] || 1)));
+    const internas = direcoes.slice(1).map((d, i) => {
+      const mudanca = menos(d, direcoes[i]);
+      const [antes, depois] = [arco[i + 1] - arco[i], arco[i + 2] - arco[i + 1]];
+      const indefinida = norma(mudanca) > CANTO_VIVO || Math.max(antes, depois) > RETA * Math.min(antes, depois);
+      return mudanca.map((v) => indefinida ? 0 : 2 * v / (antes + depois));
+    });
+    return [internas[0] ?? [0, 0, 0], ...internas, internas.at(-1) ?? [0, 0, 0]];
+  }
+  function deTikz({ tikz, curva, emPe, t0, t1 }) {
+    const { curvas, pontos } = leituraTikz(tikz).desenho;
+    if (!curvas.length) throw Error("O TikZ n\xE3o tem nenhuma curva para seguir.");
+    const plano2 = [...curvas.flatMap((c) => c.pontos), ...pontos.map((p) => p.ponto)].every((p) => p[2] === 0);
+    const lugar = ([x, y, z]) => plano2 && emPe ? [x, 0, y] : [x, y, z];
+    const linhas = curvas.map((c) => ({ ...c, pontos: c.pontos.map(lugar) }));
+    const escolhida = Math.min(Math.round(curva), linhas.length) - 1;
+    const caminho = linhas[escolhida].pontos;
+    const arco = [0];
+    for (let i = 1; i < caminho.length; i++) arco.push(arco[i - 1] + norma(menos(caminho[i], caminho[i - 1])));
+    const total = arco.at(-1);
+    if (!(total > 0)) throw Error("A curva escolhida n\xE3o tem comprimento.");
+    const interpolar = (valores) => (t) => {
+      const s = Math.max(0, Math.min(1, (t - t0) / (t1 - t0))) * total;
+      let [a, b] = [0, arco.length - 1];
+      while (b - a > 1) {
+        const meio = a + b >> 1;
+        if (arco[meio] > s) b = meio;
+        else a = meio;
+      }
+      const f = (s - arco[a]) / (arco[b] - arco[a] || 1);
+      return valores[a].map((v, i) => v + (valores[b][i] - v) * f);
+    };
+    const em2 = interpolar(caminho);
+    const rapidez = total / (t1 - t0);
+    const passo = (t1 - t0) * 0.02;
+    const dentro = (t) => Math.max(t0 + passo, Math.min(t1 - passo, t));
+    return {
+      em: em2,
+      velocidade(t) {
+        const direcao = menos(em2(dentro(t) + passo), em2(dentro(t) - passo));
+        const tamanho2 = norma(direcao);
+        return direcao.map((v) => tamanho2 ? v / tamanho2 * rapidez : 0);
+      },
+      aceleracao: interpolar(curvaturas(caminho, arco).map((k) => k.map((v) => v * rapidez ** 2))),
+      comprimento: total,
+      curva: `Comprimento da curva ${escolhida + 1} de ${linhas.length}`,
+      outras: linhas.filter((_, i) => i !== escolhida),
+      marcas: pontos.map((p) => ({ ...p, ponto: lugar(p.ponto) }))
+    };
+  }
+  var calcular2 = lembrar(
+    (chave) => tentar(() => {
+      const v = JSON.parse(chave);
+      const movimento = v.tikz === void 0 ? deFormulas(v) : deTikz(v);
+      const tempos = Array.from({ length: AMOSTRAS + 1 }, (_, i) => v.t0 + (v.t1 - v.t0) * i / AMOSTRAS);
+      const pontos = tempos.map(movimento.em);
+      const ruim = pontos.findIndex((p) => !p.every((c) => Number.isFinite(c) && Math.abs(c) < 1e7));
+      if (ruim >= 0) throw Error(`Sem valor finito em t = ${num(tempos[ruim])} s.`);
+      const maior = (f) => Math.max(...tempos.map((t) => norma(f(t))).filter(Number.isFinite), 1e-9);
+      return {
+        comprimento: pontos.slice(1).reduce((s, p, i) => s + norma(menos(p, pontos[i])), 0),
+        outras: [],
+        marcas: [],
+        ...movimento,
+        tempos,
+        pontos,
+        maior: { velocidade: maior(movimento.velocidade), aceleracao: maior(movimento.aceleracao) }
+      };
+    })
+  );
+  function resolver3({ origem, x, y, z, tikz, curva, emPe, t0, t1 }) {
+    if (!(t1 > t0)) return { erro: "O fim deve ser depois do in\xEDcio." };
+    if (origem !== "tikz") return calcular2(JSON.stringify({ x, y, z, t0, t1 }));
+    const leitura = leituraTikz(tikz);
+    if (!leitura) return { erro: "Lendo o TikZ\u2026" };
+    return leitura.erro ? leitura : calcular2(JSON.stringify({ tikz, curva, emPe, t0, t1 }));
+  }
+
+  // ../../src/lib/cenas3d/catalog/matematica/trajetoria.js
+  var SETA_MAXIMA = { velocidade: 62, aceleracao: 48 };
+  var COR_DA_SETA = { velocidade: palette.green, aceleracao: palette.red };
+  var PAUSA_S = 0.8;
+  var EXEMPLO2 = String.raw`\begin{tikzpicture}
+\draw[blue, thick] (0,0,0) .. controls (2,1,4) and (4,3,4) .. (6,4,0);
+\end{tikzpicture}`;
+  var deFormulas2 = (v) => v.origem !== "tikz";
+  var deTikz2 = (v) => v.origem === "tikz";
+  var instante = ({ t0, t1, andamento }) => t0 + (t1 - t0) * andamento / 100;
+  var trajetoria_default = {
+    id: "mat-trajetoria",
+    name: "Trajet\xF3ria",
+    words: "movimento curva param\xE9trica h\xE9lice posi\xE7\xE3o velocidade acelera\xE7\xE3o fun\xE7\xE3o do tempo cinem\xE1tica f\xF3rmulas tikz latex desenho caminho",
+    icon: "M3 19C6 5 10 5 12 12S18 19 21 5M18 5h3v3",
+    params: [
+      {
+        key: "origem",
+        label: "De onde vem a curva",
+        value: "formulas",
+        options: [
+          ["formulas", "F\xF3rmulas de t"],
+          ["tikz", "Desenho em TikZ"]
+        ]
+      },
+      { key: "x", label: "x(t), em metros", value: "10*t", max: 120, when: deFormulas2 },
+      { key: "y", label: "y(t), em metros", value: "0", max: 120, when: deFormulas2 },
+      { key: "z", label: "z(t), em metros", value: "10*t - 4.9*t^2", max: 120, when: deFormulas2 },
+      { key: "tikz", label: "C\xF3digo TikZ", value: EXEMPLO2, max: 4e3, lines: 8, linguagem: "tikz", when: deTikz2 },
+      { key: "curva", label: "Curva a seguir, na ordem do c\xF3digo", min: 1, max: 20, step: 1, value: 1, when: deTikz2 },
+      { key: "emPe", label: "Desenho sem z fica em p\xE9", value: true, when: deTikz2 },
+      { key: "t0", label: "In\xEDcio", unit: "s", min: 0, max: 20, step: 0.1, value: 0 },
+      { key: "t1", label: "Fim", unit: "s", min: 0.1, max: 60, step: 0.1, value: 2 },
+      { key: "andamento", label: "Instante mostrado", unit: "% do percurso", min: 0, max: 100, step: 0.5, value: 30 },
+      { key: "animar", label: "Percorrer sem parar", value: false },
+      { key: "velocidade", label: "Seta da velocidade", value: true },
+      { key: "aceleracao", label: "Seta da acelera\xE7\xE3o", value: false },
+      { key: "sombras", label: "Sombras no ch\xE3o e na parede", value: true }
+    ],
+    readings(v) {
+      const { valor, erro } = resolver3(v);
+      if (erro) return [[deTikz2(v) ? "TikZ" : "F\xF3rmula", erro]];
+      const t = instante(v);
+      const texto2 = (p) => `(${p.map((c) => num(Math.abs(c) < 1e-9 ? 0 : c)).join("; ")})`;
+      return [
+        ["Instante", `${num(t)} s`],
+        ["Posi\xE7\xE3o", `${texto2(valor.em(t))} m`],
+        ["Velocidade", `${num(norma(valor.velocidade(t)))} m/s`],
+        ["Acelera\xE7\xE3o", `${num(norma(valor.aceleracao(t)))} m/s\xB2`],
+        [valor.curva ?? "Caminho percorrido no total", `${num(valor.comprimento)} m`]
+      ];
+    },
+    model: (v) => "v = dr/dt e a = d\xB2r/dt\xB2. Cada seta tem escala pr\xF3pria: compare setas da mesma cor. " + (deTikz2(v) ? "Um desenho n\xE3o diz a rapidez: aqui ela \xE9 constante ao longo da curva, e cada unidade do desenho vale 1 m." : "\xC2ngulos em radianos; log \xE9 o logaritmo natural."),
+    build(k, v) {
+      const { valor, erro } = resolver3(v);
+      if (erro) return avisar(k, erro);
+      const mostradas = Object.keys(SETA_MAXIMA).filter((nome) => v[nome]);
+      const limites = limitesDe([
+        ...valor.pontos,
+        ...valor.outras.flatMap((c) => c.pontos),
+        ...valor.marcas.map((m) => m.ponto)
+      ]);
+      const semBase = criarEscala(limites);
+      const maisBaixo = Math.min(
+        0,
+        ...mostradas.flatMap(
+          (nome) => valor.tempos.map(
+            (t, i) => semBase.ponto(valor.pontos[i])[2] + valor[nome](t)[2] / valor.maior[nome] * SETA_MAXIMA[nome]
+          )
+        )
+      );
+      const escala2 = criarEscala(limites, { base: -maisBaixo });
+      eixos(k, escala2);
+      const curva = valor.pontos.map(escala2.ponto);
+      k.tube(curva, 1.5, palette.blue, { look: "glow" });
+      for (const outra of valor.outras) k.line(outra.pontos.map(escala2.ponto), outra.cor);
+      for (const { ponto, texto: texto2 } of valor.marcas) {
+        const [px, py, pz] = escala2.ponto(ponto);
+        if (texto2) k.label(texto2.replaceAll("$", ""), [px, py, pz + 8], { size: 12 });
+        else k.sphere(2.6, palette.black, { at: [px, py, pz] });
+      }
+      const parede = escala2.lados[1] / 2;
+      if (v.sombras) {
+        k.line(
+          curva.map(([x, y]) => [x, y, escala2.base + 0.4]),
+          palette.steel
+        );
+        k.line(
+          curva.map(([x, , z]) => [x, parede, z]),
+          palette.steel
+        );
+      }
+      const corpo2 = k.sphere(5, palette.orange);
+      const guia = v.sombras && k.line(
+        [0, 1, 2, 3].map(() => [0, 0, 0]),
+        palette.steel,
+        { pairs: true, dashed: true }
+      );
+      const setas = mostradas.map((nome) => ({ nome, no: k.arrow([0, 0, 0], [0, 0, 1], COR_DA_SETA[nome]) }));
+      function mostrar(t) {
+        const p = escala2.ponto(valor.em(t));
+        corpo2.position.set(...p);
+        guia?.place?.([p, [p[0], p[1], escala2.base], p, [p[0], parede, p[2]]]);
+        for (const { nome, no } of setas) {
+          const vetor2 = valor[nome](t);
+          no.place(
+            p,
+            vetor2.map((c, i) => p[i] + c / valor.maior[nome] * SETA_MAXIMA[nome])
+          );
+        }
+      }
+      mostrar(instante(v));
+      if (!v.animar) return;
+      const duracao = v.t1 - v.t0;
+      const ritmo2 = duracao / Math.min(12, Math.max(3, duracao));
+      return (s) => mostrar(v.t0 + Math.min(duracao, s % (duracao / ritmo2 + PAUSA_S) * ritmo2));
+    }
+  };
+
+  // ../../src/lib/cenas3d/catalog/matematica.js
+  var PONTOS_EM_PYTHON = `import numpy as np
+import matplotlib.pyplot as plt
+fig = plt.figure()
+ax = fig.add_subplot(projection="3d")
+# Altura (m) de uma planta medida em 8 dias, com 3 doses de adubo
+dia = [1,2,3,4,5,6,7,8, 1,2,3,4,5,6,7,8, 1,2,3,4,5,6,7,8]
+dose = [0,0,0,0,0,0,0,0, 5,5,5,5,5,5,5,5, 10,10,10,10,10,10,10,10]
+altura = [1,1.2,1.5,1.7,2,2.1,2.3,2.4, 1,1.5,2.1,2.7,3.2,3.7,4.1,4.4, 1,1.7,2.6,3.5,4.4,5.2,5.9,6.5]
+ax.scatter(dia, dose, altura, s=70)`;
+  var PISTA_EM_TIKZ = String.raw`\begin{tikzpicture}
+\draw[blue, thick] (0,0) -- (6,0) arc (-90:90:2) -- (0,4);
+\node at (6,2) {C};
+\end{tikzpicture}`;
+  var CURVA_EM_JULIA = `using GLMakie
+fig = Figure()
+ax = Axis3(fig[1,1])
+t = LinRange(0, 25, 160)
+x = cos.(t) .* t
+y = sin.(t) .* t
+z = t .* 2
+lines!(ax, x, y, z, color=:purple)
+scatter!(ax, x, y, z, markersize=9)`;
+  var scenes2 = [
+    {
+      id: "mat-cena-curvas-nivel",
+      name: "Como ler curvas de n\xEDvel",
+      hint: "Do relevo ao mapa",
+      build({ part, pin, step }) {
+        const a = part("mat-terreno", { params: { exagero: 4 } });
+        const morro2 = [0];
+        pin("Morro mais alto", a, [-35, 20, 78], [-60, -46], "#4053bb", morro2);
+        pin("Encosta \xEDngreme: curvas juntas", a, [-66, -8, 46], [-70, 90], "#4053bb", morro2);
+        step("O relevo", { turn: -24, tilt: 58, zoom: 165, pan: [0, -0.03] }, [], {
+          badge: "10 m de altura entre as curvas",
+          note: "Cada linha une pontos de mesma altitude. Onde a encosta \xE9 \xEDngreme, as linhas ficam juntas."
+        });
+        step("O mapa", { turn: 0, tilt: 6, zoom: 150, pan: [0, -0.05] }, [[a, { exagero: 0 }]], {
+          badge: "Vista de cima",
+          note: "Sem a altura, o relevo ainda pode ser lido: aqui, as linhas fechadas cercam os morros, e o v\xE3o entre elas \xE9 o vale."
+        });
+        step("A \xE1gua sobe at\xE9 40 m", { turn: -24, tilt: 58, zoom: 165, pan: [0, -0.03] }, [[a, { agua: 40 }]], {
+          badge: "Margem = curva de 40 m",
+          note: "A \xE1gua parada tem altitude \xFAnica: sua margem coincide com a curva de n\xEDvel de 40 m, e os dois morros viram ilhas."
+        });
+      }
+    },
+    {
+      id: "mat-cena-ciclo-agua",
+      name: "Da chuva ao aqu\xEDfero",
+      hint: "Chuva, rio e subsolo",
+      build({ part, step }) {
+        const a = part("mat-terreno", { params: { forma: "vale", camadas: true, curvas: false, agua: 10 } });
+        const b = part("mat-fluxo", {
+          lift: 105,
+          size: 100,
+          name: "Chuva",
+          params: { efeito: "chuva", altura: 100, alcance: 0, largura: 170, densidade: 150 }
+        });
+        step("Chove na bacia", { turn: -24, tilt: 66, zoom: 125, pan: [0, 0.07] }, [], {
+          badge: "Bacia hidrogr\xE1fica",
+          note: "A \xE1gua que cai nas encostas escorre para o ponto mais baixo: o leito do rio."
+        });
+        step("O rio enche", { turn: -10, tilt: 52, zoom: 138, pan: [0, 0.04] }, [[a, { agua: 32 }]], {
+          focus: [a],
+          badge: "N\xEDvel: 10 \u2192 32 m",
+          note: "Com mais chuva, o rio sai do leito e ocupa a v\xE1rzea, a faixa plana junto \xE0s margens."
+        });
+        step(
+          "Parte infiltra",
+          { turn: -34, tilt: 80, zoom: 150, pan: [0, 0.05] },
+          [
+            [a, { agua: 16 }],
+            [b, { densidade: 10 }]
+          ],
+          {
+            focus: [a],
+            badge: "Solo \u2192 aqu\xEDfero \u2192 rocha",
+            note: "Outra parte atravessa o solo e fica guardada no aqu\xEDfero, acima da rocha que a \xE1gua n\xE3o atravessa."
+          }
+        );
+      }
+    },
+    {
+      id: "mat-cena-lancamento",
+      name: "Lan\xE7amento por f\xF3rmulas",
+      hint: "Velocidade e acelera\xE7\xE3o em tr\xEAs instantes",
+      build({ part, step }) {
+        const a = part("mat-trajetoria", { params: { aceleracao: true, andamento: 0 } });
+        const vista = { turn: -16, tilt: 74, zoom: 215 };
+        step("Lan\xE7amento", vista, [], {
+          badge: "t = 0 \xB7 v = 14,1 m/s",
+          note: "x = 10t e z = 10t \u2212 4,9t\xB2. A velocidade (verde) sai a 45\xB0; a acelera\xE7\xE3o (vermelha) aponta para baixo."
+        });
+        step("Ponto mais alto", vista, [[a, { andamento: 51 }]], {
+          badge: "z = 5,1 m \xB7 v = 10 m/s",
+          note: "No topo s\xF3 a parte vertical da velocidade se anula: o corpo segue a 10 m/s na horizontal."
+        });
+        step("Descida", vista, [[a, { andamento: 100 }]], {
+          badge: "t = 2 s \xB7 v = 13,9 m/s",
+          note: "A acelera\xE7\xE3o n\xE3o mudou em nenhum instante: 9,8 m/s\xB2 para baixo na subida, no topo e na descida."
+        });
+      }
+    },
+    {
+      id: "mat-cena-helice",
+      name: "Uma h\xE9lice, tr\xEAs vistas",
+      hint: "C\xEDrculo de cima, onda de lado",
+      build({ part, step }) {
+        const a = part("mat-trajetoria", {
+          params: { x: "2*cos(t)", y: "2*sen(t)", z: "0.3*t", t1: 12.6, andamento: 20, sombras: false }
+        });
+        step("No espa\xE7o", { turn: -28, tilt: 66, zoom: 185 }, [], {
+          badge: "r = (2 cos t; 2 sen t; 0,3 t)",
+          note: "O ponto gira e sobe ao mesmo tempo. A velocidade tem sempre 2,02 m/s, mas muda de dire\xE7\xE3o."
+        });
+        step("De cima: um c\xEDrculo", { turn: 0, tilt: 2, zoom: 160, pan: [0, -0.03] }, [[a, { andamento: 45 }]], {
+          badge: "x\xB2 + y\xB2 = 4",
+          note: "Sem ver a altura, sobra o movimento circular de raio 2 m descrito por x e y."
+        });
+        step("De lado: uma onda", { turn: 0, tilt: 89, zoom: 185 }, [[a, { andamento: 70 }]], {
+          badge: "x = 2 cos t \xB7 z = 0,3 t",
+          note: "Sem ver a profundidade, x vai e volta enquanto z cresce por igual: o desenho \xE9 uma cossenoide."
+        });
+      }
+    },
+    {
+      id: "mat-cena-curva-tikz",
+      name: "Acelera\xE7\xE3o na curva",
+      hint: "Uma pista desenhada em TikZ",
+      build({ part, step }) {
+        const a = part("mat-trajetoria", {
+          params: { origem: "tikz", tikz: PISTA_EM_TIKZ, emPe: false, t1: 9.14, andamento: 16, aceleracao: true }
+        });
+        const vista = { turn: -14, tilt: 48, zoom: 215 };
+        step("Na reta", vista, [], {
+          badge: "v = 2 m/s \xB7 a = 0",
+          note: "O carrinho anda sempre a 2 m/s. Na reta a velocidade n\xE3o muda em nada, e n\xE3o h\xE1 acelera\xE7\xE3o."
+        });
+        step("Na curva", vista, [[a, { andamento: 50 }]], {
+          badge: "a = v\xB2/R = 2\xB2 \xF7 2 = 2 m/s\xB2",
+          note: "A rapidez ainda \xE9 2 m/s, mas a dire\xE7\xE3o muda. A acelera\xE7\xE3o (vermelha) aponta para o centro C da curva."
+        });
+        step("Na volta", vista, [[a, { andamento: 84 }]], {
+          badge: "v = 2 m/s no sentido oposto",
+          note: "De novo na reta, a acelera\xE7\xE3o some. A curva s\xF3 inverteu o sentido da velocidade."
+        });
+      }
+    },
+    {
+      id: "mat-cena-gradiente",
+      name: "Gradiente e ponto de sela",
+      hint: "Plano tangente e cortes",
+      build({ part, step }) {
+        const a = part("mat-superficie");
+        const vista = { turn: -32, tilt: 66, zoom: 190 };
+        step("Na encosta", vista, [], {
+          badge: "f(1; 0) = 1 \xB7 \u2207f = (2; 0)",
+          note: "Para f = x\xB2 \u2212 y\xB2, o plano tangente em (1; 0) se inclina, e o gradiente aponta para onde f mais cresce."
+        });
+        step("No ponto de sela", vista, [[a, { x0: 0 }]], {
+          badge: "\u2207f(0; 0) = (0; 0)",
+          note: "Na origem o plano tangente fica horizontal e o gradiente se anula. Isso n\xE3o basta para haver m\xE1ximo ou m\xEDnimo."
+        });
+        step("Corte com y = 0", { ...vista, turn: -12 }, [[a, { x0: 0, mostrar: "corteX" }]], {
+          badge: "f(x; 0) = x\xB2",
+          note: "Ao andar no eixo x, a curva abre para cima: a origem parece um m\xEDnimo."
+        });
+        step("Corte com x = 0", { ...vista, turn: -62 }, [[a, { x0: 0, mostrar: "corteY" }]], {
+          badge: "f(0; y) = \u2212y\xB2",
+          note: "Ao andar no eixo y, a curva abre para baixo: a origem parece um m\xE1ximo. Por isso \xE9 um ponto de sela."
+        });
+      }
+    },
+    {
+      id: "mat-cena-codigo",
+      name: "Gr\xE1ficos a partir de c\xF3digo",
+      hint: "Python e Julia, sem instalar nada",
+      build({ part, step }) {
+        const a = part("mat-grafico");
+        step("Superf\xEDcie", { turn: -30, tilt: 62, zoom: 190 }, [], {
+          badge: "z = sen \u221A(x\xB2 + y\xB2)",
+          note: "Um c\xF3digo comum de Matplotlib vira uma superf\xEDcie que a turma pode girar."
+        });
+        step("Pontos medidos", { turn: -52, tilt: 72, zoom: 190 }, [[a, { codigo: PONTOS_EM_PYTHON }]], {
+          badge: "x: dia \xB7 y: dose \xB7 z: altura",
+          note: "Dados de exemplo: a altura cresce com os dias, e cresce mais depressa com a dose maior."
+        });
+        step("Curva em Julia", { turn: -28, tilt: 68, zoom: 190 }, [[a, { codigo: CURVA_EM_JULIA }]], {
+          badge: "x = t cos t \xB7 y = t sen t \xB7 z = 2t",
+          note: "O leitor tamb\xE9m entende Makie, de Julia. A linha e os pontos usam os mesmos vetores."
+        });
+      }
+    }
+  ];
+  var matematica_default = {
+    id: "matematica",
+    name: "Matem\xE1tica e mapas",
+    icon: "M4 20V4M4 20h17M6 15q4-12 7-4t8-5",
+    groups: [
+      { name: "Fun\xE7\xF5es e gr\xE1ficos", parts: [superficie_default, trajetoria_default, grafico_default] },
+      { name: "Terreno e fluxo", parts: [terreno_default, fluxo_default] }
+    ],
+    scenes: scenes2
+  };
+
+  // ../../src/lib/cenas3d/desenho.js
+  var LADO_DA_FOLHA = 400;
+  var PASSOS = 120;
+  var LARGURA_DO_TRACO = 4;
+  var QUADRADO = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1]
+  ];
+  var TRIANGULO = [
+    [0.5, 0],
+    [1, 1],
+    [0, 1]
+  ];
+  var pares = (lista = []) => Array.from({ length: Math.floor(lista.length / 2) }, (_, i) => lista.slice(2 * i, 2 * i + 2));
+  var elipse = () => Array.from({ length: PASSOS }, (_, i) => {
+    const t = 2 * Math.PI * i / PASSOS;
+    return [0.5 + 0.5 * Math.cos(t), 0.5 + 0.5 * Math.sin(t)];
+  });
+  function refinar(vertices, fechado) {
+    const trechos = fechado ? vertices.length : vertices.length - 1;
+    return Array.from({ length: fechado ? PASSOS : PASSOS + 1 }, (_, i) => {
+      const u = i * trechos / PASSOS;
+      const n = Math.min(Math.floor(u), trechos - 1);
+      const [a, b] = [vertices[n], vertices[(n + 1) % vertices.length]];
+      return [a[0] + (b[0] - a[0]) * (u - n), a[1] + (b[1] - a[1]) * (u - n)];
+    });
+  }
+  function ondular(pontos, intensidade) {
+    return pontos.map(([a, b], i) => {
+      const t = 2 * Math.PI * i / PASSOS;
+      const onda2 = 0.55 * Math.sin(3 * t) + 0.35 * Math.sin(5 * t) + 0.25 * Math.sin(2 * t);
+      const f = 1 + 32e-4 * intensidade * onda2;
+      return [0.5 + (a - 0.5) * f, 0.5 + (b - 0.5) * f];
+    });
+  }
+  function contornoDoItem(item) {
+    const { tipo, x, y, w, h, organico = 0 } = item;
+    if (tipo === "texto") return null;
+    const fechado = tipo !== "traco";
+    let pontos = { retangulo: () => QUADRADO, triangulo: () => TRIANGULO, elipse, traco: () => pares(item.pontos) }[tipo]();
+    if (organico && pontos.length > 1) pontos = ondular(tipo === "elipse" ? pontos : refinar(pontos, fechado), organico);
+    return { fechado, pontos: pontos.map(([u, v]) => [x + u * w, y + v * h]) };
+  }
+  function pintarItem(ctx, item) {
+    const { cor, opacidade = 100, suave: suave2 = 0 } = item;
+    ctx.globalAlpha *= opacidade / 100;
+    if (suave2) ctx.filter = `blur(${suave2 * ctx.getTransform().a}px)`;
+    ctx.fillStyle = ctx.strokeStyle = cor;
+    const contorno2 = contornoDoItem(item);
+    if (!contorno2) {
+      ctx.font = `600 ${item.h * 0.85}px system-ui, sans-serif`;
+      ctx.textBaseline = "middle";
+      ctx.fillText(item.texto ?? "", item.x, item.y + item.h / 2, item.w);
+      return;
+    }
+    ctx.beginPath();
+    for (const [x, y] of contorno2.pontos) ctx.lineTo(x, y);
+    if (contorno2.fechado) {
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+    ctx.lineWidth = LARGURA_DO_TRACO;
+    ctx.lineCap = ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+  function pintarDesenho(ctx, itens, lado) {
+    ctx.save();
+    ctx.scale(lado / LADO_DA_FOLHA, lado / LADO_DA_FOLHA);
+    for (const item of itens) {
+      ctx.save();
+      pintarItem(ctx, item);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // ../../src/lib/cenas3d/imagens.js
+  var prontas = /* @__PURE__ */ new Map();
+  var imagemPronta = (url) => prontas.get(url);
+
+  // ../../src/lib/cenas3d/catalog/formas/mapas.js
+  var LADO3 = 400;
+  var VERDES = ["#aad687", "#99cd80", "#84c47a", "#70ba73", "#57ae70", "#459f6b", "#378e65", "#287e5b", "#1d7056"];
+  var CAMADAS_DA_ROCHA = ["#f5ad68", "#e98851", "#d56a45", "#bf5338"];
+  var RIO = "M165 -25C80 100 325 64 234 165S52 236 148 307 240 344 212 430";
+  var MORRO = "M-115 -30Q-110 -110 -28 -125C56 -135 124 -72 116 12S32 88 -6 121-156 86-130 29Z";
+  function morro(ctx, x, y, escala2) {
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = "rgb(234 255 198 / .65)";
+    VERDES.forEach((cor, i) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(escala2 * (1 - i * 0.099), escala2 * (1 - i * 0.099));
+      ctx.lineWidth = 1.2 / (escala2 * (1 - i * 0.099));
+      ctx.fillStyle = cor;
+      const contorno2 = new Path2D(MORRO);
+      ctx.fill(contorno2);
+      ctx.stroke(contorno2);
+      ctx.restore();
+    });
+  }
+  function relevo(ctx) {
+    ctx.fillStyle = "#cde59a";
+    ctx.fillRect(0, 0, LADO3, LADO3);
+    for (const [x, y, e] of [
+      [22, 90, 1.19],
+      [366, 312, 1.45],
+      [45, 390, 0.76],
+      [359, 5, 0.74]
+    ])
+      morro(ctx, x, y, e);
+    ctx.lineCap = "round";
+    for (const [largura, cor] of [
+      [39, "#ecf3be"],
+      [27, "#43b8e6"],
+      [2, "#bdecff"]
+    ]) {
+      ctx.lineWidth = largura;
+      ctx.strokeStyle = cor;
+      ctx.stroke(new Path2D(RIO));
+    }
+  }
+  function agua(ctx) {
+    ctx.fillStyle = "#79d9ef";
+    ctx.fillRect(0, 0, LADO3, LADO3);
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "#aff6ff";
+    for (let i = 0; i < 33; i++) {
+      const y = i * 16 - 80;
+      ctx.fillStyle = `hsl(${191 + i * 0.7} 76% ${71 - i * 1.05}%)`;
+      const onda2 = new Path2D(`M-5 ${y}q100 -70 200 0t220 0v100H-5Z`);
+      ctx.fill(onda2);
+      ctx.stroke(onda2);
+    }
+  }
+  function rocha(ctx) {
+    ctx.fillStyle = "#ffce90";
+    ctx.fillRect(0, 0, LADO3, LADO3);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#ffe1a9";
+    for (let i = 0; i < 18; i++) {
+      const y = i * 26 - 60;
+      ctx.fillStyle = CAMADAS_DA_ROCHA[i % CAMADAS_DA_ROCHA.length];
+      const estrato = new Path2D(`M-5 ${y}l90 27 40 -11 104 39 88 -30 100 18v80H-5Z`);
+      ctx.fill(estrato);
+      ctx.stroke(estrato);
+    }
+  }
+  var MAPAS = { relevo, agua, rocha };
+
+  // ../../src/lib/cenas3d/catalog/formas/camada.js
+  var LADO_MAXIMO = 1280;
+  var MAXIMO_NO_CACHE = 12;
+  var LATERAL = { relevo: "#5f9e58", agua: "#2f86b6", rocha: "#bf5338" };
+  var FUNDOS = [
+    ["transparente", "Transparente"],
+    ["cor", "Cor lisa"],
+    ["imagem", "Imagem do projeto"],
+    ["relevo", "Mapa de relevo"],
+    ["agua", "Mapa de \xE1gua"],
+    ["rocha", "Mapa de rocha"]
+  ];
+  var ENCAIXES = [
+    ["cobrir", "Cobrir a folha (pode cortar)"],
+    ["conter", "Caber inteira (pode sobrar borda)"],
+    ["esticar", "Esticar at\xE9 as bordas"]
+  ];
+  var identidade = (url = "") => url.length > 200 ? `${url.length}:${url.slice(-48)}` : url;
+  var pintadas = /* @__PURE__ */ new Map();
+  function lembrar2(chave, pintar) {
+    if (!pintadas.has(chave)) {
+      if (pintadas.size >= MAXIMO_NO_CACHE) pintadas.delete(pintadas.keys().next().value);
+      pintadas.set(chave, pintar());
+    }
+    return pintadas.get(chave);
+  }
+  function encaixar(ctx, imagem2, W, H, encaixe) {
+    const [iw, ih] = [imagem2.naturalWidth || imagem2.width, imagem2.naturalHeight || imagem2.height];
+    if (encaixe === "esticar") return ctx.drawImage(imagem2, 0, 0, W, H);
+    const escala2 = (encaixe === "cobrir" ? Math.max : Math.min)(W / iw, H / ih);
+    ctx.drawImage(imagem2, (W - iw * escala2) / 2, (H - ih * escala2) / 2, iw * escala2, ih * escala2);
+  }
+  function pintarFundo(ctx, W, H, { fundo, encaixe, cor }, imagem2) {
+    if (fundo === "imagem" && imagem2) return encaixar(ctx, imagem2, W, H, encaixe);
+    if (fundo === "cor" || fundo === "imagem") {
+      ctx.fillStyle = cor;
+      return ctx.fillRect(0, 0, W, H);
+    }
+    const mapa = MAPAS[fundo];
+    if (!mapa) return;
+    const escala2 = Math.max(W, H) / 400;
+    ctx.save();
+    ctx.translate((W - 400 * escala2) / 2, (H - 400 * escala2) / 2);
+    ctx.scale(escala2, escala2);
+    mapa(ctx);
+    ctx.restore();
+  }
+  function folha(v, o) {
+    const proporcao = v.largura / v.comprimento;
+    const [W, H] = proporcao >= 1 ? [LADO_MAXIMO, Math.round(LADO_MAXIMO / proporcao)] : [Math.round(LADO_MAXIMO * proporcao), LADO_MAXIMO];
+    const imagem2 = v.fundo === "imagem" && o.imagem ? imagemPronta(o.imagem) : void 0;
+    const desenho = o.desenho ?? [];
+    const chave = [W, H, v.fundo, v.encaixe, o.color, identidade(o.imagem), !!imagem2, JSON.stringify(desenho)].join("|");
+    return lembrar2(chave, () => {
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [W, H];
+      const ctx = canvas.getContext("2d");
+      pintarFundo(ctx, W, H, { fundo: v.fundo, encaixe: v.encaixe, cor: o.color }, imagem2);
+      if (desenho.length) {
+        ctx.save();
+        ctx.scale(1, H / W);
+        pintarDesenho(ctx, desenho, W);
+        ctx.restore();
+      }
+      return canvas;
+    });
+  }
+  function materialDaFace(T3, canvas, { transparente, opacidade }) {
+    const mapa = new T3.CanvasTexture(canvas);
+    mapa.colorSpace = T3.SRGBColorSpace;
+    mapa.anisotropy = 16;
+    const translucida = transparente || opacidade < 1;
+    return new T3.MeshBasicMaterial({
+      map: mapa,
+      side: T3.DoubleSide,
+      transparent: translucida,
+      opacity: opacidade,
+      depthWrite: !translucida,
+      alphaTest: transparente ? 4e-3 : 0
+    });
+  }
+  function contorno(k, [w, l], z, cor) {
+    const [x, y] = [w / 2, l / 2];
+    const ponto = (px, py) => [px, py, z];
+    const linha3 = k.line([ponto(-x, -y), ponto(x, -y), ponto(x, y), ponto(-x, y), ponto(-x, -y)], cor, { opacity: 0.45 });
+    linha3.raycast = () => {
+    };
+  }
+  var camada_default = {
+    id: "for-camada",
+    name: "Camada",
+    words: "camada folha placa plano papel mapa imagem desenho fundo vista explodida terreno slide",
+    icon: "M12 3l9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
+    color: "#dfe8f7",
+    size: 80,
+    params: [
+      { key: "largura", label: "Largura", unit: "cm", min: 40, max: 600, step: 5, value: 240 },
+      { key: "comprimento", label: "Comprimento", unit: "cm", min: 40, max: 600, step: 5, value: 240 },
+      { key: "fundo", label: "Fundo", value: "cor", options: FUNDOS },
+      {
+        key: "encaixe",
+        label: "Encaixe da imagem",
+        value: "cobrir",
+        options: ENCAIXES,
+        when: (v) => v.fundo === "imagem"
+      },
+      {
+        key: "espessura",
+        label: "Espessura",
+        unit: "cm",
+        min: 0,
+        max: 40,
+        step: 1,
+        value: 4,
+        when: (v) => v.fundo !== "transparente"
+      },
+      { key: "opacidade", label: "Opacidade", unit: "%", min: 0, max: 100, step: 1, value: 100 },
+      { key: "elevacao", label: "Afastar das outras camadas", unit: "cm", min: 0, max: 400, step: 1, value: 0 }
+    ],
+    readings: ({ largura, comprimento }) => [["\xC1rea da folha", `${num(largura * comprimento)} cm\xB2`]],
+    model: 'Folha plana com fundo, desenho e imagem opcionais. Os mapas s\xE3o ilustra\xE7\xF5es, sem escala. Empilhe camadas e use "Afastar" em etapas diferentes para a vista explodida.',
+    build(k, v, o) {
+      const { T: T3 } = k;
+      const transparente = v.fundo === "transparente";
+      const espessura = transparente ? 0 : v.espessura;
+      const opcoes = { transparente, opacidade: v.opacidade / 100 };
+      const face = materialDaFace(T3, folha(v, o), opcoes);
+      const centro2 = v.elevacao + espessura / 2;
+      let malha2;
+      if (espessura < 0.5) malha2 = new T3.Mesh(new T3.PlaneGeometry(v.largura, v.comprimento), face);
+      else {
+        const corLateral = new T3.Color(LATERAL[v.fundo] ?? o.color).multiplyScalar(0.85);
+        const lateral = new T3.MeshStandardMaterial({
+          color: corLateral,
+          roughness: 0.7,
+          transparent: opcoes.opacidade < 1,
+          opacity: opcoes.opacidade,
+          depthWrite: opcoes.opacidade >= 1
+        });
+        malha2 = new T3.Mesh(new T3.BoxGeometry(v.largura, v.comprimento, espessura), [
+          lateral,
+          lateral,
+          lateral,
+          lateral,
+          face,
+          lateral
+        ]);
+      }
+      malha2.position.set(0, 0, espessura < 0.5 ? v.elevacao + 0.01 : centro2);
+      k.root.add(malha2);
+      if (transparente) contorno(k, [v.largura, v.comprimento], v.elevacao + 0.02, o.color);
+    }
+  };
+
+  // ../../src/lib/cenas3d/catalog/formas/cenas.js
+  var AZUL = "#4053bb";
+  var etiqueta = (texto2, cor = "#172338") => [
+    { tipo: "retangulo", x: 14, y: 336, w: 220, h: 50, cor, opacidade: 78 },
+    { tipo: "texto", x: 26, y: 342, w: 196, h: 38, cor: "#ffffff", texto: texto2 }
+  ];
+  var terreno = {
+    id: "for-cena-terreno-camadas",
+    name: "Terreno em camadas",
+    hint: "Superf\xEDcie, aqu\xEDfero e rocha",
+    build({ part, step }) {
+      const camada = (name, fundo, lift) => part("for-camada", {
+        name,
+        lift,
+        params: { largura: 260, comprimento: 260, espessura: 14, fundo },
+        desenho: etiqueta(name)
+      });
+      const rocha2 = camada("Rocha", "rocha", 0);
+      const aquifero = camada("Aqu\xEDfero", "agua", 14);
+      const superficie = camada("Superf\xEDcie", "relevo", 28);
+      const vista = { turn: -30, tilt: 52, zoom: 165 };
+      const afastada = { turn: -30, tilt: 60, zoom: 100, pan: [0, 0.02] };
+      const separar2 = [
+        [superficie, { elevacao: 190 }],
+        [aquifero, { elevacao: 95 }],
+        [rocha2, { elevacao: 0 }]
+      ];
+      step("Montado", vista, [], {
+        badge: "Tr\xEAs camadas, uma sobre a outra",
+        note: "O terreno que vemos \xE9 s\xF3 a camada de cima. Embaixo dela h\xE1 \xE1gua e, mais fundo, rocha."
+      });
+      step("Afastadas", afastada, separar2, {
+        badge: "Superf\xEDcie \xB7 aqu\xEDfero \xB7 rocha",
+        note: "Afastadas, as camadas aparecem inteiras: de cima para baixo, o solo, a \xE1gua guardada e a rocha firme."
+      });
+      step("O aqu\xEDfero", afastada, separar2, {
+        focus: [aquifero],
+        badge: "A \xE1gua da chuva se guarda aqui",
+        note: "A chuva atravessa o solo e fica entre os gr\xE3os da rocha porosa. \xC9 dali que sai a \xE1gua dos po\xE7os."
+      });
+    }
+  };
+  var NIVEIS = [
+    ["01", "Dados brutos", "#08886f", 200],
+    ["02", "Processamento", "#0098bc", 156],
+    ["03", "An\xE1lise", "#3f68e9", 112],
+    ["04", "Decis\xE3o", "#754ae0", 68]
+  ];
+  var ESPACO = 84;
+  var nivel = (numero, nome) => [
+    { tipo: "texto", x: 120, y: 80, w: 160, h: 130, cor: "#ffffff", texto: numero },
+    { tipo: "texto", x: 20, y: 290, w: 360, h: 70, cor: "#ffffff", texto: nome }
+  ];
+  var piramide2 = {
+    id: "for-cena-piramide-dados",
+    name: "Pir\xE2mide de dados",
+    hint: "Quatro n\xEDveis ligados por fluxos",
+    build({ part, flow: flow2, step }) {
+      const [brutos, processamento, analise, decisao] = NIVEIS.map(
+        ([numero, nome, cor, lado], i) => part("for-camada", {
+          name: nome,
+          color: cor,
+          lift: i * ESPACO,
+          params: { largura: lado, comprimento: lado, espessura: 6, fundo: "cor" },
+          desenho: nivel(numero, nome)
+        })
+      );
+      const subir = (de, para) => flow2([de, [0, 0, 6]], [para, [0, 0, 0]], { efeito: "particulas", largura: 44, cor: "#eb4c26" });
+      subir(brutos, processamento);
+      subir(processamento, analise);
+      subir(analise, decisao);
+      step("Os quatro n\xEDveis", { turn: -35, tilt: 60, zoom: 125, pan: [0, 0.05] }, [], {
+        badge: "Do dado \xE0 decis\xE3o",
+        note: "Cada n\xEDvel usa o que vem do n\xEDvel de baixo. Quanto mais alto, menos itens e mais valor."
+      });
+      step("Dos dados \xE0 informa\xE7\xE3o", { turn: -35, tilt: 60, zoom: 125, pan: [0, 0.05] }, [], {
+        focus: [brutos, processamento],
+        badge: "Limpar e organizar",
+        note: "Os dados brutos s\xE3o limpos e organizados no processamento."
+      });
+      step("Da an\xE1lise \xE0 decis\xE3o", { turn: -35, tilt: 60, zoom: 125, pan: [0, 0.05] }, [], {
+        focus: [analise, decisao],
+        badge: "Entender e escolher",
+        note: "A an\xE1lise encontra padr\xF5es. Com eles, algu\xE9m decide o que fazer."
+      });
+      step("Vista de cima", { turn: 0, tilt: 8, zoom: 170 }, [], {
+        badge: "Os n\xEDveis encolhem para cima",
+        note: "De cima, os n\xEDveis formam uma pir\xE2mide: a base \xE9 a mais larga."
+      });
+    }
+  };
+  var solidos = {
+    id: "for-cena-solidos",
+    name: "S\xF3lidos geom\xE9tricos",
+    hint: "Volumes de cilindro, cone e esfera",
+    build({ part, pin, step }) {
+      part("for-camada", {
+        name: "Ch\xE3o",
+        lift: -3,
+        color: "#dfe8f7",
+        params: { largura: 420, comprimento: 300, espessura: 3, fundo: "cor" }
+      });
+      const cilindro2 = part("for-cilindro", {
+        x: -110,
+        y: -70,
+        params: { raioBase: 30, raioTopo: 30, altura: 60 },
+        name: "Cilindro"
+      });
+      const cone2 = part("for-cone", { x: 0, y: -70, params: { raio: 30, altura: 60 }, name: "Cone" });
+      const esfera2 = part("for-esfera", { x: 110, y: -70, params: { raio: 30 }, name: "Esfera" });
+      const cubo2 = part("for-cubo", {
+        x: -50,
+        y: 70,
+        params: { largura: 50, profundidade: 50, altura: 50 },
+        name: "Cubo"
+      });
+      const piramide4 = part("for-piramide", {
+        x: 50,
+        y: 70,
+        params: { lados: 4, raio: 35, altura: 50 },
+        name: "Pir\xE2mide"
+      });
+      const geral = { turn: -12, tilt: 56, zoom: 130, pan: [0, 0.02] };
+      const etiquetas = [
+        ["Cilindro", cilindro2, [0, 0, 0], 34],
+        ["Cone", cone2, [0, 0, 0], 34],
+        ["Esfera", esfera2, [0, 0, 0], 34],
+        ["Cubo", cubo2, [0, 0, 50], -50],
+        ["Pir\xE2mide", piramide4, [0, 0, 50], -50]
+      ];
+      for (const [nome, peca, ponto, dy] of etiquetas) pin(nome, peca, ponto, [0, dy], AZUL);
+      step("Cinco s\xF3lidos", geral, [], {
+        badge: "Tr\xEAs t\xEAm a mesma base e a mesma altura",
+        note: "Cilindro, cone e esfera t\xEAm o mesmo raio. A altura do cilindro e do cone \xE9 o di\xE2metro da esfera."
+      });
+      step("Cone e cilindro", geral, [], {
+        focus: [cilindro2, cone2],
+        badge: "V cone = V cilindro \xF7 3",
+        note: "Com a mesma base e a mesma altura, o cone ocupa um ter\xE7o do cilindro: cabem tr\xEAs cones."
+      });
+      step("A esfera", geral, [], {
+        focus: [cilindro2, esfera2],
+        badge: "V esfera = 2/3 do V cilindro",
+        note: "Uma esfera de mesmo raio ocupa dois ter\xE7os do cilindro que a envolve."
+      });
+      step("Faces, arestas e v\xE9rtices", { turn: -12, tilt: 56, zoom: 190, pan: [0, -0.06] }, [], {
+        focus: [cubo2, piramide4],
+        badge: "V \u2212 A + F = 2",
+        note: "Cubo: 8 \u2212 12 + 6 = 2. Pir\xE2mide de base quadrada: 5 \u2212 8 + 5 = 2. Vale para todo poliedro convexo."
+      });
+    }
+  };
+  var cenas_default = [terreno, piramide2, solidos];
+
+  // ../../src/lib/cenas3d/catalog/formas/comuns.js
+  var MATERIAIS2 = [
+    ["matte", "Fosco"],
+    ["metal", "Met\xE1lico"],
+    ["glow", "Luminoso"],
+    ["glass", "Vidro"]
+  ];
+  function parametrosComuns({ organico = true } = {}) {
+    return [
+      { key: "material", label: "Material", value: "matte", options: MATERIAIS2 },
+      { key: "opacidade", label: "Opacidade", unit: "%", min: 5, max: 100, step: 1, value: 100 },
+      ...organico ? [
+        {
+          key: "organico",
+          label: "Contorno org\xE2nico (0 \xE9 o s\xF3lido exato)",
+          unit: "%",
+          min: 0,
+          max: 100,
+          step: 1,
+          value: 0
+        },
+        { key: "respirar", label: "Respirar (contorno em movimento)", value: false, when: (v) => v.organico > 0 }
+      ] : []
+    ];
+  }
+  function aparencia({ material, opacidade }) {
+    const fracao = opacidade / 100;
+    const opacity = material === "glass" ? opacidade >= 100 ? 1 : 0.28 * fracao : fracao;
+    return { look: material, opacity };
+  }
+  var FREQUENCIA = 6;
+  function fatorOrganico(x, y, z, fase, quanto) {
+    return 1 + quanto * (0.2 * Math.sin(FREQUENCIA * x + 3 * z + fase) + 0.16 * Math.sin(FREQUENCIA * y + fase * 1.7) + 0.13 * Math.cos(7 * z - 3 * x - fase));
+  }
+  function corpo(k, geometria, cor, v, { plano: plano2 = false, duplo = false } = {}) {
+    const { organico = 0, respirar = false } = v;
+    if (plano2) geometria = geometria.toNonIndexed();
+    geometria.computeBoundingBox();
+    const caixa = geometria.boundingBox;
+    const dimensao = Math.max(...caixa.getSize(new k.T.Vector3()).toArray()) || 1;
+    const malha2 = k.mesh(geometria, cor, { ...aparencia(v), double: duplo });
+    const posicoes = geometria.attributes.position;
+    const base2 = posicoes.array.slice();
+    const quanto = organico / 100 * 0.7;
+    const assentar = () => {
+      geometria.computeBoundingBox();
+      malha2.position.z = -geometria.boundingBox.min.z;
+    };
+    function deformar(fase) {
+      for (let i = 0; i < base2.length; i += 3) {
+        const [x, y, z] = [base2[i] / dimensao, base2[i + 1] / dimensao, base2[i + 2] / dimensao];
+        const f = fatorOrganico(x, y, z, fase, quanto);
+        posicoes.setXYZ(i / 3, base2[i] * f, base2[i + 1] * f, base2[i + 2] * f);
+      }
+      posicoes.needsUpdate = true;
+      geometria.computeVertexNormals();
+      geometria.computeBoundingSphere();
+      assentar();
+    }
+    if (organico > 0) deformar(0);
+    else {
+      if (plano2) geometria.computeVertexNormals();
+      assentar();
+    }
+    return organico > 0 && respirar ? (t) => deformar(t) : void 0;
+  }
+  var SEGMENTOS = 24;
+  var divisoes = (v, comum, organica) => v.organico > 0 ? organica : comum;
+
+  // ../../src/lib/cenas3d/catalog/formas/solidos.js
+  var { PI: PI4, hypot: hypot2, sin: sin4, cos: cos4, sqrt: sqrt4 } = Math;
+  var tamanho = (key3, label, value, min4 = 4, max4 = 200) => ({ key: key3, label, unit: "cm", min: min4, max: max4, step: 1, value });
+  var MEDIDAS2 = "Medidas em cent\xEDmetros, uma unidade do campo por cent\xEDmetro. Ao mudar o tamanho geral da pe\xE7a, os n\xFAmeros dos campos n\xE3o acompanham.";
+  var SEM_ORGANICO = (v) => !(v.organico > 0);
+  var eixoZ = (geometria) => geometria.rotateX(PI4 / 2);
+  var exato = (leituras2) => (v) => v.organico > 0 ? [] : leituras2(v);
+  var cm = (valor, expoente) => `${num(valor)} cm${expoente === 2 ? "\xB2" : expoente === 3 ? "\xB3" : ""}`;
+  var tronco = (a, b, h) => ({
+    volume: PI4 * h * (a * a + a * b + b * b) / 3,
+    lateral: PI4 * (a + b) * hypot2(h, a - b)
+  });
+  function cilindroOco(k, v, cor) {
+    const { raioBase, raioTopo, altura, parede } = v;
+    const interno = (r) => Math.max(0.5, r - parede);
+    const [ib, it] = [interno(raioBase), interno(raioTopo)];
+    const n = SEGMENTOS * 2;
+    const casca = (rt, rb) => eixoZ(new k.T.CylinderGeometry(rt, rb, altura, n, 1, true)).translate(0, 0, altura / 2);
+    const anel = (ri, ro, z) => new k.T.RingGeometry(ri, ro, n).translate(0, 0, z);
+    const visual = { ...aparencia(v), double: true };
+    for (const g3 of [casca(raioTopo, raioBase), casca(it, ib), anel(ib, raioBase, 0), anel(it, raioTopo, altura)])
+      k.mesh(g3, cor, visual);
+  }
+  var cubo = {
+    id: "for-cubo",
+    name: "Cubo e bloco",
+    words: "cubo bloco caixa paralelep\xEDpedo ret\xE2ngulo prisma dado",
+    icon: "M12 3l8 4v10l-8 4-8-4V7zM12 12l8-5M12 12L4 7M12 12v9",
+    color: "#6960e8",
+    size: 80,
+    params: [
+      tamanho("largura", "Largura", 60),
+      tamanho("profundidade", "Profundidade", 60),
+      tamanho("altura", "Altura", 60),
+      ...parametrosComuns()
+    ],
+    readings: exato(({ largura: l, profundidade: p, altura: a }) => [
+      ["Volume", cm(l * p * a, 3)],
+      ["\xC1rea da superf\xEDcie", cm(2 * (l * p + l * a + p * a), 2)],
+      ["Diagonal", cm(hypot2(l, p, a), 1)]
+    ]),
+    model: `Volume = largura \xD7 profundidade \xD7 altura. ${MEDIDAS2}`,
+    build(k, v, o) {
+      const g3 = new k.T.BoxGeometry(v.largura, v.profundidade, v.altura, ...divisoes(v, [1, 1, 1], [12, 12, 12]));
+      return corpo(k, g3, o.color, v);
+    }
+  };
+  var esfera = {
+    id: "for-esfera",
+    name: "Esfera",
+    words: "esfera bola globo planeta s\xF3lido de revolu\xE7\xE3o",
+    icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM3 12c0 2 4 3 9 3s9-1 9-3",
+    color: "#10aa91",
+    size: 80,
+    params: [tamanho("raio", "Raio", 30, 13, 100), ...parametrosComuns()],
+    readings: exato(({ raio: r }) => [
+      ["Volume", cm(4 / 3 * PI4 * r ** 3, 3)],
+      ["\xC1rea da superf\xEDcie", cm(4 * PI4 * r * r, 2)]
+    ]),
+    model: `Volume = 4\u03C0r\xB3/3 e \xE1rea = 4\u03C0r\xB2. ${MEDIDAS2}`,
+    build(k, v, o) {
+      const [u, w] = divisoes(v, [48, 32], [72, 48]);
+      return corpo(k, new k.T.SphereGeometry(v.raio, u, w), o.color, v);
+    }
+  };
+  var cilindro = {
+    id: "for-cilindro",
+    name: "Cilindro e tubo",
+    words: "cilindro tubo cano lata tronco de cone oco",
+    icon: "M5 6c0-2 3-3 7-3s7 1 7 3-3 3-7 3-7-1-7-3zM5 6v12c0 2 3 3 7 3s7-1 7-3V6",
+    color: "#078aca",
+    size: 80,
+    params: [
+      tamanho("raioBase", "Raio da base", 30, 4, 100),
+      tamanho("raioTopo", "Raio do topo", 30, 0, 100),
+      tamanho("altura", "Altura", 70),
+      { key: "oco", label: "Tubo oco", value: false, when: SEM_ORGANICO },
+      { ...tamanho("parede", "Espessura da parede", 6, 1, 60), when: (v) => v.oco && SEM_ORGANICO(v) },
+      ...parametrosComuns()
+    ],
+    readings: exato(({ raioBase: a, raioTopo: b, altura: h, oco, parede }) => {
+      const fora = tronco(a, b, h);
+      if (!oco)
+        return [
+          ["Volume", cm(fora.volume, 3)],
+          ["\xC1rea da superf\xEDcie", cm(fora.lateral + PI4 * (a * a + b * b), 2)]
+        ];
+      const dentro = tronco(Math.max(0.5, a - parede), Math.max(0.5, b - parede), h);
+      return [
+        ["Volume do material", cm(fora.volume - dentro.volume, 3)],
+        ["Capacidade interna", cm(dentro.volume, 3)]
+      ];
+    }),
+    model: `Tronco de cone: V = \u03C0h(R\xB2 + Rr + r\xB2)/3. No tubo oco, o furo \xE9 um tronco com raios menores pela espessura da parede (m\xEDnimo 0,5 cm). ${MEDIDAS2}`,
+    build(k, v, o) {
+      if (v.oco && SEM_ORGANICO(v)) return cilindroOco(k, v, o.color);
+      const [u, w] = divisoes(v, [SEGMENTOS * 2, 1], [64, 24]);
+      return corpo(k, eixoZ(new k.T.CylinderGeometry(v.raioTopo, v.raioBase, v.altura, u, w)), o.color, v);
+    }
+  };
+  var cone = {
+    id: "for-cone",
+    name: "Cone",
+    words: "cone funil casquinha sorvete",
+    icon: "M12 3L5 18c0 2 3 3 7 3s7-1 7-3zM5 18c0 2 3 3 7 3s7-1 7-3",
+    color: "#ff8251",
+    size: 80,
+    params: [tamanho("raio", "Raio da base", 30, 4, 100), tamanho("altura", "Altura", 70), ...parametrosComuns()],
+    readings: exato(({ raio: r, altura: h }) => [
+      ["Volume", cm(PI4 * r * r * h / 3, 3)],
+      ["Geratriz", cm(hypot2(r, h), 1)],
+      ["\xC1rea da superf\xEDcie", cm(PI4 * r * (r + hypot2(r, h)), 2)]
+    ]),
+    model: `Volume = \u03C0r\xB2h/3 e \xE1rea = \u03C0r(r + g), com geratriz g = \u221A(r\xB2 + h\xB2). ${MEDIDAS2}`,
+    build(k, v, o) {
+      const [u, w] = divisoes(v, [SEGMENTOS * 2, 1], [64, 24]);
+      return corpo(k, eixoZ(new k.T.ConeGeometry(v.raio, v.altura, u, w)), o.color, v);
+    }
+  };
+  var piramide3 = {
+    id: "for-piramide",
+    name: "Pir\xE2mide",
+    words: "pir\xE2mide tetraedro faces lados base poligonal",
+    icon: "M12 3L3 19l9 2 9-2zM12 3v18M3 19l9-4 9 4",
+    color: "#f0b429",
+    size: 80,
+    params: [
+      { key: "lados", label: "Lados da base", min: 3, max: 12, step: 1, value: 4 },
+      tamanho("raio", "Raio da base (centro ao v\xE9rtice)", 36, 4, 100),
+      tamanho("altura", "Altura", 70),
+      ...parametrosComuns()
+    ],
+    readings: exato(({ lados: n, raio: r, altura: h }) => {
+      const base2 = n / 2 * r * r * sin4(2 * PI4 / n);
+      const aresta = 2 * r * sin4(PI4 / n);
+      const apotema = r * cos4(PI4 / n);
+      return [
+        ["Faces", `${n + 1}`],
+        ["Volume", cm(base2 * h / 3, 3)],
+        ["\xC1rea da superf\xEDcie", cm(base2 + n * aresta * hypot2(h, apotema) / 2, 2)]
+      ];
+    }),
+    model: `Pir\xE2mide regular: V = (\xE1rea da base \xD7 h)/3, com base de n lados inscrita num c\xEDrculo de raio R. ${MEDIDAS2}`,
+    build(k, v, o) {
+      const g3 = eixoZ(new k.T.ConeGeometry(v.raio, v.altura, v.lados, divisoes(v, 1, 12), false)).rotateZ(PI4 / v.lados);
+      return corpo(k, g3, o.color, v, { plano: true });
+    }
+  };
+  var cristal = {
+    id: "for-cristal",
+    name: "Cristal",
+    words: "cristal prisma hexagonal diamante gema quartzo ponta",
+    icon: "M12 2l5 5v10l-5 5-5-5V7zM7 7h10M7 17h10M12 2v20",
+    color: "#a98af0",
+    size: 80,
+    params: [
+      tamanho("raio", "Raio do corpo", 22, 4, 100),
+      tamanho("altura", "Altura total", 110, 10, 300),
+      { key: "pontas", label: "Tamanho das pontas", unit: "%", min: 5, max: 45, step: 1, value: 25 },
+      ...parametrosComuns()
+    ],
+    readings: exato(({ raio: r, altura: h, pontas }) => {
+      const ponta = h * pontas / 100;
+      const hexagono = 1.5 * sqrt4(3) * r * r;
+      return [["Volume", cm(hexagono * (h - ponta * 2) + 2 * hexagono * ponta / 3, 3)]];
+    }),
+    model: `Prisma hexagonal com duas pontas em pir\xE2mide: V = A\xB7(h \u2212 2p) + 2\xB7A\xB7p/3, sendo A = 3\u221A3\xB7r\xB2/2 a \xE1rea do hex\xE1gono e p a altura de cada ponta. ${MEDIDAS2}`,
+    build(k, v, o) {
+      const ponta = v.altura * v.pontas / 100;
+      const perfil2 = [
+        [0, 0],
+        [v.raio, ponta],
+        [v.raio, v.altura - ponta],
+        [0, v.altura]
+      ];
+      const g3 = eixoZ(
+        new k.T.LatheGeometry(
+          perfil2.map(([r, z]) => new k.T.Vector2(r, z)),
+          6
+        )
+      );
+      return corpo(k, g3, o.color, v, { plano: true, duplo: true });
+    }
+  };
+  var toro = {
+    id: "for-toro",
+    name: "Toro",
+    words: "toro anel rosca donut pneu argola",
+    icon: "M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7zM8 12c1 1 2 1.5 4 1.5s3-.5 4-1.5",
+    color: "#d64a8b",
+    size: 80,
+    params: [
+      tamanho("raioMaior", "Raio do anel", 34, 8, 100),
+      tamanho("raioTubo", "Raio do tubo", 10, 2, 40),
+      ...parametrosComuns()
+    ],
+    readings: exato(({ raioMaior: R2, raioTubo: r }) => [
+      ["Volume", cm(2 * PI4 * PI4 * R2 * r * r, 3)],
+      ["\xC1rea da superf\xEDcie", cm(4 * PI4 * PI4 * R2 * r, 2)]
+    ]),
+    model: `V = 2\u03C0\xB2Rr\xB2 e \xE1rea = 4\u03C0\xB2Rr, com R do centro do anel ao centro do tubo. ${MEDIDAS2}`,
+    build(k, v, o) {
+      const [tubo2, anel] = divisoes(v, [20, 64], [32, 128]);
+      return corpo(k, new k.T.TorusGeometry(v.raioMaior, v.raioTubo, tubo2, anel), o.color, v);
+    }
+  };
+  var seta2 = {
+    id: "for-seta",
+    name: "Seta",
+    words: "seta vetor flecha dire\xE7\xE3o for\xE7a indicar apontar",
+    icon: "M3 12h16M14 6l6 6-6 6",
+    color: "#e0433f",
+    size: 80,
+    params: [
+      tamanho("comprimento", "Comprimento", 100, 30, 300),
+      { key: "espessura", label: "Espessura", unit: "cm", min: 1, max: 12, step: 0.5, value: 3 },
+      {
+        key: "pontas",
+        label: "Ponta",
+        value: "fim",
+        options: [
+          ["fim", "S\xF3 no fim (\xE0 direita)"],
+          ["inicio", "S\xF3 no come\xE7o (\xE0 esquerda)"],
+          ["ambas", "Nas duas pontas"]
+        ]
+      },
+      ...parametrosComuns({ organico: false })
+    ],
+    readings: ({ comprimento }) => [["Comprimento", cm(comprimento, 1)]],
+    model: "Seta reta no plano horizontal, apontando ao longo do eixo X. Gire a pe\xE7a para apontar para outro lado.",
+    build(k, { comprimento, espessura, pontas, ...resto }, o) {
+      const altura = espessura * 2.6;
+      const [esquerda, direita] = [
+        [-comprimento / 2, 0, altura],
+        [comprimento / 2, 0, altura]
+      ];
+      const opcoes = { ...aparencia(resto), r: espessura };
+      if (pontas === "ambas") {
+        const meio = [0, 0, altura];
+        k.arrow(meio, esquerda, o.color, opcoes);
+        k.arrow(meio, direita, o.color, opcoes);
+      } else k.arrow(...pontas === "fim" ? [esquerda, direita] : [direita, esquerda], o.color, opcoes);
+    }
+  };
+  var PIXELS_MAXIMOS = 2048;
+  var FONTE = "700 100px system-ui, sans-serif";
+  var larguraDoTexto = (texto2) => {
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.font = FONTE;
+    return ctx.measureText(texto2).width / 100;
+  };
+  var texto = {
+    id: "for-texto",
+    name: "Texto 3D",
+    words: "texto t\xEDtulo letra palavra r\xF3tulo placa escrita",
+    icon: "M5 6V4h14v2M12 4v16M9 20h6",
+    color: "#263353",
+    size: 80,
+    params: [
+      { key: "texto", label: "Texto", value: "Texto", max: 40 },
+      tamanho("altura", "Altura das letras", 24, 12, 120),
+      {
+        key: "posicao",
+        label: "Posi\xE7\xE3o",
+        value: "em-pe",
+        options: [
+          ["em-pe", "Em p\xE9, de frente para quem v\xEA"],
+          ["deitado", "Deitado sobre o ch\xE3o"]
+        ]
+      },
+      { key: "placa", label: "Placa branca atr\xE1s", value: false },
+      { key: "opacidade", label: "Opacidade", unit: "%", min: 5, max: 100, step: 1, value: 100 }
+    ],
+    model: "Texto plano, sempre leg\xEDvel pela frente. N\xE3o muda de tamanho com a dist\xE2ncia: \xE9 parte da cena, n\xE3o um r\xF3tulo.",
+    build(k, v, o) {
+      const { altura, placa, posicao } = v;
+      const frase = String(v.texto || " ");
+      const folga = placa ? altura * 0.3 : 0;
+      const [w, h] = [Math.max(altura * 2, larguraDoTexto(frase) * altura) + folga * 2, altura + folga * 2];
+      const densidade = Math.min(8, PIXELS_MAXIMOS / Math.max(w, h));
+      const pintar = (ctx, W, H) => {
+        if (placa) {
+          ctx.fillStyle = "#fffffff0";
+          ctx.beginPath();
+          ctx.roundRect(1, 1, W - 2, H - 2, H * 0.18);
+          ctx.fill();
+        }
+        ctx.font = `700 ${altura * densidade}px system-ui, sans-serif`;
+        ctx.fillStyle = o.color;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(frase, W / 2, H / 2 + altura * densidade * 0.04, W - folga * 2 * densidade);
+      };
+      const flat = posicao === "deitado";
+      const painel = k.panel(w, h, pintar, {
+        density: densidade,
+        alpha: true,
+        flat,
+        background: "rgba(255,255,255,0)",
+        at: [0, 0, flat ? 0.4 : h / 2]
+      });
+      painel.material.opacity = v.opacidade / 100;
+      painel.material.transparent = v.opacidade < 100;
+      painel.material.alphaTest = v.opacidade < 100 ? 0.05 : 0.5;
+    }
+  };
+  var solidos_default = {
+    name: "Formas",
+    parts: [cubo, esfera, cilindro, cone, piramide3, cristal, toro, seta2, texto]
+  };
+
+  // ../../src/lib/cenas3d/catalog/formas.js
+  var formas_default = {
+    id: "formas",
+    name: "Formas e camadas",
+    icon: "M12 3l8 4v10l-8 4-8-4V7zM12 12l8-5M12 12L4 7M12 12v9",
+    groups: [solidos_default, { name: "Camadas", parts: [camada_default] }],
+    scenes: cenas_default
+  };
+
+  // ../../src/lib/cenas3d/catalog/index.js
+  var subjects = [fisica_default, campos_default, quimica_default, processos_default, mecanica_default, eletrica_default, optica_default, matematica_default, formas_default].map(registrar);
 
   // src/core/dom.js
   var $ = (id) => document.getElementById(id);
@@ -18313,17 +21771,17 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   // src/flows/current.js
   function drawWater(ctx, tools, a, b, t, r, c, density, scale2, angle) {
     const { dot: dot3, glow: glow3, oval } = tools;
-    const { sin: sin3, cos: cos3, PI: PI3, abs: abs3, sqrt: sqrt3 } = Math;
+    const { sin: sin5, cos: cos5, PI: PI5, abs: abs3, sqrt: sqrt5 } = Math;
     const [x, y] = a, [bx, by] = b, dx = bx - x, dy = by - y;
-    const flat = Math.max(0.13, cos3(angle)), foam = "#ebffff";
+    const flat = Math.max(0.13, cos5(angle)), foam = "#ebffff";
     const height = Math.hypot(dx, dy);
     const sign = dy < 0 ? -1 : 1;
     function ripple(cx, cy, radius, alpha) {
       ctx.beginPath();
       for (let i = 0; i <= 70; i++) {
-        const theta = i * PI3 / 35;
-        const rr = radius * (1 + 0.033 * cos3(theta * 8 + t * 3) + 0.019 * sin3(theta * 15 - t * 7));
-        ctx.lineTo(cx + cos3(theta) * rr, cy + flat * sin3(theta) * rr);
+        const theta = i * PI5 / 35;
+        const rr = radius * (1 + 0.033 * cos5(theta * 8 + t * 3) + 0.019 * sin5(theta * 15 - t * 7));
+        ctx.lineTo(cx + cos5(theta) * rr, cy + flat * sin5(theta) * rr);
       }
       ctx.lineWidth = 1.4 * scale2;
       ctx.strokeStyle = foam;
@@ -18359,10 +21817,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         base2.addColorStop(p, color);
       const point2 = (p, f) => {
         const fall = p * (0.24 + 0.76 * p);
-        const wave2 = sin3(12 * p - 6 * t + f * 5) + 0.48 * sin3(28 * p - 10 * t + f * 12);
-        const width = 0.78 - 0.21 * sin3(p * PI3) + 0.31 * p * p + 0.05 * wave2;
-        const xx = x + dx * p + r * (width * f + (0.017 + 0.053 * p) * wave2 + 0.04 * sin3(p * 8 + f * 3));
-        const yy = y + dy * fall + sign * lip * sqrt3(Math.max(0, 1 - f * f)) * (1 - p) ** 3;
+        const wave2 = sin5(12 * p - 6 * t + f * 5) + 0.48 * sin5(28 * p - 10 * t + f * 12);
+        const width = 0.78 - 0.21 * sin5(p * PI5) + 0.31 * p * p + 0.05 * wave2;
+        const xx = x + dx * p + r * (width * f + (0.017 + 0.053 * p) * wave2 + 0.04 * sin5(p * 8 + f * 3));
+        const yy = y + dy * fall + sign * lip * sqrt5(Math.max(0, 1 - f * f)) * (1 - p) ** 3;
         return [xx, yy];
       };
       ribbon2(0, 1, -0.93, 0.9, base2, 0.86, 38);
@@ -18388,14 +21846,14 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         ctx.beginPath();
         for (let j = 0; j <= 6; j++) ctx.lineTo(...point2(Math.max(0, p - tail * j / 6), f));
         ctx.lineWidth = scale2 * (0.45 + seeds[i] * 2);
-        ctx.globalAlpha = (0.21 + 0.53 * seeds[i + 1100]) * sin3(PI3 * p);
+        ctx.globalAlpha = (0.21 + 0.53 * seeds[i + 1100]) * sin5(PI5 * p);
         ctx.strokeStyle = foam;
         ctx.stroke();
       }
       for (let i = 0; i < 68 * density; i++) {
         const p = (t * (0.64 + 0.48 * seeds[i]) + seeds[450 + i]) % 1;
         const [u, v] = point2(p, (i % 2 ? -1 : 1) * (1 + 0.42 * p * seeds[700 + i]));
-        dot3(u, v, scale2 * (0.6 + seeds[i] * 1.25), foam, sin3(PI3 * p) * 0.86);
+        dot3(u, v, scale2 * (0.6 + seeds[i] * 1.25), foam, sin5(PI5 * p) * 0.86);
       }
     }
     for (let i = 0; i < 32; i++) {
@@ -18408,8 +21866,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       const p = (t * (1 + seeds[i]) + seeds[540 + i]) % 1;
       const theta = 6.283 * seeds[830 + i], speed = seeds[400 + i];
       const radius = r * (0.55 + speed * p * 1.05);
-      const u = bx + radius * cos3(theta);
-      const v = by + radius * flat * sin3(theta) * 0.68 - sign * r * (p - p * p) * 2.48 * speed;
+      const u = bx + radius * cos5(theta);
+      const v = by + radius * flat * sin5(theta) * 0.68 - sign * r * (p - p * p) * 2.48 * speed;
       dot3(u, v, scale2 * (0.7 + 3.1 * (1 - p) ** 2), i % 5 ? foam : "#9aefff", 0.96 * (1 - p));
     }
   }
@@ -18487,7 +21945,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       canvas.height = Math.round(h * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const { sin: sin3, cos: cos3, PI: PI3 } = Math, tau = PI3 * 2;
+    const { sin: sin5, cos: cos5, PI: PI5 } = Math, tau = PI5 * 2;
     const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
     function dot3(x, y, r, c, alpha = 1) {
       ctx.globalAlpha = alpha;
@@ -18512,7 +21970,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     }
     function ring(x, y, r, c, a, slope2 = 0) {
       ctx.beginPath();
-      ctx.ellipse(x, y, r, r * (0.18 + 0.55 * cos3(angle)), slope2, 0, tau);
+      ctx.ellipse(x, y, r, r * (0.18 + 0.55 * cos5(angle)), slope2, 0, tau);
       ctx.globalAlpha = a;
       ctx.strokeStyle = c;
       ctx.lineWidth = 1.4;
@@ -18537,7 +21995,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           line(
             Array.from({ length: 32 }, (_, j) => [
               x - r + j * r / 15,
-              y + v + sin3(j * 0.25 + k * 0.18 + time * 0.25) * r * 0.11
+              y + v + sin5(j * 0.25 + k * 0.18 + time * 0.25) * r * 0.11
             ]),
             k % 2 ? c : "#ffffff",
             r * 0.043,
@@ -18556,7 +22014,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       if (night)
         for (let k = 1; k < 320; k++) {
           const x = k * 0.618034 % 1 * w, y = k * k * 0.754877 % 1 * h;
-          dot3(x, y, k % 14 ? 0.8 : 1.65, "#e5e4ff", 0.52 + 0.36 * sin3(k + t));
+          dot3(x, y, k % 14 ? 0.8 : 1.65, "#e5e4ff", 0.52 + 0.36 * sin5(k + t));
         }
       for (const f of flows) {
         draw(f.l, f.a, f.b, t);
@@ -18570,7 +22028,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   }
   var seeds = Array.from({ length: 2048 }, (_, i) => Math.abs(Math.sin(i * 121.345 + 2) * 12841.67) % 1);
   function makeEmitter(ctx, { dot: dot3, glow: glow3, line, ring }, scale2, angle) {
-    const { sin: sin3, cos: cos3, PI: PI3 } = Math, tau = PI3 * 2;
+    const { sin: sin5, cos: cos5, PI: PI5 } = Math, tau = PI5 * 2;
     function oval(x, y, w, h, c, alpha) {
       ctx.globalAlpha = alpha;
       ctx.fillStyle = c;
@@ -18590,7 +22048,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         if (Math.abs(dy) >= Math.abs(dx) * 0.55) return waterfall(a, b, t, r, c, density);
         ctx.save();
         ctx.translate(...a);
-        ctx.rotate(Math.atan2(dy, dx) - PI3 / 2);
+        ctx.rotate(Math.atan2(dy, dx) - PI5 / 2);
         waterfall([0, 0], [0, length2], t, r, c, density);
         ctx.restore();
         return;
@@ -18602,12 +22060,12 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       );
       for (let i = 0; i < count; i++) {
         const f = seeds[i], g3 = seeds[300 + i], j = seeds[600 + i];
-        const p = (t * (0.26 + 0.42 * g3) + j) % 1, envelope = sin3(PI3 * p);
+        const p = (t * (0.26 + 0.42 * g3) + j) % 1, envelope = sin5(PI5 * p);
         const x = a[0] + p * dx, y = a[1] + p * dy;
         const drift = r * (2 * f - 1), size = scale2 * (1.4 + g3 * 3.3);
         if (effect === "orbit") {
           for (let k = 0; k < 28; k++) {
-            const q = Math.max(0, p - 4e-3 * k), offset = r * sin3(PI3 * q) * cos3(tau * q + i * 4 + t);
+            const q = Math.max(0, p - 4e-3 * k), offset = r * sin5(PI5 * q) * cos5(tau * q + i * 4 + t);
             const px = a[0] + dx * q - dy * offset / length2, py = a[1] + dy * q + dx * offset / length2;
             dot3(px, py, size * (1 - k / 28), c, envelope * (1 - k / 28));
             if (!k) {
@@ -18616,7 +22074,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
             }
           }
         } else if (effect === "rain") {
-          const xx = x + drift * 1.6, yy = y + r * 0.26 * cos3(i);
+          const xx = x + drift * 1.6, yy = y + r * 0.26 * cos5(i);
           line(
             [
               [xx, yy],
@@ -18626,9 +22084,9 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
             1.6 * scale2,
             0.8 * envelope
           );
-          if (p > 0.8) ring(b[0] + drift * 1.6, b[1] + r * 0.26 * cos3(i), r * (p - 0.8), c, 1 - (p - 0.8) * 5);
+          if (p > 0.8) ring(b[0] + drift * 1.6, b[1] + r * 0.26 * cos5(i), r * (p - 0.8), c, 1 - (p - 0.8) * 5);
         } else if (effect === "bubbles") {
-          const xx = x + drift * 0.85 + r * 0.17 * sin3(i + p * 10), s = size * (1 + 2 * p);
+          const xx = x + drift * 0.85 + r * 0.17 * sin5(i + p * 10), s = size * (1 + 2 * p);
           dot3(xx, y, s, c, envelope * 0.27);
           ctx.strokeStyle = c;
           ctx.globalAlpha = envelope;
@@ -18636,16 +22094,16 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           ctx.stroke();
           dot3(xx - s * 0.33, y - s * 0.38, s * 0.23, "white", envelope);
         } else if (effect === "embers") {
-          const xx = x + drift * (1 - p * 0.6) + r * 0.19 * sin3(i + 9 * p + t);
+          const xx = x + drift * (1 - p * 0.6) + r * 0.19 * sin5(i + 9 * p + t);
           glow3(xx, y, size * 3.5, c, envelope * 0.67);
           dot3(xx, y, size * 0.54, i % 3 ? c : "#ffc85b", envelope);
         } else if (effect === "vortex") {
           const theta = 5 * tau * p + t * 2, rad4 = r * (0.14 + Math.abs(2 * p - 1)) * (0.8 + 0.2 * f);
-          dot3(x + rad4 * cos3(theta), y + rad4 * sin3(theta) * 0.31, size * 0.62, c, 0.86);
+          dot3(x + rad4 * cos5(theta), y + rad4 * sin5(theta) * 0.31, size * 0.62, c, 0.86);
         } else if (effect === "pulse") {
           const q = (t * 0.45 + i / count) % 1;
-          ring(a[0] + q * dx, a[1] + q * dy, r * (0.35 + q * 0.6), c, sin3(q * PI3));
-        } else dot3(x + drift * envelope, y + r * 0.28 * cos3(i) * envelope, size, c, envelope);
+          ring(a[0] + q * dx, a[1] + q * dy, r * (0.35 + q * 0.6), c, sin5(q * PI5));
+        } else dot3(x + drift * envelope, y + r * 0.28 * cos5(i) * envelope, size, c, envelope);
       }
     };
   }
@@ -18653,7 +22111,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   // src/drawing/shapes.js
   var Drawing = /* @__PURE__ */ (() => {
     const escape = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
-    const clamp12 = (n, max3 = 400) => Math.max(0, Math.min(max3, n));
+    const clamp12 = (n, max4 = 400) => Math.max(0, Math.min(max4, n));
     const corners = [
       [0, 0],
       [1, 0],
@@ -18897,151 +22355,6 @@ ax.plot_surface(X, Y, Z, cmap="viridis")
 ax.plot_wireframe(X, Y, Z, color="navy")
 ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
 
-  // src/motion/model.js
-  function expression(source, scope2 = null) {
-    const text = "(" + source.replaceAll("^", "**") + ")";
-    if (text.length > 400) throw Error("Express\xE3o muito longa.");
-    const tree = lib3.parseExpressionAt(text, 0, { ecmaVersion: 2022, preserveParens: true });
-    if (tree.end !== text.length) throw Error("Express\xE3o incompleta.");
-    const funcs = {
-      sinh: Math.sinh,
-      cosh: Math.cosh,
-      tanh: Math.tanh,
-      sin: Math.sin,
-      sen: Math.sin,
-      cos: Math.cos,
-      tan: Math.tan,
-      sqrt: Math.sqrt,
-      exp: Math.exp,
-      abs: Math.abs,
-      log: Math.log
-    };
-    const ops = {
-      "+": (a, b) => a + b,
-      "-": (a, b) => a - b,
-      "*": (a, b) => a * b,
-      "/": (a, b) => a / b,
-      "**": (a, b) => a ** b
-    };
-    function parse(n) {
-      if (n.type === "ParenthesizedExpression") return parse(n.expression);
-      if (n.type === "Literal" && typeof n.value === "number") return () => n.value;
-      if (n.type === "Identifier" && scope2 && Object.hasOwn(scope2, n.name)) return () => scope2[n.name];
-      if (n.type === "Identifier" && n.name === "t") return (t) => t;
-      if (n.type === "Identifier" && n.name === "pi") return () => Math.PI;
-      if (n.type === "UnaryExpression" && ["-", "+"].includes(n.operator)) {
-        const f = parse(n.argument);
-        return (t) => n.operator === "-" ? -f(t) : f(t);
-      }
-      if (n.type === "BinaryExpression" && Object.hasOwn(ops, n.operator)) {
-        const a = parse(n.left), b = parse(n.right);
-        return (t) => ops[n.operator](a(t), b(t));
-      }
-      if (n.type === "CallExpression" && Object.hasOwn(funcs, n.callee.name) && n.arguments.length === 1) {
-        const f = parse(n.arguments[0]);
-        return (t) => funcs[n.callee.name](f(t));
-      }
-      throw Error("Use n\xFAmeros, t, pi, + \u2212 * / ^ e fun\xE7\xF5es como sin(t).");
-    }
-    return parse(tree);
-  }
-  var sessions = /* @__PURE__ */ new WeakMap();
-  function player(m) {
-    if (!sessions.has(m)) sessions.set(m, { time: m.samples[0][0], playing: false, rate: 1 });
-    return sessions.get(m);
-  }
-  function sampleAt(m, t) {
-    const s = m.samples;
-    let a = 0, b = s.length - 1;
-    while (b - a > 1) {
-      const k = a + b >> 1;
-      if (s[k][0] > t) b = k;
-      else a = k;
-    }
-    const lerp2 = (i, j2) => vec(...s[j2].slice(1)).sub(vec(...s[i].slice(1))).divideScalar(s[j2][0] - s[i][0]);
-    const p = vec(...s[a].slice(1)).addScaledVector(lerp2(a, b), t - s[a][0]);
-    const j = Math.max(1, Math.min(s.length - 2, a));
-    const acc = s.length === 2 ? vec() : lerp2(j, j + 1).sub(lerp2(j - 1, j)).multiplyScalar(2 / (s[j + 1][0] - s[j - 1][0]));
-    const v = lerp2(a, b).addScaledVector(acc, t - (s[a][0] + s[b][0]) / 2);
-    return { p, v, acc, a };
-  }
-  function readTikz(text) {
-    const result = lib3.compile(text);
-    const paths = [], markers = [];
-    for (const e of result.figura.elementos) {
-      if (e.oculto) continue;
-      if (e.tipo === "traco") {
-        for (const part of e.trechos) {
-          const pts = part.pontos.slice();
-          if (part.fechado) pts.push(pts[0]);
-          if (pts.length > 1)
-            paths.push({
-              pts,
-              name: e.nome || "Curva " + (paths.length + 1),
-              color: e.cor || { vermelho: "#dc4431", azul: "#326dd7", verde: "#119678" }[e.papel] || "#485677",
-              arrow: e.setaFim
-            });
-        }
-      } else if (e.tipo === "esfera" || e.tipo === "ponto" || e.tipo === "texto") {
-        markers.push({ point: e.centro || e.pos, r: e.raio, text: e.tex });
-      }
-    }
-    if (!paths.length && !markers.length) throw Error("Nenhum elemento 3D compat\xEDvel.");
-    return { paths, markers, warnings: result.avisos.map((a) => a.mensagem).join(" ") };
-  }
-  function buildMotion(config) {
-    const m = { ...config, path: true, trail: true, velocity: true, accel: false, grid: true, paths: [], markers: [] };
-    let { method, t0, t1 } = m;
-    if (method !== "csv" && (!Number.isFinite(t1 - t0) || t1 <= t0)) throw Error("O fim deve ser posterior ao in\xEDcio.");
-    if (method === "formula") {
-      const f = m.formulas.map(expression);
-      m.samples = Array.from({ length: 401 }, (_, i) => {
-        const t = t0 + (t1 - t0) * i / 400;
-        return [t, ...f.map((fn) => fn(t))];
-      });
-    } else if (method === "csv") {
-      const rows = m.data.trim().split(/\r?\n/).filter(Boolean);
-      if (/^t[,;\s]/i.test(rows[0])) rows.shift();
-      m.samples = rows.map(
-        (row3) => row3.trim().split(/\s*[,;]\s*|\s+/).map((x) => x === "" ? NaN : Number(x))
-      );
-    } else {
-      if (method === "tikz") {
-        if (config.converted) Object.assign(m, config.converted);
-        else Object.assign(m, readTikz(m.data));
-        delete m.converted;
-      } else m.paths = penPaths();
-      const points = m.paths[m.pathIndex]?.pts;
-      if (!points && m.markers.length) {
-        m.static = true;
-        m.samples = [
-          [0, ...m.markers[0].point],
-          [1, ...m.markers[0].point]
-        ];
-      } else {
-        if (!points) throw Error("Desenhe um tra\xE7o \xE0 m\xE3o livre na camada ou selecione outro caminho.");
-        const arc = [0];
-        for (let i = 1; i < points.length; i++)
-          arc.push(arc.at(-1) + vec(...points[i]).distanceTo(vec(...points[i - 1])));
-        m.samples = points.map((p, i) => [t0 + (t1 - t0) * arc[i] / arc.at(-1), ...p]).filter((p, i, a) => !i || p[0] > a[i - 1][0]);
-      }
-    }
-    const s = m.samples;
-    if (s.length < 2 || s.length > 6e3 || s.some(
-      (p, i) => p.length !== 4 || p.some((v) => !Number.isFinite(v) || Math.abs(v) > 1e7) || i && p[0] <= s[i - 1][0]
-    ))
-      throw Error("Use de 2 a 6000 amostras finitas em tempo crescente. Formato t,x,y,z.");
-    m.t0 = s[0][0];
-    m.t1 = s.at(-1)[0];
-    return m;
-  }
-  function penPaths() {
-    return activeLayer().items.filter((s) => s.type === "pen").map((s, i) => ({
-      name: "Tra\xE7o " + (i + 1),
-      pts: s.points.map(([x, y]) => [(s.x + x * s.w) / 40, (400 - s.y - y * s.h) / 40, 0])
-    }));
-  }
-
   // src/plots/storage.js
   var largeData = /* @__PURE__ */ new Map();
   function plotText(config) {
@@ -19083,307 +22396,18 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
   // src/plots/reader.js
   var cachedPlots = /* @__PURE__ */ new WeakMap();
   function parseGraph(config) {
-    if (cachedPlots.has(config)) return cachedPlots.get(config);
-    const { source, demo } = config;
-    const data = plotText(config);
-    if (!source.trim() || source.length > 2e5 || data.length > 24e6)
-      throw Error("Informe c\xF3digo com at\xE9 200 mil caracteres e dados com at\xE9 24 MB.");
-    const vars = /* @__PURE__ */ Object.create(null), scalars = /* @__PURE__ */ Object.create(null), warnings = [], series = [], colors2 = /* @__PURE__ */ Object.create(null);
-    const palette2 = ["#040015", "#00517b", "#00ddec", "#c9fbff"];
-    const limits = [null, null, null];
-    const names = ["X", "Y", "Z"];
-    const python = /\b(?:np\.|matplotlib|ax\.scatter)/.test(source);
-    const expr = (s) => s.replaceAll("np.", "").replaceAll("\u03C0", "pi").replaceAll("\u2080", "0").replace(/(\d)pi\b/g, "$1*pi").replace(/(\d)f0\b/g, "$1");
-    const num2 = (s) => {
-      const n = expression(expr(s.trim()), scalars)(0);
-      if (!Number.isFinite(n)) throw Error("N\xFAmero inv\xE1lido em " + s);
-      return n;
-    };
-    const rgb = (s) => "#" + s.split(",").map(
-      (v) => Math.round(Math.max(0, Math.min(1, num2(v))) * 255).toString(16).padStart(2, "0")
-    ).join("");
-    function color(text) {
-      const v = text?.trim().replace(/^:|['"]/g, "");
-      if (!v) return null;
-      return colors2[v] || (CSS.supports("color", v) ? v : null);
+    if (!cachedPlots.has(config)) {
+      const { background, ...result } = lerGrafico(config.source, { data: plotText(config), demo: config.demo });
+      config.bg = background;
+      cachedPlots.set(config, result);
     }
-    function args(s) {
-      let depth3 = 0, from = 0;
-      const out = [];
-      for (let i = 0; i < s.length; i++) {
-        if ("([".includes(s[i])) depth3++;
-        if (")]".includes(s[i])) depth3--;
-        if (!depth3 && ",;".includes(s[i])) {
-          out.push(s.slice(from, i).trim());
-          from = i + 1;
-        }
-      }
-      return out.concat(s.slice(from).trim()).filter(Boolean);
-    }
-    function external() {
-      if (!data.trim()) return;
-      if (data.trim().startsWith("{")) {
-        const d = JSON.parse(data);
-        for (const [key3, val] of Object.entries(d)) {
-          if (typeof val === "number") scalars[key3] = val;
-          else if (Array.isArray(val)) vars[key3] = val;
-          else throw Error("O JSON deve conter matrizes ou n\xFAmeros nomeados.");
-        }
-      } else {
-        const rows = data.trim().split(/\r?\n/).map((row3) => row3.trim().split(/[,;\s]+/));
-        if (rows[0][0].toLowerCase() === "x") rows.shift();
-        if (!rows.length || rows.some((row3) => row3.length !== 3 || row3.some((v) => !v || !Number.isFinite(+v))))
-          throw Error("CSV esperado com tr\xEAs colunas x,y,z.");
-        vars["atoms.r"] = [0, 1, 2].map((i) => rows.map((row3) => +row3[i]));
-        vars.R = vars["atoms.r"];
-        if (!source.includes("volumeslices!")) [vars.x, vars.y, vars.z] = vars.R;
-      }
-    }
-    external();
-    const supplied = new Set(Object.keys(vars));
-    const code = source.replace(/#(?![0-9a-fA-F]{6}['"]).*/g, "").replaceAll("\u2080", "0").replaceAll("\u2208", " in ");
-    const statements = [];
-    let depth2 = 0, start = 0;
-    for (let i = 0; i < code.length; i++) {
-      if ("([".includes(code[i])) depth2++;
-      if (")]".includes(code[i])) depth2--;
-      if (depth2 === 0 && "\n;".includes(code[i])) {
-        statements.push(code.slice(start, i).trim());
-        start = i + 1;
-      }
-    }
-    statements.push(code.slice(start).trim());
-    const missing = (name) => {
-      throw Error("Dados ausentes para " + name + ". Informe a matriz no c\xF3digo ou no JSON.");
-    };
-    let seed = Number(code.match(/seed!\((\d+)\)/)?.[1] || 3456);
-    function rand() {
-      seed = 1664525 * seed + 1013904223 >>> 0;
-      return seed / 4294967296;
-    }
-    function demoMatrix(name) {
-      if (!demo || !["atoms.r", "sensors"].includes(name)) missing(name);
-      const [x, y, z] = [[], [], []];
-      if (name === "atoms.r") {
-        const match = code.match(/Sphere\(\)\s*,\s*(\d+)\s*,\s*([\d.]+)/);
-        const count = Math.min(5e4, Number(match?.[1] || 6e3)), radius = Number(match?.[2] || 10);
-        while (x.length < count) {
-          const a = 2 * rand() - 1, b = 2 * rand() - 1, c = 2 * rand() - 1;
-          if (a * a + b * b + c * c <= 1) {
-            x.push(a * radius);
-            y.push(b * radius);
-            z.push(c * radius);
-          }
-        }
-        warnings.push("\xC1tomos ilustrativos");
-      } else {
-        const count = Math.min(5e4, Number(code.match(/num_pts\s*=\s*(\d+)/)?.[1] || 64));
-        const radius = Number(code.match(/kR\s*=\s*([\d.]+)/)?.[1] || 15);
-        const theta = num2(code.match(/θ\s*=\s*([^,)\n]+)/)?.[1] || "5*pi/12");
-        for (let i = 0; i < count; i++) {
-          x.push(radius * Math.sin(theta) * Math.cos(i * 2 * Math.PI / count));
-          y.push(radius * Math.sin(theta) * Math.sin(i * 2 * Math.PI / count));
-          z.push(radius * Math.cos(theta));
-        }
-        warnings.push("Anel ilustrativo");
-      }
-      return vars[name] = [x, y, z];
-    }
-    function array(text) {
-      let s = text.trim().replace(/^np\.array\(([\s\S]*)\)$/, "$1");
-      if (vars[s]) return vars[s];
-      const row3 = s.match(/^([\w.]+)\[\s*(\d+|:)\s*,\s*(\d+|:)\s*\]$/);
-      if (row3) {
-        const m = vars[row3[1]] || demoMatrix(row3[1]), shift = python ? 0 : 1;
-        return row3[2] === ":" ? m.map((r) => r[+row3[3] - shift]) : m[+row3[2] - shift];
-      }
-      const subset = s.match(/^(\w+)\[(\w+)\]$/);
-      if (subset) {
-        const v = vars[subset[1]] || missing(subset[1]), range2 = vars[subset[2]];
-        if (!range2) missing(subset[2]);
-        return v.slice(range2[0] - 1, range2[1]);
-      }
-      if (s.startsWith("[")) {
-        if (/^\[\s*\[/.test(s)) return JSON.parse(s);
-        const rows = s.slice(1, -1).trim().split(/;|\n/).filter((r) => r.trim()).map(
-          (r) => r.trim().split(/[,\s]+/).map(Number)
-        );
-        return rows.length === 1 ? rows[0] : rows;
-      }
-      missing(s);
-    }
-    let gridSize = 0;
-    function grid(n, m, fn) {
-      gridSize += n * m;
-      if (gridSize > 5e5) throw Error("Malha muito grande.");
-      return Array.from({ length: n }, (_, i) => Array.from({ length: m }, (_2, j) => fn(i, j)));
-    }
-    function assign(key3, s) {
-      if (supplied.has(key3)) return;
-      const range2 = s.match(/^(?:LinRange|np\.linspace)\((.+)\)$/);
-      if (range2) {
-        const [a, b, n = 50] = args(range2[1]).map(num2);
-        if (!Number.isInteger(n) || n < 2 || n > 5e4) throw Error("Intervalo inv\xE1lido.");
-        vars[key3] = Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
-        return;
-      }
-      const comprehension = s.match(/^\[(.+?)\s+for\s+(\w+)\s+in\s+(\w+)\s*,\s*(\w+)\s+in\s+(\w+)\]$/);
-      if (comprehension) {
-        const [, body, a, u, b, v] = comprehension, scope2 = { ...scalars, [a]: 0, [b]: 0 };
-        const f = expression(expr(body), scope2);
-        vars[key3] = grid(vars[u].length, vars[v].length, (i, j) => {
-          scope2[a] = vars[u][i];
-          scope2[b] = vars[v][j];
-          return f(0);
-        });
-        return;
-      }
-      if (/^\d+:\d+$/.test(s)) {
-        vars[key3] = s.split(":").map(Number);
-        return;
-      }
-      if (/^RGBf\(/.test(s)) {
-        colors2[key3] = rgb(s.slice(5, -1));
-        return;
-      }
-      if (/^cgrad\s*\(/.test(s)) {
-        const stops = [...s.matchAll(/RGBf\(([^)]+)\)/g)].map((m) => rgb(m[1]));
-        if (stops.length > 1) palette2.splice(0, palette2.length, ...stops);
-        return;
-      }
-      if (/^(Atom\(|get_sensors_ring\(|\[norm\(|Laser\(|Axis3\(|Figure\(|fig\.|plt\.|let$)/.test(s)) return;
-      if (s.startsWith("[") || s.startsWith("np.array") || /^[\w.]+\[/.test(s)) {
-        vars[key3] = array(s);
-        return;
-      }
-      if (python && vars.X && vars.Y && /\b[XY]\b/.test(s)) {
-        const scope2 = { ...scalars, X: 0, Y: 0 }, f = expression(expr(s), scope2);
-        vars[key3] = grid(vars.X.length, vars.X[0].length, (i, j) => {
-          scope2.X = vars.X[i][j];
-          scope2.Y = vars.Y[i][j];
-          return f(0);
-        });
-        return;
-      }
-      const refs = [...new Set(expr(s).match(/[A-Za-z_]\w*/g) || [])].filter(
-        (k) => Array.isArray(vars[k]) && !Array.isArray(vars[k][0])
-      );
-      if (refs.length) {
-        const scope2 = { ...scalars };
-        for (const k of refs) scope2[k] = 0;
-        const f = expression(
-          expr(s).replace(/\.(?=[*+^/-])/g, "").replace(/(cos|sin|sqrt)\.\(/g, "$1("),
-          scope2
-        );
-        vars[key3] = vars[refs[0]].map((_, i) => {
-          for (const k of refs) scope2[k] = vars[k][i];
-          return f(0);
-        });
-        return;
-      }
-      scalars[key3] = num2(s);
-    }
-    for (const stmt of statements) {
-      if (!stmt) continue;
-      if (/^(?:using |import |from |end$|fig$)/.test(stmt)) continue;
-      const match = stmt.match(
-        /(?:^|=\s*)(?:ax\.)?(scatter3D|scatter|lines|plot3D|plot_surface|plot_wireframe|plot|surface|wireframe|volumeslices|[xyz]lims)!?\(([\s\S]*)\)$/
-      );
-      if (!match) {
-        const a = stmt.match(/^([\w., Δ]+?)\s*=\s*([\s\S]+)$/);
-        if (!a) continue;
-        const keys = args(a[1]), s = a[2].trim();
-        if (s.startsWith("np.meshgrid(")) {
-          const [x2, y2] = args(s.slice(12, -1)).map(array);
-          vars[keys[0]] = grid(y2.length, x2.length, (i, j) => x2[j]);
-          vars[keys[1]] = grid(y2.length, x2.length, (i, j) => y2[i]);
-        } else if (keys.length === 1) assign(keys[0], s);
-        else args(s).forEach((v, i) => assign(keys[i], v));
-        continue;
-      }
-      const op = match[1], params = args(match[2]);
-      if (params[0] === "ax") params.shift();
-      if (op.endsWith("lims")) {
-        limits["xyz".indexOf(op[0])] = params.map(num2);
-        continue;
-      }
-      const opts = Object.fromEntries(
-        params.filter((p) => p.includes("=")).map((p) => p.split("=").map((x2) => x2.trim()))
-      );
-      const coordArgs = params.filter((p) => !p.includes("="));
-      let [x, y, z] = coordArgs.slice(0, 3).map(array);
-      if (coordArgs.length === 1 && Array.isArray(x) && x.length === 3 && Array.isArray(x[0])) [x, y, z] = x;
-      const kind = op.includes("scatter") ? "points" : op.includes("wire") ? "wire" : op.includes("surface") ? "surface" : op === "volumeslices" ? "volume" : "line";
-      if (![x, y, z].every(Array.isArray)) throw Error("Use tr\xEAs vetores ou matrizes de coordenadas.");
-      const item = {
-        kind,
-        x,
-        y,
-        z,
-        ink: color(opts.color || opts.c),
-        size: Number(opts.markersize || Math.sqrt(+opts.s) * 2 || 16),
-        outline: !!opts.strokewidth
-      };
-      if (kind === "volume") {
-        item.values = vars[params[3]];
-        if (!item.values) {
-          if (!demo) missing(params[3]);
-          warnings.push("Campo gaussiano ilustrativo");
-          item.waist = scalars.w0 || 3 * Math.PI;
-        }
-        if ([x, y, z].some((axis) => axis.length < 2 || axis.length > 1024))
-          throw Error("Os eixos do volume precisam de 2 a 1024 coordenadas.");
-        if (item.values) {
-          const volume = item.values;
-          if (volume.length !== x.length || volume.some(
-            (plane) => !Array.isArray(plane) || plane.length !== y.length || plane.some((row3) => !Array.isArray(row3) || row3.length !== z.length || !row3.every(Number.isFinite))
-          ))
-            throw Error("vol deve seguir as dimens\xF5es [x][y][z].");
-        }
-        item.slices = ["yz", "xz", "xy"].map(
-          (s, i) => Math.min([x, y, z][i].length, Number(code.match(new RegExp("update_" + s + "[^0-9]+([0-9]+)"))?.[1] || 1))
-        );
-      }
-      if (kind === "points" || kind === "line") {
-        if (!x.length || x.length > 1e5 || x.length !== y.length || y.length !== z.length)
-          throw Error("X, Y e Z devem ter o mesmo n\xFAmero de pontos (at\xE9 100 mil).");
-        if ((opts.color || opts.c) && !item.ink) item.scalar = array(opts.color || opts.c);
-        if (item.scalar && (item.scalar.length !== x.length || !item.scalar.every(Number.isFinite)))
-          throw Error("O vetor de cores deve ter um valor num\xE9rico por ponto.");
-        item.name = params[0] === "sx" ? "Sensores" : params[0].startsWith("x_a") ? "\xC1tomos" : kind === "line" ? "Linha" : "Pontos";
-      } else if (kind !== "volume") {
-        if (!Array.isArray(z[0]) || z.length < 2 || z[0].length < 2 || z.length * z[0].length > 1e5)
-          throw Error("Z deve ser uma matriz de at\xE9 100 mil v\xE9rtices.");
-        if (!Array.isArray(x[0])) item.x = grid(z.length, z[0].length, (i, j) => python ? x[j] : x[i]);
-        if (!Array.isArray(y[0])) item.y = grid(z.length, z[0].length, (i, j) => python ? y[i] : y[j]);
-        if ([item.x, item.y, item.z].some((a) => a.length !== z.length || a.some((row3) => row3.length !== z[0].length)))
-          throw Error("Dimens\xF5es das malhas incompat\xEDveis.");
-        item.radial = opts.color?.includes("sqrt");
-      }
-      if (!Number.isFinite(item.size) || item.size <= 0) item.size = 16;
-      item.size = Math.min(item.size, 50);
-      if (kind === "volume" && !item.values && x.length * y.length > 3e5) throw Error("Cortes muito grandes.");
-      if (series.length >= 30) throw Error("Limite de 30 s\xE9ries por gr\xE1fico.");
-      series.push(item);
-    }
-    if (!series.length) throw Error("Nenhum scatter, linha, superf\xEDcie ou corte reconhecido.");
-    for (let i = 0; i < 3; i++) {
-      let min3 = Infinity, max3 = -Infinity;
-      for (const seriesItem of series) {
-        for (const v of seriesItem["xyz"[i]].flat()) {
-          if (!Number.isFinite(v)) throw Error("Coordenada inv\xE1lida.");
-          min3 = Math.min(min3, v);
-          max3 = Math.max(max3, v);
-        }
-      }
-      limits[i] ??= min3 === max3 ? [min3 - 1, max3 + 1] : [min3, max3];
-    }
-    if (limits.some(([a, b]) => !(b > a))) throw Error("Limites inv\xE1lidos.");
-    const result = { series, limits, palette: palette2, warnings, names };
-    config.bg = colors2.myBG || "#06051c";
-    cachedPlots.set(config, result);
-    return result;
+    return cachedPlots.get(config);
   }
+
+  // src/viewport/three.js
+  var lib3 = window.lib3;
+  var T2 = lib3.THREE;
+  var vec2 = (...args) => new T2.Vector3(...args);
 
   // src/plots/renderer.js
   var plotLive = /* @__PURE__ */ new WeakMap();
@@ -19392,22 +22416,22 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     const scale2 = 365 / Math.max(...limits.map(([lo, hi]) => hi - lo));
     const center = limits.map(([lo, hi]) => (lo + hi) / 2);
     const dimensions = limits.map(([lo, hi]) => (hi - lo) * scale2);
-    const pos = (x, y, z) => vec(x - center[0], y - center[1], z - center[2]).multiplyScalar(scale2);
-    const colors2 = palette2.map((c) => new T.Color(c));
+    const pos = (x, y, z) => vec2(x - center[0], y - center[1], z - center[2]).multiplyScalar(scale2);
+    const colors2 = palette2.map((c) => new T2.Color(c));
     function grad(v) {
       const f = Math.min(0.999999, Math.max(0, v)) * (colors2.length - 1), k = Math.floor(f);
       return colors2[k].clone().lerp(colors2[k + 1], f - k);
     }
     const live = [];
     plotLive.set(config, live);
-    const box = new T.BoxGeometry(...dimensions);
-    const frame3 = new T.LineSegments(
-      new T.EdgesGeometry(box),
-      new T.LineBasicMaterial({ color: 9804722, transparent: true, opacity: 0.53 })
+    const box = new T2.BoxGeometry(...dimensions);
+    const frame3 = new T2.LineSegments(
+      new T2.EdgesGeometry(box),
+      new T2.LineBasicMaterial({ color: 9804722, transparent: true, opacity: 0.53 })
     );
     box.dispose();
     group.add(frame3);
-    const labels2 = new T.Group();
+    const labels2 = new T2.Group();
     group.add(labels2);
     names.forEach((name, i) => {
       const canvas = document.createElement("canvas");
@@ -19417,8 +22441,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       ctx.font = "48px system-ui";
       ctx.textAlign = "center";
       ctx.fillText(name, 48, 65);
-      const map = new T.CanvasTexture(canvas);
-      const sprite = new T.Sprite(new T.SpriteMaterial({ map, depthTest: false }));
+      const map = new T2.CanvasTexture(canvas);
+      const sprite = new T2.Sprite(new T2.SpriteMaterial({ map, depthTest: false }));
       sprite.scale.setScalar(39);
       sprite.renderOrder = 15;
       sprite.position.fromArray(dimensions.map((d, j) => j === i ? 0 : -d / 2 - 19));
@@ -19430,7 +22454,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     };
     live.axes();
     for (const [i, s] of series.entries()) {
-      const set = config.settings[i], layer = new T.Group();
+      const set = config.settings[i], layer = new T2.Group();
       group.add(layer);
       let adjust = () => {
       };
@@ -19443,14 +22467,14 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         }
         for (let j = 0; j < s.x.length; j++) {
           coords.push(...pos(s.x[j], s.y[j], s.z[j]).toArray());
-          rgb.push(...(s.ink ? new T.Color(s.ink) : grad((vals[j] - lo) / (hi - lo || 1))).toArray());
+          rgb.push(...(s.ink ? new T2.Color(s.ink) : grad((vals[j] - lo) / (hi - lo || 1))).toArray());
         }
-        const geom = new T.BufferGeometry();
-        geom.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
-        geom.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
-        if (s.kind === "line") layer.add(new T.Line(geom, new T.LineBasicMaterial({ vertexColors: true })));
+        const geom = new T2.BufferGeometry();
+        geom.setAttribute("position", new T2.Float32BufferAttribute(coords, 3));
+        geom.setAttribute("color", new T2.Float32BufferAttribute(rgb, 3));
+        if (s.kind === "line") layer.add(new T2.Line(geom, new T2.LineBasicMaterial({ vertexColors: true })));
         else {
-          const mat = new T.ShaderMaterial({
+          const mat = new T2.ShaderMaterial({
             uniforms: { size: { value: 1 }, stroke: { value: s.outline ? 0.16 : 0 } },
             vertexColors: true,
             vertexShader: `uniform float size;varying vec3 tint;
@@ -19462,7 +22486,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
            #include <colorspace_fragment>
            }`
           });
-          const points = new T.Points(geom, mat);
+          const points = new T2.Points(geom, mat);
           layer.add(points);
           points.onBeforeRender = (renderer) => mat.uniforms.size.value = set.size * 0.51 * renderer.getPixelRatio();
         }
@@ -19489,14 +22513,14 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
           const w = axes[u].length, h = axes[v].length;
           const canvas = document.createElement("canvas");
           canvas.width = canvas.height = 384;
-          const ctx = canvas.getContext("2d"), map = new T.CanvasTexture(canvas);
-          map.colorSpace = T.SRGBColorSpace;
-          const plane = new T.Mesh(
-            new T.PlaneGeometry(dimensions[u], dimensions[v]),
-            new T.MeshBasicMaterial({ map, side: T.DoubleSide, transparent: true, depthWrite: false })
+          const ctx = canvas.getContext("2d"), map = new T2.CanvasTexture(canvas);
+          map.colorSpace = T2.SRGBColorSpace;
+          const plane = new T2.Mesh(
+            new T2.PlaneGeometry(dimensions[u], dimensions[v]),
+            new T2.MeshBasicMaterial({ map, side: T2.DoubleSide, transparent: true, depthWrite: false })
           );
-          const basis = [vec(1, 0, 0), vec(0, 1, 0), vec(0, 0, 1)];
-          plane.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(basis[u], basis[v], basis[axis]));
+          const basis = [vec2(1, 0, 0), vec2(0, 1, 0), vec2(0, 0, 1)];
+          plane.quaternion.setFromRotationMatrix(new T2.Matrix4().makeBasis(basis[u], basis[v], basis[axis]));
           plane.renderOrder = -20 + axis;
           layer.add(plane);
           let previous = -1;
@@ -19550,34 +22574,34 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
               if (k + 1 < m) indices.push(a, a + 1);
             } else if (j + 1 < n && k + 1 < m) indices.push(a, a + 1, a + m, a + 1, a + m + 1, a + m);
           }
-        const geo = new T.BufferGeometry();
-        geo.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
+        const geo = new T2.BufferGeometry();
+        geo.setAttribute("position", new T2.Float32BufferAttribute(coords, 3));
         geo.setIndex(indices);
         if (s.kind === "wire") {
-          const lines = new T.LineSegments(
+          const lines = new T2.LineSegments(
             geo,
-            new T.LineBasicMaterial({ color: s.ink || "#2176aa", transparent: true })
+            new T2.LineBasicMaterial({ color: s.ink || "#2176aa", transparent: true })
           );
           lines.renderOrder = 4;
           layer.add(lines);
         } else {
           geo.setAttribute(
             "color",
-            new T.Float32BufferAttribute(
+            new T2.Float32BufferAttribute(
               values.flatMap((v) => grad((v - lo) / (hi - lo || 1)).toArray()),
               3
             )
           );
           geo.computeVertexNormals();
-          const mat = new T.MeshPhongMaterial({
+          const mat = new T2.MeshPhongMaterial({
             vertexColors: true,
-            side: T.DoubleSide,
+            side: T2.DoubleSide,
             polygonOffset: true,
             polygonOffsetFactor: 1,
             polygonOffsetUnits: 1,
             shininess: 14
           });
-          layer.add(new T.Mesh(geo, mat));
+          layer.add(new T2.Mesh(geo, mat));
         }
       }
       live[i] = () => {
@@ -19606,19 +22630,19 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     if (!p) return;
     const result = parseGraph(p);
     $("plotInfo").textContent = result.warnings.length ? result.warnings.join(" \xB7 ") + "." : "Dados fornecidos pelo c\xF3digo ou pela matriz externa.";
-    function control(parent, name, val, max3, fn, min3 = 0) {
+    function control(parent, name, val, max4, fn, min4 = 0) {
       const label = document.createElement("label");
       const input = document.createElement("input");
       label.textContent = name;
-      if (!max3) {
+      if (!max4) {
         input.type = "checkbox";
         input.checked = val;
         label.append(input);
         parent.append(label);
       } else {
         input.type = "range";
-        input.max = max3;
-        input.min = min3;
+        input.max = max4;
+        input.min = min4;
         input.value = val;
         const out = document.createElement("output");
         out.value = val;
@@ -19627,8 +22651,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         label.htmlFor = input.id = "series-" + $("plotList").querySelectorAll("input").length;
       }
       input.oninput = () => {
-        if (max3) label.lastChild.value = input.value;
-        fn(max3 ? +input.value : input.checked);
+        if (max4) label.lastChild.value = input.value;
+        fn(max4 ? +input.value : input.checked);
         editor.engine.invalidate();
       };
       input.onchange = commit;
@@ -19656,17 +22680,17 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       visible.onchange = commit;
       row3.append(card, visible);
       $("plotList").append(row3);
-      function option(label, key3, max3, min3) {
+      function option(label, key3, max4, min4) {
         control(
           card,
           label,
           settings[key3],
-          max3,
+          max4,
           (v) => {
             settings[key3] = v;
             redraw();
           },
-          min3
+          min4
         );
       }
       if (s.kind === "points") option("Di\xE2metro", "size", 50, 1);
@@ -20039,7 +23063,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     setHover(null);
     if (i != null) select("layer", i);
     e.target.setPointerCapture(e.pointerId);
-    const q = orientation(editor.view), n = vec(0, 0, 1).applyQuaternion(q);
+    const q = orientation(editor.view), n = vec2(0, 0, 1).applyQuaternion(q);
     editor.drag = { i, id: e.pointerId, x: e.clientX, y: e.clientY, start: editor.view.slice(), q, n };
     if (i == null) editor.drag.plain = !modifiedDrag(e) && !e.altKey;
   }
@@ -20122,7 +23146,9 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       presentBtn.onclick = () => {
         const on = !$("studio").classList.toggle("presenting");
         presentBtn.setAttribute("aria-pressed", String(!on));
-        presentBtn.textContent = !on ? "Sair da apresenta\xE7\xE3o" : "Apresentar";
+        const nome = !on ? "Sair da apresenta\xE7\xE3o" : "Apresentar";
+        presentBtn.setAttribute("aria-label", nome);
+        presentBtn.lastElementChild.textContent = nome;
         renderEditor();
       };
     }
@@ -20259,28 +23285,33 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     e.preventDefault();
   }
 
-  // src/viewport/orbit.js
-  function orientation(values) {
-    const r = Math.PI / 180;
+  // ../../src/lib/cenas3d/vista.js
+  var GRAUS = Math.PI / 180;
+  function orientacao(vista, camadas = 1) {
     return new T.Quaternion().setFromEuler(
-      new T.Euler(-values[2] * r, (values[4 + editor.layers.length] || 0) * r, -values[1] * r)
+      new T.Euler(-vista[2] * GRAUS, (vista[4 + camadas] || 0) * GRAUS, -vista[1] * GRAUS)
     );
   }
-  function setOrientation(values, q) {
-    const e = new T.Euler().setFromQuaternion(q), d = 180 / Math.PI;
-    values[1] = -e.z * d;
-    values[2] = -e.x * d;
-    values[4 + editor.layers.length] = e.y * d;
-    return values;
+  function definirOrientacao(vista, q, camadas = 1) {
+    const e = new T.Euler().setFromQuaternion(q);
+    vista[1] = -e.z / GRAUS;
+    vista[2] = -e.x / GRAUS;
+    vista[4 + camadas] = e.y / GRAUS;
+    return vista;
   }
-  function interpolateView(from, to, t) {
-    if (t >= 1) return to.slice();
-    const values = Array.from(
-      { length: Math.max(from.length, to.length) },
-      (_, i) => (from[i] ?? 0) * (1 - t) + (to[i] ?? 0) * t
+  function interpolarVista(de, para, t, camadas = 1) {
+    if (t >= 1) return para.slice();
+    const vista = Array.from(
+      { length: Math.max(de.length, para.length) },
+      (_, i) => (de[i] ?? 0) * (1 - t) + (para[i] ?? 0) * t
     );
-    return setOrientation(values, orientation(from).slerp(orientation(to), t));
+    return definirOrientacao(vista, orientacao(de, camadas).slerp(orientacao(para, camadas), t), camadas);
   }
+
+  // src/viewport/orbit.js
+  var orientation = (values) => orientacao(values, editor.layers.length);
+  var setOrientation = (values, q) => definirOrientacao(values, q, editor.layers.length);
+  var interpolateView = (from, to, t) => interpolarVista(from, to, t, editor.layers.length);
   function orbitBy(dx, dy) {
     if (editor.lockHorizon) {
       editor.view[1] = ((editor.view[1] + dx * 0.45 + 180) % 360 + 360) % 360 - 180;
@@ -20291,7 +23322,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     const distance = Math.hypot(dx, dy);
     if (!distance) return;
     const radius = Math.max(110, Math.min(stage.clientWidth, stage.clientHeight) * 0.34);
-    const delta = new T.Quaternion().setFromAxisAngle(vec(dy / distance, dx / distance, 0), distance / radius);
+    const delta = new T2.Quaternion().setFromAxisAngle(vec2(dy / distance, dx / distance, 0), distance / radius);
     setOrientation(editor.view, delta.multiply(editor.drag.q).normalize());
   }
   function pan(x, y) {
@@ -20362,10 +23393,10 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
   function transformSelection(dx, dy) {
     const angle = Math.hypot(dx, dy);
     if (!angle) return;
-    const delta = new T.Quaternion().setFromAxisAngle(vec(dy / angle, dx / angle, 0), angle / 180);
+    const delta = new T2.Quaternion().setFromAxisAngle(vec2(dy / angle, dx / angle, 0), angle / 180);
     for (const { o, parent, q } of editor.drag.objects) {
       const local = parent.clone().invert().multiply(delta).multiply(parent).multiply(q);
-      const rot = new T.Euler().setFromQuaternion(local, "ZXY");
+      const rot = new T2.Euler().setFromQuaternion(local, "ZXY");
       o.lean = rot.x * 180 / Math.PI;
       o.bank = rot.y * 180 / Math.PI;
       o.turn = -rot.z * 180 / Math.PI;
@@ -20388,7 +23419,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     if (hit?.o && !chosenSolids().length) select("solid", hit.i, hit.o.id);
     editor.drag.objects = freeSolids().map(({ o }) => {
       const mesh = editor.engine.solids.get(o.id);
-      return { o, q: mesh.quaternion.clone(), parent: mesh.parent.getWorldQuaternion(new T.Quaternion()) };
+      return { o, q: mesh.quaternion.clone(), parent: mesh.parent.getWorldQuaternion(new T2.Quaternion()) };
     });
     if (!editor.drag.objects.length)
       feedback(chosenSolids().length ? "Bloqueado. Use L para desbloquear" : "Selecione um objeto 3D para girar", true);
@@ -20537,11 +23568,11 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     return best;
   }
   function arcPoints(center, a, b, r, steps = 12) {
-    const A = unit(a), B = unit(b), cos3 = Math.max(-1, Math.min(1, dot(A, B))), theta = Math.acos(cos3);
+    const A = unit(a), B = unit(b), cos5 = Math.max(-1, Math.min(1, dot(A, B))), theta = Math.acos(cos5);
     if (theta < 1e-6) return [add2(center, scale(A, r))];
-    const sin3 = Math.sin(theta);
+    const sin5 = Math.sin(theta);
     return Array.from({ length: steps + 1 }, (_, i) => {
-      const u = i / steps, w = add2(scale(A, Math.sin((1 - u) * theta) / sin3), scale(B, Math.sin(u * theta) / sin3));
+      const u = i / steps, w = add2(scale(A, Math.sin((1 - u) * theta) / sin5), scale(B, Math.sin(u * theta) / sin5));
       return add2(center, scale(w, r));
     });
   }
@@ -20556,7 +23587,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     return n(mw * 1e3, 0) + " \xB5W";
   }
 
-  // src/optics/space.js
+  // ../../src/lib/cenas3d/optics/space.js
   var AXIS5 = 60;
   var dot2 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   var cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -20628,10 +23659,10 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         return [s[0] / l, s[1] / l];
       };
       out.faces = V.map((v, i) => {
-        const w = V[(i + 1) % n], N = en[i];
+        const w = V[(i + 1) % n], N2 = en[i];
         const a = [v[0], v[1], z0], b = [w[0], w[1], z0];
         const n0 = vn(i - 1, i), n1 = vn(i + 1, i);
-        return { p: P2(a), n: D([N[0], N[1], 0]), a: P2(a), b: P2(b), n0: D([n0[0], n0[1], 0]), n1: D([n1[0], n1[1], 0]) };
+        return { p: P2(a), n: D([N2[0], N2[1], 0]), a: P2(a), b: P2(b), n0: D([n0[0], n0[1], 0]), n1: D([n1[0], n1[1], 0]) };
       });
       const cx = V.reduce((s, v) => s + v[0], 0) / n, cy = V.reduce((s, v) => s + v[1], 0) / n;
       out.faces.push({ p: P2([cx, cy, z0]), n: D([0, 0, -1]) }, { p: P2([cx, cy, z1]), n: D([0, 0, 1]) });
@@ -21034,15 +24065,15 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map((m) => m.clone()) : mesh.material.clone();
       const colors2 = [].concat(mesh.material).map((m) => m.color?.clone());
       const pos = mesh.position.clone(), scale2 = mesh.scale.clone(), quat = mesh.quaternion.clone();
-      const size = mesh.geometry.boundingBox || new T.Box3().setFromBufferAttribute(mesh.geometry.attributes.position);
-      const step = Math.max(...size.getSize(vec()).toArray()) / 100 || 0.01;
+      const size = mesh.geometry.boundingBox || new T2.Box3().setFromBufferAttribute(mesh.geometry.attributes.position);
+      const step = Math.max(...size.getSize(vec2()).toArray()) / 100 || 0.01;
       parts.push({
         name: mesh.name || mesh.parent.name || "Pe\xE7a " + (id + 1),
         mesh,
         update() {
           const p = o.parts?.[id] || {};
           mesh.visible = p.visible !== false;
-          mesh.position.copy(pos).addScaledVector(vec(p.x || 0, p.y || 0, p.z || 0), step);
+          mesh.position.copy(pos).addScaledVector(vec2(p.x || 0, p.y || 0, p.z || 0), step);
           mesh.scale.copy(scale2).multiplyScalar((p.size ?? 100) / 100);
           mesh.quaternion.copy(quat);
           mesh.rotateY((p.turn || 0) * Math.PI / 180);
@@ -21308,10 +24339,10 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
   }
   var rotationFields = (key3) => ["turn", "lean", "bank"].includes(key3);
   function setupFields() {
-    for (const [parent, key3, title, min3, max3] of fields) {
+    for (const [parent, key3, title, min4, max4] of fields) {
       $(parent).insertAdjacentHTML(
         "beforeend",
-        `<div class="field"><label for="obj-${key3}">${title}</label><input id="num-${key3}" type="number" step="any" min="${min3}" max="${max3}" aria-label="${title}, valor exato"><input id="obj-${key3}" type="range" min="${min3}" max="${max3}"></div>`
+        `<div class="field"><label for="obj-${key3}">${title}</label><input id="num-${key3}" type="number" step="any" min="${min4}" max="${max4}" aria-label="${title}, valor exato"><input id="obj-${key3}" type="range" min="${min4}" max="${max4}"></div>`
       );
       const range2 = $("obj-" + key3), number = $("num-" + key3);
       if (rotationFields(key3)) range2.step = "0.1";
@@ -21324,13 +24355,13 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       range2.onchange = commit;
       number.oninput = () => {
         const value = number.valueAsNumber;
-        if (value >= min3 && value <= max3) apply(value);
+        if (value >= min4 && value <= max4) apply(value);
       };
       number.onchange = () => {
         const o = selectedSolid();
         if (o && number.dataset.object === o.id) {
           const value = number.valueAsNumber;
-          number.value = Number.isFinite(value) ? Math.max(min3, Math.min(max3, value)) : Math.round(o[key3] ?? 0);
+          number.value = Number.isFinite(value) ? Math.max(min4, Math.min(max4, value)) : Math.round(o[key3] ?? 0);
           apply(+number.value);
         }
         commit();
@@ -21414,26 +24445,26 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     };
   }
   function buildFixture(rotor, o) {
-    const g3 = new T.Group();
+    const g3 = new T2.Group();
     rotor.add(g3);
     g3.scale.setScalar(1 / 80);
     const metal = 9347771, dark = 2569544, black = 1516344;
     function mesh(geometry, c, x, y, z) {
-      const m = new T.Mesh(geometry, new T.MeshStandardMaterial({ color: c, metalness: 0.32, roughness: 0.36 }));
+      const m = new T2.Mesh(geometry, new T2.MeshStandardMaterial({ color: c, metalness: 0.32, roughness: 0.36 }));
       m.position.set(x, y, z);
       g3.add(m);
       return m;
     }
     const box = (w, d, h, c, x, y, z) => mesh(new lib3.RoundedBoxGeometry(w, d, h, 2, Math.min(1.6, w / 6, d / 6, h / 6)), c, x, y, z);
     function drum(r, h, c, x, y, z, axial = false) {
-      const geo = new T.CylinderGeometry(r, r, h, 36);
+      const geo = new T2.CylinderGeometry(r, r, h, 36);
       if (axial) geo.rotateZ(Math.PI / 2);
       else geo.rotateX(Math.PI / 2);
       return mesh(geo, c, x, y, z);
     }
     if (o.fixture === "table") {
       box(456, 296, 17, black, 0, 0, -13);
-      const plate2 = new T.Shape();
+      const plate2 = new T2.Shape();
       plate2.moveTo(-228, -148);
       plate2.lineTo(228, -148);
       plate2.lineTo(228, 148);
@@ -21441,12 +24472,12 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       plate2.closePath();
       for (let x = -14; x <= 14; x++) {
         for (let y = -9; y <= 9; y++) {
-          const hole = new T.Path();
+          const hole = new T2.Path();
           hole.absarc(x * 15, y * 15, 1.75, 0, Math.PI * 2, true);
           plate2.holes.push(hole);
         }
       }
-      const plateGeometry = new T.ExtrudeGeometry(plate2, {
+      const plateGeometry = new T2.ExtrudeGeometry(plate2, {
         depth: 6,
         bevelEnabled: false,
         curveSegments: 16
@@ -21470,13 +24501,13 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       drum(5, 3, 16720161, 45, 0, 60, true).material.emissive.setHex(14684690);
       drum(3, 2, 2748573, 24, 0, 77).material.emissive.setHex(39271);
     } else if (o.fixture === "lens") {
-      mesh(new T.TorusGeometry(29, 4.2, 12, 64).rotateY(Math.PI / 2), dark, 0, 0, 60);
-      mesh(new T.TorusGeometry(25, 1.5, 10, 64).rotateY(Math.PI / 2), metal, 0, 0, 60);
-      const lens = mesh(new T.SphereGeometry(25, 48, 24), 7986687, 0, 0, 60);
+      mesh(new T2.TorusGeometry(29, 4.2, 12, 64).rotateY(Math.PI / 2), dark, 0, 0, 60);
+      mesh(new T2.TorusGeometry(25, 1.5, 10, 64).rotateY(Math.PI / 2), metal, 0, 0, 60);
+      const lens = mesh(new T2.SphereGeometry(25, 48, 24), 7986687, 0, 0, 60);
       lens.scale.x = 0.24;
       Object.assign(lens.material, { transparent: true, opacity: 0.29, depthWrite: false });
     } else if (o.fixture === "mirror") {
-      const frame3 = new T.Group();
+      const frame3 = new T2.Group();
       g3.add(frame3);
       for (const part of [box(5, 53, 47, black, 3, 0, 60), box(1, 48, 42, 10216957, 0, 0, 60)]) frame3.attach(part);
       frame3.rotation.z = -Math.PI / 4;
@@ -21490,7 +24521,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     }
   }
 
-  // src/catalog/data.js
+  // ../../src/lib/cenas3d/catalog/data.js
   var solidBase = (x = 0, y = 0) => ({
     kind: 0,
     x,
@@ -21504,7 +24535,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     lean: 0,
     material: "matte"
   });
-  function makeItem(id, { x = 0, y = 0, lift = 0, size, turn = 0, name, params, locked, color } = {}) {
+  function makeItem(id, { x = 0, y = 0, lift = 0, size, turn = 0, name, params, locked, color, desenho, imagem: imagem2 } = {}) {
     const def = items.get(id);
     if (!def) throw Error("Pe\xE7a desconhecida: " + id);
     return {
@@ -21516,7 +24547,9 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       lift,
       turn,
       params: { ...defaultsOf(def), ...params },
-      ...locked || def.locked ? { locked: true } : null
+      ...locked || def.locked ? { locked: true } : null,
+      ...desenho && { desenho },
+      ...imagem2 && { imagem: imagem2 }
     };
   }
   var layerBase = (name) => ({ uid: crypto.randomUUID(), name, items: [], visible: true, base: false });
@@ -21560,6 +24593,21 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       beam(stops, color = "#ff233f", animate = true) {
         const anchors = stops.map(([o, at]) => anchor(o, at));
         l.marks.push({ id: crypto.randomUUID(), type: "beam", color, animate, anchors });
+      },
+      /** Movimento entre duas peças. Cada ponta é a peça ou `[peça, [x, y, z]]`; sem ponto, vale o centro da base. */
+      flow(de, para, { efeito = "caminho", largura = 44, densidade = 60, velocidade = 4, idaEVolta = false, cor = "#4053bb" } = {}) {
+        const ponta = (p) => anchor(...Array.isArray(p) ? p : [p, [0, 0, 0]]);
+        l.marks.push({
+          id: crypto.randomUUID(),
+          type: "flow",
+          color: cor,
+          anchors: [ponta(de), ponta(para)],
+          efeito,
+          largura,
+          densidade,
+          velocidade,
+          idaEVolta
+        });
       },
       step(name, view2 = {}, changes = [], meta = null) {
         const values = stepValues(view2);
@@ -21804,10 +24852,10 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       editor.partIndex = +e.target.value;
       syncParts();
     };
-    for (const [key3, label, min3, max3] of partControls) {
+    for (const [key3, label, min4, max4] of partControls) {
       $("partAxes").insertAdjacentHTML(
         "beforeend",
-        `<label for="part-${key3}">${label}<output></output></label><input id="part-${key3}" type="range" min="${min3}" max="${max3}">`
+        `<label for="part-${key3}">${label}<output></output></label><input id="part-${key3}" type="range" min="${min4}" max="${max4}">`
       );
       const input = $("part-" + key3);
       input.oninput = () => updatePart(key3, +input.value);
@@ -22744,11 +25792,11 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     };
     for (const key3 of ["organic", "surface"]) {
       const current2 = key3 === "organic" ? selectedShape : selectedSolid;
-      for (const [name, title, max3] of modifiers) {
+      for (const [name, title, max4] of modifiers) {
         const id = key3 + name;
         $(key3).insertAdjacentHTML(
           "beforeend",
-          '<label for="' + id + '">' + title + '<output></output></label><input id="' + id + '" type="range" min="0" max="' + max3 + '">'
+          '<label for="' + id + '">' + title + '<output></output></label><input id="' + id + '" type="range" min="0" max="' + max4 + '">'
         );
         $(id).oninput = () => {
           current2()[name] = +$(id).value;
@@ -22971,6 +26019,94 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       angle
     );
     while (overlay.children.length > n) overlay.lastChild.remove();
+  }
+
+  // src/motion/model.js
+  function expression(source) {
+    const formula2 = compilar(source, ["t"]);
+    return (t) => formula2({ t });
+  }
+  var sessions = /* @__PURE__ */ new WeakMap();
+  function player(m) {
+    if (!sessions.has(m)) sessions.set(m, { time: m.samples[0][0], playing: false, rate: 1 });
+    return sessions.get(m);
+  }
+  function sampleAt(m, t) {
+    const s = m.samples;
+    let a = 0, b = s.length - 1;
+    while (b - a > 1) {
+      const k = a + b >> 1;
+      if (s[k][0] > t) b = k;
+      else a = k;
+    }
+    const lerp2 = (i, j2) => vec2(...s[j2].slice(1)).sub(vec2(...s[i].slice(1))).divideScalar(s[j2][0] - s[i][0]);
+    const p = vec2(...s[a].slice(1)).addScaledVector(lerp2(a, b), t - s[a][0]);
+    const j = Math.max(1, Math.min(s.length - 2, a));
+    const acc = s.length === 2 ? vec2() : lerp2(j, j + 1).sub(lerp2(j - 1, j)).multiplyScalar(2 / (s[j + 1][0] - s[j - 1][0]));
+    const v = lerp2(a, b).addScaledVector(acc, t - (s[a][0] + s[b][0]) / 2);
+    return { p, v, acc, a };
+  }
+  usarLeitorTikz((fonte) => lib3.compile(fonte).figura);
+  function readTikz(text) {
+    const { figura, avisos } = lib3.compile(text);
+    const { curvas, pontos } = desenhoDaFigura(figura);
+    return {
+      paths: curvas.map((c) => ({ pts: c.pontos, name: c.nome, color: c.cor, arrow: c.seta })),
+      markers: pontos.map((p) => ({ point: p.ponto, r: p.raio, text: p.texto })),
+      warnings: avisos.map((a) => a.mensagem).join(" ")
+    };
+  }
+  function buildMotion(config) {
+    const m = { ...config, path: true, trail: true, velocity: true, accel: false, grid: true, paths: [], markers: [] };
+    let { method, t0, t1 } = m;
+    if (method !== "csv" && (!Number.isFinite(t1 - t0) || t1 <= t0)) throw Error("O fim deve ser posterior ao in\xEDcio.");
+    if (method === "formula") {
+      const f = m.formulas.map(expression);
+      m.samples = Array.from({ length: 401 }, (_, i) => {
+        const t = t0 + (t1 - t0) * i / 400;
+        return [t, ...f.map((fn) => fn(t))];
+      });
+    } else if (method === "csv") {
+      const rows = m.data.trim().split(/\r?\n/).filter(Boolean);
+      if (/^t[,;\s]/i.test(rows[0])) rows.shift();
+      m.samples = rows.map(
+        (row3) => row3.trim().split(/\s*[,;]\s*|\s+/).map((x) => x === "" ? NaN : Number(x))
+      );
+    } else {
+      if (method === "tikz") {
+        if (config.converted) Object.assign(m, config.converted);
+        else Object.assign(m, readTikz(m.data));
+        delete m.converted;
+      } else m.paths = penPaths();
+      const points = m.paths[m.pathIndex]?.pts;
+      if (!points && m.markers.length) {
+        m.static = true;
+        m.samples = [
+          [0, ...m.markers[0].point],
+          [1, ...m.markers[0].point]
+        ];
+      } else {
+        if (!points) throw Error("Desenhe um tra\xE7o \xE0 m\xE3o livre na camada ou selecione outro caminho.");
+        const arc = [0];
+        for (let i = 1; i < points.length; i++)
+          arc.push(arc.at(-1) + vec2(...points[i]).distanceTo(vec2(...points[i - 1])));
+        m.samples = points.map((p, i) => [t0 + (t1 - t0) * arc[i] / arc.at(-1), ...p]).filter((p, i, a) => !i || p[0] > a[i - 1][0]);
+      }
+    }
+    const s = m.samples;
+    if (s.length < 2 || s.length > 6e3 || s.some(
+      (p, i) => p.length !== 4 || p.some((v) => !Number.isFinite(v) || Math.abs(v) > 1e7) || i && p[0] <= s[i - 1][0]
+    ))
+      throw Error("Use de 2 a 6000 amostras finitas em tempo crescente. Formato t,x,y,z.");
+    m.t0 = s[0][0];
+    m.t1 = s.at(-1)[0];
+    return m;
+  }
+  function penPaths() {
+    return activeLayer().items.filter((s) => s.type === "pen").map((s, i) => ({
+      name: "Tra\xE7o " + (i + 1),
+      pts: s.points.map(([x, y]) => [(s.x + x * s.w) / 40, (400 - s.y - y * s.h) / 40, 0])
+    }));
   }
 
   // src/motion/panel.js
@@ -23259,7 +26395,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     const scale2 = Math.min(stage.clientWidth / 725, (stage.clientHeight - (stage.clientWidth < 620 ? 160 : 110)) / extent) * zoom / 100;
     const top = stage.clientWidth < 620 ? 0.56 : 0.52;
     const q = orientation(editor.view);
-    const normal = vec(0, 0, 1).applyQuaternion(q);
+    const normal = vec2(0, 0, 1).applyQuaternion(q);
     const panX = editor.view[5 + editor.layers.length] || 0, panY = editor.view[6 + editor.layers.length] || 0;
     editor.cameraProjection = { scale: scale2, top, q, depths, panX, panY };
     $("shadow").style.transform = "translate(" + panX * stage.clientWidth + "px," + panY * stage.clientHeight + "px)";
@@ -23589,7 +26725,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     new ResizeObserver(renderEditor).observe(stage);
   }
 
-  // src/catalog/mount.js
+  // ../../src/lib/cenas3d/catalog/mount.js
   var clocks = /* @__PURE__ */ new Map();
   var still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   function dispose(root) {
@@ -23603,9 +26739,9 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     });
     root.clear();
   }
-  function mountItem(rotor, o, l) {
+  function mountItem(rotor, o, l, relogios = clocks) {
     const def = itemOf(o);
-    if (!clocks.has(o.id)) clocks.set(o.id, 0);
+    if (!relogios.has(o.id)) relogios.set(o.id, 0);
     let step = null, last2 = null, kitRoot = null;
     function refresh3() {
       dispose(rotor);
@@ -23615,14 +26751,14 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       kitRoot = g3;
       const kit = makeKit(g3);
       step = def.build(kit, valuesOf(o), o) || null;
-      step?.(still() ? def.still ?? 0 : clocks.get(o.id), 0);
+      step?.(still() ? def.still ?? 0 : relogios.get(o.id), 0);
     }
     function tick(now) {
       const dt = last2 == null ? 0 : Math.max(0, Math.min(0.05, now - last2));
       last2 = now;
       if (!step || o.paused || o.hidden || !l.visible || still()) return false;
-      clocks.set(o.id, clocks.get(o.id) + dt);
-      step(clocks.get(o.id), dt);
+      relogios.set(o.id, relogios.get(o.id) + dt);
+      step(relogios.get(o.id), dt);
       return true;
     }
     refresh3();
@@ -23636,8 +26772,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       }
     };
   }
-  function restartItem(o) {
-    clocks.set(o.id, 0);
+  function restartItem(o, relogios = clocks) {
+    relogios.set(o.id, 0);
   }
 
   // src/catalog/panel.js
@@ -23664,12 +26800,13 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       row3.append(p.label, select2);
       return row3;
     }
-    const input = document.createElement("input");
+    const input = document.createElement(p.lines ? "textarea" : "input");
     input.id = id;
     row3.append(p.label, input);
     if (p.min == null) {
       const flag = typeof p.value === "boolean";
-      input.type = flag ? "checkbox" : "text";
+      if (p.lines) Object.assign(input, { rows: p.lines, spellcheck: false });
+      else input.type = flag ? "checkbox" : "text";
       if (!flag) input.maxLength = p.max ?? 40;
       input.oninput = () => change2(p.key, flag ? input.checked : input.value);
       input.onchange = commit;
@@ -23730,7 +26867,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     for (const p of def.params || []) {
       const input = $(fieldId(p)), number = $(fieldId(p) + "-number");
       if (input.type === "checkbox") input.checked = values[p.key];
-      else if (input !== document.activeElement || input.type !== "text") input.value = values[p.key];
+      else if (input !== document.activeElement || !["text", "textarea"].includes(input.type)) input.value = values[p.key];
       if (number && number !== document.activeElement) number.value = Math.round(values[p.key] * 1e6) / 1e6;
       const row3 = input.closest("#itemFields > *");
       row3.hidden = !!p.when && !p.when(values);
@@ -24033,6 +27170,29 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     });
   }
 
+  // ../../src/lib/cenas3d/transicao.js
+  function entre2(def, key3, de, para, t) {
+    if (t === 1 || typeof para !== "number") return t < 0.5 ? de : para;
+    const valor = de + (para - de) * t;
+    return def.params.find((p) => p.key === key3)?.step === 1 ? Math.round(valor) : valor;
+  }
+  function transicaoDeParametros(objetos, etapa, refazer) {
+    const mudancas = [];
+    for (const o of objetos) {
+      const para = itemOf(o) && etapa.params?.[o.id];
+      if (!para) continue;
+      const de = valuesOf(o);
+      if (Object.keys(para).some((key3) => para[key3] !== de[key3])) mudancas.push([o, de, para]);
+    }
+    return (t) => {
+      for (const [o, de, para] of mudancas) {
+        o.params = { ...de };
+        for (const key3 in para) o.params[key3] = entre2(itemOf(o), key3, de[key3], para[key3], t);
+        refazer(o.id);
+      }
+    };
+  }
+
   // src/timeline/cues.js
   function captureTimes() {
     return Object.fromEntries(
@@ -24050,14 +27210,11 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         const to = frame3.appearances?.[o.id];
         if (to) morphs.push([o, visualValues(o), to]);
       }
-    const changes = [];
-    for (const l of editor.layers)
-      for (const o of l.objects || []) {
-        const to = itemOf(o) && frame3.params?.[o.id];
-        if (!to) continue;
-        const from = valuesOf(o);
-        if (Object.keys(to).some((key3) => to[key3] !== from[key3])) changes.push([o, from, to]);
-      }
+    const advanceParams = transicaoDeParametros(
+      editor.layers.flatMap((l) => l.objects || []),
+      frame3,
+      (id) => editor.engine.refreshItem(id)
+    );
     for (const l of editor.layers) {
       const m = l.motion, f = frame3.times?.[l.uid];
       if (!m || f == null) continue;
@@ -24068,18 +27225,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     return (t) => {
       for (const [state, from, to] of tracks) state.time = from + (to - from) * t;
       for (const [o, from, to] of morphs) for (const key3 in to) o[key3] = from[key3] + (to[key3] - from[key3]) * t;
-      for (const [o, from, to] of changes) {
-        o.params = { ...from };
-        for (const key3 in to) o.params[key3] = between(itemOf(o), key3, from[key3], to[key3], t);
-        editor.engine.refreshItem(o.id);
-      }
+      advanceParams(t);
     };
-  }
-  function between(def, key3, from, to, t) {
-    const p = def.params.find((p2) => p2.key === key3);
-    if (t === 1 || typeof to !== "number") return t < 0.5 ? from : to;
-    const value = from + (to - from) * t;
-    return p?.step === 1 ? Math.round(value) : value;
   }
   function visualValues(o) {
     return { warp: o.warp || 0, soft: o.soft || 0, alpha: o.alpha ?? 100, seed: o.seed || 0 };
@@ -24375,39 +27522,39 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
   // src/motion/renderer.js
   function mountMotion(group, l, animations, solids2) {
     const m = l.motion, playerState = player(m), s = m.samples;
-    const view2 = new T.Group();
+    const view2 = new T2.Group();
     group.add(view2);
-    const pts = s.map((a) => vec(...a.slice(1)));
-    const box = new T.Box3().expandByPoint(vec());
+    const pts = s.map((a) => vec2(...a.slice(1)));
+    const box = new T2.Box3().expandByPoint(vec2());
     for (const p of pts) box.expandByPoint(p);
-    for (const path of m.paths) for (const p of path.pts) box.expandByPoint(vec(...p));
-    for (const mark of m.markers) box.expandByPoint(vec(...mark.point));
-    const center = box.getCenter(vec()), unit3 = 365 / (Math.max(...box.getSize(vec()).toArray()) || 1);
+    for (const path of m.paths) for (const p of path.pts) box.expandByPoint(vec2(...p));
+    for (const mark of m.markers) box.expandByPoint(vec2(...mark.point));
+    const center = box.getCenter(vec2()), unit3 = 365 / (Math.max(...box.getSize(vec2()).toArray()) || 1);
     view2.position.set(-center.x * unit3, -center.y * unit3, hasThickness(l) ? 12 - box.min.z * unit3 : -center.z * unit3);
     view2.scale.setScalar(unit3);
     const radius = 1 / unit3;
     function stroke(points, color, opacity = 1) {
-      const line = new T.Line(
-        new T.BufferGeometry().setFromPoints(points),
-        new T.LineBasicMaterial({ color, transparent: true, opacity })
+      const line = new T2.Line(
+        new T2.BufferGeometry().setFromPoints(points),
+        new T2.LineBasicMaterial({ color, transparent: true, opacity })
       );
       view2.add(line);
       return line;
     }
     function tube(points, color, thickness) {
-      const geometry = new T.TubeGeometry(
-        new T.CatmullRomCurve3(points),
+      const geometry = new T2.TubeGeometry(
+        new T2.CatmullRomCurve3(points),
         Math.min(700, Math.max(12, points.length * 2)),
         thickness * radius,
         8,
         false
       );
-      const line = new T.Mesh(geometry, new T.MeshBasicMaterial({ color }));
+      const line = new T2.Mesh(geometry, new T2.MeshBasicMaterial({ color }));
       view2.add(line);
       return line;
     }
     function sphere(r, color) {
-      const ball2 = new T.Mesh(new T.SphereGeometry(r, 32, 24), new T.MeshStandardMaterial({ color, roughness: 0.36 }));
+      const ball2 = new T2.Mesh(new T2.SphereGeometry(r, 32, 24), new T2.MeshStandardMaterial({ color, roughness: 0.36 }));
       view2.add(ball2);
       return ball2;
     }
@@ -24420,9 +27567,9 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       ctx.fillStyle = color;
       ctx.textAlign = "center";
       ctx.fillText(text, 128, 34, 248);
-      const texture = new T.CanvasTexture(cv);
-      texture.colorSpace = T.SRGBColorSpace;
-      const sprite = new T.Sprite(new T.SpriteMaterial({ map: texture, depthTest: false }));
+      const texture = new T2.CanvasTexture(cv);
+      texture.colorSpace = T2.SRGBColorSpace;
+      const sprite = new T2.Sprite(new T2.SpriteMaterial({ map: texture, depthTest: false }));
       sprite.scale.set(145 * radius, 27 * radius, 1);
       sprite.position.copy(point2);
       sprite.renderOrder = 20;
@@ -24430,16 +27577,16 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     }
     if (m.grid) {
       const size = 400 * radius;
-      const grid = new T.GridHelper(size, 16, 10728399, 11913182);
+      const grid = new T2.GridHelper(size, 16, 10728399, 11913182);
       grid.rotation.x = Math.PI / 2;
       grid.position.set(center.x, center.y, 0);
       grid.material.transparent = true;
       grid.material.opacity = 0.43;
       view2.add(grid);
       ["X", "Y", "Z"].forEach((name, k) => {
-        const axis = vec().setComponent(k, 1), color = ["#c94c44", "#178a72", "#4157cc"][k];
+        const axis = vec2().setComponent(k, 1), color = ["#c94c44", "#178a72", "#4157cc"][k];
         const end = box.max.getComponent(k) + 32 * radius, start = box.min.getComponent(k) - 14 * radius;
-        const arrow = new T.ArrowHelper(
+        const arrow = new T2.ArrowHelper(
           axis,
           axis.clone().multiplyScalar(start),
           end - start,
@@ -24453,15 +27600,15 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     }
     m.paths.forEach((line, i) => {
       if (i === m.pathIndex && !m.path) return;
-      const points = line.pts.map((p) => vec(...p));
+      const points = line.pts.map((p) => vec2(...p));
       stroke(points, line.color || "#654be8");
       if (line.arrow) {
         const a = points.at(-2), b = points.at(-1), d = b.clone().sub(a);
-        view2.add(new T.ArrowHelper(d.clone().normalize(), a, d.length(), line.color, 9 * radius, 5 * radius));
+        view2.add(new T2.ArrowHelper(d.clone().normalize(), a, d.length(), line.color, 9 * radius, 5 * radius));
       }
     });
     for (const mark of m.markers) {
-      const p = vec(...mark.point);
+      const p = vec2(...mark.point);
       if (mark.text) label(mark.text, p, "#27344b");
       else sphere(mark.r || 3 * radius, "#654be8").position.copy(p);
     }
@@ -24484,14 +27631,14 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       if (!m[axis]) continue;
       const project = (p) => p.clone().setComponent(k, 0);
       stroke(pts.map(project), color, 0.63);
-      projections.push({ project, ball: sphere(4 * radius, color), link: stroke([vec(), vec()], color, 0.55) });
+      projections.push({ project, ball: sphere(4 * radius, color), link: stroke([vec2(), vec2()], color, 0.55) });
     }
     const solid = solids2.get(m.body);
     const ball = solid || sphere(10 * radius, "#ff6c25");
     if (!solid) outlined.push(ball);
     for (const node of outlined) node.userData.outlined = true;
     const arrows = ["#128561", "#e34459", "#354fc1"].map((color) => {
-      const arrow = new T.ArrowHelper(vec(1, 0, 0), vec(), 1, color);
+      const arrow = new T2.ArrowHelper(vec2(1, 0, 0), vec2(), 1, color);
       view2.add(arrow);
       return arrow;
     });
@@ -24526,7 +27673,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       }
       vector(0, p, v, m.velocity, 88 * radius / maxV);
       vector(1, p, acc, m.accel, 78 * radius / maxA);
-      vector(2, vec(), p, m.position, 1);
+      vector(2, vec2(), p, m.position, 1);
       if (l === activeLayer()) showValues(m, state, p, v, acc);
       return state.playing && l.visible;
     });
@@ -24534,12 +27681,12 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
 
   // src/objects/annotations.js
   function makeAnnotations(scene, camera2, planes, solids2) {
-    const rig = new T.Group();
+    const rig = new T2.Group();
     scene.add(rig);
     const entries = [];
     let chosen = /* @__PURE__ */ new Set();
     function mesh(geometry, color, opacity = 1) {
-      const m = new T.Mesh(geometry, new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+      const m = new T2.Mesh(geometry, new T2.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
       m.renderOrder = 40;
       rig.add(m);
       return m;
@@ -24584,11 +27731,11 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
             };
             entries.push({ l, m, b, leader });
           } else {
-            const points = m.anchors.map(() => mesh(new T.SphereGeometry(3, 14, 10), m.color));
+            const points = m.anchors.map(() => mesh(new T2.SphereGeometry(3, 14, 10), m.color));
             const beams = m.anchors.slice(1).map(
-              () => [1, 3, 6].map((r, j) => mesh(new T.CylinderGeometry(r, r, 1, 10), m.color, [1, 0.23, 0.075][j]))
+              () => [1, 3, 6].map((r, j) => mesh(new T2.CylinderGeometry(r, r, 1, 10), m.color, [1, 0.23, 0.075][j]))
             );
-            const pulse = mesh(new T.SphereGeometry(2.7, 12, 10), 16777215);
+            const pulse = mesh(new T2.SphereGeometry(2.7, 12, 10), 16777215);
             pulse.renderOrder = 41;
             entries.push({ l, m, points, beams, pulse });
           }
@@ -24599,7 +27746,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       const node = a.object ? a.part == null ? holder?.children[0] : holder?.userData.parts?.[a.part]?.mesh : planes[editor.layers.findIndex((l) => l.uid === a.layer)]?.children[0];
       if (!node) return null;
       for (let p = node; p; p = p.parent) if (!p.visible) return null;
-      return node.localToWorld(vec(...a.point));
+      return node.localToWorld(vec2(...a.point));
     }
     function paint(ms) {
       let animating = false;
@@ -24644,7 +27791,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
             ray.material.color.set(m.color);
             ray.position.lerpVectors(path[i - 1], path[i], 0.5);
             ray.scale.y = length2;
-            ray.quaternion.setFromUnitVectors(vec(0, 1, 0), d.normalize());
+            ray.quaternion.setFromUnitVectors(vec2(0, 1, 0), d.normalize());
           }
         });
         pulse.visible = m.animate && total > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -24692,15 +27839,15 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
   // src/viewport/blur.js
   function softRenderer(renderer, scene, camera2) {
     const targets = [0, 1].map(
-      () => new T.WebGLRenderTarget(1, 1, { minFilter: T.LinearFilter, magFilter: T.LinearFilter })
+      () => new T2.WebGLRenderTarget(1, 1, { minFilter: T2.LinearFilter, magFilter: T2.LinearFilter })
     );
-    const screen = new T.Scene(), ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    const mat = new T.ShaderMaterial({
+    const screen = new T2.Scene(), ortho = new T2.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const mat = new T2.ShaderMaterial({
       depthTest: false,
       depthWrite: false,
       transparent: true,
       premultipliedAlpha: true,
-      uniforms: { image: { value: null }, direction: { value: new T.Vector2() }, finalPass: { value: false } },
+      uniforms: { image: { value: null }, direction: { value: new T2.Vector2() }, finalPass: { value: false } },
       vertexShader: "varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}",
       fragmentShader: `uniform sampler2D image;
     uniform vec2 direction;
@@ -24721,8 +27868,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       gl_FragColor=rgba;
     }`
     });
-    screen.add(new T.Mesh(new T.PlaneGeometry(2, 2), mat));
-    const occluder = new T.MeshBasicMaterial({ colorWrite: false, side: T.DoubleSide });
+    screen.add(new T2.Mesh(new T2.PlaneGeometry(2, 2), mat));
+    const occluder = new T2.MeshBasicMaterial({ colorWrite: false, side: T2.DoubleSide });
     const samples = /* @__PURE__ */ new Map();
     return function paint(soft) {
       if (!soft.size) {
@@ -24780,24 +27927,24 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
   var CHOSEN = 1;
   var HOVERED = 2;
   function outlineRenderer(renderer, scene, camera2) {
-    const target = new T.WebGLRenderTarget(1, 1, { samples: 4 });
-    const tint = (color) => new T.MeshBasicMaterial({
+    const target = new T2.WebGLRenderTarget(1, 1, { samples: 4 });
+    const tint = (color) => new T2.MeshBasicMaterial({
       color,
-      side: T.DoubleSide,
-      blending: T.AdditiveBlending,
+      side: T2.DoubleSide,
+      blending: T2.AdditiveBlending,
       transparent: true,
       depthTest: false,
       depthWrite: false,
       toneMapped: false
     });
     const tints = { [CHOSEN]: tint(16711680), [HOVERED]: tint(65280) };
-    const screen = new T.Scene(), ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), size = new T.Vector2();
-    const mat = new T.ShaderMaterial({
+    const screen = new T2.Scene(), ortho = new T2.OrthographicCamera(-1, 1, 1, -1, 0, 1), size = new T2.Vector2();
+    const mat = new T2.ShaderMaterial({
       depthTest: false,
       depthWrite: false,
       transparent: true,
       premultipliedAlpha: true,
-      uniforms: { mask: { value: target.texture }, px: { value: new T.Vector2() } },
+      uniforms: { mask: { value: target.texture }, px: { value: new T2.Vector2() } },
       vertexShader: "varying vec2 coord;void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}",
       fragmentShader: `uniform sampler2D mask;
     uniform vec2 px;
@@ -24821,7 +27968,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       gl_FragColor=mix(c,vec4(.478,.412,.922,1.),hover);
     }`
     });
-    screen.add(new T.Mesh(new T.PlaneGeometry(2, 2), mat));
+    screen.add(new T2.Mesh(new T2.PlaneGeometry(2, 2), mat));
     scene.traverse((node) => node.isLight && node.layers.enableAll());
     return function paint(chosen, hovered2) {
       const groups = [
@@ -24858,7 +28005,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     };
   }
 
-  // src/optics/trace.js
+  // ../../src/lib/cenas3d/optics/trace.js
   var EPS = 1e-5;
   var DEG4 = Math.PI / 180;
   var add4 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -24905,8 +28052,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       }
       const t = num2 / dn;
       if (dn < 0) {
-        if (t > tIn) tIn = t, fIn = f;
-      } else if (t < tOut) tOut = t, fOut = f;
+        if (t > tIn) [tIn, fIn] = [t, f];
+      } else if (t < tOut) [tOut, fOut] = [t, f];
     }
     if (inside) return tOut > EPS ? { t: tOut, f: fOut } : null;
     return tIn > EPS && tIn < tOut ? { t: tIn, f: fIn } : null;
@@ -25057,7 +28204,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         const cur = curEl ? curEl.birefringent ? r.biref === "o" ? indexOf(curEl.birefringent.no ?? "calcita_o", r.lambda) : r.neff ?? indexOf(curEl.birefringent.no ?? "calcita_o", r.lambda) : indexOf(curEl.n, r.lambda) : 1;
         const len = bi < 0 ? escape : best;
         const b = add4(r.p, mul(r.d, len));
-        if (segments.length < maxSeg)
+        if (!src.hidden && segments.length < maxSeg)
           segments.push({ a: r.p, b, wavelength: r.lambda, power: r.power, rgb: r.rgb, radius: src.beam ?? 1, ...base2 });
         r.opl += len * cur;
         r.dslit += len;
@@ -25091,6 +28238,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
           pattern: r.pattern,
           distance: r.dslit,
           radius: src.beam ?? 1,
+          hidden: !!src.hidden,
           side: e.side,
           up: e.up,
           jones: r.E,
@@ -25202,7 +28350,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
                   })
                 );
                 let neff = no;
-                let dWave = r.d;
+                let dWave;
                 for (let it = 0; it < 5; it++) {
                   const etaE2 = 1 / neff;
                   const costE2 = Math.sqrt(Math.max(0, 1 - etaE2 * etaE2 * sin22));
@@ -25394,8 +28542,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
             }
             const L_km = (e.length ?? 100) / 1e3;
             const atten = e.attenuation ?? 0.2;
-            const T2 = 10 ** (-atten * L_km / 10);
-            const pOut = r.power * T2;
+            const T3 = 10 ** (-atten * L_km / 10);
+            const pOut = r.power * T3;
             const outAt = e.outAt || e.path?.[e.path.length - 1] || bp;
             const outNormal = e.outNormal || e.normal;
             if (e.path?.length >= 2) {
@@ -25437,7 +28585,10 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
           case "aperture": {
             const pass = Math.hypot(...q) <= (e.radius ?? Infinity) || e.outer != null && Math.hypot(...q) > e.outer;
             if (pass) after(next(clone(r, {})), "transmit");
-            else r.power = 0, note(r, e, "absorb", bp, angle);
+            else {
+              r.power = 0;
+              note(r, e, "absorb", bp, angle);
+            }
             break;
           }
           case "filter": {
@@ -25459,7 +28610,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         path.push(nd.entry);
         nd = nd.kids.reduce((m, k) => !m || k.power > m.power ? k : m, null);
       }
-      paths[id] = path;
+      if (!src.hidden) paths[id] = path;
     }
     return { segments, hits, paths };
   }
@@ -25473,19 +28624,19 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     return out;
   }
 
-  // src/optics/system.js
+  // ../../src/lib/cenas3d/optics/system.js
   var MIN_RADIUS = 1.2;
   var MAX_RADIUS = 5;
   var ABSORBERS = /* @__PURE__ */ new Set(["screen", "meter", "block"]);
   var glow2 = (power) => Math.max(0.2, Math.min(1, 0.62 + 0.2 * Math.log10(Math.max(power, 1e-6))));
   var round2 = (n) => Math.round(n * 1e3) / 1e3;
-  function makeOptics({ root, solids: solids2, planes, invalidate }) {
+  function makeOptics({ root, solids: solids2, planes, invalidate, layers: currentLayers, sizeOf = () => [1, 1] }) {
     const group = new T.Group();
     group.name = "luz";
     group.userData.beams = true;
     group.visible = false;
     root.add(group);
-    const unit3 = new T.CylinderGeometry(1, 1, 1, 8, 1, true), ball = new T.SphereGeometry(1, 12, 8), cone = new T.ConeGeometry(1, 2.6, 8);
+    const unit3 = new T.CylinderGeometry(1, 1, 1, 8, 1, true), ball = new T.SphereGeometry(1, 12, 8), cone2 = new T.ConeGeometry(1, 2.6, 8);
     const material = (opacity) => new T.MeshBasicMaterial({
       color: 16777215,
       transparent: opacity < 1,
@@ -25498,7 +28649,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       { geometry: unit3, material: material(1), mesh: null, size: 0 },
       { geometry: unit3, material: material(1), mesh: null, size: 0 },
       { geometry: ball, material: material(0.6), mesh: null, size: 0 },
-      { geometry: cone, material: material(0.95), mesh: null, size: 0 }
+      { geometry: cone2, material: material(0.95), mesh: null, size: 0 }
     ];
     const [halo, core, hot, spots, arrows] = layers;
     const tmp = {
@@ -25525,7 +28676,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     const byObject = /* @__PURE__ */ new Map(), lights = /* @__PURE__ */ new Map(), listeners = /* @__PURE__ */ new Set();
     function opticalObjects() {
       const out = [];
-      editor.layers.forEach((l, layer) => {
+      currentLayers().forEach((l, layer) => {
         for (const o of l.objects || []) {
           const def = itemOf(o);
           if (def?.optics) out.push({ o, def, layer, l });
@@ -25587,7 +28738,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     function draw() {
       const { segments, hits } = result;
       for (const layer of [halo, core, hot]) ensure2(layer, segments.length);
-      const spotList = hits.filter((h) => ABSORBERS.has(h.type));
+      const spotList = hits.filter((h) => !h.hidden && ABSORBERS.has(h.type));
       ensure2(spots, spotList.length);
       ensure2(arrows, segments.length);
       const tone = ([r, g3, b], level, white = 0) => {
@@ -25667,20 +28818,20 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       return planes[i].matrix.clone().invert();
     }
     function labToLayer(p, i) {
-      const l = editor.layers[i], q = new T.Vector3(...p).applyMatrix4(inverse2(i));
-      return { x: q.x / widthOf(l), y: -q.y / heightOf(l), lift: q.z };
+      const [width, height] = sizeOf(currentLayers()[i]), q = new T.Vector3(...p).applyMatrix4(inverse2(i));
+      return { x: q.x / width, y: -q.y / height, lift: q.z };
     }
     function layerToLab(p, i) {
-      const l = editor.layers[i];
+      const [width, height] = sizeOf(currentLayers()[i]);
       planes[i].updateMatrix();
-      return new T.Vector3(p.x * widthOf(l), -p.y * heightOf(l), p.lift ?? 0).applyMatrix4(planes[i].matrix).toArray();
+      return new T.Vector3(p.x * width, -p.y * height, p.lift ?? 0).applyMatrix4(planes[i].matrix).toArray();
     }
     function dispose2() {
       for (const layer of layers) layer.mesh?.dispose();
       for (const layer of layers) layer.material.dispose();
       unit3.dispose();
       ball.dispose();
-      cone.dispose();
+      cone2.dispose();
       group.removeFromParent();
       listeners.clear();
     }
@@ -25704,6 +28855,84 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     };
   }
 
+  // ../../src/lib/cenas3d/foco.js
+  var SEMPRE_VISIVEIS = /* @__PURE__ */ new Set(["opt-mesa", "opt-destaque"]);
+  var OPACIDADE_FORA = 0.16;
+  function original(material) {
+    return material.userData.semFoco ??= {
+      opacity: material.opacity ?? 1,
+      transparent: !!material.transparent,
+      depthWrite: material.depthWrite ?? true
+    };
+  }
+  function ajustarMaterial(material, esmaecido) {
+    const base2 = original(material);
+    material.opacity = esmaecido ? Math.min(base2.opacity, OPACIDADE_FORA) : base2.opacity;
+    material.transparent = esmaecido || base2.transparent;
+    material.depthWrite = !esmaecido && base2.depthWrite;
+    material.needsUpdate = true;
+  }
+  function aplicarFoco(solids2, ids) {
+    const foco = ids?.length ? new Set(ids) : null;
+    for (const [id, holder] of solids2) {
+      const esmaecido = !!foco && !foco.has(id) && !SEMPRE_VISIVEIS.has(holder.userData.pick?.o.fixture);
+      holder.traverse((node) => {
+        if (!node.isMesh || !node.material) return;
+        node.userData.sombraOriginal ??= node.castShadow;
+        node.castShadow = !esmaecido && node.userData.sombraOriginal;
+        for (const material of [].concat(node.material)) ajustarMaterial(material, esmaecido);
+      });
+    }
+  }
+
+  // ../../src/lib/cenas3d/palco.js
+  function luzDeBancada() {
+    const luz = new T.DirectionalLight(16776696, 1.55);
+    luz.position.set(-95, -110, 620);
+    luz.castShadow = true;
+    luz.shadow.mapSize.set(1024, 1024);
+    Object.assign(luz.shadow.camera, { left: -480, right: 480, top: 480, bottom: -480, near: 120, far: 1400 });
+    luz.shadow.bias = -6e-4;
+    luz.shadow.radius = 5.5;
+    luz.shadow.blurSamples = 14;
+    luz.target.position.set(0, 0, 15);
+    return luz;
+  }
+  function luzesDeEstudio() {
+    const sol = new T.DirectionalLight(16775660, 0.75);
+    sol.position.set(-3, 5, 4);
+    const contorno2 = new T.DirectionalLight(13952767, 0.85);
+    contorno2.position.set(2, 1, -3);
+    return [sol, contorno2, new T.HemisphereLight(16777215, 11845078, 1.25)];
+  }
+  function ambienteDeEstudio(renderer) {
+    const cena = new T.Scene();
+    cena.background = new T.Color(15331062);
+    const painel = (w, h, color, pos, rot) => {
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color, side: T.DoubleSide }));
+      m.position.set(...pos);
+      m.rotation.set(...rot);
+      cena.add(m);
+    };
+    painel(18, 12, 16777215, [0, 8, 6], [Math.PI / 3, 0, 0]);
+    painel(14, 10, 14412542, [-10, 4, 2], [0, Math.PI / 2, 0]);
+    painel(14, 10, 16775149, [10, 3, -2], [0, -Math.PI / 2, 0]);
+    painel(24, 24, 9741240, [0, -9, 0], [-Math.PI / 2, 0, 0]);
+    try {
+      const pmrem = new T.PMREMGenerator(renderer);
+      const alvo = pmrem.fromScene(cena, 0.04);
+      pmrem.dispose();
+      return alvo;
+    } catch {
+      return null;
+    } finally {
+      for (const { geometry, material } of cena.children) {
+        geometry.dispose();
+        material.dispose();
+      }
+    }
+  }
+
   // src/viewport/engine.js
   function makeEngine() {
     const canvas = $("viewport");
@@ -25715,51 +28944,17 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       );
       throw Error("WebGL 2 indispon\xEDvel");
     }
-    const renderer = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
+    const renderer = new T2.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(2, devicePixelRatio));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.VSMShadowMap;
-    const camera2 = new T.PerspectiveCamera(30, 1, 1, 8e3), scene = new T.Scene(), root = new T.Group();
+    renderer.shadowMap.type = T2.VSMShadowMap;
+    const camera2 = new T2.PerspectiveCamera(30, 1, 1, 8e3), scene = new T2.Scene(), root = new T2.Group();
     camera2.position.z = 2200;
-    const sun = new T.DirectionalLight(16775660, 0.75);
-    sun.position.set(-3, 5, 4);
-    const rim = new T.DirectionalLight(13952767, 0.85);
-    rim.position.set(2, 1, -3);
-    const labLight = new T.DirectionalLight(16776696, 1.55);
-    labLight.position.set(-95, -110, 620);
-    labLight.castShadow = true;
-    labLight.shadow.mapSize.set(1024, 1024);
-    labLight.shadow.camera.left = -480;
-    labLight.shadow.camera.right = 480;
-    labLight.shadow.camera.top = 480;
-    labLight.shadow.camera.bottom = -480;
-    labLight.shadow.camera.near = 120;
-    labLight.shadow.camera.far = 1400;
-    labLight.shadow.bias = -6e-4;
-    labLight.shadow.radius = 5.5;
-    labLight.shadow.blurSamples = 14;
-    labLight.target.position.set(0, 0, 15);
+    const labLight = luzDeBancada();
     root.add(labLight, labLight.target);
-    scene.add(root, sun, rim, new T.HemisphereLight(16777215, 11845078, 1.25));
-    try {
-      const pmrem = new T.PMREMGenerator(renderer);
-      const envScene = new T.Scene();
-      envScene.background = new T.Color(15331062);
-      const softbox = (w, h, color, pos, rot) => {
-        const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color, side: T.DoubleSide }));
-        m.position.set(...pos);
-        if (rot) m.rotation.set(...rot);
-        envScene.add(m);
-      };
-      softbox(18, 12, 16777215, [0, 8, 6], [Math.PI / 3, 0, 0]);
-      softbox(14, 10, 14412542, [-10, 4, 2], [0, Math.PI / 2, 0]);
-      softbox(14, 10, 16775149, [10, 3, -2], [0, -Math.PI / 2, 0]);
-      softbox(24, 24, 9741240, [0, -9, 0], [-Math.PI / 2, 0, 0]);
-      scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-      pmrem.dispose();
-    } catch {
-    }
-    const ray = new T.Raycaster(), planes = [], solids2 = /* @__PURE__ */ new Map(), animations = [];
+    scene.add(root, ...luzesDeEstudio());
+    scene.environment = ambienteDeEstudio(renderer)?.texture ?? null;
+    const ray = new T2.Raycaster(), planes = [], solids2 = /* @__PURE__ */ new Map(), animations = [];
     const soft = /* @__PURE__ */ new Map(), render = softRenderer(renderer, scene, camera2), outline = outlineRenderer(renderer, scene, camera2);
     let chosen = [], hovered2 = null;
     function highlight(list) {
@@ -25832,7 +29027,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       /** Ponto do lab [x, y, z] em pixels da prévia (mesmo sistema de project). */
       screenOf: (p) => {
         root.updateMatrixWorld();
-        const q = root.localToWorld(vec(...p)).project(camera2);
+        const q = root.localToWorld(vec2(...p)).project(camera2);
         return [(1 + q.x) * stage.clientWidth / 2, (1 - q.y) * stage.clientHeight / 2];
       },
       invalidate: () => optics2 ? optics2.invalidate() : invalidate()
@@ -25855,8 +29050,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       solids2.clear();
     }
     function texture(l) {
-      const image = new Image(), map = new T.Texture();
-      map.colorSpace = T.SRGBColorSpace;
+      const image = new Image(), map = new T2.Texture();
+      map.colorSpace = T2.SRGBColorSpace;
       map.anisotropy = 4;
       image.onload = () => {
         map.image = image;
@@ -25870,15 +29065,15 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       dispose2();
       annotations.reset();
       editor.layers.forEach((l, i) => {
-        const group = new T.Group();
+        const group = new T2.Group();
         root.add(group);
         planes.push(group);
-        const face = new T.Mesh(
-          new T.PlaneGeometry(400, 400),
-          new T.MeshBasicMaterial({
+        const face = new T2.Mesh(
+          new T2.PlaneGeometry(400, 400),
+          new T2.MeshBasicMaterial({
             map: texture(l),
             transparent: true,
-            side: T.DoubleSide,
+            side: T2.DoubleSide,
             alphaTest: 0.01,
             depthWrite: hasThickness(l)
           })
@@ -25887,9 +29082,9 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         face.renderOrder = -1e3 - i;
         group.add(face);
         if (hasThickness(l)) {
-          const edge = new T.Mesh(
-            new T.BoxGeometry(400, 400, 10),
-            new T.MeshStandardMaterial({ color: l.base ? sides[l.map] : l.paint })
+          const edge = new T2.Mesh(
+            new T2.BoxGeometry(400, 400, 10),
+            new T2.MeshStandardMaterial({ color: l.base ? sides[l.map] : l.paint })
           );
           edge.position.z = -5.25;
           group.add(edge);
@@ -25898,7 +29093,14 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         if (l.plot) mark(group, "plot", () => mountPlot(group, l.plot));
         if (l.motion) mark(group, "motion", () => mountMotion(group, l, animations, solids2));
       });
-      optics2 = makeOptics({ root, solids: solids2, planes, invalidate });
+      optics2 = makeOptics({
+        root,
+        solids: solids2,
+        planes,
+        invalidate,
+        layers: () => editor.layers,
+        sizeOf: (l) => [widthOf(l), heightOf(l)]
+      });
       optics2.onTrace((result) => subscribers.forEach((fn) => fn(result)));
       invalidate();
     }
@@ -25908,7 +29110,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       for (const node of group.children.slice(before)) node.userData.entity = kind;
     }
     function addMesh(group, l, i, o) {
-      const holder = new T.Group(), rotor = new T.Group();
+      const holder = new T2.Group(), rotor = new T2.Group();
       group.add(holder);
       holder.add(rotor);
       holder.userData.pick = { i, o };
@@ -25918,7 +29120,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         animations.push(holder.userData.item.tick);
       } else if (o.fixture) buildFixture(rotor, o);
       else if (o.model) {
-        const manager = new T.LoadingManager();
+        const manager = new T2.LoadingManager();
         manager.setURLModifier((url) => /^(data:|blob:)/.test(url) ? url : "");
         new lib3.GLTFLoader(manager).parse(
           Uint8Array.from(atob(o.model), (c) => c.charCodeAt(0)).buffer,
@@ -25927,9 +29129,9 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
             if (!root.children.includes(group)) return;
             const obj = g3.scene;
             obj.rotation.x = Math.PI / 2;
-            const bounds = new T.Box3().setFromObject(obj);
-            const size = Math.max(...bounds.getSize(vec()).toArray()) || 1;
-            obj.position.copy(bounds.getCenter(vec())).multiplyScalar(-1 / size);
+            const bounds = new T2.Box3().setFromObject(obj);
+            const size = Math.max(...bounds.getSize(vec2()).toArray()) || 1;
+            obj.position.copy(bounds.getCenter(vec2())).multiplyScalar(-1 / size);
             obj.scale.setScalar(1 / size);
             rotor.add(obj);
             holder.userData.bottom = (bounds.max.z - bounds.min.z) / (2 * size);
@@ -25954,21 +29156,21 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         var deform = deform2;
         const geometry = [
           () => new lib3.RoundedBoxGeometry(1, 1, 1, 4, 0.045),
-          () => new T.SphereGeometry(0.5, 64, 40),
-          () => new T.CylinderGeometry(0.5, 0.5, 1, 64).rotateX(Math.PI / 2),
-          () => new T.ConeGeometry(0.5, 1, 64).rotateX(Math.PI / 2),
-          () => new T.ConeGeometry(0.707, 1, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4),
-          () => new T.OctahedronGeometry(0.6).scale(0.85, 0.85, 1.1)
+          () => new T2.SphereGeometry(0.5, 64, 40),
+          () => new T2.CylinderGeometry(0.5, 0.5, 1, 64).rotateX(Math.PI / 2),
+          () => new T2.ConeGeometry(0.5, 1, 64).rotateX(Math.PI / 2),
+          () => new T2.ConeGeometry(0.707, 1, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4),
+          () => new T2.OctahedronGeometry(0.6).scale(0.85, 0.85, 1.1)
         ][o.kind]();
         const metal = o.material === "metal";
-        const mat = new T.MeshStandardMaterial({
+        const mat = new T2.MeshStandardMaterial({
           color: o.color,
           metalness: metal ? 0.63 : 0.05,
           roughness: metal ? 0.27 : 0.52,
           emissive: o.material === "neon" ? o.color : 0,
           emissiveIntensity: 0.65
         });
-        const mesh = new T.Mesh(geometry, mat);
+        const mesh = new T2.Mesh(geometry, mat);
         rotor.add(mesh);
         const attr = geometry.attributes.position, base2 = attr.array.slice();
         let previousWarp = 0, previousSeed = 0;
@@ -26038,7 +29240,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       invalidate();
     }
     function project(i, x, y) {
-      const p = planes[i].localToWorld(vec(x, -y, 0)).project(camera2);
+      const p = planes[i].localToWorld(vec2(x, -y, 0)).project(camera2);
       return [(1 + p.x) * stage.clientWidth / 2, (1 - p.y) * stage.clientHeight / 2];
     }
     function refreshItem(id) {
@@ -26048,7 +29250,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       invalidate();
     }
     function centerOf2(id) {
-      const p = solids2.get(id).getWorldPosition(vec()).project(camera2);
+      const p = solids2.get(id).getWorldPosition(vec2()).project(camera2);
       return [(1 + p.x) * stage.clientWidth / 2, (1 - p.y) * stage.clientHeight / 2];
     }
     function pointer(e) {
@@ -26129,7 +29331,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     function local(e, i, z) {
       pointer(e);
       const inv2 = planes[i].matrixWorld.clone().invert();
-      const p = ray.ray.clone().applyMatrix4(inv2).intersectPlane(new T.Plane(vec(0, 0, 1), -z), vec());
+      const p = ray.ray.clone().applyMatrix4(inv2).intersectPlane(new T2.Plane(vec2(0, 0, 1), -z), vec2());
       return p ? [p.x / widthOf(editor.layers[i]), -p.y / heightOf(editor.layers[i])] : [0, 0];
     }
     canvas.oncontextmenu = (e) => e.preventDefault();
@@ -26159,52 +29361,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     };
     let focusIds = null;
     function applyFocus() {
-      const keep = focusIds?.length ? new Set(focusIds) : null;
-      for (const [id, holder] of solids2) {
-        const fixture2 = holder.userData.object?.fixture;
-        const inFocus = !!keep && keep.has(id);
-        const dim = !!keep && !inFocus && fixture2 !== "opt-mesa" && fixture2 !== "opt-destaque";
-        holder.traverse((node) => {
-          if (!node.isMesh || !node.material) return;
-          if (node.userData.baseCastShadow == null) node.userData.baseCastShadow = node.castShadow;
-          node.castShadow = dim ? false : node.userData.baseCastShadow;
-          const mats = Array.isArray(node.material) ? node.material : [node.material];
-          for (const m of mats) {
-            if (m.userData.baseOpacity == null) {
-              m.userData.baseOpacity = m.opacity ?? 1;
-              m.userData.baseTransparent = !!m.transparent;
-              m.userData.baseDepthWrite = m.depthWrite ?? true;
-              if (m.emissive) {
-                m.userData.baseEmissive = m.emissive.getHex();
-                m.userData.baseEmissiveIntensity = m.emissiveIntensity ?? 1;
-              }
-            }
-            if (dim) {
-              m.transparent = true;
-              m.opacity = Math.min(m.userData.baseOpacity, 0.16);
-              m.depthWrite = false;
-              if (m.emissive) {
-                m.emissive.setHex(m.userData.baseEmissive);
-                m.emissiveIntensity = m.userData.baseEmissiveIntensity;
-              }
-            } else {
-              m.opacity = m.userData.baseOpacity;
-              m.transparent = m.userData.baseTransparent;
-              m.depthWrite = m.userData.baseDepthWrite;
-              if (m.emissive) {
-                if (inFocus && m.userData.baseEmissive === 0) {
-                  m.emissive.setHex(5009141);
-                  m.emissiveIntensity = 0.28;
-                } else {
-                  m.emissive.setHex(m.userData.baseEmissive);
-                  m.emissiveIntensity = m.userData.baseEmissiveIntensity;
-                }
-              }
-            }
-            m.needsUpdate = true;
-          }
-        });
-      }
+      aplicarFoco(solids2, focusIds);
       invalidate();
     }
     function setFocus(ids) {

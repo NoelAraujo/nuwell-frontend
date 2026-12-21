@@ -2,17 +2,15 @@
 // systemd-run limita Node + Vite + Chrome; veja docs/TESTES-E-MEMORIA.md.
 //
 // Uso: verificar-luz.mjs [--foto CAMINHO.png]
-// Peças mínimas de teste (laser, espelho, anteparo) trocam src/catalog/optica/geometrica.js: o teste
+// Peças mínimas de teste (laser, espelho, anteparo) trocam src/lib/cenas3d/catalog/optica/geometrica.js: o teste
 // confere o sistema (traçado, feixes, onLight, readings) sem depender das peças finais do catálogo.
 import '../../scripts/exigir-limite-memoria.mjs';
-import { build } from 'esbuild';
+import { carregarCatalogo, empacotarEditor } from './empacotar.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const photo = args.includes('--foto') ? args[args.indexOf('--foto') + 1] : null;
-const here = fileURLToPath(new URL('.', import.meta.url));
 
 const pieces = `
 const nm = (v) => Number(v);
@@ -69,35 +67,16 @@ export default {
 const swap = {
   name: 'luz-de-teste',
   setup(b) {
-    b.onLoad({ filter: /src\/catalog\/optica\/geometrica\.js$/ }, () => ({ contents: pieces, loader: 'js' }));
-    b.onLoad({ filter: /src\/catalog\/optica\/(ondas|instrumentos|avancada)\.js$/ }, () => ({
+    b.onLoad({ filter: /cenas3d\/catalog\/optica\/geometrica\.js$/ }, () => ({ contents: pieces, loader: 'js' }));
+    b.onLoad({ filter: /cenas3d\/catalog\/optica\/(ondas|instrumentos|avancada)\.js$/ }, () => ({
       contents: 'export default { groups: [], scenes: [] };',
       loader: 'js',
     }));
   },
 };
-const { outputFiles } = await build({
-  absWorkingDir: here,
-  entryPoints: ['src/main.js'],
-  bundle: true,
-  write: false,
-  format: 'iife',
-  globalName: 'Formas3D',
-  plugins: [swap],
-});
+const { outputFiles } = await empacotarEditor({ write: false, plugins: [swap] });
 // O mesmo catálogo (com as peças de teste) empacotado para Node, como faz a CLI formas3d.mjs.
-const cli = await build({
-  absWorkingDir: here,
-  entryPoints: ['src/catalog/cli.js'],
-  bundle: true,
-  write: false,
-  format: 'esm',
-  platform: 'node',
-  logLevel: 'silent',
-  plugins: [swap],
-});
-globalThis.window ??= { lib3: { THREE: await import('three') } };
-const C = await import('data:text/javascript;base64,' + Buffer.from(cli.outputFiles[0].text).toString('base64'));
+const C = await carregarCatalogo({ plugins: [swap] });
 
 const problems = [];
 const browser = await chromium.launch({ channel: 'chrome' });
