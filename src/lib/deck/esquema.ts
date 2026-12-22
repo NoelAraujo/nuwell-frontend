@@ -203,6 +203,17 @@ const aparencia = {
   },
   additionalProperties: false,
 };
+const pos = {
+  type: 'array',
+  prefixItems: [
+    { type: 'number', minimum: 0, maximum: 100 },
+    { type: 'number', minimum: 0, maximum: 100 },
+    { type: 'number', exclusiveMinimum: 0, maximum: 100 },
+    { type: 'number', exclusiveMinimum: 0, maximum: 100 },
+  ],
+  minItems: 4,
+  maxItems: 4,
+};
 export const ESQUEMA_GRADE = {
   type: 'object',
   required: ['colunas', 'linhas', 'areas'],
@@ -855,6 +866,8 @@ export const ESQUEMA_REGISTROS = {
                                         additionalProperties: true,
                                       },
           aparencia,
+          pos,
+          pinned: { type: 'boolean' },
         },
         additionalProperties: false,
       };

@@ -1,5 +1,6 @@
 import terra from '../../assets/img/terra-nasa.webp';
-import { ordemDeLeitura, retangulos } from '../deck/grade';
+import { retangulos } from '../deck/grade';
+import { ordenarBlocosVisualmente } from '../deck/layoutLivre';
 import { gradeDoLayout } from '../deck/presets';
 import { idLivre, padNumber } from '../deck/editar';
 import { abrir } from '../deck/ndjson';
@@ -191,10 +192,10 @@ export function initialSlides(): Slide[] {
   );
 }
 
-/** A ordem de leitura do slide, com os blocos ocultos (fora da grade) no fim. */
+/** A ordem de leitura do slide, com os blocos ocultos (fora da grade e sem `pos`) no fim. */
 export function readingOrder(slide: Slide): BlockId[] {
-  const visiveis = ordemDeLeitura(slide.grid);
-  return [...visiveis, ...slide.blocks.map((block) => block.id).filter((id) => !visiveis.includes(id))];
+  const { visiveis, ocultos } = ordenarBlocosVisualmente(slide);
+  return [...visiveis.map((block) => block.id), ...ocultos.map((block) => block.id)];
 }
 
 /** Os blocos que a grade não mostra. */

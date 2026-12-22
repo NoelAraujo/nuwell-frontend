@@ -212,7 +212,16 @@ export interface BlockAppearance {
 export type { TitleMark, TitleStyle, DadosTabela, EstiloTabela, MapaCalorTabela, GraficoTabela };
 
 export type Block = {
-  [T in BlockType]: { id: BlockId; type: T; data: BlockData[T]; aparencia?: BlockAppearance };
+  [T in BlockType]: {
+    id: BlockId;
+    type: T;
+    data: BlockData[T];
+    aparencia?: BlockAppearance;
+    /** Posição livre `[x, y, w, h]` em `%` (`0..100`), apenas para blocos flutuantes. */
+    pos?: [number, number, number, number];
+    /** Fixado na camada livre (ignorado pelo `Alt+L`). */
+    pinned?: boolean;
+  };
 }[BlockType];
 
 export const DEFAULT_SLIDE_CREDIT = 'nuwell.studio / 2026';

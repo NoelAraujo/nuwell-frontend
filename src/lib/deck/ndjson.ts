@@ -43,7 +43,8 @@ import { completarDadosTimeline, tirarPadroesTimeline, validarDadosTimeline } fr
 import { completarDadosVideo, tirarPadroesVideo, validarDadosVideo } from '../blocos/video/modelo.ts';
 import { completarDadosRelogio, tirarPadroesRelogio, validarDadosRelogio } from '../blocos/relogio/modelo.ts';
 import { lerCorHarmonica } from '../coresHarmonicas.ts';
-import { VAZIO, ordemDeLeitura, retangulos, validarGrade, type Grade } from './grade.ts';
+import { VAZIO, validarGrade, type Grade } from './grade.ts';
+import { ordenarBlocosVisualmente } from './layoutLivre.ts';
 import { TIPOS } from './catalogo.ts';
 import { completarDadosComparacao, validarDadosComparacao } from '../blocos/comparacao/modelo.ts';
 import { VISUAIS_CAIXA, VISUAL_PADRAO_CAIXA, ehVisualCaixa } from '../blocos/caixa/visual.ts';
@@ -194,6 +195,8 @@ export interface ItemDeBloco {
   T: BlockType;
   d: Record<string, unknown>;
   aparencia?: BlockAppearance;
+  pos?: [number, number, number, number];
+  pinned?: boolean;
 }
 
 export type ItemDoDeck = Cabecalho | ItemDeSlide | ItemDeBloco;
@@ -408,15 +411,10 @@ const dadosDoSlide = (slide: Slide): DadosDoSlide => ({
   ...(slide.fundo && fundoDoArquivo(slide.fundo) ? { fundo: fundoDoArquivo(slide.fundo) } : {}),
 });
 
-/** Os blocos na ordem de LEITURA da grade, com os que estão fora dela no fim. */
+/** Os blocos na ordem visual de leitura (grade + layout livre), com os ocultos no fim. */
 function blocosEmOrdem(slide: Slide): Block[] {
-  const naGrade = retangulos(slide.grid);
-  const ordem = [
-    ...ordemDeLeitura(slide.grid),
-    ...slide.blocks.map((bloco) => bloco.id).filter((id) => !naGrade.has(id)),
-  ];
-  const porId = new Map(slide.blocks.map((bloco) => [bloco.id, bloco]));
-  return ordem.flatMap((id) => (porId.has(id) ? [porId.get(id)!] : []));
+  const { visiveis, ocultos } = ordenarBlocosVisualmente(slide);
+  return [...visiveis, ...ocultos];
 }
 
 /**
@@ -452,6 +450,7 @@ export function serializar(deck: Deck): ItemDoDeck[] {
         if (erroFigura) throw new Error(`Bloco "${bloco.id}": ${erroFigura}`);
       }
       const aparencia = aparenciaDoArquivo(bloco.aparencia);
+      const pos = posDoArquivo(bloco.pos);
       const dados: Record<string, unknown> = bloco.type === 'titulo' ? titleDataToWire(bloco.data) : { ...bloco.data };
       if (bloco.type === 'equacao' && bloco.data.anotacoesEquacao) {
         dados.anotacoesEquacao = canonizarDocumentoAnotacoes(bloco.data.anotacoesEquacao);
@@ -461,6 +460,8 @@ export function serializar(deck: Deck): ItemDoDeck[] {
         T: bloco.type,
         d: tirarPadroes(bloco.type, dados),
         ...(aparencia && { aparencia }),
+        ...(pos !== undefined && { pos }),
+        ...(bloco.pinned === true && { pinned: true }),
       });
     }
   }
@@ -604,9 +605,46 @@ function erroDaAparencia(ap: unknown): string | null {
   return null;
 }
 
+const arredondar2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Valida `pos` (`[x, y, w, h]` em `%` `0..100`, `w > 0`, `h > 0`); devolve a mensagem do primeiro problema, ou `null`. */
+export function validarPos(valor: unknown): string | null {
+  if (!Array.isArray(valor) || valor.length !== 4) {
+    return 'pos precisa ser uma lista de 4 números [x, y, w, h].';
+  }
+  const [x, y, w, h] = valor;
+  if (
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    typeof w !== 'number' ||
+    typeof h !== 'number' ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(w) ||
+    !Number.isFinite(h)
+  ) {
+    return 'pos precisa conter 4 números finitos.';
+  }
+  if (x < 0 || x > 100 || y < 0 || y > 100) {
+    return 'pos: x e y devem estar entre 0 e 100.';
+  }
+  if (w <= 0 || w > 100 || h <= 0 || h > 100) {
+    return 'pos: w e h devem ser maiores que 0 e no máximo 100.';
+  }
+  return null;
+}
+
+const posDoArquivo = (pos?: [number, number, number, number]): [number, number, number, number] | undefined => {
+  if (pos === undefined) return undefined;
+  if (!Array.isArray(pos) || pos.length !== 4 || !pos.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    return pos;
+  }
+  return [arredondar2(pos[0]), arredondar2(pos[1]), arredondar2(pos[2]), arredondar2(pos[3])];
+};
+
 const CAMPOS_DO_CABECALHO_V3 = ['f', 'v', 't', 'm', 'sw', 'sh', 'ap', 'cfg'];
 const CAMPOS_DO_SLIDE_V3 = ['i', 'T', 'd', 'g'];
-const CAMPOS_DO_BLOCO_V3 = ['i', 'T', 'd', 'aparencia'];
+const CAMPOS_DO_BLOCO_V3 = ['i', 'T', 'd', 'aparencia', 'pos', 'pinned'];
 const CAMPOS_DO_FUNDO_SLIDE = [
   'tipo',
   'cor',
@@ -900,6 +938,13 @@ function parsearItens(itens: unknown[]): Resultado {
       const erroAparencia = validarAparencia(item.aparencia);
       if (erroAparencia) return { ok: false, erro: `Linha ${numero}: ${erroAparencia}` };
     }
+    if (item.pos !== undefined) {
+      const erroPos = validarPos(item.pos);
+      if (erroPos) return { ok: false, erro: `Linha ${numero}: ${erroPos}` };
+    }
+    if (item.pinned !== undefined && typeof item.pinned !== 'boolean') {
+      return { ok: false, erro: `Linha ${numero}: pinned precisa ser booleano.` };
+    }
     // O `d` inteiro vira `data`: campo que o editor ainda não conhece não se perde.
     // `animacao` era um override de revelação por bloco; hoje a revelação é global.
     // O dado CRU é validado antes dos padrões: completar não pode encobrir um valor inválido.
@@ -961,6 +1006,8 @@ function parsearItens(itens: unknown[]): Resultado {
       type: tipo as BlockType,
       data: dadosInternos,
       ...(item.aparencia !== undefined && { aparencia: structuredClone(item.aparencia) as BlockAppearance }),
+      ...(item.pos !== undefined && { pos: [...(item.pos as [number, number, number, number])] }),
+      ...(item.pinned === true && { pinned: true }),
     } as unknown as Block);
   }
 
@@ -996,6 +1043,10 @@ export function validar(deck: Deck): { ok: boolean; erros: string[] } {
       erros.push(`O raio dos cantos deve estar entre 0 e ${RAIO_MAXIMO_DOS_BLOCOS}.`);
     if (espaco !== undefined && !numeroEntre(espaco, ESPACO_MAXIMO_DOS_BLOCOS))
       erros.push(`O espaço entre blocos deve estar entre 0 e ${ESPACO_MAXIMO_DOS_BLOCOS}.`);
+  }
+  if (deck?.config !== undefined) {
+    const erro = erroDasConfiguracoesDoDeck(deck.config);
+    if (erro) erros.push(erro);
   }
   if (!Array.isArray(deck?.slides) || deck.slides.length === 0) {
     erros.push('O deck precisa de ao menos um slide.');
@@ -1066,6 +1117,13 @@ export function validar(deck: Deck): { ok: boolean; erros: string[] } {
       if (bloco.aparencia !== undefined) {
         const erroAparencia = validarAparencia(bloco.aparencia);
         if (erroAparencia) erros.push(`${onde}, bloco "${bloco.id}": ${erroAparencia}`);
+      }
+      if (bloco.pos !== undefined) {
+        const erroPos = validarPos(bloco.pos);
+        if (erroPos) erros.push(`${onde}, bloco "${bloco.id}": ${erroPos}`);
+      }
+      if (bloco.pinned !== undefined && typeof bloco.pinned !== 'boolean') {
+        erros.push(`${onde}, bloco "${bloco.id}": pinned precisa ser booleano.`);
       }
       if (ids.has(bloco.id)) erros.push(`${onde}: o id de bloco "${bloco.id}" está repetido.`);
       ids.add(bloco.id);

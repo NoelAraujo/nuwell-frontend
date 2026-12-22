@@ -578,8 +578,27 @@ def erro_cena3d(d, cenas):
     return None
 
 
+def erro_pos(pos):
+    if not isinstance(pos, list) or len(pos) != 4:
+        return "pos precisa ser uma lista de 4 números [x, y, w, h]."
+    if not all(eh_numero(v) and math.isfinite(v) for v in pos):
+        return "pos precisa conter 4 números finitos."
+    x, y, w, h = pos
+    if not (0 <= x <= 100 and 0 <= y <= 100):
+        return "pos: x e y devem estar entre 0 e 100."
+    if not (0 < w <= 100 and 0 < h <= 100):
+        return "pos: w e h devem ser maiores que 0 e no máximo 100."
+    return None
+
+
 def erro_semantico(item, ramo, conhecidos, pendencias):
     """Regras de um bloco (já aprovado pelo schema) que o schema não expressa."""
+    if "pos" in item:
+        erro = erro_pos(item["pos"])
+        if erro:
+            return erro
+    if "pinned" in item and not isinstance(item["pinned"], bool):
+        return "pinned precisa ser booleano."
     tipo, d = item["T"], item["d"]
     if tipo == "tabela" and ("cabecalhos" in d or "linhas" in d):
         largura = len(d.get("cabecalhos", []))
