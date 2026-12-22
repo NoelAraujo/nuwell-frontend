@@ -30,6 +30,8 @@
     oncancel?: () => void;
     oncommitpos: (mapa: Record<BlockId, PosicaoLivre>, gravarHistorico: boolean) => void;
     onswap: (idA: BlockId, idB: BlockId) => void;
+    /** Duplo clique na superfície de arraste (figura): abre a edição/estúdio do bloco. */
+    onabrir?: (blockId: BlockId) => void;
   }
 
   let {
@@ -49,6 +51,7 @@
     oncancel,
     oncommitpos,
     onswap,
+    onabrir,
   }: Props = $props();
 
   interface MedidaBloco {
@@ -637,6 +640,7 @@
             class="frame-drag-edge edge-top"
             aria-hidden="true"
             onpointerdown={iniciarArraste}
+            ondblclick={() => onabrir?.(block.id)}
             ondragstart={(event) => event.preventDefault()}
           ></div>
           <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -644,6 +648,7 @@
             class="frame-drag-edge edge-right"
             aria-hidden="true"
             onpointerdown={iniciarArraste}
+            ondblclick={() => onabrir?.(block.id)}
             ondragstart={(event) => event.preventDefault()}
           ></div>
           <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -651,6 +656,7 @@
             class="frame-drag-edge edge-bottom"
             aria-hidden="true"
             onpointerdown={iniciarArraste}
+            ondblclick={() => onabrir?.(block.id)}
             ondragstart={(event) => event.preventDefault()}
           ></div>
           <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -658,6 +664,7 @@
             class="frame-drag-edge edge-left"
             aria-hidden="true"
             onpointerdown={iniciarArraste}
+            ondblclick={() => onabrir?.(block.id)}
             ondragstart={(event) => event.preventDefault()}
           ></div>
 
@@ -684,6 +691,7 @@
           <div
             class="image-drag-surface"
             onpointerdown={iniciarArraste}
+            ondblclick={() => onabrir?.(block.id)}
             ondragstart={(event) => event.preventDefault()}
           ></div>
         {/if}

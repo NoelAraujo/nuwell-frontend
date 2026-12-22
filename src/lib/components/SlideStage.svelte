@@ -572,7 +572,11 @@
       (document.activeElement.isContentEditable ||
         document.activeElement.tagName === 'INPUT' ||
         document.activeElement.tagName === 'TEXTAREA' ||
-        document.activeElement.tagName === 'MATH-FIELD');
+        document.activeElement.tagName === 'MATH-FIELD' ||
+        document.activeElement.tagName === 'SELECT');
+    if (!alvoTexto && !editMode && !inlineEditBlock && !ajustandoDivisorias && toolBlock && toolTarget) {
+      if (atalhoDoBlocoSelecionado(event, toolBlock)) return;
+    }
     if (
       !alvoTexto &&
       !editMode &&
@@ -589,6 +593,51 @@
         paletaInserirAncora = paletaInserirAncora ? null : btn;
       }
     }
+  }
+
+  /** Atalhos com um bloco selecionado: Enter edita, Delete exclui, Ctrl+D duplica, setas movem, Esc solta. */
+  function atalhoDoBlocoSelecionado(event: KeyboardEvent, bloco: NonNullable<typeof toolBlock>): boolean {
+    if (document.querySelector('dialog:modal')) return false;
+    const ctrl = event.ctrlKey || event.metaKey;
+    if (!ctrl && !event.altKey && event.key === 'Enter') {
+      event.preventDefault();
+      editBlockInline(bloco.id);
+      return true;
+    }
+    if (!ctrl && !event.altKey && (event.key === 'Delete' || event.key === 'Backspace')) {
+      event.preventDefault();
+      toolTarget = null;
+      editor.removeBlock(bloco.id);
+      return true;
+    }
+    if (ctrl && !event.shiftKey && event.code === 'KeyD') {
+      event.preventDefault();
+      duplicarBlocoDoPalco(bloco.id);
+      return true;
+    }
+    if (!ctrl && !event.altKey && event.key === 'Escape') {
+      event.preventDefault();
+      toolTarget = null;
+      selecaoSemContorno = editor.selectedBlock;
+      return true;
+    }
+    const passo = event.shiftKey ? 5 : 1;
+    const delta: Record<string, [number, number]> = {
+      ArrowLeft: [-passo, 0],
+      ArrowRight: [passo, 0],
+      ArrowUp: [0, -passo],
+      ArrowDown: [0, passo],
+    };
+    const d = delta[event.key];
+    if (d && !ctrl && !event.altKey && bloco.pos) {
+      event.preventDefault();
+      const [x, y, w, h] = bloco.pos;
+      const nx = Math.max(0, Math.min(100 - w, x + d[0]));
+      const ny = Math.max(0, Math.min(100 - h, y + d[1]));
+      editor.atualizarPosicoesLivres(editor.slide.id, { [bloco.id]: [nx, ny, w, h] }, true);
+      return true;
+    }
+    return false;
   }
 
   function executarUnificacaoMultipla() {
@@ -1061,7 +1110,16 @@
     void tick().then(() => {
       const block = findBlockElement(blockId);
       const field = block?.querySelector<HTMLElement>('[data-inline-block], math-field');
-      field?.focus({ preventScroll: true });
+      if (field) {
+        field.focus({ preventScroll: true });
+        return;
+      }
+      // Bloco sem campo de texto inline (figura, dinâmico, 3D, formas…): o duplo clique abre o estúdio.
+      if (inlineEditBlock === blockId) {
+        inlineEditBlock = null;
+        inlineOriginal = null;
+      }
+      abrirEstudioDoBloco(blockId);
     });
   }
 
@@ -1435,6 +1493,7 @@
             editor.atualizarPosicoesLivres(editor.slide.id, mapa, gravarHistorico);
           }}
           onswap={trocarBlocosNoPalco}
+          onabrir={editBlockInline}
         />
       {/if}
       {#if !somenteLeitura && multiSelectedIds.length >= 2}

@@ -110,7 +110,7 @@
   );
 
   const MARGEM_VIEWPORT = 8;
-  const FOLGA_ANCORA = 6;
+  const FOLGA_ANCORA = 10;
 
   let busca = $state('');
   let familiaAtiva = $state<FamiliaId>('todos');
@@ -160,13 +160,15 @@
 
     if (anchor && left === undefined && top === undefined) {
       const rect = anchor.getBoundingClientRect();
+      const barraPai = anchor.closest<HTMLElement>('.stage-floating-pill, .block-quick-pill');
+      const vRect = barraPai ? barraPai.getBoundingClientRect() : rect;
       x = rect.left;
-      const cabeAbaixo = rect.bottom + FOLGA_ANCORA + altura <= vh - MARGEM_VIEWPORT;
-      const cabeAcima = rect.top - FOLGA_ANCORA - altura >= MARGEM_VIEWPORT;
+      const cabeAbaixo = vRect.bottom + FOLGA_ANCORA + altura <= vh - MARGEM_VIEWPORT;
+      const cabeAcima = vRect.top - FOLGA_ANCORA - altura >= MARGEM_VIEWPORT;
       if (cabeAbaixo || !cabeAcima) {
-        y = rect.bottom + FOLGA_ANCORA;
+        y = vRect.bottom + FOLGA_ANCORA;
       } else {
-        y = rect.top - FOLGA_ANCORA - altura;
+        y = vRect.top - FOLGA_ANCORA - altura;
       }
     }
 
