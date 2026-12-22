@@ -14,7 +14,6 @@
   import { numerarEquacoes } from '../math/equationNumbering';
   import Icon from './Icon.svelte';
   import InlineTextColorBar from './InlineTextColorBar.svelte';
-  import SlideBlockInserter from './SlideBlockInserter.svelte';
   import { idioma, t } from '../state/idioma.svelte';
   import { slideNotes } from '../state/slideNotes.svelte';
   import './slide-stage-notes.css';
@@ -35,7 +34,15 @@
   import { ehArquivoCodigo, extensaoDoArquivo, linguagemPorExtensao } from '../blocos/codigo/codigoExtensoes';
   import type { Grade } from '../deck/grade';
   import type { SelecaoDeComposicao } from '../deck/composicaoExperimental';
-  import type { LayoutKey } from '../types';
+  import type { BlockType, LayoutKey, Slide } from '../types';
+  import LayoutAltLDock from './LayoutAltLDock.svelte';
+  import MultiSelectBar from './MultiSelectBar.svelte';
+  import StageFreeOverlay from './StageFreeOverlay.svelte';
+  import BlockCatalogPalette, { registrarRecenteBloco } from './BlockCatalogPalette.svelte';
+  import { NOME_DO_TIPO } from '../deck/catalogo';
+  import { ranquearLayoutsPorEntropia } from '../deck/entropia/ranquearLayouts';
+  import { podeUnificarBlocos } from '../deck/unificarBlocos';
+  import type { PosicaoLivre } from '../deck/layoutLivre';
 
   // Componentes que aparecem só sob demanda (toolbar de bloco, cronômetro,
   // card de anotações): o código de cada um baixa no primeiro uso.
@@ -118,11 +125,383 @@
   });
 
   function dispensarContorno(event: PointerEvent) {
-    if (somenteLeitura || !editor.selectedBlock || !(event.target instanceof Element)) return;
-    if (preview?.contains(event.target) && event.target.closest('[data-block]')) return;
-    // Mexer na interface flutuante (janelas) não é "clicar fora" do bloco.
-    if (event.target.closest('dialog')) return;
-    selecaoSemContorno = editor.selectedBlock;
+    if (somenteLeitura || !(event.target instanceof Element)) return;
+    if (
+      event.target.closest('dialog') ||
+      event.target.closest('.block-quick-pill') ||
+      event.target.closest('.stage-free-overlay') ||
+      event.target.closest('.block-catalog-palette') ||
+      event.target.closest('.multi-select-bar') ||
+      event.target.closest('.layout-alt-l-dock') ||
+      event.target.closest('.block-tools-layer') ||
+      event.target.closest('[data-inline-color-bar]')
+    ) {
+      return;
+    }
+    const clicouEmBloco = Boolean(preview?.contains(event.target) && event.target.closest('[data-block]'));
+    if (clicouEmBloco) return;
+
+    if (inlineEditBlock) {
+      slideView?.salvarEdicaoInline();
+      inlineEditBlock = null;
+      inlineOriginal = null;
+      if (document.activeElement instanceof HTMLElement && preview?.contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
+    }
+    toolTarget = null;
+    mostrarBlockTools = false;
+    if (multiSelectedIds.length > 0 && !preview?.contains(event.target)) {
+      multiSelectedIds = [];
+    }
+    if (editor.selectedBlock) {
+      selecaoSemContorno = editor.selectedBlock;
+    }
+  }
+
+  // --- Padrão Livre → Alt+L (Dock, Seleção Múltipla, Pílula e Posição Livre) ---
+  let altLDockAberto = $state(false);
+  let altLIndice = $state(0);
+  let altLSnapshot = $state.raw<Slide | null>(null);
+  let ultimoAltLSnapshot = $state.raw<Slide | null>(null);
+  let multiSelectedIds = $state<BlockId[]>([]);
+  let multiBarPos = $state<{ leftPct: number; topPct: number }>({ leftPct: 50, topPct: 12 });
+  let lacoVisual = $state<{ x: number; y: number; w: number; h: number; criar: boolean; rotulo?: string } | null>(null);
+  let mostrarBlockTools = $state(false);
+  let paletaInserirAncora = $state<HTMLElement | null>(null);
+  let armedType = $state<BlockType | null>(null);
+  let cursorArmadoPos = $state<{ x: number; y: number } | null>(null);
+
+  const layoutsRanqueados = $derived(
+    altLDockAberto
+      ? ranquearLayoutsPorEntropia(altLSnapshot ?? editor.slide, {
+          escalaConteudo: contentScale.value,
+          idioma: idioma.atual === 'pt-BR' ? 'pt-BR' : 'en',
+        })
+      : { top4: [], extras: [] },
+  );
+
+  const blocosMultiSelecionados = $derived(
+    multiSelectedIds
+      .map((id) => editor.slide.blocks.find((b) => b.id === id))
+      .filter((b): b is NonNullable<typeof b> => Boolean(b)),
+  );
+
+  const resultadoUnificacao = $derived(podeUnificarBlocos(blocosMultiSelecionados));
+
+  let ultimoSlideIdDock = editor.slide.id;
+  $effect(() => {
+    const atualId = editor.slide.id;
+    if (atualId === ultimoSlideIdDock) return;
+    ultimoSlideIdDock = atualId;
+    altLDockAberto = false;
+    altLSnapshot = null;
+    multiSelectedIds = [];
+    mostrarBlockTools = false;
+    paletaInserirAncora = null;
+    armedType = null;
+  });
+
+  $effect(() => {
+    if (!toolTarget || editMode || editor.swapActive || ajustandoDivisorias || somenteLeitura) {
+      mostrarBlockTools = false;
+    }
+  });
+
+  function abrirDockAltL() {
+    if (somenteLeitura || editMode || ajustandoDivisorias || emSangria) return;
+    if (inlineEditBlock) {
+      slideView?.salvarEdicaoInline();
+      inlineEditBlock = null;
+      inlineOriginal = null;
+    }
+    altLSnapshot = editor.capturarSnapshotSlide(editor.slide.id);
+    altLDockAberto = true;
+    altLIndice = 0;
+    toolTarget = null;
+    const primeiro = layoutsRanqueados.top4[0];
+    if (primeiro) {
+      preverLayoutAltL(primeiro.key);
+    }
+  }
+
+  function ciclarProximoLayoutAltL() {
+    const lista = layoutsRanqueados.top4.length ? layoutsRanqueados.top4 : [];
+    if (!lista.length) return;
+    altLIndice = (altLIndice + 1) % lista.length;
+    const alvo = lista[altLIndice];
+    if (alvo) preverLayoutAltL(alvo.key);
+  }
+
+  function trocarBlocosNoPalco(idA: BlockId, idB: BlockId) {
+    const slide = editor.slide;
+    const bA = slide.blocks.find((b) => b.id === idA);
+    const bB = slide.blocks.find((b) => b.id === idB);
+    if (!bA || !bB) return;
+    if (bA.pos && bB.pos) {
+      const posA: PosicaoLivre = [...bA.pos];
+      const posB: PosicaoLivre = [...bB.pos];
+      editor.atualizarPosicoesLivres(slide.id, { [idA]: posB, [idB]: posA }, true);
+    } else {
+      editor.swapPositions(idA, idB);
+    }
+  }
+
+  function preverLayoutAltL(key: LayoutKey) {
+    const idx = layoutsRanqueados.top4.findIndex((item) => item.key === key);
+    if (idx >= 0) altLIndice = idx;
+    if (altLSnapshot) {
+      editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
+    }
+    editor.applyLayout(key);
+  }
+
+  function confirmarLayoutAltL(key: LayoutKey) {
+    if (altLSnapshot) {
+      ultimoAltLSnapshot = altLSnapshot;
+      editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
+    }
+    editor.applyLayout(key);
+    altLDockAberto = false;
+    altLSnapshot = null;
+    anunciarMensagem('Layout aplicado (Alt+Shift+L desfaz).', 'Layout applied (Alt+Shift+L undoes).');
+  }
+
+  function cancelarLayoutAltL() {
+    if (altLSnapshot) {
+      editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
+    }
+    altLDockAberto = false;
+    altLSnapshot = null;
+  }
+
+  function desfazerUltimoAltL() {
+    if (!ultimoAltLSnapshot || ultimoAltLSnapshot.id !== editor.slide.id) return;
+    editor.restaurarSnapshotSlide(editor.slide.id, ultimoAltLSnapshot, true);
+    ultimoAltLSnapshot = null;
+    anunciarMensagem('Layout anterior restaurado.', 'Previous layout restored.');
+  }
+
+  function iniciarLacoOuCriacao(event: PointerEvent) {
+    if (
+      somenteLeitura ||
+      editMode ||
+      editor.swapActive ||
+      ajustandoDivisorias ||
+      emSangria ||
+      event.button !== 0 ||
+      !preview
+    ) {
+      return;
+    }
+    const target = event.target as Element | null;
+    if (
+      !target ||
+      (!armedType && target.closest('[data-block]')) ||
+      target.closest('.block-quick-pill') ||
+      target.closest('.stage-free-overlay') ||
+      target.closest('.multi-select-bar') ||
+      target.closest('.layout-alt-l-dock') ||
+      target.closest('.block-catalog-palette') ||
+      (target.closest('button') && !target.closest('.deck-vaga'))
+    ) {
+      return;
+    }
+    // Se algum bloco estava em edição inline, conclui antes de desenhar ou selecionar no vazio
+    if (inlineEditBlock) {
+      slideView?.salvarEdicaoInline();
+      inlineEditBlock = null;
+      inlineOriginal = null;
+    }
+    const tipoCriar: BlockType | null = armedType ?? (event.shiftKey ? 'texto' : null);
+    const criar = tipoCriar !== null;
+    if (criar) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    const pRect = preview.getBoundingClientRect();
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let moveu = false;
+
+    if (!criar) {
+      multiSelectedIds = [];
+      toolTarget = null;
+    }
+
+    const onMove = (ev: PointerEvent) => {
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+      moveu = true;
+      const x0 = Math.max(0, Math.min(startX, ev.clientX) - pRect.left);
+      const y0 = Math.max(0, Math.min(startY, ev.clientY) - pRect.top);
+      const x1 = Math.min(pRect.width, Math.max(startX, ev.clientX) - pRect.left);
+      const y1 = Math.min(pRect.height, Math.max(startY, ev.clientY) - pRect.top);
+      lacoVisual = {
+        x: x0,
+        y: y0,
+        w: x1 - x0,
+        h: y1 - y0,
+        criar,
+        rotulo: tipoCriar ? `+ ${NOME_DO_TIPO[tipoCriar]}` : undefined,
+      };
+
+      if (!criar && preview) {
+        const selLeft = Math.min(startX, ev.clientX);
+        const selRight = Math.max(startX, ev.clientX);
+        const selTop = Math.min(startY, ev.clientY);
+        const selBottom = Math.max(startY, ev.clientY);
+        const hits: BlockId[] = [];
+        let minL = Infinity;
+        let maxR = -Infinity;
+        let minT = Infinity;
+        for (const el of preview.querySelectorAll<HTMLElement>('[data-block]')) {
+          const r = el.getBoundingClientRect();
+          if (!(r.right < selLeft || r.left > selRight || r.bottom < selTop || r.top > selBottom)) {
+            const id = el.dataset.block;
+            if (id) {
+              hits.push(id);
+              minL = Math.min(minL, r.left - pRect.left);
+              maxR = Math.max(maxR, r.right - pRect.left);
+              minT = Math.min(minT, r.top - pRect.top);
+            }
+          }
+        }
+        multiSelectedIds = hits;
+        if (hits.length >= 2) {
+          multiBarPos = {
+            leftPct: (((minL + maxR) / 2) / pRect.width) * 100,
+            topPct: (minT / pRect.height) * 100,
+          };
+        }
+      }
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      lacoVisual = null;
+
+      if (criar && tipoCriar) {
+        const contentEl = preview?.querySelector<HTMLElement>('.deck-content') ?? preview;
+        if (!contentEl) return;
+        const cRect = contentEl.getBoundingClientRect();
+        const ehTextoDireto = tipoCriar === 'texto' || tipoCriar === 'titulo' || tipoCriar === 'citacao';
+        let pos: PosicaoLivre;
+        if (moveu && cRect.width > 0 && cRect.height > 0) {
+          const x = Math.max(0, Math.min(82, ((Math.min(startX, ev.clientX) - cRect.left) / cRect.width) * 100));
+          const y = Math.max(0, Math.min(86, ((Math.min(startY, ev.clientY) - cRect.top) / cRect.height) * 100));
+          const w = Math.max(18, Math.min(100 - x, (Math.abs(ev.clientX - startX) / cRect.width) * 100));
+          const h = Math.max(12, Math.min(96 - y, (Math.abs(ev.clientY - startY) / cRect.height) * 100));
+          pos = [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(w * 10) / 10, Math.round(h * 10) / 10];
+        } else {
+          const x = Math.max(2, Math.min(64, ((startX - cRect.left) / Math.max(1, cRect.width)) * 100));
+          const y = Math.max(2, Math.min(76, ((startY - cRect.top) / Math.max(1, cRect.height)) * 100));
+          pos = [Math.round(x * 10) / 10, Math.round(y * 10) / 10, 34, ehTextoDireto ? 14 : 28];
+        }
+        const novoId = editor.criarBlocoLivre(tipoCriar, pos);
+        if (armedType && !ev.shiftKey) {
+          armedType = null;
+          cursorArmadoPos = null;
+        }
+        if (novoId) {
+          void tick().then(() => {
+            selectForTools(editor.slide.id, novoId);
+            if (ehTextoDireto) editBlockInline(novoId);
+          });
+        }
+        return;
+      }
+
+      if (moveu && multiSelectedIds.length === 1) {
+        const unicoId = multiSelectedIds[0]!;
+        multiSelectedIds = [];
+        selectForTools(editor.slide.id, unicoId);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
+
+  function aoTeclarNoPalco(event: KeyboardEvent) {
+    if (somenteLeitura || document.querySelector('dialog:modal')) return;
+    if (event.altKey && event.code === 'KeyL') {
+      if (editMode || ajustandoDivisorias) return;
+      event.preventDefault();
+      if (event.shiftKey) {
+        desfazerUltimoAltL();
+      } else if (altLDockAberto) {
+        ciclarProximoLayoutAltL();
+      } else {
+        abrirDockAltL();
+      }
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.code === 'KeyG' && multiSelectedIds.length >= 2) {
+      if (resultadoUnificacao.ok) {
+        event.preventDefault();
+        executarUnificacaoMultipla();
+      }
+      return;
+    }
+    if (event.key === 'Escape') {
+      if (armedType) {
+        event.preventDefault();
+        armedType = null;
+        cursorArmadoPos = null;
+        return;
+      }
+      if (paletaInserirAncora) {
+        event.preventDefault();
+        paletaInserirAncora = null;
+        return;
+      }
+      if (multiSelectedIds.length > 0) {
+        event.preventDefault();
+        multiSelectedIds = [];
+      }
+      return;
+    }
+    const alvoTexto =
+      document.activeElement instanceof HTMLElement &&
+      (document.activeElement.isContentEditable ||
+        document.activeElement.tagName === 'INPUT' ||
+        document.activeElement.tagName === 'TEXTAREA' ||
+        document.activeElement.tagName === 'MATH-FIELD');
+    if (
+      !alvoTexto &&
+      !editMode &&
+      !inlineEditBlock &&
+      !ajustandoDivisorias &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === 'b'
+    ) {
+      const btn = document.getElementById('slide-inserir-trigger');
+      if (btn) {
+        event.preventDefault();
+        paletaInserirAncora = paletaInserirAncora ? null : btn;
+      }
+    }
+  }
+
+  function executarUnificacaoMultipla() {
+    if (multiSelectedIds.length < 2 || !resultadoUnificacao.ok) return;
+    const unificadoId = editor.unificarBlocosNoSlide(editor.slide.id, multiSelectedIds);
+    multiSelectedIds = [];
+    if (unificadoId) {
+      anunciarMensagem('Blocos unificados.', 'Blocks merged.');
+    }
+  }
+
+  function executarExclusaoMultipla() {
+    if (!multiSelectedIds.length) return;
+    editor.removerBlocos(editor.slide.id, multiSelectedIds);
+    multiSelectedIds = [];
+    toolTarget = null;
   }
 
   const toolBlock = $derived(
@@ -247,10 +626,6 @@
   ];
   let layoutAberto = $state(false);
   let layoutGatilho = $state<HTMLButtonElement>();
-
-  function alternarLayout() {
-    layoutAberto = !layoutAberto;
-  }
 
   function aplicarLayoutRapido(key: LayoutKey) {
     editor.applyLayout(key);
@@ -629,15 +1004,6 @@
     target?.focus({ preventScroll: true });
   }
 
-  /** Área vazia da composição: recebe o bloco escolhido na troca, ou abre o card de inserir nela. */
-  function vagaNoPalco(indice: number, ancora: HTMLElement) {
-    if (editor.swapActive) {
-      if (editor.swapSource) editor.moveToSlot(editor.swapSource, indice);
-      return;
-    }
-    oninserir(ancora, undefined, indice);
-  }
-
   let entropyHighlight = $state<BlockId | null>(null);
 
   $effect(() => {
@@ -749,7 +1115,14 @@
   };
 </script>
 
-<svelte:window onpointerdown={dispensarContorno} onpaste={colarArquivos} />
+<svelte:window
+  onpointerdown={dispensarContorno}
+  onpointermove={(ev) => {
+    if (armedType) cursorArmadoPos = { x: ev.clientX, y: ev.clientY };
+  }}
+  onkeydown={aoTeclarNoPalco}
+  onpaste={colarArquivos}
+/>
 
 <main
   class="composition-stage"
@@ -815,7 +1188,15 @@
     >
       <Icon name="chevron-right" />
     </button>
-    <div bind:this={preview} class="main-preview" id="main-preview" style:--deck-content-scale={contentScale.css}>
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div
+      bind:this={preview}
+      class="main-preview"
+      class:is-armed={Boolean(armedType)}
+      id="main-preview"
+      style:--deck-content-scale={contentScale.css}
+      onpointerdown={iniciarLacoOuCriacao}
+    >
       <DeckSlide
         projeto={autossave.nome || ''}
         bind:this={slideView}
@@ -830,9 +1211,7 @@
         editor.swapActive
           ? swap
           : null}
-        onvaga={somenteLeitura || editMode || previaExperimental || selecaoExperimental || ajustandoDivisorias
-          ? undefined
-          : vagaNoPalco}
+        onvaga={undefined}
         mostrarVagasDaPrevia={Boolean(previaExperimental)}
         onblockselect={somenteLeitura || previaExperimental || ajustandoDivisorias ? undefined : selectForTools}
         onblockedit={somenteLeitura || previaExperimental || ajustandoDivisorias ? undefined : editBlockOnDoubleClick}
@@ -862,7 +1241,78 @@
           : redimensionarGrade}
         flashing={editor.flash?.slide === editor.slide.id ? editor.flash.block : null}
       />
+      {#if lacoVisual}
+        <div
+          class={lacoVisual.criar ? 'stage-create-marquee' : 'stage-select-marquee'}
+          style:left="{lacoVisual.x}px"
+          style:top="{lacoVisual.y}px"
+          style:width="{lacoVisual.w}px"
+          style:height="{lacoVisual.h}px"
+        >
+          {#if lacoVisual.criar}
+            <span class="stage-create-badge">{lacoVisual.rotulo ?? '+ Criar bloco'}</span>
+          {/if}
+        </div>
+      {/if}
+      {#if !somenteLeitura && !ajustandoDivisorias && !editMode && !editor.swapActive && toolBlock && toolTarget && !mostrarBlockTools}
+        <StageFreeOverlay
+          {preview}
+          slide={editor.slide}
+          block={toolBlock}
+          anchor={toolTarget.anchor}
+          {multiSelectedIds}
+          ondividir={(blockId, eixo, ratio) => {
+            toolTarget = null;
+            const novoId = editor.dividirBlocoNaGrade(editor.slide.id, blockId, eixo, ratio);
+            if (novoId) {
+              void tick().then(() => selectForTools(editor.slide.id, novoId));
+            }
+          }}
+          onconverter={(blockId, novoTipo) => {
+            if (inlineEditBlock === blockId) {
+              slideView?.salvarEdicaoInline();
+              inlineEditBlock = null;
+              inlineOriginal = null;
+            }
+            editor.converterTipoBloco(editor.slide.id, blockId, novoTipo);
+            void tick().then(() => selectForTools(editor.slide.id, blockId));
+          }}
+          onpin={(blockId) => editor.alternarPinBloco(editor.slide.id, blockId)}
+          onconfigurar={() => {
+            mostrarBlockTools = true;
+          }}
+          onexcluir={(blockId) => {
+            toolTarget = null;
+            editor.removeBlock(blockId);
+          }}
+          oncommitpos={(mapa, gravarHistorico) => {
+            editor.atualizarPosicoesLivres(editor.slide.id, mapa, gravarHistorico);
+          }}
+          onswap={trocarBlocosNoPalco}
+        />
+      {/if}
+      {#if !somenteLeitura && multiSelectedIds.length >= 2}
+        <MultiSelectBar
+          count={multiSelectedIds.length}
+          unificacao={resultadoUnificacao}
+          leftPct={multiBarPos.leftPct}
+          topPct={multiBarPos.topPct}
+          onunificar={executarUnificacaoMultipla}
+          onalinhar={abrirDockAltL}
+          onexcluir={executarExclusaoMultipla}
+        />
+      {/if}
     </div>
+    {#if altLDockAberto && !somenteLeitura}
+      <LayoutAltLDock
+        top4={layoutsRanqueados.top4}
+        extras={layoutsRanqueados.extras}
+        ativo={editor.slide.layout}
+        onpreview={preverLayoutAltL}
+        onconfirm={confirmarLayoutAltL}
+        oncancel={cancelarLayoutAltL}
+      />
+    {/if}
     {#if editor.timerEnabled && TimerReadoutLoader.componente}{@const TimerReadout =
         TimerReadoutLoader.componente}<TimerReadout />{/if}
     {#if ajustandoDivisorias}
@@ -888,12 +1338,17 @@
           class="slide-inserir-trigger icon-control is-primary"
           id="slide-inserir-trigger"
           aria-label={t('stage.insert')}
-          title={t('stage.insert')}
-          aria-haspopup="menu"
-          onclick={(event) => oninserir(event.currentTarget)}
+          title={`${t('stage.insert')} (B)`}
+          aria-haspopup="dialog"
+          aria-expanded={Boolean(paletaInserirAncora)}
+          onclick={(event) => {
+            paletaInserirAncora = paletaInserirAncora ? null : event.currentTarget;
+          }}
         >
           <Icon name="plus" />
-          <span class="stage-pill-label">{idioma.atual === 'pt-BR' ? 'Inserir' : 'Insert'}</span>
+          <span class="stage-pill-label">
+            {armedType ? NOME_DO_TIPO[armedType] : idioma.atual === 'pt-BR' ? 'Inserir' : 'Insert'}
+          </span>
         </button>
         <span class="stage-pill-sep" aria-hidden="true"></span>
         <button
@@ -952,11 +1407,11 @@
           type="button"
           class="slide-layout-trigger icon-control"
           id="slide-layout-trigger"
-          aria-label={idioma.atual === 'pt-BR' ? 'Layout do slide' : 'Slide layout'}
-          title={idioma.atual === 'pt-BR' ? 'Layout do slide' : 'Slide layout'}
+          aria-label={idioma.atual === 'pt-BR' ? 'Layout do slide (Alt+L)' : 'Slide layout (Alt+L)'}
+          title={idioma.atual === 'pt-BR' ? 'Organizar layout (Alt+L)' : 'Organize layout (Alt+L)'}
           aria-haspopup="menu"
-          aria-expanded={layoutAberto}
-          onclick={alternarLayout}
+          aria-expanded={altLDockAberto}
+          onclick={() => (altLDockAberto ? cancelarLayoutAltL() : abrirDockAltL())}
         >
           <Icon name="grid" />
           <span class="stage-pill-label">{idioma.atual === 'pt-BR' ? 'Layout' : 'Layout'}</span>
@@ -1044,21 +1499,9 @@
       </span>
     </div>
   {/if}
-  {#if !somenteLeitura}
-    <SlideBlockInserter
-      {preview}
-      slideId={editor.slide.id}
-      disabled={Boolean(previaExperimental || selecaoExperimental || ajustandoDivisorias) ||
-        emSangria ||
-        editMode ||
-        editor.swapActive ||
-        !!editor.dragBlock}
-      oninsert={(ancora, depois, direcao) => oninserir(ancora, depois, undefined, direcao)}
-    />
-  {/if}
 </main>
 
-{#if !somenteLeitura && !ajustandoDivisorias && toolBlock && toolTarget && !editMode && !editor.swapActive && BlockToolsLoader.componente}{@const BlockTools =
+{#if !somenteLeitura && !ajustandoDivisorias && toolBlock && toolTarget && mostrarBlockTools && !editMode && !editor.swapActive && BlockToolsLoader.componente}{@const BlockTools =
     BlockToolsLoader.componente}<BlockTools
     block={toolBlock}
     anchor={toolTarget.anchor}
@@ -1069,6 +1512,7 @@
         inlineEditBlock = null;
         inlineOriginal = null;
       }
+      mostrarBlockTools = false;
       toolTarget = null;
     }}
     onedit={editBlockInline}
@@ -1078,6 +1522,34 @@
       toolTarget = { slideId: editor.slide.id, blockId, anchor };
     }}
   />{/if}
+{#if paletaInserirAncora && !somenteLeitura}
+  <BlockCatalogPalette
+    anchor={paletaInserirAncora}
+    {armedType}
+    onselect={(tipo) => {
+      registrarRecenteBloco(tipo);
+      armedType = tipo;
+      paletaInserirAncora = null;
+      anunciarMensagem(
+        `${NOME_DO_TIPO[tipo]} pronto — desenhe no slide ou clique (Esc cancela).`,
+        `${NOME_DO_TIPO[tipo]} armed — drag or click on the slide (Esc cancels).`,
+      );
+    }}
+    onclose={() => {
+      paletaInserirAncora = null;
+    }}
+  />
+{/if}
+{#if armedType && cursorArmadoPos && !somenteLeitura}
+  <div
+    class="stage-armed-cursor"
+    style:left="{cursorArmadoPos.x}px"
+    style:top="{cursorArmadoPos.y}px"
+    aria-hidden="true"
+  >
+    + {NOME_DO_TIPO[armedType]} · desenhe ou clique
+  </div>
+{/if}
 <InlineTextColorBar ativo={!somenteLeitura && (editMode || inlineEditBlock !== null)} />
 {#if showStageLiveMonitor && LiveActivityMonitorLoader.componente}{@const LiveActivityMonitor =
     LiveActivityMonitorLoader.componente}<LiveActivityMonitor />{/if}
@@ -1312,6 +1784,56 @@
     font-size: var(--font-size-sm);
     text-align: center;
     padding: 0 12px;
+  }
+
+  .stage-select-marquee {
+    position: absolute;
+    border: 1.5px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border-radius: var(--radius-xs);
+    pointer-events: none;
+    z-index: var(--layer-drag-preview);
+  }
+
+  .stage-create-marquee {
+    position: absolute;
+    border: 1.5px dashed var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border-radius: var(--radius-md);
+    pointer-events: none;
+    z-index: var(--layer-drag-preview);
+  }
+
+  .stage-create-badge {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: var(--radius-pill);
+    white-space: nowrap;
+  }
+
+  .main-preview.is-armed {
+    cursor: crosshair;
+  }
+
+  .stage-armed-cursor {
+    position: fixed;
+    z-index: var(--layer-drag-preview);
+    pointer-events: none;
+    transform: translate(14px, 14px);
+    background: var(--accent);
+    color: #fff;
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-float);
+    white-space: nowrap;
   }
 
   @media (max-width: 700px) {

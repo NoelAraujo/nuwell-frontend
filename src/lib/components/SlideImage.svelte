@@ -279,6 +279,8 @@
   {src}
   {alt}
   {loading}
+  draggable="false"
+  ondragstart={(event) => event.preventDefault()}
   decoding="async"
   onerror={() => {
     failed = true;
