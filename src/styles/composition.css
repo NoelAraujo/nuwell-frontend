@@ -120,6 +120,11 @@
   position: relative;
   flex: none;
 }
+/* Aba + menu projetam UMA sombra (drop-shadow segue o contorno da união). */
+.file-menu-wrap:has(> .file-menu) {
+  z-index: var(--layer-menu-inline);
+  filter: drop-shadow(var(--shadow-float));
+}
 .composition .file-menu-trigger {
   min-height: 36px;
   gap: 8px;
@@ -132,9 +137,43 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.composition .file-menu-trigger:hover:not(:disabled),
-.composition .file-menu-trigger[aria-expanded='true'] {
+.composition .file-menu-trigger:hover:not(:disabled) {
   background: var(--surface-hover);
+}
+/* Aberto, o botão vira a "aba" do menu: mesma superfície, sem borda inferior,
+   por cima da borda superior do menu, para os dois lerem como uma peça só. */
+.composition .file-menu-trigger[aria-expanded='true'],
+.composition .file-menu-trigger[aria-expanded='true']:hover:not(:disabled) {
+  position: relative;
+  z-index: calc(var(--layer-menu-inline) + 1);
+  border-bottom-color: transparent;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: var(--panel);
+}
+/* Curva côncava entre a lateral direita da aba e a borda superior do menu:
+   cobre o canto vivo e continua as duas linhas de borda num arco só. */
+.composition .file-menu-trigger[aria-expanded='true']::after {
+  content: '';
+  position: absolute;
+  right: -9px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent 7.5px,
+    var(--line) 8px,
+    var(--line) 8.75px,
+    var(--panel) 9.25px
+  );
+  pointer-events: none;
+}
+.file-menu-trigger svg:last-child {
+  transition: transform 120ms ease-out;
+}
+.file-menu-trigger[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
 }
 .file-menu-trigger svg:first-child {
   width: 15px;
@@ -149,7 +188,7 @@
 }
 .file-menu {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% - 1px);
   left: 0;
   z-index: var(--layer-menu-inline);
   display: flex;
@@ -158,8 +197,8 @@
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: var(--radius-window);
+  border-top-left-radius: 0;
   background: var(--panel);
-  box-shadow: var(--shadow-float);
 }
 .file-menu-heading {
   padding: 8px 8px 4px;
@@ -192,10 +231,9 @@
   outline-offset: -2px;
 }
 .file-menu button > svg {
-  width: 16px;
-  height: 16px;
-  flex-basis: 16px;
-  color: var(--muted);
+  width: 18px;
+  height: 18px;
+  flex-basis: 18px;
 }
 .file-menu button > span {
   flex: 1;
@@ -210,16 +248,16 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* Atalho discreto, no mesmo tom dos rótulos de formato (ZIP, PDF): sem a
+   caixinha, para não empurrar o rótulo para duas linhas. */
 .file-menu button .file-menu-kbd {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  padding: 2px 6px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--surface-sunken);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--muted);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
   white-space: nowrap;
 }
 .composition .file-menu button:disabled {
