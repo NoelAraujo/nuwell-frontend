@@ -225,6 +225,15 @@
     }
   }
 
+  function tituloAutomaticoEmBranco(): string {
+    const base = pt ? 'Apresentação sem título' : 'Untitled presentation';
+    const usados = new Set(listaApresentacoes.map((a) => a.titulo.trim().toLowerCase()));
+    if (!usados.has(base.toLowerCase())) return base;
+    let n = 2;
+    while (usados.has(`${base} ${n}`.toLowerCase())) n++;
+    return `${base} ${n}`;
+  }
+
   function carregarMetadadosOrigem(id: string) {
     const token = ++metaToken;
     const orig = apresentacaoPorId(id);
@@ -249,7 +258,7 @@
     novaOrigem = origem ? 'copy' : 'blank';
     novaCopiarDeId = origem?.id ?? listaApresentacoes[0]?.id ?? '';
     novaTituloEditado = false;
-    novaTitulo = origem ? (pt ? `${origem.titulo} (cópia)` : `${origem.titulo} (copy)`) : '';
+    novaTitulo = origem ? (pt ? `${origem.titulo} (cópia)` : `${origem.titulo} (copy)`) : tituloAutomaticoEmBranco();
     novaProjetoId = projetoInicial(opcoes?.projetoId ?? origem?.projetoId);
     lembrarProjeto(novaProjetoId);
     novaAutor = '';
@@ -363,7 +372,7 @@
       }
       if (novaCopiarDeId) carregarMetadadosOrigem(novaCopiarDeId);
     } else if (!novaTituloEditado) {
-      novaTitulo = '';
+      novaTitulo = tituloAutomaticoEmBranco();
     }
   }
 

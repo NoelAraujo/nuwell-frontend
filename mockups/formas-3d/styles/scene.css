@@ -1,0 +1,515 @@
+/* Tudo o que vive dentro de #stage, mais o menu de contexto. */
+#stage {
+  container: stage / size;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(#d8dce6 0.85px, transparent 1px) center / 19px 19px,
+    var(--ground);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#stage:active {
+  cursor: grabbing;
+}
+#viewport,
+#magic,
+#streams {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#viewport {
+  touch-action: none;
+}
+#magic,
+#streams {
+  pointer-events: none;
+}
+#stage [role='alert'] {
+  position: absolute;
+  top: 40%;
+  padding: 30px;
+}
+#shadow {
+  position: absolute;
+  top: 80%;
+  left: 25%;
+  width: 50%;
+  height: 10%;
+  background: #25385229;
+  filter: blur(24px);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+/* Cabeçalho da cena */
+#stageTitle {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 4;
+  max-width: calc(100% - 430px);
+  pointer-events: none;
+}
+#title {
+  overflow: hidden;
+  font-size: 17px;
+  letter-spacing: -0.3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#status {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#stage nav {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 4;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: default;
+}
+#stage nav button {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 0;
+}
+#stage nav #centerView {
+  padding: 4px 7px;
+}
+#stage nav #lockHorizon[aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--accent-soft, #ebe8ff);
+  font-weight: 600;
+}
+#stepNote {
+  position: absolute;
+  left: 16px;
+  bottom: 42px;
+  z-index: 5;
+  max-width: min(620px, calc(100% - 32px));
+  padding: 16px 20px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px #10275422;
+  font-size: 16.5px;
+  line-height: 1.48;
+  pointer-events: none;
+}
+#studio.presenting #stepNote {
+  max-width: min(740px, calc(100% - 32px));
+  padding: 18px 24px;
+  font-size: 19px;
+}
+#stepNote .noteHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+#stepNote b {
+  font-size: 18.5px;
+  color: var(--ink);
+}
+#studio.presenting #stepNote b {
+  font-size: 21px;
+}
+#stepNote .noteBadge {
+  padding: 4px 11px;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-ink);
+  background: var(--accent-soft, #ebe8ff);
+  border-radius: 999px;
+}
+#studio.presenting #stepNote .noteBadge {
+  font-size: 16px;
+}
+#stepNote .noteBody {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+#stepNote .noteWave {
+  flex: none;
+  padding: 8px 10px;
+  background: #f5f7fb;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  text-align: center;
+}
+#stepNote .noteWave small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Barras de modo: abaixo do título e da vista, nunca sobre eles. */
+#drawBar,
+#modeBar {
+  position: absolute;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 5px 5px 5px 14px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+  cursor: default;
+}
+#drawBar {
+  top: 12px;
+}
+#modeBar {
+  top: 64px;
+  border-color: var(--accent);
+}
+#drawBar span,
+#modeBar span {
+  margin-right: 6px;
+}
+#modeBar span {
+  font-weight: 600;
+}
+
+/* Desenho 2D */
+#board {
+  position: absolute;
+  top: calc(50% + 14px);
+  left: 50%;
+  width: min(100% - 150px, 100cqh - 124px);
+  aspect-ratio: 1;
+  background: #fff;
+  outline: 1px solid var(--line-strong);
+  box-shadow: 0 6px 24px #23294316;
+  transform: translate(-50%, -50%);
+}
+#sheet {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+#tools {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  box-shadow: var(--shadow);
+  transform: translateY(-50%);
+  cursor: default;
+}
+#tools button {
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+}
+body:not(.editing) #tools,
+.editing :is(#stage nav, #stageTitle, #viewport, #handles, #shadow, #streams, #magic, #pins, #hoverTag) {
+  display: none;
+}
+
+/* Profundidade das camadas */
+.handle {
+  position: absolute;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  color: var(--accent-ink);
+  border-radius: 50%;
+  box-shadow: 0 2px 6px #17223729;
+  transform: translate(-50%, -50%);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.handle.active {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.handle.dropHere {
+  color: var(--accent-ink);
+  background: #e2dcff;
+  outline: 2px solid var(--accent);
+}
+.flowMode .handle[data-caption]:not([data-caption=''])::after {
+  content: attr(data-caption);
+  position: absolute;
+  top: 31px;
+  right: 0;
+  max-width: 145px;
+  padding: 4px 8px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--accent-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--panel);
+  border: 1px solid #ccc6fb;
+  border-radius: 6px;
+}
+
+/* Anotações */
+#pins {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+#pins button {
+  position: absolute;
+  width: max-content;
+  max-width: 270px;
+  min-height: 0;
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+  overflow-wrap: break-word;
+  box-shadow: 0 4px 14px #10275428;
+  transform: translate(-50%, -50%);
+  cursor: move;
+  pointer-events: auto;
+  touch-action: none;
+}
+#studio.presenting #pins button {
+  font-size: 17px;
+  padding: 9px 16px;
+  max-width: 310px;
+}
+#pins button::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--pin);
+  border-radius: 50%;
+}
+#pins button:hover {
+  border-color: #a79df0;
+}
+#pins button.selected {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 3px 10px #1027542e;
+}
+#pins i {
+  position: absolute;
+  height: 1.4px;
+  background: var(--pin);
+  transform-origin: 0 50%;
+}
+#pins i::before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  background: var(--pin);
+  border: 1px solid #fff;
+  border-radius: 50%;
+}
+.marking #viewport {
+  cursor: crosshair !important;
+}
+.marking #pins button {
+  pointer-events: none;
+}
+
+/* Avisos */
+#hoverTag {
+  position: absolute;
+  z-index: 7;
+  max-width: 200px;
+  padding: 3px 8px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #2b2352;
+  border-radius: 6px;
+  pointer-events: none;
+}
+#feedback {
+  position: absolute;
+  bottom: 42px;
+  left: 50%;
+  z-index: 7;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 9px 15px;
+  font-weight: 600;
+  color: #fff;
+  text-align: center;
+  background: #342785;
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.hint {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 2;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Fundos escuros */
+#stage.night {
+  color: #fff;
+  background: radial-gradient(ellipse at 48% 50%, #21204a, #0e1230 55%, #070c20);
+}
+.night #shadow {
+  display: none;
+}
+#stage.plotScene {
+  color: #fff;
+  background: var(--plot-bg);
+}
+:is(.night, .plotScene) :is(.hint, #status) {
+  color: #c8cce6;
+}
+
+@container stage (max-width: 560px) {
+  #stageTitle {
+    top: 10px;
+    left: 12px;
+    max-width: calc(100% - 24px);
+  }
+  #stage nav {
+    top: 54px;
+    right: auto;
+    left: 10px;
+  }
+  #modeBar {
+    top: 100px;
+  }
+}
+@container stage (max-width: 480px) {
+  #stage nav button {
+    padding-inline: 7px;
+    white-space: nowrap;
+  }
+  #tools {
+    top: auto;
+    bottom: 34px;
+    left: 50%;
+    flex-direction: row;
+    transform: translateX(-50%);
+  }
+  #board {
+    top: calc(50% - 14px);
+    width: min(100% - 32px, 100cqh - 170px);
+  }
+  .editing #feedback {
+    bottom: 92px;
+  }
+}
+
+#contextMenu {
+  position: absolute;
+  z-index: 40;
+  width: 250px;
+  max-height: calc(100% - 16px);
+  padding: 5px;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+#contextMenu small {
+  display: block;
+  padding: 5px 9px 4px;
+}
+#contextMenu hr {
+  margin: 5px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+#contextMenu button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 5px 9px;
+  text-align: left;
+  border: 0;
+}
+#contextMenu button:focus {
+  background: var(--hover);
+  outline: none;
+}
+#contextMenu button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+#contextMenu button[aria-current] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+#contextMenu span {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#contextMenu kbd {
+  font:
+    12px system-ui,
+    sans-serif;
+  color: var(--muted);
+}

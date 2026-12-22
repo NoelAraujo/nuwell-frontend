@@ -24,6 +24,7 @@
   import { codeActivityStore } from '../backend/codeActivityStore.svelte';
   import { grupoUi } from '../colaboracao/registro.svelte';
   import Icon from './Icon.svelte';
+  import IconeArquivo from './IconeArquivo.svelte';
 
   /** Edição em grupo (experimental): só aparece com a flag de build e o servidor configurado. */
   const grupoDisponivel = import.meta.env.VITE_COLAB === 'true' && temBackend();
@@ -475,7 +476,7 @@
         <div class="file-menu" id="file-menu" role="menu" aria-label={label('Menu Arquivo', 'File menu')}>
           <div class="file-menu-heading">{label('Apresentação', 'Presentation')}</div>
           <button type="button" role="menuitem" id="open-projects-trigger" onclick={() => openProjects()}>
-            <Icon name="presentation" /><span>{label('Abrir apresentação…', 'Open presentation…')}</span><kbd
+            <IconeArquivo nome="abrir" /><span>{label('Abrir apresentação…', 'Open presentation…')}</span><kbd
               class="file-menu-kbd"
             >
               Ctrl+O
@@ -490,20 +491,20 @@
               onopenmetadata?.();
             }}
           >
-            <Icon name="bookmark" /><span>{label('Metadados da apresentação…', 'Presentation metadata…')}</span>
+            <IconeArquivo nome="metadados" /><span>
+              {label('Metadados da apresentação…', 'Presentation metadata…')}
+            </span>
           </button>
           <button type="button" role="menuitem" id="new-project-trigger" onclick={() => openProjects('novo')}>
-            <Icon name="presentation-plus" /><span>{label('Nova apresentação…', 'New presentation…')}</span>
+            <IconeArquivo nome="nova" /><span>{label('Nova apresentação…', 'New presentation…')}</span>
           </button>
           <button type="button" role="menuitem" id="save-as-trigger" onclick={() => openProjects('salvar-como')}>
-            <Icon name="copy" /><span>{label('Duplicar apresentação…', 'Duplicate presentation…')}</span><kbd
-              class="file-menu-kbd"
-            >
-              Ctrl+Shift+S
-            </kbd>
+            <IconeArquivo nome="duplicar" /><span>
+              {label('Duplicar apresentação…', 'Duplicate presentation…')}
+            </span><kbd class="file-menu-kbd"> Ctrl+Shift+S </kbd>
           </button>
           <button type="button" role="menuitem" id="configure-folder-trigger" onclick={() => openProjects('pasta')}>
-            <Icon name="folder" /><span>{label('Armazenamento…', 'Storage…')}</span>
+            <IconeArquivo nome="armazenamento" /><span>{label('Armazenamento…', 'Storage…')}</span>
           </button>
 
           {#if grupoDisponivel}
@@ -516,7 +517,7 @@
                 grupoUi.aberto = true;
               }}
             >
-              <Icon name="swap" /><span>
+              <IconeArquivo nome="grupo" /><span>
                 {grupoUi.resumo
                   ? label('Grupo de edição…', 'Editing group…')
                   : label('Editar em grupo…', 'Edit as a group…')}
@@ -528,10 +529,12 @@
 
           <div class="file-menu-heading">{label('Importar', 'Import')}</div>
           <button type="button" role="menuitem" id="import-beamer-trigger" onclick={() => importBeamer('novo')}>
-            <Icon name="upload" /><span>{label('Importar apresentação…', 'Import presentation…')}</span>
+            <IconeArquivo nome="importar" /><span>{label('Importar apresentação…', 'Import presentation…')}</span>
           </button>
           <button type="button" role="menuitem" id="replace-beamer-trigger" onclick={() => importBeamer('substituir')}>
-            <Icon name="swap" /><span>{label('Substituir slides por Beamer…', 'Replace slides with Beamer…')}</span>
+            <IconeArquivo nome="beamer" /><span>
+              {label('Substituir slides por Beamer…', 'Replace slides with Beamer…')}
+            </span>
           </button>
           <button
             type="button"
@@ -542,12 +545,12 @@
               oninserircodigo?.();
             }}
           >
-            <Icon name="code" /><span>
+            <IconeArquivo nome="codigo-fonte" /><span>
               {label('Inserir slides de código-fonte…', 'Insert slides from source code…')}
             </span>
           </button>
           <button type="button" role="menuitem" id="open-file-trigger" onclick={triggerOpenFile}>
-            <Icon name="file" /><span>
+            <IconeArquivo nome="abrir-arquivo" /><span>
               {label('Abrir arquivo (.nuwell.zip / .ndjson)…', 'Open file (.nuwell.zip / .ndjson)…')}
             </span>
           </button>
@@ -556,10 +559,10 @@
 
           <div class="file-menu-heading">{label('Apresentação atual', 'Current presentation')}</div>
           <button type="button" role="menuitem" id="clear-slides-trigger" onclick={clearCurrentSlides}>
-            <Icon name="trash" /><span>{label('Limpar slides atuais', 'Clear current slides')}</span>
+            <IconeArquivo nome="limpar" /><span>{label('Limpar slides atuais', 'Clear current slides')}</span>
           </button>
           <button type="button" role="menuitem" id="reset-example-trigger" onclick={resetExampleSlides}>
-            <Icon name="reset" /><span>
+            <IconeArquivo nome="restaurar" /><span>
               {label('Restaurar apresentação de exemplo', 'Restore example presentation')}
             </span>
           </button>
@@ -574,17 +577,19 @@
             disabled={exportandoPacote}
             onclick={() => void downloadNuwellZip()}
           >
-            <Icon name="folder" /><span>
+            <IconeArquivo nome="pacote" /><span>
               {label('Pacote completo (.nuwell.zip)', 'Full package (.nuwell.zip)')}
             </span><small>ZIP</small>
           </button>
           <button type="button" role="menuitem" id="export-markdown-trigger" onclick={downloadMarkdown}>
-            <Icon name="file" /><span>{t('markdown.export')}</span><small>
+            <IconeArquivo nome="markdown" /><span>{t('markdown.export')}</span><small>
               {modoMarkdown === 'completo' ? 'NDJSON' : label('Limpo', 'Clean')}
             </small>
           </button>
           <button type="button" role="menuitem" id="download-ndjson-trigger" onclick={downloadNdjson}>
-            <Icon name="file" /><span>{label('Baixar .ndjson', 'Download .ndjson')}</span><small>NDJSON</small>
+            <IconeArquivo nome="ndjson" /><span>{label('Baixar .ndjson', 'Download .ndjson')}</span><small>
+              NDJSON
+            </small>
           </button>
           <button
             type="button"
@@ -595,7 +600,7 @@
               onexportpdf?.();
             }}
           >
-            <Icon name="file" /><span>{label('Gerar PDF', 'Generate PDF')}</span><small>PDF</small>
+            <IconeArquivo nome="pdf" /><span>{label('Gerar PDF', 'Generate PDF')}</span><small>PDF</small>
           </button>
           <button
             type="button"
@@ -606,7 +611,7 @@
               onexporthtml?.();
             }}
           >
-            <Icon name="file" /><span>{label('Gerar HTML', 'Generate HTML')}</span><small>HTML</small>
+            <IconeArquivo nome="html" /><span>{label('Gerar HTML', 'Generate HTML')}</span><small>HTML</small>
           </button>
         </div>
       {/if}

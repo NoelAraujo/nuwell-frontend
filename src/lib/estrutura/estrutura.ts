@@ -8,6 +8,7 @@
 import { hiddenBlocks, titleText } from '../data/slides';
 import { ordemDeLeitura } from '../deck/grade';
 import { NOME_DO_TIPO } from '../deck/catalogo';
+import { tituloDaCena3d } from '../blocos/cena3d/modelo';
 import { t } from '../state/idioma.svelte';
 import type { Block, Slide } from '../types';
 
@@ -23,6 +24,8 @@ export function resumoDoBloco(bloco: Block): string {
       return umaLinha(bloco.data.pergunta || bloco.data.titulo || t('structure.summary.activity'));
     case 'grafos':
       return umaLinha(bloco.data.titulo || bloco.data.vertices.map((v) => v.rotulo || v.id).join(', '));
+    case 'cena3d':
+      return umaLinha(tituloDaCena3d(bloco.data));
     case 'formas':
       return bloco.data.formas
         .map((f) => f.base.rotulo.replace(/\n/g, ' '))

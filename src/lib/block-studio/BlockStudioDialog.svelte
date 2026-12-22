@@ -71,6 +71,9 @@
   import type { ResultadoContrasteVazado } from '../blocos/vazado/contraste';
   import type EquacaoPreviaComponent from './equacao/EquacaoPrevia.svelte';
   import type EquacaoControlesComponent from './equacao/EquacaoControles.svelte';
+  import type CabecalhoCena from './cena3d/Cena3dCabecalho.svelte';
+  import type Cena3dEstudioComponent from './cena3d/Cena3dEstudio.svelte';
+  import type Cena3dEditorComponent from './cena3d/Cena3dEditor.svelte';
   import {
     acoesGrafico,
     graficoAtivo as graficoEquacaoAtivo,
@@ -88,11 +91,19 @@
   import './estilos/navegacao-opcoes.css';
 
   /** O estúdio é uma janela: arrasta pelo cabeçalho, redimensiona pelas laterais e pela base, e lembra posição e tamanho. */
-  const janela = criarJanelaMonitor({
+  const janelaComum = criarJanelaMonitor({
     storageKey: 'nuwell:block-studio-bounds',
     fontScaleStorageKey: 'nuwell:block-studio-font-scale',
     padrao: { largura: 1240, altura: 820 },
     minimo: { largura: 760, altura: 520 },
+    centralizarInicial: true,
+  });
+  /** O editor de cenas 3D precisa de espaço: abre quase na tela toda, e lembra o tamanho à parte. */
+  const janelaCena3d = criarJanelaMonitor({
+    storageKey: 'nuwell:block-studio-bounds:cena3d',
+    fontScaleStorageKey: 'nuwell:block-studio-font-scale',
+    padrao: { largura: 2200, altura: 1400 },
+    minimo: { largura: 560, altura: 520 },
     centralizarInicial: true,
   });
   let dialogEl = $state<HTMLDialogElement>();
@@ -125,7 +136,18 @@
     () => import('./equacao/EquacaoControles.svelte'),
   );
 
+  // A cena 3D (painel e prévia) só é baixada quando o bloco aberto é uma cena 3D.
+  const Cena3dEstudioLoader = new SobDemanda<typeof Cena3dEstudioComponent>(
+    () => import('./cena3d/Cena3dEstudio.svelte'),
+  );
+  let maximizada3d = $state(false);
+  const CabecalhoCenaLoader = new SobDemanda<typeof CabecalhoCena>(() => import('./cena3d/Cena3dCabecalho.svelte'));
+  const Cena3dEditorLoader = new SobDemanda<typeof Cena3dEditorComponent>(() => import('./cena3d/Cena3dEditor.svelte'));
+
   const bloco = $derived(sessaoEstudio.rascunho);
+  const janela = $derived(bloco?.type === 'cena3d' ? janelaCena3d : janelaComum);
+  /** Cena 3D em "Bloco": a prévia vira o editor (Na cena | palco) e o painel da direita traz as propriedades. */
+  const editorCena3d = $derived(bloco?.type === 'cena3d' && estadoEstudio.vista === 'bloco' && !estadoEstudio.comparar);
   let timelineSelecionado = $state<number | undefined>();
   let medidasTimeline = $state<{
     largura: number;
@@ -657,6 +679,20 @@
   });
 
   $effect(() => {
+    if (tipo !== 'cena3d') {
+      maximizada3d = false;
+      return;
+    }
+    void CabecalhoCenaLoader.pedir().catch((erro) => console.warn('Cabeçalho 3D:', erro));
+    void Cena3dEstudioLoader.pedir().catch((erro) =>
+      console.warn('[nuwell:lazy] Falha ao carregar os controles da cena 3D:', erro),
+    );
+    void Cena3dEditorLoader.pedir().catch((erro) =>
+      console.warn('[nuwell:lazy] Falha ao carregar o editor da cena 3D:', erro),
+    );
+  });
+
+  $effect(() => {
     void sessaoEstudio.endereco;
     untrack(() => {
       uiDispositivo.erro = '';
@@ -698,6 +734,7 @@
     'comparacao',
     'equacao',
     'objeto3d',
+    'cena3d',
     'dispositivo',
     'dinamico',
     'codigo',
@@ -771,7 +808,7 @@
 
   const rotuloAbertura = $derived.by(() => {
     if (!bloco) return '';
-    const base = t('studio.editType', { type: rotuloTipo(bloco.type).toLocaleLowerCase(idioma.atual) });
+    const base = t('studio.editType', { type: rotuloTipo(bloco.type).toLocaleLowerCase(idioma.atual).replace('3d', '3D') });
     const ferramenta = estadoEstudio.ferramentaAtiva
       ? todasFerramentas.find((tool) => tool.id === estadoEstudio.ferramentaAtiva)
       : null;
@@ -856,6 +893,8 @@
     <dialog
       bind:this={dialogEl}
       class="generic-studio block-studio-reference is-flutuante"
+      class:formas3d={editorCena3d}
+      class:maximizada3d={editorCena3d && maximizada3d}
       aria-label={rotuloAbertura}
       style:left={`${janela.retangulo.x}px`}
       style:top={`${janela.retangulo.y}px`}
@@ -871,7 +910,10 @@
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <header
             class="studio-header"
-            onpointerdown={(evento) => janela.iniciarGesto(evento, 'arrasto')}
+            ondblclick={(evento) => {
+              if (editorCena3d && !(evento.target as Element).closest('button')) maximizada3d = !maximizada3d;
+            }}
+            onpointerdown={(evento) => { if (!editorCena3d || !maximizada3d) janela.iniciarGesto(evento, 'arrasto'); }}
             onpointermove={janela.moverGesto}
             onpointerup={janela.encerrarGesto}
             onpointercancel={janela.encerrarGesto}
@@ -879,6 +921,18 @@
               (bloco.type === 'dispositivo' && uiDispositivo.ocupado) ||
               (bloco.type === 'vazado' && vazadoOcupado)}
           >
+            {#if editorCena3d && bloco.type === 'cena3d' && CabecalhoCenaLoader.componente}
+              {@const Barra = CabecalhoCenaLoader.componente}
+              <Barra
+                dados={bloco.data}
+                atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                mensagem={estadoEstudio.mensagem || (sessaoEstudio.sujo ? t('studio.dirty') : aplicado ? t('studio.applied') : '')}
+                {ocupado} {aplicar} {cancelar} {restaurar}
+                comparar={() => estadoEstudio.comparar = true}
+                noSlide={() => definirVista('slide')}
+                bind:maximizada={maximizada3d}
+              />
+            {:else}
             <div class="identity">
               <span class="type-symbol" aria-hidden="true">
                 <svg
@@ -916,15 +970,17 @@
                 </svg>
               </button>
             </div>
+            {/if}
           </header>
 
           <div
             class="studio-body"
+            class:studio-body--cena3d={bloco.type === 'cena3d'}
             inert={uiObjeto3d.aplicando ||
               (bloco.type === 'dispositivo' && uiDispositivo.ocupado) ||
               (bloco.type === 'vazado' && vazadoOcupado)}
           >
-            <section class="preview" aria-label={t('studio.view')}>
+            <section class="preview" class:preview--cena3d={editorCena3d} aria-label={t('studio.view')}>
               <header class="preview-toolbar">
                 <div class="view-switch" role="group" aria-label={t('studio.viewSwitch')}>
                   <button
@@ -944,7 +1000,7 @@
                     <span>{t('studio.viewSlide')}</span>
                   </button>
                 </div>
-                <div class="zoom">
+                <div class="zoom" style:display={editorCena3d ? 'none' : undefined}>
                   <button
                     type="button"
                     class="icon-button"
@@ -985,7 +1041,15 @@
                 </div>
               </header>
               <div class="preview-canvas">
-                {#if galeriaObjeto3dAberta}<GaleriaObjeto3d />{:else}
+                {#if galeriaObjeto3dAberta}<GaleriaObjeto3d />{:else if editorCena3d && bloco.type === 'cena3d'}
+                  <div class="cena3d-editor-host">
+                    {#if Cena3dEditorLoader.componente}{@const Editor = Cena3dEditorLoader.componente}<Editor
+                        dados={bloco.data}
+                        atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                        projeto={projetoAtual}
+                      />{/if}
+                  </div>
+                {:else}
                   <div class="studio-preview-frame" bind:clientWidth={larguraPrevia}>
                     <div
                       class="generic-preview-content"
@@ -1114,7 +1178,7 @@
             </section>
 
             <aside class="settings-panel">
-              {#if mostrarBarraDeAbas}
+              {#if mostrarBarraDeAbas && bloco.type !== 'cena3d'}
                 <div class="studio-picker" bind:this={pickerEl}>
                   <div class="studio-picker-bar">
                     <button
@@ -1237,7 +1301,7 @@
                       aria-labelledby={mostrarBarraDeAbas ? `studio-tab-${estadoEstudio.ferramentaAtiva}` : undefined}
                       data-tool={estadoEstudio.ferramentaAtiva}
                     >
-                      <header class="studio-section-heading">
+                      <header class="studio-section-heading" style:display={bloco.type === 'cena3d' ? 'none' : undefined}>
                         {#if ferramentaAtivaObj && mostrarBarraDeAbas}
                           <span class="studio-section-eyebrow">{rotuloGrupo(ferramentaAtivaObj.group)}</span>
                         {/if}
@@ -1316,6 +1380,16 @@
                               EquacaoControlesLoader.componente}<Controles />{/if}
                         {:else if bloco.type === 'lista' && ferramentaLista}
                           <ListaControles ferramenta={ferramentaLista} />
+                        {:else if bloco.type === 'cena3d'}
+                          {#if Cena3dEstudioLoader.componente}{@const Controles = Cena3dEstudioLoader.componente}<Controles
+                              dados={bloco.data}
+                              aparencia={bloco.aparencia ?? {}}
+                              ferramenta={estadoEstudio.ferramentaAtiva}
+                              projeto={projetoAtual}
+                              onferramenta={abrirFerramenta}
+                              atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                              atualizarAparencia={(patch) => sessaoEstudio.atualizarAparencia(patch)}
+                            />{/if}
                         {:else if bloco.type === 'objeto3d'}
                           <Objeto3dEstudio
                             dados={bloco.data}
@@ -1369,6 +1443,7 @@
             </aside>
           </div>
 
+          {#if !editorCena3d}
           <footer class="studio-footer">
             <button type="button" class="quiet" data-host-reset disabled={ocupado} onclick={restaurar}>
               {t('studio.restore')}
@@ -1425,6 +1500,7 @@
               </button>
             </div>
           </footer>
+          {/if}
         </div>
       </div>
       {#each BORDAS_JANELA as borda (borda)}

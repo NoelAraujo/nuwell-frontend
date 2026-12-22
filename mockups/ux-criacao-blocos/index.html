@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nuwell — Editor Livre → Alt+L</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="top-bar">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <div class="brand-text">
+            <strong>Nuwell</strong>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button class="btn-ghost" id="btn-reset" title="Restaurar slide">↺ Resetar</button>
+        </div>
+      </header>
+
+      <main class="workspace" id="workspace">
+        <aside class="catalog-drawer is-hidden" id="catalog-drawer" aria-label="Catálogo de blocos"></aside>
+        <section class="stage-column">
+          <div class="stage-toolbar" id="stage-toolbar"></div>
+          <div class="stage-frame-wrap">
+            <div class="slide-stage" id="slide-stage" tabindex="0"></div>
+          </div>
+          <div class="stage-status" id="stage-status"></div>
+        </section>
+      </main>
+    </div>
+
+    <div class="palette-popover is-hidden" id="palette-popover" role="dialog" aria-label="Escolher tipo de bloco"></div>
+    <div class="armed-cursor is-hidden" id="armed-cursor" aria-hidden="true"></div>
+    <div class="slash-menu is-hidden" id="slash-menu" role="listbox" aria-label="Inserir ou trocar bloco"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

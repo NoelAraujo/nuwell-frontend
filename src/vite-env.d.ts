@@ -11,6 +11,14 @@ interface ImportMetaEnv {
 }
 
 declare module 'virtual:nuwell-player-3d' {
-  const codigo: string;
-  export default codigo;
+  type Entrada = 'objeto3d' | 'motor' | import('./lib/cenas3d/tipos').IdDisciplina;
+  const pacote: {
+    inicioObjeto: string;
+    inicioCena: string;
+    css: string;
+    arquivos: Record<string, string>;
+    /** Arquivos de que cada entrada precisa, inclusive ela mesma. */
+    dependencias: Record<Entrada, string[]>;
+  };
+  export default pacote;
 }

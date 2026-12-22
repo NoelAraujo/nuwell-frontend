@@ -42,6 +42,7 @@
   import Timeline from '../blocos/timeline/Timeline.svelte';
   import Formas from '../blocos/formas/Formas.svelte';
   import Grafos from '../blocos/grafos/Grafos.svelte';
+  import Cena3d from '../blocos/cena3d/Cena3d.svelte';
   import VideoBloco from '../blocos/video/VideoBloco.svelte';
   import RelogioBloco from '../blocos/relogio/RelogioBloco.svelte';
   import { accent } from '../state/accent.svelte';
@@ -89,11 +90,12 @@
   } from '../deck/grade';
   import { areasDeComposicao } from '../deck/composicaoExperimental';
   import { sangriaDoSlide } from '../deck/sangria';
+  import { detectarPrefixoBloco } from '../deck/layoutLivre';
   import { figureGeometry } from '../deck/figureGeometry';
   import { PRESETS, TIPO_DA_VAGA } from '../deck/presets';
   import { CHAVE_I18N_DO_TIPO } from '../deck/catalogo';
   import { titleText } from '../data/slides';
-  import { DEFAULT_SLIDE_CREDIT, type Block, type BlockId } from '../types';
+  import { DEFAULT_SLIDE_CREDIT, type Block, type BlockId, type BlockType } from '../types';
   import { scheduleFragments } from '../slides/fragmentSchedule';
   import { collectSlideFragments } from '../slides/slideFragments';
   import { splitText } from '../slides/textFragments';
@@ -140,7 +142,12 @@
     equationNumbers,
     figureNumbers,
     presentation,
-  }: Props = $props();
+    onprefixoconvert,
+    onslashmenu,
+  }: Props & {
+    onprefixoconvert?: (blockId: string, type: BlockType, textoLimpo: string) => void;
+    onslashmenu?: (blockId: string, anchor: HTMLElement) => void;
+  } = $props();
   let runOverlayBlock = $state<Extract<Block, { type: 'codigo' }> | null>(null);
   function abrirExecucaoCodigo(bloco: Extract<Block, { type: 'codigo' }>) {
     runOverlayBlock = bloco;
@@ -172,6 +179,7 @@
   const editingBlock = (blockId: BlockId) => editMode || inlineEditBlock === blockId;
 
   const areas = $derived(retangulos(slide.grid));
+  const temArea = (block: Block) => areas.has(block.id) || Boolean(block.pos);
   const areasCompostas = $derived(
     slide.grid.unificacoes?.length || selecaoExperimental ? areasDeComposicao(slide.grid) : [],
   );
@@ -201,8 +209,10 @@
 
   const sangria = $derived.by(() => {
     const bloco = areas.size === 1 ? slide.blocks.find((item) => areas.has(item.id)) : undefined;
-    if (bloco?.type === 'timeline' && trechoTimeline(bloco)) return { id: bloco.id, rotulos: false };
-    return sangriaDoSlide(slide);
+    if (bloco?.type === 'timeline' && !bloco.pos && trechoTimeline(bloco)) return { id: bloco.id, rotulos: false };
+    const resultado = sangriaDoSlide(slide);
+    if (resultado && slide.blocks.find((item) => item.id === resultado.id)?.pos) return null;
+    return resultado;
   });
 
   const rolagem = $derived(!sangria && !visualizacaoUnica && alturaAcompanha);
@@ -592,6 +602,33 @@
     return colaboracao.sessao!.ligar(element, chave);
   }
 
+  function handleTextInlineInput(blockId: BlockId, field: string, el: HTMLElement) {
+    const rawText = lerTextoDoCampo(el);
+    if (rawText.trim() === '' && el.innerHTML !== '') {
+      el.innerHTML = '';
+      return;
+    }
+    if (field !== 'texto') return;
+    const block = blocosPorId.get(blockId);
+    if (!block || block.type !== 'texto') return;
+
+    const textoNormalizado = rawText.replace(/\u00a0/g, ' ');
+    if (textoNormalizado.trim() === '/' && onslashmenu) {
+      el.innerHTML = '';
+      onslashmenu(blockId, el);
+      return;
+    }
+
+    if (onprefixoconvert) {
+      const match = detectarPrefixoBloco(textoNormalizado);
+      if (match) {
+        el.innerHTML = '';
+        el.dataset.inlineOriginal = '';
+        onprefixoconvert(blockId, match.type, match.textoLimpo);
+      }
+    }
+  }
+
   function handleInlineKeydown(event: KeyboardEvent) {
     const field = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-inline-field]') : null;
     if (!field) return;
@@ -751,7 +788,9 @@
     // Preserva a geometria de células fora da área original; a fonte vem do slide.
     // Onde a linha acompanha o conteúdo não: medir a fonte pela célula (container de
     // tamanho) faria a linha encolher a zero.
-    if (visivel && !sangria && !rolagem && !mesmaArea(areas.get(id), preset.get(id))) classes.push('swapped-position');
+    if (block.pos) classes.push('is-free-pos');
+    if (visivel && !sangria && !rolagem && !block.pos && !mesmaArea(areas.get(id), preset.get(id)))
+      classes.push('swapped-position');
     if (swap?.source === id) classes.push('swap-source');
     if (swap?.target === id) classes.push('swap-target');
     if (highlight === id) classes.push('is-highlighted');
@@ -762,7 +801,28 @@
     return classes;
   }
 
-  /** Estilo inline do bloco: área na grade, aparência, título e formatação da equação. */
+  /** Posição inline do bloco: coordenadas absolutas em `%` quando `block.pos` está definido, ou área na grade. */
+  function estiloPosicaoDoBloco(block: Block, sempreGrade = false): string {
+    if (block.pos && !sangria) {
+      const [x, y, w, h] = block.pos;
+      const alturaFixa = [
+        'figura',
+        'dinamico',
+        'vazado',
+        'video',
+        'cena3d',
+        'objeto3d',
+        'grafos',
+        'formas',
+        'dispositivo',
+      ].includes(block.type);
+      const regraAltura = alturaFixa ? `height: ${h}%` : `min-height: ${h}%`;
+      return `position: absolute; grid-area: auto; left: ${x}%; top: ${y}%; width: ${w}%; ${regraAltura}; z-index: var(--layer-stage-timer)`;
+    }
+    return !sangria || sempreGrade ? `grid-area: ${block.id}` : '';
+  }
+
+  /** Estilo inline do bloco: área na grade ou posição livre, aparência, título e formatação da equação. */
   function estiloDoBloco(block: Block): string {
     const formatoEquacao = block.type === 'equacao' ? equationFormatting(block.data, block.aparencia) : null;
     // O canvas de anotações também empilha a expressão e a legenda no eixo vertical.
@@ -776,7 +836,7 @@
         ? `justify-content:${equacaoEmColuna ? formatoEquacao.posicaoVertical : formatoEquacao.posicao};align-items:${equacaoEmColuna ? 'stretch' : formatoEquacao.posicaoVertical};text-align:${formatoEquacao.alinhamento}`
         : '';
     return [
-      !sangria ? `grid-area: ${block.id}` : '',
+      estiloPosicaoDoBloco(block),
       appearanceStyle(block),
       estiloTitulo(block),
       equationAlignment,
@@ -788,7 +848,7 @@
 
   function blockAttributes(block: Block) {
     const id = block.id;
-    const visible = sangria?.id === id || areas.has(id);
+    const visible = sangria?.id === id || temArea(block);
     const classes = classesDoBloco(block, visible);
     // Captura a troca deste render: um pointerout pode chegar depois que o modo desligou.
     const view = visible ? swap : null;
@@ -925,10 +985,7 @@
         data-inline-field={field}
         data-inline-original={cleanValue}
         spellcheck="false"
-        oninput={(event) => {
-          const el = event.currentTarget;
-          if ((el.textContent ?? '').trim() === '' && el.innerHTML !== '') el.innerHTML = '';
-        }}
+        oninput={(event) => handleTextInlineInput(blockId, field, event.currentTarget)}
         onkeydown={handleInlineKeydown}
       >
         <!-- eslint-disable svelte/no-at-html-tags -- texto escapado por textoParaHtmlEditavel -->{@html textoParaHtmlEditavel(
@@ -1204,7 +1261,7 @@
               : Math.min(eventoTimeline, Math.max(0, block.data.eventos.length - 1))}
           {@const posicao = fixado ?? etapa}
           <section {...blockAttributes(block)} data-timeline-grow={rolagem || undefined}>
-            {#if areas.has(block.id)}
+            {#if temArea(block)}
               <Timeline
                 dados={inteira
                   ? {
@@ -1237,7 +1294,7 @@
           </section>
         {:else if block.type === 'formas'}
           <section {...blockAttributes(block)}>
-            {#if areas.has(block.id)}
+            {#if temArea(block)}
               <Formas
                 dados={block.data}
                 etapa={etapaFormas(block)}
@@ -1249,11 +1306,28 @@
           </section>
         {:else if block.type === 'grafos'}
           <section {...blockAttributes(block)}>
-            {#if areas.has(block.id)}
+            {#if temArea(block)}
               <Grafos
                 dados={block.data}
                 {projeto}
                 etapa={block.data.passo + (block.data.porEtapas ? passosRevelados(block.id) : 0)}
+                estatico={ariaHidden ||
+                  Boolean(swap) ||
+                  Boolean(presentation && (presentation.mode === 'static' || presentation.active === false))}
+                apresentacao={Boolean(
+                  presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
+                )}
+                ativo={!ariaHidden && !swap && (!presentation || presentation.active !== false)}
+              />
+            {/if}
+          </section>
+        {:else if block.type === 'cena3d'}
+          <section {...blockAttributes(block)} data-cena3d-grow={rolagem || undefined}>
+            {#if temArea(block)}
+              <Cena3d
+                dados={block.data}
+                {projeto}
+                etapa={block.data.etapa + (block.data.porEtapas ? passosRevelados(block.id) : 0)}
                 estatico={ariaHidden ||
                   Boolean(swap) ||
                   Boolean(presentation && (presentation.mode === 'static' || presentation.active === false))}
@@ -1283,7 +1357,7 @@
           </section>
         {:else if block.type === 'comparacao'}
           <section {...blockAttributes(block)} data-comparison-grow={rolagem || undefined}>
-            {#if areas.has(block.id)}<Comparacao
+            {#if temArea(block)}<Comparacao
                 dados={block.data}
                 {projeto}
                 {imageLoading}
@@ -1300,7 +1374,7 @@
           </section>
         {:else if block.type === 'vazado'}
           <section {...blockAttributes(block)}>
-            {#if areas.has(block.id)}<Vazado
+            {#if temArea(block)}<Vazado
                 dados={block.data}
                 {projeto}
                 {imageLoading}
@@ -1314,7 +1388,7 @@
           </section>
         {:else if block.type === 'objeto3d'}
           <section {...blockAttributes(block)} data-object3d-grow={rolagem || undefined}>
-            {#if areas.has(block.id)}<Objeto3d
+            {#if temArea(block)}<Objeto3d
                 dados={block.data}
                 {projeto}
                 estatico={ariaHidden ||
@@ -1329,7 +1403,7 @@
           </section>
         {:else if block.type === 'dispositivo'}
           <section {...blockAttributes(block)} data-device-grow={rolagem || undefined}>
-            {#if areas.has(block.id)}<Dispositivo
+            {#if temArea(block)}<Dispositivo
                 dados={block.data}
                 {projeto}
                 estatico={ariaHidden || Boolean(swap) || (!presentation && selected !== block.id)}
@@ -1350,7 +1424,7 @@
               conteudo: JSON.stringify([block, slide.contentScale, editMode, progressoDaAtividade?.summary]),
             }}
           >
-            {#if areas.has(block.id)}
+            {#if temArea(block)}
               <AtividadeBloco
                 dados={block.data}
                 progresso={progressoDaAtividade}
@@ -1372,7 +1446,7 @@
           </section>
         {:else if block.type === 'dinamico'}
           <section {...blockAttributes(block)}>
-            {#if areas.has(block.id)}{#snippet campoDinamico(
+            {#if temArea(block)}{#snippet campoDinamico(
                 field: 'titulo' | 'subtitulo',
                 valor: string,
               )}{@render textField(block.id, field, valor, false)}{/snippet}
@@ -1396,10 +1470,14 @@
           {@const fonte = block.data.fonte ?? ''}
           {@const estiloLegenda = estiloDaLegenda(block.data)}
           {@const legendaLigada = estiloLegenda !== 'nenhuma'}
+          {@const legendaAbaixo = estiloLegenda === 'academica' || estiloLegenda === 'simples'}
           {@const temLegenda = legendaLigada && Boolean(block.data.legenda.trim() || fonte.trim())}
-          {@const estiloDoQuadro = alturaAcompanha
+          {@const crescerFigura = alturaAcompanha && !block.pos}
+          {@const estiloDoQuadro = crescerFigura
             ? geometry.wrapperStyle.replace('height:100%', 'height:auto')
-            : geometry.wrapperStyle}
+            : legendaAbaixo
+              ? geometry.wrapperStyle.replace(/;?height:100%/, '')
+              : geometry.wrapperStyle}
           {@const escalaFigura = block.data.escalaImagem ?? 1}
           {@const estiloDoQuadroVetor =
             escalaFigura !== 1
@@ -1436,10 +1514,10 @@
                 blockEditing,
               ],
             }}
-            style={[`grid-area:${block.id}`, appearanceStyle(block), geometry.angle ? 'overflow:visible' : '']
+            style={[estiloPosicaoDoBloco(block, true), appearanceStyle(block), geometry.angle ? 'overflow:visible' : '']
               .filter(Boolean)
               .join(';')}
-            data-media-grow={alturaAcompanha || undefined}
+            data-media-grow={crescerFigura || undefined}
             data-graphics-clip={geometry.clip || undefined}
             use:loading={{ wait: ['images'], key: block.data.imagem, enabled: skeleton && !renderizarTikz }}
           >
@@ -1456,7 +1534,7 @@
                     source={block.data.mermaid ?? ''}
                     editable={false}
                     compact
-                    allowGrow={alturaAcompanha}
+                    allowGrow={crescerFigura}
                     {skeleton}
                     label={block.data.alt || 'Diagrama Mermaid'}
                   />
@@ -1480,7 +1558,7 @@
                     interactive={(Boolean(presentation) || (Boolean(onblockselect) && !swap)) && !editMode}
                     editable={false}
                     compact
-                    allowGrow={alturaAcompanha}
+                    allowGrow={crescerFigura}
                     {skeleton}
                     label={block.data.alt || 'Diagrama TikZ'}
                   />
@@ -1503,6 +1581,8 @@
                   src={figurasRecompostas[block.id] ?? block.data.edicaoFigura?.pixels ?? block.data.imagem}
                   alt={block.data.alt}
                   loading={imageLoading}
+                  draggable="false"
+                  ondragstart={(event) => event.preventDefault()}
                   style:object-position={`${(block.data.focoImagem?.x ?? 0.5) * 100}% ${(block.data.focoImagem?.y ?? 0.5) * 100}%`}
                   style:transform={`scale(${block.data.ampliacaoImagem ?? 1})`}
                   style:transform-origin={`${(block.data.focoImagem?.x ?? 0.5) * 100}% ${(block.data.focoImagem?.y ?? 0.5) * 100}%`}
@@ -1529,7 +1609,7 @@
                   loading={imageLoading}
                   trim={geometry.trim}
                   naturalScale={geometry.naturalScale}
-                  allowGrow={alturaAcompanha}
+                  allowGrow={crescerFigura}
                   fitToFrame={!block.data.opcoesLatex?.trim()}
                   baseScale={block.data.escalaImagem ?? 1}
                 />
@@ -2056,6 +2136,7 @@
     overflow: hidden;
   }
   .d-grafos,
+  .d-cena3d,
   .d-formas {
     container-type: normal;
     display: grid;
@@ -2067,6 +2148,10 @@
     min-height: 0;
     overflow: hidden;
     padding: 0;
+  }
+  /* Com rolagem a linha tem a altura do conteúdo, e a cena não tem altura própria. */
+  .d-cena3d[data-cena3d-grow] {
+    aspect-ratio: 16/9;
   }
   .d-timeline {
     position: relative;
@@ -2424,6 +2509,42 @@
   }
   .deck-content {
     position: relative;
+  }
+  .deck-content :global(img) {
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .deck-content:has(:global(.is-free-pos)) {
+    min-height: 100%;
+  }
+
+  .deck-content :global(.is-free-pos:not([hidden])) {
+    box-sizing: border-box;
+    position: absolute !important;
+    grid-column: auto !important;
+    grid-row: auto !important;
+    grid-area: auto !important;
+    align-self: auto !important;
+    justify-self: auto !important;
+    margin: 0 !important;
+    max-width: none !important;
+    display: flex !important;
+    flex-direction: column;
+  }
+  .deck-content :global(.d-dynamic.is-free-pos:not([hidden])) {
+    padding: 0;
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+  }
+  .deck-content :global(.d-dynamic.is-free-pos:not([hidden]) > .fundo-dinamico) {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
   }
   .deck-divisorias {
     position: absolute;

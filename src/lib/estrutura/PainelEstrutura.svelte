@@ -22,7 +22,7 @@
     cancelarTransicaoSlide,
     capturarSlideDoPalco,
   } from './transicaoSlide';
-  import { flushSync, tick } from 'svelte';
+  import { flushSync, tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { SvelteSet } from 'svelte/reactivity';
   import Icon from '../components/Icon.svelte';
@@ -59,6 +59,9 @@
   } from './insercao';
   import IconeBloco from './IconeBloco.svelte';
   import { armazenamentoLocal } from '../windows/armazenamento';
+  import { janela } from '../windows/janelas.svelte';
+  import { encaixar, type Retangulo } from '../windows/retangulo';
+  import '../windows/janelas.css';
   import {
     ASSENTAR_MS,
     LARGURA_CONFORTAVEL,
@@ -75,13 +78,40 @@
   import type { AlvoDaArvore, DestinoDeBloco, Props } from './painelEstruturaTipos';
   import './estrutura.css';
 
-  let { aberta = $bindable(true), fixado = $bindable(false) }: Props = $props();
+  let { aberta = $bindable(true) }: Props = $props();
 
   // --- A casca flutuante -----------------------------------------------------
-  /** Posição escolhida ao arrastar o cabeçalho; `null` = ancorado ao slide. */
-  let posicao = $state<{ left: number; top: number } | null>(null);
+  /**
+   * Geometria escolhida pelo autor (arrastar o cabeçalho ou redimensionar pelas
+   * bordas), lembrada no navegador como as janelas flutuantes. `null` = ancorado
+   * ao slide. A altura só manda depois de um redimensionamento vertical
+   * (`alturaFixa`); antes disso o painel cresce com o conteúdo até o teto.
+   */
+  const memoriaDoPainel = janela<{ alturaFixa: boolean }>('estrutura-painel', {
+    largura: LARGURA_PAINEL,
+    altura: 420,
+    minLargura: LARGURA_MINIMA,
+    minAltura: 160,
+    lembrarVisao: true,
+  });
+  let geometria = $state<Retangulo | null>(untrack(() => memoriaDoPainel.geometria));
+  let alturaFixa = $state(untrack(() => memoriaDoPainel.visao.alturaFixa === true));
   let raiz = $state<HTMLElement>();
-  let arrastoPainel: { x: number; y: number; left: number; top: number } | null = null;
+  type BordaDoPainel = 's' | 'e' | 'w' | 'se' | 'sw';
+  const BORDAS_DO_PAINEL: BordaDoPainel[] = ['s', 'e', 'w', 'se', 'sw'];
+  const NOME_DA_BORDA: Record<BordaDoPainel, string> = {
+    s: 'pela borda inferior',
+    e: 'pela borda direita',
+    w: 'pela borda esquerda',
+    se: 'pelo canto inferior direito',
+    sw: 'pelo canto inferior esquerdo',
+  };
+  let arrastoPainel: {
+    x: number;
+    y: number;
+    base: Retangulo;
+    borda: BordaDoPainel | null;
+  } | null = null;
   /**
    * O menu flutuante do botão "Inserir bloco" do trilho: a caixa do botão
    * congelada no clique, depois de qual bloco o bloco entra, e o lado preferido.
@@ -614,10 +644,22 @@
     let left = margin;
     let top = frame ? frame.top : 70;
 
-    if (posicao) {
-      // Posição escolhida pelo autor: largura de fábrica; só o viewport prende.
-      left = prenderNaJanela(posicao.left, larguraMax, window.innerWidth);
-      top = posicao.top;
+    if (geometria) {
+      // Geometria escolhida pelo autor: só o viewport prende (mesma conta das janelas).
+      const caixa = encaixar(
+        geometria,
+        { largura: window.innerWidth, altura: window.innerHeight },
+        memoriaDoPainel.minima,
+        margin,
+      );
+      raiz.style.width = `${caixa.largura}px`;
+      raiz.style.left = `${caixa.x}px`;
+      raiz.style.top = `${caixa.y}px`;
+      raiz.style.height = alturaFixa ? `${caixa.altura}px` : '';
+      raiz.style.maxHeight = alturaFixa ? 'none' : '';
+      estreito = caixa.largura < LARGURA_CONFORTAVEL;
+      atualizarConectores();
+      return;
     } else if (pill) {
       // S1 Híbrido: Estrutura abre na margem lateral esquerda fora do slide (abaixo da pílula do topo).
       const vao = frame ? frame.left - margin - 16 : 0;
@@ -665,20 +707,44 @@
     return () => window.removeEventListener('scroll', aoRolar, true);
   });
 
-  function pegarPainel(event: PointerEvent) {
-    if (event.button !== 0 || (event.target as Element | null)?.closest('button') || !raiz) return;
+  /** Arrastar pelo cabeçalho (`borda` nula) ou redimensionar por uma borda/canto. */
+  function pegarPainel(event: PointerEvent, borda: BordaDoPainel | null = null) {
+    if (event.button !== 0 || !raiz) return;
+    if (borda === null && (event.target as Element | null)?.closest('button')) return;
     const caixa = raiz.getBoundingClientRect();
     event.preventDefault();
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    arrastoPainel = { x: event.clientX, y: event.clientY, left: caixa.left, top: caixa.top };
+    try {
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    } catch {
+      return;
+    }
+    arrastoPainel = {
+      x: event.clientX,
+      y: event.clientY,
+      base: { x: caixa.left, y: caixa.top, largura: caixa.width, altura: caixa.height },
+      borda,
+    };
   }
 
   function moverPainel(event: PointerEvent) {
     if (!arrastoPainel) return;
-    posicao = {
-      left: arrastoPainel.left + event.clientX - arrastoPainel.x,
-      top: arrastoPainel.top + event.clientY - arrastoPainel.y,
-    };
+    const { base, borda } = arrastoPainel;
+    const dx = event.clientX - arrastoPainel.x;
+    const dy = event.clientY - arrastoPainel.y;
+    if (borda === null) {
+      geometria = { ...base, x: base.x + dx, y: base.y + dy };
+    } else {
+      const oeste = borda.includes('w');
+      const larguraBruta = base.largura + (borda.includes('e') ? dx : oeste ? -dx : 0);
+      const largura = oeste ? Math.max(memoriaDoPainel.minima.largura, larguraBruta) : larguraBruta;
+      if (borda.includes('s')) alturaFixa = true;
+      geometria = {
+        ...base,
+        x: oeste ? base.x + base.largura - largura : base.x,
+        largura,
+        altura: base.altura + (borda.includes('s') ? dy : 0),
+      };
+    }
     posicionar();
   }
 
@@ -687,26 +753,12 @@
     const alca = event.currentTarget as HTMLElement;
     if (alca.hasPointerCapture(event.pointerId)) alca.releasePointerCapture(event.pointerId);
     arrastoPainel = null;
+    if (!geometria) return;
+    memoriaDoPainel.lembrarGeometria(
+      encaixar(geometria, { largura: window.innerWidth, altura: window.innerHeight }, memoriaDoPainel.minima),
+    );
+    memoriaDoPainel.definirVisao({ alturaFixa });
   }
-
-  // Passageiro: clicar fora fecha — menos quando está fixado ou no meio de um
-  // arrasto (o gesto sai do painel e não pode derrubá-lo).
-  $effect(() => {
-    if (!aberta || fixado) return;
-    const aoApontar = (event: PointerEvent) => {
-      if (arrastando || arrastoPainel) return;
-      const alvo = event.target as Element | null;
-      if (
-        alvo?.closest(
-          '.estrutura-flutuante, .estrutura-paleta, #slide-estrutura-trigger, #slide-inserir-trigger, .filmstrip, .composition-stage .deck-content > .is-selectable',
-        )
-      )
-        return;
-      close(false);
-    };
-    document.addEventListener('pointerdown', aoApontar, true);
-    return () => document.removeEventListener('pointerdown', aoApontar, true);
-  });
 
   // A paleta sobrevive ao fechamento do painel passageiro; por isso tem seu
   // próprio dismiss e fecha ao apontar fora da caixa.
@@ -759,13 +811,13 @@
     const caixa = botao?.getBoundingClientRect();
     if (!caixa) return;
     paletaInline = !!ancora?.closest('.slide-block-inserter, .deck-vaga');
-    const fixada = fixado;
-    if (aberta && !fixada) aberta = false;
+    // O painel fica aberto (como o de layouts): o card abre do outro lado do trilho.
+    const painelAberto = aberta;
     fecharMenus();
     paleta = {
       base: { left: caixa.left, top: caixa.top, right: caixa.right },
       depois: depois === undefined ? depoisPadrao() : depois,
-      lado: fixada ? 'direita' : 'esquerda',
+      lado: painelAberto ? 'direita' : 'esquerda',
       ...(vaga !== undefined && { vaga }),
       ...(direcao !== undefined && { direcao }),
     };
@@ -1569,16 +1621,6 @@
     <button
       type="button"
       class="icon-control"
-      aria-pressed={fixado}
-      aria-label={fixado ? t('structure.unpin') : t('structure.pin')}
-      title={fixado ? t('structure.unpinTitle') : t('structure.pinTitle')}
-      onclick={() => (fixado = !fixado)}
-    >
-      <Icon name="pin" />
-    </button>
-    <button
-      type="button"
-      class="icon-control"
       aria-label={t('structure.close')}
       title={t('common.close')}
       onclick={() => close()}
@@ -1840,6 +1882,19 @@
       {/each}
     </ol>
   </div>
+  {#each BORDAS_DO_PAINEL as borda (borda)}
+    <button
+      type="button"
+      class={`janela-redimensionar borda-${borda}`}
+      aria-label={`Redimensionar a estrutura ${NOME_DA_BORDA[borda]}`}
+      title="Arraste para redimensionar"
+      tabindex="-1"
+      onpointerdown={(evento) => pegarPainel(evento, borda)}
+      onpointermove={moverPainel}
+      onpointerup={soltarPainel}
+      onpointercancel={soltarPainel}
+    ></button>
+  {/each}
 </aside>
 
 <input

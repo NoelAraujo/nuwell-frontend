@@ -13,6 +13,7 @@ import { createServer } from 'node:http';
 import { abrir, paraNDJSON } from '../src/lib/deck/ndjson.ts';
 import { ESQUEMA_REGISTROS } from '../src/lib/deck/esquema.ts';
 import { TIPOS, blocoNovo } from '../src/lib/deck/catalogo.ts';
+import { CENAS } from '../src/lib/cenas3d/indice.ts';
 import { criarServico } from '../vite/servico.ts';
 
 const exec = promisify(execFile);
@@ -514,4 +515,113 @@ test('grafo importa rede v1, valida referências e preserva o outro bloco', asyn
   assert.deepEqual(registros.slice(-2), [gerado.registro, outro]);
   await writeFile(arquivo, JSON.stringify({ origem: 'Z' }));
   assert.equal((await gerar()).code, 1);
+});
+
+const montagemBase = () => ({
+  pecas: [
+    { id: 'a', peca: 'opt-laser', x: 0, y: 0 },
+    { id: 'b', peca: 'opt-espelho', x: 50, y: 0, params: { angulo: 45, ativo: true } },
+  ],
+  marcas: [
+    {
+      tipo: 'feixe',
+      ancoras: [
+        { peca: 'a', ponto: [0, 0, 0] },
+        { peca: 'b', ponto: [0, 0, 0] },
+      ],
+      cor: '#ff0000',
+    },
+  ],
+  etapas: [
+    { nome: 'Início', vista: { giro: 0, inclinacao: 30, zoom: 100 }, foco: ['a'], params: { b: { angulo: 10 } } },
+  ],
+});
+const comMontagem = (muda) => {
+  const montagem = montagemBase();
+  muda(montagem);
+  return { montagem };
+};
+
+test('cena3d: Python e codec concordam em válidos e inválidos (referências, etapas, cena desconhecida)', async (t) => {
+  const { dir } = await pasta(t);
+  const comEtapas = CENAS.find((c) => c.etapas.length > 1);
+  const casos = [
+    ['vazio', {}, true],
+    ['cena do catálogo', { cena: comEtapas.id, titulo: 'Aula', etapa: comEtapas.etapas.length - 1 }, true],
+    ['montagem completa', { montagem: montagemBase(), porEtapas: false, transicao: 0 }, true],
+    ['cena desconhecida', { cena: 'opt-nao-existe' }, false],
+    ['prefixo desconhecido', { cena: 'xyz-cena' }, false],
+    ['etapa depois da última', { cena: comEtapas.id, etapa: comEtapas.etapas.length }, false],
+    ['etapa sem cena', { etapa: 1 }, false],
+    ['campo desconhecido', { cena: comEtapas.id, extra: 1 }, false],
+    ['peças repetidas', comMontagem((m) => m.pecas.push({ ...m.pecas[0] })), false],
+    ['sem etapas', comMontagem((m) => (m.etapas = [])), false],
+    ['pin sem âncora', comMontagem((m) => m.marcas.push({ tipo: 'pin', ancoras: [], cor: '#fff' })), false],
+    ['feixe com uma âncora', comMontagem((m) => (m.marcas[0].ancoras.length = 1)), false],
+    ['âncora para peça inexistente', comMontagem((m) => (m.marcas[0].ancoras[1].peca = 'z')), false],
+    ['âncora com ponto curto', comMontagem((m) => (m.marcas[0].ancoras[0].ponto = [1, 2])), false],
+    ['foco inexistente', comMontagem((m) => (m.etapas[0].foco = ['z'])), false],
+    ['params de etapa para peça inexistente', comMontagem((m) => (m.etapas[0].params = { z: {} })), false],
+    ['params de etapa com objeto', comMontagem((m) => (m.etapas[0].params = { b: { angulo: {} } })), false],
+    ['params de peça com lista', comMontagem((m) => (m.pecas[0].params = { angulo: [1] })), false],
+    ['params de peça com código', comMontagem((m) => (m.pecas[0].params = { codigo: 'é🙂'.repeat(1333) })), true],
+    ['params de peça com texto longo', comMontagem((m) => (m.pecas[0].params = { nota: 'x'.repeat(4001) })), false],
+    ['etapa da montagem fora do alcance', { ...comMontagem(() => {}), etapa: 1 }, false],
+  ];
+  const decks = casos.map(([, d]) => [null, umBloco({ i: 'cena', T: 'cena3d', d })]);
+  const erros = validarNoPython(dir, decks);
+  casos.forEach(([nome, , valido], i) => {
+    assert.equal(codecAceita(decks[i][1]), valido, `codec: ${nome}`);
+    assert.equal(erros[i] === null, valido, `Python: ${nome} (${erros[i]})`);
+  });
+});
+
+test('cena3d --listar sai do esquema publicado; --cena cria, atualiza e preserva o deck', async (t) => {
+  const env = await pasta(t);
+  const todas = await env.rodar('cena3d', '--listar');
+  assert.equal(todas.code, 0, JSON.stringify(todas));
+  const listadas = todas.disciplinas.flatMap((d) => d.cenas);
+  assert.deepEqual(
+    listadas.map((c) => [c.id, c.nome, c.dica, c.etapas]),
+    CENAS.map((c) => [c.id, c.nome, c.dica, c.etapas]),
+  );
+  const optica = await env.rodar('cena3d', '--listar', 'optica');
+  assert.deepEqual(
+    optica.disciplinas.map((d) => d.id),
+    ['optica'],
+  );
+  assert.equal((await env.rodar('cena3d', '--listar', 'inexistente')).code, 1);
+
+  const alvo = CENAS.find((c) => c.etapas.length > 2);
+  const gerado = await env.rodar('cena3d', '--cena', alvo.id, '--bloco', 'cena', '--etapa', '2', '--sem-notas');
+  assert.equal(gerado.code, 0, JSON.stringify(gerado));
+  assert.deepEqual(gerado.registro, { i: 'cena', T: 'cena3d', d: { cena: alvo.id, etapa: 2, notas: false } });
+  assert.equal((await env.rodar('cena3d', '--cena', 'opt-nao-existe', '--bloco', 'cena')).code, 1);
+  assert.equal((await env.rodar('cena3d', '--bloco', 'cena')).code, 1);
+  assert.equal((await env.rodar('cena3d', '--cena', alvo.id, '--bloco', 'cena', '--etapa', '99')).code, 1);
+
+  const original = umBloco({ i: 'cena', T: 'cena3d', d: { cena: alvo.id } });
+  const local = await pasta(t, original);
+  const base = sha(original);
+  const montagem = join(local.dir, 'montagem.json');
+  await writeFile(montagem, JSON.stringify(montagemBase()));
+  const atualizar = (...extra) => local.rodar('cena3d', '--slide', 's0000001', '--bloco', 'cena', ...extra);
+  assert.equal((await atualizar('--sem-etapas')).code, 1, 'sem --base');
+  const simulado = await atualizar('--sem-etapas', '--base', base, '--simular');
+  assert.equal(simulado.code, 0, JSON.stringify(simulado));
+  assert.equal(await local.ler(), original);
+  assert.equal((await atualizar('--sem-etapas', '--titulo', 'Aula', '--base', base)).code, 0);
+  const registros = (await local.ler())
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l));
+  assert.deepEqual(registros[2].d, { cena: alvo.id, titulo: 'Aula', porEtapas: false });
+  const nova = sha(await local.ler());
+  assert.equal((await atualizar('--arquivo', montagem, '--base', nova)).code, 0);
+  const comMontagemSalva = JSON.parse((await local.ler()).trim().split('\n')[2]);
+  assert.deepEqual(comMontagemSalva.d.montagem, montagemBase());
+  assert.equal('cena' in comMontagemSalva.d, false);
+  const outraCena = await atualizar('--cena', alvo.id, '--base', sha(await local.ler()));
+  assert.equal(outraCena.code, 0, JSON.stringify(outraCena));
+  assert.equal('montagem' in JSON.parse((await local.ler()).trim().split('\n')[2]).d, false);
 });

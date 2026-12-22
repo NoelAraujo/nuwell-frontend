@@ -16,7 +16,12 @@ export interface ScriptsPlayerHtml {
   etapas?: string;
   miniaturas?: string;
   midia?: string;
+  /** Inícios dos blocos 3D: pequenos, sem Three.js. */
   objeto3d?: string;
+  cena3d?: string;
+  css3d?: string;
+  /** Arquivos ES dos blocos 3D usados (Three.js uma vez), abertos por blob: sob demanda. */
+  modulos3d?: Readonly<Record<string, string>>;
   /** Núcleo do encaixe de conteúdo, já como script (`comoScriptDeEncaixe`). */
   encaixe?: string;
 }
@@ -73,6 +78,8 @@ export interface ResultadoHtmlZip {
 export function escaparHtml(texto: string): string {
   return texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+
+const escaparFimDeScript = (codigo: string) => codigo.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 
 /** Escapa `</script>` e `<!--` dentro de JSON inline para evitar quebra de tag `<script>`. */
 export function serializarJsonSeguro(valor: unknown): string {
@@ -180,6 +187,7 @@ function montarDocumentoHtml(
     opcoes.cssConteudo,
     cssCascaPlayer(mostrarNotas),
     cssTransicoesSelecionadas(recursos.transicoesUsadas),
+    opcoes.scripts.css3d,
   ]
     .filter(Boolean)
     .join('\n');
@@ -199,6 +207,8 @@ function montarDocumentoHtml(
   scripts.push({ nome: 'player-core', codigo: opcoes.scripts.nucleo });
   if (opcoes.scripts.midia) scripts.push({ nome: 'player-midia', codigo: opcoes.scripts.midia });
   if (opcoes.scripts.objeto3d) scripts.push({ nome: 'player-objeto3d', codigo: opcoes.scripts.objeto3d });
+  // Depois de etapas e núcleo: soma-se aos passos que eles já contam.
+  if (opcoes.scripts.cena3d) scripts.push({ nome: 'player-cena3d', codigo: opcoes.scripts.cena3d });
 
   const config = {
     width: opcoes.width,
@@ -242,7 +252,12 @@ function montarDocumentoHtml(
       ? `<script>window.__NUWELL_ASSETS__=${serializarJsonSeguro(assetsInline)};</script>`
       : '';
 
-  const scriptsHtml = scripts.map((s) => `<script data-nw-module="${s.nome}">\n${s.codigo.replace(/<\/script/gi, '<\\/script')}\n</script>`).join('\n');
+  const modulos3d = Object.entries(opcoes.scripts.modulos3d ?? {})
+    .map(([nome, codigo]) => `<script type="text/plain" data-nw-esm="${escaparHtml(nome)}">${escaparFimDeScript(codigo)}</script>`)
+    .join('\n');
+  const scriptsHtml = [modulos3d, ...scripts.map((s) => `<script data-nw-module="${s.nome}">\n${escaparFimDeScript(s.codigo)}\n</script>`)]
+    .filter(Boolean)
+    .join('\n');
 
   const html = `<!DOCTYPE html>
 <html lang="${escaparHtml(opcoes.idioma)}" data-theme="${escaparHtml(opcoes.tema)}" style="--accent:${escaparHtml(opcoes.accent)};--deck-accent:${escaparHtml(opcoes.accent)}">

@@ -5,7 +5,9 @@ Licença MIT em `TIKZ-EDITOR-LICENSE.txt`.
 
 `origem/` contém o subconjunto de fontes necessário para a entrada
 `tikz-core.entry.ts.txt`, incluindo os parsers já gerados. As mudanças de
-coordenadas 3D estão aplicadas e registradas em `nuwell-eixo-z.patch`.
+coordenadas 3D estão aplicadas e registradas em `nuwell-eixo-z.patch`, junto com
+duas correções: `++(x,y,z)` parte do ponto atual, e o fim de uma curva em
+coordenada nomeada ou 3D passa a ser o ponto atual do trecho seguinte.
 `provenance.json` registra a origem, hashes e adaptações locais.
 
 A partir da raiz do projeto, com as dependências instaladas pelo lockfile:
@@ -22,4 +24,4 @@ de fontes TeX por `origem/stubs/tex-index.ts`, preservando a análise leve de
 recursos. Os rótulos do mockup são desenhados pelo KaTeX.
 
 Tamanho original: 3.434.168 bytes, gzip 549.873, Brotli 350.324.
-Tamanho reduzido: 863.357 bytes, gzip 245.723, Brotli 198.722.
+Tamanho reduzido: 863.468 bytes, gzip 244.398, Brotli 198.611.

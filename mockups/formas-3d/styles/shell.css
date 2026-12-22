@@ -1,0 +1,428 @@
+.launcher {
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+  background: #eef0f5;
+}
+#studio {
+  container: studio / size;
+  width: min(1360px, calc(100vw - 48px));
+  height: min(880px, calc(100dvh - 48px));
+  max-width: 100vw;
+  max-height: 100dvh;
+  min-width: min(760px, 100vw);
+  min-height: min(520px, 100dvh);
+  overflow: hidden;
+  resize: both;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: inherit;
+  box-shadow: 0 24px 84px #17203938;
+}
+#studio[open] {
+  display: grid;
+  grid-template: 52px minmax(0, 1fr) / minmax(0, 1fr);
+}
+#studio::backdrop {
+  background: #18203b55;
+}
+#studio.maximized {
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  border-radius: 0;
+  resize: none;
+}
+
+/* Cabeçalho: área de arraste */
+#windowBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  z-index: 30;
+  background: var(--panel);
+}
+#windowBar > .icon {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+}
+#studioTitle {
+  font-size: 15px;
+  letter-spacing: -0.2px;
+  margin: 0 12px 0 2px;
+  white-space: nowrap;
+}
+#browse {
+  white-space: nowrap;
+  margin-right: 6px;
+}
+#save {
+  margin: 0 8px 0 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#doneStudio {
+  margin-left: 6px;
+}
+#presentBtn[aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--accent-soft, #ebe8ff);
+  font-weight: 600;
+}
+#studio.presenting #outline,
+#studio.presenting #workspace > aside {
+  display: none;
+}
+#studio.presenting #workspace {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+#studio.presenting .preview {
+  grid-area: auto;
+}
+
+/* Na cena | prévia | propriedades */
+#workspace {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr) 304px;
+  min-height: 0;
+}
+#workspace > * {
+  min-width: 0;
+  min-height: 0;
+}
+#outline {
+  border-right: 1px solid var(--line);
+}
+#workspace > aside {
+  border-left: 1px solid var(--line);
+}
+.preview {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 60px;
+}
+
+/* Etapas */
+.timeline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+#play {
+  flex: none;
+  min-width: 116px;
+}
+.timeline .strip {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+.timeline .strip button {
+  flex: 0 1 auto;
+  min-width: max-content;
+  font-weight: 500;
+}
+.timeline .strip input {
+  width: 130px;
+  flex: none;
+}
+.timeline .strip b {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.timeline .strip .active,
+.timeline .strip .active b {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.timeline .actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.timeline .speed {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.timeline .speed select {
+  width: auto;
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+/* Folhas: cobrem a área de trabalho, nunca saem da janela */
+.sheet {
+  position: absolute;
+  inset: 52px 0 0;
+  z-index: 25;
+  overflow: auto;
+  padding: 24px max(24px, calc(50cqw - 400px)) 32px;
+  background: var(--panel);
+  scrollbar-width: thin;
+}
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.sheetHead h2 {
+  font-size: 19px;
+}
+.sheet p {
+  color: var(--muted);
+  max-width: 70ch;
+}
+#subjects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+}
+#subjects [aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+#cards#cards.one {
+  grid-template-columns: 1fr;
+}
+#cards.one section {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+#cards.one h3 {
+  grid-column: 1 / -1;
+}
+#cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 24px;
+}
+#cards h3 {
+  margin: 0 12px 8px;
+}
+#cards button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  text-align: left;
+}
+#cards b {
+  font-size: 14px;
+}
+#cards small {
+  font-weight: 400;
+}
+#codeDialog textarea {
+  display: block;
+  width: 100%;
+  margin: 6px 0 12px;
+  padding: 12px;
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+  resize: vertical;
+}
+#codeDialog #plotCode {
+  height: max(160px, 38cqh);
+  background: #11142a;
+  color: #bcedff;
+  tab-size: 2;
+}
+#plotData {
+  height: 78px;
+}
+.samples {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+#applyPlot {
+  margin-left: auto;
+}
+.demoChoice {
+  justify-content: flex-start;
+}
+#codeDialog #plotError {
+  color: var(--danger);
+  margin: 8px 0;
+}
+#mouseKeys dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 11px 28px;
+}
+#mouseKeys dt {
+  font-weight: 600;
+}
+#mouseKeys dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+@container studio (max-width: 1080px) {
+  #workspace {
+    grid-template-columns: 212px minmax(0, 1fr) 280px;
+  }
+  #save {
+    visibility: hidden;
+  }
+}
+/* Janela estreita: a cena fica à esquerda; lista e propriedades dividem a direita. */
+@container studio (max-width: 940px) {
+  #workspace {
+    grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(0, 1fr) 292px;
+  }
+  .preview {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  #outline {
+    border-right: 0;
+    border-left: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  #play {
+    min-width: 0;
+  }
+  #play span {
+    display: none;
+  }
+}
+@container studio (max-width: 600px) {
+  #workspace {
+    grid-template: 58cqh auto auto / minmax(0, 1fr);
+    overflow: auto;
+  }
+  #workspace > :not(.preview) {
+    min-height: auto;
+    overflow: visible;
+  }
+  #outline {
+    border-left: 0;
+  }
+  .preview {
+    grid-area: 1 / 1 / 2 / 2;
+  }
+  #workspace > aside {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  #windowBar > .icon,
+  #studioTitle,
+  #expandStudio,
+  #save {
+    display: none;
+  }
+  #helpMouse {
+    margin-left: auto;
+  }
+  .sheet {
+    padding: 16px;
+  }
+  #cards {
+    grid-template-columns: 1fr;
+  }
+}
+/* Celular: o cabeçalho cabe inteiro e as etapas ganham uma linha só delas. */
+@container studio (max-width: 480px) {
+  #helpMouse,
+  #presentBtn span {
+    display: none;
+  }
+  #presentBtn {
+    margin-left: auto;
+  }
+  .preview {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .timeline {
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
+  .timeline .strip {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .timeline .actions {
+    margin-left: auto;
+  }
+}
+@media (max-width: 800px) {
+  #studio {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    resize: none;
+  }
+}
+
+.sheet .files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* Modo de apresentação: só a cena, ocupando a janela. Usado pela CLI ao gravar imagens e vídeos. */
+.apresentar #studio {
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  resize: none;
+  box-shadow: none;
+}
+.apresentar #studio[open] {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.apresentar
+  :is(
+    #windowBar,
+    #outline,
+    #workspace > aside,
+    .preview > footer,
+    .hint,
+    #stage > nav,
+    #handles,
+    #hoverTag,
+    #feedback
+  ) {
+  display: none !important;
+}
+.apresentar #workspace {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.apresentar .preview {
+  grid-area: auto;
+  grid-template-rows: minmax(0, 1fr);
+}

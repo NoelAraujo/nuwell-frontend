@@ -1,0 +1,4 @@
+export const ICONE_CADEADO = 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3';
+export const ICONE_CADEADO_ABERTO = 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 7.500-2';
+export const ICONE_APOIAR = 'M4 20h16M12 4v12M8 12l4 4l4-4';
+export const ICONE_ALINHAR = 'M4 4v16M8 7h12M8 17h8';

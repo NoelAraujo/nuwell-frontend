@@ -4,6 +4,7 @@
  * Gera o texto Markdown + `MapaMarkdown` com faixas de linhas exatas (1-based)
  * por slide e por bloco. Sem Svelte e sem DOM.
  */
+import { tirarPadroesCena3d } from '../blocos/cena3d/modelo.ts';
 import { tirarPadroesFormas } from '../blocos/formas/modelo.ts';
 import {
   ESPACO_PADRAO_DOS_BLOCOS,
@@ -13,7 +14,7 @@ import {
   tirarPadroes,
   type Deck,
 } from '../deck/ndjson.ts';
-import { ordemDeLeitura, retangulos } from '../deck/grade.ts';
+import { ordenarBlocosVisualmente } from '../deck/layoutLivre.ts';
 import { DEFAULT_SLIDE_HEIGHT_PX, DEFAULT_SLIDE_WIDTH_PX } from '../presentation/slideDimensions.ts';
 import { parseMathText } from '../math/mathText.ts';
 import { canonizarDocumentoAnotacoes } from '../math/annotations/document.ts';
@@ -174,8 +175,7 @@ function serializarCabecalho(deck: Deck, modo: ModoMarkdown): string[] {
     const autor = deck.metadados?.autor?.trim();
     const instituicao = deck.metadados?.instituicao?.trim();
     const primeiroSlide = deck.slides[0];
-    const primeiroBlocoId = primeiroSlide ? ordemDeLeitura(primeiroSlide.grid)[0] : undefined;
-    const primeiroBloco = primeiroSlide?.blocks.find((b) => b.id === primeiroBlocoId);
+    const primeiroBloco = primeiroSlide ? ordenarBlocosVisualmente(primeiroSlide).visiveis[0] : undefined;
     const primeiroEhMesmoTitulo =
       primeiroBloco?.type === 'titulo' && (primeiroBloco.data.titulo ?? '').trim() === (deck.titulo ?? '').trim();
 
@@ -302,7 +302,7 @@ function serializarBloco(bloco: Block, modo: ModoMarkdown, oculto: boolean): str
       const tituloMd = converterInlineDeckParaMarkdown(d.titulo ?? '', modo);
       const subMd = converterInlineDeckParaMarkdown(d.subtitulo ?? '', modo);
       if (!completo) {
-        const out = [`# ${emUmaLinha(tituloMd)}`];
+        const out = [`# ${emUmaLinha(tituloMd).replace(/^#{1,6}\s+/, '')}`];
         if (subMd && !d.semSubtitulo) out.push(emUmaLinha(subMd));
         return out;
       }
@@ -662,6 +662,12 @@ function serializarBloco(bloco: Block, modo: ModoMarkdown, oculto: boolean): str
       return linhas;
     }
 
+    case 'cena3d': {
+      const linhas = [completo ? `:::cena3d #${bloco.id}` : ':::cena3d'];
+      const extras: Record<string, unknown> = { cena: tirarPadroesCena3d({ ...bloco.data }) };
+      if (completo) anexarCabecalhoComum(linhas, extras);
+      return [...linhas, '', ...blocoJsonExtras(extras), ':::'];
+    }
     case 'grafos': {
       const linhas = [completo ? `:::grafos #${bloco.id}` : ':::grafos'];
       const extras: Record<string, unknown> = { cena: bloco.data };
@@ -1053,18 +1059,16 @@ export function deckParaMarkdown(deck: Deck, opcoes: OpcoesSerializacaoMarkdown 
     const slideLinhaInicio = linhasSaida.length + 1;
     const blocosFaixa: FaixaBloco[] = [];
 
+    const { visiveis, ocultos: ocultosSlide } = ordenarBlocosVisualmente(slide);
+
     if (modo === 'completo') {
       adicionarLinhas(serializarDiretivaSlide(slide));
-    } else if (deck.slides.length > 1 && !ordemDeLeitura(slide.grid).length) {
+    } else if (deck.slides.length > 1 && !visiveis.length) {
       // Sem marca, o slide vazio sumiria na volta e deslocaria os seguintes.
       adicionarLinhas([':::slide', ':::']);
     }
 
-    const naGrade = retangulos(slide.grid);
-    const idsVisiveis = ordemDeLeitura(slide.grid);
-    const porId = new Map(slide.blocks.map((b) => [b.id, b]));
-    const visiveis = idsVisiveis.flatMap((id) => (porId.has(id) ? [porId.get(id)!] : []));
-    const ocultos = modo === 'completo' ? slide.blocks.filter((b) => !naGrade.has(b.id)) : [];
+    const ocultos = modo === 'completo' ? ocultosSlide : [];
 
     const listaOrdenada: Array<{ bloco: Block; oculto: boolean }> = [
       ...visiveis.map((bloco) => ({ bloco, oculto: false })),

@@ -8,7 +8,7 @@
  *
  * Sem Svelte e sem DOM.
  */
-import { completarPadroes, validar, type Deck } from '../deck/ndjson.ts';
+import { completarPadroes, idDeSlide, validar, type Deck } from '../deck/ndjson.ts';
 import { diferenciarDecks, transacao } from '../deck/operacoes.ts';
 import { idLivre, renumerar } from '../deck/editar.ts';
 import {
@@ -19,9 +19,9 @@ import {
   inserirLinha,
   ordemDeLeitura,
   remover,
-  retangulos,
   type Grade,
 } from '../deck/grade.ts';
+import { ordenarBlocosVisualmente } from '../deck/layoutLivre.ts';
 import { ajustarFormatacao } from '../blocos/titulo/texto.ts';
 import { reconciliarDocumentoAnotacoes } from '../math/annotations/reconcile.ts';
 import { reconciliarLinhasDestacadasCodigo } from '../blocos/codigo/modelo.ts';
@@ -78,6 +78,7 @@ function assinaturaTextoBloco(type: BlockType, data: Record<string, unknown>): s
     case 'video':
       return `${String(data.url ?? '')} ${String(data.legenda ?? '')}`.trim();
     case 'grafos':
+    case 'cena3d':
       return String(data.titulo ?? '');
     case 'formas':
       return Array.isArray(data.formas)
@@ -140,9 +141,7 @@ function parearSlides(
 
   // 2. Pareamento por alta similaridade de conteúdo (suporta reordenação, inserção e remoção)
   const assinaturasAtuais = atuais.map((s) => {
-    const vis = ordemDeLeitura(s.grid)
-      .map((id) => s.blocks.find((b) => b.id === id))
-      .filter((b): b is Block => Boolean(b));
+    const { visiveis: vis } = ordenarBlocosVisualmente(s);
     return assinaturaSlide(vis.map((b) => ({ type: b.type, data: b.data as unknown as Record<string, unknown> })));
   });
   const assinaturasNovas = parseados.map((sp) =>
@@ -364,6 +363,7 @@ function mesclarDadosBlocoLimpo(anterior: Block, novoData: Record<string, unknow
     }
 
     case 'grafos':
+    case 'cena3d':
     case 'formas':
       return { ...prev, ...novoData };
 
@@ -530,12 +530,7 @@ function reconciliarSlideLimpo(anterior: Slide | null, parseado: SlideParseado, 
         grid: gradeVazia(),
       };
 
-  const naGradeAntes = retangulos(base.grid);
-  const idsVisiveisAntes = ordemDeLeitura(base.grid);
-  const visiveisAntes = idsVisiveisAntes
-    .map((id) => base.blocks.find((b) => b.id === id))
-    .filter((b): b is Block => Boolean(b));
-  const ocultosAntes = base.blocks.filter((b) => !naGradeAntes.has(b.id));
+  const { visiveis: visiveisAntes, ocultos: ocultosAntes } = ordenarBlocosVisualmente(base);
 
   const pareados = parearBlocosLimpo(visiveisAntes, parseado.blocos);
   const idsUsados = new Set<BlockId>(base.blocks.map((b) => b.id));
@@ -553,6 +548,8 @@ function reconciliarSlideLimpo(anterior: Slide | null, parseado: SlideParseado, 
         type: match.type,
         data: dataMesclada,
         ...(match.aparencia ? { aparencia: clonar(match.aparencia) } : {}),
+        ...(match.pos ? { pos: clonar(match.pos) } : {}),
+        ...(match.pinned !== undefined ? { pinned: match.pinned } : {}),
       } as unknown as Block);
     } else {
       const idNovo = bp.idExplicito && !idsUsados.has(bp.idExplicito) ? bp.idExplicito : idLivre(idsUsados, bp.type);
@@ -567,6 +564,19 @@ function reconciliarSlideLimpo(anterior: Slide | null, parseado: SlideParseado, 
     }
   });
 
+  // Reordenação bidirecional (Markdown → Palco) para blocos livres móveis (`pos` e `!pinned`)
+  const moveisLivresAntes = visiveisAntes.filter((b) => idsMantidos.has(b.id) && b.pos && !b.pinned);
+  const moveisLivresDepois = novosVisiveis.filter((b) => b.pos && !b.pinned);
+  if (
+    moveisLivresAntes.length === moveisLivresDepois.length &&
+    moveisLivresAntes.some((b, idx) => b.id !== moveisLivresDepois[idx]!.id)
+  ) {
+    const slotsPos = moveisLivresAntes.map((b) => clonar(b.pos!));
+    moveisLivresDepois.forEach((bloco, idx) => {
+      bloco.pos = slotsPos[idx]!;
+    });
+  }
+
   // Atualiza grade preservando o layout do slide
   let novaGrade: Grade = clonar(base.grid);
   let blocosOcultos = clonar(ocultosAntes);
@@ -578,9 +588,10 @@ function reconciliarSlideLimpo(anterior: Slide | null, parseado: SlideParseado, 
     blocosOcultos = limparReferenciasAtividade(blocosOcultos, rem.id);
   }
 
-  // 2. Insere na grade os blocos recém-adicionados
+  // 2. Insere na grade os blocos recém-adicionados (blocos livres com `pos` ficam fora da grade)
   const idsNaGradeAgora = new Set(ordemDeLeitura(novaGrade));
   novosVisiveis.forEach((bloco, idx) => {
+    if (bloco.pos) return;
     if (!idsNaGradeAgora.has(bloco.id)) {
       const vizinho = idx > 0 ? novosVisiveis[idx - 1]!.id : null;
       const peso = PESO_INTRINSECO_BLOCO[bloco.type] ?? 1;
@@ -606,9 +617,9 @@ function reconciliarSlideLimpo(anterior: Slide | null, parseado: SlideParseado, 
     }
   });
 
-  // 3. Se o usuário reordenou blocos visíveis, redistribui pelas mesmas áreas
+  // 3. Se o usuário reordenou blocos visíveis na grade, redistribui pelas mesmas áreas
   const ordemAtualGrade = ordemDeLeitura(novaGrade);
-  const ordemDesejada = novosVisiveis.map((b) => b.id);
+  const ordemDesejada = novosVisiveis.filter((b) => !b.pos && idsNaGradeAgora.has(b.id)).map((b) => b.id);
   if (ordemAtualGrade.length === ordemDesejada.length && ordemAtualGrade.some((id, idx) => id !== ordemDesejada[idx])) {
     novaGrade = distribuir(novaGrade, ordemDesejada);
   }
@@ -675,6 +686,8 @@ function reconciliarSlideCompleto(anterior: Slide | null, parseado: SlideParsead
       type: bp.type,
       data: dataFinal,
       ...(bp.aparencia ? { aparencia: clonar(bp.aparencia) } : {}),
+      ...(antigo?.pos ? { pos: clonar(antigo.pos) } : {}),
+      ...(antigo?.pinned !== undefined ? { pinned: antigo.pinned } : {}),
     } as unknown as Block);
 
     if (!bp.oculto) idsVisiveis.push(id);
@@ -829,7 +842,31 @@ export function reconciliarMarkdownNoDeck(
   }
 
   // 4. Gera Operacao[] mínimas e confirma aplicação via transacao()
-  const ops = diferenciarDecks(deckAtual, deckFinal);
+  let ops = diferenciarDecks(deckAtual, deckFinal);
+  // `diferenciarBlocos` não compara `pos`/`pinned`; se houve mudança sem alterar
+  // a ordem de `slide.blocks`, garante `replace-slide` para a transação refletir.
+  const slidesAtuaisPorId = new Map(deckAtual.slides.map((s) => [s.id, s]));
+  const slidesJaSubstituidos = new Set(
+    ops
+      .filter((o) => o.op === 'replace-slide' || o.op === 'insert-slide')
+      .map((o) => (o.op === 'replace-slide' ? o.s : idDeSlide(o.slide.id))),
+  );
+  for (const slideFinal of deckFinal.slides) {
+    const sId = idDeSlide(slideFinal.id);
+    if (slidesJaSubstituidos.has(sId)) continue;
+    const slideAntes = slidesAtuaisPorId.get(slideFinal.id);
+    if (!slideAntes || slideAntes.blocks.length !== slideFinal.blocks.length) continue;
+    const mudouPosOuPinned = slideFinal.blocks.some((b, idx) => {
+      const ant = slideAntes.blocks[idx]!;
+      return JSON.stringify(ant.pos) !== JSON.stringify(b.pos) || ant.pinned !== b.pinned;
+    });
+    if (mudouPosOuPinned) {
+      ops = [
+        ...ops.filter((o) => !('s' in o && o.s === sId)),
+        { op: 'replace-slide', s: sId, slide: clonar(slideFinal) },
+      ];
+    }
+  }
   if (ops.length > 0) {
     const teste = transacao(deckAtual, ops);
     if (!teste.ok) {

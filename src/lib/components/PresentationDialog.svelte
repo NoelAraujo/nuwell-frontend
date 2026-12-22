@@ -622,6 +622,24 @@
     }
   }
 
+  /** Baixa, sem pressa, o que as cenas 3D do próximo slide precisam, para a virada não esperar a rede. */
+  $effect(() => {
+    if (!presentationOpen) return;
+    const proximo = neighbourVisibleIndex(visibleIndexes, slideIndex, 1);
+    const cenas = (proximo === undefined ? [] : editor.slides[proximo].blocks).flatMap((b) =>
+      b.type === 'cena3d' ? [b.data] : [],
+    );
+    if (!cenas.length) return;
+    const aquecer = () =>
+      void import('../blocos/cena3d/preparar.ts').then(({ prepararCena3d }) => cenas.forEach(prepararCena3d));
+    if (typeof requestIdleCallback !== 'function') {
+      const id = setTimeout(aquecer, 800);
+      return () => clearTimeout(id);
+    }
+    const id = requestIdleCallback(aquecer, { timeout: 4000 });
+    return () => cancelIdleCallback(id);
+  });
+
   /**
    * Esconde a barra de rolagem vertical fantasma quando todo o conteúdo VISÍVEL
    * cabe na tela (ex.: blocos futuros ainda ocultos com `opacity: 0` no modo revelar).

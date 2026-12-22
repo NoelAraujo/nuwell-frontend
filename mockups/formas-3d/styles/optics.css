@@ -1,0 +1,145 @@
+/* Bancada óptica: caminho da luz, marcas de ângulo e guia de encaixe */
+#optics {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#optics h3 {
+  margin: 0;
+}
+#opticsPath {
+  display: flex;
+  flex-direction: column;
+  max-height: 232px;
+  padding: 2px;
+  overflow: hidden auto;
+  background: var(--ground);
+  border-radius: var(--radius);
+  scrollbar-width: thin;
+}
+#opticsPath:empty {
+  display: none;
+}
+#opticsPath .pathHead {
+  padding: 6px 8px 2px;
+  color: var(--muted);
+}
+#opticsPath .step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  align-items: baseline;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 0;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 6px;
+}
+#opticsPath button.step {
+  display: grid;
+  justify-content: flex-start;
+  text-align: left;
+  cursor: pointer;
+}
+#opticsPath button.step:hover {
+  background: var(--hover);
+}
+#opticsPath .step.current {
+  background: var(--accent-soft);
+  border-left-color: var(--accent);
+}
+#opticsPath .step b {
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#opticsPath .step em {
+  font-size: 12px;
+  font-style: normal;
+  color: var(--accent-ink);
+}
+#opticsPath .step small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#opticsEmpty,
+#optics .note {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#optics .note {
+  font-size: 12px;
+}
+#optics .actions {
+  flex-wrap: wrap;
+}
+#optics .actions button {
+  flex: 1 1 120px;
+}
+
+/* Marcas sobre a cena */
+#opticsMarks {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.editing #opticsMarks {
+  display: none;
+}
+#opticsMarks .normal {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.4;
+  stroke-dasharray: 4 3;
+  opacity: 0.9;
+  filter: drop-shadow(0 0 1px #000a);
+}
+#opticsMarks .arc {
+  fill: none;
+  stroke: #ffd35c;
+  stroke-width: 1.6;
+}
+#opticsMarks text {
+  font-size: 11px;
+  font-weight: 650;
+  fill: #fff;
+  stroke: #2b2352;
+  stroke-width: 3px;
+  paint-order: stroke;
+  text-anchor: middle;
+}
+#opticsMarks .snap {
+  fill: none;
+  stroke: #57f0b4;
+  stroke-width: 2;
+}
+#opticsMarks .snapDot {
+  fill: #57f0b4;
+}
+#stage.aiming #viewport {
+  cursor: crosshair;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #opticsMarks .snap {
+    animation: opticsPulse 0.5s ease-out;
+  }
+}
+@keyframes opticsPulse {
+  from {
+    stroke-width: 5;
+    opacity: 0.4;
+  }
+}

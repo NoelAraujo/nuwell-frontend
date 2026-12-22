@@ -210,6 +210,50 @@ python3 nuwell.py grafo --slide s0000001 --bloco rede --exportar-v1 saida.ndjson
 
 Sem `--slide`, o comando devolve um registro para incluir na proposta de `aplicar`, com o ID também na grade. Com `--slide`, modifica ou substitui um bloco existente preservando os demais blocos do slide. Para múltiplos grafos no mesmo slide, informe o `--bloco` correspondente e leia a revisão atualizada entre gravações. Vértices usam IDs locais únicos (limite 64). A projeção `2d` preserva a coordenada Z. No formato avulso v1, `modo` é convertido para `modoInicial`, campos transitórios (`painel`, `apresentar`, `selecao`, `reproduzir`) geram avisos e `passo: "fim"` seleciona o resultado.
 
+### Cena 3D (`nuwell.py cena3d`)
+
+Bloco `cena3d`: cena 3D didática (física, química, óptica, processos, mecânica, elétrica, matemática, mapas e formas) com etapas. Os modelos só são baixados quando o slide aparece. O catálogo vem do `deck.schema.json`, então os IDs abaixo são sempre os do seu pacote.
+
+```bash
+# Descobrir cenas, dicas e etapas (opcionalmente de uma disciplina: fisica, optica, quimica...)
+python3 nuwell.py cena3d --listar optica
+
+# Registro novo para incluir em `aplicar` (lembre de pôr o ID na grade do slide)
+python3 nuwell.py cena3d --cena opt-cena-mach-zehnder --bloco cena
+
+# Atualizar um bloco existente: começa na etapa 1, sem cartão de notas, sem avançar por clique
+python3 nuwell.py cena3d --slide s0000001 --bloco cena --etapa 1 --sem-notas --sem-etapas --base REVISAO
+
+# Montagem própria (JSON {"pecas":[],"marcas":[],"etapas":[]}); vale no lugar da cena
+python3 nuwell.py cena3d --slide s0000001 --bloco cena --arquivo montagem.json --base REVISAO --simular
+```
+
+**Do zero, com as peças de `formas`** (prefixo `for-`: `for-cubo`, `for-esfera`, `for-cilindro`, `for-cone`, `for-piramide`, `for-cristal`, `for-toro`, `for-seta`, `for-texto` e `for-camada`; os parâmetros de cada uma estão em `deck.schema.json`/`--listar` e no editor). A montagem usa x para a direita, y para o fundo e `altura` para cima; `params` leva só o que foge do padrão; cada etapa guarda só as mudanças (`params` por id da peça, `foco` com os ids em destaque). `for-camada` é uma folha (`largura`/`comprimento` 40 a 600, `fundo`: `transparente`, `cor`, `imagem`, `relevo`, `agua`, `rocha`) que aceita `desenho` e `elevacao` (0 a 400), que as etapas interpolam para a vista explodida. As marcas (`pin`, `feixe`, `fluxo`) ficam presas à peça e não acompanham a `elevacao`: escreva o nome de cada camada no `desenho`.
+
+```json
+{
+  "pecas": [
+    {"id": "fundo", "peca": "for-camada", "nome": "Fundo", "cor": "#dfe8f7", "x": 0, "y": 0, "params": {"largura": 300, "comprimento": 240, "espessura": 3}},
+    {"id": "bola", "peca": "for-esfera", "nome": "Bola", "cor": "#e0433f", "x": -60, "y": 0, "params": {"raio": 30}},
+    {"id": "caixa", "peca": "for-cubo", "nome": "Caixa", "cor": "#3659d6", "x": 60, "y": 0, "params": {"largura": 50, "profundidade": 50, "altura": 50, "material": "metal"}},
+    {"id": "titulo", "peca": "for-texto", "x": 0, "y": -90, "params": {"texto": "Bola e caixa", "altura": 22}},
+    {"id": "folha", "peca": "for-camada", "nome": "Folha", "cor": "#ffffff", "x": 0, "y": 0, "altura": 90, "params": {"largura": 140, "comprimento": 100, "espessura": 0, "opacidade": 70},
+     "desenho": [{"tipo": "elipse", "x": 40, "y": 40, "w": 120, "h": 120, "cor": "#e0433f"}, {"tipo": "texto", "x": 20, "y": 300, "w": 360, "h": 60, "cor": "#172338", "texto": "Desenho"}]}
+  ],
+  "marcas": [
+    {"tipo": "fluxo", "ancoras": [{"peca": "bola", "ponto": [0, 0, 30]}, {"peca": "caixa", "ponto": [0, 0, 25]}], "cor": "#4053bb", "efeito": "particulas", "largura": 40, "densidade": 60, "velocidade": 4, "idaEVolta": false}
+  ],
+  "etapas": [
+    {"nome": "Montagem", "vista": {"giro": -25, "inclinacao": 58, "zoom": 120}, "nota": "A bola e a caixa sobre o fundo."},
+    {"nome": "A caixa em foco", "vista": {"giro": -25, "inclinacao": 58, "zoom": 160}, "params": {"folha": {"elevacao": 60}}, "foco": ["caixa"]}
+  ]
+}
+```
+
+Uma imagem do projeto entra como `"imagem": "foto.png"` (arquivo de `imagens/`) numa `for-camada` com `"fundo": "imagem"` e `"encaixe"` `cobrir`, `conter` ou `esticar`; se o arquivo não existir, a camada mostra a cor `cor`. No HTML exportado as imagens usadas vão embutidas.
+
+Com `porEtapas` (padrão) cada clique mostra a próxima etapa a partir de `d.etapa`. `--cena` numa cena já personalizada descarta a montagem. Para religar `porEtapas`/`notas` ou mudar `girar`/`transicao`, use `alterar --dados-arquivo`.
+
 ### Bloco de texto, cores inline e marca-texto (`nuwell.py texto`)
 
 `texto` edita o conteúdo, aplica formatação/cores em trechos específicos (`\textcolor{cor}{…}`,

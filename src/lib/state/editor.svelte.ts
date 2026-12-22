@@ -1,9 +1,23 @@
+import type { Opcao } from '../deck/opcoesColagem';
+import { posicaoParaColagem } from '../deck/classificarColagem';
+import { validar as validarColagem } from '../deck/ndjson';
 import { reconciliarLinhasDestacadasCodigo } from '../blocos/codigo/modelo';
 import { desvincularCopiaTimeline } from '../blocos/timeline/ligacao';
 import { unirEquacoes } from '../deck/unirEquacoes';
+import { unificarBlocos } from '../deck/unificarBlocos';
+import {
+  alinharBlocos,
+  type ModoAlinhamentoBlocos,
+  alinharSelecaoParcial,
+  compilarPosicoesParaGrade,
+  dividirPosicao,
+  dividirTextoInteligente,
+  type PosicaoLivre,
+} from '../deck/layoutLivre';
 import {
   VAZIO,
   igualarFaixas,
+  inserirEmDirecao,
   inserirJunto,
   moverParaVaga,
   remover,
@@ -14,11 +28,11 @@ import {
   type AcaoDeGrade,
   type DirecaoInsercao,
 } from '../deck/grade';
-import { calcularPesosProporcionais, comporAutomatico, gradeDoLayout } from '../deck/presets';
+import { calcularPesosProporcionais, comporAutomatico, gradeDoLayout, paresDeLeitura } from '../deck/presets';
 import type { ResultadoAplicacaoDivisao } from '../deck/dividir';
 import { dividirBlocoEmPartes } from '../deck/dividirBloco';
 import { otimizarDeckGuloso, type ResultadoOtimizacaoDeck } from '../deck/entropia/otimizadorGuloso';
-import { apagarBloco, apagarSlide, criarBloco, duplicarBloco, duplicarSlide, renumerar } from '../deck/editar';
+import { apagarBloco, apagarSlide, criarBloco, duplicarBloco, duplicarSlide, idLivre, renumerar } from '../deck/editar';
 import {
   abrir as abrirNDJSONDoTexto,
   abrirDocumento,
@@ -35,8 +49,16 @@ import { clonarJson } from '../deck/clonarJson';
 import { transacao, type Operacao } from '../deck/operacoes';
 import { slugDoTitulo } from '../deck/projetos';
 import { hiddenBlocks, initialSlides, padNumber, readingOrder, tituloInicial } from '../data/slides';
-import { CHAVE_I18N_DO_TIPO, NOME_DO_TIPO, type OpcoesDeBloco } from '../deck/catalogo';
-import { DEFAULT_SLIDE_CREDIT, type BlockId, type BlockType, type LayoutKey, type Slide, type Spacing } from '../types';
+import { blocoNovo, CHAVE_I18N_DO_TIPO, NOME_DO_TIPO, type OpcoesDeBloco } from '../deck/catalogo';
+import {
+  DEFAULT_SLIDE_CREDIT,
+  type Block,
+  type BlockId,
+  type BlockType,
+  type LayoutKey,
+  type Slide,
+  type Spacing,
+} from '../types';
 import {
   duplicarSlidesSelecionados,
   ID_MAXIMO_DE_SLIDE,
@@ -518,9 +540,15 @@ class Editor {
   }
 
   /** Cópia do bloco logo depois dele, com id livre. `null` quando o bloco não existe. */
-  duplicateBlock(id: BlockId): BlockId | null {
+  duplicateBlock(id: BlockId, posLivre?: PosicaoLivre): BlockId | null {
     const feito = duplicarBloco(this.slide, id);
     if (!feito) return null;
+    if (posLivre) {
+      // No Alt+arraste só a cópia é livre. A grade e as vagas permanecem intactas.
+      feito.slide.grid = this.slide.grid;
+      const copia = feito.slide.blocks.find((b) => b.id === feito.id)!;
+      copia.pos = [...posLivre];
+    }
     this.#registrar();
     this.replaceSlides([feito.slide]);
     this.announcement = idioma.atual === 'pt-BR' ? 'Bloco duplicado.' : t('editor.blockDuplicated');
@@ -558,6 +586,480 @@ class Editor {
         ? 'Equações unidas. Desfazer restaura os dois blocos.'
         : 'Equations merged. Undo restores both blocks.';
     return true;
+  }
+
+  /**
+   * Unifica semanticamente os blocos selecionados de um slide (em ordem de leitura)
+   * em um único bloco resultante, removendo os demais do slide e da grade em 1 passo de histórico.
+   */
+  unificarBlocosNoSlide(slideId: number, blockIds: BlockId[]): BlockId | null {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return null;
+
+    const selecionados = new Set(blockIds);
+    if (selecionados.size < 2) return null;
+
+    const porId = new Map(slide.blocks.map((bloco) => [bloco.id, bloco]));
+    const ordenados: Block[] = [];
+    const vistos = new Set<BlockId>();
+
+    for (const id of readingOrder(slide)) {
+      if (!selecionados.has(id) || vistos.has(id)) continue;
+      const bloco = porId.get(id);
+      if (bloco) {
+        ordenados.push(clonarJson(bloco));
+        vistos.add(id);
+      }
+    }
+    for (const bloco of slide.blocks) {
+      if (selecionados.has(bloco.id) && !vistos.has(bloco.id)) {
+        ordenados.push(clonarJson(bloco));
+        vistos.add(bloco.id);
+      }
+    }
+    if (ordenados.length < 2) return null;
+
+    const unificado = unificarBlocos(ordenados);
+    if (!unificado) return null;
+
+    const destinoId = unificado.id;
+    const idsRemovidos = ordenados.map((bloco) => bloco.id).filter((id) => id !== destinoId);
+    const removidosSet = new Set(idsRemovidos);
+
+    let novaGrade = clonarJson(slide.grid);
+    if (!retangulos(novaGrade).has(destinoId)) {
+      const primeiroNaGrade = ordenados.find((bloco) => retangulos(novaGrade).has(bloco.id));
+      if (primeiroNaGrade) {
+        novaGrade = {
+          ...novaGrade,
+          areas: novaGrade.areas.map((linha) =>
+            linha.map((celula) => (celula === primeiroNaGrade.id ? destinoId : celula)),
+          ),
+        };
+      }
+    }
+    for (const id of idsRemovidos) {
+      novaGrade = remover(novaGrade, id);
+    }
+    novaGrade = simplificarGrade(novaGrade);
+
+    const novosBlocos = clonarJson(slide.blocks)
+      .filter((bloco) => !removidosSet.has(bloco.id))
+      .map((bloco) => (bloco.id === destinoId ? unificado : bloco));
+
+    this.#registrar();
+    this.replaceSlides([{ ...clonarJson(slide), blocks: novosBlocos, grid: novaGrade }]);
+    this.selectedBlock = { slideId, blockId: destinoId };
+    this.clearSwapSource();
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? 'Blocos unificados. Desfazer restaura os blocos originais.'
+        : 'Blocks merged. Undo restores the original blocks.';
+    return destinoId;
+  }
+
+  /**
+   * Divide um bloco ao longo do eixo escolhido (`vertical` → direita, `horizontal` → abaixo).
+   * Se o bloco já tiver posição livre (`pos`), divide apenas a geometria livre sem tocar na `Grade`;
+   * caso contrário, divide na grade. Para blocos textuais (`texto`, `lista`, `citacao`, `caixa`,
+   * `codigo`), particiona o conteúdo com `dividirTextoInteligente`. Grava 1 passo de histórico.
+   */
+  dividirBlocoNaGrade(
+    slideId: number,
+    blockId: BlockId,
+    eixo: 'vertical' | 'horizontal',
+    proporcao?: number,
+  ): BlockId | null {
+    const slide = this.slides.find((item) => item.id === slideId);
+    const blocoOrigem = slide?.blocks.find((item) => item.id === blockId);
+    if (!slide || !blocoOrigem) return null;
+
+    const dividirConteudo = (original: Block, novoBloco: Block) => {
+      if (original.type === 'texto' && novoBloco.type === 'texto') {
+        const { primeiro, segundo } = dividirTextoInteligente(original.data.texto);
+        original.data = { ...original.data, texto: primeiro };
+        novoBloco.data = { ...original.data, texto: segundo };
+      } else if (original.type === 'lista' && novoBloco.type === 'lista') {
+        const { primeiro, segundo } = dividirTextoInteligente(original.data.itens.join('\n'));
+        const itensPrimeiro =
+          original.data.itens.length <= 1 ? [...original.data.itens] : primeiro ? primeiro.split('\n') : [];
+        const itensSegundo =
+          original.data.itens.length <= 1 ? [] : segundo ? segundo.split('\n') : [];
+
+        const estOriginal = original.data.estrutura;
+        const corteEst = estOriginal ? Math.ceil(estOriginal.length / 2) : 0;
+        const estPrimeiro =
+          estOriginal && estOriginal.length > 0
+            ? estOriginal.length <= 1
+              ? clonarJson(estOriginal)
+              : clonarJson(estOriginal.slice(0, corteEst))
+            : undefined;
+        const estSegundo =
+          estOriginal && estOriginal.length > 1 ? clonarJson(estOriginal.slice(corteEst)) : undefined;
+
+        const dadosOrig = { ...clonarJson(original.data), itens: itensPrimeiro };
+        if (estPrimeiro?.length) dadosOrig.estrutura = estPrimeiro;
+        else delete dadosOrig.estrutura;
+
+        const dadosNovo = { ...clonarJson(original.data), titulo: '', itens: itensSegundo };
+        if (estSegundo?.length) dadosNovo.estrutura = estSegundo;
+        else delete dadosNovo.estrutura;
+
+        original.data = dadosOrig;
+        novoBloco.data = dadosNovo;
+      } else if (original.type === 'citacao' && novoBloco.type === 'citacao') {
+        const { primeiro, segundo } = dividirTextoInteligente(original.data.texto);
+        original.data = { ...original.data, texto: primeiro };
+        novoBloco.data = { ...original.data, texto: segundo, fonte: '' };
+      } else if (original.type === 'caixa' && novoBloco.type === 'caixa') {
+        const { primeiro, segundo } = dividirTextoInteligente(original.data.texto);
+        const dadosOrig = { ...clonarJson(original.data), texto: primeiro };
+        const dadosNovo = { ...clonarJson(original.data), titulo: '', texto: segundo };
+        if (original.data.conteudo && original.data.conteudo.length >= 2) {
+          const corte = Math.ceil(original.data.conteudo.length / 2);
+          dadosOrig.conteudo = clonarJson(original.data.conteudo.slice(0, corte));
+          dadosNovo.conteudo = clonarJson(original.data.conteudo.slice(corte));
+        } else {
+          delete dadosNovo.conteudo;
+        }
+        original.data = dadosOrig;
+        novoBloco.data = dadosNovo;
+      } else if (original.type === 'codigo' && novoBloco.type === 'codigo') {
+        const { primeiro, segundo } = dividirTextoInteligente(original.data.codigo);
+        const linhasPrimeiro = primeiro.split('\n').length;
+        const destaquesOrig = original.data.linhasDestacadas?.filter((l) => l >= 1 && l <= linhasPrimeiro);
+        const destaquesNovo = segundo
+          ? original.data.linhasDestacadas
+              ?.filter((l) => l > linhasPrimeiro)
+              .map((l) => l - linhasPrimeiro)
+          : undefined;
+
+        const dadosOrig = { ...clonarJson(original.data), codigo: primeiro };
+        if (destaquesOrig?.length) dadosOrig.linhasDestacadas = destaquesOrig;
+        else delete dadosOrig.linhasDestacadas;
+
+        const dadosNovo = { ...clonarJson(original.data), codigo: segundo };
+        delete dadosNovo.titulo;
+        if (destaquesNovo?.length) dadosNovo.linhasDestacadas = destaquesNovo;
+        else delete dadosNovo.linhasDestacadas;
+
+        original.data = dadosOrig;
+        novoBloco.data = dadosNovo;
+      }
+    };
+
+    if (blocoOrigem.pos) {
+      const dividida = dividirPosicao(blocoOrigem.pos, eixo, proporcao);
+      if (!dividida) return null;
+
+      const slideClone = clonarJson(slide);
+      const original = slideClone.blocks.find((item) => item.id === blockId);
+      if (!original) return null;
+
+      const novoId = idLivre(
+        slideClone.blocks.map((item) => item.id),
+        blocoOrigem.type,
+      );
+      const novoBloco = blocoNovo(blocoOrigem.type, novoId, {}, idioma.atual);
+      original.pos = dividida.primeira;
+      novoBloco.pos = dividida.segunda;
+      dividirConteudo(original, novoBloco);
+      slideClone.blocks.push(novoBloco);
+
+      this.#registrar();
+      this.replaceSlides([slideClone]);
+      this.selectedBlock = { slideId, blockId: novoId };
+      this.clearSwapSource();
+      this.announcement = idioma.atual === 'pt-BR' ? 'Bloco dividido.' : 'Block split.';
+      return novoId;
+    }
+
+    const direcao: DirecaoInsercao = eixo === 'vertical' ? 'direita' : 'abaixo';
+    const slideClone = clonarJson(slide);
+    const { slide: comNovo, id: novoId } = criarBloco(
+      slideClone,
+      blocoOrigem.type,
+      blockId,
+      {},
+      idioma.atual,
+      undefined,
+      direcao,
+    );
+
+    const caixaOrigem = retangulos(slideClone.grid).get(blockId);
+    if (caixaOrigem) {
+      const p = Math.min(
+        Math.max(typeof proporcao === 'number' && Number.isFinite(proporcao) ? proporcao : 0.5, 0.22),
+        0.78,
+      );
+      const vertical = direcao === 'abaixo';
+      const faixas = vertical ? slideClone.grid.linhas : slideClone.grid.colunas;
+      const faixaDoAlvo = vertical ? caixaOrigem.l1 - 1 : caixaOrigem.c1 - 1;
+      const pesoDaFaixa = faixas[faixaDoAlvo] ?? 1;
+      comNovo.grid = inserirEmDirecao(
+        slideClone.grid,
+        novoId,
+        blockId,
+        direcao,
+        pesoDaFaixa * (1 - p),
+        pesoDaFaixa * p,
+      );
+    }
+
+    const original = comNovo.blocks.find((item) => item.id === blockId);
+    const novoBloco = comNovo.blocks.find((item) => item.id === novoId);
+    if (!original || !novoBloco) return null;
+
+    dividirConteudo(original, novoBloco);
+
+    this.#registrar();
+    this.replaceSlides([comNovo]);
+    this.selectedBlock = { slideId, blockId: novoId };
+    this.clearSwapSource();
+    this.announcement = idioma.atual === 'pt-BR' ? 'Bloco dividido na grade.' : 'Block split in grid.';
+    return novoId;
+  }
+
+  /**
+   * Cria um bloco livre no slide ativo com a posição `[x, y, w, h]` informada,
+   * sem tocar em `slide.grid`. Blocos `texto` nascem vazios para digitação imediata.
+   */
+  criarBlocoLivre(type: BlockType, pos: PosicaoLivre, dados?: Record<string, unknown>): BlockId | null {
+    if (!this.slide) return null;
+    const id = idLivre(
+      this.slide.blocks.map((bloco) => bloco.id),
+      type,
+    );
+    const bloco = blocoNovo(type, id, {}, idioma.atual);
+    if (bloco.type === 'texto') {
+      bloco.data = { texto: '' };
+    } else if (bloco.type === 'dinamico') {
+      bloco.data.tela = { ...bloco.data.tela, modo: 'grade' };
+    } else if (bloco.type === 'vazado') {
+      bloco.data.tela = { ...bloco.data.tela, modo: 'grade' };
+    }
+    if (dados) Object.assign(bloco.data, dados);
+    bloco.pos = [pos[0], pos[1], pos[2], pos[3]];
+
+    this.#registrar();
+    this.slide.blocks.push(bloco);
+    this.selectedBlock = { slideId: this.slide.id, blockId: id };
+    this.clearSwapSource();
+    const tipoName = t(`structure.type.${CHAVE_I18N_DO_TIPO[type]}`);
+    this.announcement =
+      idioma.atual === 'pt-BR' ? `Bloco "${NOME_DO_TIPO[type]}" criado.` : t('editor.blockCreated', { name: tipoName });
+    return id;
+  }
+
+  /**
+   * Converte um bloco existente para `novoTipo`, preservando `id`, `pos`, `pinned`,
+   * `aparencia` e migrando o texto principal quando aplicável.
+   */
+  converterTipoBloco(slideId: number, blockId: BlockId, novoTipo: BlockType): void {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return;
+    const indice = slide.blocks.findIndex((item) => item.id === blockId);
+    if (indice < 0) return;
+    const bloco = slide.blocks[indice]!;
+    if (bloco.type === novoTipo) return;
+
+    let textoPrincipal = '';
+    switch (bloco.type) {
+      case 'titulo':
+        textoPrincipal = bloco.data.titulo;
+        break;
+      case 'texto':
+        textoPrincipal = bloco.data.texto;
+        break;
+      case 'lista':
+        textoPrincipal = bloco.data.itens.join('\n');
+        break;
+      case 'citacao':
+        textoPrincipal = bloco.data.texto;
+        break;
+      case 'caixa':
+        textoPrincipal = bloco.data.texto;
+        break;
+      case 'codigo':
+        textoPrincipal = bloco.data.codigo;
+        break;
+      case 'equacao':
+        textoPrincipal = bloco.data.latex ?? '';
+        break;
+      default:
+        textoPrincipal = '';
+        break;
+    }
+
+    const novo = blocoNovo(novoTipo, bloco.id, {}, idioma.atual);
+    if (textoPrincipal.trim().length > 0) {
+      switch (novo.type) {
+        case 'titulo':
+          novo.data.titulo = textoPrincipal.replace(/^#{1,6}\s+/, '');
+          break;
+        case 'texto':
+          novo.data.texto = textoPrincipal;
+          break;
+        case 'lista': {
+          const itens = textoPrincipal
+            .split(/\r?\n/)
+            .map((linha) => linha.trim())
+            .filter(Boolean);
+          if (itens.length > 0) novo.data.itens = itens;
+          break;
+        }
+        case 'citacao':
+          novo.data.texto = textoPrincipal.replace(/^>\s+/gm, '');
+          break;
+        case 'caixa':
+          novo.data.texto = textoPrincipal.replace(/^!\s+/, '');
+          break;
+        case 'codigo':
+          novo.data.codigo = textoPrincipal;
+          break;
+        case 'equacao':
+          novo.data.latex = textoPrincipal;
+          break;
+        case 'dinamico':
+          novo.data.titulo = Array.from(textoPrincipal).slice(0, 500).join('');
+          break;
+        case 'vazado': {
+          const linhas = textoPrincipal
+            .split(/\r?\n/)
+            .slice(0, 3)
+            .map((linha) => Array.from(linha).slice(0, 80).join(''));
+          const textoLimpo = linhas.join('\n').trim();
+          if (textoLimpo) novo.data.texto = textoLimpo;
+          break;
+        }
+        case 'figura':
+          novo.data.legenda = textoPrincipal;
+          break;
+        default:
+          break;
+      }
+    }
+
+    if (bloco.pos) {
+      novo.pos = [bloco.pos[0], bloco.pos[1], bloco.pos[2], bloco.pos[3]];
+      if (novo.type === 'dinamico') {
+        novo.data.tela = { ...novo.data.tela, modo: 'grade' };
+      } else if (novo.type === 'vazado') {
+        novo.data.tela = { ...novo.data.tela, modo: 'grade' };
+      }
+    }
+    if (bloco.pinned) novo.pinned = true;
+    if (bloco.aparencia) novo.aparencia = clonarJson(bloco.aparencia);
+
+    this.#registrar();
+    slide.blocks[indice] = novo;
+    const tipoName = t(`structure.type.${CHAVE_I18N_DO_TIPO[novoTipo]}`);
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? `Bloco convertido para "${NOME_DO_TIPO[novoTipo]}".`
+        : `Block converted to "${tipoName}".`;
+  }
+
+  /**
+   * Atualiza em lote as posições livres (`pos`) dos blocos presentes no `mapa`.
+   * Com `gravarHistorico = true`, abre um passo de desfazer antes da alteração.
+   */
+  atualizarPosicoesLivres(
+    slideId: number,
+    mapa: Record<BlockId, [number, number, number, number]>,
+    gravarHistorico = false,
+  ): void {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return;
+    const temAfetado = slide.blocks.some((bloco) => Object.prototype.hasOwnProperty.call(mapa, bloco.id));
+    if (!temAfetado) return;
+    if (gravarHistorico) this.#registrar();
+    for (const bloco of slide.blocks) {
+      const novaPos = mapa[bloco.id];
+      if (novaPos) {
+        bloco.pos = [novaPos[0], novaPos[1], novaPos[2], novaPos[3]];
+      }
+    }
+  }
+
+  /** Fixa ou desfixa um bloco na camada livre (ignorado pelo `Alt+L`), gravando histórico. */
+  alternarPinBloco(slideId: number, blockId: BlockId): void {
+    const slide = this.slides.find((item) => item.id === slideId);
+    const bloco = slide?.blocks.find((item) => item.id === blockId);
+    if (!bloco) return;
+    this.#registrar();
+    if (bloco.pinned) {
+      delete bloco.pinned;
+    } else {
+      bloco.pinned = true;
+    }
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? bloco.pinned
+          ? 'Bloco fixado.'
+          : 'Bloco desfixado.'
+        : bloco.pinned
+          ? 'Block pinned.'
+          : 'Block unpinned.';
+  }
+
+  /** Remove múltiplos blocos do slide e da grade em um único passo de histórico. */
+  removerBlocos(slideId: number, blockIds: BlockId[]): void {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return;
+    const idsExistentes = blockIds.filter(
+      (id, idx) => blockIds.indexOf(id) === idx && slide.blocks.some((bloco) => bloco.id === id),
+    );
+    if (idsExistentes.length === 0) return;
+
+    this.#registrar();
+    let atualizado = clonarJson(slide);
+    let ficouSemBlocos = false;
+    for (const id of idsExistentes) {
+      const resultado = apagarBloco(atualizado, id);
+      atualizado = resultado.slide;
+      ficouSemBlocos = resultado.ficouSemBlocos;
+    }
+    this.replaceSlides([atualizado]);
+    if (this.selectedBlock?.slideId === slideId && idsExistentes.includes(this.selectedBlock.blockId)) {
+      this.selectedBlock = null;
+    }
+    this.clearSwapSource();
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? ficouSemBlocos
+          ? 'Blocos apagados. O slide ficou sem blocos.'
+          : idsExistentes.length === 1
+            ? 'Bloco apagado.'
+            : `${idsExistentes.length} blocos apagados.`
+        : ficouSemBlocos
+          ? t('editor.blockDeletedEmpty')
+          : idsExistentes.length === 1
+            ? t('editor.blockDeleted')
+            : `${idsExistentes.length} blocks deleted.`;
+  }
+
+  /** Captura uma cópia profunda do slide para preview ao vivo (ex.: Dock Alt+L) ou restauração. */
+  capturarSnapshotSlide(slideId: number): Slide | null {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return null;
+    return clonarJson(slide);
+  }
+
+  /**
+   * Restaura o slide a partir de um snapshot previamente capturado.
+   * Com `gravarHistorico = false` (padrão), não cria passo de desfazer — ideal para
+   * preview ao vivo durante hover/navegação e cancelamento instantâneo com Esc.
+   */
+  restaurarSnapshotSlide(slideId: number, snapshot: Slide, gravarHistorico = false): void {
+    const indice = this.slides.findIndex((item) => item.id === slideId);
+    if (indice < 0) return;
+    if (gravarHistorico) this.#registrar();
+    const copia = clonarJson(snapshot);
+    copia.id = slideId;
+    this.slides[indice] = copia;
+    this.#descartarSelecaoOrfa();
+    this.#descartarTrocaERealcesOrfaos();
   }
 
   /** Cópia do slide `indice` logo depois dele. Devolve o índice novo, ou `null`. */
@@ -1141,19 +1643,13 @@ class Editor {
   }
 
   /**
-   * Slide novo utilizável: título e texto, na composição do slide que serviu de base.
-   * Os campos nascem vazios — o primeiro texto é do professor, não um exemplo que
-   * poderia ir para a apresentação por descuido.
+   * Slide novo 100% em branco, preservando apenas os metadados visuais do slide base.
    */
   addSlide(index = this.slides.length): number | null {
     if (!Number.isInteger(index) || index < 0 || index > this.slides.length) return null;
     const id = proximoIdLivreDeSlide(this.slides);
     if (id === null) return null;
     const base = this.slide;
-    const blocks = [
-      { id: 'title', type: 'titulo' as const, data: { titulo: '', subtitulo: '' } },
-      { id: 'text', type: 'texto' as const, data: { texto: '' } },
-    ];
     const slide: Slide = {
       id,
       ...(base.secao !== undefined && { secao: base.secao }),
@@ -1164,12 +1660,8 @@ class Editor {
       number: padNumber(index + 1),
       footer: base.footer,
       ...(base.credit !== undefined && { credit: base.credit }),
-      blocks,
-      grid: gradeDoLayout(
-        base.layout,
-        blocks,
-        blocks.map((block) => block.id),
-      ),
+      blocks: [],
+      grid: { colunas: [1], linhas: [1], areas: [['.']] },
     };
     this.#registrar();
     this.clearSwapSource();
@@ -1185,12 +1677,13 @@ class Editor {
   applyLayout(layout: LayoutKey) {
     this.#registrar();
     this.clearSwapSource();
-    this.slide.grid = gradeDoLayout(
-      layout,
-      this.slide.blocks,
-      readingOrder(this.slide),
-      this.slide.grid.vagas !== undefined,
-    );
+    const naGrade = this.slide.blocks.filter((b) => !b.pinned);
+    const idsNaGrade = new Set(naGrade.map((b) => b.id));
+    const ordem = readingOrder(this.slide).filter((id) => idsNaGrade.has(id));
+    for (const bloco of naGrade) {
+      delete bloco.pos;
+    }
+    this.slide.grid = gradeDoLayout(layout, naGrade, ordem, this.slide.grid.vagas !== undefined);
     this.slide.layout = layout;
   }
 
@@ -1201,12 +1694,224 @@ class Editor {
   applyAutomaticLayout() {
     this.#registrar();
     this.clearSwapSource();
-    const porId = new Map(this.slide.blocks.map((bloco) => [bloco.id, bloco]));
-    const blocos = readingOrder(this.slide).map((id) => porId.get(id)!);
+    const naGrade = this.slide.blocks.filter((b) => !b.pinned);
+    const porId = new Map(naGrade.map((bloco) => [bloco.id, bloco]));
+    const blocos = readingOrder(this.slide)
+      .map((id) => porId.get(id))
+      .filter((bloco): bloco is Block => bloco !== undefined);
+    for (const bloco of naGrade) {
+      delete bloco.pos;
+    }
     const grade = comporAutomatico(blocos);
     if (this.slide.grid.vagas !== undefined) grade.vagas = [];
     this.slide.grid = grade;
     this.announcement = idioma.atual === 'pt-BR' ? 'Composição automática aplicada.' : t('editor.autoLayoutApplied');
+  }
+
+  /** Projeta a caixa de um bloco na grade para coordenadas percentuais `[x, y, w, h]`. */
+  #posicaoNaGrade(slide: Slide, blockId: BlockId): PosicaoLivre | null {
+    const caixa = retangulos(slide.grid).get(blockId);
+    if (!caixa) return null;
+    const cols = slide.grid.colunas.length > 0 ? slide.grid.colunas : [1];
+    const lins = slide.grid.linhas.length > 0 ? slide.grid.linhas : [1];
+    const colOffsets: number[] = [0];
+    for (const peso of cols) colOffsets.push(colOffsets[colOffsets.length - 1]! + (peso > 0 ? peso : 1));
+    const linOffsets: number[] = [0];
+    for (const peso of lins) linOffsets.push(linOffsets[linOffsets.length - 1]! + (peso > 0 ? peso : 1));
+    const somaCols = colOffsets[colOffsets.length - 1]! || 1;
+    const somaLins = linOffsets[linOffsets.length - 1]! || 1;
+    const c0 = Math.max(0, Math.min(caixa.c0, cols.length));
+    const c1 = Math.max(c0, Math.min(caixa.c1, cols.length));
+    const l0 = Math.max(0, Math.min(caixa.l0, lins.length));
+    const l1 = Math.max(l0, Math.min(caixa.l1, lins.length));
+    return [
+      Math.round((colOffsets[c0]! / somaCols) * 10000) / 100,
+      Math.round((linOffsets[l0]! / somaLins) * 10000) / 100,
+      Math.round(((colOffsets[c1]! - colOffsets[c0]!) / somaCols) * 10000) / 100,
+      Math.round(((linOffsets[l1]! - linOffsets[l0]!) / somaLins) * 10000) / 100,
+    ];
+  }
+
+  /**
+   * "Meu Rascunho" (Alt+L): compila as posições livres (`pos`) do slide em uma `Grade`
+   * determinística via `compilarPosicoesParaGrade`, aplica em `slide.grid` e limpa `pos`
+   * dos blocos não fixados (blocos `pinned` permanecem flutuantes).
+   */
+  aplicarRascunhoParaGrade(slideId?: number, gravarHistorico = true): Slide['grid'] | null {
+    const slide = slideId === undefined ? this.slide : this.slides.find((item) => item.id === slideId);
+    if (!slide) return null;
+
+    const blocosParaCompilar = slide.blocks.map((bloco) => ({
+      id: bloco.id,
+      type: bloco.type,
+      pinned: bloco.pinned,
+      pos: bloco.pos ?? this.#posicaoNaGrade(slide, bloco.id) ?? undefined,
+    }));
+    const grade = compilarPosicoesParaGrade(blocosParaCompilar);
+    if (slide.grid.vagas !== undefined) grade.vagas = [];
+
+    if (gravarHistorico) this.#registrar();
+    this.clearSwapSource();
+    for (const bloco of slide.blocks) {
+      if (!bloco.pinned) {
+        delete bloco.pos;
+      }
+    }
+    slide.grid = grade;
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? 'Rascunho livre compilado em grade.'
+        : 'Freeform draft compiled into grid.';
+    return grade;
+  }
+
+  copiarBlocos(ids: BlockId[]): Block[] {
+    const copias: Block[] = [];
+    for (const id of new Set(ids)) {
+      const bloco = this.slide.blocks.find((b) => b.id === id);
+      if (!bloco) continue;
+      const pos = bloco.pos ?? this.#posicaoNaGrade(this.slide, id);
+      if (pos) copias.push(clonarJson({ ...bloco, pos }));
+    }
+    return copias;
+  }
+
+  /** Cada alternativa parte da composição anterior à colagem. */
+  colarOpcao(base: Slide, opcao: Opcao): BlockId[] {
+    if (this.slide.id !== base.id || !opcao.blocos.length) return [];
+    const slide = clonarJson(base);
+    const ids = slide.blocks.map((b) => b.id);
+    const destino = slide.blocks.find((b) => b.id === opcao.destino);
+    const novos = opcao.blocos.map((entrada) => {
+      const id = destino?.id ?? idLivre(ids, entrada.original?.id ?? entrada.type);
+      ids.push(id);
+      const bloco = entrada.original ? clonarJson(entrada.original) : blocoNovo(entrada.type, id, {}, idioma.atual);
+      bloco.id = id;
+      if (entrada.original) {
+        if (bloco.type === 'timeline') desvincularCopiaTimeline(bloco);
+      }
+      else Object.assign(bloco.data, clonarJson(entrada.data));
+      if (entrada.pos) bloco.pos = [...entrada.pos];
+      return bloco;
+    });
+    if (opcao.slides) {
+      const paginas: Slide[] = [];
+      const porPagina = Math.min(4, Math.ceil(novos.length / 2));
+      const explicacoes = new Set(paresDeLeitura(novos, novos.map((b) => b.id)).map(([id]) => id));
+      for (let i = 0; i < novos.length;) {
+        let fim = Math.min(i + porPagina, novos.length);
+        if (explicacoes.has(novos[fim - 1]!.id)) fim += fim === i + 1 ? 1 : -1;
+        const blocks = novos.slice(i, fim);
+        i = fim;
+        paginas.push({ id: 1, layout: 'stack', square: base.square, category: base.category, number: '', footer: base.footer,
+          blocks, grid: { colunas: [1], linhas: blocks.map((b) => b.type === 'titulo' ? 0.5 : 1),
+            areas: blocks.map((b) => [b.id]) } });
+      }
+      const indice = this.active;
+      if (!this.insertSlidesAt(indice + 1, paginas).length) return [];
+      this.slides[indice] = slide;
+      return novos.map((b) => b.id);
+    }
+    if (destino) {
+      if (destino.type !== novos[0]!.type) return [];
+      destino.data = novos[0]!.data;
+    } else {
+      // As sequências precisam de linhas de altura natural: a altura livre em %
+      // é apenas um mínimo e não prevê as quebras do texto nem as frações.
+      const nativos = opcao.blocos.some((entrada) => entrada.original);
+      const emFluxo = novos.length > 1 ||
+        (slide.grid.rolagem && !slide.blocks.some((b) => b.pos) && slide.blocks.length > 0);
+      if (!nativos && emFluxo) {
+        const grade = slide.grid;
+        const naGrade = retangulos(grade);
+        const pendentes = slide.blocks.filter((b) => b.pos && !b.pinned && !naGrade.has(b.id));
+        for (const b of slide.blocks) {
+          if (b.pos && !b.pinned) delete b.pos;
+        }
+        if (!naGrade.size) {
+          grade.colunas = [1];
+          grade.linhas = [];
+          grade.areas = [];
+        }
+        grade.rolagem = true;
+        if (grade.vagas) grade.vagas = [];
+        for (const b of [...pendentes, ...novos]) {
+          grade.linhas.push(b.type === 'equacao' ? 1.5 : 1);
+          grade.areas.push(grade.colunas.map(() => b.id));
+        }
+      } else if (!nativos) {
+        const ocupadas = slide.blocks.flatMap((b) => {
+          const pos = b.pos ?? this.#posicaoNaGrade(slide, b.id);
+          return pos ? [pos] : [];
+        });
+        novos[0]!.pos = posicaoParaColagem(novos[0]!.type, ocupadas);
+      }
+      slide.blocks.push(...novos);
+    }
+    if (opcao.blocos.some((b) => b.original)) {
+      try {
+        if (!validarColagem({ titulo: this.title, slides: [slide] }).ok) return [];
+      } catch { return []; }
+    }
+    this.#registrar();
+    this.slides[this.active] = slide;
+    this.clearSwapSource();
+    this.selectedBlock = { slideId: slide.id, blockId: novos[0]!.id };
+    return novos.map((b) => b.id);
+  }
+
+  alinharBlocosSelecionados(ids: BlockId[], modo: ModoAlinhamentoBlocos): boolean {
+    const selecionados = [...new Set(ids)];
+    if (selecionados.length < (modo.startsWith('distribuir') ? 3 : 2)) return false;
+    const slide = this.slide;
+    const posicoes: PosicaoLivre[] = [];
+    for (const id of selecionados) {
+      const bloco = slide.blocks.find((b) => b.id === id);
+      if (!bloco) return false;
+      const pos = bloco.pos ?? this.#posicaoNaGrade(slide, id);
+      if (!pos) return false;
+      posicoes.push(pos);
+    }
+    const novas = alinharBlocos(posicoes, modo);
+    const mapa = Object.fromEntries(selecionados.map((id, i) => [id, novas[i]!]));
+    this.atualizarPosicoesLivres(slide.id, mapa, true);
+    this.clearSwapSource();
+    return true;
+  }
+
+  /**
+   * "Auto-Grid Parcial" (Alt+L): alinha apenas os blocos selecionados dentro da sua
+   * própria caixa envolvente via `alinharSelecaoParcial`, inicializando `pos` a partir
+   * da grade quando necessário, com um único passo de histórico.
+   */
+  alinharSelecaoNoSlide(slideId: number | undefined, blockIds: BlockId[]): boolean {
+    const slide = slideId === undefined ? this.slide : this.slides.find((item) => item.id === slideId);
+    if (!slide) return false;
+    const selecionados = new Set(blockIds);
+    if (selecionados.size < 2) return false;
+
+    const itens: Array<{ id: BlockId; pos: PosicaoLivre; pinned?: boolean }> = [];
+    for (const bloco of slide.blocks) {
+      if (!selecionados.has(bloco.id)) continue;
+      const pos = bloco.pos ?? this.#posicaoNaGrade(slide, bloco.id);
+      if (!pos) continue;
+      itens.push({ id: bloco.id, pos, pinned: bloco.pinned });
+    }
+
+    const alinhadas = alinharSelecaoParcial(itens, selecionados);
+    if (alinhadas.size === 0) return false;
+
+    this.#registrar();
+    this.clearSwapSource();
+    for (const bloco of slide.blocks) {
+      const novaPos = alinhadas.get(bloco.id);
+      if (novaPos) {
+        bloco.pos = [novaPos[0], novaPos[1], novaPos[2], novaPos[3]];
+      }
+    }
+    this.announcement =
+      idioma.atual === 'pt-BR' ? 'Blocos selecionados alinhados.' : 'Selected blocks aligned.';
+    return true;
   }
 
   /**

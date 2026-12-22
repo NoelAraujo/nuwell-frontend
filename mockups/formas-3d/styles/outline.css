@@ -1,0 +1,380 @@
+/* Coluna "Na cena" */
+#outline {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+}
+.outlineHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 10px 8px 14px;
+}
+.outlineHead h2 {
+  white-space: nowrap;
+}
+#outline > #sceneNode {
+  width: auto;
+  flex: none;
+  margin: 0 8px 4px;
+}
+#layers {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  padding: 2px 8px 12px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+#outline .node {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  gap: 8px;
+  font-weight: 500;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+#outline .node:hover {
+  background: var(--hover);
+}
+#outline .node span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+#outline .node .icon {
+  width: 16px;
+  height: 16px;
+}
+#outline .node.selected {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+#outline :is(.node, .fold, .flag):focus-visible {
+  outline-offset: -2px;
+}
+
+/* Camada */
+.layerGroup {
+  position: relative;
+  margin-top: 2px;
+}
+#outline .layer:not(.node) {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius);
+}
+#outline .node.layer {
+  flex: 1;
+  width: auto;
+  min-height: 40px;
+  padding-left: 4px;
+  font-weight: 600;
+}
+.layerGroup.within > .layer {
+  background: var(--ground);
+  color: var(--accent-ink);
+}
+#outline :is(.fold, .flag) {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--muted);
+}
+#outline .fold {
+  width: 20px;
+}
+#outline .fold .icon {
+  width: 13px;
+  height: 13px;
+  transition: transform 0.15s ease-out;
+}
+#outline .fold[aria-expanded='true'] .icon {
+  transform: rotate(90deg);
+}
+#outline .fold:disabled {
+  visibility: hidden;
+}
+#outline .flag .icon {
+  width: 16px;
+  height: 16px;
+}
+#outline .thumb {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 5px;
+  background: var(--ground);
+  box-shadow: 0 0 0 1px var(--line);
+}
+#outline .star {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 5px;
+  font-size: 19px;
+  color: #ffdb91;
+  background: #171938;
+}
+#outline .star:is(.planet, .moon) {
+  color: #95dcff;
+}
+.layerGroup.off :is(.node > *, .children) {
+  opacity: 0.5;
+}
+.layerGroup.off .children .node > * {
+  opacity: 1;
+}
+
+/* Cadeado e olho: aparecem ao apontar e ficam à vista quando ativos. */
+#outline .flag {
+  width: 26px;
+}
+#outline .flag:not(.layer > .eye) {
+  display: none;
+}
+#outline :is(.layer, .item):is(:hover, :focus-within) > .flag.flag,
+#outline .flag.flag:is(.lock[aria-pressed='true'], .eye[aria-pressed='false']) {
+  display: inline-flex;
+}
+#outline .lock[aria-pressed='true'] {
+  color: var(--accent-ink);
+}
+@media (hover: none) {
+  #outline .flag.flag {
+    display: inline-flex;
+  }
+}
+
+/* Itens da camada */
+#outline .item {
+  display: flex;
+  align-items: center;
+}
+#outline .item .node {
+  flex: 1;
+  width: auto;
+}
+#outline .item.off .node > * {
+  opacity: 0.5;
+}
+#outline .children {
+  padding: 1px 0 4px 22px;
+}
+#outline .children i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #17203933;
+}
+#outline .node.solid {
+  touch-action: none;
+}
+#outline .rename {
+  flex: 1;
+  width: 100%;
+  height: 32px;
+  font-weight: 600;
+  border-color: var(--accent);
+}
+#outline .layer.dropHere {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Sentido do fluxo em edição */
+.flowMode .layerGroup[data-role]:not([data-role=''])::after {
+  content: attr(data-role);
+  position: absolute;
+  top: 11px;
+  right: 36px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+.flowMode #outline .layerGroup[data-role]:not([data-role='']) .node.layer {
+  padding-right: 48px;
+}
+
+#groupStatus {
+  display: grid;
+  gap: 6px;
+  flex: none;
+  margin: 0 10px 10px;
+  padding: 10px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+}
+
+/* Menu Adicionar */
+#addMenu {
+  position: absolute;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(540px, calc(100% - 16px));
+  height: 560px;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+#addSearch {
+  grid-column: 1 / -1;
+  margin: 8px;
+  min-height: 34px;
+}
+#addMenu.searching > :is([role='tablist'], [role='tabpanel']) {
+  display: none;
+}
+#addMenu #addFound {
+  grid-column: 1 / -1;
+  align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  padding: 4px 12px 12px;
+  overflow: auto;
+}
+#addMenu [role='tablist'] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  overflow: auto;
+  background: var(--ground);
+  border-right: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+}
+#cat-fisica {
+  margin-top: 9px;
+}
+#addMenu [role='tabpanel'] {
+  border-top: 1px solid var(--line);
+}
+#addMenu [role='tab'] {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 36px;
+  padding: 6px 8px;
+  gap: 8px;
+  background: none;
+  border: 0;
+}
+#addMenu [role='tab']:hover {
+  background: var(--hover);
+}
+#addMenu [role='tab'][aria-selected='true'] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+#addMenu [role='tabpanel'] {
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+#addMenu h3 {
+  margin: 0 0 6px 2px;
+}
+#addMenu .tiles + h3 {
+  margin-top: 14px;
+}
+#addMenu .tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#addMenu .tiles button {
+  flex-direction: column;
+  min-height: 70px;
+  height: auto;
+  padding: 8px 4px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  gap: 5px;
+  font-size: 12px;
+}
+#addMenu .tiles button:hover {
+  border-color: var(--accent);
+}
+#addMenu .tiles svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+#addMenu [role='tabpanel'] > button {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 10px;
+  gap: 12px;
+  border: 0;
+}
+#addMenu .tiles + button {
+  margin-top: 10px;
+}
+#addMenu [role='tabpanel'] > button > .icon {
+  color: var(--accent);
+}
+#addMenu [role='tabpanel'] > button span {
+  flex: 1;
+  min-width: 0;
+}
+#addMenu [role='tabpanel'] > button :is(b, small) {
+  display: block;
+}
+#addMenu [role='tabpanel'] > button small {
+  margin-top: 1px;
+  font-weight: 400;
+}
+
+@container studio (max-width: 600px) {
+  #layers {
+    overflow: visible;
+  }
+}
+@container studio (max-width: 480px) {
+  #addMenu {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #outline .fold .icon {
+    transition: none;
+  }
+}

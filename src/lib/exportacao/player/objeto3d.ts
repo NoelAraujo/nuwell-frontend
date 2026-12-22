@@ -3,9 +3,6 @@ import type { DadosObjeto3d } from '../../blocos/objeto3d/modelo';
 
 declare const __NW_DECODERS__: Record<string, string>;
 
-type EscopoMidia = Window & { __NUWELL_MIDIA__?: (id: string) => string };
-const midia = () => (window as EscopoMidia).__NUWELL_MIDIA__;
-
 function montarRotulos(host: HTMLElement, dados: DadosObjeto3d) {
   const ns = 'http://www.w3.org/2000/svg';
   const linhas = document.createElementNS(ns, 'svg');
@@ -43,7 +40,8 @@ function montarRotulos(host: HTMLElement, dados: DadosObjeto3d) {
   };
 }
 
-function ativar(host: HTMLElement, canvas: HTMLCanvasElement, dados: DadosObjeto3d, url: string) {
+/** Abre o WebGL do objeto no bloco exportado. Devolve a função que o desliga ao sair do slide. */
+export function ativar(host: HTMLElement, canvas: HTMLCanvasElement, dados: DadosObjeto3d, url: string) {
   const controller = new AbortController();
   const { signal } = controller;
   let frame = 0;
@@ -138,30 +136,3 @@ function ativar(host: HTMLElement, canvas: HTMLCanvasElement, dados: DadosObjeto
     host.querySelector('.object3d-status[data-nw-falha]')?.remove();
   };
 }
-
-document.addEventListener('DOMContentLoaded', () => {
-  for (const host of document.querySelectorAll<HTMLElement>('[data-nw-modelo]')) {
-    const canvas = host.querySelector('canvas');
-    const id = host.dataset.nwModelo;
-    if (!canvas || !id) continue;
-    const dados = JSON.parse(host.dataset.nwModeloDados ?? '{}') as DadosObjeto3d;
-    const slide = host.closest('.nw-slide-wrap');
-    if (!slide) continue;
-    let desligar: (() => void) | undefined;
-    function atualizar() {
-      const ativo = slide!.classList.contains('is-active') && !host.closest('[data-fragment-state="future"]');
-      if (!ativo) {
-        desligar?.();
-        desligar = undefined;
-        return;
-      }
-      const url = midia()?.(id!);
-      if (!desligar && url) desligar = ativar(host, canvas!, dados, url);
-    }
-    const observer = new MutationObserver(atualizar);
-    observer.observe(slide, { attributes: true, attributeFilter: ['class'] });
-    const fragmento = host.closest('[data-fragment-state]');
-    if (fragmento) observer.observe(fragmento, { attributes: true, attributeFilter: ['data-fragment-state'] });
-    atualizar();
-  }
-});
