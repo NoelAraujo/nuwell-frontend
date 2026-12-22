@@ -851,8 +851,9 @@
     box-sizing: border-box;
   }
 
+  /* Durante a digitação a área desenhada continua visível, tracejada como no arraste. */
   .selection-box.editing-text {
-    border-color: transparent;
+    border-style: dashed;
   }
 
   .selection-box.is-dragging {
