@@ -4,7 +4,8 @@ import './exigir-limite-memoria.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { validarGrade, gradeDeTexto } from '../src/lib/deck/grade.ts';
+import { PRESETS, gradeDoLayout, comporAutomatico } from '../src/lib/deck/presets.ts';
+import { validarGrade, gradeDeTexto, ordemDeLeitura } from '../src/lib/deck/grade.ts';
 import {
   alinharSelecaoParcial,
   aplicarResizePosicao,
@@ -216,4 +217,29 @@ test('ranquearLayoutsPorEntropia retorna top4 ordenado por score sem mutar o sli
   for (const item of extras) {
     assert.equal(item.recomendado, false);
   }
+});
+
+test('Bhaskara em duas colagens mantém a leitura ao trocar de layout', () => {
+  const blocks = [
+    { id: 'titulo', type: 'titulo', data: { titulo: 'Equação do segundo grau', subtitulo: '' } },
+    ...['forma', 'discriminante', 'bhaskara'].flatMap((id) => [
+      { id, type: 'texto', data: { texto: id + ':' } },
+      { id: id + '-eq', type: 'equacao', data: { latex: 'x=1', legenda: '' } },
+    ]),
+  ];
+  const ordem = blocks.map((b) => b.id);
+  const linhas = [['titulo','titulo'], ['forma','forma-eq'], ['discriminante','discriminante-eq'], ['bhaskara','bhaskara-eq']];
+  assert.deepEqual(comporAutomatico(blocks).areas, linhas);
+  for (const vagas of [false, true]) {
+    assert.deepEqual(gradeDoLayout('columns', blocks, ordem, vagas).areas, linhas);
+    for (const key of Object.keys(PRESETS)) {
+      const grid = gradeDoLayout(key, blocks, ordem, vagas);
+      assert.deepEqual(validarGrade(grid), [], key);
+      assert.deepEqual(ordemDeLeitura(grid), ordem, key);
+    }
+  }
+  const slide = { id: 1, layout: 'coluna', blocks, grid: gradeDoLayout('coluna', blocks, ordem),
+    square: false, category: '', number: '01', footer: '' };
+  const { top4 } = ranquearLayoutsPorEntropia(slide);
+  for (const key of ['columns', 'stack', 'coluna']) assert.ok(top4.some((item) => item.key === key), key);
 });

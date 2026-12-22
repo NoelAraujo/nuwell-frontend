@@ -100,6 +100,22 @@ function limitarRazao(pesos: readonly number[], razaoMaxima: number): number[] {
   return pesos.map((peso) => (peso > 0 ? Math.max(peso, minimo) : 1));
 }
 
+/** A ordem da grade persiste entre colagens. Um texto antes de uma fórmula
+ * forma um par de leitura, sem fundir os blocos nem criar metadados no deck. */
+export function paresDeLeitura(
+  blocos: readonly Pick<Block, 'id' | 'type'>[],
+  ordem: readonly BlockId[],
+): [BlockId, BlockId][] {
+  const tipos = new Map(blocos.map((b) => [b.id, b.type]));
+  const pares: [BlockId, BlockId][] = [];
+  for (let i = 1; i < ordem.length; i++) {
+    const antes = ordem[i - 1]!;
+    const depois = ordem[i]!;
+    if (tipos.get(antes) === 'texto' && tipos.get(depois) === 'equacao') pares.push([antes, depois]);
+  }
+  return pares;
+}
+
 /**
  * A grade de um slide no layout `key`. Cada vaga do preset (na ordem de leitura)
  * recebe primeiro um bloco do MESMO tipo, e o que sobrar entra por ordem. Vaga sem
@@ -125,6 +141,7 @@ export function gradeDoLayout(
     ...ordem.filter((id) => porId.has(id)),
     ...blocos.map((bloco) => bloco.id).filter((id) => !ordem.includes(id)),
   ];
+  const pares = paresDeLeitura(blocos, fila);
   // Uma coluna: todos os blocos, na ordem de leitura atual, um por linha.
   if (preset.rolagem)
     return {
@@ -136,12 +153,27 @@ export function gradeDoLayout(
     };
   // Empilhado: todos os blocos em 1 coluna cabendo na altura do slide (sem rolagem),
   // com a altura de cada faixa tirada do peso intrínseco do tipo (título compacto).
-  if (key === 'stack' && !manterVagas && fila.length > 0) {
+  if (key === 'stack' && (!manterVagas || pares.length) && fila.length > 0) {
     return {
       colunas: [1],
       linhas: fila.map((id) => pesoDoTipo(porId.get(id)!.type)),
       areas: fila.map((id) => [id]),
+      ...(manterVagas && { vagas: [] }),
     };
+  }
+  // Não deixar um título ou parágrafo avulso deslocar os pares em uma célula.
+  if (key === 'columns' && pares.length) {
+    const formulas = new Map(pares);
+    const areas: BlockId[][] = [];
+    const linhas: number[] = [];
+    for (let i = 0; i < fila.length; i++) {
+      const id = fila[i]!;
+      const formula = formulas.get(id);
+      areas.push([id, formula ?? id]);
+      linhas.push(pesoDoTipo(formula ? 'equacao' : porId.get(id)!.type));
+      if (formula) i++;
+    }
+    return { colunas: [1, 1], linhas, areas, ...(manterVagas && { vagas: [] }) };
   }
   // 2 colunas: distribui os corpos em duas colunas equilibradas (com título acima, se houver).
   if (key === 'columns' && !manterVagas && fila.length > 0) {
@@ -221,6 +253,12 @@ export function gradeDoLayout(
       vizinho: ultimo ? pesoDoTipo(porId.get(ultimo)!.type) : 1,
     });
   }
+  if (pares.length) {
+    // As divisões das vagas excedentes também podem mudar a ordem espacial.
+    // Reatribuir só os nomes preserva a geometria e as vagas reservadas.
+    const nomes = new Map(ordemDeLeitura(grade).map((id, i) => [id, fila[i]!]));
+    grade.areas = grade.areas.map((linha) => linha.map((id) => nomes.get(id) ?? id));
+  }
   return grade;
 }
 
@@ -232,6 +270,8 @@ export function gradeDoLayout(
  */
 export function comporAutomatico(blocos: readonly { id: BlockId; type: BlockType }[]): Grade {
   if (!blocos.length) return { colunas: [1], linhas: [1], areas: [[VAZIO]] };
+  const ordem = blocos.map((b) => b.id);
+  if (paresDeLeitura(blocos, ordem).length) return gradeDoLayout('columns', blocos, ordem);
   const titulo = blocos.find((bloco) => bloco.type === 'titulo');
   const corpo = blocos.filter((bloco) => bloco !== titulo);
   if (!corpo.length) return { colunas: [1], linhas: [1], areas: [[titulo!.id]] };
