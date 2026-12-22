@@ -7,8 +7,6 @@ import type { DirecaoInsercao } from '../deck/grade';
 export interface Props {
   /** O painel está aberto? O trilho esquerdo lê isso (`bind:aberta`). */
   aberta?: boolean;
-  /** Fixado: não fecha ao clicar fora (o pino do cabeçalho). */
-  fixado?: boolean;
 }
 
 export type DestinoDeBloco = {

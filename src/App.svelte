@@ -344,7 +344,6 @@
   /** O trilho esquerdo lê estes dois só para o estado visual dos botões. */
   const preferencias = editorViewPreferences.ler();
   let estruturaAberta = $state(preferencias.estruturaAberta);
-  let estruturaFixada = $state(preferencias.estruturaFixada);
   let stageElement = $state<HTMLElement>();
   let availableStage = $state<StageSize>({ width: 0, height: 0 });
   const stageSize = $derived(
@@ -415,7 +414,7 @@
   }
 
   $effect(() => {
-    editorViewPreferences.atualizar({ estruturaAberta, estruturaFixada });
+    editorViewPreferences.atualizar({ estruturaAberta });
   });
 
   function concluirDivisorias() {
@@ -754,7 +753,7 @@
       <Filmstrip onselectslide={navegarParaSlide} oncodigodrop={abrirCodigoLoteEditor} />
     </div>
   </div>
-  <PainelEstrutura bind:this={estrutura} bind:aberta={estruturaAberta} bind:fixado={estruturaFixada} />
+  <PainelEstrutura bind:this={estrutura} bind:aberta={estruturaAberta} />
   <!-- Edição em grupo (experimental): desligada sem a flag de build. -->
   {#if import.meta.env.VITE_COLAB === 'true' && temBackend()}
     {#await import('$lib/colaboracao/PainelColab.svelte') then { default: PainelColab }}<PainelColab />{/await}

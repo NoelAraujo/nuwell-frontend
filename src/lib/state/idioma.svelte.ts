@@ -442,10 +442,6 @@ const strings = {
     'slideSettings.number': 'Número do slide',
     'slideSettings.numberHelp': 'Gerado automaticamente pela posição atual do slide.',
     'structure.title': 'Estrutura',
-    'structure.pin': 'Fixar a estrutura',
-    'structure.unpin': 'Desafixar a estrutura',
-    'structure.unpinTitle': 'Desafixar',
-    'structure.pinTitle': 'Fixar aberto',
     'structure.close': 'Fechar a estrutura',
     'structure.dragHint':
       'Arraste para mudar a ordem, inclusive para outro slide. Alt+↑/↓ pelo teclado, e Ctrl+Z desfaz.',
@@ -976,10 +972,6 @@ const strings = {
     'slideSettings.number': 'Slide number',
     'slideSettings.numberHelp': 'Generated automatically from the slide’s current position.',
     'structure.title': 'Structure',
-    'structure.pin': 'Pin structure open',
-    'structure.unpin': 'Unpin structure',
-    'structure.unpinTitle': 'Unpin',
-    'structure.pinTitle': 'Keep open',
     'structure.close': 'Close structure',
     'structure.dragHint':
       'Drag to reorder, including to another slide. Use Alt+↑/↓ to move with the keyboard, and Ctrl+Z to undo.',
