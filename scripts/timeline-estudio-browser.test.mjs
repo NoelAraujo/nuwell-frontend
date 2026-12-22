@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 const eventosIniciais = [
   { quando: '1969', titulo: 'Pouso na Lua', texto: 'A Apollo 11 chega à Lua.' },
@@ -93,8 +94,7 @@ test(
         const dialog = page.locator('dialog.block-studio-reference[open]');
         await dialog.waitFor();
         if (!(await dialog.locator('[data-timeline-estudio]').count())) {
-          await dialog.locator('[data-host-mode="quick"]').click();
-          await dialog.locator('[data-module-tool="timelineEvents"]').click();
+          await abrirFerramentaDoEstudio(dialog, 'timelineEvents');
         }
         await dialog.locator('.timeline').waitFor();
         return dialog;
@@ -108,13 +108,12 @@ test(
         }[nome];
         const atual = dialog.locator('.studio-options-detail > .tool');
         if ((await atual.getAttribute('data-tool')) !== ferramenta) {
-          await dialog.locator('[data-options-back]').click();
-          await dialog.locator(`[data-options-open="${ferramenta}"]`).click();
+          await abrirFerramentaDoEstudio(dialog, ferramenta);
         }
         assert.equal(await atual.getAttribute('data-tool'), ferramenta);
       };
       const aplicar = async (dialog) => {
-        await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+        await dialog.getByRole('button', { name: 'Aplicar e fechar', exact: true }).click();
         await dialog.waitFor({ state: 'hidden' });
       };
       const cancelar = async (dialog) => {
@@ -336,8 +335,7 @@ test(
       await page.setViewportSize({ width: 390, height: 844 });
       dialog = await abrir();
       await tab(dialog, 'eventos');
-      await dialog.locator('[data-options-back]').press('Enter');
-      await dialog.locator('[data-options-open="timelineLayout"]').press('Enter');
+      await abrirFerramentaDoEstudio(dialog, 'timelineLayout', { teclado: true });
       await dialog.getByRole('group', { name: 'Orientação' }).waitFor();
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
@@ -366,7 +364,7 @@ test(
       await aplicar(dialog);
       assert.equal((await atual()).eventos[0].titulo, 'Novo começo', 'estado vazio pode ser reeditado e aplicado');
       await page.locator('#slide-inserir-trigger').click();
-      await page.getByRole('menuitem', { name: /^Dados e matemática/ }).click();
+      await page.getByRole('menuitem', { name: /^Interativo/ }).click();
       await page.getByRole('menuitem', { name: /^Linha do tempo/ }).click();
       await page.locator('#main-preview .timeline').nth(1).waitFor();
       const novoBloco = page.locator('#main-preview [data-block-type="timeline"]:not([data-block="linha"])');

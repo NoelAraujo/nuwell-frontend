@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { aguardarCondicao, aguardarFontes } from './aguardar.mjs';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 const LONG = String.raw`\sum_{k=1}^{n}\frac{\sqrt{a_k^2+b_k^2}}{1+\left|\frac{x_k-y_k}{x_k+y_k}\right|} = \prod_{j=1}^{m}\left(1+\frac{1}{j^2}\right)`;
 
@@ -151,7 +152,7 @@ test(
       await page.locator('#slide-inserir-trigger').click();
       const paleta = page.locator('.estrutura-paleta');
       await paleta.waitFor({ state: 'visible' });
-      await paleta.getByRole('menuitem', { name: /Dados e matemática/ }).click();
+      await paleta.getByRole('menuitem', { name: /^STEM e código/ }).click();
       await paleta.locator('[data-atalho="equacao"]').click();
       await aguardarCondicao(
         page,
@@ -171,10 +172,7 @@ test(
       await page.getByRole('button', { name: 'Configurar bloco', exact: true }).click();
       const dialogo = page.locator('dialog.block-studio-reference[open]');
       await dialogo.waitFor({ state: 'visible' });
-      // O estúdio abre em "Ferramentas rápidas"; sem pinos, é preciso mostrar todas.
-      if (await dialogo.locator('[data-host-mode="all"]').count())
-        await dialogo.locator('[data-host-mode="all"]').click();
-      await dialogo.locator('[data-options-open="latex"]').click();
+      await abrirFerramentaDoEstudio(dialogo, 'latex');
       const fonte = page.locator('#eq-latex-source');
       await fonte.waitFor({ state: 'visible' });
 

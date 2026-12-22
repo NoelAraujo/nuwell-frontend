@@ -58,7 +58,7 @@
         <label class="studio-control-field">
           <span>{pt('Vértice de origem', 'Origin vertex')}</span>
           <select value={dados.origem} onchange={(e) => uiGrafos.mutar({ origem: e.currentTarget.value })}>
-            {#each dados.vertices as v}
+            {#each dados.vertices as v (v.id)}
               <option value={v.id}>{v.rotulo || v.id}</option>
             {/each}
           </select>
@@ -130,7 +130,7 @@
       </summary>
       <div class="sec-corpo">
         <div class="histograma">
-          {#each histograma as item}
+          {#each histograma as item (item.grau)}
             <div class="barra-item">
               <span class="rotulo">{pt('Grau', 'Deg')} {item.grau}</span>
               <div class="trilha">

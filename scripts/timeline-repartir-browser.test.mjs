@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 const eventosIniciais = [
   { quando: '1957', titulo: 'Sputnik 1', texto: 'Primeiro satélite.' },
@@ -72,8 +73,7 @@ test(
         const dialog = page.locator('dialog.block-studio-reference[open]');
         await dialog.waitFor();
         if (!(await dialog.locator('[data-timeline-estudio]').count())) {
-          await dialog.locator('[data-host-mode="quick"]').click();
-          await dialog.locator('[data-module-tool="timelineEvents"]').click();
+          await abrirFerramentaDoEstudio(dialog, 'timelineEvents');
         }
         await dialog.locator('.timeline').waitFor();
         return dialog;
@@ -82,8 +82,7 @@ test(
       const tab = async (dialog, ferramenta) => {
         const atual = dialog.locator('.studio-options-detail > .tool');
         if ((await atual.getAttribute('data-tool')) !== ferramenta) {
-          await dialog.locator('[data-options-back]').click();
-          await dialog.locator(`[data-options-open="${ferramenta}"]`).click();
+          await abrirFerramentaDoEstudio(dialog, ferramenta);
         }
       };
 

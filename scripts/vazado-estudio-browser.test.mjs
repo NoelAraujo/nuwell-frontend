@@ -10,6 +10,7 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { criarDadosVazado } from '../src/lib/blocos/vazado/modelo.ts';
 import { aguardarCondicao } from './aguardar.mjs';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 test('texto vazado: ferramentas, contraste, upload, persistência e histórico', { timeout: 90000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'nuwell-vazado-estudio-'));
@@ -63,22 +64,8 @@ test('texto vazado: ferramentas, contraste, upload, persistência e histórico',
       });
       await page.locator('dialog[open]').waitFor();
     };
-    const abrirFerramenta = async (id, teclado = false) => {
-      const voltar = page.locator('dialog[open] [data-options-back]');
-      if (await voltar.count()) await voltar.click();
-      const rapida = page.locator(`dialog[open] [data-module-tool="${id}"]`);
-      if (await rapida.count()) {
-        if (teclado) {
-          await rapida.focus();
-          await rapida.press('Enter');
-        } else {
-          await rapida.click();
-        }
-      } else {
-        await page.locator(`dialog[open] [data-options-open="${id}"]`).click();
-      }
-      await page.locator(`dialog[open] [data-tool="${id}"].is-expanded`).waitFor();
-    };
+    const abrirFerramenta = (id, teclado = false) =>
+      abrirFerramentaDoEstudio(page.locator('dialog[open]'), id, { teclado });
     const rascunho = () =>
       page.evaluate(async () => {
         const { sessaoEstudio } = await import('/src/lib/block-studio/sessao.svelte.ts');
@@ -242,7 +229,7 @@ test('texto vazado: ferramentas, contraste, upload, persistência e histórico',
       'efeito responde ao teclado no controle do estúdio',
     );
 
-    await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    await page.getByRole('button', { name: 'Aplicar e fechar', exact: true }).click();
     await page.locator('dialog[open]').waitFor({ state: 'hidden' });
     await aguardarCondicao(page, async () =>
       (await (await fetch('/api/projetos/demo')).text()).includes('Texto aplicado'),
@@ -313,18 +300,11 @@ test('texto vazado: inserir do zero, configurar, salvar, reabrir e apresentar', 
     page.on('pageerror', (erro) => erros.push(erro.message));
     const base = `http://127.0.0.1:${server.httpServer.address().port}`;
     await page.goto(`${base}/?projeto=demo`, { waitUntil: 'networkidle' });
-    const abrirFerramenta = async (id) => {
-      const voltar = page.locator('dialog[open] [data-options-back]');
-      if (await voltar.count()) await voltar.click();
-      const rapida = page.locator(`dialog[open] [data-module-tool="${id}"]`);
-      if (await rapida.count()) await rapida.click();
-      else await page.locator(`dialog[open] [data-options-open="${id}"]`).click();
-      await page.locator(`dialog[open] [data-tool="${id}"].is-expanded`).waitFor();
-    };
+    const abrirFerramenta = (id) => abrirFerramentaDoEstudio(page.locator('dialog[open]'), id);
 
     await page.locator('#slide-inserir-trigger').click();
     const paleta = page.locator('.estrutura-paleta');
-    await paleta.getByRole('menuitem', { name: /^Mídia e efeitos/ }).click();
+    await paleta.getByRole('menuitem', { name: /^Mídia e visual/ }).click();
     await paleta.getByRole('menuitem', { name: /^Texto vazado/ }).click();
     await page.locator('#main-preview .vazado').waitFor();
     const id = await page.evaluate(async () => {
@@ -373,7 +353,7 @@ test('texto vazado: inserir do zero, configurar, salvar, reabrir e apresentar', 
     await blur.focus();
     await blur.press('ArrowRight');
 
-    await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
+    await page.getByRole('button', { name: 'Aplicar e fechar', exact: true }).click();
     await page.locator('dialog[open]').waitFor({ state: 'hidden' });
     assert.equal(
       await page.evaluate(async () => (await import('/src/lib/projetos/autossave.svelte.ts')).autossave.flush()),

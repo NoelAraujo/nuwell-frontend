@@ -10,6 +10,7 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { glbFixture } from './fixtures/objeto3d.mjs';
 import { aguardarCondicao } from './aguardar.mjs';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 test(
   'objeto3d completo: criar, upload, rótulo, poster, histórico, reabrir e apresentar',
@@ -104,13 +105,7 @@ test(
         }, id);
         await page.locator('dialog[open]').waitFor();
       };
-      const ferramenta = async (id) => {
-        const back = page.locator('dialog[open] [data-options-back]');
-        if (await back.count()) await back.click();
-        const quick = page.locator(`dialog[open] [data-module-tool="${id}"]`);
-        if (await quick.count()) await quick.click();
-        else await page.locator(`dialog[open] [data-options-open="${id}"]`).click();
-      };
+      const ferramenta = (id) => abrirFerramentaDoEstudio(page.locator('dialog[open]'), id);
       const atual = () =>
         page.evaluate(async (id) => {
           const { editor } = await import('/src/lib/state/editor.svelte.ts');

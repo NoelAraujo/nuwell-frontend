@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 const PNG_1X1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -81,8 +82,7 @@ test(
       });
       const dialog = page.locator('dialog.block-studio-reference[open]');
       await dialog.waitFor();
-      await dialog.locator('[data-host-mode="quick"]').click();
-      await dialog.locator('[data-module-tool="timelineEvents"]').click();
+      await abrirFerramentaDoEstudio(dialog, 'timelineEvents');
 
       await dialog.locator('[data-timeline-toggle-import]').click();
       await dialog
@@ -102,18 +102,16 @@ test(
       await dialog.locator('.timeline .detalhe-imagem').waitFor({ state: 'attached' });
 
       // 3. Escolher estilo visual estético (Cápsula) na aba Aparência
-      await dialog.locator('[data-options-back]').click();
-      await dialog.locator('[data-options-open="timelineAppearance"]').click();
+      await abrirFerramentaDoEstudio(dialog, 'timelineAppearance');
       await dialog.locator('[data-timeline-estilo-opcao="capsula"]').click();
       assert.equal(await dialog.locator('.timeline').getAttribute('data-timeline-estilo'), 'capsula');
 
       // 4. Usar slider de destaque inicial na aba Apresentação
-      await dialog.locator('[data-options-back]').click();
-      await dialog.locator('[data-options-open="timelinePresentation"]').click();
+      await abrirFerramentaDoEstudio(dialog, 'timelinePresentation');
       await dialog.locator('#timeline-destaque-slider').fill('2');
       await dialog.locator('#timeline-destaque-slider').dispatchEvent('input');
 
-      await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Aplicar e fechar', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });
 
       // Verifica no palco que estilo e imagem foram aplicados e sobrevivem ao reload

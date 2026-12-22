@@ -89,7 +89,7 @@ export function parsearTextoGrafo(
       arestas.push(aresta);
     } catch (e) {
       const msg = e instanceof SyntaxError ? 'Texto entre aspas inválido.' : (e as Error).message;
-      throw new Error(`Linha ${i + 1}: ${msg}`);
+      throw new Error(`Linha ${i + 1}: ${msg}`, { cause: e });
     }
   }
 

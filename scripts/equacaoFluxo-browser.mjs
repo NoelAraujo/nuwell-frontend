@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { abrirFerramentaDoEstudio, abrirListaDeFerramentas } from './estudio-ferramenta.mjs';
 
 const root = new URL('../', import.meta.url).pathname;
 const fixture = `.equacao-fluxo-${process.pid}`;
@@ -17,6 +18,7 @@ try {
     `${root}${fixture}.svelte`,
     `<script lang="ts">
 import BlockStudioDialog from '/src/lib/block-studio/BlockStudioDialog.svelte';
+import FiguraEquacaoHost from '/src/lib/block-studio/equacao/FiguraEquacaoHost.svelte';
 import DeckSlide from '/src/lib/components/DeckSlide.svelte';
 import { estadoEstudio } from '/src/lib/state/editorStudio.svelte';
 import { sessaoEstudio } from '/src/lib/block-studio/sessao.svelte';
@@ -36,6 +38,7 @@ window.eqEditor = editor;
 window.eqStudio = estadoEstudio;
 </script>
 <BlockStudioDialog />
+<FiguraEquacaoHost />
 <section class="original-outside-dialog" aria-label="Slide original fora do diálogo">
   <DeckSlide slide={editor.slides[0]} skeleton={false} ariaHidden unlabelled />
 </section>
@@ -81,22 +84,19 @@ window.eqStudio = estadoEstudio;
     }
   };
 
+  await abrirFerramentaDoEstudio(page, 'plot');
   // Loading the plot tool is inert until its explicit activation switch is enabled.
   const activeSwitch = page.getByRole('switch', { name: 'Ativar gráfico', exact: true });
   assert.equal(await activeSwitch.getAttribute('aria-checked'), 'false', 'equation graph starts disabled');
   assert.equal(await graphInDialog.count(), 0, 'opening the plot tool does not generate a graph');
   assert.equal(await page.evaluate(() => window.eqSession.rascunho.data.grafico.ativo), false);
 
-  // The graph search term, title, and x-axis language all lead to the plot tool.
-  const search = page.getByRole('searchbox');
-  for (const query of ['título', 'eixo x', 'gráfico']) {
-    await search.fill(query);
-    assert.equal(await page.locator('[data-options-open="plot"]').count(), 1, `search "${query}" finds graph settings`);
-    assert.equal(await page.locator('[data-options-open="figure"]').count(), 0, 'figure export tool is absent');
-    assert.equal(await page.locator('[data-options-open="matrix"]').count(), 0, 'matrix solver tool is absent');
-  }
-  await search.fill('');
-  await page.locator('[data-options-open="plot"]').click();
+  // The list offers the plot tool and not the removed ones (it is short enough to have no search field).
+  await abrirListaDeFerramentas(page);
+  assert.equal(await page.locator('[data-options-open="plot"]').count(), 1, 'the list offers graph settings');
+  assert.equal(await page.locator('[data-options-open="figure"]').count(), 0, 'figure export tool is absent');
+  assert.equal(await page.locator('[data-options-open="matrix"]').count(), 0, 'matrix solver tool is absent');
+  await abrirFerramentaDoEstudio(page, 'plot');
 
   await activeSwitch.click();
   assert.equal(await activeSwitch.getAttribute('aria-checked'), 'true');
@@ -108,7 +108,7 @@ window.eqStudio = estadoEstudio;
   );
 
   // Other equation tools are unavailable while the graph is active.
-  await page.locator('[data-options-back]').click();
+  await abrirListaDeFerramentas(page);
   for (const tool of ['latex', 'annotate', 'steps']) {
     assert.equal(
       await page.locator(`[data-options-open="${tool}"]`).isDisabled(),
@@ -119,11 +119,10 @@ window.eqStudio = estadoEstudio;
   assert.equal(await page.locator('[data-options-open="plot"]').isDisabled(), false, 'plot remains accessible');
 
   // Deactivate, edit the expression, and exercise the native range through a drag gesture.
-  await page.locator('[data-options-open="plot"]').click();
+  await abrirFerramentaDoEstudio(page, 'plot');
   await activeSwitch.click();
   assert.equal(await activeSwitch.getAttribute('aria-checked'), 'false', 'graph can be explicitly deactivated');
-  await page.locator('[data-options-back]').click();
-  await page.locator('[data-options-open="latex"]').click();
+  await abrirFerramentaDoEstudio(page, 'latex');
   const expression = page.locator('#eq-latex-source');
   await expression.waitFor();
   await expression.focus();
@@ -168,8 +167,7 @@ window.eqStudio = estadoEstudio;
   );
 
   // The steps slider reveals only the selected prefix of an aligned expression.
-  await page.locator('[data-options-back]').click();
-  await page.locator('[data-options-open="steps"]').click();
+  await abrirFerramentaDoEstudio(page, 'steps');
   await page.evaluate(() =>
     window.eqSession.atualizarDados({
       latex: '\\begin{aligned}x &= 1 \\\\ y &= 2 \\\\ z &= 3\\end{aligned}',
@@ -251,15 +249,14 @@ window.eqStudio = estadoEstudio;
   const content = page.locator('.preview-canvas .generic-preview-content');
   const fit = page.locator('[data-host-fit]');
   const initialZoom = await content.evaluate((el) => getComputedStyle(el).zoom);
-  await page.getByRole('button', { name: '+' }).click();
+  await page.getByRole('button', { name: 'Aumentar zoom', exact: true }).click();
   const zoomed = await content.evaluate((el) => getComputedStyle(el).zoom);
   assert.notEqual(zoomed, initialZoom, 'zoom changes the preview canvas scale');
   await fit.click();
   assert.equal(await content.evaluate((el) => getComputedStyle(el).zoom), '1', 'fit resets preview geometry to 100%');
 
   // Save the same equation block, then verify the regular slide renderer consumes the graph recipe.
-  await page.locator('[data-options-back]').click();
-  await page.locator('[data-options-open="plot"]').click();
+  await abrirFerramentaDoEstudio(page, 'plot');
   const graphSwitch = page.getByRole('switch', { name: 'Ativar gráfico', exact: true });
   if ((await graphSwitch.getAttribute('aria-checked')) !== 'true') await graphSwitch.click();
   await waitForGraph();
@@ -298,39 +295,6 @@ window.eqStudio = estadoEstudio;
     /x/,
     'math in the graph title is rendered with KaTeX',
   );
-  const svgDownloadPromise = page.waitForEvent('download');
-  await page.locator('button[data-action="eq-export-svg"]').click();
-  const svgDownload = await svgDownloadPromise;
-  const svgStream = await svgDownload.createReadStream();
-  let downloadedSvg = '';
-  for await (const chunk of svgStream) downloadedSvg += chunk.toString();
-  assert.match(downloadedSvg, /<g aria-label="meu titulo \$x\^2\$">/, 'SVG download carries the accessible math title');
-  const mathOverlay = downloadedSvg.match(/<g aria-label="meu titulo \$x\^2\$">([\s\S]*?)<\/g>/)?.[1] ?? '';
-  assert.match(mathOverlay, /<svg[^>]*>[\s\S]*?<path\b/, 'SVG download includes vector paths for the math title');
-  assert.doesNotMatch(downloadedSvg, /<foreignObject\b/i, 'SVG export does not rely on foreignObject');
-
-  const pngPromise = page.waitForEvent('download');
-  await page.locator('[data-action="eq-export-png"]').click();
-  const pngDownload = await pngPromise;
-  const pngChunks = [];
-  for await (const chunk of await pngDownload.createReadStream()) pngChunks.push(chunk);
-  const png = Buffer.concat(pngChunks);
-  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'PNG button downloads a valid image');
-  const titleInk = await page.evaluate(async (encoded) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${encoded}`;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext('2d');
-    context.drawImage(image, 0, 0);
-    const pixels = context.getImageData(0, 0, image.width, 36).data;
-    let ink = 0;
-    for (let i = 0; i < pixels.length; i += 4) if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) < 180) ink++;
-    return ink;
-  }, png.toString('base64'));
-  assert.ok(titleInk > 20, 'PNG title is visibly drawn over the graph background');
   const graphZoom = page.locator('#eq-figure-zoom');
   await graphZoom.waitFor();
   const graphZoomBounds = await graphZoom.boundingBox();
@@ -378,7 +342,7 @@ window.eqStudio = estadoEstudio;
   await waitForGraph();
   await titleInside('.eq-preview .eq-plot');
 
-  await page.getByRole('button', { name: /aplicar/i }).click();
+  await page.getByRole('button', { name: 'Aplicar e fechar', exact: true }).click();
   await page.locator('.block-studio-reference').waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => window.eqStudio.aberto), false, 'Apply closes the studio after saving');
   assert.equal(await page.evaluate(() => window.eqSession.rascunho), null, 'Apply releases the saved draft');
@@ -400,6 +364,28 @@ window.eqStudio = estadoEstudio;
     'eq',
     'apply preserves the equation block identity',
   );
+
+  // The figure window (opened from a formula in the slide text) downloads the drawing as SVG and PNG.
+  await page.evaluate(async () => {
+    const { detectarNoTexto } = await import('/src/lib/block-studio/equacao/figuraDeTexto.ts');
+    const { estadoFiguraEquacao } = await import('/src/lib/state/figuraEquacao.svelte.ts');
+    estadoFiguraEquacao.abrir((await detectarNoTexto('y=x^2')).figuras[0], 'y=x^2');
+  });
+  const figureWindow = page.locator('.eq-figura-dialog');
+  await figureWindow.locator('.js-plotly-plot').waitFor();
+  await figureWindow.getByRole('button', { name: 'Configurações da figura' }).click();
+  const downloadFigure = async (name) => {
+    const promise = page.waitForEvent('download');
+    await figureWindow.getByRole('button', { name, exact: true }).click();
+    const chunks = [];
+    for await (const chunk of await (await promise).createReadStream()) chunks.push(chunk);
+    return Buffer.concat(chunks);
+  };
+  const svg = (await downloadFigure('Baixar SVG')).toString();
+  assert.match(svg, /<svg[\s\S]*<path\b/, 'SVG button downloads vector paths');
+  assert.doesNotMatch(svg, /<foreignObject\b/i, 'SVG export does not rely on foreignObject');
+  const png = await downloadFigure('Baixar PNG');
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'PNG button downloads a valid image');
   assert.equal(
     await page.evaluate(() => window.eqEditor.slide.blocks[1].id),
     'eq-neighbor',

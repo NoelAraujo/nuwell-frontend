@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { aguardarCondicao } from './aguardar.mjs';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 async function launchBrowser() {
   try {
@@ -69,11 +70,7 @@ async function comEstudioDaLista(deck, corpo) {
         return JSON.parse(JSON.stringify(sessaoEstudio.rascunho));
       });
     const abrirFerramenta = async (id) => {
-      const voltar = page.locator('dialog[open] [data-options-back]');
-      if (await voltar.count()) await voltar.click();
-      const rapida = page.locator(`dialog[open] [data-module-tool="${id}"]`);
-      if (await rapida.count()) await rapida.click();
-      else await page.locator(`dialog[open] [data-options-open="${id}"]`).click();
+      await abrirFerramentaDoEstudio(page.locator('dialog[open]'), id);
       await page.locator(`dialog[open] .studio-tool[data-tool="${id}"]`).waitFor();
     };
     await page.evaluate(async () => {
@@ -126,7 +123,8 @@ test('estúdio da lista: itens, subitens, marcadores e cores chegam ao bloco', {
     // Centro: o número vai junto com o texto (marcador dentro da linha).
     await abrirFerramenta('spacing');
     await page
-      .locator('dialog[open] .lista-segmentos')
+      .locator('dialog[open]')
+      .getByRole('group', { name: 'Alinhamento', exact: true })
       .getByRole('button', { name: /Centro/ })
       .click();
     assert.equal((await rascunho()).aparencia?.alinhamento, 'center');
@@ -262,7 +260,8 @@ test('estúdio da lista: itens, subitens, marcadores e cores chegam ao bloco', {
     await abrirFerramenta('spacing');
     await page.locator('dialog[open] .lista-segmentos').getByRole('button', { name: /Duas/ }).click();
     await page
-      .locator('dialog[open] .lista-segmentos')
+      .locator('dialog[open]')
+      .getByRole('group', { name: 'Alinhamento', exact: true })
       .getByRole('button', { name: /Direita/ })
       .click();
     assert.equal((await rascunho()).aparencia.alinhamento, 'right');
@@ -335,8 +334,8 @@ test(
         await page.locator('dialog[open] .lista-simbolos').getByRole('button', { name: /Ponto/ }).click();
         assert.equal((await rascunho()).data.separador, 'ponto');
         await page
-          .locator('dialog[open] .lista-segmentos')
-          .last()
+          .locator('dialog[open]')
+          .getByRole('group', { name: 'Alinhamento', exact: true })
           .getByRole('button', { name: /Direita/ })
           .click();
         assert.equal((await rascunho()).aparencia.alinhamento, 'right', 'lado a lado a direita é permitida');

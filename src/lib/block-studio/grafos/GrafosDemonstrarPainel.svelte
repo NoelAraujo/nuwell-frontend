@@ -61,7 +61,7 @@
         uiGrafos.mutar({ algoritmo: e.currentTarget.value as AlgoritmoGrafo, passo: 0 });
       }}
     >
-      {#each ALGORITMOS_GRAFO as nome}
+      {#each ALGORITMOS_GRAFO as nome (nome)}
         <option value={nome}>{nome}</option>
       {/each}
     </select>
@@ -72,14 +72,14 @@
       <label class="studio-control-field">
         <span>{pt('Origem', 'Start')}</span>
         <select value={dados.origem} onchange={(e) => uiGrafos.mutar({ origem: e.currentTarget.value })}>
-          {#each dados.vertices as v}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
+          {#each dados.vertices as v (v.id)}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
         </select>
       </label>
       {#if !['Propagação', 'Prim', 'Kruskal'].includes(dados.algoritmo)}
         <label class="studio-control-field">
           <span>{pt('Destino', 'Goal')}</span>
           <select value={dados.destino} onchange={(e) => uiGrafos.mutar({ destino: e.currentTarget.value })}>
-            {#each dados.vertices as v}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
+            {#each dados.vertices as v (v.id)}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
           </select>
         </label>
       {/if}
@@ -132,7 +132,7 @@
         <span class="sec-meta">{dados.algoritmo}</span>
       </summary>
       <div class="sec-corpo">
-        <pre class="pseudo">{#each PSEUDOCODIGO[dados.algoritmo] as linha, i}<span class:ativa={quadro?.line === i}>{linha}
+        <pre class="pseudo">{#each PSEUDOCODIGO[dados.algoritmo] as linha, i (i)}<span class:ativa={quadro?.line === i}>{linha}
 </span>{/each}</pre>
       </div>
     </details>
@@ -174,7 +174,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each Object.entries(quadro.dist) as [idxStr, val]}
+              {#each Object.entries(quadro.dist) as [idxStr, val] (idxStr)}
                 {@const idx = Number(idxStr)}
                 <tr>
                   <td>{nomeVertice(idx)}</td>
@@ -213,7 +213,7 @@
               value={uiGrafos.algoritmoComparar}
               onchange={(e) => (uiGrafos.algoritmoComparar = e.currentTarget.value as AlgoritmoGrafo)}
             >
-              {#each ALGORITMOS_GRAFO as alg}<option value={alg}>{alg}</option>{/each}
+              {#each ALGORITMOS_GRAFO as alg (alg)}<option value={alg}>{alg}</option>{/each}
             </select>
           </label>
           <table class="tabela-dist">
@@ -225,7 +225,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each comparacao as item}
+              {#each comparacao as item, i (i)}
                 <tr>
                   <td>{item.algoritmo}</td>
                   <td>{item.passos}</td>

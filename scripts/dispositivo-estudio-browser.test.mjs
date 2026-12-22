@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { aguardarAssentar, aguardarCondicao } from './aguardar.mjs';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 test(
   'dispositivo: estúdio, upload, Apply/poster, Cancelar, desfazer/refazer e reabrir',
@@ -55,13 +56,7 @@ test(
         await page.locator('dialog[open]').waitFor();
         await page.waitForFunction(() => document.querySelector('dialog[open] .dispositivo[data-pronto="true"]'));
       };
-      const ferramenta = async (id) => {
-        const back = page.locator('dialog[open] [data-options-back]');
-        if (await back.count()) await back.click();
-        const quick = page.locator(`dialog[open] [data-module-tool="${id}"]`);
-        if (await quick.count()) await quick.click();
-        else await page.locator(`dialog[open] [data-options-open="${id}"]`).click();
-      };
+      const ferramenta = (id) => abrirFerramentaDoEstudio(page.locator('dialog[open]'), id);
       const atual = () =>
         page.evaluate(async () => {
           const { editor } = await import('/src/lib/state/editor.svelte.ts');

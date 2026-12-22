@@ -10,6 +10,7 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { criarDadosComparacao } from '../src/lib/blocos/comparacao/modelo.ts';
 import { paraNDJSON } from '../src/lib/deck/ndjson.ts';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 const espera = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function launchBrowser() {
@@ -98,11 +99,7 @@ test('estúdio de comparação: cancelar, aplicar, anotar, restaurar e undo/redo
       return dialog;
     };
     const abrirFerramenta = async (dialog, id) => {
-      const voltar = dialog.locator('[data-options-back]');
-      if (await voltar.count()) await voltar.click();
-      const quick = dialog.locator(`[data-module-tool="${id}"]`);
-      if (await quick.count()) await quick.click();
-      else await dialog.locator(`[data-options-open="${id}"]`).click();
+      await abrirFerramentaDoEstudio(dialog, id);
       await dialog.locator(`[data-tool="${id}"].is-expanded`).waitFor();
     };
     const png = await page.evaluate(async () => {
@@ -310,7 +307,7 @@ test('estúdio de comparação: cancelar, aplicar, anotar, restaurar e undo/redo
     await page.locator('#slide-inserir-trigger').click();
     await page
       .locator('.estrutura-paleta')
-      .getByRole('menuitem', { name: /^Mídia e efeitos/ })
+      .getByRole('menuitem', { name: /^Mídia e visual/ })
       .click();
     await page
       .locator('.estrutura-paleta')

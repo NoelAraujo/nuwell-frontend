@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 test('dinâmico: LaTeX, navegação única, cores compartilhadas e movimento perceptível', { timeout: 60000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'nuwell-dinamico-ux-'));
@@ -54,11 +55,7 @@ test('dinâmico: LaTeX, navegação única, cores compartilhadas e movimento per
     });
     const dialog = page.locator('dialog.block-studio-reference[open]');
     await dialog.waitFor();
-    const abrir = async (tool) => {
-      const back = dialog.locator('[data-options-back]');
-      if (await back.count()) await back.click();
-      await dialog.locator(`[data-module-tool="${tool}"], [data-options-open="${tool}"]`).click();
-    };
+    const abrir = (tool) => abrirFerramentaDoEstudio(dialog, tool);
     await abrir('dynamicStyle');
     assert.equal(await dialog.getByRole('tab').count(), 0, 'sem navegação interna duplicada');
     assert.equal(await dialog.locator('.shared-color-control').count(), 5, 'mesmo seletor de cores dos demais blocos');

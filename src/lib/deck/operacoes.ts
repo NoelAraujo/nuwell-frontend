@@ -23,28 +23,36 @@ export type Operacao =
 export type ResultadoTransacao = { ok: true; deck: Deck } | { ok: false; erro: string };
 const objeto = (valor: unknown): valor is Record<string, unknown> =>
   typeof valor === 'object' && valor !== null && !Array.isArray(valor);
-const CAMPOS_EDITAVEIS_DO_SLIDE = [
-  'category',
-  'footer',
-  'credit',
-  'spacing',
-  'contentScale',
-  'autoFragment',
-  'semRotulos',
-  'notes',
-  'hidden',
-  'marked',
-  'subslide',
-  'square',
-  'layout',
-  'secao',
-  'subsecao',
-  'origem',
-  'referencias',
-  'motion',
-  'fundo',
-];
-const CAMPOS_EDITAVEIS_DO_DECK = ['titulo', 'metadados', 'slideSize', 'aparencia'];
+// Tabelas, e não listas, para o TypeScript acusar um campo novo de Slide ou Deck que falte aqui: sem ele,
+// o servidor recusa a gravação e o editor para de salvar.
+const CAMPOS_EDITAVEIS_DO_SLIDE = Object.keys({
+  category: true,
+  footer: true,
+  credit: true,
+  spacing: true,
+  contentScale: true,
+  autoFragment: true,
+  semRotulos: true,
+  notes: true,
+  hidden: true,
+  marked: true,
+  subslide: true,
+  square: true,
+  layout: true,
+  secao: true,
+  subsecao: true,
+  origem: true,
+  referencias: true,
+  motion: true,
+  fundo: true,
+} satisfies Record<keyof Omit<Slide, 'id' | 'number' | 'blocks' | 'grid'>, true>);
+const CAMPOS_EDITAVEIS_DO_DECK = Object.keys({
+  titulo: true,
+  metadados: true,
+  slideSize: true,
+  aparencia: true,
+  config: true,
+} satisfies Record<keyof Omit<Deck, 'slides'>, true>);
 const forbidden = new Set(['__proto__', 'prototype', 'constructor']);
 /** O formato de qualquer `set`: `d` objeto e `unset` lista de nomes. */
 function validarDelta(data: unknown, unset: unknown) {
@@ -94,7 +102,7 @@ function aplicarSetBlock(slide: Slide, op: Extract<Operacao, { op: 'set-block' }
   if (Object.keys(mesclada).length) block.aparencia = clone(mesclada) as BlockAppearance;
   else delete block.aparencia;
 }
-/** `set` no deck usa titulo/metadados/slideSize; no slide usa nomes de Slide;
+/** `set` no deck usa titulo/metadados/slideSize/aparencia/config; no slide usa nomes de Slide;
  * no bloco altera data. `set-block` altera a aparência no nível do bloco.
  * Arrays são substituídos inteiros; unset remove campos. insert/move bloco
  * alteram ordem lógica. Use grid na mesma transação para composição visual;

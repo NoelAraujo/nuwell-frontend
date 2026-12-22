@@ -258,6 +258,7 @@
       <div class="grafos-rotulos" bind:this={rotulosEl}></div>
       <div class="grafos-caixa-selecao" bind:this={caixaEl} hidden></div>
     {:else}
+      <!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG montado por renderizarGrafoSvg, que escapa rótulos e cores (svg.ts) -->
       {@html svgFallback}
     {/if}
   </div>

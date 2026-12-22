@@ -210,7 +210,7 @@
                 passoLocal = 0;
               }}
             >
-              {#each ALGORITMOS_GRAFO as alg}<option value={alg}>{alg}</option>{/each}
+              {#each ALGORITMOS_GRAFO as alg (alg)}<option value={alg}>{alg}</option>{/each}
             </select>
 
             <span class="grafos-sep" aria-hidden="true"></span>
@@ -333,7 +333,7 @@
             {#if quadro.pending}
               <p class="grafos-fronteira">{quadro.pending}</p>
             {/if}
-            <pre class="grafos-pseudo">{#each PSEUDOCODIGO[algoritmoAtivo] as linha, i}<span class:ativa={i === quadro.line}>{linha}
+            <pre class="grafos-pseudo">{#each PSEUDOCODIGO[algoritmoAtivo] as linha, i (i)}<span class:ativa={i === quadro.line}>{linha}
 </span>{/each}</pre>
           </aside>
         {/if}
@@ -346,7 +346,7 @@
                 value={algoritmoComparar}
                 onchange={(e) => (algoritmoComparar = e.currentTarget.value as AlgoritmoGrafo)}
               >
-                {#each ALGORITMOS_GRAFO as alg}<option value={alg}>{alg}</option>{/each}
+                {#each ALGORITMOS_GRAFO as alg (alg)}<option value={alg}>{alg}</option>{/each}
               </select>
             </label>
             <table>
@@ -354,7 +354,7 @@
                 <tr><th>Algoritmo</th><th>Passos</th><th>Visitados</th><th>Resultado</th></tr>
               </thead>
               <tbody>
-                {#each comparacao as r}
+                {#each comparacao as r, i (i)}
                   <tr>
                     <td><strong>{r.algoritmo}</strong></td>
                     <td>{r.passos}</td>
@@ -376,6 +376,7 @@
       {/if}
     </div>
   {:else}
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG montado por renderizarGrafoSvg, que escapa rótulos e cores (svg.ts) -->
     {@html svgFallback}
   {/if}
 </div>

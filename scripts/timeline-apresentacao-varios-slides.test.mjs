@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 test(
   'timeline: apresentação entre slides ligados, deslizar H/V, corte, reduced-motion, toque e clique em marco',
@@ -101,14 +102,12 @@ test(
       });
       const dialog = page.locator('dialog.block-studio-reference[open]');
       await dialog.waitFor();
-      await dialog.locator('[data-host-mode="quick"]').click();
-      await dialog.locator('[data-module-tool="timelinePresentation"]').click();
+      await abrirFerramentaDoEstudio(dialog, 'timelinePresentation');
       await dialog.locator('#timeline-transicao').selectOption('corte');
       await dialog.locator('#timeline-transicao').selectOption('deslizar');
-      await dialog.locator('[data-options-back]').click();
-      await dialog.locator('[data-options-open="timelineLayout"]').click();
+      await abrirFerramentaDoEstudio(dialog, 'timelineLayout');
       await dialog.getByRole('button', { name: 'Vertical', exact: true }).click();
-      await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Aplicar e fechar', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });
 
       const orientacoes = await page.evaluate(async () => {

@@ -153,7 +153,7 @@
 {/snippet}
 
 {#snippet opcoes()}
-  {#each dados.vertices as v}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
+  {#each dados.vertices as v (v.id)}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
 {/snippet}
 
 <div class="painel-grafo studio-control-stack">
@@ -252,7 +252,7 @@
   {:else}
     <!-- Sub-abas de Construir -->
     <div class="grafos-seg subvistas" role="tablist" aria-label={t('Representações', 'Representations')}>
-      {#each subVistas as sv}
+      {#each subVistas as sv (sv.id)}
         <button
           type="button"
           role="tab"
@@ -516,7 +516,7 @@
             </summary>
             <div class="sec-corpo">
               <div class="linha">
-                {#each ['x', 'y', 'z'] as eixo}
+                {#each ['x', 'y', 'z'] as eixo (eixo)}
                   <label class="studio-control-field">
                     <span>{eixo.toUpperCase()}</span>
                     <input
@@ -557,7 +557,7 @@
                 />
               </label>
               <div class="grade-icones">
-                {#each ICONES_RAPIDOS as ic}
+                {#each ICONES_RAPIDOS as ic (ic)}
                   <button
                     type="button"
                     aria-pressed={vertice.icone === ic}
@@ -607,7 +607,7 @@
           </summary>
           <div class="sec-corpo studio-control-stack">
             <div class="grafos-seg">
-              {#each ['2d', '3d'] as plano}
+              {#each ['2d', '3d'] as plano (plano)}
                 <button
                   type="button"
                   aria-pressed={dados.plano === plano}
@@ -687,7 +687,7 @@
           </summary>
           <div class="sec-corpo">
             <div class="grade-layouts">
-              {#each layouts as l}
+              {#each layouts as l (l.id)}
                 <button type="button" onclick={() => uiGrafos.aplicarLayout(l.id)}>
                   {t(l.pt, l.en)}
                 </button>
@@ -715,10 +715,10 @@
                 </button>
               </div>
             {/if}
-            {#each dados.arestas.slice(inicio, inicio + lote) as a, indice}
+            {#each dados.arestas.slice(inicio, inicio + lote) as a, indice (inicio + indice)}
               {@const i = inicio + indice}
               <div class="linha">
-                {#each ['de', 'para'] as k}
+                {#each ['de', 'para'] as k (k)}
                   <select
                     aria-label={k + ' ' + (i + 1)}
                     value={k === 'de' ? a.de : a.para}

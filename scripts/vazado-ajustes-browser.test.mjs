@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import { aguardarCondicao } from './aguardar.mjs';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 test('vazado: itálico visível, imagem carregada após editar e prévia de movimento', { timeout: 60000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), 'vazado-ajustes-')),
@@ -57,13 +58,7 @@ test('vazado: itálico visível, imagem carregada após editar e prévia de movi
     });
     const preview = page.locator('dialog[open] .vazado');
     await preview.waitFor();
-    const ferramenta = async (id) => {
-      const voltar = page.locator('dialog[open] [data-options-back]');
-      if (await voltar.count()) await voltar.click();
-      const rapida = page.locator(`dialog[open] [data-module-tool="${id}"]`);
-      if (await rapida.count()) await rapida.click();
-      else await page.locator(`dialog[open] [data-options-open="${id}"]`).click();
-    };
+    const ferramenta = (id) => abrirFerramentaDoEstudio(page.locator('dialog[open]'), id);
     const carregou = () =>
       page.waitForFunction(() => {
         const el = document.querySelector('dialog[open] .vazado');

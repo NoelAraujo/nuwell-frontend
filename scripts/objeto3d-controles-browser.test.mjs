@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { abrirFerramentaDoEstudio } from './estudio-ferramenta.mjs';
 
 // Todo campo numérico do estúdio do objeto 3D tem um slider ao lado (e continua aceitando valores fora da faixa do slider).
 const rotulo = { id: 'r1', texto: 'Ponta', ponto: { x: 0, y: 0, z: 0.2 }, caixa: { x: 0.7, y: 0.3 } };
@@ -50,9 +51,7 @@ test('objeto3d: cada campo numérico dos controles tem slider', { timeout: 12000
     const dialog = page.locator('dialog[open]');
     await dialog.waitFor();
     const abrir = async (id) => {
-      const voltar = dialog.locator('[data-options-back]');
-      if (await voltar.count()) await voltar.click();
-      await dialog.locator(`[data-module-tool="${id}"], [data-options-open="${id}"]`).first().click();
+      await abrirFerramentaDoEstudio(dialog, id);
       // Sem modelo no rascunho o estúdio abre o catálogo; "Voltar ao modelo" revela os controles numéricos.
       if (id === 'object3dModel') {
         const voltarAoModelo = dialog.getByRole('button', { name: 'Voltar ao modelo', exact: true });

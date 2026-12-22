@@ -317,6 +317,7 @@ class UiGrafosEstudio {
       return;
     }
     const vertices = [...d.vertices];
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- tabela local desta função, sem leitura reativa.
     const mapa = new Map<string, string>();
     const novosIndices: number[] = [];
     for (const i of this.selecionados) {

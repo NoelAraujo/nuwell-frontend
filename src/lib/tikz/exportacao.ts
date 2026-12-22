@@ -106,6 +106,8 @@ export async function prepararFigurasParaExportacao(raiz: ParentNode = document,
     await Promise.all(
       imagens.map(async (imagem) => {
         if (!imagem.getAttribute('src') && !imagem.currentSrc) return;
+        // Fora da tela, uma imagem preguiçosa nunca carregaria e a espera não acabaria.
+        imagem.loading = 'eager';
         if (!imagem.complete) {
           await new Promise<void>((resolve) => {
             imagem.addEventListener('load', () => resolve(), { once: true });

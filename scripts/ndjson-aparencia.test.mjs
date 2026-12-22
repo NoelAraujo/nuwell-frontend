@@ -58,3 +58,17 @@ test('transação edita a aparência do deck e a fragmentação do slide', () =>
   // O diff do editor para as mesmas mudanças também é aceito de volta.
   assert.equal(transacao(deck(), diferenciarDecks(deck(), resultado.deck)).ok, true);
 });
+
+test('mudar as configurações da apresentação sincroniza com o servidor', () => {
+  const antes = deck();
+  const depois = { ...deck(), config: { tema: 'dark', transicao: 'none' } };
+  const resultado = transacao(antes, diferenciarDecks(antes, depois));
+  assert.equal(resultado.ok, true, resultado.erro);
+  assert.deepEqual(resultado.deck.config, depois.config);
+  const semConfig = transacao(depois, diferenciarDecks(depois, antes));
+  assert.equal(semConfig.ok, true, semConfig.erro);
+  assert.equal(semConfig.deck.config, undefined);
+  const invalida = transacao(antes, [{ op: 'set', d: { config: { tema: 'roxo' } } }]);
+  assert.equal(invalida.ok, false);
+  assert.match(invalida.erro, /tema inválido/);
+});
