@@ -42,7 +42,7 @@
   import { NOME_DO_TIPO } from '../deck/catalogo';
   import { ranquearLayoutsPorEntropia } from '../deck/entropia/ranquearLayouts';
   import { podeUnificarBlocos } from '../deck/unificarBlocos';
-  import type { PosicaoLivre } from '../deck/layoutLivre';
+  import { ordenarBlocosVisualmente, type ModoAlinhamentoBlocos, type PosicaoLivre } from '../deck/layoutLivre';
   import { capturarRetangulosBlocos, animarFlipBlocos } from '../deck/flipMorph';
 
   // Componentes que aparecem só sob demanda (cronômetro,
@@ -132,7 +132,7 @@
       event.target.closest('.stage-free-overlay') ||
       event.target.closest('.block-catalog-palette') ||
       event.target.closest('.multi-select-bar') ||
-      event.target.closest('.layout-alt-l-dock') ||
+      event.target.closest('.alt-l-dock') ||
       event.target.closest('.block-tools-layer') ||
       event.target.closest('.nuwell-color-picker') ||
       event.target.closest('[data-nuwell-color-picker]') ||
@@ -163,6 +163,9 @@
 
   // --- Padrão Livre → Alt+L (Dock, Seleção Múltipla, Pílula e Posição Livre) ---
   let altLDockAberto = $state(false);
+  let larguraPalco = $state(0);
+  const layoutsVisiveis = $derived(altLDockAberto && !somenteLeitura);
+  const layoutsAbaixo = $derived(larguraPalco < 880);
   let altLIndice = $state(0);
   let rascunhoAtivoDock = $state(false);
   let altLSnapshot = $state.raw<Slide | null>(null);
@@ -207,6 +210,14 @@
     slashPaletteTarget = null;
     armedType = null;
   });
+
+  function ajustarSelecao(modo: ModoAlinhamentoBlocos) {
+    if (somenteLeitura) return;
+    const antes = capturarRetangulosBlocos(preview ?? null);
+    if (editor.alinharBlocosSelecionados(multiSelectedIds, modo)) {
+      animarFlipBlocos(preview ?? null, antes);
+    }
+  }
 
   function alinharSelecaoParcialPalco() {
     if (somenteLeitura || multiSelectedIds.length < 2) return;
@@ -380,6 +391,24 @@
     slashPaletteTarget = { blockId, anchor };
   }
 
+  function criarTextoNoVazio(event: MouseEvent) {
+    if (somenteLeitura || editMode || editor.swapActive || ajustandoDivisorias || emSangria ||
+        previaExperimental || armedType || event.shiftKey || event.defaultPrevented || !preview) return;
+    if (!(event.target instanceof Element) || event.target.closest(
+      '[data-block],button,input,textarea,select,[contenteditable],.block-quick-pill,.stage-free-overlay,.multi-select-bar,.alt-l-dock,.block-catalog-palette',
+    )) return;
+    const rect = (preview.querySelector('.deck-content') ?? preview).getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = Math.max(0, Math.min(66, ((event.clientX - rect.left) / rect.width) * 100 - 17));
+    const y = Math.max(0, Math.min(86, ((event.clientY - rect.top) / rect.height) * 100 - 7));
+    event.preventDefault();
+    const id = editor.criarBlocoLivre('texto', [x, y, 34, 14]);
+    if (id) void tick().then(() => {
+      selectForTools(editor.slide.id, id);
+      editBlockInline(id);
+    });
+  }
+
   function iniciarLacoOuCriacao(event: PointerEvent) {
     if (
       somenteLeitura ||
@@ -399,7 +428,7 @@
       target.closest('.block-quick-pill') ||
       target.closest('.stage-free-overlay') ||
       target.closest('.multi-select-bar') ||
-      target.closest('.layout-alt-l-dock') ||
+      target.closest('.alt-l-dock') ||
       target.closest('.block-catalog-palette') ||
       (target.closest('button') && !target.closest('.deck-vaga'))
     ) {
@@ -599,6 +628,15 @@
   function atalhoDoBlocoSelecionado(event: KeyboardEvent, bloco: NonNullable<typeof toolBlock>): boolean {
     if (document.querySelector('dialog:modal')) return false;
     const ctrl = event.ctrlKey || event.metaKey;
+    if (!ctrl && !event.altKey && event.key === 'Tab' && !event.defaultPrevented) {
+      const { visiveis } = ordenarBlocosVisualmente(editor.slide);
+      const atual = visiveis.findIndex((b) => b.id === bloco.id);
+      if (atual < 0 || visiveis.length < 2) return false;
+      const indice = (atual + (event.shiftKey ? -1 : 1) + visiveis.length) % visiveis.length;
+      event.preventDefault();
+      selectForTools(editor.slide.id, visiveis[indice]!.id);
+      return true;
+    }
     if (!ctrl && !event.altKey && event.key === 'Enter') {
       event.preventDefault();
       editBlockInline(bloco.id);
@@ -1153,11 +1191,12 @@
     }
   }
 
-  function duplicarBlocoDoPalco(blockId: BlockId) {
-    const novoId = editor.duplicateBlock(blockId);
+  function duplicarBlocoDoPalco(blockId: BlockId, posLivre?: PosicaoLivre) {
+    const novoId = editor.duplicateBlock(blockId, posLivre);
     if (novoId) {
       void tick().then(() => selectForTools(editor.slide.id, novoId));
     }
+    return novoId;
   }
 
   function configurarBloco(slideId: number, blockId: BlockId, catalogos = false) {
@@ -1326,6 +1365,9 @@
 
 <main
   class="composition-stage"
+  bind:offsetWidth={larguraPalco}
+  class:com-layouts={layoutsVisiveis}
+  class:layouts-abaixo={layoutsVisiveis && layoutsAbaixo}
   class:recebendo-arquivos={arquivosArrastando}
   aria-label={t('stage.area')}
   ondragover={aceitarArquivosNoPalco}
@@ -1396,6 +1438,7 @@
       id="main-preview"
       style:--deck-content-scale={contentScale.css}
       onpointerdown={iniciarLacoOuCriacao}
+      ondblclick={criarTextoNoVazio}
     >
       <DeckSlide
         projeto={autossave.nome || ''}
@@ -1503,25 +1546,12 @@
           leftPct={multiBarPos.leftPct}
           topPct={multiBarPos.topPct}
           onunificar={executarUnificacaoMultipla}
+          onajustar={ajustarSelecao}
           onalinhar={abrirDockAltL}
           onexcluir={executarExclusaoMultipla}
         />
       {/if}
     </div>
-    {#if altLDockAberto && !somenteLeitura}
-      <LayoutAltLDock
-        top4={layoutsRanqueados.top4}
-        extras={layoutsRanqueados.extras}
-        ativo={editor.slide.layout}
-        temRascunho={temRascunhoLivre}
-        rascunhoAtivo={rascunhoAtivoDock}
-        onpreview={preverLayoutAltL}
-        onconfirm={confirmarLayoutAltL}
-        onpreviewrascunho={preverRascunhoAltL}
-        onconfirmrascunho={confirmarRascunhoAltL}
-        oncancel={cancelarLayoutAltL}
-      />
-    {/if}
     {#if editor.timerEnabled && TimerReadoutLoader.componente}{@const TimerReadout =
         TimerReadoutLoader.componente}<TimerReadout />{/if}
     {#if ajustandoDivisorias}
@@ -1686,6 +1716,21 @@
       </div>
     {/if}
   </div>
+  {#if layoutsVisiveis}
+    <LayoutAltLDock
+      compacto={layoutsAbaixo}
+      top4={layoutsRanqueados.top4}
+      extras={layoutsRanqueados.extras}
+      ativo={editor.slide.layout}
+      temRascunho={temRascunhoLivre}
+      rascunhoAtivo={rascunhoAtivoDock}
+      onpreview={preverLayoutAltL}
+      onconfirm={confirmarLayoutAltL}
+      onpreviewrascunho={preverRascunhoAltL}
+      onconfirmrascunho={confirmarRascunhoAltL}
+      oncancel={cancelarLayoutAltL}
+    />
+  {/if}
   {#if !somenteLeitura && slideNotes.isOpen && SlideNotesCardLoader.componente}{@const SlideNotesCard =
       SlideNotesCardLoader.componente}
     <div class="slide-notes-layer" id="slide-notes-card">
@@ -1773,6 +1818,19 @@
   />{/if}
 
 <style>
+  /* O observador do palco desconta o padding ao calcular a prévia. */
+  .composition-stage.com-layouts {
+    --largura-layouts: 260px;
+    padding-right: calc(var(--largura-layouts) + 76px);
+  }
+
+  .composition-stage.com-layouts.layouts-abaixo {
+    --altura-layouts: min(156px, 32dvh);
+    padding-right: 54px;
+    padding-left: 54px;
+    padding-bottom: calc(var(--altura-layouts) + 24px);
+  }
+
   .slide-frame .stage-floating-pill .divisorias-concluir {
     width: auto;
     padding-inline: 10px;

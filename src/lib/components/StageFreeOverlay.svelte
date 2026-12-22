@@ -24,7 +24,7 @@
     onconverter: (blockId: BlockId, novoTipo: BlockType) => void;
     onpin: (blockId: BlockId) => void;
     onconfigurar: (blockId: BlockId) => void;
-    onduplicar: (blockId: BlockId) => void;
+    onduplicar: (blockId: BlockId, posLivre?: PosicaoLivre) => BlockId | null;
     onexcluir: (blockId: BlockId) => void;
     onedit?: (blockId: BlockId) => void;
     oncancel?: () => void;
@@ -395,12 +395,19 @@
     if (cRect.width <= 0 || cRect.height <= 0) return;
 
     const baseMapa = construirMapaInicial();
-    if (!baseMapa[block.id]) return;
+    const origem = block.id;
+    const inicial = baseMapa[origem];
+    if (!inicial) return;
+    const idArrastado = e.altKey ? onduplicar(origem, inicial) : origem;
+    if (!idArrastado) return;
+    // A duplicação já gravou o histórico. Só a cópia participa do arraste.
+    const copia = idArrastado !== origem;
+    if (copia) baseMapa[idArrastado] = [...inicial];
 
     const grupoSet = new Set<BlockId>(
-      multiSelectedIds.length > 1 && multiSelectedIds.includes(block.id)
+      !copia && multiSelectedIds.length > 1 && multiSelectedIds.includes(origem)
         ? multiSelectedIds.filter((id) => Boolean(baseMapa[id]))
-        : [block.id],
+        : [idArrastado],
     );
     const movendoIds = [...grupoSet];
     const unico = movendoIds.length === 1;
@@ -423,19 +430,19 @@
         if (dist < 3) return;
         iniciouMovimento = true;
         arrastando = true;
-        oncommitpos(baseMapa, true);
+        if (!copia) oncommitpos(baseMapa, true);
       }
 
       const dxPct = ((ev.clientX - startX) / cRect.width) * 100;
       const dyPct = ((ev.clientY - startY) / cRect.height) * 100;
-      const proximoMapa: Record<BlockId, PosicaoLivre> = { ...baseMapa };
+      const proximoMapa: Record<BlockId, PosicaoLivre> = copia ? {} : { ...baseMapa };
 
       if (unico) {
-        const orig = baseMapa[block.id]!;
+        const orig = baseMapa[idArrastado]!;
         const nx = limitar(orig[0] + dxPct, 0, Math.max(0, 100 - orig[2]));
         const ny = limitar(orig[1] + dyPct, 0, Math.max(0, 100 - orig[3]));
         const snapped = calcularSnapEixo([nx, ny, orig[2], orig[3]], outros);
-        proximoMapa[block.id] = [snapped.x, snapped.y, orig[2], orig[3]];
+        proximoMapa[idArrastado] = [snapped.x, snapped.y, orig[2], orig[3]];
         guiasX = snapped.gx;
         guiasY = snapped.gy;
 
@@ -453,7 +460,7 @@
           }
         }
 
-        if (melhorAlvo) {
+        if (!copia && melhorAlvo) {
           ultimoSwap = melhorAlvo.id;
           swapTarget = {
             id: melhorAlvo.id,
@@ -507,7 +514,7 @@
 
       if (iniciouMovimento && alvo) {
         oncommitpos(baseMapa, false);
-        onswap(block.id, alvo);
+        onswap(origem, alvo);
       }
     };
 

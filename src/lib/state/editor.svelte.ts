@@ -3,6 +3,8 @@ import { desvincularCopiaTimeline } from '../blocos/timeline/ligacao';
 import { unirEquacoes } from '../deck/unirEquacoes';
 import { unificarBlocos } from '../deck/unificarBlocos';
 import {
+  alinharBlocos,
+  type ModoAlinhamentoBlocos,
   alinharSelecaoParcial,
   compilarPosicoesParaGrade,
   dividirPosicao,
@@ -535,9 +537,15 @@ class Editor {
   }
 
   /** Cópia do bloco logo depois dele, com id livre. `null` quando o bloco não existe. */
-  duplicateBlock(id: BlockId): BlockId | null {
+  duplicateBlock(id: BlockId, posLivre?: PosicaoLivre): BlockId | null {
     const feito = duplicarBloco(this.slide, id);
     if (!feito) return null;
+    if (posLivre) {
+      // No Alt+arraste só a cópia é livre. A grade e as vagas permanecem intactas.
+      feito.slide.grid = this.slide.grid;
+      const copia = feito.slide.blocks.find((b) => b.id === feito.id)!;
+      copia.pos = [...posLivre];
+    }
     this.#registrar();
     this.replaceSlides([feito.slide]);
     this.announcement = idioma.atual === 'pt-BR' ? 'Bloco duplicado.' : t('editor.blockDuplicated');
@@ -1751,6 +1759,25 @@ class Editor {
         ? 'Rascunho livre compilado em grade.'
         : 'Freeform draft compiled into grid.';
     return grade;
+  }
+
+  alinharBlocosSelecionados(ids: BlockId[], modo: ModoAlinhamentoBlocos): boolean {
+    const selecionados = [...new Set(ids)];
+    if (selecionados.length < (modo.startsWith('distribuir') ? 3 : 2)) return false;
+    const slide = this.slide;
+    const posicoes: PosicaoLivre[] = [];
+    for (const id of selecionados) {
+      const bloco = slide.blocks.find((b) => b.id === id);
+      if (!bloco) return false;
+      const pos = bloco.pos ?? this.#posicaoNaGrade(slide, id);
+      if (!pos) return false;
+      posicoes.push(pos);
+    }
+    const novas = alinharBlocos(posicoes, modo);
+    const mapa = Object.fromEntries(selecionados.map((id, i) => [id, novas[i]!]));
+    this.atualizarPosicoesLivres(slide.id, mapa, true);
+    this.clearSwapSource();
+    return true;
   }
 
   /**

@@ -15,6 +15,40 @@ import type { Block, BlockId, BlockType, Slide } from '../types.ts';
 /** Retângulo livre em porcentagem do slide: `[x, y, w, h]` (`0..100`). */
 export type PosicaoLivre = [number, number, number, number];
 
+export type ModoAlinhamentoBlocos = 'topo' | 'centroVertical' | 'base' | 'esquerda' | 'centroHorizontal' | 'direita' | 'largura' | 'altura' | 'distribuirHorizontal' | 'distribuirVertical';
+
+/** Alinha posições em torno da caixa envolvente; distribuição exige três blocos. */
+export function alinharBlocos(posicoes: ReadonlyArray<PosicaoLivre>, modo: ModoAlinhamentoBlocos): PosicaoLivre[] {
+  const saida = posicoes.map((pos) => [...pos] as PosicaoLivre);
+  if (saida.length < 2) return saida;
+  const minX = Math.min(...saida.map(([x]) => x));
+  const minY = Math.min(...saida.map(([, y]) => y));
+  const maxX = Math.max(...saida.map(([x, , w]) => x + w));
+  const maxY = Math.max(...saida.map(([, y, , h]) => y + h));
+  const primeiro = saida[0]!;
+  if (modo === 'largura') return saida.map(([x, y, , h]) => [Math.min(x, 100 - primeiro[2]), y, primeiro[2], h]);
+  if (modo === 'altura') return saida.map(([x, y, w]) => [x, Math.min(y, 100 - primeiro[3]), w, primeiro[3]]);
+  if (modo === 'topo') return saida.map(([x, , w, h]) => [x, minY, w, h]);
+  if (modo === 'base') return saida.map(([x, , w, h]) => [x, maxY - h, w, h]);
+  if (modo === 'centroVertical') return saida.map(([x, , w, h]) => [x, (minY + maxY - h) / 2, w, h]);
+  if (modo === 'esquerda') return saida.map(([, y, w, h]) => [minX, y, w, h]);
+  if (modo === 'direita') return saida.map(([, y, w, h]) => [maxX - w, y, w, h]);
+  if (modo === 'centroHorizontal') return saida.map(([, y, w, h]) => [(minX + maxX - w) / 2, y, w, h]);
+  if (saida.length < 3) return saida;
+  const vertical = modo === 'distribuirVertical';
+  const eixo = vertical ? 1 : 0;
+  const tamanho = vertical ? 3 : 2;
+  const ordenados = [...saida].sort((a, b) => a[eixo] - b[eixo]);
+  const total = ordenados.reduce((soma, pos) => soma + pos[tamanho], 0);
+  const espaco = ((vertical ? maxY - minY : maxX - minX) - total) / (ordenados.length - 1);
+  let cursor = vertical ? minY : minX;
+  for (const pos of ordenados) {
+    pos[eixo] = Math.max(0, Math.min(100 - pos[tamanho], cursor));
+    cursor += pos[tamanho] + espaco;
+  }
+  return saida;
+}
+
 /** Direções de redimensionamento pelas bordas e cantos de um bloco livre. */
 export type DirecaoResize = 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se';
 

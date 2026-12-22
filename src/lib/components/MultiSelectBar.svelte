@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ModoUnificacao, ResultadoPodeUnificar } from '../deck/unificarBlocos.ts';
+  import type { ModoAlinhamentoBlocos } from '../deck/layoutLivre';
   import Icon from './Icon.svelte';
 
   interface Props {
@@ -8,11 +9,12 @@
     leftPct: number;
     topPct: number;
     onunificar: () => void;
+    onajustar: (modo: ModoAlinhamentoBlocos) => void;
     onalinhar: () => void;
     onexcluir: () => void;
   }
 
-  let { count, unificacao, leftPct, topPct, onunificar, onalinhar, onexcluir }: Props = $props();
+  let { count, unificacao, leftPct, topPct, onunificar, onajustar, onalinhar, onexcluir }: Props = $props();
 
   const ROTULO_POR_MODO: Readonly<Record<ModoUnificacao, string>> = {
     'alinhar-equacoes': 'Unificar equações',
@@ -38,8 +40,20 @@
     return ROTULO_POR_MODO[res.modo] || 'Unificar';
   }
 
-  const clampedLeft = $derived(Math.min(82, Math.max(18, leftPct)));
-  const clampedTop = $derived(Math.max(8, topPct));
+  const ajustes: [ModoAlinhamentoBlocos, string, string][] = [
+    ['topo', 'Alinhar topo', 'M2 3h20M7 7v13M17 7v8'],
+    ['centroVertical', 'Alinhar centro vertical', 'M2 12h20M7 3v18M17 7v10'],
+    ['base', 'Alinhar base', 'M2 21h20M7 4v13M17 9v8'],
+    ['esquerda', 'Alinhar à esquerda', 'M3 2v20M7 7h13M7 17h8'],
+    ['centroHorizontal', 'Alinhar centro horizontal', 'M12 2v20M3 7h18M7 17h10'],
+    ['direita', 'Alinhar à direita', 'M21 2v20M4 7h13M9 17h8'],
+    ['largura', 'Igualar largura à do primeiro bloco', 'M3 4v16M21 4v16M6 12h12M9 9l-3 3 3 3M15 9l3 3-3 3'],
+    ['altura', 'Igualar altura à do primeiro bloco', 'M4 3h16M4 21h16M12 6v12M9 9l3-3 3 3M9 15l3 3 3-3'],
+    ['distribuirHorizontal', 'Distribuir espaço horizontal', 'M3 3v18M21 3v18M8 7v10M16 7v10M8 12h8'],
+    ['distribuirVertical', 'Distribuir espaço vertical', 'M3 3h18M3 21h18M7 8h10M7 16h10M12 8v8'],
+  ];
+  let largura = $state(0);
+  let altura = $state(0);
 
   function pararPropagacao(e: PointerEvent) {
     e.stopPropagation();
@@ -51,10 +65,23 @@
   role="toolbar"
   tabindex="-1"
   aria-label="Ações para seleção múltipla"
-  style:left={`${clampedLeft}%`}
-  style:top={`${clampedTop}%`}
+  bind:offsetWidth={largura}
+  bind:offsetHeight={altura}
+  style:left={`clamp(${largura / 2}px, ${leftPct}%, calc(100% - ${largura / 2}px))`}
+  style:top={`max(${altura + 10}px, ${topPct}%)`}
   onpointerdown={pararPropagacao}
 >
+  <div class="ajustes">
+    {#each ajustes as [modo, rotulo, desenho]}
+      {#if count >= 3 || !modo.startsWith('distribuir')}
+        <button type="button" class="multi-btn ajuste" title={rotulo} aria-label={rotulo} onclick={() => onajustar(modo)}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d={desenho} />
+          </svg>
+        </button>
+      {/if}
+    {/each}
+  </div>
   <span class="multi-count">{count} selecionados</span>
 
   <span class="multi-sep" aria-hidden="true"></span>
@@ -105,17 +132,34 @@
     align-items: center;
     gap: 4px;
     padding: 4px 6px;
-    width: max-content;
+    width: 450px;
+    max-width: 100%;
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    justify-content: center;
     white-space: nowrap;
     background: var(--panel);
     color: var(--ink);
     border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
+    border-radius: 14px;
     box-shadow: var(--shadow-float);
     font-family: var(--font-ui);
     font-size: var(--font-size-sm);
     line-height: 1;
     user-select: none;
+  }
+
+  .ajustes {
+    display: flex;
+    flex: 0 0 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 3px;
+  }
+
+  .multi-btn.ajuste {
+    padding: 0 7px;
   }
 
   .multi-count {

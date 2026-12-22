@@ -67,10 +67,11 @@
 </script>
 
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { LayoutRanqueado } from '../deck/entropia/ranquearLayouts';
 
   interface Props {
+    compacto: boolean;
     top4: LayoutRanqueado[];
     extras: LayoutRanqueado[];
     ativo: LayoutKey;
@@ -84,6 +85,7 @@
   }
 
   let {
+    compacto,
     top4,
     extras,
     ativo,
@@ -96,7 +98,8 @@
     onconfirmrascunho,
   }: Props = $props();
 
-  let expandido = $state(false);
+  let painel: HTMLElement;
+  let expandido = $state(true);
   let focado = $state<ItemKey>(
     untrack(() => ((rascunhoAtivo ?? temRascunho) && temRascunho ? RASCUNHO_ID : ativo)),
   );
@@ -164,6 +167,7 @@
           : lista.length - 1
         : (indiceAtual + delta + lista.length) % lista.length;
     previsualizar(lista[proximoIndice]);
+    void tick().then(() => painel?.querySelector('.is-ativo')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   }
 
   $effect(() => {
@@ -207,7 +211,8 @@
       if (expandido && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
         event.preventDefault();
         event.stopPropagation();
-        moverSelecao(event.key === 'ArrowDown' ? 4 : -4);
+        const passo = compacto ? 4 : 2;
+        moverSelecao(event.key === 'ArrowDown' ? passo : -passo);
       }
     };
 
@@ -280,11 +285,39 @@
 {/snippet}
 
 <div
+  bind:this={painel}
   class="alt-l-dock"
+  class:compacto
   role="dialog"
   aria-label="Escolher layout do slide"
   data-expanded={expandido ? 'true' : 'false'}
 >
+  <div class="alt-l-cabecalho">
+    <strong>Layouts</strong>
+    <button type="button" class="alt-l-fechar" aria-label="Cancelar prévia de layout" title="Cancelar (Esc)" onclick={oncancel}>×</button>
+  </div>
+  <div class="alt-l-bar" role="group" aria-label="Layouts recomendados">
+    {#if temRascunho}
+      {@render rascunhoButton()}
+    {/if}
+    {#each top4Layouts as item (item.key)}
+      {@render layoutButton(item)}
+    {/each}
+
+    {#if extrasEfetivos.length > 0}
+
+      <button
+        type="button"
+        class="alt-l-toggle"
+        class:is-open={expandido}
+        aria-expanded={expandido}
+        title="Mostrar ou ocultar outros layouts (Tab)"
+        onclick={alternarExtras}
+      >
+        <span>{expandido ? 'Ocultar outros' : 'Mais layouts'} ({extrasEfetivos.length})</span>
+      </button>
+    {/if}
+  </div>
   {#if expandido && extrasEfetivos.length > 0}
     <div class="alt-l-extras" role="group" aria-label="Mais layouts">
       <div class="alt-l-extras-grid">
@@ -295,82 +328,81 @@
     </div>
   {/if}
 
-  <div class="alt-l-bar" role="group" aria-label="Layouts recomendados">
-    {#if temRascunho}
-      {@render rascunhoButton()}
-    {/if}
-    {#each top4Layouts as item (item.key)}
-      {@render layoutButton(item)}
-    {/each}
-
-    {#if extrasEfetivos.length > 0}
-      <span class="alt-l-sep" aria-hidden="true"></span>
-      <button
-        type="button"
-        class="alt-l-toggle"
-        class:is-open={expandido}
-        aria-expanded={expandido}
-        title="Tab"
-        onclick={alternarExtras}
-      >
-        <span>{expandido ? '▾' : '▴'} +{extrasEfetivos.length}</span>
-      </button>
-    {/if}
-  </div>
 </div>
 
 <style>
   .alt-l-dock {
     position: absolute;
-    left: 50%;
-    bottom: 16px;
-    transform: translateX(-50%);
+    inset: 14px 12px 14px auto;
+    width: var(--largura-layouts);
+    box-sizing: border-box;
     z-index: var(--layer-layout-picker);
+    padding: 10px;
     display: flex;
     flex-direction: column;
-    align-items: center;
     gap: 8px;
-    max-width: calc(100% - 32px);
-    pointer-events: auto;
-  }
-
-  .alt-l-bar,
-  .alt-l-extras {
-    background: color-mix(in srgb, var(--panel) 96%, transparent);
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--panel);
+    color: var(--ink);
     border: 1px solid var(--line);
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-elevated);
-    backdrop-filter: blur(10px);
+    scrollbar-width: thin;
   }
 
-  .alt-l-bar {
+  .alt-l-cabecalho {
     display: flex;
-    align-items: stretch;
-    flex-wrap: nowrap;
-    gap: 6px;
-    padding: 6px;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 6px;
+    font-size: var(--font-size-sm);
+  }
+
+  .alt-l-fechar {
+    display: flex;
+    justify-content: center;
+    border: 0;
+    min-height: 0;
+    width: 28px;
+    height: 28px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 20px;
+    border-radius: var(--radius-control);
+    cursor: pointer;
+  }
+
+  .alt-l-fechar:hover { background: var(--surface-hover); }
+
+  .alt-l-bar, .alt-l-extras-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
   }
 
   .alt-l-extras {
-    padding: 8px;
-    max-height: min(46vh, 320px);
-    overflow-y: auto;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
     animation: alt-l-rise var(--motion-fast) var(--motion-ease);
   }
 
-  .alt-l-extras-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+  .alt-l-dock.compacto {
+    inset: auto 10px 8px;
+    width: auto;
+    height: var(--altura-layouts);
+    padding: 6px;
+    gap: 4px;
   }
 
-  .alt-l-sep {
-    width: 1px;
-    align-self: stretch;
-    margin: 6px 2px;
-    background: var(--line-mid);
-    flex-shrink: 0;
+  .compacto .alt-l-bar, .compacto .alt-l-extras-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+
+  .compacto .alt-l-cabecalho { position: absolute; right: 5px; top: 5px; }
+  .compacto .alt-l-cabecalho strong { display: none; }
+  .compacto .alt-l-bar { margin-right: 32px; }
+  .compacto .alt-l-extras { padding-top: 4px; }
 
   .alt-l-item,
   .alt-l-toggle {
@@ -396,12 +428,14 @@
   .alt-l-item {
     flex-direction: column;
     gap: 4px;
-    min-width: 108px;
+    min-width: 0;
+    padding: 4px;
   }
 
-  .alt-l-extras-grid .alt-l-item {
-    width: 100%;
-    min-width: 112px;
+  .alt-l-bar .alt-l-toggle {
+    grid-column: 1 / -1;
+    height: 28px;
+    min-height: 0;
   }
 
   .alt-l-item:hover:not(:disabled),
@@ -459,7 +493,10 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 120px;
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    overflow-wrap: anywhere;
   }
 
   .alt-l-toggle {
