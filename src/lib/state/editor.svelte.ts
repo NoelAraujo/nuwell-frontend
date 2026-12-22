@@ -1,3 +1,6 @@
+import type { Opcao } from '../deck/opcoesColagem';
+import { posicaoParaColagem } from '../deck/classificarColagem';
+import { validar as validarColagem } from '../deck/ndjson';
 import { reconciliarLinhasDestacadasCodigo } from '../blocos/codigo/modelo';
 import { desvincularCopiaTimeline } from '../blocos/timeline/ligacao';
 import { unirEquacoes } from '../deck/unirEquacoes';
@@ -25,7 +28,7 @@ import {
   type AcaoDeGrade,
   type DirecaoInsercao,
 } from '../deck/grade';
-import { calcularPesosProporcionais, comporAutomatico, gradeDoLayout } from '../deck/presets';
+import { calcularPesosProporcionais, comporAutomatico, gradeDoLayout, paresDeLeitura } from '../deck/presets';
 import type { ResultadoAplicacaoDivisao } from '../deck/dividir';
 import { dividirBlocoEmPartes } from '../deck/dividirBloco';
 import { otimizarDeckGuloso, type ResultadoOtimizacaoDeck } from '../deck/entropia/otimizadorGuloso';
@@ -821,7 +824,7 @@ class Editor {
    * Cria um bloco livre no slide ativo com a posição `[x, y, w, h]` informada,
    * sem tocar em `slide.grid`. Blocos `texto` nascem vazios para digitação imediata.
    */
-  criarBlocoLivre(type: BlockType, pos: [number, number, number, number]): BlockId | null {
+  criarBlocoLivre(type: BlockType, pos: PosicaoLivre, dados?: Record<string, unknown>): BlockId | null {
     if (!this.slide) return null;
     const id = idLivre(
       this.slide.blocks.map((bloco) => bloco.id),
@@ -835,6 +838,7 @@ class Editor {
     } else if (bloco.type === 'vazado') {
       bloco.data.tela = { ...bloco.data.tela, modo: 'grade' };
     }
+    if (dados) Object.assign(bloco.data, dados);
     bloco.pos = [pos[0], pos[1], pos[2], pos[3]];
 
     this.#registrar();
@@ -1759,6 +1763,101 @@ class Editor {
         ? 'Rascunho livre compilado em grade.'
         : 'Freeform draft compiled into grid.';
     return grade;
+  }
+
+  copiarBlocos(ids: BlockId[]): Block[] {
+    const copias: Block[] = [];
+    for (const id of new Set(ids)) {
+      const bloco = this.slide.blocks.find((b) => b.id === id);
+      if (!bloco) continue;
+      const pos = bloco.pos ?? this.#posicaoNaGrade(this.slide, id);
+      if (pos) copias.push(clonarJson({ ...bloco, pos }));
+    }
+    return copias;
+  }
+
+  /** Cada alternativa parte da composição anterior à colagem. */
+  colarOpcao(base: Slide, opcao: Opcao): BlockId[] {
+    if (this.slide.id !== base.id || !opcao.blocos.length) return [];
+    const slide = clonarJson(base);
+    const ids = slide.blocks.map((b) => b.id);
+    const destino = slide.blocks.find((b) => b.id === opcao.destino);
+    const novos = opcao.blocos.map((entrada) => {
+      const id = destino?.id ?? idLivre(ids, entrada.original?.id ?? entrada.type);
+      ids.push(id);
+      const bloco = entrada.original ? clonarJson(entrada.original) : blocoNovo(entrada.type, id, {}, idioma.atual);
+      bloco.id = id;
+      if (entrada.original) {
+        if (bloco.type === 'timeline') desvincularCopiaTimeline(bloco);
+      }
+      else Object.assign(bloco.data, clonarJson(entrada.data));
+      if (entrada.pos) bloco.pos = [...entrada.pos];
+      return bloco;
+    });
+    if (opcao.slides) {
+      const paginas: Slide[] = [];
+      const porPagina = Math.min(4, Math.ceil(novos.length / 2));
+      const explicacoes = new Set(paresDeLeitura(novos, novos.map((b) => b.id)).map(([id]) => id));
+      for (let i = 0; i < novos.length;) {
+        let fim = Math.min(i + porPagina, novos.length);
+        if (explicacoes.has(novos[fim - 1]!.id)) fim += fim === i + 1 ? 1 : -1;
+        const blocks = novos.slice(i, fim);
+        i = fim;
+        paginas.push({ id: 1, layout: 'stack', square: base.square, category: base.category, number: '', footer: base.footer,
+          blocks, grid: { colunas: [1], linhas: blocks.map((b) => b.type === 'titulo' ? 0.5 : 1),
+            areas: blocks.map((b) => [b.id]) } });
+      }
+      const indice = this.active;
+      if (!this.insertSlidesAt(indice + 1, paginas).length) return [];
+      this.slides[indice] = slide;
+      return novos.map((b) => b.id);
+    }
+    if (destino) {
+      if (destino.type !== novos[0]!.type) return [];
+      destino.data = novos[0]!.data;
+    } else {
+      // As sequências precisam de linhas de altura natural: a altura livre em %
+      // é apenas um mínimo e não prevê as quebras do texto nem as frações.
+      const nativos = opcao.blocos.some((entrada) => entrada.original);
+      const emFluxo = novos.length > 1 ||
+        (slide.grid.rolagem && !slide.blocks.some((b) => b.pos) && slide.blocks.length > 0);
+      if (!nativos && emFluxo) {
+        const grade = slide.grid;
+        const naGrade = retangulos(grade);
+        const pendentes = slide.blocks.filter((b) => b.pos && !b.pinned && !naGrade.has(b.id));
+        for (const b of slide.blocks) {
+          if (b.pos && !b.pinned) delete b.pos;
+        }
+        if (!naGrade.size) {
+          grade.colunas = [1];
+          grade.linhas = [];
+          grade.areas = [];
+        }
+        grade.rolagem = true;
+        if (grade.vagas) grade.vagas = [];
+        for (const b of [...pendentes, ...novos]) {
+          grade.linhas.push(b.type === 'equacao' ? 1.5 : 1);
+          grade.areas.push(grade.colunas.map(() => b.id));
+        }
+      } else if (!nativos) {
+        const ocupadas = slide.blocks.flatMap((b) => {
+          const pos = b.pos ?? this.#posicaoNaGrade(slide, b.id);
+          return pos ? [pos] : [];
+        });
+        novos[0]!.pos = posicaoParaColagem(novos[0]!.type, ocupadas);
+      }
+      slide.blocks.push(...novos);
+    }
+    if (opcao.blocos.some((b) => b.original)) {
+      try {
+        if (!validarColagem({ titulo: this.title, slides: [slide] }).ok) return [];
+      } catch { return []; }
+    }
+    this.#registrar();
+    this.slides[this.active] = slide;
+    this.clearSwapSource();
+    this.selectedBlock = { slideId: slide.id, blockId: novos[0]!.id };
+    return novos.map((b) => b.id);
   }
 
   alinharBlocosSelecionados(ids: BlockId[], modo: ModoAlinhamentoBlocos): boolean {

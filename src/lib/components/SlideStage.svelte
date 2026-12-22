@@ -44,6 +44,10 @@
   import { podeUnificarBlocos } from '../deck/unificarBlocos';
   import { ordenarBlocosVisualmente, type ModoAlinhamentoBlocos, type PosicaoLivre } from '../deck/layoutLivre';
   import { capturarRetangulosBlocos, animarFlipBlocos } from '../deck/flipMorph';
+  import PilulaColagem from './PilulaColagem.svelte';
+  import { clonarJson } from '../deck/clonarJson';
+  import type { Block } from '../types';
+  import { MIME_BLOCOS, deslocarGrupo, opcoesColagem, type Opcao, type Entrada } from '../deck/opcoesColagem';
 
   // Componentes que aparecem só sob demanda (cronômetro,
   // card de anotações): o código de cada um baixa no primeiro uso.
@@ -126,8 +130,10 @@
 
   function dispensarContorno(event: PointerEvent) {
     if (somenteLeitura || !(event.target instanceof Element)) return;
+    if (!event.target.closest('.pilula-colagem')) menuColagem = null;
     if (
       event.target.closest('dialog') ||
+      event.target.closest('.pilula-colagem') ||
       event.target.closest('.block-quick-pill') ||
       event.target.closest('.stage-free-overlay') ||
       event.target.closest('.block-catalog-palette') ||
@@ -202,6 +208,7 @@
     const atualId = editor.slide.id;
     if (atualId === ultimoSlideIdDock) return;
     ultimoSlideIdDock = atualId;
+    menuColagem = null;
     altLDockAberto = false;
     rascunhoAtivoDock = false;
     altLSnapshot = null;
@@ -425,6 +432,7 @@
     if (
       !target ||
       (!armedType && target.closest('[data-block]')) ||
+      target.closest('.pilula-colagem') ||
       target.closest('.block-quick-pill') ||
       target.closest('.stage-free-overlay') ||
       target.closest('.multi-select-bar') ||
@@ -554,6 +562,13 @@
 
   function aoTeclarNoPalco(event: KeyboardEvent) {
     if (somenteLeitura || document.querySelector('dialog:modal')) return;
+    if ((event.ctrlKey || event.metaKey) && event.code === 'KeyV') {
+      simplesAte = event.shiftKey ? performance.now() + 1500 : 0;
+    }
+    if (event.key === 'Escape' && menuColagem) {
+      menuColagem = null;
+      return;
+    }
     if (event.altKey && event.code === 'KeyL') {
       if (editMode || ajustandoDivisorias) return;
       event.preventDefault();
@@ -886,19 +901,137 @@
     if (arquivos.length) void inserirArquivos(arquivos);
   }
 
-  /** Ctrl+V de imagem fora de campo de texto; o restante da colagem segue normal. */
-  function colarArquivos(evento: ClipboardEvent) {
-    if (somenteLeitura || ajustandoDivisorias || evento.defaultPrevented) return;
-    const alvo = evento.target;
-    if (
-      alvo instanceof Element &&
-      alvo.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),math-field')
-    )
-      return;
-    const arquivos = Array.from(evento.clipboardData?.files ?? []);
-    if (!arquivos.length) return;
+  type MenuColagem = {
+    base: Slide; opcoes: Opcao[]; atual: number; ancora: HTMLElement; revisao: number;
+  };
+  let menuColagem = $state.raw<MenuColagem | null>(null);
+  let ultimaCopia = '';
+  let repeticao = 0;
+  let simplesAte = 0;
+
+  function ignorarTransferencia(evento: ClipboardEvent) {
+    const editavel = 'input,textarea,select,[contenteditable]:not([contenteditable="false"]),math-field,[role="textbox"]';
+    return somenteLeitura || ajustandoDivisorias || evento.defaultPrevented || previaExperimental ||
+      document.querySelector('dialog:modal') || document.activeElement?.closest(editavel) ||
+      (evento.target instanceof Element && evento.target.closest(editavel));
+  }
+
+  function copiarNoPalco(evento: ClipboardEvent) {
+    if (ignorarTransferencia(evento) || !evento.clipboardData || window.getSelection()?.toString()) return;
+    const ids = multiSelectedIds.length ? multiSelectedIds : toolBlock ? [toolBlock.id] : [];
+    const blocos = editor.copiarBlocos(ids);
+    if (!blocos.length) return;
+    const json = JSON.stringify(blocos);
+    const texto = blocos.map((b) => {
+      if (b.type === 'tabela') return [b.data.cabecalhos, ...b.data.linhas].map((l) => l.join('\t')).join('\n');
+      if (b.type === 'lista') return b.data.itens.map((v) => '- ' + v).join('\n');
+      const dados = b.data as Record<string, unknown>;
+      return ['texto', 'latex', 'codigo', 'titulo', 'mermaid', 'tikz', 'imagem', 'url']
+        .map((k) => dados[k]).find((v) => typeof v === 'string' && v) ?? NOME_DO_TIPO[b.type];
+    }).join('\n\n');
+    const envelope = document.createElement('div');
+    envelope.dataset.nuwellBlocos = json;
+    envelope.textContent = texto;
+    evento.clipboardData.setData('text/plain', texto);
+    evento.clipboardData.setData('text/html', envelope.outerHTML);
+    evento.clipboardData.setData(MIME_BLOCOS, json);
     evento.preventDefault();
-    void inserirArquivos(arquivos);
+    ultimaCopia = '';
+    repeticao = 0;
+    editor.announcement = blocos.length === 1 ? 'Bloco copiado.' : blocos.length + ' blocos copiados.';
+  }
+
+  function aplicarColagem(base: Slide, opcoes: Opcao[], atual = 0) {
+    const opcao = opcoes[atual];
+    if (!opcao || somenteLeitura || base.id !== editor.slide.id) return;
+    const ids = editor.colarOpcao(base, opcao);
+    if (!ids.length) {
+      editor.announcement = 'Não foi possível inserir esses blocos.';
+      return;
+    }
+    menuColagem = null;
+    toolTarget = null;
+    multiSelectedIds = [];
+    if (opcao.slides) return;
+    const revisao = editor.actionRevision;
+    void tick().then(() => {
+      if (base.id !== editor.slide.id || editor.actionRevision !== revisao) return;
+      const ancora = findBlockElement(ids[0]!);
+      if (!ancora) return;
+      if (opcao.blocos.length > 1 && !opcao.blocos[0]?.original) {
+        ancora.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+      if (ids.length === 1) selectForTools(base.id, ids[0]!);
+      else if (opcao.blocos[0]?.original) {
+        multiSelectedIds = ids;
+        multiBarPos = { leftPct: 50, topPct: 12 };
+      }
+      if (opcoes.length > 1) menuColagem = { base, opcoes, atual, ancora, revisao };
+    });
+  }
+
+  function colarArquivos(evento: ClipboardEvent) {
+    if (ignorarTransferencia(evento)) return;
+    const dados = evento.clipboardData;
+    if (!dados) return;
+    const texto = dados.getData('text/plain') || dados.getData('text/uri-list').split(/\r?\n/).find((v) => v && !v.startsWith('#')) || '';
+    const html = dados.getData('text/html');
+    const base = clonarJson(editor.slide);
+    const alvo = menuColagem?.revisao === editor.actionRevision || multiSelectedIds.length ? undefined : toolBlock;
+    menuColagem = null;
+    const simples = performance.now() < simplesAte;
+    simplesAte = 0;
+    if (simples && texto) {
+      evento.preventDefault();
+      aplicarColagem(base, [{ nome: 'Texto', blocos: [{ type: 'texto', data: { texto } }] }]);
+      return;
+    }
+    let json = dados.getData(MIME_BLOCOS);
+    if (!json && html.includes('data-nuwell-blocos')) {
+      const t = document.createElement('template');
+      t.innerHTML = html;
+      json = t.content.querySelector<HTMLElement>('[data-nuwell-blocos]')?.dataset.nuwellBlocos ?? '';
+    }
+    if (json) {
+      try {
+        const blocos: Block[] = JSON.parse(json);
+        if (Array.isArray(blocos) && blocos.length && blocos.every((b) => b && Object.hasOwn(NOME_DO_TIPO, b.type)
+          && b.data && typeof b.data === 'object' && typeof b.id === 'string' && Array.isArray(b.pos) && b.pos.length === 4 && b.pos.every(Number.isFinite))) {
+          evento.preventDefault();
+          repeticao = json === ultimaCopia ? repeticao + 1 : 1;
+          ultimaCopia = json;
+          aplicarColagem(base, [{ nome: 'Blocos', blocos: deslocarGrupo(blocos, repeticao) }]);
+          return;
+        }
+      } catch { /* Um envelope inválido ainda pode conter texto legível. */ }
+    }
+    const arquivos = Array.from(dados.files);
+    const imagem = arquivos.length === 1 && extensaoDeImagem(arquivos[0]!) ? arquivos[0] : null;
+    if (arquivos.length && !imagem) {
+      evento.preventDefault();
+      void inserirArquivos(arquivos);
+      return;
+    }
+    if (!texto.trim() && !imagem && !html) return;
+    evento.preventDefault();
+    const revisao = editor.actionRevision;
+    function inserir(figura?: Entrada) {
+      if (editor.actionRevision !== revisao || base.id !== editor.slide.id) return;
+      const opcoes = opcoesColagem(texto, html, alvo, figura);
+      if (!texto.trim() && opcoes[0]?.blocos[0]?.type === 'texto' && !opcoes[0].blocos[0].data.texto) return;
+      aplicarColagem(base, opcoes);
+    }
+    if (!imagem) return inserir();
+    if (imagem.type === 'image/svg+xml') {
+      void imagem.text().then((svg) => inserir({ type: 'figura', data: {
+        imagem: 'data:image/svg+xml,' + encodeURIComponent(svg), alt: imagem.name, legenda: '',
+      } })).catch(() => { editor.announcement = 'Falha ao ler o SVG.'; });
+      return;
+    }
+    const leitor = new FileReader();
+    leitor.onload = () => inserir({ type: 'figura', data: { imagem: leitor.result, alt: imagem.name, legenda: '' } });
+    leitor.onerror = () => { if (texto || html) inserir(); else editor.announcement = 'Falha ao ler a imagem.'; };
+    leitor.readAsDataURL(imagem);
   }
 
   /** Extensão da imagem pelo tipo do arquivo; sem tipo, pelo nome. */
@@ -1360,6 +1493,7 @@
     if (armedType) cursorArmadoPos = { x: ev.clientX, y: ev.clientY };
   }}
   onkeydown={aoTeclarNoPalco}
+  oncopy={copiarNoPalco}
   onpaste={colarArquivos}
 />
 
@@ -1538,6 +1672,15 @@
           onswap={trocarBlocosNoPalco}
           onabrir={editBlockInline}
         />
+      {/if}
+      {#if menuColagem && menuColagem.revisao === editor.actionRevision && menuColagem.base.id === editor.slide.id && !somenteLeitura}
+        {@const menu = menuColagem}
+        {#key menu}
+          <PilulaColagem ancora={menu.ancora} atual={menu.atual}
+            nomes={menu.opcoes.map((o) => o.nome || NOME_DO_TIPO[o.blocos[0]!.type])}
+            escolher={(i) => { if (i !== menu.atual) aplicarColagem(menu.base, menu.opcoes, i); }}
+            fechar={() => menuColagem = null} />
+        {/key}
       {/if}
       {#if !somenteLeitura && multiSelectedIds.length >= 2}
         <MultiSelectBar

@@ -283,11 +283,11 @@ export function transporTabela(
 }
 
 /** Faz parse de texto colado em TSV (Excel/Sheets) ou CSV com suporte a aspas. */
-export function parseTextoTabular(texto: string): string[][] {
+export function parseTextoTabular(texto: string, delimitador?: string): string[][] {
   const limpo = texto.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trimEnd();
   if (!limpo) return [];
   const primeiraLinha = limpo.split('\n')[0] ?? '';
-  const separador = primeiraLinha.includes('\t') ? '\t' : ',';
+  const separador = delimitador ?? (primeiraLinha.includes('\t') ? '\t' : ',');
 
   const linhas: string[][] = [];
   let linhaAtual: string[] = [];
