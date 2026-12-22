@@ -5,6 +5,7 @@
   import { presentationMotion } from '../slides/presentationMotion.svelte';
   import { uiObjeto3d } from '../block-studio/objeto3d/ui.svelte';
   import { estadoEstudio } from '../state/editorStudio.svelte';
+  import { abrirEstudioTitulo } from '../state/editorTitulo.svelte';
   import { editor } from '../state/editor.svelte';
   import { armazenamentoLocal } from '../windows/armazenamento';
   import type { BlockId } from '../types';
@@ -17,7 +18,6 @@
   import { idioma, t } from '../state/idioma.svelte';
   import { slideNotes } from '../state/slideNotes.svelte';
   import './slide-stage-notes.css';
-  import type BlockToolsComponent from './BlockTools.svelte';
   import type TimerReadoutComponent from './TimerReadout.svelte';
   import type SlideNotesCardComponent from './SlideNotesCard.svelte';
   import type CodeActivityMonitorComponent from '../blocos/codigo/CodeActivityMonitor.svelte';
@@ -43,10 +43,10 @@
   import { ranquearLayoutsPorEntropia } from '../deck/entropia/ranquearLayouts';
   import { podeUnificarBlocos } from '../deck/unificarBlocos';
   import type { PosicaoLivre } from '../deck/layoutLivre';
+  import { capturarRetangulosBlocos, animarFlipBlocos } from '../deck/flipMorph';
 
-  // Componentes que aparecem só sob demanda (toolbar de bloco, cronômetro,
+  // Componentes que aparecem só sob demanda (cronômetro,
   // card de anotações): o código de cada um baixa no primeiro uso.
-  const BlockToolsLoader = new SobDemanda<typeof BlockToolsComponent>(() => import('./BlockTools.svelte'));
   const TimerReadoutLoader = new SobDemanda<typeof TimerReadoutComponent>(() => import('./TimerReadout.svelte'));
   const SlideNotesCardLoader = new SobDemanda<typeof SlideNotesCardComponent>(() => import('./SlideNotesCard.svelte'));
   const LiveActivityMonitorLoader = new SobDemanda<typeof LiveActivityMonitorComponent>(
@@ -134,6 +134,9 @@
       event.target.closest('.multi-select-bar') ||
       event.target.closest('.layout-alt-l-dock') ||
       event.target.closest('.block-tools-layer') ||
+      event.target.closest('.nuwell-color-picker') ||
+      event.target.closest('[data-nuwell-color-picker]') ||
+      event.target.closest('.color-picker-popover') ||
       event.target.closest('[data-inline-color-bar]')
     ) {
       return;
@@ -150,7 +153,6 @@
       }
     }
     toolTarget = null;
-    mostrarBlockTools = false;
     if (multiSelectedIds.length > 0 && !preview?.contains(event.target)) {
       multiSelectedIds = [];
     }
@@ -162,15 +164,18 @@
   // --- Padrão Livre → Alt+L (Dock, Seleção Múltipla, Pílula e Posição Livre) ---
   let altLDockAberto = $state(false);
   let altLIndice = $state(0);
+  let rascunhoAtivoDock = $state(false);
   let altLSnapshot = $state.raw<Slide | null>(null);
   let ultimoAltLSnapshot = $state.raw<Slide | null>(null);
   let multiSelectedIds = $state<BlockId[]>([]);
   let multiBarPos = $state<{ leftPct: number; topPct: number }>({ leftPct: 50, topPct: 12 });
   let lacoVisual = $state<{ x: number; y: number; w: number; h: number; criar: boolean; rotulo?: string } | null>(null);
-  let mostrarBlockTools = $state(false);
   let paletaInserirAncora = $state<HTMLElement | null>(null);
+  let slashPaletteTarget = $state<{ blockId: BlockId; anchor: HTMLElement } | null>(null);
   let armedType = $state<BlockType | null>(null);
   let cursorArmadoPos = $state<{ x: number; y: number } | null>(null);
+
+  const temRascunhoLivre = $derived((altLSnapshot ?? editor.slide).blocks.some((b) => Boolean(b.pos)));
 
   const layoutsRanqueados = $derived(
     altLDockAberto
@@ -195,18 +200,22 @@
     if (atualId === ultimoSlideIdDock) return;
     ultimoSlideIdDock = atualId;
     altLDockAberto = false;
+    rascunhoAtivoDock = false;
     altLSnapshot = null;
     multiSelectedIds = [];
-    mostrarBlockTools = false;
     paletaInserirAncora = null;
+    slashPaletteTarget = null;
     armedType = null;
   });
 
-  $effect(() => {
-    if (!toolTarget || editMode || editor.swapActive || ajustandoDivisorias || somenteLeitura) {
-      mostrarBlockTools = false;
+  function alinharSelecaoParcialPalco() {
+    if (somenteLeitura || multiSelectedIds.length < 2) return;
+    const antes = capturarRetangulosBlocos(preview ?? null);
+    if (editor.alinharSelecaoNoSlide(editor.slide.id, multiSelectedIds)) {
+      animarFlipBlocos(preview ?? null, antes);
+      anunciarMensagem('Seleção alinhada em grade parcial.', 'Selection aligned into a partial grid.');
     }
-  });
+  }
 
   function abrirDockAltL() {
     if (somenteLeitura || editMode || ajustandoDivisorias || emSangria) return;
@@ -215,10 +224,21 @@
       inlineEditBlock = null;
       inlineOriginal = null;
     }
-    altLSnapshot = editor.capturarSnapshotSlide(editor.slide.id);
+    if (multiSelectedIds.length >= 2) {
+      alinharSelecaoParcialPalco();
+      return;
+    }
+    const snap = editor.capturarSnapshotSlide(editor.slide.id);
+    altLSnapshot = snap;
     altLDockAberto = true;
     altLIndice = 0;
     toolTarget = null;
+    const temPos = Boolean(snap?.blocks.some((b) => Boolean(b.pos)));
+    if (temPos) {
+      preverRascunhoAltL();
+      return;
+    }
+    rascunhoAtivoDock = false;
     const primeiro = layoutsRanqueados.top4[0];
     if (primeiro) {
       preverLayoutAltL(primeiro.key);
@@ -247,39 +267,117 @@
     }
   }
 
+  function preverRascunhoAltL() {
+    const antes = capturarRetangulosBlocos(preview ?? null);
+    rascunhoAtivoDock = true;
+    if (altLSnapshot) {
+      editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
+    }
+    editor.aplicarRascunhoParaGrade(editor.slide.id, false);
+    animarFlipBlocos(preview ?? null, antes);
+  }
+
+  function confirmarRascunhoAltL() {
+    const antes = capturarRetangulosBlocos(preview ?? null);
+    if (altLSnapshot) {
+      ultimoAltLSnapshot = altLSnapshot;
+      editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
+    }
+    editor.aplicarRascunhoParaGrade(editor.slide.id, true);
+    animarFlipBlocos(preview ?? null, antes);
+    altLDockAberto = false;
+    rascunhoAtivoDock = false;
+    altLSnapshot = null;
+    anunciarMensagem(
+      'Rascunho compilado em grade (Alt+Shift+L desfaz).',
+      'Draft compiled into grid (Alt+Shift+L undoes).',
+    );
+  }
+
   function preverLayoutAltL(key: LayoutKey) {
+    const antes = capturarRetangulosBlocos(preview ?? null);
+    rascunhoAtivoDock = false;
     const idx = layoutsRanqueados.top4.findIndex((item) => item.key === key);
     if (idx >= 0) altLIndice = idx;
     if (altLSnapshot) {
       editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
     }
     editor.applyLayout(key);
+    animarFlipBlocos(preview ?? null, antes);
   }
 
   function confirmarLayoutAltL(key: LayoutKey) {
+    const antes = capturarRetangulosBlocos(preview ?? null);
     if (altLSnapshot) {
       ultimoAltLSnapshot = altLSnapshot;
       editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
     }
     editor.applyLayout(key);
+    animarFlipBlocos(preview ?? null, antes);
     altLDockAberto = false;
+    rascunhoAtivoDock = false;
     altLSnapshot = null;
     anunciarMensagem('Layout aplicado (Alt+Shift+L desfaz).', 'Layout applied (Alt+Shift+L undoes).');
   }
 
   function cancelarLayoutAltL() {
+    const antes = capturarRetangulosBlocos(preview ?? null);
     if (altLSnapshot) {
       editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
+      animarFlipBlocos(preview ?? null, antes);
     }
     altLDockAberto = false;
+    rascunhoAtivoDock = false;
     altLSnapshot = null;
   }
 
   function desfazerUltimoAltL() {
     if (!ultimoAltLSnapshot || ultimoAltLSnapshot.id !== editor.slide.id) return;
+    const antes = capturarRetangulosBlocos(preview ?? null);
     editor.restaurarSnapshotSlide(editor.slide.id, ultimoAltLSnapshot, true);
+    animarFlipBlocos(preview ?? null, antes);
     ultimoAltLSnapshot = null;
     anunciarMensagem('Layout anterior restaurado.', 'Previous layout restored.');
+  }
+
+  function converterBlocoPorPrefixo(blockId: BlockId, novoTipo: BlockType, textoLimpo: string) {
+    if (somenteLeitura) return;
+    const slideId = editor.slide.id;
+    inlineEditBlock = null;
+    inlineOriginal = null;
+    editor.converterTipoBloco(slideId, blockId, novoTipo);
+    if (novoTipo === 'titulo' || novoTipo === 'citacao' || novoTipo === 'caixa') {
+      editor.updateBlockContent(slideId, blockId, { texto: textoLimpo });
+    } else if (novoTipo === 'lista') {
+      editor.updateBlockContent(slideId, blockId, { itens: [textoLimpo || 'Item'] });
+    } else if (novoTipo === 'codigo') {
+      editor.updateBlockContent(slideId, blockId, { codigo: textoLimpo });
+    } else if (novoTipo === 'equacao') {
+      editor.updateBlockContent(slideId, blockId, { tex: textoLimpo });
+    }
+    registrarRecenteBloco(novoTipo);
+    void tick().then(() => {
+      selectForTools(slideId, blockId);
+      if (
+        novoTipo === 'titulo' ||
+        novoTipo === 'lista' ||
+        novoTipo === 'citacao' ||
+        novoTipo === 'codigo' ||
+        novoTipo === 'equacao' ||
+        novoTipo === 'caixa'
+      ) {
+        editBlockInline(blockId);
+      }
+    });
+  }
+
+  function abrirMenuBarraInline(blockId: BlockId, anchor: HTMLElement) {
+    if (somenteLeitura) return;
+    const slideId = editor.slide.id;
+    inlineEditBlock = null;
+    inlineOriginal = null;
+    selectForTools(slideId, blockId);
+    slashPaletteTarget = { blockId, anchor };
   }
 
   function iniciarLacoOuCriacao(event: PointerEvent) {
@@ -458,6 +556,11 @@
         paletaInserirAncora = null;
         return;
       }
+      if (slashPaletteTarget) {
+        event.preventDefault();
+        slashPaletteTarget = null;
+        return;
+      }
       if (multiSelectedIds.length > 0) {
         event.preventDefault();
         multiSelectedIds = [];
@@ -512,6 +615,25 @@
   const findBlockElement = (blockId: BlockId) =>
     preview?.querySelector<HTMLElement>(`[data-block="${CSS.escape(blockId)}"]`);
 
+  // Ao converter o tipo de um bloco (ex.: texto -> dinamico), o DeckSlide desmonta o elemento antigo
+  // e monta um novo nó DOM com o mesmo data-block; re-ancoramos toolTarget automaticamente.
+  $effect(() => {
+    const alvo = toolTarget;
+    const tipoAtual = toolBlock?.type;
+    if (!alvo || !tipoAtual) return;
+    if (alvo.anchor.isConnected) return;
+    const { slideId, blockId } = alvo;
+    void tick().then(() => {
+      if (toolTarget?.blockId !== blockId || editor.slide.id !== slideId) return;
+      const novoAnchor = findBlockElement(blockId);
+      if (novoAnchor) {
+        toolTarget = { slideId, blockId, anchor: novoAnchor };
+      } else {
+        toolTarget = null;
+      }
+    });
+  });
+
   function selectForTools(slideId: number, blockId: BlockId) {
     selecaoSemContorno = null;
     onselectblock(slideId, blockId);
@@ -558,16 +680,6 @@
     }
   });
   // Cada componente sob demanda baixa no primeiro motivo para aparecer.
-  $effect(() => {
-    if (toolBlock && toolTarget && !editMode && !editor.swapActive) {
-      BlockToolsLoader.pedir().catch((erro) => {
-        if (toolBlock?.type === 'figura')
-          registrarFigura('palco: falhou ao carregar a barra do bloco', { erro: String(erro) });
-        editor.announcement = 'Não foi possível carregar as ferramentas do bloco. Tente de novo.';
-        toolTarget = null;
-      });
-    }
-  });
   const avisarFalhaDeCarga = (nome: string) => (erro: unknown) =>
     console.warn(`[nuwell:lazy] Falha ao carregar ${nome}:`, erro);
   $effect(() => {
@@ -960,6 +1072,36 @@
     if (original) editor.updateBlockContent(original.slideId, original.blockId, original.data);
   }
 
+  function abrirEstudioDoBloco(blockId: BlockId) {
+    if (inlineEditBlock) {
+      slideView?.salvarEdicaoInline();
+      inlineEditBlock = null;
+      inlineOriginal = null;
+    }
+    const bloco = editor.slide.blocks.find((item) => item.id === blockId);
+    if (!bloco) return;
+    if (bloco.type === 'titulo') {
+      abrirEstudioTitulo(editor.slide.id, blockId);
+      return;
+    }
+    const figura = bloco.type === 'figura';
+    if (figura) registrarFigura('palco: clicou em Configurar bloco', { slideId: editor.slide.id, blockId });
+    const abriu = estadoEstudio.abrir(editor.slide.id, blockId);
+    if (figura) {
+      registrarFigura(abriu ? 'palco: estúdio pedido' : 'palco: estúdio NÃO abriu (bloco não encontrado)', {
+        slideId: editor.slide.id,
+        blockId,
+      });
+    }
+  }
+
+  function duplicarBlocoDoPalco(blockId: BlockId) {
+    const novoId = editor.duplicateBlock(blockId);
+    if (novoId) {
+      void tick().then(() => selectForTools(editor.slide.id, novoId));
+    }
+  }
+
   function configurarBloco(slideId: number, blockId: BlockId, catalogos = false) {
     if (slideId !== editor.slide.id || editor.swapActive) return;
     selectForTools(slideId, blockId);
@@ -1226,6 +1368,8 @@
         persistCodeView={!somenteLeitura}
         inlineEditBlock={somenteLeitura || ajustandoDivisorias ? null : inlineEditBlock}
         oninlineedit={somenteLeitura ? undefined : oninlineedit}
+        onprefixoconvert={somenteLeitura ? undefined : converterBlocoPorPrefixo}
+        onslashmenu={somenteLeitura ? undefined : abrirMenuBarraInline}
         highlight={ajustandoDivisorias
           ? null
           : (entropyHighlight ?? (somenteLeitura || contornoDispensado ? null : editor.highlight))}
@@ -1254,13 +1398,14 @@
           {/if}
         </div>
       {/if}
-      {#if !somenteLeitura && !ajustandoDivisorias && !editMode && !editor.swapActive && toolBlock && toolTarget && !mostrarBlockTools}
+      {#if !somenteLeitura && !ajustandoDivisorias && !editMode && !editor.swapActive && toolBlock && toolTarget}
         <StageFreeOverlay
           {preview}
           slide={editor.slide}
           block={toolBlock}
           anchor={toolTarget.anchor}
           {multiSelectedIds}
+          editing={inlineEditBlock === toolBlock.id}
           ondividir={(blockId, eixo, ratio) => {
             toolTarget = null;
             const novoId = editor.dividirBlocoNaGrade(editor.slide.id, blockId, eixo, ratio);
@@ -1278,13 +1423,14 @@
             void tick().then(() => selectForTools(editor.slide.id, blockId));
           }}
           onpin={(blockId) => editor.alternarPinBloco(editor.slide.id, blockId)}
-          onconfigurar={() => {
-            mostrarBlockTools = true;
-          }}
+          onconfigurar={abrirEstudioDoBloco}
+          onduplicar={duplicarBlocoDoPalco}
           onexcluir={(blockId) => {
             toolTarget = null;
             editor.removeBlock(blockId);
           }}
+          onedit={editBlockInline}
+          oncancel={cancelBlockInline}
           oncommitpos={(mapa, gravarHistorico) => {
             editor.atualizarPosicoesLivres(editor.slide.id, mapa, gravarHistorico);
           }}
@@ -1308,8 +1454,12 @@
         top4={layoutsRanqueados.top4}
         extras={layoutsRanqueados.extras}
         ativo={editor.slide.layout}
+        temRascunho={temRascunhoLivre}
+        rascunhoAtivo={rascunhoAtivoDock}
         onpreview={preverLayoutAltL}
         onconfirm={confirmarLayoutAltL}
+        onpreviewrascunho={preverRascunhoAltL}
+        onconfirmrascunho={confirmarRascunhoAltL}
         oncancel={cancelarLayoutAltL}
       />
     {/if}
@@ -1501,27 +1651,6 @@
   {/if}
 </main>
 
-{#if !somenteLeitura && !ajustandoDivisorias && toolBlock && toolTarget && mostrarBlockTools && !editMode && !editor.swapActive && BlockToolsLoader.componente}{@const BlockTools =
-    BlockToolsLoader.componente}<BlockTools
-    block={toolBlock}
-    anchor={toolTarget.anchor}
-    editing={inlineEditBlock === toolBlock.id}
-    onclose={() => {
-      if (inlineEditBlock) {
-        slideView?.salvarEdicaoInline();
-        inlineEditBlock = null;
-        inlineOriginal = null;
-      }
-      mostrarBlockTools = false;
-      toolTarget = null;
-    }}
-    onedit={editBlockInline}
-    oncancel={cancelBlockInline}
-    oninsert={(ancora, depois) => oninserir(ancora, depois)}
-    onreanchor={(blockId, anchor) => {
-      toolTarget = { slideId: editor.slide.id, blockId, anchor };
-    }}
-  />{/if}
 {#if paletaInserirAncora && !somenteLeitura}
   <BlockCatalogPalette
     anchor={paletaInserirAncora}
@@ -1537,6 +1666,23 @@
     }}
     onclose={() => {
       paletaInserirAncora = null;
+    }}
+  />
+{/if}
+{#if slashPaletteTarget && !somenteLeitura}
+  <BlockCatalogPalette
+    anchor={slashPaletteTarget.anchor}
+    onselect={(tipo) => {
+      const alvo = slashPaletteTarget;
+      slashPaletteTarget = null;
+      if (!alvo) return;
+      registrarRecenteBloco(tipo);
+      const slideId = editor.slide.id;
+      editor.converterTipoBloco(slideId, alvo.blockId, tipo);
+      void tick().then(() => selectForTools(slideId, alvo.blockId));
+    }}
+    onclose={() => {
+      slashPaletteTarget = null;
     }}
   />
 {/if}

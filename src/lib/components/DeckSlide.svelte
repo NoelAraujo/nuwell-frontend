@@ -90,11 +90,12 @@
   } from '../deck/grade';
   import { areasDeComposicao } from '../deck/composicaoExperimental';
   import { sangriaDoSlide } from '../deck/sangria';
+  import { detectarPrefixoBloco } from '../deck/layoutLivre';
   import { figureGeometry } from '../deck/figureGeometry';
   import { PRESETS, TIPO_DA_VAGA } from '../deck/presets';
   import { CHAVE_I18N_DO_TIPO } from '../deck/catalogo';
   import { titleText } from '../data/slides';
-  import { DEFAULT_SLIDE_CREDIT, type Block, type BlockId } from '../types';
+  import { DEFAULT_SLIDE_CREDIT, type Block, type BlockId, type BlockType } from '../types';
   import { scheduleFragments } from '../slides/fragmentSchedule';
   import { collectSlideFragments } from '../slides/slideFragments';
   import { splitText } from '../slides/textFragments';
@@ -141,7 +142,12 @@
     equationNumbers,
     figureNumbers,
     presentation,
-  }: Props = $props();
+    onprefixoconvert,
+    onslashmenu,
+  }: Props & {
+    onprefixoconvert?: (blockId: string, type: BlockType, textoLimpo: string) => void;
+    onslashmenu?: (blockId: string, anchor: HTMLElement) => void;
+  } = $props();
   let runOverlayBlock = $state<Extract<Block, { type: 'codigo' }> | null>(null);
   function abrirExecucaoCodigo(bloco: Extract<Block, { type: 'codigo' }>) {
     runOverlayBlock = bloco;
@@ -203,8 +209,10 @@
 
   const sangria = $derived.by(() => {
     const bloco = areas.size === 1 ? slide.blocks.find((item) => areas.has(item.id)) : undefined;
-    if (bloco?.type === 'timeline' && trechoTimeline(bloco)) return { id: bloco.id, rotulos: false };
-    return sangriaDoSlide(slide);
+    if (bloco?.type === 'timeline' && !bloco.pos && trechoTimeline(bloco)) return { id: bloco.id, rotulos: false };
+    const resultado = sangriaDoSlide(slide);
+    if (resultado && slide.blocks.find((item) => item.id === resultado.id)?.pos) return null;
+    return resultado;
   });
 
   const rolagem = $derived(!sangria && !visualizacaoUnica && alturaAcompanha);
@@ -594,6 +602,33 @@
     return colaboracao.sessao!.ligar(element, chave);
   }
 
+  function handleTextInlineInput(blockId: BlockId, field: string, el: HTMLElement) {
+    const rawText = lerTextoDoCampo(el);
+    if (rawText.trim() === '' && el.innerHTML !== '') {
+      el.innerHTML = '';
+      return;
+    }
+    if (field !== 'texto') return;
+    const block = blocosPorId.get(blockId);
+    if (!block || block.type !== 'texto') return;
+
+    const textoNormalizado = rawText.replace(/\u00a0/g, ' ');
+    if (textoNormalizado.trim() === '/' && onslashmenu) {
+      el.innerHTML = '';
+      onslashmenu(blockId, el);
+      return;
+    }
+
+    if (onprefixoconvert) {
+      const match = detectarPrefixoBloco(textoNormalizado);
+      if (match) {
+        el.innerHTML = '';
+        el.dataset.inlineOriginal = '';
+        onprefixoconvert(blockId, match.type, match.textoLimpo);
+      }
+    }
+  }
+
   function handleInlineKeydown(event: KeyboardEvent) {
     const field = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-inline-field]') : null;
     if (!field) return;
@@ -770,9 +805,17 @@
   function estiloPosicaoDoBloco(block: Block, sempreGrade = false): string {
     if (block.pos && !sangria) {
       const [x, y, w, h] = block.pos;
-      const alturaFixa = ['figura', 'dinamico', 'video', 'cena3d', 'objeto3d', 'grafos', 'formas', 'dispositivo'].includes(
-        block.type,
-      );
+      const alturaFixa = [
+        'figura',
+        'dinamico',
+        'vazado',
+        'video',
+        'cena3d',
+        'objeto3d',
+        'grafos',
+        'formas',
+        'dispositivo',
+      ].includes(block.type);
       const regraAltura = alturaFixa ? `height: ${h}%` : `min-height: ${h}%`;
       return `position: absolute; grid-area: auto; left: ${x}%; top: ${y}%; width: ${w}%; ${regraAltura}; z-index: var(--layer-stage-timer)`;
     }
@@ -942,10 +985,7 @@
         data-inline-field={field}
         data-inline-original={cleanValue}
         spellcheck="false"
-        oninput={(event) => {
-          const el = event.currentTarget;
-          if ((el.textContent ?? '').trim() === '' && el.innerHTML !== '') el.innerHTML = '';
-        }}
+        oninput={(event) => handleTextInlineInput(blockId, field, event.currentTarget)}
         onkeydown={handleInlineKeydown}
       >
         <!-- eslint-disable svelte/no-at-html-tags -- texto escapado por textoParaHtmlEditavel -->{@html textoParaHtmlEditavel(
@@ -1430,10 +1470,14 @@
           {@const fonte = block.data.fonte ?? ''}
           {@const estiloLegenda = estiloDaLegenda(block.data)}
           {@const legendaLigada = estiloLegenda !== 'nenhuma'}
+          {@const legendaAbaixo = estiloLegenda === 'academica' || estiloLegenda === 'simples'}
           {@const temLegenda = legendaLigada && Boolean(block.data.legenda.trim() || fonte.trim())}
-          {@const estiloDoQuadro = alturaAcompanha
+          {@const crescerFigura = alturaAcompanha && !block.pos}
+          {@const estiloDoQuadro = crescerFigura
             ? geometry.wrapperStyle.replace('height:100%', 'height:auto')
-            : geometry.wrapperStyle}
+            : legendaAbaixo
+              ? geometry.wrapperStyle.replace(/;?height:100%/, '')
+              : geometry.wrapperStyle}
           {@const escalaFigura = block.data.escalaImagem ?? 1}
           {@const estiloDoQuadroVetor =
             escalaFigura !== 1
@@ -1473,7 +1517,7 @@
             style={[estiloPosicaoDoBloco(block, true), appearanceStyle(block), geometry.angle ? 'overflow:visible' : '']
               .filter(Boolean)
               .join(';')}
-            data-media-grow={alturaAcompanha || undefined}
+            data-media-grow={crescerFigura || undefined}
             data-graphics-clip={geometry.clip || undefined}
             use:loading={{ wait: ['images'], key: block.data.imagem, enabled: skeleton && !renderizarTikz }}
           >
@@ -1490,7 +1534,7 @@
                     source={block.data.mermaid ?? ''}
                     editable={false}
                     compact
-                    allowGrow={alturaAcompanha}
+                    allowGrow={crescerFigura}
                     {skeleton}
                     label={block.data.alt || 'Diagrama Mermaid'}
                   />
@@ -1514,7 +1558,7 @@
                     interactive={(Boolean(presentation) || (Boolean(onblockselect) && !swap)) && !editMode}
                     editable={false}
                     compact
-                    allowGrow={alturaAcompanha}
+                    allowGrow={crescerFigura}
                     {skeleton}
                     label={block.data.alt || 'Diagrama TikZ'}
                   />
@@ -1565,7 +1609,7 @@
                   loading={imageLoading}
                   trim={geometry.trim}
                   naturalScale={geometry.naturalScale}
-                  allowGrow={alturaAcompanha}
+                  allowGrow={crescerFigura}
                   fitToFrame={!block.data.opcoesLatex?.trim()}
                   baseScale={block.data.escalaImagem ?? 1}
                 />
@@ -2483,6 +2527,20 @@
     max-width: none !important;
     display: flex !important;
     flex-direction: column;
+  }
+  .deck-content :global(.d-dynamic.is-free-pos:not([hidden])) {
+    padding: 0;
+    overflow: hidden;
+    min-width: 0;
+    min-height: 0;
+  }
+  .deck-content :global(.d-dynamic.is-free-pos:not([hidden]) > .fundo-dinamico) {
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
   }
   .deck-divisorias {
     position: absolute;

@@ -2,7 +2,13 @@ import { reconciliarLinhasDestacadasCodigo } from '../blocos/codigo/modelo';
 import { desvincularCopiaTimeline } from '../blocos/timeline/ligacao';
 import { unirEquacoes } from '../deck/unirEquacoes';
 import { unificarBlocos } from '../deck/unificarBlocos';
-import { dividirPosicao, dividirTextoInteligente } from '../deck/layoutLivre';
+import {
+  alinharSelecaoParcial,
+  compilarPosicoesParaGrade,
+  dividirPosicao,
+  dividirTextoInteligente,
+  type PosicaoLivre,
+} from '../deck/layoutLivre';
 import {
   VAZIO,
   igualarFaixas,
@@ -816,6 +822,10 @@ class Editor {
     const bloco = blocoNovo(type, id, {}, idioma.atual);
     if (bloco.type === 'texto') {
       bloco.data = { texto: '' };
+    } else if (bloco.type === 'dinamico') {
+      bloco.data.tela = { ...bloco.data.tela, modo: 'grade' };
+    } else if (bloco.type === 'vazado') {
+      bloco.data.tela = { ...bloco.data.tela, modo: 'grade' };
     }
     bloco.pos = [pos[0], pos[1], pos[2], pos[3]];
 
@@ -899,8 +909,17 @@ class Editor {
           novo.data.latex = textoPrincipal;
           break;
         case 'dinamico':
-          novo.data.titulo = textoPrincipal;
+          novo.data.titulo = Array.from(textoPrincipal).slice(0, 500).join('');
           break;
+        case 'vazado': {
+          const linhas = textoPrincipal
+            .split(/\r?\n/)
+            .slice(0, 3)
+            .map((linha) => Array.from(linha).slice(0, 80).join(''));
+          const textoLimpo = linhas.join('\n').trim();
+          if (textoLimpo) novo.data.texto = textoLimpo;
+          break;
+        }
         case 'figura':
           novo.data.legenda = textoPrincipal;
           break;
@@ -909,7 +928,14 @@ class Editor {
       }
     }
 
-    if (bloco.pos) novo.pos = [bloco.pos[0], bloco.pos[1], bloco.pos[2], bloco.pos[3]];
+    if (bloco.pos) {
+      novo.pos = [bloco.pos[0], bloco.pos[1], bloco.pos[2], bloco.pos[3]];
+      if (novo.type === 'dinamico') {
+        novo.data.tela = { ...novo.data.tela, modo: 'grade' };
+      } else if (novo.type === 'vazado') {
+        novo.data.tela = { ...novo.data.tela, modo: 'grade' };
+      }
+    }
     if (bloco.pinned) novo.pinned = true;
     if (bloco.aparencia) novo.aparencia = clonarJson(bloco.aparencia);
 
@@ -1668,6 +1694,98 @@ class Editor {
     if (this.slide.grid.vagas !== undefined) grade.vagas = [];
     this.slide.grid = grade;
     this.announcement = idioma.atual === 'pt-BR' ? 'Composição automática aplicada.' : t('editor.autoLayoutApplied');
+  }
+
+  /** Projeta a caixa de um bloco na grade para coordenadas percentuais `[x, y, w, h]`. */
+  #posicaoNaGrade(slide: Slide, blockId: BlockId): PosicaoLivre | null {
+    const caixa = retangulos(slide.grid).get(blockId);
+    if (!caixa) return null;
+    const cols = slide.grid.colunas.length > 0 ? slide.grid.colunas : [1];
+    const lins = slide.grid.linhas.length > 0 ? slide.grid.linhas : [1];
+    const colOffsets: number[] = [0];
+    for (const peso of cols) colOffsets.push(colOffsets[colOffsets.length - 1]! + (peso > 0 ? peso : 1));
+    const linOffsets: number[] = [0];
+    for (const peso of lins) linOffsets.push(linOffsets[linOffsets.length - 1]! + (peso > 0 ? peso : 1));
+    const somaCols = colOffsets[colOffsets.length - 1]! || 1;
+    const somaLins = linOffsets[linOffsets.length - 1]! || 1;
+    const c0 = Math.max(0, Math.min(caixa.c0, cols.length));
+    const c1 = Math.max(c0, Math.min(caixa.c1, cols.length));
+    const l0 = Math.max(0, Math.min(caixa.l0, lins.length));
+    const l1 = Math.max(l0, Math.min(caixa.l1, lins.length));
+    return [
+      Math.round((colOffsets[c0]! / somaCols) * 10000) / 100,
+      Math.round((linOffsets[l0]! / somaLins) * 10000) / 100,
+      Math.round(((colOffsets[c1]! - colOffsets[c0]!) / somaCols) * 10000) / 100,
+      Math.round(((linOffsets[l1]! - linOffsets[l0]!) / somaLins) * 10000) / 100,
+    ];
+  }
+
+  /**
+   * "Meu Rascunho" (Alt+L): compila as posições livres (`pos`) do slide em uma `Grade`
+   * determinística via `compilarPosicoesParaGrade`, aplica em `slide.grid` e limpa `pos`
+   * dos blocos não fixados (blocos `pinned` permanecem flutuantes).
+   */
+  aplicarRascunhoParaGrade(slideId?: number, gravarHistorico = true): Slide['grid'] | null {
+    const slide = slideId === undefined ? this.slide : this.slides.find((item) => item.id === slideId);
+    if (!slide) return null;
+
+    const blocosParaCompilar = slide.blocks.map((bloco) => ({
+      id: bloco.id,
+      type: bloco.type,
+      pinned: bloco.pinned,
+      pos: bloco.pos ?? this.#posicaoNaGrade(slide, bloco.id) ?? undefined,
+    }));
+    const grade = compilarPosicoesParaGrade(blocosParaCompilar);
+    if (slide.grid.vagas !== undefined) grade.vagas = [];
+
+    if (gravarHistorico) this.#registrar();
+    this.clearSwapSource();
+    for (const bloco of slide.blocks) {
+      if (!bloco.pinned) {
+        delete bloco.pos;
+      }
+    }
+    slide.grid = grade;
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? 'Rascunho livre compilado em grade.'
+        : 'Freeform draft compiled into grid.';
+    return grade;
+  }
+
+  /**
+   * "Auto-Grid Parcial" (Alt+L): alinha apenas os blocos selecionados dentro da sua
+   * própria caixa envolvente via `alinharSelecaoParcial`, inicializando `pos` a partir
+   * da grade quando necessário, com um único passo de histórico.
+   */
+  alinharSelecaoNoSlide(slideId: number | undefined, blockIds: BlockId[]): boolean {
+    const slide = slideId === undefined ? this.slide : this.slides.find((item) => item.id === slideId);
+    if (!slide) return false;
+    const selecionados = new Set(blockIds);
+    if (selecionados.size < 2) return false;
+
+    const itens: Array<{ id: BlockId; pos: PosicaoLivre; pinned?: boolean }> = [];
+    for (const bloco of slide.blocks) {
+      if (!selecionados.has(bloco.id)) continue;
+      const pos = bloco.pos ?? this.#posicaoNaGrade(slide, bloco.id);
+      if (!pos) continue;
+      itens.push({ id: bloco.id, pos, pinned: bloco.pinned });
+    }
+
+    const alinhadas = alinharSelecaoParcial(itens, selecionados);
+    if (alinhadas.size === 0) return false;
+
+    this.#registrar();
+    this.clearSwapSource();
+    for (const bloco of slide.blocks) {
+      const novaPos = alinhadas.get(bloco.id);
+      if (novaPos) {
+        bloco.pos = [novaPos[0], novaPos[1], novaPos[2], novaPos[3]];
+      }
+    }
+    this.announcement =
+      idioma.atual === 'pt-BR' ? 'Blocos selecionados alinhados.' : 'Selected blocks aligned.';
+    return true;
   }
 
   /**

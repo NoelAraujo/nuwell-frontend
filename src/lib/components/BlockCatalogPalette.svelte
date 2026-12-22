@@ -229,6 +229,7 @@
   onresize={atualizarPosicao}
 />
 
+<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
 <div
   bind:this={paletteEl}
   class="block-catalog-palette"
@@ -238,6 +239,7 @@
   style:left={`${posLeft}px`}
   style:top={`${posTop}px`}
   onpointerdown={(event) => event.stopPropagation()}
+  onclick={(event) => event.stopPropagation()}
 >
   <div class="palette-search">
     <span class="palette-search-icon" aria-hidden="true">
@@ -348,6 +350,7 @@
   .block-catalog-palette {
     position: fixed;
     z-index: var(--layer-menu);
+    pointer-events: auto;
     width: min(440px, calc(100vw - 16px));
     max-height: min(520px, calc(100vh - 16px));
     display: flex;

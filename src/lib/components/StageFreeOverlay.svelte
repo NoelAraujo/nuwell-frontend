@@ -19,11 +19,15 @@
     block: Block;
     anchor: HTMLElement;
     multiSelectedIds: BlockId[];
+    editing?: boolean;
     ondividir: (blockId: BlockId, eixo: 'vertical' | 'horizontal', ratio: number) => void;
     onconverter: (blockId: BlockId, novoTipo: BlockType) => void;
     onpin: (blockId: BlockId) => void;
-    onconfigurar: () => void;
+    onconfigurar: (blockId: BlockId) => void;
+    onduplicar: (blockId: BlockId) => void;
     onexcluir: (blockId: BlockId) => void;
+    onedit?: (blockId: BlockId) => void;
+    oncancel?: () => void;
     oncommitpos: (mapa: Record<BlockId, PosicaoLivre>, gravarHistorico: boolean) => void;
     onswap: (idA: BlockId, idB: BlockId) => void;
   }
@@ -34,11 +38,15 @@
     block,
     anchor,
     multiSelectedIds,
+    editing = false,
     ondividir,
     onconverter,
     onpin,
     onconfigurar,
+    onduplicar,
     onexcluir,
+    onedit,
+    oncancel,
     oncommitpos,
     onswap,
   }: Props = $props();
@@ -104,7 +112,7 @@
   );
 
   const mostrarLauncher = $derived(
-    textoVazio && !arrastando && !redimensionando && cuttingAxis === null,
+    textoVazio && !editing && !arrastando && !redimensionando && cuttingAxis === null,
   );
 
   function arredondar2(valor: number): number {
@@ -188,15 +196,17 @@
     return resultado;
   }
 
-  // Re-mede quando mudam o bloco, sua posição, o slide ou o tamanho do container/ancora.
+  // Re-mede quando mudam o bloco, seu tipo, sua posição, o slide ou o tamanho do container/ancora.
   $effect(() => {
     const _anchor = anchor;
     const _preview = preview;
     const _id = block.id;
+    const _type = block.type;
     const _pos = block.pos ? `${block.pos[0]},${block.pos[1]},${block.pos[2]},${block.pos[3]}` : '';
     const _slideId = slide.id;
     const _count = slide.blocks.length;
     void _id;
+    void _type;
     void _pos;
     void _slideId;
     void _count;
@@ -599,15 +609,58 @@
             nearTop={box.nearTop}
             nearRight={box.nearRight}
             {cuttingAxis}
+            paletteOpen={paletteAnchor !== null}
+            {editing}
             ontrocartipo={abrirPaleta}
             ondividir={alternarCorte}
             onpin={() => onpin(block.id)}
-            onconfigurar={() => onconfigurar()}
+            onconfigurar={() => {
+              paletteAnchor = null;
+              cuttingAxis = null;
+              onconfigurar(block.id);
+            }}
+            onduplicar={() => {
+              paletteAnchor = null;
+              cuttingAxis = null;
+              onduplicar(block.id);
+            }}
             onexcluir={() => onexcluir(block.id)}
+            onedit={onedit ? () => onedit(block.id) : undefined}
+            {oncancel}
           />
         </div>
 
         {#if cuttingAxis === null}
+          <!-- 4 faixas invisíveis ao longo da moldura para arrastar qualquer tipo de bloco sem bloquear o miolo -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="frame-drag-edge edge-top"
+            aria-hidden="true"
+            onpointerdown={iniciarArraste}
+            ondragstart={(event) => event.preventDefault()}
+          ></div>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="frame-drag-edge edge-right"
+            aria-hidden="true"
+            onpointerdown={iniciarArraste}
+            ondragstart={(event) => event.preventDefault()}
+          ></div>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="frame-drag-edge edge-bottom"
+            aria-hidden="true"
+            onpointerdown={iniciarArraste}
+            ondragstart={(event) => event.preventDefault()}
+          ></div>
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="frame-drag-edge edge-left"
+            aria-hidden="true"
+            onpointerdown={iniciarArraste}
+            ondragstart={(event) => event.preventDefault()}
+          ></div>
+
           {#each ALCAS_RESIZE as alca (alca.dir)}
             <button
               type="button"
@@ -704,16 +757,16 @@
       </div>
     </div>
   {/if}
-
-  {#if paletteAnchor}
-    <BlockCatalogPalette
-      anchor={paletteAnchor}
-      armedType={block.type}
-      onselect={selecionarTipo}
-      onclose={() => (paletteAnchor = null)}
-    />
-  {/if}
 </div>
+
+{#if paletteAnchor}
+  <BlockCatalogPalette
+    anchor={paletteAnchor}
+    armedType={block.type}
+    onselect={selecionarTipo}
+    onclose={() => (paletteAnchor = null)}
+  />
+{/if}
 
 <style>
   .stage-free-overlay {
@@ -796,12 +849,57 @@
     pointer-events: auto;
   }
 
+  /* 4 faixas finas invisíveis ao longo da moldura para arrastar qualquer tipo de bloco */
+  .frame-drag-edge {
+    position: absolute;
+    pointer-events: auto;
+    user-select: none;
+    touch-action: none;
+    cursor: grab;
+    z-index: var(--layer-slide-detail);
+  }
+
+  .frame-drag-edge:active,
+  .selection-box.is-dragging .frame-drag-edge {
+    cursor: grabbing;
+  }
+
+  .edge-top {
+    top: -4px;
+    left: 6px;
+    right: 6px;
+    height: 8px;
+  }
+
+  .edge-bottom {
+    bottom: -4px;
+    left: 6px;
+    right: 6px;
+    height: 8px;
+  }
+
+  .edge-left {
+    left: -4px;
+    top: 6px;
+    bottom: 6px;
+    width: 8px;
+  }
+
+  .edge-right {
+    right: -4px;
+    top: 6px;
+    bottom: 6px;
+    width: 8px;
+  }
+
   /* 8 alças de redimensionamento */
   .resize-handle {
     position: absolute;
     display: block;
     min-height: 0;
+    margin: 0;
     padding: 0;
+    gap: 0;
     pointer-events: auto;
     background: var(--panel, #fff);
     border: 1.5px solid var(--accent);
@@ -977,14 +1075,17 @@
   .launcher-pill {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
+    text-align: left;
+    gap: 5px;
     min-height: 0;
     height: 24px;
+    margin: 0;
     padding: 0 9px;
     border: 1px solid var(--line);
     border-radius: var(--radius-pill, 999px);
     background: var(--panel);
-    color: var(--muted);
+    color: var(--ink);
     font-family: var(--font-ui);
     font-size: var(--font-size-xs, 12px);
     font-weight: 500;
@@ -1005,6 +1106,7 @@
   }
 
   .launcher-pill-all {
+    font-weight: 600;
     color: var(--ink);
   }
 
@@ -1012,11 +1114,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
   }
 
   .launcher-pill-icon :global(svg) {
-    width: 15px;
-    height: 15px;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
   }
 
   .image-drag-surface {
@@ -1025,6 +1129,8 @@
     cursor: grab;
     pointer-events: auto;
     user-select: none;
+    touch-action: none;
+    z-index: var(--layer-slide-detail);
   }
 
   .image-drag-surface:active {

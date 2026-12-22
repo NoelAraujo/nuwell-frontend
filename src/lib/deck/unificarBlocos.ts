@@ -396,11 +396,27 @@ function unificarLegendarEquacao(
   };
 }
 
+const LEGENDAS_PLACEHOLDER_FIGURA = new Set([
+  'legenda da figura.',
+  'legenda da figura',
+  'image caption.',
+  'image caption',
+]);
+
+function legendaFiguraEhPlaceholder(legenda: string, estilo?: EstiloLegenda): boolean {
+  const limpa = legenda.trim();
+  if (!limpa) return true;
+  if (estilo === 'nenhuma') return true;
+  return LEGENDAS_PLACEHOLDER_FIGURA.has(limpa.toLowerCase());
+}
+
 function unificarLegendarFigura(
   hospedeiro: BlocoPorTipo<'figura'>,
   secundarios: readonly (BlocoPorTipo<'titulo'> | BlocoPorTipo<'texto'> | BlocoPorTipo<'citacao'>)[],
 ): BlocoPorTipo<'figura'> {
-  let legenda = hospedeiro.data.legenda.trim();
+  let legenda = legendaFiguraEhPlaceholder(hospedeiro.data.legenda, hospedeiro.data.estiloLegenda)
+    ? ''
+    : hospedeiro.data.legenda.trim();
   let fonte = hospedeiro.data.fonte?.trim() ?? '';
 
   for (const bloco of secundarios) {
