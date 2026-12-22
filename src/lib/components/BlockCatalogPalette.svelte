@@ -8,11 +8,7 @@
   const RECENTES_PADRAO: readonly BlockType[] = ['figura', 'dinamico', 'equacao', 'cena3d'];
 
   function ehTipoInserivelCatalogo(valor: unknown): valor is BlockType {
-    return (
-      typeof valor === 'string' &&
-      valor !== 'fonte' &&
-      (TIPOS_INSERIVEIS as readonly string[]).includes(valor)
-    );
+    return typeof valor === 'string' && valor !== 'fonte' && (TIPOS_INSERIVEIS as readonly string[]).includes(valor);
   }
 
   export function lerRecentesBlocos(): BlockType[] {
@@ -67,14 +63,7 @@
     onclose: () => void;
   }
 
-  let {
-    anchor = null,
-    left = undefined,
-    top = undefined,
-    armedType = null,
-    onselect,
-    onclose,
-  }: Props = $props();
+  let { anchor = null, left = undefined, top = undefined, armedType = null, onselect, onclose }: Props = $props();
 
   const FAMILIAS: readonly FamiliaDef[] = [
     { id: 'todos', rotulo: 'Todos' },
@@ -120,6 +109,15 @@
   let posLeft = $state(16);
   let posTop = $state(16);
 
+  /**
+   * Encaixe na barra flutuante do palco: a paleta cola embaixo da barra com a
+   * mesma largura, e as duas formam um cartão só (laterais retas, cantos
+   * arredondados só no topo da barra e no pé da paleta). Só quando cabe abaixo
+   * da barra e a barra é larga o bastante para a grade.
+   */
+  const LARGURA_MINIMA_ENCAIXE = 420;
+  let encaixe = $state<{ barra: HTMLElement; rect: DOMRect; largura: number } | null>(null);
+
   function normalizarTexto(valor: string): string {
     return valor
       .normalize('NFD')
@@ -144,9 +142,7 @@
     });
   });
 
-  const mostrarRecentes = $derived(
-    !buscaNormalizada && familiaAtiva === 'todos' && recentes.length > 0,
-  );
+  const mostrarRecentes = $derived(!buscaNormalizada && familiaAtiva === 'todos' && recentes.length > 0);
 
   function atualizarPosicao() {
     if (typeof window === 'undefined') return;
@@ -170,11 +166,30 @@
       } else {
         y = vRect.top - FOLGA_ANCORA - altura;
       }
+      const barraPalco = anchor.closest<HTMLElement>('.stage-floating-pill');
+      const larguraEncaixe = vRect.width;
+      if (barraPalco && cabeAbaixo && larguraEncaixe >= LARGURA_MINIMA_ENCAIXE) {
+        // Sobrepõe 1px: a borda de cima da paleta cai sobre a borda de baixo da barra.
+        posLeft = vRect.left;
+        posTop = vRect.bottom - 1;
+        encaixe = { barra: barraPalco, rect: vRect, largura: larguraEncaixe };
+        return;
+      }
     }
 
+    encaixe = null;
     posLeft = Math.max(MARGEM_VIEWPORT, Math.min(x, vw - largura - MARGEM_VIEWPORT));
     posTop = Math.max(MARGEM_VIEWPORT, Math.min(y, vh - altura - MARGEM_VIEWPORT));
   }
+
+  $effect(() => {
+    const atual = encaixe;
+    if (!atual) return;
+    atual.barra.dataset.paletaEncaixada = 'abaixo';
+    return () => {
+      delete atual.barra.dataset.paletaEncaixada;
+    };
+  });
 
   $effect(() => {
     void anchor;
@@ -225,16 +240,14 @@
   }
 </script>
 
-<svelte:window
-  onpointerdown={handleWindowPointerDown}
-  onkeydown={handleWindowKeyDown}
-  onresize={atualizarPosicao}
-/>
+<svelte:window onpointerdown={handleWindowPointerDown} onkeydown={handleWindowKeyDown} onresize={atualizarPosicao} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
 <div
   bind:this={paletteEl}
   class="block-catalog-palette"
+  class:encaixe-abaixo={encaixe !== null}
+  style:width={encaixe ? `${encaixe.largura}px` : undefined}
   role="dialog"
   tabindex="-1"
   aria-label="Catálogo de blocos"
@@ -295,7 +308,7 @@
       <section class="palette-section" aria-label="Blocos recentes">
         <h3 class="palette-section-title">Recentes</h3>
         <div class="palette-grid">
-          {#each recentes as tipo (`recente-${tipo}`)}
+          {#each encaixe ? recentes.slice(0, 3) : recentes as tipo (`recente-${tipo}`)}
             <button
               type="button"
               class="palette-card"
@@ -348,6 +361,17 @@
   </div>
 </div>
 
+{#if encaixe}
+  <!-- Apaga a borda de cima da paleta sob a barra: a junção some. -->
+  <div
+    class="palette-encaixe-junta"
+    aria-hidden="true"
+    style:left={`${encaixe.rect.left + 1}px`}
+    style:top={`${encaixe.rect.bottom - 1}px`}
+    style:width={`${encaixe.rect.width - 2}px`}
+  ></div>
+{/if}
+
 <style>
   .block-catalog-palette {
     position: fixed;
@@ -364,6 +388,44 @@
     box-shadow: var(--shadow-elevated);
     overflow: hidden;
     font-family: var(--font-ui);
+  }
+
+  /* Encaixada na barra do palco (ver `encaixe`): mesma construção do menu Arquivo. */
+  .block-catalog-palette.encaixe-abaixo {
+    --cor-encaixe: #edeef0;
+    max-width: none;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    /* Sombra só para baixo e para os lados: não escurece a junção com a barra. */
+    box-shadow: 0 24px 32px -16px rgb(0 0 0 / 18%);
+  }
+  .block-catalog-palette.encaixe-abaixo .palette-search,
+  .block-catalog-palette.encaixe-abaixo .palette-tabs {
+    background: var(--cor-encaixe);
+  }
+  .block-catalog-palette.encaixe-abaixo .palette-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  :global(.slide-frame .stage-floating-pill[data-paleta-encaixada]) {
+    border-color: var(--line);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    background: #edeef0;
+  }
+  .palette-encaixe-junta {
+    --cor-encaixe: #edeef0;
+    position: fixed;
+    z-index: calc(var(--layer-menu) + 1);
+    pointer-events: none;
+    height: 1px;
+    background: var(--cor-encaixe);
+  }
+  :global(html[data-theme='dark']) .block-catalog-palette.encaixe-abaixo,
+  :global(html[data-theme='dark']) .palette-encaixe-junta {
+    --cor-encaixe: var(--panel);
+  }
+  :global(html[data-theme='dark'] .slide-frame .stage-floating-pill[data-paleta-encaixada]) {
+    background: var(--panel);
   }
 
   .palette-search {
