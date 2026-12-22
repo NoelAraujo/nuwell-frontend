@@ -1961,17 +1961,14 @@
   />{/if}
 
 <style>
-  /* O observador do palco desconta o padding ao calcular a prévia. */
+  /* O dock de layouts flutua sobre o slide, como o painel Estrutura: não
+     reserva espaço no palco, então abrir o dock não desloca nem encolhe o slide. */
   .composition-stage.com-layouts {
     --largura-layouts: 260px;
-    padding-right: calc(var(--largura-layouts) + 76px);
   }
 
   .composition-stage.com-layouts.layouts-abaixo {
     --altura-layouts: min(156px, 32dvh);
-    padding-right: 54px;
-    padding-left: 54px;
-    padding-bottom: calc(var(--altura-layouts) + 24px);
   }
 
   .slide-frame .stage-floating-pill .divisorias-concluir {

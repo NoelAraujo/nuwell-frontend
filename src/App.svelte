@@ -347,12 +347,11 @@
   let estruturaFixada = $state(preferencias.estruturaFixada);
   let stageElement = $state<HTMLElement>();
   let availableStage = $state<StageSize>({ width: 0, height: 0 });
-  let comparandoLayouts = $state(false);
   const stageSize = $derived(
     fitSlideToStage(
       availableStage,
       { width: editor.slideWidthPx, height: editor.slideHeightPx },
-      comparandoLayouts ? Math.min(100, editor.zoom) : editor.zoom,
+      editor.zoom,
       editor.timerEnabled ? STAGE_TIMER_SPACE_PX : 0,
     ),
   );
@@ -383,7 +382,6 @@
     if (!stage) return;
     stageElement = stage;
     const resize = () => {
-      comparandoLayouts = stage.classList.contains('com-layouts');
       const style = getComputedStyle(stage);
       if (header)
         document.documentElement.style.setProperty(

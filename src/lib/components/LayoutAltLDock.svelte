@@ -69,6 +69,10 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import type { LayoutRanqueado } from '../deck/entropia/ranquearLayouts';
+  import { janela } from '../windows/janelas.svelte';
+  import { encaixar, type Retangulo, type Viewport } from '../windows/retangulo';
+  import '../windows/janelas.css';
+  import Icon from './Icon.svelte';
 
   interface Props {
     compacto: boolean;
@@ -170,6 +174,106 @@
     void tick().then(() => painel?.querySelector('.is-ativo')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   }
 
+  // --- Casca flutuante: arrastar pelo cabeçalho, redimensionar pelas bordas ---
+  // Mesmo gesto e mesma conta (`encaixar`) das janelas flutuantes; a geometria
+  // fica no `localStorage` (preferência), então fechar e reabrir volta igual.
+  const memoria = janela('layouts-dock', { largura: 260, altura: 560, minLargura: 200, minAltura: 120 });
+
+  type Borda = 's' | 'e' | 'w' | 'se' | 'sw';
+  const BORDAS: Borda[] = ['s', 'e', 'w', 'se', 'sw'];
+  const NOME_BORDA: Record<Borda, string> = {
+    s: 'pela borda inferior',
+    e: 'pela borda direita',
+    w: 'pela borda esquerda',
+    se: 'pelo canto inferior direito',
+    sw: 'pelo canto inferior esquerdo',
+  };
+
+  function viewport(): Viewport {
+    return { largura: window.innerWidth, altura: window.innerHeight };
+  }
+
+  /** Sem geometria lembrada: à direita do palco (ou em faixa embaixo, no palco estreito). */
+  function geometriaPadrao(): Retangulo {
+    const palco = document.querySelector('.composition-stage')?.getBoundingClientRect();
+    if (!palco) return { x: window.innerWidth - 272, y: 70, largura: 260, altura: 560 };
+    if (compacto) {
+      const altura = Math.min(156, window.innerHeight * 0.32);
+      return { x: palco.left + 10, y: palco.bottom - 8 - altura, largura: palco.width - 20, altura };
+    }
+    return { x: palco.right - 12 - 260, y: palco.top + 14, largura: 260, altura: palco.height - 28 };
+  }
+
+  let retangulo = $state<Retangulo>(
+    untrack(() => encaixar(memoria.geometria ?? geometriaPadrao(), viewport(), memoria.minima)),
+  );
+
+  let gesto: {
+    tipo: 'arrasto' | 'redimensionamento';
+    borda?: Borda;
+    pointerId: number;
+    x: number;
+    y: number;
+    base: Retangulo;
+  } | null = null;
+
+  function iniciarGesto(evento: PointerEvent, tipo: 'arrasto' | 'redimensionamento', borda?: Borda) {
+    if (evento.button !== 0) return;
+    if (tipo === 'arrasto' && evento.target instanceof Element && evento.target.closest('button')) return;
+    evento.preventDefault();
+    try {
+      (evento.currentTarget as HTMLElement).setPointerCapture(evento.pointerId);
+    } catch {
+      return;
+    }
+    gesto = { tipo, borda, pointerId: evento.pointerId, x: evento.clientX, y: evento.clientY, base: { ...retangulo } };
+  }
+
+  function moverGesto(evento: PointerEvent) {
+    if (!gesto || gesto.pointerId !== evento.pointerId) return;
+    evento.preventDefault();
+    const dx = evento.clientX - gesto.x;
+    const dy = evento.clientY - gesto.y;
+    const borda = gesto.borda ?? 'se';
+    const oeste = borda.includes('w');
+    const larguraBruta = gesto.base.largura + (borda.includes('e') ? dx : oeste ? -dx : 0);
+    const largura = oeste ? Math.max(memoria.minima.largura, larguraBruta) : larguraBruta;
+    const proposta =
+      gesto.tipo === 'arrasto'
+        ? { ...gesto.base, x: gesto.base.x + dx, y: gesto.base.y + dy }
+        : {
+            ...gesto.base,
+            x: oeste ? gesto.base.x + gesto.base.largura - largura : gesto.base.x,
+            largura,
+            altura: gesto.base.altura + (borda.includes('s') ? dy : 0),
+          };
+    retangulo = encaixar(proposta, viewport(), memoria.minima);
+  }
+
+  function encerrarGesto(evento: PointerEvent) {
+    if (!gesto || gesto.pointerId !== evento.pointerId) return;
+    const alvo = evento.currentTarget as HTMLElement;
+    if (alvo.hasPointerCapture(evento.pointerId)) alvo.releasePointerCapture(evento.pointerId);
+    gesto = null;
+    memoria.lembrarGeometria(retangulo);
+  }
+
+  /** O viewport mudou: encolhe até caber, sem mexer na preferência gravada. */
+  $effect(() => {
+    const aoMudarViewport = () => {
+      retangulo = encaixar(retangulo, viewport(), memoria.minima);
+    };
+    window.addEventListener('resize', aoMudarViewport);
+    return () => window.removeEventListener('resize', aoMudarViewport);
+  });
+
+  /** Colunas da grade agora (ela acompanha a largura do painel): o passo das setas ↑/↓. */
+  function colunasDaGrade(): number {
+    const grade = painel?.querySelector<HTMLElement>('.alt-l-extras-grid, .alt-l-bar');
+    if (!grade) return 2;
+    return Math.max(1, getComputedStyle(grade).gridTemplateColumns.split(' ').filter(Boolean).length);
+  }
+
   $effect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.altKey && !event.shiftKey && event.code === 'KeyL') {
@@ -211,7 +315,7 @@
       if (expandido && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
         event.preventDefault();
         event.stopPropagation();
-        const passo = compacto ? 4 : 2;
+        const passo = colunasDaGrade();
         moverSelecao(event.key === 'ArrowDown' ? passo : -passo);
       }
     };
@@ -291,11 +395,33 @@
   role="dialog"
   aria-label="Escolher layout do slide"
   data-expanded={expandido ? 'true' : 'false'}
+  style:left={`${retangulo.x}px`}
+  style:top={`${retangulo.y}px`}
+  style:width={`${retangulo.largura}px`}
+  style:height={`${retangulo.altura}px`}
 >
-  <div class="alt-l-cabecalho">
-    <strong>Layouts</strong>
-    <button type="button" class="alt-l-fechar" aria-label="Cancelar prévia de layout" title="Cancelar (Esc)" onclick={oncancel}>×</button>
-  </div>
+  <!-- Alça de arrastar: o cabeçalho inteiro, como no painel Estrutura. O gesto é
+       do ponteiro; pelo teclado o painel segue operável (setas, Enter, Esc). -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <header
+    class="alt-l-cabecalho"
+    onpointerdown={(evento) => iniciarGesto(evento, 'arrasto')}
+    onpointermove={moverGesto}
+    onpointerup={encerrarGesto}
+    onpointercancel={encerrarGesto}
+  >
+    <h2><Icon name="grid" />Layouts</h2>
+    <button
+      type="button"
+      class="icon-control"
+      aria-label="Cancelar prévia de layout"
+      title="Cancelar (Esc)"
+      onclick={oncancel}
+    >
+      <Icon name="close" />
+    </button>
+  </header>
+  <div class="alt-l-corpo">
   <div class="alt-l-bar" role="group" aria-label="Layouts recomendados">
     {#if temRascunho}
       {@render rascunhoButton()}
@@ -327,57 +453,101 @@
       </div>
     </div>
   {/if}
+  </div>
+  {#each BORDAS as borda (borda)}
+    <button
+      type="button"
+      class={`janela-redimensionar borda-${borda}`}
+      aria-label={`Redimensionar o painel de layouts ${NOME_BORDA[borda]}`}
+      title="Arraste para redimensionar"
+      tabindex="-1"
+      onpointerdown={(evento) => iniciarGesto(evento, 'redimensionamento', borda)}
+      onpointermove={moverGesto}
+      onpointerup={encerrarGesto}
+      onpointercancel={encerrarGesto}
+    ></button>
+  {/each}
 
 </div>
 
 <style>
+  /* Mesma casca do painel Estrutura (estrutura.css): borda, raio, sombra e
+     cabeçalho. A rolagem fica no corpo; o cabeçalho é a alça de arrastar. */
   .alt-l-dock {
-    position: absolute;
-    inset: 14px 12px 14px auto;
-    width: var(--largura-layouts);
+    position: fixed;
     box-sizing: border-box;
     z-index: var(--layer-layout-picker);
-    padding: 10px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    overflow: auto;
-    overscroll-behavior: contain;
+    min-height: 0;
     background: var(--panel);
     color: var(--ink);
     border: 1px solid var(--line);
-    border-radius: var(--radius-xl);
+    border-radius: 10px;
     box-shadow: var(--shadow-elevated);
-    scrollbar-width: thin;
+    overflow: hidden;
   }
 
   .alt-l-cabecalho {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding-left: 6px;
-    font-size: var(--font-size-sm);
+    gap: 8px;
+    flex: 0 0 42px;
+    height: 42px;
+    padding: 0 6px 0 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-sunken);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
   }
-
-  .alt-l-fechar {
+  .alt-l-cabecalho:active {
+    cursor: grabbing;
+  }
+  .alt-l-cabecalho h2 {
+    flex: 1;
     display: flex;
-    justify-content: center;
-    border: 0;
-    min-height: 0;
-    width: 28px;
-    height: 28px;
-    background: transparent;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: 700;
+  }
+  .alt-l-cabecalho h2 :global(svg) {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    color: var(--accent);
+  }
+  .alt-l-cabecalho .icon-control {
     color: var(--muted);
-    font-size: 20px;
-    border-radius: var(--radius-control);
-    cursor: pointer;
+  }
+  .alt-l-cabecalho .icon-control:hover:not(:disabled) {
+    background: var(--selected);
+    color: var(--accent);
   }
 
-  .alt-l-fechar:hover { background: var(--surface-hover); }
+  .alt-l-corpo {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
 
+  /* Canto inferior direito com o grip desenhado, como nas outras janelas. */
+  .alt-l-dock :global(.janela-redimensionar.borda-se::after) {
+    display: block;
+  }
+
+  /* A grade acompanha a largura do painel: alargar mostra mais colunas. */
   .alt-l-bar, .alt-l-extras-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     gap: 4px;
   }
 
@@ -387,22 +557,6 @@
     animation: alt-l-rise var(--motion-fast) var(--motion-ease);
   }
 
-  .alt-l-dock.compacto {
-    inset: auto 10px 8px;
-    width: auto;
-    height: var(--altura-layouts);
-    padding: 6px;
-    gap: 4px;
-  }
-
-  .compacto .alt-l-bar, .compacto .alt-l-extras-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .compacto .alt-l-cabecalho { position: absolute; right: 5px; top: 5px; }
-  .compacto .alt-l-cabecalho strong { display: none; }
-  .compacto .alt-l-bar { margin-right: 32px; }
-  .compacto .alt-l-extras { padding-top: 4px; }
 
   .alt-l-item,
   .alt-l-toggle {
@@ -429,6 +583,8 @@
     flex-direction: column;
     gap: 4px;
     min-width: 0;
+    /* Nome em duas linhas ("Comparação e síntese") cresce o item em vez de cortar. */
+    height: auto;
     padding: 4px;
   }
 
