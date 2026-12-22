@@ -607,6 +607,7 @@
 
       <div
         class="selection-box"
+        class:editing-text={editing && block.type === 'texto'}
         class:is-dragging={arrastando}
         class:is-resizing={redimensionando}
         class:is-cutting={cuttingAxis !== null}
@@ -640,7 +641,7 @@
           />
         </div>
 
-        {#if cuttingAxis === null}
+        {#if cuttingAxis === null && !(editing && block.type === 'texto')}
           <!-- 4 faixas invisíveis ao longo da moldura para arrastar qualquer tipo de bloco sem bloquear o miolo -->
           <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
@@ -822,7 +823,7 @@
     position: absolute;
     pointer-events: none;
     border: 2px dashed var(--accent);
-    border-radius: var(--radius-md, 10px);
+    border-radius: 0;
     background: var(--accent-soft, rgba(37, 99, 235, 0.08));
     display: flex;
     align-items: center;
@@ -845,9 +846,13 @@
   .selection-box {
     position: absolute;
     pointer-events: none;
-    border: 1.5px solid var(--accent);
-    border-radius: var(--radius-md, 10px);
+    border: 1px solid var(--accent);
+    border-radius: 0;
     box-sizing: border-box;
+  }
+
+  .selection-box.editing-text {
+    border-color: transparent;
   }
 
   .selection-box.is-dragging {
@@ -917,9 +922,9 @@
     gap: 0;
     pointer-events: auto;
     background: var(--panel, #fff);
-    border: 1.5px solid var(--accent);
-    border-radius: 999px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+    border: 1px solid var(--accent);
+    border-radius: 0;
+    box-shadow: none;
     z-index: var(--layer-slide-chrome);
     transition: transform 100ms ease, background-color 100ms ease;
   }

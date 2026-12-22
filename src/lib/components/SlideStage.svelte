@@ -418,7 +418,55 @@
     });
   }
 
+  let ignorarCliqueDoLaco = false;
+
+  function cliqueNoPalco(event: MouseEvent) {
+    if (ignorarCliqueDoLaco && event.detail) {
+      ignorarCliqueDoLaco = false;
+      event.stopPropagation();
+      event.preventDefault();
+      return;
+    }
+    if (somenteLeitura || editMode || inlineEditBlock || editor.swapActive || ajustandoDivisorias ||
+        previaExperimental || !(event.target instanceof Element) || !preview) return;
+    const bloco = event.target.closest<HTMLElement>('[data-block]');
+    const id = bloco?.dataset.block;
+    if (!id || event.target.closest('button, a, input, textarea, select, math-field, [contenteditable]')) return;
+    if (!event.ctrlKey && !event.metaKey) {
+      multiSelectedIds = [];
+      return;
+    }
+    event.stopPropagation();
+    event.preventDefault();
+    const atuais: BlockId[] = multiSelectedIds.length ? multiSelectedIds : toolBlock ? [toolBlock.id] : [];
+    const ids = atuais.includes(id) ? atuais.filter((outro) => outro !== id) : [...atuais, id];
+    toolTarget = null;
+    selecaoSemContorno = editor.selectedBlock;
+    multiSelectedIds = ids.length > 1 ? ids : [];
+    if (ids.length === 1) selectForTools(editor.slide.id, ids[0]!);
+    if (ids.length > 1) {
+      const palco = preview.getBoundingClientRect();
+      const caixa = bloco!.getBoundingClientRect();
+      multiBarPos = { leftPct: (caixa.left + caixa.width / 2 - palco.left) * 100 / palco.width,
+        topPct: (caixa.top - palco.top) * 100 / palco.height };
+    }
+  }
+
+  function caixasDoLaco(el: HTMLElement): DOMRect[] {
+    const formula = el.querySelector('[data-equacao-latex] .latex-math');
+    if (formula) return [formula.getBoundingClientRect()];
+    const texto = el.querySelector(':scope > p, :scope > h1');
+    if (texto && (el.dataset.blockType === 'texto' || el.dataset.blockType === 'titulo')) {
+      const intervalo = document.createRange();
+      intervalo.selectNodeContents(texto);
+      const caixas = Array.from(intervalo.getClientRects()).filter((r) => r.width && r.height);
+      if (caixas.length) return caixas;
+    }
+    return [el.getBoundingClientRect()];
+  }
+
   function iniciarLacoOuCriacao(event: PointerEvent) {
+    ignorarCliqueDoLaco = false;
     if (
       somenteLeitura ||
       editMode ||
@@ -433,7 +481,9 @@
     const target = event.target as Element | null;
     if (
       !target ||
-      (!armedType && target.closest('[data-block]')) ||
+      target.closest('a,input,textarea,select,math-field,[contenteditable="true"]') ||
+      (!armedType && target.closest('[data-block]') &&
+        (event.shiftKey || !target.closest('[data-block-type="equacao"],[data-block-type="texto"]'))) ||
       target.closest('.pilula-colagem') ||
       target.closest('.block-quick-pill') ||
       target.closest('.stage-free-overlay') ||
@@ -456,18 +506,25 @@
       event.preventDefault();
       event.stopPropagation();
     }
+    const inicioEmBloco = target.closest('[data-block]');
+    if (!criar && !inicioEmBloco) event.preventDefault();
     const pRect = preview.getBoundingClientRect();
     const startX = event.clientX;
     const startY = event.clientY;
     let moveu = false;
 
-    if (!criar) {
+    if (!criar && !inicioEmBloco) {
       multiSelectedIds = [];
       toolTarget = null;
     }
 
     const onMove = (ev: PointerEvent) => {
       if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+      if (!moveu && !criar) {
+        toolTarget = null;
+        selecaoSemContorno = editor.selectedBlock;
+        window.getSelection()?.removeAllRanges();
+      }
       moveu = true;
       const x0 = Math.max(0, Math.min(startX, ev.clientX) - pRect.left);
       const y0 = Math.max(0, Math.min(startY, ev.clientY) - pRect.top);
@@ -491,9 +548,10 @@
         let minL = Infinity;
         let maxR = -Infinity;
         let minT = Infinity;
-        for (const el of preview.querySelectorAll<HTMLElement>('[data-block]')) {
+        for (const el of preview.querySelectorAll<HTMLElement>('.deck-content > [data-block]:not([hidden])')) {
           const r = el.getBoundingClientRect();
-          if (!(r.right < selLeft || r.left > selRight || r.bottom < selTop || r.top > selBottom)) {
+          if (caixasDoLaco(el).some((c) => c.width && c.height && c.right > selLeft &&
+              c.left < selRight && c.bottom > selTop && c.top < selBottom)) {
             const id = el.dataset.block;
             if (id) {
               hits.push(id);
@@ -518,6 +576,7 @@
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       lacoVisual = null;
+      if (moveu && !criar) ignorarCliqueDoLaco = true;
 
       if (criar && tipoCriar) {
         const contentEl = preview?.querySelector<HTMLElement>('.deck-content') ?? preview;
@@ -1594,6 +1653,7 @@
       class:is-armed={Boolean(armedType)}
       id="main-preview"
       style:--deck-content-scale={contentScale.css}
+      onclickcapture={cliqueNoPalco}
       onpointerdown={iniciarLacoOuCriacao}
       ondblclick={criarTextoNoVazio}
     >
@@ -1602,6 +1662,7 @@
         bind:this={slideView}
         slide={previaExperimental ? { ...editor.slide, grid: previaExperimental } : editor.slide}
         {selecaoExperimental}
+        selecionadosNoPalco={multiSelectedIds}
         {ajustandoDivisorias}
         equationNumbers={numeracaoEquacoes}
         swap={!somenteLeitura &&
@@ -1705,7 +1766,7 @@
             fechar={() => menuColagem = null} />
         {/key}
       {/if}
-      {#if !somenteLeitura && multiSelectedIds.length >= 2}
+      {#if !somenteLeitura && !lacoVisual && multiSelectedIds.length >= 2}
         <MultiSelectBar
           count={multiSelectedIds.length}
           unificacao={resultadoUnificacao}
@@ -2212,20 +2273,30 @@
     padding: 0 12px;
   }
 
+  .main-preview :global(.deck-content > .selecionado-no-palco) {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+    border-radius: 0;
+  }
+
+  .main-preview :global(.deck-content > .is-selectable:not(:has([contenteditable="true"]))) {
+    user-select: none;
+  }
+
   .stage-select-marquee {
     position: absolute;
-    border: 1.5px solid var(--accent);
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-    border-radius: var(--radius-xs);
+    border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+    border-radius: 0;
     pointer-events: none;
     z-index: var(--layer-drag-preview);
   }
 
   .stage-create-marquee {
     position: absolute;
-    border: 1.5px dashed var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    border-radius: var(--radius-md);
+    border: 1px dashed var(--accent);
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
+    border-radius: 0;
     pointer-events: none;
     z-index: var(--layer-drag-preview);
   }

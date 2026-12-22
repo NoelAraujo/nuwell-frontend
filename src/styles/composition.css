@@ -2917,6 +2917,15 @@
   box-shadow: none;
   background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
+/* A moldura de manipulação já sinaliza a seleção. O texto fica limpo ao digitar. */
+.composition-stage .main-preview:has(.selection-box) .deck-content > .is-selected {
+  outline: none;
+}
+.composition-stage .main-preview .content-edit-mode .d-intro .inline-content-field {
+  border: 0;
+  background: transparent;
+  caret-color: var(--accent);
+}
 .composition-stage .main-preview .content-edit-mode .inline-content-field:empty::before {
   content: 'Digite aqui';
   color: var(--muted);

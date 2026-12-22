@@ -558,8 +558,8 @@
     background: var(--panel);
     color: var(--ink);
     border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    box-shadow: var(--shadow-float);
+    border-radius: var(--radius-xs);
+    box-shadow: var(--shadow-control);
     font-family: var(--font-ui);
     font-size: 13px;
     line-height: 1.2;
@@ -645,7 +645,7 @@
     margin: 0;
     padding: 0 9px;
     border: 0;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-xs);
     background: transparent;
     color: var(--ink);
     font-family: inherit;
@@ -750,7 +750,7 @@
     margin: 0;
     padding: 0 26px 0 10px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-xs);
     background-color: var(--surface-sunken, var(--panel));
     color: var(--ink);
     font-family: inherit;
@@ -778,7 +778,7 @@
     margin: 0;
     padding: 0 10px;
     border: 0;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-xs);
     background: transparent;
     color: var(--ink);
     font-family: inherit;
@@ -837,7 +837,7 @@
     margin: 0;
     padding: 0;
     border: 0;
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-xs);
     background: transparent;
     color: var(--ink);
     cursor: pointer;

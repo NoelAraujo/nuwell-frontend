@@ -46,6 +46,7 @@ export interface Props {
   highlight?: BlockId | null;
   /** Bloco selecionado na árvore, com contorno persistente no palco. */
   selected?: BlockId | null;
+  selecionadosNoPalco?: readonly BlockId[];
   /** Clique no palco: sincroniza slide, bloco e foco na árvore Estrutura. */
   onblockselect?: (slideId: number, blockId: BlockId) => void;
   /** Duplo clique no palco: inicia a edição do bloco selecionado. */

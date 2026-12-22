@@ -120,6 +120,7 @@
     onvaga,
     highlight = null,
     selected = null,
+    selecionadosNoPalco = [],
     onblockselect,
     onblockedit,
     onblockconfigure,
@@ -794,7 +795,8 @@
     if (swap?.source === id) classes.push('swap-source');
     if (swap?.target === id) classes.push('swap-target');
     if (highlight === id) classes.push('is-highlighted');
-    if (selected === id) classes.push('is-selected');
+    if (selecionadosNoPalco.includes(id)) classes.push('selecionado-no-palco');
+    else if (selected === id) classes.push('is-selected');
     if (onblockselect && !swap && !editingBlock(block.id)) classes.push('is-selectable');
     if (dragging === id) classes.push('is-dragging');
     if (flashing === id) classes.push('is-flashing');

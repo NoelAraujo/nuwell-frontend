@@ -87,6 +87,39 @@ $$x = \frac{-b \pm \sqrt{\Delta}}{2a}$$`;
         }
       }
     }
+    // Reproduz a seleção da coluna de fórmulas sem incluir as explicações à esquerda.
+    await page.evaluate(async () => {
+      const { editor } = await import('/src/lib/state/editor.svelte.ts');
+      editor.clearSlides();
+      editor.removeBlock('title');
+    });
+    await page.evaluate((texto) => navigator.clipboard.writeText(texto), exemplo);
+    await page.keyboard.press('Control+v');
+    await palco.locator('[data-block-type="equacao"]').nth(2).waitFor({ timeout: 4000 });
+    await page.evaluate(async () => {
+      const { editor } = await import('/src/lib/state/editor.svelte.ts');
+      editor.applyLayout('columns');
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('#main-preview .pilula-colagem'));
+    await page.evaluate(async () => {
+      await Promise.allSettled(document.querySelector('#main-preview').getAnimations({ subtree: true })
+        .filter((a) => a.effect.getTiming().iterations === 1).map((a) => a.finished));
+    });
+    const formulas = palco.locator('[data-equacao-latex] .latex-math');
+    const a = await formulas.first().boundingBox();
+    const b = await formulas.last().boundingBox();
+    const x = a.x + a.width / 2;
+    await page.mouse.move(x, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 - 24, b.y + b.height / 2, { steps: 12 });
+    await page.mouse.up();
+    const selecionados = palco.locator('.selecionado-no-palco');
+    assert.deepEqual(await selecionados.evaluateAll((els) => els.map((e) => e.dataset.blockType)),
+      ['equacao', 'equacao', 'equacao']);
+    assert.equal(await page.evaluate(() => getSelection().toString()), '');
+    await formulas.last().click({ modifiers: ['Control'], timeout: 3000 });
+    assert.equal(await selecionados.count(), 2);
   } finally {
     await browser?.close();
     await server?.close();

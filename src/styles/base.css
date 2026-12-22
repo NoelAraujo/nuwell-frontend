@@ -323,6 +323,9 @@ a {
 .deck-slide .d-title[data-sem-subtitulo] p {
   display: none;
 }
+.deck-content > .d-intro.is-free-pos {
+  border-radius: 0;
+}
 .d-intro {
   grid-column: 2/5;
   grid-row: 1;
