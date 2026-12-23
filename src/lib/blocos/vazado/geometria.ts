@@ -8,6 +8,8 @@ export interface EntradaGeometriaTextoVazado {
   largurasLinhasPx: readonly number[];
   tamanhoCqw: number;
   larguraMaxima: number;
+  /** Altura do texto no tamanho pedido. Presente: o texto também satura na altura e não sai do quadro. */
+  alturaTextoPx?: number;
   posicaoVertical: number;
   alinhamento: AlinhamentoVazado;
 }
@@ -63,6 +65,9 @@ function entradaValida(entrada: EntradaGeometriaTextoVazado): boolean {
   );
 }
 
+/** Fração da altura do quadro que o texto pode ocupar. */
+const OCUPACAO_MAXIMA_ALTURA = 0.94;
+
 export function calcularGeometriaTextoVazado(entrada: EntradaGeometriaTextoVazado): GeometriaTextoVazado | null {
   if (!entradaValida(entrada)) return null;
   const { larguraQuadro, alturaQuadro, largurasLinhasPx, tamanhoCqw, larguraMaxima, posicaoVertical, alinhamento } =
@@ -70,11 +75,19 @@ export function calcularGeometriaTextoVazado(entrada: EntradaGeometriaTextoVazad
 
   const larguraMaximaPx = larguraQuadro * larguraMaxima;
   const maiorLinhaPx = Math.max(...largurasLinhasPx);
-  const escala = maiorLinhaPx > larguraMaximaPx && maiorLinhaPx > 0 ? larguraMaximaPx / maiorLinhaPx : 1;
+  const escalaLargura = maiorLinhaPx > larguraMaximaPx && maiorLinhaPx > 0 ? larguraMaximaPx / maiorLinhaPx : 1;
+  const { alturaTextoPx } = entrada;
+  const limita = alturaTextoPx !== undefined && Number.isFinite(alturaTextoPx) && alturaTextoPx > 0;
+  const escala = limita
+    ? Math.min(escalaLargura, (alturaQuadro * OCUPACAO_MAXIMA_ALTURA) / alturaTextoPx)
+    : escalaLargura;
+  // Perto da borda, o centro recua o necessário para o texto inteiro ficar no quadro.
+  const meiaAltura = limita ? (alturaTextoPx * escala) / 2 : 0;
+  const centroPedido = alturaQuadro * posicaoVertical;
   return {
     tamanhoCqw: tamanhoCqw * escala,
     larguraMaximaPx,
-    centroYpx: alturaQuadro * posicaoVertical,
+    centroYpx: limita ? Math.min(alturaQuadro - meiaAltura, Math.max(meiaAltura, centroPedido)) : centroPedido,
     alinhamento,
   };
 }

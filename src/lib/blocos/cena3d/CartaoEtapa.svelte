@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { limitarConteudo } from '../../actions/limitarConteudo';
+  import { contentScale } from '../../zoom/contentScale.svelte';
   import { idioma } from '../../state/idioma.svelte';
   import { preencherCartao, type ConteudoDoCartao } from './cartao.ts';
 
@@ -16,6 +18,12 @@
 
 <aside
   class="cena3d-cartao"
+  class:satura={!contentScale.conteudoPodePassar}
+  use:limitarConteudo={{
+    ativo: !contentScale.conteudoPodePassar,
+    escala: contentScale.value,
+    conteudo: JSON.stringify(conteudo),
+  }}
   aria-live={anunciar ? 'polite' : undefined}
   bind:this={cartao}
   bind:offsetHeight={altura}

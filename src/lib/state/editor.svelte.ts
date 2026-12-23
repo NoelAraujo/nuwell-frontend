@@ -309,6 +309,7 @@ class Editor {
       acento: accent.value,
       escalaConteudo: contentScale.value,
       alturaAcompanha: contentScale.alturaAcompanha,
+      conteudoPodePassar: contentScale.conteudoPodePassar,
       transicao: presentationMotion.transition,
       velocidadeTransicao: presentationMotion.transitionSpeed,
       animacao: presentationMotion.animation,
@@ -344,7 +345,7 @@ class Editor {
   #adotarConfiguracoesDoDeck(cfg?: ConfiguracoesDoDeck) {
     tema.aplicarDoDeck(cfg?.tema);
     accent.aplicarDoDeck(cfg?.acento);
-    contentScale.aplicarDoDeck(cfg?.escalaConteudo, cfg?.alturaAcompanha);
+    contentScale.aplicarDoDeck(cfg?.escalaConteudo, cfg?.alturaAcompanha, cfg?.conteudoPodePassar);
     presentationMotion.aplicarDoDeck({
       transicao: cfg?.transicao,
       velocidadeTransicao: cfg?.velocidadeTransicao,

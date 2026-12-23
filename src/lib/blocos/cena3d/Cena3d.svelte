@@ -351,7 +351,7 @@
     text-align: center;
     background: color-mix(in srgb, currentColor 6%, transparent);
     font-weight: 600;
-    font-size: calc(22px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
+    font-size: min(calc(22px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)), 14cqmin);
     opacity: 0.7;
   }
   .imagem,
@@ -396,7 +396,7 @@
     gap: 8px;
     max-width: calc(100% - 20px);
     padding: 5px 11px;
-    font-size: calc(13px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
+    font-size: min(calc(13px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)), max(11px, 6cqmin));
     color: #1c2540;
     background: rgb(255 255 255 / 0.92);
     border: 1px solid #c9d1e4;

@@ -45,6 +45,7 @@ export interface ConfiguracoesDoDeck {
   acento?: string;
   escalaConteudo?: number;
   alturaAcompanha?: boolean;
+  conteudoPodePassar?: boolean;
   transicao?: SlideTransition;
   velocidadeTransicao?: number;
   animacao?: SlideAnimationSettings;
@@ -65,6 +66,7 @@ export const CONFIG_DECK_PADRAO = {
   acento: 'petroleo',
   escalaConteudo: ZOOM_DEFAULT,
   alturaAcompanha: true,
+  conteudoPodePassar: false,
   transicao: 'fade' as SlideTransition,
   velocidadeTransicao: 1,
   animacao: DEFAULT_ANIMATION_SETTINGS,
@@ -176,6 +178,9 @@ export function configuracoesDoDeckNoArquivo(cfg?: ConfiguracoesDoDeck): Configu
   }
   if (cfg.alturaAcompanha !== undefined && cfg.alturaAcompanha !== CONFIG_DECK_PADRAO.alturaAcompanha) {
     saida.alturaAcompanha = cfg.alturaAcompanha;
+  }
+  if (cfg.conteudoPodePassar !== undefined && cfg.conteudoPodePassar !== CONFIG_DECK_PADRAO.conteudoPodePassar) {
+    saida.conteudoPodePassar = cfg.conteudoPodePassar;
   }
   if (cfg.transicao && cfg.transicao !== CONFIG_DECK_PADRAO.transicao) saida.transicao = cfg.transicao;
   if (cfg.velocidadeTransicao !== undefined) {

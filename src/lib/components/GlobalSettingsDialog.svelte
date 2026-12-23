@@ -1088,6 +1088,23 @@
                 <span></span>
               </button>
             </div>
+            <div id="global-content-overflow-row" class="settings-row">
+              <div>
+                <b>{t('settings.contentMayOverflow')}</b>
+                <p>{t('settings.contentMayOverflowHelp')}</p>
+              </div>
+              <button
+                class="settings-switch"
+                type="button"
+                id="global-conteudo-pode-passar"
+                role="switch"
+                aria-label={t('settings.contentMayOverflow')}
+                aria-checked={contentScale.conteudoPodePassar}
+                onclick={() => contentScale.toggleConteudoPodePassar()}
+              >
+                <span></span>
+              </button>
+            </div>
             <div id="global-scroll-before-advance-row" class="settings-row">
               <div>
                 <b>{t('settings.scrollBeforeAdvance')}</b>

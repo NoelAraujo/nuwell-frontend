@@ -347,7 +347,14 @@
       const caracteres = Array.from(linha).length;
       return contexto.measureText(linha).width + Math.max(0, caracteres - 1) * espacamento;
     });
+    const maiorLinha = Math.max(
+      tamanhoBasePx,
+      ...linhas.map((_, indice) => ((formulas[indice]?.height ?? 0) * tamanhoBasePx) / 15),
+    );
     const resultado = calcularGeometriaTextoVazado({
+      alturaTextoPx: contentScale.conteudoPodePassar
+        ? undefined
+        : (linhas.length - 1) * tamanhoBasePx * 1.15 + maiorLinha,
       larguraQuadro,
       alturaQuadro,
       largurasLinhasPx: larguras,
@@ -428,7 +435,14 @@
   });
 
   $effect(() => {
-    const assinatura = JSON.stringify([dados.texto, dados.visual, contentScale.value, projeto, formulas]);
+    const assinatura = JSON.stringify([
+      dados.texto,
+      dados.visual,
+      contentScale.value,
+      contentScale.conteudoPodePassar,
+      projeto,
+      formulas,
+    ]);
     void assinatura;
     if (!quadro) return;
     let ativo = true;

@@ -217,6 +217,11 @@
   });
 
   const rolagem = $derived(!sangria && !visualizacaoUnica && alturaAcompanha);
+  /**
+   * O bloco pode crescer na vertical? Com posição livre ele fica fora da grade: crescer não empurra ninguém, só cobre o
+   * vizinho. Por isso mantém a caixa desenhada e o texto satura nela, salvo a opção global "texto pode passar do bloco".
+   */
+  const blocoCresce = (block: Block) => rolagem && (!block.pos || contentScale.conteudoPodePassar);
   const rolagemDaGrade = $derived(slide.grid.rolagem ?? (slide.layout === 'coluna' && slide.grid.vagas === undefined));
   const linhasAutomaticas = $derived(rolagem && rolagemDaGrade);
   const grid = $derived(cssDaGrade({ ...slide.grid, rolagem: linhasAutomaticas }, rolagem));
@@ -475,7 +480,7 @@
       // A rolagem de slides (padrão) solta a ALTURA: o conteúdo cresce para baixo. Na
       // largura o encaixe continua necessário — sem ele a equação longa transbordava a
       // coluna em qualquer escala, porque o fator ficava preso em 1.
-      eixo: rolagem ? ('largura' as const) : ('ambos' as const),
+      eixo: blocoCresce(block) ? ('largura' as const) : ('ambos' as const),
       escala: escalaEfetiva,
       conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock]),
     };
@@ -818,7 +823,8 @@
         'formas',
         'dispositivo',
       ].includes(block.type);
-      const regraAltura = alturaFixa ? `height: ${h}%` : `min-height: ${h}%`;
+      const regraAltura =
+        alturaFixa || !contentScale.conteudoPodePassar ? `height: ${h}%; min-height: 0` : `min-height: ${h}%`;
       return `position: absolute; grid-area: auto; left: ${x}%; top: ${y}%; width: ${w}%; ${regraAltura}; z-index: var(--layer-stage-timer)`;
     }
     return !sangria || sempreGrade ? `grid-area: ${block.id}` : '';
@@ -1088,7 +1094,7 @@
             {...blockAttributes(block)}
             use:limitarConteudo={{
               ativo:
-                !rolagem &&
+                !blocoCresce(block) &&
                 !sangria &&
                 block.type !== 'timeline' &&
                 block.type !== 'vazado' &&
@@ -1138,7 +1144,7 @@
           <section
             {...blockAttributes(block)}
             use:limitarConteudo={{
-              ativo: !rolagem && !urlEmbutida,
+              ativo: !blocoCresce(block) && !urlEmbutida,
               escala: escalaEfetiva,
               conteudo: JSON.stringify([block, slide.contentScale, editMode, inlineEditBlock, Boolean(urlEmbutida)]),
             }}
@@ -1262,7 +1268,7 @@
               ? undefined
               : Math.min(eventoTimeline, Math.max(0, block.data.eventos.length - 1))}
           {@const posicao = fixado ?? etapa}
-          <section {...blockAttributes(block)} data-timeline-grow={rolagem || undefined}>
+          <section {...blockAttributes(block)} data-timeline-grow={blocoCresce(block) || undefined}>
             {#if temArea(block)}
               <Timeline
                 dados={inteira
@@ -1324,7 +1330,7 @@
             {/if}
           </section>
         {:else if block.type === 'cena3d'}
-          <section {...blockAttributes(block)} data-cena3d-grow={rolagem || undefined}>
+          <section {...blockAttributes(block)} data-cena3d-grow={blocoCresce(block) || undefined}>
             {#if temArea(block)}
               <Cena3d
                 dados={block.data}
@@ -1346,6 +1352,7 @@
               dados={block.data}
               {projeto}
               editavel={!presentation && !ariaHidden && !swap}
+              cresce={blocoCresce(block)}
               idioma={idioma.atual}
               onatualizar={(proximo) => {
                 const alvo = slide.blocks.find((b) => b.id === block.id && b.type === 'video');
@@ -1355,10 +1362,15 @@
           </section>
         {:else if block.type === 'relogio'}
           <section {...blockAttributes(block)}>
-            <RelogioBloco dados={block.data} interativo={!ariaHidden && !swap} idioma={idioma.atual} />
+            <RelogioBloco
+              dados={block.data}
+              interativo={!ariaHidden && !swap}
+              idioma={idioma.atual}
+              cresce={blocoCresce(block)}
+            />
           </section>
         {:else if block.type === 'comparacao'}
-          <section {...blockAttributes(block)} data-comparison-grow={rolagem || undefined}>
+          <section {...blockAttributes(block)} data-comparison-grow={blocoCresce(block) || undefined}>
             {#if temArea(block)}<Comparacao
                 dados={block.data}
                 {projeto}
@@ -1389,7 +1401,7 @@
               />{/if}
           </section>
         {:else if block.type === 'objeto3d'}
-          <section {...blockAttributes(block)} data-object3d-grow={rolagem || undefined}>
+          <section {...blockAttributes(block)} data-object3d-grow={blocoCresce(block) || undefined}>
             {#if temArea(block)}<Objeto3d
                 dados={block.data}
                 {projeto}
@@ -1404,7 +1416,7 @@
               />{/if}
           </section>
         {:else if block.type === 'dispositivo'}
-          <section {...blockAttributes(block)} data-device-grow={rolagem || undefined}>
+          <section {...blockAttributes(block)} data-device-grow={blocoCresce(block) || undefined}>
             {#if temArea(block)}<Dispositivo
                 dados={block.data}
                 {projeto}
@@ -1421,7 +1433,7 @@
           <section
             {...blockAttributes(block)}
             use:limitarConteudo={{
-              ativo: !rolagem,
+              ativo: !blocoCresce(block),
               escala: escalaEfetiva,
               conteudo: JSON.stringify([block, slide.contentScale, editMode, progressoDaAtividade?.summary]),
             }}

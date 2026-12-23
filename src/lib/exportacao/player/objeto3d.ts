@@ -24,7 +24,7 @@ function montarRotulos(host: HTMLElement, dados: DadosObjeto3d) {
     texto.style.cssText = 'position:absolute;width:max-content;max-width:40%;overflow-wrap:anywhere;' +
       'background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px;' +
       'padding:.35em .6em;pointer-events:none;visibility:hidden;' +
-      'font-size:calc(14px * var(--deck-slide-content-scale,1) * var(--deck-content-scale,1));' +
+      'font-size:min(calc(14px * var(--deck-slide-content-scale,1) * var(--deck-content-scale,1)),max(10px,8cqmin));' +
       'transform:translate(min(0px,calc(var(--espaco-x) - 100%)),min(0px,calc(var(--espaco-y) - 100%)));';
     texto.style.left = `${rotulo.caixa.x * 100}%`;
     texto.style.top = `${rotulo.caixa.y * 100}%`;

@@ -8,8 +8,12 @@
   max-width: 18em;
   padding: 0.5em 0.85em;
   font:
-    600 calc(var(--letra-do-pin, 14px) * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)) / 1.3
-      system-ui,
+    600
+      min(
+        calc(var(--letra-do-pin, 14px) * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)),
+        max(9px, 6cqmin)
+      ) /
+      1.3 system-ui,
     sans-serif;
   color: #1c2540;
   background: rgb(255 255 255 / 0.97);

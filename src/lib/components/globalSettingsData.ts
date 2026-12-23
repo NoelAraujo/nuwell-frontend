@@ -435,6 +435,13 @@ export function buildSearchIndex({
     },
     {
       section: 'projection',
+      label: t('settings.contentMayOverflow'),
+      target: 'global-conteudo-pode-passar',
+      terms:
+        'zoom saturar cortar texto sobrepor sobreposição overlap blocos livres posição caixa crescer camada z-index free blocks grow',
+    },
+    {
+      section: 'projection',
       label: t('settings.scrollBeforeAdvance'),
       target: 'global-scroll-before-advance',
       terms: 'rolar scroll rolagem avançar passar slide etapa setas teclado overflow',

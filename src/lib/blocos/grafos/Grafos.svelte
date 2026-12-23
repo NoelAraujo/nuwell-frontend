@@ -184,7 +184,7 @@
   data-grafos-plano={dados.plano}
 >
   {#if usarWebGL}
-    <div class="grafos-palco">
+    <div class="grafos-palco" class:com-titulo={Boolean(dados.titulo) && !apresentacao}>
       {#if dados.titulo && !apresentacao}
         <div class="grafos-titulo" title={dados.titulo}>{dados.titulo}</div>
       {/if}
@@ -385,7 +385,8 @@
     position: relative;
     width: 100%;
     height: 100%;
-    min-height: 180px;
+    /* Num bloco mais baixo que isso, acompanha o bloco: a barra de status era cortada. */
+    min-height: min(180px, 100%);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -396,6 +397,8 @@
     min-height: 0;
     width: 100%;
   }
+    /* Rótulos e título saturam numa fração da altura do bloco, para o zoom não cobrir o grafo. */
+    container-type: size;
   .grafos-canvas {
     width: 100%;
     height: 100%;
@@ -409,6 +412,13 @@
     overflow: hidden;
   }
   .grafos-rotulos :global(.grafo-rotulo-v),
+  /* O título ocupa uma faixa própria: por cima do grafo, os vértices do topo o cobriam. */
+  .com-titulo .grafos-canvas,
+  .com-titulo .grafos-rotulos {
+    position: absolute;
+    inset: calc(14px + 1.4 * min(0.95em * var(--content-scale, 1), 11cqh)) 0 0;
+    height: calc(100% - 14px - 1.4 * min(0.95em * var(--content-scale, 1), 11cqh));
+  }
   .grafos-rotulos :global(.grafo-rotulo-p) {
     position: absolute;
     transform: translate(-50%, -50%);
@@ -417,13 +427,13 @@
     line-height: 1.15;
     padding: 2px 6px;
     border-radius: 5px;
-    font-size: calc(0.72em * var(--content-scale, 1));
+    font-size: min(calc(0.72em * var(--content-scale, 1)), 10cqh);
     background: color-mix(in srgb, var(--surface, #ffffff) 86%, transparent);
     color: var(--ink, #152443);
     box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
   }
   .grafos-rotulos :global(.grafo-rotulo-p) {
-    font-size: calc(0.64em * var(--content-scale, 1));
+    font-size: min(calc(0.64em * var(--content-scale, 1)), 9cqh);
     font-weight: 600;
   }
   .grafos-rotulos :global(.ativo) {
@@ -436,7 +446,7 @@
     transform: translateX(-50%);
     pointer-events: none;
     font-weight: 700;
-    font-size: calc(0.95em * var(--content-scale, 1));
+    font-size: min(calc(0.95em * var(--content-scale, 1)), 11cqh);
     padding: 3px 12px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--surface, #ffffff) 80%, transparent);

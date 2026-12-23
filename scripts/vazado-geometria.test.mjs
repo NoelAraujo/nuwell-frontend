@@ -60,3 +60,20 @@ test('não aumenta fonte de texto curto e rejeita medidas ou frações inválida
   assert.equal(calcularGeometriaTextoVazado({ ...entrada, larguraMaxima: 1.1 }), null);
   assert.equal(calcularGeometriaTextoVazado({ ...entrada, largurasLinhasPx: [NaN] }), null);
 });
+
+test('com a altura do texto, satura também na vertical e mantém o texto dentro do quadro', () => {
+  const entrada = {
+    larguraQuadro: 1000,
+    alturaQuadro: 200,
+    largurasLinhasPx: [300, 300],
+    tamanhoCqw: 20,
+    larguraMaxima: 0.9,
+    posicaoVertical: 1,
+    alinhamento: 'centro',
+    alturaTextoPx: 376,
+  };
+  const geometria = calcularGeometriaTextoVazado(entrada);
+  assert.equal(geometria?.tamanhoCqw, 10);
+  assert.equal(geometria?.centroYpx, 106);
+  assert.equal(calcularGeometriaTextoVazado({ ...entrada, alturaTextoPx: 100 })?.tamanhoCqw, 20);
+});

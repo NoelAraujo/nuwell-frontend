@@ -179,6 +179,9 @@ const strings = {
     'settings.textHeight': 'Permitir rolagem no slide',
     'settings.textHeightHelp':
       'Ligado, os blocos podem crescer e o slide rola. Desligado, textos e imagens ficam limitados à área do slide, sem rolagem vertical.',
+    'settings.contentMayOverflow': 'Texto pode passar do tamanho do bloco',
+    'settings.contentMayOverflowHelp':
+      'Desligado, o texto cresce com o zoom só até encher o bloco. Ligado, continua crescendo: blocos livres aumentam e podem cobrir os vizinhos, e blocos com fundo, relógio ou linha do tempo podem cortar o texto.',
     'settings.scrollBeforeAdvance': 'Rolar antes de avançar',
     'settings.scrollBeforeAdvanceHelp':
       'As setas rolam o conteúdo excedente antes de avançar ou voltar uma etapa ou slide.',
@@ -672,6 +675,9 @@ const strings = {
     'settings.textHeight': 'Allow scrolling within slides',
     'settings.textHeightHelp':
       'When enabled, blocks can grow and the slide scrolls. When disabled, text and images stay within the slide area, without vertical scrolling.',
+    'settings.contentMayOverflow': 'Text can exceed the block size',
+    'settings.contentMayOverflowHelp':
+      'When disabled, zooming in grows the text only until it fills the block. When enabled, it keeps growing: free blocks expand and may cover their neighbors, and background, clock or timeline blocks may crop the text.',
     'settings.scrollBeforeAdvance': 'Scroll before advancing',
     'settings.scrollBeforeAdvanceHelp': 'Arrow keys scroll overflowing content before moving to another step or slide.',
     'settings.accentDescription':

@@ -1,14 +1,19 @@
 <script lang="ts">
+  import { limitarConteudo } from '../../actions/limitarConteudo';
+  import { contentScale } from '../../zoom/contentScale.svelte';
   import { DURACAO_PADRAO_RELOGIO, type DadosRelogio } from './modelo';
 
   let {
     dados,
     interativo = true,
     idioma = 'pt-BR',
+    cresce = false,
   }: {
     dados: DadosRelogio;
     interativo?: boolean;
     idioma?: 'pt-BR' | 'en-US';
+    /** A linha da grade acompanha a altura do conteúdo: só a largura limita o texto. */
+    cresce?: boolean;
   } = $props();
 
   const ingles = $derived(idioma === 'en-US');
@@ -102,7 +107,17 @@
   }
 </script>
 
-<div class="d-relogio-block" class:is-finished={encerrado} data-relogio-modo={dados.modo}>
+<div
+  class="d-relogio-block"
+  class:is-finished={encerrado}
+  data-relogio-modo={dados.modo}
+  use:limitarConteudo={{
+    ativo: !contentScale.conteudoPodePassar,
+    escala: contentScale.value,
+    eixo: cresce ? 'largura' : 'ambos',
+    conteudo: JSON.stringify([dados, encerrado, interativo]),
+  }}
+>
   {#if dados.titulo?.trim()}
     <p class="d-relogio-titulo">{dados.titulo}</p>
   {/if}

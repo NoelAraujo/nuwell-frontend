@@ -569,6 +569,8 @@
 <style>
   .objeto3d {
     position: relative;
+    /* Avisos, botões e rótulos saturam numa fração do bloco (`cqmin`), para o zoom não cortá-los. */
+    container-type: size;
     isolation: isolate;
     width: 100%;
     height: 100%;
@@ -618,7 +620,7 @@
     padding: 16px;
     text-align: center;
     background: color-mix(in srgb, var(--panel) 90%, transparent);
-    font-size: calc(14px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
+    font-size: min(calc(14px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)), max(10px, 8cqmin));
   }
   .object3d-acoes {
     position: absolute;
@@ -636,7 +638,7 @@
     border-radius: 4px;
     padding: 6px 10px;
     font: inherit;
-    font-size: calc(12px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
+    font-size: min(calc(12px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)), max(9px, 7cqmin));
     cursor: pointer;
   }
   button:hover {
@@ -655,7 +657,7 @@
     color: var(--ink);
     padding: 3px 8px;
     overflow-wrap: anywhere;
-    font-size: calc(10px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
+    font-size: min(calc(10px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)), max(8px, 5cqmin));
   }
   @media print {
     canvas,

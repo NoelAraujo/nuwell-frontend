@@ -4,7 +4,8 @@ O Nuwell lança uma versão nova a cada um ou dois meses, reunindo o que mudou n
 
 ## Não lançado
 
-_Nada ainda._
+- **Texto sempre cabe no bloco:** ao aumentar o zoom, o texto cresce só até encher o bloco, sem cortar nem cobrir os vizinhos, em blocos livres, fundo dinâmico, relógio, vídeo, texto vazado, linha do tempo e cenas 3D. Para liberar o crescimento, use "Texto pode passar do tamanho do bloco" em Configurações globais → Projeção.
+- **Formas em posição livre** voltam a ocupar o bloco inteiro.
 
 ## 0.1.0 — 30 de novembro de 2026
 

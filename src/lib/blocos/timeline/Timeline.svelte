@@ -1,5 +1,6 @@
 <script lang="ts">
   import { flushSync, onMount } from 'svelte';
+  import { contentScale } from '../../zoom/contentScale.svelte';
   import MathText from '../../components/MathText.svelte';
   import { urlImagemTimeline } from './arquivos';
   import { imagemLocalReativa } from '../../projetos/imagemLocalReativa.svelte';
@@ -73,20 +74,23 @@
   const eventoAtual = $derived(dados.eventos[atual]);
   const imagemLocal = imagemLocalReativa(() => ({ projeto, referencia: eventoAtual?.imagem ?? '' }));
   const continuidade = $derived(Boolean(anterior || seguinte));
-  const geometria = $derived(
+  interface Medidas {
+    largura: number;
+    altura: number;
+    fonteData: number;
+    fonteTitulo: number;
+    alturaDetalhe: number;
+  }
+  const calcularGeometria = (medidas: Medidas) =>
     calcularGeometriaTimeline({
       eventos: dados.eventos,
-      largura,
-      altura,
+      ...medidas,
       orientacao: dados.orientacao,
       escala: dados.escala,
       detalhe: dados.detalhe,
-      fonteData,
-      fonteTitulo,
-      alturaDetalhe,
       continuidade,
-    }),
-  );
+    });
+  const geometria = $derived(calcularGeometria({ largura, altura, fonteData, fonteTitulo, alturaDetalhe }));
   const tamanhoMarco = $derived(Math.max(6, Math.min(16, fonteData * 0.7)));
   const foco = $derived(geometria.marcos[atual]);
   const vertical = $derived(dados.orientacao === 'vertical');
@@ -138,20 +142,70 @@
     raiz.querySelector<HTMLButtonElement>(`[data-timeline-evento="${proximo}"]`)?.focus();
   }
 
+  // clientWidth/clientHeight ignoram transformações visuais do palco/miniatura.
+  const lerMedidas = (): Medidas => ({
+    largura: raiz.clientWidth,
+    altura: raiz.clientHeight,
+    fonteData: parseFloat(getComputedStyle(sondaData).fontSize) || 14,
+    fonteTitulo: parseFloat(getComputedStyle(sondaTitulo).fontSize) || 16,
+    alturaDetalhe: painel?.offsetHeight ?? 0,
+  });
+
+  /** Quanto conteúdo a geometria mostra: rótulo com título vale 2, só o ano 1; o painel de detalhe conta à parte. */
+  function conteudoVisivel(medidas: Medidas) {
+    const { marcos, painelPermitido } = calcularGeometria(medidas);
+    const peso = { titulo: 2, ano: 1, marcos: 0 };
+    return { rotulos: marcos.reduce((soma, m) => soma + peso[m.rotulo.densidade], 0), painel: painelPermitido };
+  }
+
+  /**
+   * O texto cresce com o zoom só enquanto a linha continua mostrando o que mostra a 100%. Sem isto a fonte grande
+   * não cabia nos rótulos, e eles (ou o painel) sumiam ao ampliar. Aplica o `zoom` na raiz e devolve as medidas.
+   */
+  function medirComSaturacao(): Medidas {
+    raiz.style.zoom = '';
+    const semLimite = lerMedidas();
+    const estilo = getComputedStyle(raiz);
+    const escala =
+      (parseFloat(estilo.getPropertyValue('--deck-content-scale')) || 1) *
+      (parseFloat(estilo.getPropertyValue('--deck-slide-content-scale')) || 1);
+    if (contentScale.conteudoPodePassar || escala <= 1) return semLimite;
+    const medirEm = (fator: number) => {
+      raiz.style.zoom = String(fator);
+      return lerMedidas();
+    };
+    const alvo = conteudoVisivel(medirEm(1 / escala));
+    const basta = (medidas: Medidas) => {
+      const visivel = conteudoVisivel(medidas);
+      return visivel.rotulos >= alvo.rotulos && (visivel.painel || !alvo.painel);
+    };
+    if (basta(semLimite)) {
+      raiz.style.zoom = '';
+      return semLimite;
+    }
+    for (let fator = 0.95; fator > 1 / escala; fator *= 0.95) {
+      const medidas = medirEm(fator);
+      if (basta(medidas)) return medidas;
+    }
+    return medirEm(1 / escala);
+  }
+
+  let remedir: (() => void) | undefined;
+  $effect(() => {
+    void [contentScale.value, contentScale.conteudoPodePassar, dados];
+    remedir?.();
+  });
+
   onMount(() => {
     let frame = 0;
     const medir = () => {
       frame = 0;
-      // clientWidth/clientHeight ignoram transformações visuais do palco/miniatura.
-      largura = raiz.clientWidth;
-      altura = raiz.clientHeight;
-      fonteData = parseFloat(getComputedStyle(sondaData).fontSize) || 14;
-      fonteTitulo = parseFloat(getComputedStyle(sondaTitulo).fontSize) || 16;
-      alturaDetalhe = painel?.offsetHeight ?? 0;
+      ({ largura, altura, fonteData, fonteTitulo, alturaDetalhe } = medirComSaturacao());
     };
     const agendar = () => {
       if (!frame) frame = requestAnimationFrame(medir);
     };
+    remedir = agendar;
     const observador = new ResizeObserver(agendar);
     for (const elemento of [raiz, sondaData, sondaTitulo]) observador.observe(elemento);
     let painelObservado: HTMLDivElement | undefined;
@@ -183,6 +237,7 @@
     window.addEventListener('afterprint', depoisDeImprimir);
     medir();
     return () => {
+      remedir = undefined;
       pararPainel();
       observador.disconnect();
       if (frame) cancelAnimationFrame(frame);

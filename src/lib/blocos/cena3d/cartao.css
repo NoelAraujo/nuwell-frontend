@@ -16,6 +16,15 @@
   text-align: left;
   pointer-events: none;
 }
+/* O cartão divide o bloco com a cena: no zoom a letra para numa fração do bloco, e o que ainda sobrar encolhe
+   (`limitarConteudo`) dentro da altura máxima. */
+.cena3d-cartao.satura {
+  max-height: 60cqh;
+  font-size: min(
+    calc(clamp(14px, 2.6cqmin, 28px) * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)),
+    max(14px, 5cqmin)
+  );
+}
 .cena3d-cartao[hidden] {
   display: none;
 }

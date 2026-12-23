@@ -56,10 +56,10 @@ export function copiarComRotulos(
   const escalaDoTexto =
     (parseFloat(estilo.getPropertyValue('--deck-content-scale')) || 1) *
     (parseFloat(estilo.getPropertyValue('--deck-slide-content-scale')) || 1);
-  const corpo = Math.max(
-    TAMANHO_MINIMO_DA_FONTE,
-    (copia.width / Math.max(1, larguraDoBloco)) * FONTE_BASE_EM_PX * escalaDoTexto,
-  );
+  const pxPorCss = copia.width / Math.max(1, larguraDoBloco);
+  // O mesmo teto do rótulo vivo (`Rotulo3d.svelte`): max(10px, 8cqmin).
+  const teto = Math.max(10 * pxPorCss, Math.min(copia.width, copia.height) * 0.08);
+  const corpo = Math.max(TAMANHO_MINIMO_DA_FONTE, Math.min(teto, pxPorCss * FONTE_BASE_EM_PX * escalaDoTexto));
   ctx.font = `500 ${corpo}px ${estilo.fontFamily}`;
   ctx.textBaseline = 'top';
 

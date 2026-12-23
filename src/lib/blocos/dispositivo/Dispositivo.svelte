@@ -478,6 +478,7 @@
 
 <style>
   .dispositivo {
+    container-type: size;
     width: 100%;
     height: 100%;
     min-height: 0;
@@ -525,7 +526,7 @@
     color: var(--ink);
     background: var(--panel);
     padding: 8px;
-    font-size: calc(12px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
+    font-size: min(calc(12px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)), max(9px, 7cqmin));
   }
   .device-status button,
   .device-interact {
@@ -539,7 +540,7 @@
     position: absolute;
     right: 8px;
     bottom: 8px;
-    font-size: calc(12px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
+    font-size: min(calc(12px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)), max(9px, 7cqmin));
   }
   @media print {
     canvas,

@@ -86,7 +86,7 @@
     padding: 0.35em 0.6em;
     pointer-events: none;
     font: inherit;
-    font-size: calc(14px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
+    font-size: min(calc(14px * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)), max(10px, 8cqmin));
   }
   .object3d-rotulo.editavel {
     pointer-events: auto;

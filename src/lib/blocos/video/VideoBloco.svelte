@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { limitarConteudo } from '../../actions/limitarConteudo';
+  import { contentScale } from '../../zoom/contentScale.svelte';
   import { canEmbedVideoIframe, resolveVideoEmbed, supportsCredentiallessIframe } from './embed';
   import { colaboracao } from '../../colaboracao/registro.svelte';
   import { arquivoVideoDoProjeto, enderecoVideo, lerVideoDoNavegador } from './arquivos';
@@ -9,12 +11,15 @@
     projeto = '',
     editavel = false,
     idioma = 'pt-BR',
+    cresce = false,
     onatualizar,
   }: {
     dados: DadosVideo;
     projeto?: string;
     editavel?: boolean;
     idioma?: 'pt-BR' | 'en-US';
+    /** A linha da grade acompanha a altura do conteúdo: só a largura limita o texto. */
+    cresce?: boolean;
     onatualizar?: (proximo: DadosVideo) => void;
   } = $props();
 
@@ -25,6 +30,12 @@
   let fonteLocal = $state('');
   let videoEl = $state<HTMLVideoElement>();
 
+  const encaixe = $derived({
+    ativo: !contentScale.conteudoPodePassar,
+    escala: contentScale.value,
+    eixo: cresce ? ('largura' as const) : ('ambos' as const),
+    conteudo: JSON.stringify([dados, editavel, idioma]),
+  });
   const embed = $derived(resolveVideoEmbed(dados.url));
   const podeIncorporar = $derived(canEmbedVideoIframe());
   const usarCredentialless = $derived(supportsCredentiallessIframe());
@@ -83,13 +94,15 @@
     fonteLocal = '';
     let ativo = true;
     let objeto: string | undefined;
-    void lerVideoDoNavegador(url).then((blob) => {
-      if (!ativo) return;
-      objeto = blob ? URL.createObjectURL(blob) : undefined;
-      fonteLocal = objeto ?? url;
-    }).catch(() => {
-      if (ativo) falhou = true;
-    });
+    void lerVideoDoNavegador(url)
+      .then((blob) => {
+        if (!ativo) return;
+        objeto = blob ? URL.createObjectURL(blob) : undefined;
+        fonteLocal = objeto ?? url;
+      })
+      .catch(() => {
+        if (ativo) falhou = true;
+      });
     return () => {
       ativo = false;
       if (objeto) URL.revokeObjectURL(objeto);
@@ -144,9 +157,13 @@
   }
 </script>
 
-<div class="d-video-block" data-video-provider={embed?.provider ?? 'local'}>
+<div
+  class="d-video-block"
+  class:satura={!cresce && !contentScale.conteudoPodePassar}
+  data-video-provider={embed?.provider ?? 'local'}
+>
   {#if !dados.url.trim()}
-    <div class="d-video-empty">
+    <div class="d-video-empty" use:limitarConteudo={encaixe}>
       <p class="d-video-empty-title">{palavras.vazio}</p>
       {#if editavel && onatualizar}
         <form class="d-video-form" onsubmit={aplicarUrl}>
@@ -218,7 +235,7 @@
           <span class="d-video-provider-chip">{embed.label}</span>
         </button>
       {:else}
-        <div class="d-video-link-card">
+        <div class="d-video-link-card" use:limitarConteudo={{ ...encaixe, eixo: 'ambos' }}>
           <span class="d-video-provider-chip">{embed.label}</span>
           <button type="button" class="d-video-open-btn" onclick={aoClicar(ativarEmbed)}>
             {podeIncorporar ? palavras.carregar : palavras.assistirOriginal}
@@ -272,7 +289,7 @@
   {/if}
 
   {#if dados.legenda?.trim()}
-    <p class="d-video-caption">{dados.legenda}</p>
+    <div class="d-video-caption" use:limitarConteudo={encaixe}><p>{dados.legenda}</p></div>
   {/if}
 </div>
 
@@ -284,6 +301,15 @@
     width: 100%;
     height: 100%;
     min-height: 0;
+  }
+
+  /* O bloco não cresce: a área vazia e a legenda ficam nele, e o texto satura (`limitarConteudo`). */
+  .satura .d-video-empty {
+    min-height: 0;
+  }
+  .satura .d-video-caption {
+    flex: 0 0 auto;
+    max-height: 35%;
   }
 
   .d-video-stage {
@@ -348,7 +374,7 @@
     border-radius: var(--radius-pill);
     background: var(--deck-caption-bg);
     color: var(--ink-inverse);
-    font-size: var(--deck-font-secundario);
+    font-size: min(2.6cqw, var(--deck-font-secundario));
     cursor: pointer;
   }
 
@@ -371,7 +397,8 @@
     border: 0;
     background: var(--deck-caption-bg);
     color: var(--ink-inverse);
-    font-size: calc(2cqw * var(--deck-content-scale, 1) * var(--deck-slide-content-scale, 1));
+    /* O círculo tem 4,8cqw: o símbolo não passa dele. */
+    font-size: min(2.6cqw, calc(2cqw * var(--deck-content-scale, 1) * var(--deck-slide-content-scale, 1)));
     transition:
       transform var(--motion-fast) ease,
       opacity var(--motion-fast) ease;
@@ -400,7 +427,7 @@
     border-radius: var(--radius-pill);
     background: var(--deck-caption-bg);
     color: var(--ink-inverse);
-    font-size: var(--deck-font-secundario);
+    font-size: min(2.6cqw, var(--deck-font-secundario));
   }
 
   .d-video-link-card {
@@ -504,8 +531,10 @@
     outline-offset: 2px;
   }
 
-  .d-video-caption {
+  .d-video-caption p {
     margin: 0;
+  }
+  .d-video-caption {
     color: var(--deck-muted);
     font-size: var(--deck-font-secundario);
     text-align: center;

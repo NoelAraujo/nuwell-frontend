@@ -111,6 +111,25 @@ export function medirTransbordo(raiz, { vertical = true } = {}) {
     return fora.length === 0 || palavrasDentro(texto, absoluto);
   };
 
+  // A legenda da equação é `position: absolute` no rodapé do bloco: dentro dele, mas por cima da fórmula quando as duas
+  // crescem. Encostar conta como não caber.
+  const legendas = filhos.filter((filho) => filho.matches('.d-equation > p') && posicionado(filho));
+  const legendaCobreFormula = () =>
+    legendas.some((legenda) => {
+      const area = legenda.getBoundingClientRect();
+      if (!area.width || !area.height) return false;
+      return textos.some((texto) => {
+        if (legenda.contains(texto) || posicionado(texto.parentElement)) return false;
+        const intervalo = document.createRange();
+        intervalo.selectNodeContents(texto);
+        return [...intervalo.getClientRects()].some((r) => {
+          const altura = Math.min(r.bottom, area.bottom) - Math.max(r.top, area.top);
+          const largura = Math.min(r.right, area.right) - Math.max(r.left, area.left);
+          return largura > 0 && altura > r.height * SOBRA_TOLERADA_DO_TEXTO;
+        });
+      });
+    });
+
   const linhasCabemEm = (elemento) => {
     for (const recortador of recortadores) {
       if (!elemento.contains(recortador)) continue;
@@ -127,6 +146,7 @@ export function medirTransbordo(raiz, { vertical = true } = {}) {
       if (vertical && raiz.scrollHeight > raiz.clientHeight + 1) return false;
       if (filhos.some((filho) => !dentro(filho.getBoundingClientRect(), posicionado(filho)))) return false;
       if (!linhasCabemEm(raiz)) return false;
+      if (vertical && legendaCobreFormula()) return false;
       return textos.every(textoCabe);
     },
   };

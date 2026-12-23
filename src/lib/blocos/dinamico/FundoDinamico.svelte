@@ -2,6 +2,8 @@
   import FundoCientifico from './cientifico/FundoCientifico.svelte';
   import { ehCientifico } from './cientifico/estilos';
   import { onMount, type Snippet } from 'svelte';
+  import { limitarConteudo } from '../../actions/limitarConteudo';
+  import { contentScale } from '../../zoom/contentScale.svelte';
   import MathText from '../../components/MathText.svelte';
   import { completarDadosDinamico, coresDaPaleta, type DadosDinamico } from './modelo';
   import { contrasteDaPaleta, MANCHAS } from './contraste';
@@ -32,6 +34,12 @@
     documentoVisivel = $state(true),
     reduzido = $state(false),
     dono = $state(false);
+  // O fundo tem altura própria: o texto satura dentro da margem em qualquer regime de altura do slide.
+  const encaixe = $derived({
+    ativo: !contentScale.conteudoPodePassar,
+    escala: contentScale.value,
+    conteudo: JSON.stringify([modelo.titulo, modelo.subtitulo, modelo.alinhamento, Boolean(campo)]),
+  });
   /** `animar` diz se o contexto permite movimento; `animacao` é a escolha da pessoa nas configurações do bloco. */
   const movimentoPermitido = $derived(animar && modelo.animacao !== false && visivel && documentoVisivel && !reduzido);
   $effect(() => {
@@ -110,11 +118,11 @@
         ></div>{/if}
     </div>
   {/if}
-  {#if campo}<div class="dinamico-texto">
+  {#if campo}<div class="dinamico-texto" use:limitarConteudo={encaixe}>
       <h1 class="dinamico-campo">{@render campo('titulo', modelo.titulo)}</h1>
       <p class="dinamico-campo">{@render campo('subtitulo', modelo.subtitulo)}</p>
     </div>
-  {:else if modelo.titulo || modelo.subtitulo}<div class="dinamico-texto">
+  {:else if modelo.titulo || modelo.subtitulo}<div class="dinamico-texto" use:limitarConteudo={encaixe}>
       {#if modelo.titulo}<h1><MathText text={modelo.titulo} preserveLineBreaks /></h1>{/if}{#if modelo.subtitulo}<p>
           <MathText text={modelo.subtitulo} preserveLineBreaks />
         </p>{/if}
