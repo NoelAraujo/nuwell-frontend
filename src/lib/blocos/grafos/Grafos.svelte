@@ -396,9 +396,9 @@
     flex: 1;
     min-height: 0;
     width: 100%;
-  }
     /* Rótulos e título saturam numa fração da altura do bloco, para o zoom não cobrir o grafo. */
     container-type: size;
+  }
   .grafos-canvas {
     width: 100%;
     height: 100%;
@@ -411,7 +411,6 @@
     pointer-events: none;
     overflow: hidden;
   }
-  .grafos-rotulos :global(.grafo-rotulo-v),
   /* O título ocupa uma faixa própria: por cima do grafo, os vértices do topo o cobriam. */
   .com-titulo .grafos-canvas,
   .com-titulo .grafos-rotulos {
@@ -419,6 +418,7 @@
     inset: calc(14px + 1.4 * min(0.95em * var(--content-scale, 1), 11cqh)) 0 0;
     height: calc(100% - 14px - 1.4 * min(0.95em * var(--content-scale, 1), 11cqh));
   }
+  .grafos-rotulos :global(.grafo-rotulo-v),
   .grafos-rotulos :global(.grafo-rotulo-p) {
     position: absolute;
     transform: translate(-50%, -50%);
