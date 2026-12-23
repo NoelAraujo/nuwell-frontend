@@ -53,6 +53,8 @@
     --formas-tinta: var(--deck-ink, currentColor);
     --formas-papel: var(--deck-bg, #fff);
     display: block;
+    /* O CSS global fixa todo svg em 16px no eixo do flex: na posição livre a cena ficava minúscula. */
+    flex: 1 1 auto;
     width: 100%;
     height: 100%;
     min-height: 0;
