@@ -602,6 +602,7 @@ class Editor {
 
     const porId = new Map(slide.blocks.map((bloco) => [bloco.id, bloco]));
     const ordenados: Block[] = [];
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- coleção local, descartada ao fim da função
     const vistos = new Set<BlockId>();
 
     for (const id of readingOrder(slide)) {
@@ -864,7 +865,7 @@ class Editor {
     const bloco = slide.blocks[indice]!;
     if (bloco.type === novoTipo) return;
 
-    let textoPrincipal = '';
+    let textoPrincipal: string;
     switch (bloco.type) {
       case 'titulo':
         textoPrincipal = bloco.data.titulo;

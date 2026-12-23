@@ -17,6 +17,7 @@
     try {
       const parsed: unknown = JSON.parse(bruto);
       if (!Array.isArray(parsed)) return [...RECENTES_PADRAO];
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- coleção local, descartada ao fim da função
       const vistos = new Set<BlockType>();
       const validos: BlockType[] = [];
       for (const item of parsed) {
@@ -242,7 +243,7 @@
 
 <svelte:window onpointerdown={handleWindowPointerDown} onkeydown={handleWindowKeyDown} onresize={atualizarPosicao} />
 
-<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events -->
 <div
   bind:this={paletteEl}
   class="block-catalog-palette"

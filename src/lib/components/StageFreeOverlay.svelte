@@ -643,7 +643,6 @@
 
         {#if cuttingAxis === null && !(editing && block.type === 'texto')}
           <!-- 4 faixas invisíveis ao longo da moldura para arrastar qualquer tipo de bloco sem bloquear o miolo -->
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
             class="frame-drag-edge edge-top"
             aria-hidden="true"
@@ -651,7 +650,6 @@
             ondblclick={() => onabrir?.(block.id)}
             ondragstart={(event) => event.preventDefault()}
           ></div>
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
             class="frame-drag-edge edge-right"
             aria-hidden="true"
@@ -659,7 +657,6 @@
             ondblclick={() => onabrir?.(block.id)}
             ondragstart={(event) => event.preventDefault()}
           ></div>
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
             class="frame-drag-edge edge-bottom"
             aria-hidden="true"
@@ -667,7 +664,6 @@
             ondblclick={() => onabrir?.(block.id)}
             ondragstart={(event) => event.preventDefault()}
           ></div>
-          <!-- svelte-ignore a11y_no_static_element_interactions -->
           <div
             class="frame-drag-edge edge-left"
             aria-hidden="true"

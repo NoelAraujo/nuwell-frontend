@@ -73,16 +73,16 @@
           <thead>
             <tr>
               <th></th>
-              {#each dados.vertices as v}
+              {#each dados.vertices as v, iv (iv)}
                 <th title={v.rotulo || v.id}>{v.id}</th>
               {/each}
             </tr>
           </thead>
           <tbody>
-            {#each dados.vertices as vi, i}
+            {#each dados.vertices as vi, i (i)}
               <tr>
                 <th title={vi.rotulo || vi.id}>{vi.id}</th>
-                {#each dados.vertices as vj, j}
+                {#each dados.vertices as vj, j (j)}
                   {@const eIdx = indiceMatriz[i]?.get(j)}
                   {@const aresta = eIdx !== undefined ? dados.arestas[eIdx] : undefined}
                   <td>
@@ -116,7 +116,7 @@
   <div class="subpainel">
     <h4>{pt('Lista de adjacência', 'Adjacency list')}</h4>
     <ul class="lista-adj">
-      {#each dados.vertices as v, i}
+      {#each dados.vertices as v, i (i)}
         {@const viz = dados.arestas.filter((a) => (dados.dirigido ? a.de === v.id : a.de === v.id || a.para === v.id))}
         <li>
           <button type="button" class="link-v" onclick={() => uiGrafos.selecionar(i)}>
@@ -206,12 +206,12 @@
           modelo = e.currentTarget.value as TipoGeradorGrafo;
         }}
       >
-        {#each modelos as m}
+        {#each modelos as m (m)}
           <option value={m}>{idioma === 'en-US' ? NOMES_GERADORES[m].en : NOMES_GERADORES[m].pt}</option>
         {/each}
       </select>
     </label>
-    {#each CONTROLES_GERADORES[modelo] as c}
+    {#each CONTROLES_GERADORES[modelo] as c (c.chave)}
       <label>
         {idioma === 'en-US' ? c.rotuloEn : c.rotulo}
         <input

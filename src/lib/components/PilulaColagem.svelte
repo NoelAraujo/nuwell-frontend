@@ -41,7 +41,7 @@
 <div class="pilula-colagem" role="group" aria-label="Opções de colagem" bind:this={barra}
   style:left={x + 'px'} style:top={y + 'px'} onpointerenter={adiar} onpointerleave={contar}
   onfocusin={adiar} onfocusout={contar}>
-  {#each nomes as nome, i}
+  {#each nomes as nome, i (i)}
     <button type="button" aria-pressed={i === atual} onclick={() => escolher(i)}>
       {i === atual ? '✓ ' : ''}{nome}
     </button>

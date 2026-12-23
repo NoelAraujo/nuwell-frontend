@@ -72,7 +72,7 @@
   onpointerdown={pararPropagacao}
 >
   <div class="ajustes">
-    {#each ajustes as [modo, rotulo, desenho]}
+    {#each ajustes as [modo, rotulo, desenho] (modo)}
       {#if count >= 3 || !modo.startsWith('distribuir')}
         <button type="button" class="multi-btn ajuste" title={rotulo} aria-label={rotulo} onclick={() => onajustar(modo)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">

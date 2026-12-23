@@ -102,7 +102,7 @@
     <circle class="f" cx="5" cy="19" r="1.2" />
   {:else if tipo === 'grafos'}
     <path class="s" d="M5 7 18 5 12 19 5 7 20 15" />
-    {#each [[5, 7], [18, 5], [12, 19], [20, 15]] as ponto}
+    {#each [[5, 7], [18, 5], [12, 19], [20, 15]] as ponto (ponto[0])}
       <circle class="s" cx={ponto[0]} cy={ponto[1]} r="2.4" />
     {/each}
   {:else if tipo === 'cena3d'}
