@@ -3,6 +3,7 @@
     summation: 'M18 4H6l6 8-6 8h12',
     settings: 'M9 4h6l1 3 3 1 1 5-3 2-1 4H8l-1-4-3-2 1-5 3-1Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
     play: 'm8 5 11 7-11 7Z',
+    pause: 'M7 5h3v14H7z M14 5h3v14h-3z',
     folder: 'M3 6h7l2 2h9v11H3z M3 9h18',
     'folder-open': 'M3 7V5h7l2 2h9v12H4z M4 19l4-8h13l-3 8z',
     presentation: 'M3 4h18v12H3z M12 16v4m-4 0h8',

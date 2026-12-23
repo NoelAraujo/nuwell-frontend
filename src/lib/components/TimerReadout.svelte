@@ -91,13 +91,15 @@
     </button>
     {#if menuOpen}
       <div class="stage-timer-menu" role="dialog" aria-label={txt('Cronômetro', 'Timer')}>
-        <button type="button" onclick={iniciarOuPausar}>
-          <Icon name={running ? 'close' : 'play'} />
-          {running ? txt('Pausar', 'Pause') : txt('Iniciar', 'Start')}
-        </button>
-        <button type="button" onclick={reiniciar}>
-          <Icon name="reset" />{txt('Reiniciar', 'Restart')}
-        </button>
+        <div class="stage-timer-actions">
+          <button type="button" onclick={iniciarOuPausar}>
+            <Icon name={running ? 'pause' : 'play'} />
+            {running ? txt('Pausar', 'Pause') : txt('Iniciar', 'Start')}
+          </button>
+          <button type="button" onclick={reiniciar}>
+            <Icon name="reset" />{txt('Reiniciar', 'Restart')}
+          </button>
+        </div>
         <div class="stage-timer-presets" role="group" aria-label={txt('Presets de duração', 'Duration presets')}>
           {#each [15, 30, 50] as minutos (minutos)}
             <button type="button" onclick={() => escolherMinutos(minutos)}>{minutos} min</button>
@@ -131,12 +133,12 @@
   .stage-timer-menu {
     position: absolute;
     top: calc(100% + 6px);
-    left: 0;
+    right: 0;
     z-index: var(--layer-menu);
     display: flex;
     flex-direction: column;
     gap: 4px;
-    width: 180px;
+    width: 224px;
     padding: 8px;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-md);
@@ -144,9 +146,15 @@
     color: var(--ink);
     box-shadow: var(--shadow-dialog);
   }
-  .stage-timer-menu > button {
+  .stage-timer-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+  }
+  .stage-timer-actions button {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 7px;
     padding: 6px 8px;
     border: 0;
@@ -154,13 +162,13 @@
     background: transparent;
     color: var(--ink);
     font-size: var(--font-size-sm);
-    text-align: left;
+    white-space: nowrap;
   }
-  .stage-timer-menu > button:hover {
+  .stage-timer-actions button:hover {
     background: var(--surface-hover);
     color: var(--accent);
   }
-  .stage-timer-menu > button :global(svg) {
+  .stage-timer-actions button :global(svg) {
     width: 14px;
     height: 14px;
   }
