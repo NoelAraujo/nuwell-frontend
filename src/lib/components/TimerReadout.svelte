@@ -132,7 +132,8 @@
   }
   .stage-timer-menu {
     position: absolute;
-    top: calc(100% + 6px);
+    /* Abre para cima: o cronômetro fica no rodapé do slide e, para baixo, o menu forçaria a rolagem. */
+    bottom: calc(100% + 6px);
     right: 0;
     z-index: var(--layer-menu);
     display: flex;
