@@ -561,6 +561,7 @@
       estadoEstudio.mensagem = resultado.erro;
       return;
     }
+    void autossave.forcarSalvar();
     // A sessão já renovou a base: o próximo Aplicar parte deste estado.
     aplicado = true;
     if (fecharDepois) fechar();

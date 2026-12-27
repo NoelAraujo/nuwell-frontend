@@ -517,6 +517,11 @@
     autossave.salvarPreferenciasDoDeck();
   }
 
+  function escolherTema(modo: 'light' | 'dark' | 'system') {
+    tema.set(modo);
+    void autossave.forcarSalvar();
+  }
+
   function finishSlideDimension(axis: 'width' | 'height') {
     if (axis === 'width') {
       slideWidthFocused = false;
@@ -1144,7 +1149,7 @@
                 class:is-active={tema.modo === 'light'}
                 role="radio"
                 aria-checked={tema.modo === 'light'}
-                onclick={() => tema.set('light')}
+                onclick={() => escolherTema('light')}
               >
                 <span class="settings-choice-lead">
                   <span class="settings-choice-dot" style="--swatch:#f8fafb" aria-hidden="true"></span>{idioma.atual ===
@@ -1160,7 +1165,7 @@
                 class:is-active={tema.modo === 'dark'}
                 role="radio"
                 aria-checked={tema.modo === 'dark'}
-                onclick={() => tema.set('dark')}
+                onclick={() => escolherTema('dark')}
               >
                 <span class="settings-choice-lead">
                   <span class="settings-choice-dot" style="--swatch:#161f24" aria-hidden="true"></span>{idioma.atual ===
@@ -1176,7 +1181,7 @@
                 class:is-active={tema.modo === 'system'}
                 role="radio"
                 aria-checked={tema.modo === 'system'}
-                onclick={() => tema.set('system')}
+                onclick={() => escolherTema('system')}
               >
                 <span class="settings-choice-lead">
                   <span

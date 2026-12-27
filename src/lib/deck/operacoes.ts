@@ -44,7 +44,7 @@ const CAMPOS_EDITAVEIS_DO_SLIDE = [
   'motion',
   'fundo',
 ];
-const CAMPOS_EDITAVEIS_DO_DECK = ['titulo', 'metadados', 'slideSize', 'aparencia'];
+const CAMPOS_EDITAVEIS_DO_DECK = ['titulo', 'metadados', 'slideSize', 'aparencia', 'config'];
 const forbidden = new Set(['__proto__', 'prototype', 'constructor']);
 /** O formato de qualquer `set`: `d` objeto e `unset` lista de nomes. */
 function validarDelta(data: unknown, unset: unknown) {
@@ -94,7 +94,7 @@ function aplicarSetBlock(slide: Slide, op: Extract<Operacao, { op: 'set-block' }
   if (Object.keys(mesclada).length) block.aparencia = clone(mesclada) as BlockAppearance;
   else delete block.aparencia;
 }
-/** `set` no deck usa titulo/metadados/slideSize; no slide usa nomes de Slide;
+/** `set` no deck usa os campos do cabeçalho em memória; no slide usa nomes de Slide;
  * no bloco altera data. `set-block` altera a aparência no nível do bloco.
  * Arrays são substituídos inteiros; unset remove campos. insert/move bloco
  * alteram ordem lógica. Use grid na mesma transação para composição visual;
