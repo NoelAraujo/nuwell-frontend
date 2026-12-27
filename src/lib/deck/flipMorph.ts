@@ -71,6 +71,9 @@ export function animarFlipBlocos(
       cancelarLimpezaAnterior(el);
       limparEstilosFlip(el);
 
+      // O fundo já recompõe a cena na nova caixa. Escalas diferentes em X e Y
+      // deformariam estrelas e legendas durante a transição.
+      if (el.querySelector('.fundo-dinamico')) continue;
       const rectDepois = el.getBoundingClientRect();
       if (
         rectDepois.width <= 0 ||

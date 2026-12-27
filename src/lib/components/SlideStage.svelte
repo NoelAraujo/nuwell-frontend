@@ -237,6 +237,25 @@
     }
   }
 
+  function restaurarLayout(snapshot: Slide, historico: boolean) {
+    if (snapshot.id !== editor.slide.id) return;
+    // O estúdio pode aplicar ajustes enquanto o seletor de layout está aberto.
+    // Só o modo de tela do fundo pertence à composição anterior.
+    const atuais = new Map(editor.slide.blocks.map((b) => [b.id, b]));
+    const blocks = snapshot.blocks.map((bloco) => {
+      const atual = atuais.get(bloco.id);
+      if (bloco.type !== 'dinamico' || atual?.type !== 'dinamico') return bloco;
+      const data = { ...atual.data };
+      if (bloco.data.tela?.modo) data.tela = { ...data.tela, modo: bloco.data.tela.modo };
+      else if (data.tela) {
+        data.tela = { ...data.tela };
+        delete data.tela.modo;
+      }
+      return { ...bloco, data };
+    });
+    editor.restaurarSnapshotSlide(snapshot.id, { ...snapshot, blocks }, historico);
+  }
+
   function abrirDockAltL() {
     if (somenteLeitura || ajustandoDivisorias) return;
     if (editMode || inlineEditBlock) sairDoModoEdicao();
@@ -289,7 +308,7 @@
     const antes = capturarRetangulosBlocos(preview ?? null);
     rascunhoAtivoDock = true;
     if (altLSnapshot) {
-      editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
+      restaurarLayout(altLSnapshot, false);
     }
     editor.aplicarRascunhoParaGrade(editor.slide.id, false);
     animarFlipBlocos(preview ?? null, antes);
@@ -299,7 +318,7 @@
     const antes = capturarRetangulosBlocos(preview ?? null);
     if (altLSnapshot) {
       ultimoAltLSnapshot = altLSnapshot;
-      editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
+      restaurarLayout(altLSnapshot, false);
     }
     editor.aplicarRascunhoParaGrade(editor.slide.id, true);
     animarFlipBlocos(preview ?? null, antes);
@@ -318,7 +337,7 @@
     const idx = layoutsRanqueados.top4.findIndex((item) => item.key === key);
     if (idx >= 0) altLIndice = idx;
     if (altLSnapshot) {
-      editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
+      restaurarLayout(altLSnapshot, false);
     }
     editor.applyLayout(key, { encaixarNaGrade: true });
     animarFlipBlocos(preview ?? null, antes);
@@ -328,7 +347,7 @@
     const antes = capturarRetangulosBlocos(preview ?? null);
     if (altLSnapshot) {
       ultimoAltLSnapshot = altLSnapshot;
-      editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
+      restaurarLayout(altLSnapshot, false);
     }
     editor.applyLayout(key, { encaixarNaGrade: true });
     animarFlipBlocos(preview ?? null, antes);
@@ -341,7 +360,7 @@
   function cancelarLayoutAltL() {
     const antes = capturarRetangulosBlocos(preview ?? null);
     if (altLSnapshot) {
-      editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
+      restaurarLayout(altLSnapshot, false);
       animarFlipBlocos(preview ?? null, antes);
     }
     altLDockAberto = false;
@@ -352,7 +371,7 @@
   function desfazerUltimoAltL() {
     if (!ultimoAltLSnapshot || ultimoAltLSnapshot.id !== editor.slide.id) return;
     const antes = capturarRetangulosBlocos(preview ?? null);
-    editor.restaurarSnapshotSlide(editor.slide.id, ultimoAltLSnapshot, true);
+    restaurarLayout(ultimoAltLSnapshot, true);
     animarFlipBlocos(preview ?? null, antes);
     ultimoAltLSnapshot = null;
     anunciarMensagem('Layout anterior restaurado.', 'Previous layout restored.');
@@ -1636,7 +1655,7 @@
         onstartactivity={handleStageActivity}
         onendactivity={handleStageEndActivity}
         editMode={!somenteLeitura && !ajustandoDivisorias && editMode}
-        animarBlocos={!estadoEstudio.aberto}
+        animarBlocos
         persistCodeView={!somenteLeitura}
         inlineEditBlock={somenteLeitura || ajustandoDivisorias ? null : inlineEditBlock}
         oninlineedit={somenteLeitura ? undefined : oninlineedit}

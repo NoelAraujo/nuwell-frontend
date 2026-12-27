@@ -90,15 +90,19 @@
     if (!el || !desenhar) return;
     const ctx = el.getContext('2d', { alpha: false });
     if (!ctx) return;
-    const rect = el.getBoundingClientRect();
+    // A transição de layout transforma os ancestrais. Meça a caixa antes
+    // dessa transformação, inclusive quando só pintamos um quadro estático.
+    const w = el.clientWidth;
+    const h = el.clientHeight;
+    if (!w || !h) return;
     const ratio = Math.min(
       window.devicePixelRatio || 1,
       1.5,
-      1920 / Math.max(1, rect.width),
-      1080 / Math.max(1, rect.height),
+      1920 / Math.max(1, w),
+      1080 / Math.max(1, h),
     );
-    el.width = Math.max(1, Math.round(rect.width * ratio));
-    el.height = Math.max(1, Math.round(rect.height * ratio));
+    el.width = Math.max(1, Math.round(w * ratio));
+    el.height = Math.max(1, Math.round(h * ratio));
     // Canvas limitado a 1920×1080 inclusive em 4K. O modelo nunca armazena quadros.
     // Cenas fixas usam recorte central. O voo recompõe o céu na área visível.
     const adaptar = estilo === 'estrelas' && variante;

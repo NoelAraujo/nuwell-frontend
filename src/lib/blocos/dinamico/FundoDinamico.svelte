@@ -160,6 +160,7 @@
 
 <style>
   .fundo-dinamico {
+    container-type: size;
     position: relative;
     width: 100%;
     height: 100%;
@@ -253,7 +254,7 @@
   .dinamico-texto h1 {
     margin: 0;
     font-size: calc(
-      var(--titulo-dinamico, 4.8cqw) * var(--dinamico-escala-titulo, 1) * var(--deck-content-scale, 1) *
+      var(--titulo-dinamico, min(4.8cqw, 15cqh)) * var(--dinamico-escala-titulo, 1) * var(--deck-content-scale, 1) *
         var(--deck-slide-content-scale, 1)
     );
     font-weight: 700;
@@ -264,7 +265,7 @@
   .dinamico-texto p {
     margin: 0;
     font-size: calc(
-      var(--subtitulo-dinamico, 3cqw) * var(--dinamico-escala-subtitulo, 1) * var(--deck-content-scale, 1) *
+      var(--subtitulo-dinamico, min(3cqw, 9cqh)) * var(--dinamico-escala-subtitulo, 1) * var(--deck-content-scale, 1) *
         var(--deck-slide-content-scale, 1)
     );
     line-height: 1.4;
@@ -283,8 +284,8 @@
     justify-content: flex-end;
   }
   .voo-com-texto .dinamico-texto {
-    --titulo-dinamico: 7.2cqw;
-    --subtitulo-dinamico: 4.5cqw;
+    --titulo-dinamico: min(7.2cqw, 22cqh);
+    --subtitulo-dinamico: min(4.5cqw, 14cqh);
     isolation: isolate;
   }
   .voo-com-texto .dinamico-texto :is(h1, p) {
