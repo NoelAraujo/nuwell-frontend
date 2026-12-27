@@ -6,7 +6,6 @@ import { abrir, paraNDJSON, type Deck } from '../deck/ndjson';
 import { slugDoTitulo } from '../deck/projetos';
 import { autossave } from '../projetos/autossave.svelte';
 import { editor } from '../state/editor.svelte';
-import { aplicarAparencia, type Opcoes } from './opcoes';
 
 type Chamar = <T>(caminho: string, corpo?: unknown) => Promise<T>;
 
@@ -41,16 +40,9 @@ export class Edicao {
 }
 
 /** Manda a apresentação aberta ao harness, antes de cada pedido. */
-export async function prepararEdicao(edicao: Edicao, chamar: Chamar, opcoes: Opcoes): Promise<void> {
+export async function prepararEdicao(edicao: Edicao, chamar: Chamar): Promise<void> {
   edicao.base = null;
   edicao.passoAberto = false;
-  // A aparência escolhida entra direto, sem passar pelo modelo.
-  if (opcoes.tema || opcoes.acento || opcoes.transicao || opcoes.autor || opcoes.instituicao || opcoes.assunto) {
-    const deck = ler(paraNDJSON(editor.documentoAtual()));
-    aplicarAparencia(deck, opcoes);
-    editor.aplicarDoAssistente(deck, true);
-    edicao.passoAberto = true;
-  }
   const texto = paraNDJSON(editor.documentoAtual());
   await chamar('/aula/carregar', { sessao: edicao.projeto, ndjson: texto, slide: editor.active + 1 });
   edicao.base = ler(texto);
@@ -72,7 +64,11 @@ export async function aplicarMudancas(edicao: Edicao, chamar: Chamar): Promise<v
       .filter((c) => JSON.stringify(base[c]) !== JSON.stringify(novo[c]))
       .map((c) => [c, c === 'titulo' ? novo.titulo : { ...base[c], ...novo[c] }]),
   ) as Partial<Deck>;
-  if (!mudados.size && !removidos.size && !Object.keys(fora).length) return;
+  // O que voltou ao padrão some do arquivo: precisa sumir daqui também.
+  const sumiram = Object.keys(base.config ?? {}).filter((k) => !(k in (novo.config ?? {})));
+  // O tamanho padrão some do arquivo, então "mudou" pode ser passar a não existir.
+  const tamanhoMudou = JSON.stringify(base.slideSize) !== JSON.stringify(novo.slideSize);
+  if (!mudados.size && !removidos.size && !tamanhoMudou && !Object.keys(fora).length) return;
   const atual = ler(paraNDJSON(editor.documentoAtual()));
   const slides = atual.slides.filter((s) => !removidos.has(s.id)).map((s) => mudados.get(s.id) ?? s);
   for (const [indice, slide] of novo.slides.entries()) {
@@ -81,7 +77,15 @@ export async function aplicarMudancas(edicao: Edicao, chamar: Chamar): Promise<v
     slides.splice(anterior >= 0 ? anterior + 1 : slides.length, 0, slide);
   }
   editor.aplicarDoAssistente(
-    { ...atual, ...fora, ...(fora.config && { config: { ...atual.config, ...fora.config } }), slides },
+    {
+      ...atual,
+      ...fora,
+      ...(tamanhoMudou && { slideSize: novo.slideSize }),
+      ...(fora.config && {
+        config: Object.fromEntries(Object.entries({ ...atual.config, ...fora.config }).filter(([k]) => !sumiram.includes(k))),
+      }),
+      slides,
+    },
     !edicao.passoAberto,
   );
   edicao.passoAberto = true;

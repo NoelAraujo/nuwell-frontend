@@ -27,7 +27,7 @@
   title={rotulo}
   onclick={() => assistente.memoria.abrir()}
 >
-  <Icon name="edit" /><span class="nome-longo">{txt('Assistente de IA', 'AI assistant')}</span><span class="nome-curto">{txt('IA', 'AI')}</span>
+  <Icon name="robot" /><span class="nome-longo">{txt('Assistente de IA', 'AI assistant')}</span><span class="nome-curto">{txt('IA', 'AI')}</span>
   {#if assistente.algumaRodando}<i class="assistente-ponto" aria-hidden="true"></i>{/if}
 </button>
 

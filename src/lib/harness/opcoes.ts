@@ -1,9 +1,6 @@
 /**
- * As opções do assistente de IA. O conteúdo vira texto junto do pedido; a aparência
- * NÃO passa pelo modelo: o editor a aplica ao salvar a aula, sem chance de erro.
+ * As opções do assistente de IA. Vão como texto junto do pedido.
  */
-import type { Deck } from '../deck/ndjson';
-
 /** Limite do harness para o pedido completo (CONTRATO.md). */
 export const LIMITE_DO_PEDIDO = 6000;
 
@@ -19,18 +16,11 @@ export interface Opcoes {
   blocosDesligados: string[];
   material: string;
   instrucoes: string;
-  tema: string;
-  acento: string;
-  transicao: string;
-  autor: string;
-  instituicao: string;
-  assunto: string;
 }
 
 export const OPCOES_PADRAO: Opcoes = {
   slides: '', duracao: '', publico: '', estilo: '', idioma: '', interacoes: '', atividadesDesligadas: [], blocosDesligados: [],
-  material: '', instrucoes: '', tema: '', acento: '', transicao: '', autor: '',
-  instituicao: '', assunto: '',
+  material: '', instrucoes: '',
 };
 
 type Escolha = readonly [valor: string, pt: string, en: string];
@@ -79,7 +69,6 @@ export const BLOCOS: readonly Escolha[] = [
   ['dinamico', 'Fundo animado com título', 'Animated background'],
   ['fonte', 'Código LaTeX cru', 'Raw LaTeX'],
 ];
-export const TRANSICOES = ['none', 'fade', 'slide', 'editorial', 'morph', 'proof-scroll', 'parallax', 'burn', 'cube', 'flip'];
 
 /** Desliga tudo o que não está na lista. */
 const somente = (todos: readonly Escolha[], ligados: string[]) => todos.map(([v]) => v).filter((v) => !ligados.includes(v));
@@ -149,14 +138,4 @@ export function montarPedido(pedido: string, o: Opcoes, onde?: Onde): string {
   if (linhas.length) texto += `\n\nSiga estas preferências:\n${linhas.map((l) => `- ${l}`).join('\n')}`;
   if (o.material.trim()) texto += `\n\nBaseie o conteúdo neste material de apoio:\n"""\n${o.material.trim()}\n"""`;
   return texto;
-}
-
-/** Aplica ao deck a aparência e os dados escolhidos. O que ficou vazio não muda. */
-export function aplicarAparencia(deck: Deck, o: Opcoes): void {
-  const config = { ...(o.tema && { tema: o.tema }), ...(o.acento && { acento: o.acento }), ...(o.transicao && { transicao: o.transicao }) };
-  if (Object.keys(config).length) deck.config = { ...deck.config, ...config } as Deck['config'];
-  const dados = Object.fromEntries(
-    (['autor', 'instituicao', 'assunto'] as const).flatMap((c) => (o[c].trim() ? [[c, o[c].trim()]] : [])),
-  );
-  if (Object.keys(dados).length) deck.metadados = { ...deck.metadados, ...dados };
 }

@@ -12,6 +12,16 @@ const FERRAMENTAS: Record<string, [string, string]> = {
   configurar_slide: ['configurar o slide', 'configure the slide'],
   configurar_aula: ['configurar a aula', 'configure the lesson'],
   ver_aula: ['rever a aula', 'review the lesson'],
+  trocar_item: ['trocar um item da lista', 'change a list item'],
+  remover_item: ['remover um item da lista', 'remove a list item'],
+  adicionar_item: ['acrescentar um item na lista', 'add a list item'],
+  trocar_trecho: ['trocar um trecho do texto', 'replace part of the text'],
+  mudar_titulo: ['mudar um título', 'change a title'],
+  numerar_lista: ['numerar a lista', 'number the list'],
+  alinhar: ['alinhar o texto', 'align the text'],
+  cor_da_borda: ['colorir a borda', 'color the border'],
+  cor_do_titulo: ['colorir o título', 'color the title'],
+  tamanho_da_letra: ['mudar o tamanho das letras', 'change the text size'],
 };
 export const nomeDaFerramenta = (nome: string) => {
   if (FERRAMENTAS[nome]) return txt(...FERRAMENTAS[nome]);
@@ -33,6 +43,19 @@ export function descreverAtividade(execucao: Execucao): string {
   if (a.tipo === 'ferramenta') return txt(`O modelo pediu para ${nomeDaFerramenta(a.nome)}.`, `The model asked to ${nomeDaFerramenta(a.nome)}.`);
   if (a.tipo === 'aguardando') return txt('Aguardando a próxima ação do modelo.', 'Waiting for the next action of the model.');
   return txt('Aguardando a resposta do modelo.', 'Waiting for the model to answer.');
+}
+
+/** A etapa em que o harness disse estar. */
+export function descreverEtapa(execucao: Execucao): string {
+  if (execucao.caiu || execucao.cancelando || execucao.atividade.tipo === 'fila') return descreverAtividade(execucao);
+  if (!execucao.etapa) return descreverAtividade(execucao);
+  return {
+    entendendo: txt('Entendendo o pedido.', 'Understanding the request.'),
+    lendo: txt('Lendo o slide.', 'Reading the slide.'),
+    preparando: txt('Preparando a mudança.', 'Preparing the change.'),
+    aplicando: txt('Aplicando no slide.', 'Applying to the slide.'),
+    conferindo: txt('Conferindo o resultado.', 'Checking the result.'),
+  }[execucao.etapa];
 }
 
 export function descreverFim(fim: NonNullable<Execucao['fim']>): string {

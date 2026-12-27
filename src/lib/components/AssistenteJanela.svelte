@@ -1,20 +1,18 @@
 <script lang="ts">
   /**
-   * A janela do assistente de IA, com a mesma casca das Configurações globais
-   * (`JanelaFlutuante` + `global-settings.css`). Texto do modelo entra só como
-   * texto, nunca como HTML.
+   * O assistente de IA numa janela que flutua sobre o editor, sem bloqueá-lo: o pedido,
+   * o acompanhamento ao vivo e, atrás de um botão, só o que é configuração de IA.
+   * Texto do modelo entra só como texto, nunca como HTML.
    */
   import { tick, untrack } from 'svelte';
   import '../../styles/global-settings.css';
-  import { assistente, ErroDoHarness, type SecaoDoAssistente } from '../harness/assistente.svelte';
-  import {
-    ATIVIDADES, BLOCOS, ESTILOS, LIMITE_DO_PEDIDO, MODELOS_DE_PEDIDO, OPCOES_PADRAO, PUBLICOS, TRANSICOES, type Opcoes,
-  } from '../harness/opcoes';
-  import { descreverAtividade, descreverFim, nomeDaFerramenta, txt } from '../harness/textos';
-  import { idioma } from '../state/idioma.svelte';
-  import { ACENTO_OPCOES } from '../state/editorViewPreferences';
+  import { assistente, ErroDoHarness, type Execucao, type Provedor } from '../harness/assistente.svelte';
+  import { ATIVIDADES, BLOCOS, ESTILOS, LIMITE_DO_PEDIDO, MODELOS_DE_PEDIDO, OPCOES_PADRAO, PUBLICOS, type Opcoes } from '../harness/opcoes';
+  import { descreverEtapa, descreverFim, nomeDaFerramenta, txt } from '../harness/textos';
+  import { autossave } from '../projetos/autossave.svelte';
   import { editor } from '../state/editor.svelte';
   import JanelaFlutuante from '../windows/JanelaFlutuante.svelte';
+  import DeckSlide from './DeckSlide.svelte';
   import Icon from './Icon.svelte';
 
   const memoria = assistente.memoria;
@@ -24,24 +22,57 @@
     ['Imagem e movimento', 'Images and motion', ['figura', 'formas', 'timeline', 'comparacao', 'video', 'objeto3d', 'dispositivo']],
     ['Participação da turma', 'Class participation', ['atividade', 'relogio']],
   ];
-  const SECOES: readonly (readonly [SecaoDoAssistente, string, string, 'edit' | 'list' | 'grid' | 'palette' | 'sliders' | 'clock'])[] = [
-    ['pedido', 'Pedido', 'Request', 'edit'],
-    ['conteudo', 'Conteúdo da aula', 'Lesson content', 'list'],
-    ['blocos', 'Tipos de bloco', 'Block types', 'grid'],
-    ['aparencia', 'Aparência', 'Appearance', 'palette'],
-    ['modelo', 'Modelo de IA', 'AI model', 'sliders'],
-    ['andamento', 'Andamento', 'Progress', 'clock'],
+  const DESTINOS: readonly (readonly [Provedor, string, string])[] = [
+    ['local', 'Neste computador', 'On this computer'],
+    ['openrouter', 'OpenRouter', 'OpenRouter'],
+    ['deepseek', 'DeepSeek', 'DeepSeek'],
   ];
-  const secao = $derived<SecaoDoAssistente>(SECOES.find(([id]) => id === memoria.visao.secao)?.[0] ?? 'pedido');
+  const NOME_DO_DESTINO: Record<Provedor, string> = { local: '', openrouter: 'OpenRouter', deepseek: 'DeepSeek' };
+
   const opcoes = $derived(assistente.opcoes);
-  const tamanhoDoPedido = $derived(assistente.pedidoCompleto.length);
+  const execucao = $derived(assistente.execucao);
+  const rodando = $derived(assistente.rodando);
+  const emOpcoes = $derived(!!memoria.visao.opcoes);
+  const provedorAtual = $derived<Provedor>(assistente.destino?.provedor ?? 'local');
+
+  const turnos = $derived(assistente.turnos);
   const podeEnviar = $derived(
-    !rodandoAgora() && !assistente.enviando && assistente.conexao === 'pronto' && !!assistente.pedido.trim() && tamanhoDoPedido <= LIMITE_DO_PEDIDO &&
-      assistente.opcoes.blocosDesligados.length < BLOCOS.length,
+    !rodando && !assistente.enviando && assistente.conexao === 'pronto' && !!assistente.pedido.trim() &&
+      opcoes.blocosDesligados.length < BLOCOS.length,
   );
-  function rodandoAgora() {
-    return assistente.rodando;
-  }
+  let erroDoPedido = $state('');
+  $effect(() => {
+    if (memoria.aberta) untrack(() => void Promise.all([assistente.consultar(), assistente.carregarDestino()]));
+  });
+  // A prévia é o próprio slide do editor, reduzido: muda quando a mudança entra nele.
+  const numeroDaPrevia = $derived(Math.min(editor.slides.length, execucao?.slide || editor.active + 1));
+  const slideDaPrevia = $derived(editor.slides[numeroDaPrevia - 1]);
+  let larguraDaPrevia = $state(0);
+  const comandos = (e: Execucao) => e.passos.flatMap((p) => (p.tipo === 'ferramenta' ? [p] : []));
+  const fala = (e: Execucao) => e.passos.flatMap((p) => (p.tipo === 'resposta' ? [p.texto] : [])).join('');
+  /** A frase com que ele conta como terminou. As frases genéricas do harness não dizem nada. */
+  const desfecho = (e: Execucao) => {
+    if (!e.fim) return '';
+    const generica = ['', 'Nada foi alterado.', 'Nada foi alterado ainda.', 'A execução terminou.'].includes(e.mensagem);
+    if (e.fim !== 'concluido') return `${descreverFim(e.fim)} ${e.mensagem}`;
+    if (!generica) return e.mensagem;
+    return comandos(e).length ? txt('Pronto, a mudança já está no slide.', 'Done, the change is on the slide.') : fala(e) ? '' : e.mensagem;
+  };
+
+  let fio = $state<HTMLDivElement>();
+  // Acompanha o fim da conversa, a não ser que a pessoa tenha rolado para cima.
+  $effect(() => {
+    const ultimo = turnos.at(-1)?.execucao;
+    void [turnos.length, ultimo && fala(ultimo), ultimo?.passos.length, ultimo?.fim, ultimo?.propostas.length];
+    const caixa = fio;
+    if (!caixa) return;
+    void tick().then(() => (caixa.scrollTop = caixa.scrollHeight));
+  });
+  /** Perguntou e recebeu texto ou proposta, sem nenhum comando: é conversa. */
+  const CAMPOS: Record<string, readonly [string, string]> = {
+    titulo: ['Título', 'Title'], subtitulo: ['Subtítulo', 'Subtitle'], texto: ['Texto', 'Text'], legenda: ['Legenda', 'Caption'],
+    pergunta: ['Pergunta', 'Question'], itens: ['Item', 'Item'], opcoes: ['Opção', 'Option'],
+  };
 
   function mudar<K extends keyof Opcoes>(chave: K, valor: Opcoes[K]) {
     assistente.opcoes[chave] = valor;
@@ -52,444 +83,365 @@
     const sem = assistente.opcoes[chave].filter((v) => !itens.includes(v));
     mudar(chave, ligado ? sem : [...sem, ...itens]);
   }
-  const TIPOS_DE_BLOCO = BLOCOS.map(([v]) => v);
   const ligados = (itens: readonly string[]) => itens.filter((v) => !opcoes.blocosDesligados.includes(v)).length;
-  const contagem = (itens: readonly string[]) =>
-    txt(`${ligados(itens)} de ${itens.length} tipos ligados.`, `${ligados(itens)} of ${itens.length} types on.`);
-  function usarModelo(indice: number) {
-    const modelo = MODELOS_DE_PEDIDO[indice];
-    if (!modelo) return;
-    // Um modelo pronto parte dos padrões de conteúdo, mas não apaga aparência, material nem instruções.
-    const { slides, duracao, publico, estilo, idioma: lingua, interacoes, atividadesDesligadas, blocosDesligados } = OPCOES_PADRAO;
-    Object.assign(assistente.opcoes, { slides, duracao, publico, estilo, idioma: lingua, interacoes, atividadesDesligadas, blocosDesligados }, modelo.opcoes);
-    assistente.pedido = modelo.pedido;
-    assistente.gravarOpcoes();
+  const marcado = (itens: readonly string[]) => (ligados(itens) === itens.length ? 'true' : ligados(itens) ? 'mixed' : 'false');
+  const TIPOS_DE_BLOCO = BLOCOS.map(([v]) => v);
+  function preencher(texto: string) {
+    assistente.pedido = texto;
     // Deixa o trecho entre colchetes já selecionado, para a pessoa só digitar o tema.
     void tick().then(() => {
       const campo = document.getElementById('assistente-pedido') as HTMLTextAreaElement | null;
-      const inicio = modelo.pedido.indexOf('[');
+      const inicio = texto.indexOf('[');
       campo?.focus();
-      if (inicio >= 0) campo?.setSelectionRange(inicio, modelo.pedido.indexOf(']') + 1);
+      if (inicio >= 0) campo?.setSelectionRange(inicio, texto.indexOf(']') + 1);
     });
   }
-  const execucao = $derived(assistente.execucao);
-  const rodando = $derived(assistente.rodando);
-
-  let categoriasAbertas = $state(false);
-  let paineis = $state<HTMLDivElement>();
-  let agora = $state(Date.now());
-  let erroDoPedido = $state('');
-
-  $effect(() => {
-    if (memoria.aberta) untrack(() => void assistente.consultar());
-  });
-  $effect(() => {
-    if (!memoria.aberta || !rodando) return;
-    agora = Date.now();
-    const relogio = window.setInterval(() => (agora = Date.now()), 1000);
-    return () => window.clearInterval(relogio);
-  });
-
-  // Acompanha o fim do registro, a não ser que a pessoa tenha rolado para cima.
-  $effect.pre(() => {
-    const ultimo = execucao?.passos.at(-1);
-    void [execucao?.passos.length, ultimo && (ultimo.tipo === 'ferramenta' ? ultimo.pronta : ultimo.texto), execucao?.fim];
-    const caixa = paineis;
-    if (!caixa || !rodando || untrack(() => secao) !== 'andamento') return;
-    if (caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 60)
-      void tick().then(() => (caixa.scrollTop = caixa.scrollHeight));
-  });
-
-  function escolher(proxima: SecaoDoAssistente) {
-    categoriasAbertas = false;
-    memoria.definirVisao({ secao: proxima });
-    paineis?.scrollTo({ top: 0 });
+  function usarModeloPronto(indice: number) {
+    const modelo = MODELOS_DE_PEDIDO[indice];
+    if (!modelo) return;
+    // Parte dos padrões de conteúdo, mas não apaga material nem instruções.
+    const { slides, duracao, publico, estilo, idioma, interacoes, atividadesDesligadas, blocosDesligados } = OPCOES_PADRAO;
+    Object.assign(assistente.opcoes, { slides, duracao, publico, estilo, idioma, interacoes, atividadesDesligadas, blocosDesligados }, modelo.opcoes);
+    assistente.gravarOpcoes();
+    preencher(modelo.pedido);
   }
 
-  function duracao(segundos: number) {
-    const s = Math.max(0, Math.round(segundos));
-    return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
-  }
-
-  const situacao = $derived(execucao ? descreverAtividade(execucao) : '');
-  const desfecho = $derived(execucao?.fim ? descreverFim(execucao.fim) : '');
-
-  const textoDoErro = (erro: unknown) =>
-    (erro as Error).message ||
-    (erro instanceof ErroDoHarness
-      ? txt('O assistente não respondeu. Confira se o harness está ligado.', 'The assistant did not answer. Check that the harness is running.')
-      : txt('Não foi possível concluir a ação.', 'The action could not be completed.'));
-
-  async function enviar(evento?: Event) {
-    evento?.preventDefault();
-    if (!podeEnviar) return;
-    erroDoPedido = '';
-    const invalido = paineis?.querySelector<HTMLInputElement>('input[type="number"]:invalid');
-    if (invalido) {
-      escolher('modelo');
-      await tick();
-      invalido.closest('details')?.setAttribute('open', '');
-      invalido.reportValidity();
+  async function anexar(evento: Event) {
+    const campo = evento.currentTarget as HTMLInputElement;
+    const arquivo = campo.files?.[0];
+    campo.value = '';
+    if (!arquivo) return;
+    if (arquivo.size > LIMITE_DO_PEDIDO) {
+      erroDoPedido = txt('O material é grande demais: use um texto de até 5 mil caracteres.', 'The material is too large: use up to 5,000 characters.');
       return;
     }
+    mudar('material', await arquivo.text());
+  }
+
+  async function enviar() {
+    if (!podeEnviar) return;
+    erroDoPedido = '';
     try {
       await assistente.enviar();
-      // Fecha a janela para a pessoa ver o slide mudando; a barra mostra o andamento.
-      escolher('andamento');
-      memoria.fechar();
     } catch (erro) {
-      erroDoPedido = textoDoErro(erro);
+      erroDoPedido = (erro as Error).message || txt('Não foi possível enviar o pedido. Confira se o assistente está ligado.', 'The request could not be sent. Check that the assistant is running.');
     }
   }
-
-  function teclar(evento: KeyboardEvent) {
-    if (evento.key === 'Enter' && (evento.ctrlKey || evento.metaKey)) void enviar(evento);
+  function teclas(evento: KeyboardEvent) {
+    if (evento.key !== 'Enter' || evento.shiftKey || evento.isComposing) return;
+    evento.preventDefault();
+    void enviar();
   }
 
-  const tamanho = (bytes?: number) =>
-    bytes ? ` (${(bytes / 1e9).toLocaleString(idioma.atual, { maximumFractionDigits: 1 })} GB)` : '';
+  let mostrarConversas = $state(false);
+  const emConversas = $derived(mostrarConversas && !emOpcoes);
+  const dataDaConversa = (quando: number) =>
+    new Date(quando).toLocaleString(txt('pt-BR', 'en-US'), { dateStyle: 'short', timeStyle: 'short' });
+  function novaConversa() {
+    assistente.novaConversa();
+    mostrarConversas = false;
+    mostrarOpcoes(false);
+    void tick().then(() => document.getElementById('assistente-pedido')?.focus());
+  }
+  function abrirConversa(id: string) {
+    assistente.abrirConversa(id);
+    mostrarConversas = false;
+  }
+
+  function mostrarOpcoes(sim: boolean) {
+    memoria.definirVisao({ opcoes: sim });
+  }
+
+  // Conexão: o destino escolhido na tela só vale depois de testado pelo harness.
+  let destinoEscolhido = $state<Provedor | null>(null);
+  const destino = $derived(destinoEscolhido ?? provedorAtual);
+  let porta = $state('');
+  let chave = $state('');
+  let verChave = $state(false);
+  let testando = $state(false);
+  let situacao = $state<{ ok: boolean; texto: string } | null>(null);
+  const temChave = $derived(destino !== 'local' && !!assistente.destino?.chaves[destino]);
+
+  function escolherDestino(provedor: Provedor) {
+    destinoEscolhido = provedor;
+    chave = '';
+    verChave = false;
+    situacao = null;
+  }
+  async function conectar() {
+    testando = true;
+    situacao = null;
+    try {
+      const numero = porta ? Number(porta) : undefined;
+      const modelos = await assistente.conectar(
+        destino === 'local' ? { provedor: destino, porta: numero } : { provedor: destino, chave: chave || undefined },
+      );
+      chave = '';
+      situacao = { ok: true, texto: txt(`Conectado. Há ${modelos} modelo(s) disponível(is).`, `Connected. ${modelos} model(s) available.`) };
+    } catch (erro) {
+      const frase = erro instanceof ErroDoHarness ? erro.message : '';
+      situacao = { ok: false, texto: `${frase || txt('O assistente não respondeu.', 'The assistant did not respond.')} ${txt('A conexão anterior continua em uso.', 'The previous connection is still in use.')}` };
+    } finally {
+      testando = false;
+    }
+  }
+  async function esquecerChave() {
+    if (destino === 'local') return;
+    try {
+      await assistente.conectar({ esquecer: destino });
+      situacao = { ok: true, texto: txt('A chave foi apagada deste computador.', 'The key was removed from this computer.') };
+    } catch (erro) {
+      situacao = { ok: false, texto: (erro as Error).message };
+    }
+  }
 </script>
 
-<JanelaFlutuante
-  {memoria}
-  titulo={txt('Assistente de IA', 'AI assistant')}
-  className="global-settings assistente-janela"
-  rotuloFechar={txt('Fechar o assistente', 'Close the assistant')}
-  redimensionarPorBordas
-  aoAbrir={(dialogo) => dialogo.querySelector<HTMLElement>(secao === 'pedido' ? '#assistente-pedido' : '.settings-nav-item.is-active')?.focus()}
->
-  <div class="global-settings-layout assistente-layout">
-    <div class="composition-settings-body" class:categories-open={categoriasAbertas}>
-      <button
-        type="button"
-        class="settings-category-toggle"
-        aria-expanded={categoriasAbertas}
-        aria-controls="assistente-secoes"
-        onclick={() => (categoriasAbertas = !categoriasAbertas)}
-      >
-        <Icon name="settings" />{categoriasAbertas ? txt('Voltar ao conteúdo', 'Back to the content') : txt('Ver as seções', 'Show the sections')}
-      </button>
-      <nav id="assistente-secoes" aria-label={txt('Seções do assistente', 'Assistant sections')}>
-        <div class="settings-nav-group">
-          <span>{txt('Assistente', 'Assistant')}</span>
-          {#each SECOES as [id, pt, ingles, icone] (id)}
-            <button type="button" class="settings-nav-item" class:is-active={secao === id} aria-pressed={secao === id} onclick={() => escolher(id)}>
-              <span class="settings-nav-label"><Icon name={icone} />{txt(pt, ingles)}</span>
-              {#if id === 'blocos' && opcoes.blocosDesligados.length}<span class="settings-nav-count">{ligados(TIPOS_DE_BLOCO)}/{TIPOS_DE_BLOCO.length}</span>{/if}
-            </button>
+{#snippet chaveLigada(rotulo: string, ligado: boolean | 'mixed' | 'true' | 'false', aoMudar: (v: boolean) => void)}
+  <div class="linha-opcao">
+    <span>{rotulo}</span>
+    <button class="settings-switch" type="button" role="switch" aria-label={rotulo} aria-checked={String(ligado) as 'true' | 'false' | 'mixed'} onclick={() => aoMudar(String(ligado) !== 'true')}><span></span></button>
+  </div>
+{/snippet}
+{#snippet lista(rotulo: string, valor: string, vazio: string, itens: readonly (readonly [string, string])[], aoMudar: (v: string) => void)}
+  <label class="linha-opcao"><span>{rotulo}</span>
+    <select value={valor} onchange={(e) => aoMudar(e.currentTarget.value)}>
+      {#if vazio}<option value="">{vazio}</option>{/if}
+      {#each itens as [v, nome] (v)}<option value={v}>{nome}</option>{/each}
+    </select>
+  </label>
+{/snippet}
+
+{#snippet propostaDeMudanca(execucao: Execucao, ultimo: boolean)}
+  {#if execucao.propostas.length}
+    <div class="proposta">
+      <span class="rotulo">{txt('Mudanças propostas', 'Proposed changes')}</span>
+      {#each execucao.propostas as proposta, i (i)}
+        {#each proposta.mudancas as mudanca, j (j)}
+          <div>
+            <small>{txt(`Slide ${proposta.slide}`, `Slide ${proposta.slide}`)}, {txt(...(CAMPOS[mudanca.campo] ?? [mudanca.campo, mudanca.campo])).toLowerCase()}</small>
+            <p class="antes"><strong>{txt('Antes:', 'Before:')}</strong> {mudanca.antes}</p>
+            <p class="depois"><strong>{txt('Depois:', 'After:')}</strong> {mudanca.depois}</p>
+          </div>
+        {/each}
+      {/each}
+      {#if execucao.fim && ultimo}
+        <div class="acoes">
+          <button type="button" class="quiet-button" disabled={assistente.aplicando} onclick={() => assistente.descartarProposta()}>{txt('Descartar', 'Discard')}</button>
+          <button type="button" class="primario" disabled={assistente.aplicando} onclick={() => assistente.aplicarProposta()}>
+            {assistente.aplicando ? txt('Aplicando', 'Applying') : execucao.propostas.length > 1 ? txt('Aplicar nos slides', 'Apply to the slides') : txt('Aplicar no slide', 'Apply to the slide')}
+          </button>
+        </div>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+<JanelaFlutuante {memoria} titulo={txt('Assistente de IA', 'AI assistant')} className="global-settings assistente-janela">
+  {#snippet acoes()}
+    <span class="selo" title={assistente.modelo?.nome}>{assistente.modelo?.nome ?? ''}</span>
+    <button type="button" class="botao-opcoes" disabled={rodando} aria-label={txt('Nova conversa', 'New conversation')} title={txt('Nova conversa', 'New conversation')} onclick={novaConversa}>
+      <Icon name="plus" />
+    </button>
+    <button type="button" class="botao-opcoes" aria-pressed={emConversas} aria-label={txt('Conversas anteriores', 'Past conversations')} title={txt('Conversas anteriores', 'Past conversations')} onclick={() => { mostrarConversas = !emConversas; mostrarOpcoes(false); }}>
+      <Icon name="clock" />
+    </button>
+    <button type="button" class="botao-opcoes" aria-pressed={emOpcoes} aria-label={txt('Opções do assistente', 'Assistant options')} title={txt('Opções', 'Options')} onclick={() => { mostrarConversas = false; mostrarOpcoes(!emOpcoes); }}>
+      <Icon name="sliders" />
+    </button>
+  {/snippet}
+
+  <div class="corpo">
+    {#if assistente.conexao !== 'pronto'}
+      <p class="alerta" data-conexao={assistente.conexao} role="status">
+        {#if assistente.conexao === 'verificando'}{txt('Procurando o assistente neste computador.', 'Looking for the assistant on this computer.')}
+        {:else if assistente.conexao === 'sem-harness'}{txt('O harness não está ligado. O editor continua funcionando normalmente. Para usar o assistente, rode: python3 -m harness.servidor', 'The harness is not running. The editor keeps working. To use the assistant, run: python3 -m harness.servidor')}
+        {:else if assistente.conexao === 'sem-ollama'}{assistente.estado?.ollama.erro}
+        {:else}{txt('Não há um modelo com ferramentas disponível.', 'There is no model with tool support available.')}{/if}
+      </p>
+    {:else}<span data-conexao="pronto" hidden></span>{/if}
+
+    {#if emOpcoes}
+      <div class="topo-opcoes">
+        <strong>{txt('Opções do assistente', 'Assistant options')}</strong>
+        <button type="button" class="quiet-button" onclick={() => mostrarOpcoes(false)}>{txt('Voltar ao pedido', 'Back to the request')}</button>
+      </div>
+
+      <details open>
+        <summary>{txt('Onde o modelo roda', 'Where the model runs')}</summary>
+        <div class="segmentado" role="group" aria-label={txt('Onde o modelo roda', 'Where the model runs')}>
+          {#each DESTINOS as [id, pt, en] (id)}
+            <button type="button" aria-pressed={destino === id} onclick={() => escolherDestino(id)}>{txt(pt, en)}</button>
           {/each}
         </div>
-      </nav>
+        {#if destino === 'local'}
+          <label class="rotulo" for="assistente-porta">{txt('Endereço do Ollama', 'Ollama address')}</label>
+          <div class="endereco">
+            <span>127.0.0.1:</span>
+            <input id="assistente-porta" type="text" inputmode="numeric" autocomplete="off" maxlength="5"
+              value={porta || String(assistente.destino?.porta ?? 11434)}
+              oninput={(e) => (porta = e.currentTarget.value = e.currentTarget.value.replace(/\D/g, ''))}
+              onkeydown={(e) => e.key === 'Enter' && void conectar()} />
+            <button type="button" class="quiet-button" disabled={testando || rodando} onclick={conectar}>{txt('Testar e usar', 'Test and use')}</button>
+          </div>
+        {:else}
+          <label class="rotulo" for="assistente-chave">{txt('Sua chave de API', 'Your API key')}</label>
+          <div class="endereco">
+            <input id="assistente-chave" type={verChave ? 'text' : 'password'} autocomplete="off" spellcheck="false" bind:value={chave}
+              placeholder={temChave ? txt('Há uma chave guardada', 'A key is saved') : txt('Cole a chave aqui', 'Paste the key here')}
+              onkeydown={(e) => e.key === 'Enter' && void conectar()} />
+            <button type="button" class="quiet-button" aria-pressed={verChave} onclick={() => (verChave = !verChave)}>{verChave ? txt('Ocultar', 'Hide') : txt('Mostrar', 'Show')}</button>
+            <button type="button" class="quiet-button" disabled={testando || rodando || (!chave && !temChave)} onclick={conectar}>{txt('Testar e usar', 'Test and use')}</button>
+          </div>
+          <p class="ajuda">{txt('A chave fica guardada no harness, neste computador, e não no navegador.', 'The key is stored by the harness on this computer, not in the browser.')}</p>
+          {#if temChave}<button type="button" class="quiet-button" onclick={esquecerChave}>{txt('Apagar a chave guardada', 'Delete the saved key')}</button>{/if}
+          <p class="alerta">{txt(`O texto dos seus slides e o material anexado serão enviados ao ${NOME_DO_DESTINO[destino]}, e cada pedido é cobrado na sua conta.`, `Your slide text and attached material will be sent to ${NOME_DO_DESTINO[destino]}, and each request is billed to your account.`)}</p>
+        {/if}
+        {#if testando}<p class="ajuda" role="status">{txt('Testando a conexão.', 'Testing the connection.')}</p>
+        {:else if situacao}<p class="situacao" class:bom={situacao.ok} role="status">{situacao.texto}</p>{/if}
+        {#if destino === provedorAtual}
+          {@render lista(txt('Modelo', 'Model'), assistente.modelo?.nome ?? '', '', (assistente.estado?.modelos ?? []).filter((m) => m.ferramentas).map((m) => [m.nome, m.nome] as const), (v) => { assistente.ajustes.modelo = v; assistente.gravarAjustes(); })}
+        {/if}
+      </details>
 
-      <div class="settings-panels" bind:this={paineis}>
-        <section class="assistente-conexao" data-conexao={assistente.conexao} role="status" hidden={assistente.conexao === 'pronto'}>
-          <p>
-            <i aria-hidden="true"></i>
-            <b>
-              {#if assistente.conexao === 'verificando'}{txt('Procurando o assistente neste computador.', 'Looking for the assistant on this computer.')}
-              {:else if assistente.conexao === 'sem-harness'}{txt('O assistente não está ligado.', 'The assistant is not running.')}
-              {:else if assistente.conexao === 'sem-ollama'}{txt('O assistente está ligado, mas o Ollama não respondeu.', 'The assistant is running, but Ollama did not answer.')}
-              {:else if assistente.conexao === 'sem-modelo'}{txt('Nenhum modelo instalado consegue montar aulas.', 'No installed model is able to build lessons.')}
-              {:else}{txt('O assistente está pronto para receber o seu pedido.', 'The assistant is ready for your request.')}{/if}
-            </b>
-          </p>
-          {#if assistente.conexao === 'sem-harness'}
-            <p>{txt('O editor funciona normalmente sem ele. Para ligar, rode este comando na pasta nuwell-harness. Este aviso muda sozinho quando o assistente responder.', 'The editor works normally without it. To start it, run this command in the nuwell-harness folder. This message updates by itself when the assistant answers.')}</p>
-            <code>python3 -m harness.servidor --porta 8790</code>
-          {:else if assistente.conexao === 'sem-ollama'}
-            <p>{txt('Ligue o Ollama com este comando. Este aviso muda sozinho quando ele responder.', 'Start Ollama with this command. This message updates by itself when it answers.')}</p>
-            <code>sudo systemctl start ollama</code>
-          {:else if assistente.conexao === 'sem-modelo'}
-            <p>{txt('Instale um modelo que use ferramentas, por exemplo com este comando.', 'Install a model that supports tools, for example with this command.')}</p>
-            <code>ollama pull qwen3:8b</code>
-          {/if}
-        </section>
+      <details>
+        <summary>{txt('Criação de slides', 'Creating slides')}</summary>
+        <p class="ajuda">{txt('Valem quando você pede para criar slides.', 'Used when you ask for new slides.')}</p>
+        {@render lista(txt('Quantos slides', 'How many slides'), opcoes.slides, txt('O modelo decide', 'The model decides'), ['1', '3', '5', '8', '12', '15'].map((v) => [v, v] as const), (v) => mudar('slides', v))}
+        {@render lista(txt('Duração da aula', 'Lesson length'), opcoes.duracao, txt('Sem duração definida', 'Not set'), ['15', '30', '50', '90'].map((v) => [v, txt(`${v} minutos`, `${v} minutes`)] as const), (v) => mudar('duracao', v))}
+        {@render lista(txt('Para quem é a aula', 'Audience'), opcoes.publico, txt('Não informado', 'Not set'), PUBLICOS.map(([v, pt, en]) => [v, txt(pt, en)] as const), (v) => mudar('publico', v))}
+        {@render lista(txt('Estilo do texto', 'Writing style'), opcoes.estilo, txt('O modelo decide', 'The model decides'), ESTILOS.map(([v, pt, en]) => [v, txt(pt, en)] as const), (v) => mudar('estilo', v))}
+        {@render lista(txt('Idioma do conteúdo', 'Content language'), opcoes.idioma, txt('O mesmo do pedido', 'Same as the request'), [['português do Brasil', 'Português'], ['inglês', 'English'], ['espanhol', 'Español']], (v) => mudar('idioma', v))}
+        {@render lista(txt('Momentos de interação', 'Class interactions'), opcoes.interacoes, txt('O modelo decide', 'The model decides'), ['0', '1', '2', '3'].map((v) => [v, v] as const), (v) => mudar('interacoes', v))}
+        <label class="rotulo" for="assistente-fixas">{txt('Instruções que valem em todo pedido', 'Instructions for every request')}</label>
+        <textarea id="assistente-fixas" rows="2" value={opcoes.instrucoes} oninput={(e) => mudar('instrucoes', e.currentTarget.value)}></textarea>
+      </details>
 
-        {#snippet escolha(rotulo: string, valor: string, vazio: string, itens: readonly (readonly [string, string])[], aoMudar: (v: string) => void)}
-          <label class="global-field">
-            <span>{rotulo}</span>
-            <select value={valor} onchange={(e) => aoMudar(e.currentTarget.value)}>
-              <option value="">{vazio}</option>
-              {#each itens as [v, nome] (v)}<option value={v}>{nome}</option>{/each}
-            </select>
-          </label>
-        {/snippet}
-        {#snippet chave(rotulo: string, ligado: boolean, aoMudar: (v: boolean) => void, ajuda = '', desligado = false)}
-          <div class="settings-row">
-            <div>
-              <b>{rotulo}</b>
-              {#if ajuda}<p>{ajuda}</p>{/if}
-            </div>
-            <button class="settings-switch" type="button" role="switch" aria-label={rotulo} aria-checked={ligado} disabled={desligado} onclick={() => aoMudar(!ligado)}>
-              <span></span>
-            </button>
-          </div>
-        {/snippet}
-        {#snippet texto(rotulo: string, valor: string, aoMudar: (v: string) => void)}
-          <label class="global-field">
-            <span>{rotulo}</span>
-            <input type="text" maxlength="120" value={valor} oninput={(e) => aoMudar(e.currentTarget.value)} />
-          </label>
-        {/snippet}
-
-        <section hidden={secao !== 'pedido'}>
-          <div class="settings-section-heading">
-            <h3>{txt('Pedido ao modelo', 'Request to the model')}</h3>
-            <p>{txt('O assistente escreve direto na apresentação aberta. Ctrl+Z desfaz o que ele fizer.', 'The assistant writes directly into the open presentation. Ctrl+Z undoes what it does.')}</p>
-          </div>
-          <p class="assistente-alvo">
-            <Icon name="presentation" />
-            <span>{txt(`Apresentação "${editor.title}", slide ${editor.active + 1} de ${editor.slides.length}.`, `Presentation "${editor.title}", slide ${editor.active + 1} of ${editor.slides.length}.`)}
-              {opcoes.slides ? txt('Os slides novos entram no fim.', 'New slides are added at the end.') : txt('As mudanças entram neste slide.', 'Changes go into this slide.')}</span>
-          </p>
-          <div class="assistente-grade">
-            {@render escolha(txt('Começar por um modelo de pedido', 'Start from a request template'), '', txt('Escolha um modelo pronto', 'Choose a template'), MODELOS_DE_PEDIDO.map((m, i) => [String(i), txt(m.pt, m.en)] as const), (v) => usarModelo(Number(v)))}
-            {#if assistente.historico.length}
-              {@render escolha(txt('Repetir um pedido anterior', 'Repeat an earlier request'), '', txt('Escolha um pedido já enviado', 'Choose a sent request'), assistente.historico.map((h) => [h, h.length > 70 ? `${h.slice(0, 70)}…` : h] as const), (v) => v && (assistente.pedido = v))}
-            {/if}
-          </div>
-          <label class="global-field">
-            <span>{txt('O que você quer na aula', 'What you want in the lesson')}</span>
-            <textarea
-              id="assistente-pedido"
-              rows="5"
-              maxlength="4000"
-              placeholder={txt('Por exemplo: monte uma aula sobre busca em largura, com um grafo e uma pergunta para a turma.', 'For example: build a lesson about breadth-first search, with a graph and a question for the class.')}
-              bind:value={assistente.pedido}
-              onkeydown={teclar}
-            ></textarea>
-            <small>{txt('Pressione Ctrl+Enter para enviar o pedido.', 'Press Ctrl+Enter to send the request.')}</small>
-          </label>
-          <label class="global-field">
-            <span>{txt('Material de apoio (opcional)', 'Source material (optional)')}</span>
-            <textarea
-              rows="4"
-              maxlength="4000"
-              placeholder={txt('Cole aqui o trecho do livro, o plano de aula ou as suas anotações.', 'Paste the book excerpt, the lesson plan or your notes here.')}
-              value={opcoes.material}
-              oninput={(e) => mudar('material', e.currentTarget.value)}
-            ></textarea>
-          </label>
-          <details class="settings-collapsible">
-            <summary><span><Icon name="edit" />{txt('Ver o texto completo que o modelo vai receber', 'Show the full text the model will receive')}</span></summary>
-            <div class="settings-collapsible-body"><pre>{assistente.pedidoCompleto}</pre></div>
-          </details>
-        </section>
-
-        <section hidden={secao !== 'conteudo'}>
-          <div class="settings-section-heading">
-            <h3>{txt('Conteúdo da aula', 'Lesson content')}</h3>
-            <p>{txt('O que ficar sem escolha é decidido pelo modelo.', 'Whatever you leave unset is decided by the model.')}</p>
-          </div>
-          <div class="assistente-grade">
-            {@render escolha(txt('Slides novos a criar', 'New slides to create'), opcoes.slides, txt('Nenhum: trabalhar no slide atual', 'None: work on the current slide'), ['1', '2', '3', '4', '5', '6', '8', '10', '12'].map((n) => [n, n] as const), (v) => mudar('slides', v))}
-            {@render escolha(txt('Duração da aula', 'Lesson length'), opcoes.duracao, txt('Não informar', 'Do not say'), ['10', '15', '30', '45', '60', '90'].map((n) => [n, `${n} min`] as const), (v) => mudar('duracao', v))}
-            {@render escolha(txt('Público da aula', 'Audience'), opcoes.publico, txt('Não informar', 'Do not say'), PUBLICOS.map(([v, pt, i]) => [v, txt(pt, i)] as const), (v) => mudar('publico', v))}
-            {@render escolha(txt('Estilo do texto', 'Writing style'), opcoes.estilo, txt('O modelo decide', 'The model decides'), ESTILOS.map(([v, pt, i]) => [v, txt(pt, i)] as const), (v) => mudar('estilo', v))}
-            {@render escolha(txt('Idioma do conteúdo', 'Content language'), opcoes.idioma, txt('Português do Brasil', 'Brazilian Portuguese'), [['inglês', txt('Inglês', 'English')], ['espanhol', txt('Espanhol', 'Spanish')]], (v) => mudar('idioma', v))}
-            {@render escolha(txt('Momentos de interação com a turma', 'Class interaction moments'), opcoes.interacoes, txt('O modelo decide', 'The model decides'), [['0', txt('Nenhum', 'None')], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], (v) => mudar('interacoes', v))}
-          </div>
-          <fieldset class="settings-subsection">
-            <legend>{txt('Modalidades de atividade permitidas', 'Allowed activity types')}</legend>
-            <p class="settings-inline-help">{opcoes.interacoes === '0' ? txt('Sem momentos de interação, nenhuma atividade é criada.', 'With no interaction moments, no activity is created.') : txt('Com todas desligadas, nenhuma atividade é criada.', 'With all of them off, no activity is created.')}</p>
-            {#each ATIVIDADES as [v, pt, ingles] (v)}
-              {@render chave(txt(pt, ingles), !opcoes.atividadesDesligadas.includes(v), (l) => permitir('atividadesDesligadas', [v], l), '', opcoes.interacoes === '0')}
+      <details>
+        <summary>{txt('Tipos de blocos permitidos', 'Allowed block types')}</summary>
+        {@render chaveLigada(txt('Todos os tipos de bloco', 'All block types'), marcado(TIPOS_DE_BLOCO), (v) => permitir('blocosDesligados', TIPOS_DE_BLOCO, v))}
+        {#each GRUPOS_DE_BLOCOS as [pt, en, itens] (pt)}
+          <fieldset>
+            <legend>{txt(pt, en)}</legend>
+            {@render chaveLigada(txt('Toda esta categoria', 'This whole category'), marcado(itens), (v) => permitir('blocosDesligados', itens, v))}
+            {#each BLOCOS.filter(([v]) => itens.includes(v)) as [v, nome, name] (v)}
+              {@render chaveLigada(txt(nome, name), !opcoes.blocosDesligados.includes(v), (l) => permitir('blocosDesligados', [v], l))}
             {/each}
           </fieldset>
-          <label class="global-field">
-            <span>{txt('Instruções fixas, enviadas em todos os pedidos', 'Standing instructions, sent with every request')}</span>
-            <textarea rows="3" maxlength="800" placeholder={txt('Por exemplo: sempre termine com um slide de resumo.', 'For example: always end with a summary slide.')} value={opcoes.instrucoes} oninput={(e) => mudar('instrucoes', e.currentTarget.value)}></textarea>
-          </label>
-        </section>
-
-        <section hidden={secao !== 'blocos'}>
-          <div class="settings-section-heading">
-            <h3>{txt('Tipos de bloco permitidos', 'Allowed block types')}</h3>
-            <p>{txt('Desligue o que você não quer na aula. Vídeo e modelo 3D só funcionam com um arquivo citado no pedido.', 'Turn off what you do not want in the lesson. Video and 3D model blocks only work with a file named in the request.')}</p>
-          </div>
-          <div class="assistente-geral">
-            {@render chave(txt('Todos os tipos de bloco', 'All block types'), !opcoes.blocosDesligados.length, (l) => permitir('blocosDesligados', TIPOS_DE_BLOCO, l), contagem(TIPOS_DE_BLOCO))}
-          </div>
-          {#if !ligados(TIPOS_DE_BLOCO)}
-            <p class="assistente-erro" role="alert">{txt('Ligue pelo menos um tipo de bloco para poder enviar o pedido.', 'Turn on at least one block type to send the request.')}</p>
-          {:else if opcoes.blocosDesligados.includes('atividade') && opcoes.interacoes !== '' && opcoes.interacoes !== '0'}
-            <p class="settings-inline-help assistente-aviso" role="status">{txt('Você pediu momentos de interação, mas "Atividade com a turma" está desligada. Nenhuma atividade será criada.', 'You asked for interaction moments, but "Class activity" is off. No activity will be created.')}</p>
-          {/if}
-          {#each GRUPOS_DE_BLOCOS as [pt, ingles, tipos] (pt)}
-            <fieldset class="settings-subsection">
-              <legend>{txt(pt, ingles)}</legend>
-              <div class="assistente-grupo">
-                {@render chave(txt(`Categoria inteira: ${pt.toLowerCase()}`, `Whole category: ${ingles.toLowerCase()}`), ligados(tipos) === tipos.length, (l) => permitir('blocosDesligados', tipos, l), contagem(tipos))}
-              </div>
-              <div class="assistente-chaves">
-                {#each BLOCOS.filter(([v]) => tipos.includes(v)) as [v, nome, name] (v)}
-                  {@render chave(txt(nome, name), !opcoes.blocosDesligados.includes(v), (l) => permitir('blocosDesligados', [v], l))}
-                {/each}
-              </div>
-            </fieldset>
+        {/each}
+        <fieldset>
+          <legend>{txt('Modalidades de atividade', 'Activity kinds')}</legend>
+          {#each ATIVIDADES as [v, nome, name] (v)}
+            {@render chaveLigada(txt(nome, name), !opcoes.atividadesDesligadas.includes(v), (l) => permitir('atividadesDesligadas', [v], l))}
           {/each}
-        </section>
+        </fieldset>
+      </details>
 
-        <section hidden={secao !== 'aparencia'}>
-          <div class="settings-section-heading">
-            <h3>{txt('Aparência e dados da apresentação', 'Appearance and presentation data')}</h3>
-            <p>{txt('O editor aplica estas escolhas na apresentação aberta quando você envia um pedido, sem passar pelo modelo.', 'The editor applies these to the open presentation when you send a request, without the model.')}</p>
-          </div>
-          <div class="assistente-grade">
-            {@render escolha(txt('Tema claro ou escuro', 'Light or dark theme'), opcoes.tema, txt('Padrão do editor', 'Editor default'), [['light', txt('Claro', 'Light')], ['dark', txt('Escuro', 'Dark')], ['system', txt('Igual ao sistema', 'Same as the system')]], (v) => mudar('tema', v))}
-            {@render escolha(txt('Cor de destaque', 'Accent color'), opcoes.acento, txt('Padrão do editor', 'Editor default'), ACENTO_OPCOES.filter((a) => a.value !== 'petroleo').map((a) => [a.value, a.rotulo] as const), (v) => mudar('acento', v))}
-            {@render escolha(txt('Transição entre slides', 'Slide transition'), opcoes.transicao, txt('Padrão do editor', 'Editor default'), TRANSICOES.map((v) => [v, v === 'none' ? txt('Sem transição', 'No transition') : v] as const), (v) => mudar('transicao', v))}
-            {@render texto(txt('Nome de quem apresenta', 'Presenter name'), opcoes.autor, (v) => mudar('autor', v))}
-            {@render texto(txt('Instituição de ensino', 'Institution'), opcoes.instituicao, (v) => mudar('instituicao', v))}
-            {@render texto(txt('Disciplina ou assunto', 'Course or subject'), opcoes.assunto, (v) => mudar('assunto', v))}
-          </div>
-        </section>
+      <details>
+        <summary>{txt('Avançado', 'Advanced')}</summary>
+        {#if assistente.modelo?.pensa}
+          {@render chaveLigada(txt('Pensar antes de responder', 'Think before answering'), assistente.ajustes.pensar, (v) => { assistente.ajustes.pensar = v; assistente.gravarAjustes(); })}
+        {/if}
+        {@render lista(txt('Criatividade', 'Creativity'), assistente.ajustes.temperatura, '', [['0.2', txt('Baixa', 'Low')], ['0.5', txt('Média', 'Medium')], ['0.9', txt('Alta', 'High')]], (v) => { assistente.ajustes.temperatura = v; assistente.gravarAjustes(); })}
+        {@render lista(txt('Memória de contexto', 'Context memory'), assistente.ajustes.contexto, '', [['4096', '4.096 tokens'], ['8192', '8.192 tokens'], ['16384', '16.384 tokens']], (v) => { assistente.ajustes.contexto = v; assistente.gravarAjustes(); })}
+      </details>
 
-        <section hidden={secao !== 'modelo'}>
-          <div class="settings-section-heading">
-            <h3>{txt('Modelo de IA deste computador', 'AI model on this computer')}</h3>
+    {:else if emConversas}
+      <div class="topo-opcoes">
+        <strong>{txt('Conversas anteriores', 'Past conversations')}</strong>
+        <button type="button" class="quiet-button" onclick={() => (mostrarConversas = false)}>{txt('Voltar à conversa', 'Back to the conversation')}</button>
+      </div>
+      {#if assistente.conversas.length}
+        <ul class="conversas">
+          {#each assistente.conversas as conversa (conversa.id)}
+            <li class:atual={conversa.id === assistente.conversaAtual}>
+              <button type="button" class="abrir" disabled={rodando && conversa.id !== assistente.conversaAtual} onclick={() => abrirConversa(conversa.id)}>
+                <span>{conversa.falas[0]?.p}</span>
+                <small>{dataDaConversa(conversa.data)}</small>
+              </button>
+              <button type="button" class="botao-opcoes" disabled={rodando && conversa.id === assistente.conversaAtual} aria-label={txt('Apagar esta conversa', 'Delete this conversation')} title={txt('Apagar esta conversa', 'Delete this conversation')} onclick={() => assistente.apagarConversa(conversa.id)}>
+                <Icon name="trash" />
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="ajuda">{txt('Ainda não há conversas guardadas desta apresentação.', 'There are no saved conversations for this presentation yet.')}</p>
+      {/if}
+    {:else}
+      <div class="fio" bind:this={fio}>
+        {#if !turnos.length}
+          <p class="fala">{txt('Oi! Diga o que você quer fazer com os slides. Eu posso mudar o visual, criar atividades, corrigir o português, contar o que há na aula e conversar antes de mexer.', 'Hi! Tell me what you want to do with the slides.')}</p>
+          <div class="sugestoes">
+            {#each [txt('Tem algum slide ruim?', 'Is any slide bad?'), txt('Faça um resumo deste slide.', 'Summarize this slide.'), txt('Crie um quiz sobre este slide.', 'Create a quiz about this slide.'), txt('Corrija o português deste slide.', 'Fix the grammar on this slide.')] as sugestao (sugestao)}
+              <button type="button" onclick={() => preencher(sugestao)}>{sugestao}</button>
+            {/each}
+            {#each MODELOS_DE_PEDIDO as modelo, i (modelo.pt)}
+              <button type="button" onclick={() => usarModeloPronto(i)}>{txt(modelo.pt, modelo.en)}</button>
+            {/each}
           </div>
-          <label class="global-field">
-            <span>{txt('Modelo do Ollama', 'Ollama model')}</span>
-            <select
-              disabled={rodando || assistente.conexao !== 'pronto'}
-              value={assistente.modelo?.nome ?? ''}
-              onchange={(evento) => {
-                assistente.ajustes.modelo = evento.currentTarget.value;
-                assistente.gravarAjustes();
-              }}
-            >
-              {#if !assistente.modelo}<option value="">{txt('Nenhum modelo está disponível.', 'No model is available.')}</option>{/if}
-              {#each assistente.estado?.modelos ?? [] as modelo (modelo.nome)}
-                <option value={modelo.nome} disabled={!modelo.ferramentas}>
-                  {modelo.nome}{tamanho(modelo.tamanho)}{modelo.ferramentas ? '' : txt(', não usa ferramentas', ', does not support tools')}
-                </option>
-              {/each}
-            </select>
-          </label>
-                {@render chave(txt('Deixar o modelo pensar antes de agir', 'Let the model think before acting'), assistente.modelo?.pensa !== false && assistente.ajustes.pensar, (v) => { assistente.ajustes.pensar = v; assistente.gravarAjustes(); }, '', assistente.modelo?.pensa === false)}
-                <p class="settings-inline-help">
-                  {assistente.modelo?.pensa === false
-                    ? txt('Este modelo não tem a opção de pensar antes de agir.', 'This model has no option to think before acting.')
-                    : txt('Com o pensamento ligado, a geração demora mais e costuma errar menos.', 'With thinking on, generation takes longer and usually makes fewer mistakes.')}
-                </p>
-                {#snippet numero(chave: 'temperatura' | 'contexto' | 'voltas', rotulo: string, ajuda: string, min: number, max: number, passo: number)}
-                  <label class="global-field">
-                    <span>{rotulo}</span>
-                    <input
-                      type="number"
-                      {min}
-                      {max}
-                      step={passo}
-                      value={assistente.ajustes[chave]}
-                      oninput={(e) => {
-                        assistente.ajustes[chave] = e.currentTarget.value;
-                        assistente.gravarAjustes();
-                      }}
-                    />
-                    <small>{ajuda}</small>
-                  </label>
-                {/snippet}
-                {@render numero('temperatura', txt('Temperatura da geração', 'Generation temperature'), txt('Valores baixos deixam o texto mais previsível.', 'Low values make the text more predictable.'), 0, 2, 0.1)}
-                {@render numero('contexto', txt('Tamanho do contexto em tokens', 'Context size in tokens'), txt('Um contexto maior usa mais memória do computador.', 'A larger context uses more computer memory.'), 2048, 131072, 1)}
-                {@render numero('voltas', txt('Máximo de voltas do modelo', 'Maximum number of model turns'), txt('Deixe o campo vazio para usar o limite padrão do assistente.', 'Leave the field empty to use the default limit of the assistant.'), 1, 100, 1)}
-        </section>
+        {/if}
 
-        <section hidden={secao !== 'andamento'}>
-          <div class="settings-section-heading">
-            <h3>{txt('Andamento da execução', 'Progress of the run')}</h3>
-            {#if !execucao}<p>{txt('Nenhum pedido foi enviado ainda.', 'No request has been sent yet.')}</p>{/if}
-          </div>
-          {#if assistente.outras.length}
-            <p class="settings-inline-help assistente-aviso">{txt(`Outras apresentações com pedido em andamento ou na fila: ${assistente.outras.join(', ')}.`, `Other presentations with a request running or queued: ${assistente.outras.join(', ')}.`)}</p>
-          {/if}
-          {#if !execucao}<button type="button" class="settings-action is-secondary" onclick={() => escolher('pedido')}>{txt('Escrever o pedido', 'Write the request')}</button>{/if}
-          {#if execucao}
-            {#if execucao.pedido}
-              <details class="settings-collapsible">
-                <summary><span>{txt(`Pedido enviado ao modelo ${execucao.modelo}`, `Request sent to the model ${execucao.modelo}`)}</span></summary>
-                <div class="settings-collapsible-body"><pre>{execucao.pedido}</pre></div>
+        {#each turnos as turno, n (turno.id)}
+          {@const ultimo = n === turnos.length - 1}
+          {@const e = turno.execucao}
+          <p class="eco">{turno.pergunta}</p>
+          {#if turno.fala}<p class="fala">{turno.fala}</p>{/if}
+          {#if e}
+            {#if comandos(e).length}
+              <details class="feitos">
+                <summary>{comandos(e).map((c) => nomeDaFerramenta(c.nome)).slice(-3).join(', ')}</summary>
+                <ul class="passos">
+                  {#each comandos(e) as passo, i (i)}
+                    <li data-ok={passo.pronta ? passo.ok : 'esperando'}><strong>{nomeDaFerramenta(passo.nome)}</strong><small>{passo.retorno}</small></li>
+                  {/each}
+                </ul>
               </details>
             {/if}
-            <ol class="assistente-passos">
-              {#each execucao.passos as passo, i (i)}
-                <li>
-                  {#if passo.tipo === 'pensando'}
-                    <details open={rodando && i === execucao.passos.length - 1}>
-                      <summary>{txt('Pensamento do modelo', 'Model thinking')}</summary>
-                      <div class="assistente-texto is-pensamento">{passo.texto}</div>
-                    </details>
-                  {:else if passo.tipo === 'resposta'}
-                    <div class="assistente-texto">{passo.texto}</div>
-                  {:else}
-                    <div class="assistente-ferramenta" data-ok={passo.pronta ? (passo.ok ? 'sim' : 'nao') : undefined}>
-                      <p>
-                        <b>{txt('Ferramenta para', 'Tool to')} {nomeDaFerramenta(passo.nome)}:</b>
-                        {passo.pronta
-                          ? passo.ok ? txt('a chamada deu certo.', 'the call worked.') : txt('a chamada deu erro, e o modelo recebe a explicação.', 'the call failed, and the model receives the explanation.')
-                          : execucao.fim ? txt('a chamada ficou sem resultado.', 'the call ended without a result.') : txt('a chamada está em andamento.', 'the call is running.')}
-                      </p>
-                      {#if passo.pronta && !passo.ok}<pre>{passo.retorno}</pre>{/if}
-                      <details>
-                        <summary>{txt('Ver os dados enviados e o retorno', 'Show the data sent and the reply')}</summary>
-                        <pre>{passo.args}</pre>
-                        {#if passo.ok && passo.retorno}<pre>{passo.retorno}</pre>{/if}
-                      </details>
-                    </div>
-                  {/if}
-                </li>
-              {/each}
-            </ol>
-            {#if execucao.fim}
-              <div class="assistente-final" data-fim={execucao.fim} role="status">
-                <p><b>{desfecho}</b></p>
-                {#if execucao.mensagem && execucao.mensagem !== desfecho}<p class="assistente-texto">{execucao.mensagem}</p>{/if}
-                <p>{txt(`A execução levou ${duracao(execucao.duracao)}.`, `The run took ${duracao(execucao.duracao)}.`)}</p>
-                {#if assistente.mudou}
-                  <p>{txt('As mudanças já estão na apresentação. Revise o conteúdo, porque o modelo pode errar.', 'The changes are already in the presentation. Review the content, because the model can be wrong.')}</p>
-                  <button type="button" class="settings-action is-secondary" onclick={() => assistente.desfazer()}>{txt('Desfazer as mudanças (Ctrl+Z)', 'Undo the changes (Ctrl+Z)')}</button>
-                {:else}
-                  <p>{txt('A apresentação não foi alterada.', 'The presentation was not changed.')}</p>
-                {/if}
-                {#if assistente.falhaAoAplicar}<p class="assistente-erro" role="alert">{assistente.falhaAoAplicar}</p>{/if}
-              </div>
+            {#if e.slides.length}
+              <p class="ajuda">{txt(`${e.slides.filter((s) => s && s !== 'analisando').length} de ${e.slides.length} slides analisados, ${e.slides.filter((s) => s === 'alterado').length} alterados.`, `${e.slides.filter((s) => s === 'alterado').length} of ${e.slides.length} slides changed.`)}</p>
+              <ol class="slides">
+                {#each e.slides as estado, i (i)}
+                  <li data-situacao={estado ?? 'esperando'}><button type="button" title={estado ?? txt('na fila', 'queued')} onclick={() => editor.selectSlide(i)}>{i + 1}</button></li>
+                {/each}
+              </ol>
+            {/if}
+            {#if fala(e)}<p class="fala">{fala(e)}</p>{/if}
+            {#if !e.fim && !fala(e)}
+              <p class="digitando" role="status">{e.dialogo ? txt('Escrevendo a resposta', 'Writing the answer') : descreverEtapa(e).replace(/\.$/, '')}<span aria-hidden="true"><i></i><i></i><i></i></span></p>
+            {/if}
+            {#if desfecho(e) && desfecho(e) !== fala(e)}<p class="fala" class:alerta={e.fim !== 'concluido'}>{desfecho(e)}</p>{/if}
+            {@render propostaDeMudanca(e, ultimo)}
+            {#if assistente.ultimaMudanca?.id === turno.id && e.fim}
+              {#if slideDaPrevia}
+                <div class="previa" bind:clientWidth={larguraDaPrevia} inert>
+                  <div class="previa-palco" style:transform={`scale(${larguraDaPrevia / 960})`}>
+                    <DeckSlide projeto={autossave.nome || ''} slide={slideDaPrevia} ariaHidden unlabelled skeleton={false} />
+                  </div>
+                </div>
+              {/if}
+              <button type="button" class="quiet-button desfazer" onclick={() => assistente.desfazer()}>{txt('Desfazer a mudança', 'Undo the change')}</button>
             {/if}
           {/if}
-        </section>
-
+        {/each}
+        {#if assistente.falhaAoAplicar}<p class="alerta" role="alert">{assistente.falhaAoAplicar}</p>{/if}
       </div>
-    </div>
 
-    {#if execucao && !execucao.fim}
-      <div class="assistente-barra">
-        <div>
-          <p role="status"><b>{situacao}</b></p>
-          <p>
-            {txt('Tempo decorrido:', 'Elapsed time:')} {duracao((agora - execucao.inicio) / 1000)}.
-            {#if (agora - execucao.ultimo) / 1000 >= 20}
-              {txt(`Não há novidades há ${duracao((agora - execucao.ultimo) / 1000)}, o que é comum com modelos grandes.`, `There has been no news for ${duracao((agora - execucao.ultimo) / 1000)}, which is common with large models.`)}
-            {/if}
-          </p>
-          {#if execucao.falhaAoCancelar}
-            <p class="assistente-erro" role="alert">{txt('O cancelamento falhou. Tente de novo.', 'The cancellation failed. Try again.')}</p>
+      {#if erroDoPedido}<p class="alerta" role="alert">{erroDoPedido}</p>{/if}
+      {#if opcoes.material.trim()}
+        <p class="resumo">{txt('Há material de apoio anexado.', 'Support material is attached.')} <button type="button" class="quiet-button" onclick={() => mudar('material', '')}>{txt('Remover', 'Remove')}</button></p>
+      {/if}
+      {#if provedorAtual !== 'local'}<p class="alerta">{txt(`A conversa vai para o ${NOME_DO_DESTINO[provedorAtual]}. O conteúdo sai do seu computador.`, `This conversation goes to ${NOME_DO_DESTINO[provedorAtual]}.`)}</p>{/if}
+      <div class="compor">
+        <textarea id="assistente-pedido" data-foco-inicial rows="2" bind:value={assistente.pedido} onkeydown={teclas}
+          aria-label={txt('Sua mensagem', 'Your message')} placeholder={turnos.length ? txt('Responda ou peça outra coisa.', 'Reply or ask for something else.') : txt('O que você quer fazer?', 'What do you want to do?')}></textarea>
+        <div class="barrinha">
+          <label class="anexo" title={txt('Anexar material de apoio', 'Attach support material')}><Icon name="upload" /><span>{txt('Anexar', 'Attach')}</span><input type="file" accept=".txt,.md,text/*" hidden onchange={anexar} /></label>
+          {#if rodando}
+            <button type="button" class="primario" disabled={execucao?.cancelando} onclick={() => assistente.cancelar()}>{txt('Parar', 'Stop')}</button>
+          {:else}
+            <button type="button" class="primario" disabled={!podeEnviar} onclick={enviar}>{txt('Enviar', 'Send')}</button>
           {/if}
         </div>
-        <button type="button" class="settings-action is-danger" disabled={execucao.cancelando} onclick={() => assistente.cancelar()}>
-          {execucao.cancelando ? txt('Cancelando a execução', 'Cancelling the run') : txt('Cancelar a execução', 'Cancel the run')}
-        </button>
-      </div>
-    {:else}
-      <div class="assistente-barra">
-        <div>
-          {#if erroDoPedido}<p class="assistente-erro" role="alert">{erroDoPedido}</p>
-          {:else if tamanhoDoPedido > LIMITE_DO_PEDIDO}<p class="assistente-erro" role="alert">{txt('O pedido ficou grande demais. Reduza o material de apoio.', 'The request is too long. Shorten the source material.')}</p>
-          {:else if !ligados(TIPOS_DE_BLOCO)}<p class="assistente-erro" role="alert">{txt('Todos os tipos de bloco estão desligados. Ligue pelo menos um.', 'Every block type is off. Turn on at least one.')}</p>
-          {:else if !assistente.pedido.trim()}<p>{txt('Escreva o pedido na seção "Pedido" para poder enviar.', 'Write your request in the "Request" section to send it.')}</p>
-          {:else if assistente.conexao !== 'pronto'}<p>{txt('O envio fica disponível quando o assistente estiver pronto.', 'Sending becomes available when the assistant is ready.')}</p>
-          {:else}<p class="assistente-pronto" data-conexao="pronto">{txt(`Pronto para enviar ao modelo ${assistente.modelo?.nome}.`, `Ready to send to the model ${assistente.modelo?.nome}.`)}</p>
-            <p class="assistente-contagem">{txt(`O pedido completo tem ${tamanhoDoPedido} de ${LIMITE_DO_PEDIDO} caracteres.`, `The full request has ${tamanhoDoPedido} of ${LIMITE_DO_PEDIDO} characters.`)}</p>{/if}
-        </div>
-        <button type="button" class="settings-action" disabled={!podeEnviar} onclick={() => enviar()}>{txt('Enviar o pedido', 'Send the request')}</button>
       </div>
     {/if}
   </div>
@@ -500,188 +452,425 @@
     white-space: normal;
     text-align: start;
   }
-  /* Sem a busca no cabeçalho, o título não precisa ser cortado em telas estreitas. */
   :global(dialog.janela-flutuante.global-settings.assistente-janela .janela-titulo) {
     max-width: none;
+    white-space: nowrap;
   }
-  :global(dialog.assistente-janela) .assistente-layout {
+  .selo {
+    overflow: hidden;
+    max-width: 130px;
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .botao-opcoes {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    place-items: center;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .botao-opcoes:hover,
+  .botao-opcoes[aria-pressed='true'] {
+    background: var(--surface-hover);
+  }
+  .botao-opcoes :global(svg),
+  .anexo :global(svg) {
+    width: 17px;
+    height: 17px;
+  }
+  .corpo {
     display: flex;
+    /* A janela corta o que passa da altura dela: a rolagem é daqui. */
+    height: 100%;
+    box-sizing: border-box;
     flex-direction: column;
+    gap: 12px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 16px;
+    font-size: var(--font-size-md);
+    line-height: 1.45;
   }
-  :global(dialog.assistente-janela) .assistente-layout > .composition-settings-body {
-    flex: 1;
-    min-height: 0;
-    height: auto;
+  .corpo > * {
+    flex: none;
   }
-  .settings-panels > section.assistente-conexao {
-    margin-bottom: 18px;
-    padding: 12px 14px;
+  p,
+  .ajuda,
+  small {
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+  }
+  small {
+    display: block;
+  }
+  .rotulo {
+    display: block;
+    margin: 6px 0;
+    color: var(--muted);
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+  }
+  .alerta,
+  .resumo {
+    padding: 9px 11px;
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
-    background: var(--panel);
-    font-size: var(--font-size-md);
-    line-height: 1.5;
+    background: var(--surface-sunken);
+    font-size: var(--font-size-sm);
   }
-  p {
-    margin: 0;
+  .alerta {
+    border-color: var(--danger-line);
+    background: var(--danger-soft);
   }
-  .assistente-conexao i {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    margin-inline-end: 8px;
-    border-radius: 999px;
-    background: var(--muted);
+  .situacao {
+    color: var(--danger);
+    font-size: var(--font-size-sm);
   }
-  .assistente-conexao[data-conexao='pronto'] i {
+  .situacao.bom {
+    color: var(--accent);
+  }
+  button:not(.settings-switch) {
+    font: inherit;
+  }
+  .primario {
+    padding: 7px 16px;
+    border: 0;
+    border-radius: var(--radius-md);
     background: var(--accent);
+    color: var(--ink-inverse);
+    font-weight: 600;
+    cursor: pointer;
   }
-  .assistente-conexao[data-conexao^='sem-'] i {
-    background: var(--danger);
+  .primario:disabled {
+    opacity: 0.45;
+    cursor: default;
   }
-  code {
-    display: block;
-    margin-top: 6px;
-    overflow-wrap: anywhere;
-    user-select: all;
+  .segmentado {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    border-radius: var(--radius-md);
+    background: var(--surface-sunken);
+  }
+  .segmentado button {
+    flex: 1;
+    padding: 6px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .segmentado button[aria-pressed='true'] {
+    background: var(--selected);
+    color: var(--ink);
   }
   textarea,
-  select {
-    width: 100%;
-  }
-  textarea {
-    padding: 9px 11px;
+  select,
+  .endereco {
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-md);
     background: var(--panel);
     color: var(--ink);
     font: inherit;
+  }
+  textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 11px;
     resize: vertical;
   }
-  .assistente-grade {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-    gap: 0 14px;
+  select {
+    max-width: 210px;
+    padding: 6px 8px;
   }
-  input[type='text'] {
-    width: 100%;
-  }
-  .assistente-chaves {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-    column-gap: 24px;
-  }
-  /* Em duas colunas, a linha divisória vai embaixo, para as colunas ficarem alinhadas. */
-  :global(dialog.assistente-janela) .assistente-chaves .settings-row {
-    border-top: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .assistente-geral,
-  :global(dialog.assistente-janela) .assistente-grupo {
-    border-bottom: 1px solid var(--line-strong);
-  }
-  .assistente-alvo {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    padding: 10px 12px;
+  .compor {
     border: 1px solid var(--line-strong);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
     background: var(--panel);
-    font-size: var(--font-size-md);
-    line-height: 1.45;
   }
-  /* Os campos não herdam o negrito do rótulo que os envolve. */
-  .global-field textarea,
-  .global-field select,
-  .global-field input {
-    font-weight: 400;
+  .compor:focus-within,
+  .endereco:focus-within {
+    border-color: var(--accent);
   }
-  .assistente-pronto::before {
-    content: '';
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-inline-end: 8px;
-    border-radius: 999px;
-    background: var(--accent);
+  .compor textarea {
+    border: 0;
+    outline: 0;
+    background: none;
+    resize: none;
   }
-  .assistente-contagem {
+  .barrinha,
+  .acoes,
+  .topo-opcoes,
+  .linha-opcao {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .barrinha {
+    justify-content: flex-start;
+    padding: 8px;
+  }
+  .barrinha .primario {
+    margin-inline-start: auto;
+  }
+  .anexo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .sugestoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sugestoes button {
+    padding: 6px 11px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--ink);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+  }
+  .sugestoes button:hover {
+    background: var(--surface-hover);
+  }
+  details {
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  details[open] {
+    padding-bottom: 12px;
+  }
+  summary {
+    padding: 10px 0;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  fieldset {
+    margin: 6px 0 0;
+    padding: 4px 0 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  legend {
+    padding-inline-end: 6px;
     color: var(--muted);
     font-size: var(--font-size-sm);
   }
-  .assistente-passos {
+  .linha-opcao {
+    min-height: 38px;
+  }
+  .endereco {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px;
+  }
+  .endereco span {
+    padding-inline-start: 8px;
+    color: var(--muted);
+  }
+  .endereco input {
+    flex: 1;
+    min-width: 0;
+    padding: 5px 6px;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+  }
+  .endereco span + input {
+    padding-inline-start: 0;
+  }
+  .digitando span {
+    display: inline-flex;
+    gap: 3px;
+    margin-inline-start: 6px;
+  }
+  .digitando i {
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: currentColor;
+    animation: pontinho 1s infinite;
+  }
+  .digitando i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .digitando i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  @keyframes pontinho {
+    50% {
+      opacity: 0.2;
+    }
+  }
+  .proposta {
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+  .antes,
+  .depois {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .antes {
+    color: var(--muted);
+  }
+  .slides {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+    gap: 5px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .assistente-texto {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    line-height: 1.5;
-  }
-  .is-pensamento {
-    color: var(--muted);
-    font-size: var(--font-size-sm);
-  }
-  summary {
+  .slides button {
+    width: 100%;
+    padding: 4px 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--ink);
     cursor: pointer;
   }
-  .assistente-ferramenta,
-  .assistente-final {
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--panel);
-    font-size: var(--font-size-md);
-    line-height: 1.5;
+  .slides [data-situacao='analisando'] button {
+    border-color: var(--accent);
+    background: var(--selected);
   }
-  .assistente-ferramenta[data-ok='nao'],
-  .assistente-final[data-fim='erro'],
-  .assistente-final[data-fim='reiniciado'] {
+  .slides [data-situacao='alterado'] button {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--ink-inverse);
+  }
+  .slides [data-situacao='igual'] button {
+    opacity: 0.55;
+  }
+  .slides [data-situacao='falhou'] button {
     border-color: var(--danger-line);
     background: var(--danger-soft);
   }
-  .assistente-final {
+  .previa {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  .previa-palco {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 960px;
+    height: 540px;
+    transform-origin: top left;
+  }
+  .passos {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    margin-top: 12px;
+    gap: 8px;
+    margin: 0;
+    padding-inline-start: 18px;
   }
-  pre {
-    max-height: 180px;
-    margin: 6px 0 0;
-    overflow: auto;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-size: var(--font-size-xs);
-  }
-  .assistente-erro {
-    margin-top: 8px;
+  .passos li[data-ok='false'] strong {
     color: var(--danger);
-    font-size: var(--font-size-md);
   }
-  .assistente-aviso {
-    margin-top: 10px;
+  .fio {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
-  .assistente-barra {
+  .fio > * {
+    flex: none;
+  }
+  .corpo > .fio {
+    flex: 1 1 0;
+  }
+  .botao-opcoes:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .conversas {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .conversas li {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-    padding: 10px 24px 10px 16px;
-    border-top: 1px solid var(--line);
-    background: var(--panel);
-    font-size: var(--font-size-md);
-    line-height: 1.45;
+    gap: 4px;
+    border-radius: var(--radius-md);
   }
-  .assistente-barra > div {
-    flex: 1 1 220px;
+  .conversas li:hover {
+    background: var(--surface-hover);
+  }
+  .conversas li.atual {
+    background: var(--selected);
+  }
+  .conversas .abrir {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
     min-width: 0;
+    padding: 8px 10px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    text-align: start;
+    cursor: pointer;
+  }
+  .conversas .abrir span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .eco {
+    align-self: flex-end;
+    max-width: 85%;
+    margin-top: 6px;
+    padding: 8px 12px;
+    border-radius: var(--radius-lg);
+    background: var(--selected);
+    white-space: pre-wrap;
+  }
+  .fala {
+    white-space: pre-wrap;
+  }
+  .feitos {
+    font-size: var(--font-size-sm);
+  }
+  .desfazer {
+    align-self: flex-start;
+  }
+  .fio .previa {
+    max-width: 260px;
   }
 </style>

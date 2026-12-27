@@ -1,5 +1,6 @@
 <script lang="ts" module>
   const PATHS = {
+    robot: 'M6 8h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z M12 8V4 M9 13v1 M15 13v1 M2 12v3 M22 12v3',
     summation: 'M18 4H6l6 8-6 8h12',
     settings: 'M9 4h6l1 3 3 1 1 5-3 2-1 4H8l-1-4-3-2 1-5 3-1Z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
     play: 'm8 5 11 7-11 7Z',

@@ -6,12 +6,18 @@
  */
 import { SvelteMap } from 'svelte/reactivity';
 import { armazenamentoDeSessao, armazenamentoLocal } from '../windows/armazenamento';
+import { aplicarPreferencia } from './preferencias';
+import { idioma } from '../state/idioma.svelte';
 import { editor } from '../state/editor.svelte';
 import { janela } from '../windows/janelas.svelte';
 import { apresentacaoAberta, aplicarMudancas, Edicao, prepararEdicao } from './aplicar';
-import { montarPedido, OPCOES_PADRAO, type Opcoes } from './opcoes';
+import { montarPedido, OPCOES_PADRAO, type Opcoes, LIMITE_DO_PEDIDO } from './opcoes';
+import { lerTermometro } from './termometro';
 
-export type SecaoDoAssistente = 'pedido' | 'conteudo' | 'blocos' | 'aparencia' | 'modelo' | 'andamento';
+export type Provedor = 'local' | 'openrouter' | 'deepseek';
+export type Etapa = 'entendendo' | 'lendo' | 'preparando' | 'aplicando' | 'conferindo';
+export type SituacaoDoSlide = 'analisando' | 'alterado' | 'igual' | 'falhou';
+export interface Destino { provedor: Provedor; porta: number; chaves: Record<Exclude<Provedor, 'local'>, boolean> }
 export type Conexao = 'verificando' | 'sem-harness' | 'sem-ollama' | 'sem-modelo' | 'pronto';
 export interface Modelo { nome: string; tamanho?: number; ferramentas: boolean; pensa: boolean }
 export interface ResumoDaAula {
@@ -48,7 +54,22 @@ export interface Execucao {
   caiu: boolean;
   cancelando: boolean;
   falhaAoCancelar: boolean;
+  etapa: Etapa | null;
+  tokens: number;
+  /** Só no modo "em todos os slides": a situação de cada um, na ordem. */
+  slides: (SituacaoDoSlide | null)[];
+  slide: number;
+  /** O texto que a pessoa digitou. */
+  pergunta: string;
+  /** Uma por slide: no modo "em todos os slides" pode haver várias. */
+  propostas: Proposta[];
+  /** É uma conversa: a tela não mostra o acompanhamento de uma edição. */
+  dialogo: boolean;
 }
+
+export interface Mudanca { bloco: string; campo: string; indice: number | null; antes: string; depois: string }
+/** O que o harness sugere e só grava depois que a pessoa aprova. */
+export interface Proposta { slide: number; mudancas: Mudanca[] }
 
 export class ErroDoHarness extends Error {
   status: number;
@@ -61,7 +82,11 @@ export class ErroDoHarness extends Error {
 const BASE = '/harness/api';
 const CHAVE_AJUSTES = 'nuwell:assistente:ajustes';
 const CHAVE_OPCOES = 'nuwell:assistente:opcoes';
-const CHAVE_HISTORICO = 'nuwell:assistente:historico';
+const CHAVE_CONVERSAS = 'nuwell:assistente:conversas';
+const MAX_CONVERSAS = 15;
+const MAX_FALAS = 40;
+const MAX_TEXTO = 1500;
+const MAX_PROJETOS = 20;
 const CHAVE_RODANDO = 'nuwell:assistente:rodando';
 /** Usado quando está instalado e a pessoa ainda não escolheu outro. */
 const MODELO_PREFERIDO = 'qwen3:8b';
@@ -127,9 +152,50 @@ function lerOpcoes(): Opcoes {
   return opcoes as unknown as Opcoes;
 }
 
-function lerHistorico(): string[] {
-  const lido = lerJson(CHAVE_HISTORICO);
-  return Array.isArray(lido) ? lido.filter((v): v is string => typeof v === 'string').slice(0, 10) : [];
+/** Só o texto do que foi dito: nada de propostas, slides ou passos. */
+export interface Conversa {
+  id: string;
+  data: number;
+  falas: { p: string; r: string }[];
+}
+interface Guardadas {
+  /** Vazio: a pessoa abriu uma conversa nova e ainda não falou nada. */
+  atual: string;
+  lista: Conversa[];
+}
+function lerConversas(): Record<string, Guardadas> {
+  const lido = lerJson(CHAVE_CONVERSAS);
+  if (!lido || typeof lido !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(lido as Record<string, Partial<Guardadas> | null>).flatMap(([projeto, g]) => {
+      if (!g || !Array.isArray(g.lista)) return [];
+      const lista = g.lista
+        .filter((c) => typeof c?.id === 'string' && typeof c.data === 'number' && Array.isArray(c.falas))
+        .map((c) => ({ ...c, falas: c.falas.filter((f) => typeof f?.p === 'string' && typeof f.r === 'string') }))
+        .filter((c) => c.falas.length);
+      return [[projeto, { atual: typeof g.atual === 'string' ? g.atual : '', lista }]];
+    }),
+  );
+}
+
+/** A resposta de um turno em texto puro. */
+function respostaDe({ execucao, fala }: Turno): string {
+  if (!execucao) return fala;
+  const texto = execucao.passos.flatMap((p) => (p.tipo === 'resposta' ? [p.texto] : [])).join('');
+  const propostos = execucao.propostas.flatMap((p) => p.mudancas.map((m) => m.depois));
+  return [texto || execucao.mensagem, ...propostos].filter(Boolean).join('\n');
+}
+
+export interface Turno {
+  id: number;
+  pergunta: string;
+  execucao: Execucao | null;
+  /** Resposta dada pela própria tela, sem o modelo (desfazer, aplicar). */
+  fala: string;
+  /** Este turno deixou um passo de desfazer no editor. */
+  mudou: boolean;
+  /** Veio de uma conversa guardada: só o texto, sem desfazer nem aplicar. */
+  guardado?: boolean;
 }
 
 /** O andamento de UMA apresentação. Cada uma tem a sua execução e a sua conexão. */
@@ -140,6 +206,10 @@ class Sessao {
   /** A execução mudou a apresentação (há o que desfazer com Ctrl+Z). */
   mudou = $state(false);
   falhaAoAplicar = $state('');
+  /** A conversa desta apresentação: cada fala da pessoa e o que o assistente fez com ela. */
+  turnos = $state<Turno[]>([]);
+  /** A identidade desta conversa no que fica guardado. */
+  conversa: string = crypto.randomUUID();
   readonly edicao: Edicao;
   fila: Promise<void> = Promise.resolve();
   fonte: EventSource | null = null;
@@ -155,23 +225,37 @@ class Sessao {
   }
 }
 
+const semAcento = (texto: string) => texto.toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '');
+
+/** O que o harness recebe da conversa: o que foi pedido e o que foi respondido ou feito. */
+function historicoDe(turnos: readonly Turno[]) {
+  return turnos
+    .filter((t) => t.execucao || t.guardado)
+    .map((t) => ({ pergunta: t.pergunta, resposta: respostaDe(t) }))
+    .slice(-4);
+}
+
 class Assistente {
-  readonly memoria = janela<{ secao: SecaoDoAssistente }>('assistente-ia', {
-    largura: 1040,
-    altura: 680,
-    minLargura: 760,
-    minAltura: 480,
-    modal: true,
+  /** Flutua sobre o editor, sem bloquear: a pessoa vê o slide mudar. */
+  readonly memoria = janela<{ opcoes: boolean }>('assistente-ia-flutuante', {
+    largura: 440,
+    altura: 660,
+    minLargura: 360,
+    minAltura: 420,
+    modal: false,
     lembrarVisao: true,
   });
+  aplicando = $state(false);
+  destino = $state.raw<Destino | null>(null);
   estado = $state.raw<Estado | null>(null);
   verificado = $state(false);
   readonly sessoes = new SvelteMap<string, Sessao>();
   ajustes = $state<Ajustes>(lerAjustes());
   pedido = $state('');
   opcoes = $state<Opcoes>(lerOpcoes());
-  historico = $state.raw<string[]>(lerHistorico());
+  #guardadas = $state.raw<Record<string, Guardadas>>(lerConversas());
   enviando = $state(false);
+  #turno = 0;
   #temporizador: ReturnType<typeof setTimeout> | undefined;
   #consultando = false;
   constructor() {
@@ -198,6 +282,13 @@ class Assistente {
     const aberta = apresentacaoAberta();
     return [...this.sessoes.values()].filter((s) => s.rodando && s.id !== aberta).map((s) => s.id);
   }
+  get turnos(): Turno[] {
+    return this.atual?.turnos ?? [];
+  }
+  /** A mudança mais recente que ainda dá para desfazer. */
+  get ultimaMudanca(): Turno | undefined {
+    return [...this.turnos].reverse().find((t) => t.mudou);
+  }
   get mudou(): boolean {
     return this.atual?.mudou ?? false;
   }
@@ -213,8 +304,83 @@ class Assistente {
 
   #sessao(id: string): Sessao {
     let sessao = this.sessoes.get(id);
-    if (!sessao) this.sessoes.set(id, (sessao = new Sessao(id)));
+    if (!sessao) {
+      sessao = new Sessao(id);
+      const guardadas = this.#guardadas[id];
+      const atual = guardadas?.lista.find((c) => c.id === guardadas.atual);
+      if (atual) this.#mostrar(sessao, atual);
+      this.sessoes.set(id, sessao);
+    }
     return sessao;
+  }
+
+  /** As conversas guardadas da apresentação aberta, da mais recente para a mais antiga. */
+  get conversas(): Conversa[] {
+    return this.#guardadas[apresentacaoAberta()]?.lista ?? [];
+  }
+  get conversaAtual(): string {
+    return this.atual?.conversa ?? '';
+  }
+
+  #mostrar(sessao: Sessao, conversa: Conversa) {
+    sessao.conversa = conversa.id;
+    sessao.turnos = conversa.falas.map(({ p, r }) => ({
+      id: ++this.#turno, pergunta: p, execucao: null, fala: r, mudou: false, guardado: true,
+    }));
+  }
+
+  #gravarConversas(projeto: string, guardadas: Guardadas) {
+    // O projeto usado por último vai para o fim; os mais antigos saem primeiro.
+    const { [projeto]: _antes, ...outros } = this.#guardadas;
+    this.#guardadas = Object.fromEntries([...Object.entries(outros), [projeto, guardadas]].slice(-MAX_PROJETOS));
+    armazenamentoLocal().gravar(CHAVE_CONVERSAS, JSON.stringify(this.#guardadas));
+  }
+
+  #guardar(sessao: Sessao) {
+    if (!sessao.turnos.length) return;
+    const falas = sessao.turnos
+      .slice(-MAX_FALAS)
+      .map((t) => ({ p: t.pergunta.slice(0, MAX_TEXTO), r: respostaDe(t).slice(0, MAX_TEXTO) }));
+    const outras = (this.#guardadas[sessao.id]?.lista ?? []).filter((c) => c.id !== sessao.conversa);
+    this.#gravarConversas(sessao.id, {
+      atual: sessao.conversa,
+      lista: [{ id: sessao.conversa, data: Date.now(), falas }, ...outras].slice(0, MAX_CONVERSAS),
+    });
+  }
+
+  /** Começa uma conversa em branco; a anterior continua na lista. */
+  novaConversa() {
+    const sessao = this.#sessao(apresentacaoAberta());
+    if (sessao.rodando) return;
+    this.#trocarDeConversa(sessao, crypto.randomUUID(), []);
+    this.#gravarConversas(sessao.id, { atual: '', lista: this.conversas });
+  }
+
+  abrirConversa(id: string) {
+    const sessao = this.#sessao(apresentacaoAberta());
+    const conversa = this.conversas.find((c) => c.id === id);
+    if (!conversa || sessao.rodando || sessao.conversa === id) return;
+    this.#trocarDeConversa(sessao, id, []);
+    this.#mostrar(sessao, conversa);
+    this.#gravarConversas(sessao.id, { atual: id, lista: this.conversas });
+  }
+
+  apagarConversa(id: string) {
+    const sessao = this.#sessao(apresentacaoAberta());
+    if (sessao.conversa === id) {
+      if (sessao.rodando) return;
+      this.#trocarDeConversa(sessao, crypto.randomUUID(), []);
+    }
+    const atual = this.#guardadas[sessao.id]?.atual;
+    this.#gravarConversas(sessao.id, { atual: atual === id ? '' : (atual ?? ''), lista: this.conversas.filter((c) => c.id !== id) });
+  }
+
+  #trocarDeConversa(sessao: Sessao, id: string, turnos: Turno[]) {
+    sessao.conversa = id;
+    sessao.turnos = turnos;
+    sessao.execucao = null;
+    sessao.mudou = false;
+    sessao.falhaAoAplicar = '';
   }
 
   /** A pessoa trocou de apresentação: aplica o que ficou pendente e volta a acompanhar. */
@@ -222,8 +388,8 @@ class Assistente {
     const aberta = apresentacaoAberta();
     // O histórico de desfazer é o da apresentação aberta; nas outras, o passo recomeça.
     for (const sessao of this.sessoes.values()) if (sessao.id !== aberta) sessao.edicao.passoAberto = false;
-    const sessao = this.sessoes.get(aberta);
-    if (sessao) this.#aplicar(sessao);
+    // Criar a sessão já traz de volta a conversa guardada desta apresentação.
+    this.#aplicar(this.#sessao(aberta));
     if (this.memoria.aberta || this.algumaRodando) void this.consultar();
   }
 
@@ -287,14 +453,86 @@ class Assistente {
       this.#temporizador = setTimeout(() => void this.consultar(), this.conexao === 'pronto' ? 10000 : 4000);
   }
 
+  async carregarDestino(): Promise<void> {
+    try {
+      this.destino = await chamarHarness<Destino>('/conexao');
+    } catch {
+      this.destino = null;
+    }
+  }
+
+  /** Testa e troca onde o modelo roda. A chave vai só para o harness e não é guardada aqui. */
+  async conectar(corpo: { provedor: Provedor; porta?: number; chave?: string } | { esquecer: Provedor }): Promise<number> {
+    const resposta = await chamarHarness<Destino & { modelos: number }>('/conexao', corpo);
+    this.destino = resposta;
+    await this.consultar();
+    return resposta.modelos;
+  }
+
+  /** O que a tela resolve sozinha, sem o modelo. Devolve `true` se já respondeu. */
+  async #semModelo(sessao: Sessao, digitado: string): Promise<boolean> {
+    const f = semAcento(digitado).replace(/[.!\s]+$/, '');
+    const ultimo = sessao.turnos.at(-1)?.execucao;
+    const responder = (fala: string) => {
+      sessao.turnos.push({ id: ++this.#turno, pergunta: digitado, execucao: null, fala, mudou: false });
+      this.#guardar(sessao);
+      this.pedido = '';
+      return true;
+    };
+    // O idioma dos menus é preferência do editor, não da apresentação: a tela troca sozinha.
+    const lingua = /\b(interface|editor|menus?|site|botoes|programa)\b.*\b(ingles|portugues)\b|\b(ingles|portugues)\b.*\b(interface|editor|menus?|site|botoes|programa)\b/.exec(f);
+    if (lingua) {
+      const ingles = (lingua[2] ?? lingua[3]) === 'ingles';
+      idioma.definir(ingles ? 'en-US' : 'pt-BR');
+      return responder(ingles ? 'Os menus do editor agora estão em inglês.' : 'Os menus do editor agora estão em português.');
+    }
+    if (/^(desfaz|desfaca|desfazer|volta|voltar|reverte)( isso| a mudanca| o que (voce|vc) fez)?$/.test(f)) {
+      if (!this.ultimaMudanca) return responder('Não há nenhuma mudança minha para desfazer.');
+      this.desfazer();
+      return responder('Desfiz a última mudança.');
+    }
+    if (/^(sim|ok|pode|pode sim|pode aplicar|aplica|aplique|aplicar|manda|faz isso|faca isso)$/.test(f) && ultimo?.propostas.length) {
+      const slide = ultimo.propostas[0]!.slide;
+      await this.aplicarProposta();
+      return responder(sessao.falhaAoAplicar || `Apliquei a proposta no slide ${slide}.`);
+    }
+    if (/^(pode aplicar|aplica|aplique|aplicar)$/.test(f)) return responder('Não há nenhuma proposta esperando.');
+    return false;
+  }
+
   async enviar(): Promise<void> {
     const modelo = this.modelo;
-    const pedido = this.pedidoCompleto;
-    if (!modelo || !this.pedido.trim() || this.enviando || this.rodando) return;
+    let digitado = this.pedido.trim();
+    if (!digitado || this.enviando || this.rodando) return;
+    const sessao = this.#sessao(apresentacaoAberta());
+    if (await this.#semModelo(sessao, digitado)) return;
+    if (!modelo) return;
+    const falado = digitado;
+    let f = semAcento(digitado);
+    // "Faça o mesmo no próximo": repete o último pedido que mudou a apresentação, no slide citado.
+    const repetir = /\b(o mesmo|a mesma coisa|igual)\b/.test(f);
+    const anterior = [...sessao.turnos].reverse().find((t) => t.execucao?.passos.some((p) => p.tipo === 'ferramenta' && p.ok))?.execucao;
+    // "No slide 5", "no próximo": o editor vai até lá antes, porque o assistente só mexe no slide aberto.
+    const citado = /\bslide (\d+)\b/.exec(f);
+    const alvo = citado
+      ? Number(citado[1]) - 1
+      : /\bproximo\b/.test(f) ? editor.active + 1 : /\b(slide anterior|no anterior)\b/.test(f) ? editor.active - 1 : -1;
+    if (alvo >= 0 && alvo < editor.slides.length) editor.selectSlide(alvo);
+    const todos = editor.slides.length > 1 && /\b(todos os slides|todos os outros|nos outros slides|em todos|na apresentacao (toda|inteira))\b/.test(f);
+    if (repetir && anterior) {
+      digitado = anterior.pergunta.replace(/\b(n[oe] )?slide \d+\b/gi, '').trim();
+      f = semAcento(digitado);
+    }
+    // Em todos os slides o harness monta o contexto de cada um; vai só o pedido.
+    const pedido = todos
+      ? `Pedido do professor: ${digitado}`
+      : montarPedido(digitado, this.opcoes, { titulo: editor.title, slide: editor.active + 1, total: editor.slides.length });
+    if (pedido.length > LIMITE_DO_PEDIDO) throw new Error('O pedido e o material juntos são grandes demais.');
     const corpo: Record<string, unknown> = {
       pedido,
       modelo: modelo.nome,
       pensar: modelo.pensa && this.ajustes.pensar,
+      todos,
     };
     for (const [campo, valor] of [
       ['temperatura', this.ajustes.temperatura],
@@ -304,16 +542,22 @@ class Assistente {
       if (valor.trim() !== '') corpo[campo] = Number(valor);
     this.enviando = true;
     try {
-      const sessao = this.#sessao(apresentacaoAberta());
       sessao.falhaAoAplicar = '';
-      await prepararEdicao(sessao.edicao, chamarHarness, this.opcoes);
-      const { id } = await chamarHarness<{ id: string }>('/execucoes', { ...corpo, sessao: sessao.id });
+      await prepararEdicao(sessao.edicao, chamarHarness);
+      const { id } = await chamarHarness<{ id: string }>('/execucoes', {
+        ...corpo,
+        sessao: sessao.id,
+        historico: historicoDe(sessao.turnos),
+        termometro: lerTermometro(),
+      });
       this.#acompanhar(sessao, id);
+      if (sessao.execucao) sessao.execucao.pergunta = digitado;
+      sessao.turnos.push({ id: ++this.#turno, pergunta: falado, execucao: sessao.execucao, fala: '', mudou: false });
+      this.pedido = '';
+      if (todos && sessao.execucao) sessao.execucao.slides = editor.slides.map(() => null);
       sessao.barraFechada = false;
       sessao.mudou = sessao.edicao.passoAberto;
-      const curto = this.pedido.trim();
-      this.historico = [curto, ...this.historico.filter((h) => h !== curto)].slice(0, 10);
-      armazenamentoLocal().gravar(CHAVE_HISTORICO, JSON.stringify(this.historico));
+      this.#guardar(sessao);
       void this.consultar();
     } catch (erro) {
       // 409: já há uma execução (outra aba). Passa a acompanhá-la; o pedido fica no campo.
@@ -343,17 +587,55 @@ class Assistente {
     sessao.fila = sessao.fila.then(async () => {
       try {
         await aplicarMudancas(sessao.edicao, chamarHarness);
-        if (sessao.edicao.passoAberto) sessao.mudou = true;
+        if (sessao.edicao.passoAberto) {
+          sessao.mudou = true;
+          const turno = sessao.turnos.find((t) => t.execucao === sessao.execucao);
+          if (turno) turno.mudou = true;
+        }
       } catch (erro) {
         sessao.falhaAoAplicar = (erro as Error).message || 'Não foi possível aplicar a mudança no editor.';
       }
     });
   }
 
+  /** Grava no slide o que a conversa propôs, num passo só de desfazer. */
+  async aplicarProposta(): Promise<void> {
+    const sessao = this.atual;
+    const execucao = sessao?.execucao;
+    if (!sessao || !execucao?.fim || !execucao.propostas.length || this.aplicando) return;
+    this.aplicando = true;
+    sessao.falhaAoAplicar = '';
+    try {
+      let aplicou = false;
+      for (const { slide, mudancas } of $state.snapshot(execucao.propostas)) {
+        // O harness grava no slide atual: a apresentação vai de novo, já nele.
+        editor.selectSlide(slide - 1);
+        await prepararEdicao(sessao.edicao, chamarHarness);
+        sessao.edicao.passoAberto = aplicou;
+        await chamarHarness('/aula/aplicar', { sessao: sessao.id, mudancas });
+        this.#aplicar(sessao);
+        await sessao.fila;
+        aplicou ||= sessao.edicao.passoAberto;
+      }
+      sessao.mudou = aplicou;
+      execucao.propostas = [];
+    } catch (erro) {
+      sessao.falhaAoAplicar = (erro as Error).message || 'Não foi possível aplicar a proposta.';
+    } finally {
+      this.aplicando = false;
+    }
+  }
+
+  descartarProposta() {
+    if (this.execucao) this.execucao.propostas = [];
+  }
+
   desfazer() {
     const sessao = this.atual;
-    if (!sessao) return;
+    const turno = this.ultimaMudanca;
+    if (!sessao || !turno) return;
     editor.desfazer();
+    turno.mudou = false;
     sessao.mudou = false;
     sessao.edicao.esquecer(); // nada de reaplicar o que a pessoa acabou de desfazer
   }
@@ -366,6 +648,7 @@ class Assistente {
       id, seq: 0, fim: null, mensagem: '', pedido: '', modelo: '', passos: [],
       atividade: { tipo: 'esperando' }, inicio: Date.now(), ultimo: Date.now(), duracao: 0,
       caiu: false, cancelando: false, falhaAoCancelar: false,
+      etapa: null, tokens: 0, slides: [], slide: 0, pergunta: '', propostas: [], dialogo: false,
     };
     armazenamentoDeSessao().gravar(CHAVE_RODANDO, id);
     this.#conectar(sessao, id);
@@ -431,6 +714,12 @@ class Assistente {
         execucao.atividade = { tipo: 'carregando' };
         break;
       case 'pensando':
+      case 'entendido':
+        execucao.pergunta = String(evento.pedido ?? execucao.pergunta);
+        break;
+      case 'modo':
+        execucao.dialogo = evento.conversa === true;
+        break;
       case 'resposta':
         if (ultimo && ultimo.tipo !== 'ferramenta' && ultimo.tipo === evento.tipo) ultimo.texto += String(evento.texto ?? '');
         else execucao.passos.push({ tipo: evento.tipo as 'pensando' | 'resposta', texto: String(evento.texto ?? '') });
@@ -455,6 +744,29 @@ class Assistente {
         execucao.atividade = { tipo: 'aguardando' };
         break;
       }
+      case 'etapa':
+        execucao.etapa = evento.nome as Etapa;
+        break;
+      case 'tokens':
+        execucao.tokens = Number(evento.total);
+        break;
+      case 'slide': {
+        const n = Number(evento.slide);
+        if (execucao.slides.length !== Number(evento.de)) execucao.slides = Array<null>(Number(evento.de)).fill(null);
+        execucao.slides[n - 1] = evento.situacao as SituacaoDoSlide;
+        execucao.slide = n;
+        if (evento.situacao === 'analisando') {
+          execucao.passos = [];
+          if (sessao.edicao.aberta) editor.selectSlide(n - 1);
+        }
+        break;
+      }
+      case 'preferencia':
+        aplicarPreferencia(String(evento.id), evento.valor);
+        break;
+      case 'proposta':
+        execucao.propostas.push({ slide: Number(evento.slide), mudancas: evento.mudancas as Mudanca[] });
+        break;
       case 'aula':
         this.#aplicar(sessao);
         break;
@@ -470,6 +782,8 @@ class Assistente {
     execucao.duracao = typeof t === 'number' ? t : (Date.now() - execucao.inicio) / 1000;
     sessao.fonte?.close();
     clearTimeout(sessao.religar);
+    // Uma execução retomada depois de um F5 não tem turno: não há o que guardar de novo.
+    if (sessao.turnos.some((t) => t.execucao === execucao)) this.#guardar(sessao);
     if (!this.algumaRodando) armazenamentoDeSessao().remover(CHAVE_RODANDO);
     this.#aplicar(sessao);
     void this.consultar();

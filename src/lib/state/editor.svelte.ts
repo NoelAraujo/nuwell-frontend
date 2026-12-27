@@ -108,6 +108,8 @@ type SnapshotEditor = {
   slides: Slide[];
   active: number;
   selectedBlock: { slideId: number; blockId: BlockId } | null;
+  /** Só nos passos que mudaram as configurações globais (hoje, os do assistente). */
+  config?: ConfiguracoesDoDeck;
 };
 
 /**
@@ -238,6 +240,13 @@ class Editor {
     this.#refazer = [];
     this.passos = this.#historico.length;
     this.passosRefazer = 0;
+  }
+
+  /** A fotografia de agora, com as configurações se o passo que vai voltar também as tiver. */
+  #fotografarComo(outra: SnapshotEditor): SnapshotEditor {
+    const agora = this.#fotografar();
+    if (outra.config) agora.config = clonarJson(this.#coletarConfiguracoesDoDeck());
+    return agora;
   }
 
   #fotografar(): SnapshotEditor {
@@ -395,6 +404,7 @@ class Editor {
     this.espacoBlocos = estado.espacoBlocos;
     this.margemSlide = estado.margemSlide;
     this.slides = estado.slides;
+    if (estado.config) this.#adotarConfiguracoesDoDeck(estado.config);
     this.active = Math.max(0, Math.min(estado.active, this.slides.length - 1));
     this.selectedBlock = estado.selectedBlock;
     this.clearSwapSource();
@@ -451,12 +461,18 @@ class Editor {
     const activeId = this.slide.id;
     if (novoPasso) this.#registrar();
     else this.actionRevision++;
+    // Antes de adotar o documento: é essa adoção que já troca as configurações.
+    const antes = this.#coletarConfiguracoesDoDeck();
     this.#substituirSlides(deck.slides);
     this.#adotarDocumento(deck, activeId);
     this.raioBlocos = deck.aparencia?.raio ?? this.raioBlocos;
     this.espacoBlocos = deck.aparencia?.espaco ?? this.espacoBlocos;
     this.margemSlide = deck.aparencia?.margem ?? this.margemSlide;
     if (deck.config) this.#adotarConfiguracoesDoDeck(deck.config);
+    const passo = this.#historico.at(-1);
+    // Para o "desfazer" voltar também o relógio, o tema e o resto.
+    if (passo && JSON.stringify(antes) !== JSON.stringify(this.#coletarConfiguracoesDoDeck()))
+      passo.config ??= clonarJson(antes);
     this.#descartarSelecaoOrfa();
     this.#descartarTrocaERealcesOrfaos();
   }
@@ -487,7 +503,7 @@ class Editor {
       this.announcement = idioma.atual === 'pt-BR' ? 'Não há nada para desfazer.' : t('editor.nothingUndo');
       return false;
     }
-    this.#refazer.push(this.#fotografar());
+    this.#refazer.push(this.#fotografarComo(antes));
     this.passosRefazer = this.#refazer.length;
     this.#restaurar(antes);
     this.announcement = idioma.atual === 'pt-BR' ? 'Desfeito.' : t('editor.undone');
@@ -506,7 +522,7 @@ class Editor {
       this.announcement = idioma.atual === 'pt-BR' ? 'Não há nada para refazer.' : t('editor.nothingRedo');
       return false;
     }
-    this.#historico.push(this.#fotografar());
+    this.#historico.push(this.#fotografarComo(depois));
     if (this.#historico.length > LIMITE_DO_HISTORICO) this.#historico.shift();
     this.passos = this.#historico.length;
     this.#restaurar(depois);
