@@ -363,6 +363,14 @@
     fecharDockAltL();
   }
 
+  /** Apresentar com o painel aberto fica com o layout que está na tela. */
+  export function confirmarPreviaDeLayout() {
+    if (!altLDockAberto) return;
+    if (rascunhoAtivoDock) confirmarRascunhoAltL();
+    else if (altLIndice >= 0 && editor.slide.layout) confirmarLayoutAltL(editor.slide.layout);
+    else cancelarLayoutAltL();
+  }
+
   function desfazerUltimoAltL() {
     if (!ultimoAltLSnapshot || ultimoAltLSnapshot.id !== editor.slide.id) return;
     const antes = capturarRetangulosBlocos(preview ?? null);

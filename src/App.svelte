@@ -235,7 +235,10 @@
     return true;
   }
 
+  let palco = $state<ReturnType<typeof SlideStage>>();
+
   async function apresentar() {
+    palco?.confirmarPreviaDeLayout();
     const slideInicial = editor.active;
     // O aviso de apresentação vazia deve aparecer no editor, antes de pedir
     // tela cheia ao navegador.
@@ -745,6 +748,7 @@
     {/if}
     <div class="composition-body">
       <SlideStage
+        bind:this={palco}
         onsettings={openSlideSettings}
         onswap={toggleSwap}
         onestrutura={toggleEstrutura}
