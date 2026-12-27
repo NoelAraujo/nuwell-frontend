@@ -11,7 +11,15 @@ import { ESTILOS_CIENTIFICOS, type EstiloCientifico } from './cientifico/estilos
  */
 
 export type EstiloDinamico = 'malha' | 'aurora' | 'conico' | EstiloCientifico;
-export type PaletaNomeadaDinamico = 'aurora' | 'entardecer' | 'oceano' | 'papel' | 'grafite';
+export type PaletaNomeadaDinamico =
+  | 'aurora'
+  | 'entardecer'
+  | 'oceano'
+  | 'papel'
+  | 'grafite'
+  | 'pleiades'
+  | 'crab'
+  | 'pillars';
 export type PaletaDinamico = PaletaNomeadaDinamico | 'custom';
 export type AlinhamentoDinamico = 'esquerda' | 'centro' | 'direita';
 export type AlinhamentoVerticalDinamico = 'topo' | 'centro' | 'base';
@@ -62,6 +70,7 @@ export const CONSTELACOES = { ...ZODIACO, ...OUTRAS_CONSTELACOES };
 export type Constelacao = keyof typeof CONSTELACOES;
 export const IDS_CONSTELACOES = Object.keys(CONSTELACOES) as Constelacao[];
 
+export const FOTOS_CELESTES = ['pleiades', 'crab', 'pillars'] as const;
 export const VOOS = ['tracos', 'atlas', 'rastros'] as const;
 
 export interface DadosDinamico {
@@ -106,6 +115,9 @@ export const PALETAS_DINAMICO: readonly PaletaDinamico[] = [
   'oceano',
   'papel',
   'grafite',
+  'pleiades',
+  'crab',
+  'pillars',
   'custom',
 ];
 export const ALINHAMENTOS_DINAMICO: readonly AlinhamentoDinamico[] = ['esquerda', 'centro', 'direita'];
@@ -152,6 +164,9 @@ const CORES_NOMEADAS: Readonly<
   oceano: { fundo: '#06202b', manchas: ['#0ea5a4', '#3b82f6', '#67e8f9', '#164e63'] },
   papel: { fundo: '#f6f1e7', manchas: ['#f4c7ab', '#bfd8d2', '#e8d5f2', '#fbe3a1'] },
   grafite: { fundo: '#14161a', manchas: ['#475569', '#64748b', '#334155', '#94a3b8'] },
+  pleiades: { fundo: '#070611', manchas: ['#df647d', '#f1a5a6', '#f4d7d1', '#fff1e8'] },
+  crab: { fundo: '#030d12', manchas: ['#39b8cc', '#77c4a0', '#d0bd70', '#e98a4f'] },
+  pillars: { fundo: '#050b12', manchas: ['#111923', '#786347', '#d29854', '#89b7c9'] },
 };
 
 const ehNomeada = (valor: unknown): valor is PaletaNomeadaDinamico =>

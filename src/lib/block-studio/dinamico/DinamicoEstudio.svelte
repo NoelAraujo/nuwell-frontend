@@ -4,6 +4,7 @@
   import ColorControl from '../../components/ColorControl.svelte';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
   import {
+    FOTOS_CELESTES,
     CONSTELACOES,
     IDS_CONSTELACOES,
     ZODIACO,
@@ -39,6 +40,10 @@
     id,
     nome: t(`dinamico.palette.${id}`),
   }));
+  const paletasDisponiveis = $derived(
+    paletas.filter(({ id }) => id === 'custom' || id === dados.paleta ||
+      FOTOS_CELESTES.some((foto) => foto === id) === (dados.estilo === 'estrelas')),
+  );
   const coresAtuais = $derived(dados.cores);
   const contraste = $derived(contrasteDaPaleta(coresAtuais, dados.corTexto));
   const contrasteAutomatico = $derived(contrasteDaPaleta(coresAtuais));
@@ -241,7 +246,7 @@
         </span>
       </summary>
       <div class="dinamico-palette-options" role="group" aria-label={t('dinamico.palette')}>
-        {#each paletas as palette (palette.id)}
+        {#each paletasDisponiveis as palette (palette.id)}
           <button
             type="button"
             class="dinamico-palette"
