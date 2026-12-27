@@ -23,7 +23,7 @@ export const ESTILOS_CIENTIFICOS = [
   { id: 'plancton', grupo: 'aquatico', pt: 'Plâncton', en: 'Plankton' },
   { id: 'aguas-vivas', grupo: 'aquatico', pt: 'Águas-vivas', en: 'Jellyfish' },
   { id: 'correntes', grupo: 'aquatico', pt: 'Correntes oceânicas', en: 'Ocean currents' },
-  { id: 'estrelas', grupo: 'cosmos', pt: 'Estrelas com paralaxe', en: 'Parallax stars' },
+  { id: 'estrelas', grupo: 'cosmos', pt: 'Constelações', en: 'Constellations' },
   { id: 'orbitas', grupo: 'cosmos', pt: 'Órbitas planetárias', en: 'Planetary orbits' },
   { id: 'espaco-tempo', grupo: 'cosmos', pt: 'Malha do espaço-tempo', en: 'Spacetime grid' },
   { id: 'ondas-gravitacionais', grupo: 'cosmos', pt: 'Ondas gravitacionais', en: 'Gravitational waves' },

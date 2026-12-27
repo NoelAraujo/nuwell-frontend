@@ -154,7 +154,7 @@
     </div>
     {#if dados.estilo === 'estrelas'}
       <div class="studio-control-field">
-        <label for="voo"><b>{pt ? 'Marcação das constelações' : 'Constellation style'}</b></label>
+        <label for="voo"><b>{pt ? 'Variante' : 'Variant'}</b></label>
         <select
           id="voo"
           class="settings-choice"
@@ -162,8 +162,8 @@
           onchange={({ currentTarget }) =>
             currentTarget.value ? atualizar({ voo: currentTarget.value }) : atualizar({}, ['voo'])}
         >
-          <option value="">{pt ? 'Sem marcações' : 'No markings'}</option>
-          <option value="tracos">{pt ? 'Traços finos' : 'Fine lines'}</option>
+          <option value="">{pt ? 'Céu em camadas' : 'Layered sky'}</option>
+          <option value="tracos">{pt ? 'Voo suave' : 'Gentle flight'}</option>
           <option value="atlas">{pt ? 'Carta celeste' : 'Sky chart'}</option>
           <option value="rastros">{pt ? 'Voo com rastros' : 'Star trails'}</option>
         </select>

@@ -1,3 +1,8 @@
+/**
+ * O movimento das três variantes de voo foi inspirado em “Flight Warp 9”
+ * de Mätes (Mä), da série Astro-3D — Starfield-Animations from 2018.
+ * https://www.maetes.com/en/astro-3d/starfield-animations-from-2018
+ */
 import { CONSTELACOES } from '../../../modelo';
 import type { DesenharCena } from '../../contrato';
 
@@ -434,6 +439,8 @@ export const vooEstelar: DesenharCena = (ctx, { t, cores, voo, constelacoes, idi
   const rapido = voo === 'rastros';
   const [branco, azul, ouro, fundo] = cores.manchas;
   const tempo = t * (rapido ? 0.115 : atlas ? 0.036 : 0.063);
+  const panoramico = largura / altura > 1.9;
+  const mostrarGradeAtlas = atlas && !panoramico;
   const raioVisivel = Math.hypot(largura, altura) / 2;
   const menor = Math.min(largura, altura);
   const tamanho = Math.min(1, menor / 460);
@@ -461,7 +468,7 @@ export const vooEstelar: DesenharCena = (ctx, { t, cores, voo, constelacoes, idi
     ctx.arc(x, y, raio, 0, Math.PI * 2);
     ctx.fill();
   }
-  if (atlas) {
+  if (mostrarGradeAtlas) {
     ctx.strokeStyle = fundo;
     ctx.lineWidth = 0.7;
     ctx.globalAlpha = 0.42;
@@ -533,7 +540,7 @@ export const vooEstelar: DesenharCena = (ctx, { t, cores, voo, constelacoes, idi
     ctx.stroke();
     pontos.forEach(([px, py], j) => {
       estrela(px, py, j === 0 ? 3.6 : 2.2, j === 0 ? ouro : branco, alfa);
-      if (atlas && j === 0) {
+      if (mostrarGradeAtlas && j === 0) {
         ctx.globalAlpha = alfa * 0.8;
         ctx.beginPath();
         ctx.arc(px, py, 8, 0, Math.PI * 2);
