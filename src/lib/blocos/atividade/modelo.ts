@@ -3,8 +3,8 @@ import {
   OPEN_RESPONSE_MAX_LENGTH_LIMIT,
 } from '../../backend/contratos/live-activity-defaults.ts';
 
-/** Uma atividade interativa: três modalidades num único bloco. Estado ao vivo (respostas, sessão) nunca entra no deck. */
-export type ModalidadeAtividade = 'quiz' | 'votacao' | 'resposta-aberta';
+/** Uma atividade interativa: quatro modalidades num único bloco. Estado ao vivo (respostas, sessão) nunca entra no deck. */
+export type ModalidadeAtividade = 'quiz' | 'votacao' | 'resposta-aberta' | 'sequencia-grafo';
 
 export interface DadosAtividade {
   modalidade: ModalidadeAtividade;
@@ -21,12 +21,19 @@ export interface DadosAtividade {
   permiteTexto?: boolean;
   permiteImagem?: boolean;
   maxCaracteres?: number;
+  /** Só sequência no grafo: ids dos vértices na ordem correta. Sem ele, o monitor não corrige. */
+  gabarito?: string[];
   /** Sessão ao vivo. */
   durationSeconds?: number;
   maxStudents?: number;
 }
 
-export const MODALIDADES_ATIVIDADE: readonly ModalidadeAtividade[] = ['quiz', 'votacao', 'resposta-aberta'];
+export const MODALIDADES_ATIVIDADE: readonly ModalidadeAtividade[] = [
+  'quiz',
+  'votacao',
+  'resposta-aberta',
+  'sequencia-grafo',
+];
 export const LIMITES_ATIVIDADE = {
   titulo: 200,
   pergunta: 4000,
@@ -34,6 +41,7 @@ export const LIMITES_ATIVIDADE = {
   opcoes: { min: 2, max: 10 },
   duracao: { min: 30, max: 7200 },
   alunos: { min: 1, max: 1000 },
+  gabarito: { max: 64 },
   maxCaracteres: { min: 1, max: OPEN_RESPONSE_MAX_LENGTH_LIMIT, padrao: OPEN_RESPONSE_DEFAULT_MAX_LENGTH },
 } as const;
 export const PADROES_ATIVIDADE = { permiteTexto: true, permiteImagem: false } as const;
@@ -46,6 +54,11 @@ export function criarDadosAtividade(
   idioma: 'pt-BR' | 'en-US' = 'pt-BR',
 ): DadosAtividade {
   const en = idioma === 'en-US';
+  if (modalidade === 'sequencia-grafo')
+    return {
+      modalidade,
+      pergunta: en ? 'Tap the vertices in the correct order.' : 'Toque nos vértices na ordem correta.',
+    };
   if (modalidade === 'resposta-aberta')
     return {
       modalidade,
@@ -69,6 +82,7 @@ const campos = [
   'permiteTexto',
   'permiteImagem',
   'maxCaracteres',
+  'gabarito',
   'durationSeconds',
   'maxStudents',
 ];
@@ -115,7 +129,7 @@ export function validarDadosAtividade(valor: unknown): string | null {
   const extra = Object.keys(valor).find((chave) => !campos.includes(chave));
   if (extra) return `atividade: campo desconhecido "${extra}".`;
   const modalidade = valor.modalidade;
-  if (!ehModalidadeAtividade(modalidade)) return 'atividade.modalidade precisa ser quiz, votacao ou resposta-aberta.';
+  if (!ehModalidadeAtividade(modalidade)) return 'atividade.modalidade precisa ser quiz, votacao, resposta-aberta ou sequencia-grafo.';
   if (
     valor.titulo !== undefined &&
     (typeof valor.titulo !== 'string' || tamanho(valor.titulo) > LIMITES_ATIVIDADE.titulo)
@@ -132,7 +146,20 @@ export function validarDadosAtividade(valor: unknown): string | null {
     if (new Set(valor.referencias).size !== valor.referencias.length)
       return 'atividade.referencias não pode repetir bloco.';
   }
-  if (temOpcoes(modalidade)) {
+  if (modalidade !== 'sequencia-grafo' && valor.gabarito !== undefined)
+    return 'atividade.gabarito só existe na sequência no grafo.';
+  if (modalidade === 'sequencia-grafo') {
+    for (const chave of ['opcoes', 'indiceCorreto', 'permiteTexto', 'permiteImagem', 'maxCaracteres'])
+      if (valor[chave] !== undefined) return `atividade.${chave} não existe na sequência no grafo.`;
+    const gabarito = valor.gabarito;
+    if (
+      gabarito !== undefined &&
+      (!Array.isArray(gabarito) ||
+        gabarito.length > LIMITES_ATIVIDADE.gabarito.max ||
+        gabarito.some((id) => typeof id !== 'string' || !id.trim() || tamanho(id) > 64))
+    )
+      return `atividade.gabarito precisa ser lista com até ${LIMITES_ATIVIDADE.gabarito.max} ids de vértice.`;
+  } else if (temOpcoes(modalidade)) {
     const opcoes = valor.opcoes;
     const { min, max } = LIMITES_ATIVIDADE.opcoes;
     if (!Array.isArray(opcoes) || opcoes.length < min || opcoes.length > max)

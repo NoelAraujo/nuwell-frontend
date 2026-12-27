@@ -33,7 +33,7 @@ export interface RodadaAtividade {
   id: string;
   chaveBloco: string;
   numero: number;
-  modalidade: 'quiz' | 'votacao' | 'resposta-aberta';
+  modalidade: 'quiz' | 'votacao' | 'resposta-aberta' | 'sequencia-grafo';
   sessao: string;
   titulo: string;
   enunciado: string;
@@ -158,7 +158,7 @@ export function construirRodadaDoProgresso(
       id: atividade.id,
       chaveBloco: atividade.slideId || '',
       numero,
-      modalidade: 'resposta-aberta',
+      modalidade: modalidade === 'sequencia-grafo' ? modalidade : 'resposta-aberta',
       sessao,
       titulo,
       enunciado: progresso.activity.payload.prompt,

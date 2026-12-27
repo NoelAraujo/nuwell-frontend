@@ -400,9 +400,10 @@ python3 nuwell.py timeline --slide s0000001 --bloco cronologia --base REVISAO \
 - **`grafico?`**: `{ativo?, visao?: "tabela"|"grafico"|"ambos", tipo: "barras"|"barras-horizontais"|"linhas"|"dispersao"|"pizza", colunaX?, series?: number[], paleta?, cor?, titulo?, fonte?, legenda?, eixos?, mostrarValores?, proporcaoPainel?: 30..70 [50]}`.
 
 ### Atividade (`atividade`) e Relógio (`relogio`)
-- **`atividade`** (contrato fechado): `modalidade` (**obrigatório**: `quiz`\|`votacao`\|`resposta-aberta`), `titulo?` (≤200), `pergunta` (obrigatório, ≤4000, aceita `$...$`), `referencias?` (IDs de outros blocos do mesmo slide, sem autorreferência), `durationSeconds?` (30–7200), `maxStudents?` (1–1000).
+- **`atividade`** (contrato fechado): `modalidade` (**obrigatório**: `quiz`\|`votacao`\|`resposta-aberta`\|`sequencia-grafo`), `titulo?` (≤200), `pergunta` (obrigatório, ≤4000, aceita `$...$`), `referencias?` (IDs de outros blocos do mesmo slide, sem autorreferência), `durationSeconds?` (30–7200), `maxStudents?` (1–1000).
   - Em `quiz`/`votacao`: `opcoes` (2–10 strings ≤500; proibidas em `resposta-aberta`); `indiceCorreto` (obrigatório em `quiz`, proibido em `votacao`/`resposta-aberta`).
   - Em `resposta-aberta`: `permiteTexto?` (padrão `true`), `permiteImagem?` (`false`; ao menos um `true`), `maxCaracteres?` (1–10000, padrão 500); todos proibidos em `quiz`/`votacao`.
+  - Em `sequencia-grafo`: o aluno toca nos vértices em ordem. `referencias` precisa incluir um bloco `grafos` do mesmo slide; `gabarito?` é a lista de ids na ordem correta (proibido nas outras modalidades). Calcule o gabarito pelo algoritmo, nunca de cabeça (no editor: **Calcular gabarito**). Na aula, o monitor mostra só os caminhos que os alunos marcaram, sem certo nem errado.
 - **`relogio`**: `modo` (**obrigatório**: `relogio`\|`cronometro`), `titulo?`, `duracaoSegundos?` (1–86400, padrão 300, só `cronometro`), `mostrarSegundos?` (padrão `true`), `mostrarData?` (`false`, `relogio`), `formato12h?` (`false`, `relogio`).
 
 ### Mídia e blocos visuais (`figura`, `comparacao`, `video`, `objeto3d`, `dinamico`, `dispositivo`, `vazado`)

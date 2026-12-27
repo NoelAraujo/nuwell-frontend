@@ -12,6 +12,7 @@ import {
   type DadosAtividade,
   type ModalidadeAtividade,
 } from './modelo.ts';
+import { lerMapa } from './sequenciaGrafo.ts';
 
 export type BlocoAtividade = Extract<Block, { type: 'atividade' }>;
 
@@ -43,13 +44,14 @@ export function modalidadeDoProgresso(
   const kind = progresso?.activity?.kind;
   if (kind === 'quiz.multiple-choice') return 'quiz';
   if (kind === 'poll.multiple-choice') return 'votacao';
-  if (kind === 'open-response.text') return 'resposta-aberta';
+  if (progresso?.activity.kind === 'open-response.text')
+    return lerMapa(progresso.activity.payload.promptHtml) ? 'sequencia-grafo' : 'resposta-aberta';
   return null;
 }
 
 const ROTULOS_MODALIDADE: Record<'pt-BR' | 'en-US', Record<ModalidadeAtividade, string>> = {
-  'pt-BR': { quiz: 'Quiz', votacao: 'Votação', 'resposta-aberta': 'Resposta aberta' },
-  'en-US': { quiz: 'Quiz', votacao: 'Poll', 'resposta-aberta': 'Open response' },
+  'pt-BR': { quiz: 'Quiz', votacao: 'Votação', 'resposta-aberta': 'Resposta aberta', 'sequencia-grafo': 'Sequência no grafo' },
+  'en-US': { quiz: 'Quiz', votacao: 'Poll', 'resposta-aberta': 'Open response', 'sequencia-grafo': 'Graph sequence' },
 };
 
 export function rotuloModalidadeAtividade(
@@ -111,13 +113,19 @@ export function transicionarModalidadeAtividade(
         'permiteTexto',
         'permiteImagem',
         'maxCaracteres',
+        ...(dadosAtuais.gabarito ? ['gabarito'] : []),
         ...(novaModalidade === 'votacao' ? ['indiceCorreto'] : []),
       ],
     };
   }
+  if (novaModalidade === 'sequencia-grafo')
+    return {
+      patch: { modalidade: novaModalidade },
+      unset: ['opcoes', 'indiceCorreto', 'permiteTexto', 'permiteImagem', 'maxCaracteres'],
+    };
   return {
     patch: { modalidade: novaModalidade, permiteTexto: true, permiteImagem: false },
-    unset: ['opcoes', 'indiceCorreto'],
+    unset: ['opcoes', 'indiceCorreto', ...(dadosAtuais.gabarito ? ['gabarito'] : [])],
   };
 }
 

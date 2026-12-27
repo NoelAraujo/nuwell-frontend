@@ -2,6 +2,8 @@
   import QuizActivityView from '../../blocos/atividade/aluno/QuizActivityView.svelte';
   import PollActivityView from '../../blocos/atividade/aluno/PollActivityView.svelte';
   import OpenResponseActivityView from '../../blocos/atividade/aluno/OpenResponseActivityView.svelte';
+  import SequenciaGrafoView from '../../blocos/atividade/aluno/SequenciaGrafoView.svelte';
+  import { lerMapa } from '../../blocos/atividade/sequenciaGrafo';
   import { serializarEnunciadoAtividade, type BlocoAtividade } from '../../blocos/atividade/enunciado';
   import { montarProgressoPreviaAtividade, rotuloModalidadeAtividade } from '../../blocos/atividade/formatacao';
   import { capturarMidiaDoDom } from '../../blocos/atividade/midiaDoEnunciado';
@@ -101,6 +103,7 @@
     const assinatura = `${modalidade}:${(bloco.data.opcoes ?? []).length}`;
     if (assinatura) escolhida = undefined;
   });
+  const sequencia = $derived(modalidade === 'sequencia-grafo' ? lerMapa(html) : null);
   const rotuloModalidade = $derived(rotuloModalidadeAtividade(modalidade, idioma));
 </script>
 
@@ -132,7 +135,15 @@
             if (!encerrada) escolhida = id;
           }}
         />
-      {:else}
+      {:else if sequencia}
+        <SequenciaGrafoView
+          mapa={sequencia.mapa}
+          html={sequencia.html}
+          texto={plano}
+          finalizada={encerrada}
+          onenviar={() => {}}
+        />
+      {:else if modalidade === 'resposta-aberta'}
         <OpenResponseActivityView
           progresso={progresso as OpenResponseActivityProgress}
           finalizada={encerrada}

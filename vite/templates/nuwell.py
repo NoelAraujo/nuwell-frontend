@@ -394,9 +394,11 @@ def erro_atividade(d, ident):
             return "falta o campo d.opcoes."
         if modalidade == "quiz" and not 0 <= d.get("indiceCorreto", -1) < len(d["opcoes"]):
             return "d.indiceCorreto precisa ser um índice de d.opcoes."
-        proibidos = ["permiteTexto", "permiteImagem", "maxCaracteres"] + (["indiceCorreto"] if modalidade == "votacao" else [])
+        proibidos = ["permiteTexto", "permiteImagem", "maxCaracteres", "gabarito"] + (["indiceCorreto"] if modalidade == "votacao" else [])
+    elif modalidade == "sequencia-grafo":
+        proibidos = ["opcoes", "indiceCorreto", "permiteTexto", "permiteImagem", "maxCaracteres"]
     else:
-        proibidos = ["opcoes", "indiceCorreto"]
+        proibidos = ["opcoes", "indiceCorreto", "gabarito"]
         if d.get("permiteTexto") is False and d.get("permiteImagem") is not True:
             return "d precisa permitir texto ou imagem."
     for campo in proibidos:

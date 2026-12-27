@@ -299,13 +299,13 @@ test(
       // Troca para Votação: some a correta; para Resposta aberta: somem as alternativas e chegam os controles de foto.
       const dialog2 = await abrirEstudio(page, 1, 'a');
       await ferramenta(page, dialog2, 'activityContent');
-      await dialog2.getByRole('button', { name: 'Votação', exact: true }).click();
+      await dialog2.locator('#atv-modalidade').selectOption('votacao');
       let rascunho = await page.evaluate(
         async () => (await import('/src/lib/block-studio/sessao.svelte.ts')).sessaoEstudio.rascunho.data,
       );
       assert.equal(rascunho.modalidade, 'votacao');
       assert.equal(rascunho.indiceCorreto, undefined);
-      await dialog2.getByRole('button', { name: 'Resposta aberta', exact: true }).click();
+      await dialog2.locator('#atv-modalidade').selectOption('resposta-aberta');
       rascunho = await page.evaluate(
         async () => (await import('/src/lib/block-studio/sessao.svelte.ts')).sessaoEstudio.rascunho.data,
       );

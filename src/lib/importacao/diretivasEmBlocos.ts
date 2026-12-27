@@ -9,7 +9,7 @@ import { idLivre } from '../deck/editar.ts';
 import { converterMarkdown } from './markdown.ts';
 
 const ABERTURA_DIRETIVA =
-  /^:::\s*(?:quiz|pool|poll|enquete|votacao|open-response|resposta-aberta|atividade|indicador|metric|caixa|box|alerta|alert|exemplo|example|timeline|linha-do-tempo|comparacao|compara[cç][aã]o|comparison|compare|dinamico|din[aâ]mico|fundo-dinamico|dynamic|dynamic-bg|dynamic-background|dispositivo|device|mockup|vazado|texto-vazado|cutout|cutout-text|objeto3d|objeto-3d|object3d|object-3d|3d)(?:\s+.*)?$/i;
+  /^:::\s*(?:quiz|pool|poll|enquete|votacao|open-response|resposta-aberta|graph-sequence|sequencia-grafo|atividade|indicador|metric|caixa|box|alerta|alert|exemplo|example|timeline|linha-do-tempo|comparacao|compara[cç][aã]o|comparison|compare|dinamico|din[aâ]mico|fundo-dinamico|dynamic|dynamic-bg|dynamic-background|dispositivo|device|mockup|vazado|texto-vazado|cutout|cutout-text|objeto3d|objeto-3d|object3d|object-3d|3d)(?:\s+.*)?$/i;
 
 const FECHAMENTO_DIRETIVA = /^:::\s*(?:end)?\s*$/i;
 const CHECKBOX_SEM_HIFEN = /^\[([ xX]?)\]\s+(.+)$/;

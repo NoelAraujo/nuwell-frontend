@@ -20,6 +20,9 @@
   import { resumoDoBloco } from '../../estrutura/estrutura';
   import { idLivre } from '../../deck/editar';
   import { idioma } from '../../state/idioma.svelte';
+  import { escreverSequencia, gabaritoDoAlgoritmo, lerSequencia, type TipoGabarito } from '../../blocos/atividade/sequenciaGrafo';
+  import { completarDadosGrafos } from '../../blocos/grafos/modelo';
+  import type { AlgoritmoGrafo } from '../../grafos/tipos';
   import { lerPreferenciasAtividade, salvarPreferenciasAtividade } from '../../state/preferenciasAtividade';
   import { autossave } from '../../projetos/autossave.svelte';
   import { liveActivityStore } from '../../backend/liveActivityStore.svelte';
@@ -194,6 +197,43 @@
     if (transicao) atualizar(transicao.patch, transicao.unset);
   }
 
+  const grafoVinculado = $derived(
+    referencias.flatMap((id) => candidatos.find((item) => item.id === id && item.type === 'grafos') ?? [])[0],
+  );
+  const OPCOES_DE_GABARITO = [
+    { id: 'bfs-ordem', algoritmo: 'BFS', tipo: 'ordem', pt: 'Busca em largura (BFS): ordem de visita', en: 'Breadth-first search (BFS): visit order' },
+    { id: 'bfs-caminho', algoritmo: 'BFS', tipo: 'caminho', pt: 'Busca em largura (BFS): caminho até o destino', en: 'Breadth-first search (BFS): path to target' },
+    { id: 'dfs-ordem', algoritmo: 'DFS', tipo: 'ordem', pt: 'Busca em profundidade (DFS): ordem de visita', en: 'Depth-first search (DFS): visit order' },
+    { id: 'dfs-caminho', algoritmo: 'DFS', tipo: 'caminho', pt: 'Busca em profundidade (DFS): caminho até o destino', en: 'Depth-first search (DFS): path to target' },
+    { id: 'dijkstra-caminho', algoritmo: 'Dijkstra', tipo: 'caminho', pt: 'Dijkstra: caminho de menor custo', en: 'Dijkstra: lowest-cost path' },
+  ] as const;
+  let erroGabarito = $state('');
+
+  // A lista só mostra o algoritmo enquanto o gabarito for o que ele calculou (editar à mão limpa a escolha).
+  let ultimoCalculo = $state({ id: '', texto: '' });
+  const algoritmoEscolhido = $derived(
+    ultimoCalculo.texto === escreverSequencia(dados.gabarito ?? []) ? ultimoCalculo.id : '',
+  );
+
+  function escolherAlgoritmo(id: string) {
+    const opcao = OPCOES_DE_GABARITO.find((item) => item.id === id);
+    if (opcao) calcularGabarito(opcao.id, opcao.algoritmo, opcao.tipo);
+  }
+
+  function definirGabarito(ids: string[]) {
+    erroGabarito = '';
+    atualizar({ gabarito: ids }, ids.length ? [] : ['gabarito']);
+  }
+
+  function calcularGabarito(id: string, algoritmo: AlgoritmoGrafo, tipo: TipoGabarito) {
+    if (grafoVinculado?.type !== 'grafos') return;
+    const grafo = completarDadosGrafos(grafoVinculado.data as unknown as Record<string, unknown>);
+    const ids = gabaritoDoAlgoritmo(grafo, algoritmo, tipo);
+    ultimoCalculo = { id, texto: escreverSequencia(ids) };
+    if (ids.length) definirGabarito(ids);
+    else erroGabarito = en ? 'There is no path to the destination.' : 'Não há caminho até o destino do grafo.';
+  }
+
   function vincular(id: string, ligado: boolean) {
     const novo = ligado ? [...referencias, id] : referencias.filter((item) => item !== id);
     atualizar({ referencias: novo }, novo.length ? [] : ['referencias']);
@@ -331,19 +371,17 @@
   {#if ferramenta === 'activityContent'}
     <div class="settings-subsection">
       <div class="atv-campo">
-        <span class="atv-rotulo" id="atv-modalidade-rotulo">{palavras.modalidade}</span>
-        <div class="atv-segmentos" role="group" aria-labelledby="atv-modalidade-rotulo">
+        <label for="atv-modalidade"><b>{palavras.modalidade}</b></label>
+        <select
+          id="atv-modalidade"
+          data-k="modalidade"
+          value={dados.modalidade}
+          onchange={(evento) => trocarModalidade(evento.currentTarget.value as ModalidadeAtividade)}
+        >
           {#each MODALIDADES_ATIVIDADE as modalidade (modalidade)}
-            <button
-              type="button"
-              data-k="modalidade"
-              aria-pressed={dados.modalidade === modalidade}
-              onclick={() => trocarModalidade(modalidade)}
-            >
-              {rotuloModalidadeAtividade(modalidade, idioma.atual)}
-            </button>
+            <option value={modalidade}>{rotuloModalidadeAtividade(modalidade, idioma.atual)}</option>
           {/each}
-        </div>
+        </select>
       </div>
 
       <div class="atv-campo">
@@ -561,6 +599,44 @@ Qual é o valor da integral?
         >
           {palavras.adicionar}
         </button>
+      </div>
+    {:else if dados.modalidade === 'sequencia-grafo'}
+      <div class="settings-subsection">
+        {#if !grafoVinculado}
+          <p class="atv-dica">{en ? 'Link a graph block to the prompt first.' : 'Primeiro vincule um bloco de grafo ao enunciado.'}</p>
+        {:else}
+          <div class="atv-campo">
+            <label for="atv-gabarito-auto"><b>{en ? 'Fill from algorithm' : 'Calcular gabarito'}</b></label>
+            <select
+              id="atv-gabarito-auto"
+              data-gabarito-auto
+              value={algoritmoEscolhido}
+              onchange={(evento) => escolherAlgoritmo(evento.currentTarget.value)}
+            >
+              <option value="" disabled>{en ? 'Choose an algorithm…' : 'Escolha um algoritmo…'}</option>
+              {#each OPCOES_DE_GABARITO as opcao (opcao.id)}
+                <option value={opcao.id}>{en ? opcao.en : opcao.pt}</option>
+              {/each}
+            </select>
+          </div>
+        {/if}
+        <div class="atv-campo">
+          <label for="atv-gabarito"><b>{en ? 'Correct order' : 'Ordem correta'}</b></label>
+          <input
+            id="atv-gabarito"
+            type="text"
+            data-k="gabarito"
+            placeholder="A, B, C"
+            value={escreverSequencia(dados.gabarito ?? [])}
+            onchange={(evento) => definirGabarito(lerSequencia(evento.currentTarget.value))}
+          />
+          <p class="atv-dica">
+            {en
+              ? 'Students never receive the answer key.'
+              : 'Os alunos não recebem o gabarito. Os vizinhos são visitados na ordem em que as arestas foram criadas.'}
+          </p>
+          {#if erroGabarito}<p class="atv-erro-md" role="alert">{erroGabarito}</p>{/if}
+        </div>
       </div>
     {:else}
       <div class="settings-subsection">
@@ -793,6 +869,7 @@ Qual é o valor da integral?
     color: var(--muted);
   }
   .atv-campo input[type='text'],
+  .atv-campo select,
   .atv-campo textarea,
   .atv-opcoes input[type='text'] {
     width: 100%;
@@ -804,27 +881,6 @@ Qual é o valor da integral?
   .atv-campo textarea {
     resize: vertical;
     min-height: 5em;
-  }
-  .atv-segmentos {
-    display: flex;
-    gap: 4px;
-    flex-wrap: wrap;
-  }
-  .atv-segmentos button {
-    flex: 1;
-    min-height: 42px;
-    padding: 6px 10px;
-    border-radius: 4px;
-    border: 1px solid var(--line);
-    background: transparent;
-    color: var(--ink);
-    font: inherit;
-    cursor: pointer;
-  }
-  .atv-segmentos button[aria-pressed='true'] {
-    background: var(--selected, color-mix(in srgb, var(--accent) 14%, transparent));
-    border-color: var(--accent);
-    font-weight: 700;
   }
   .atv-refs,
   .atv-opcoes {

@@ -41,7 +41,7 @@ export function converterInlineMarkdownParaDeck(texto: string): string {
     .join('');
 }
 
-const ABERTURA_DIRETIVA = /^:::\s*(quiz|pool|poll|enquete|votacao|open-response|resposta-aberta|atividade)(?:\s+.*)?$/i;
+const ABERTURA_DIRETIVA = /^:::\s*(quiz|pool|poll|enquete|votacao|open-response|resposta-aberta|graph-sequence|sequencia-grafo|atividade)(?:\s+.*)?$/i;
 const OPCAO_CHECKBOX = /^(?:[-*•]\s*)?\[([ xX]?)\]\s+(.+)$/;
 const SEPARADOR_TABELA = /^\s*\|?(?:\s*:?-{2,}:?\s*\|)+\s*(?::?-{2,}:?\s*)?$/;
 const IMAGEM_MARKDOWN = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)\s*$/;
@@ -52,6 +52,7 @@ function modalidadeDaDiretiva(nome: string): ModalidadeAtividade | null {
   if (limpo === 'quiz') return 'quiz';
   if (limpo === 'pool' || limpo === 'poll' || limpo === 'enquete' || limpo === 'votacao') return 'votacao';
   if (limpo === 'open-response' || limpo === 'resposta-aberta') return 'resposta-aberta';
+  if (limpo === 'graph-sequence' || limpo === 'sequencia-grafo') return 'sequencia-grafo';
   return null;
 }
 
@@ -627,6 +628,13 @@ export function parsearBlocoAtividadeMarkdown(
       ...(modalidade === 'quiz' ? { indiceCorreto: indiceMarcado >= 0 ? indiceMarcado : 0 } : {}),
     };
     if (modalidade === 'votacao') delete dados.indiceCorreto;
+  } else if (modalidade === 'sequencia-grafo') {
+    dados = {
+      modalidade,
+      ...(titulo ? { titulo } : {}),
+      pergunta,
+      ...(referencias.length ? { referencias } : {}),
+    };
   } else {
     const pedeFoto = INDICIO_FOTO_RESPOSTA.test(fonte);
     dados = {

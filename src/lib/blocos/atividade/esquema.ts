@@ -26,6 +26,11 @@ export const ESQUEMA_DADOS_ATIVIDADE = {
       minimum: LIMITES_ATIVIDADE.maxCaracteres.min,
       maximum: LIMITES_ATIVIDADE.maxCaracteres.max,
     },
+    gabarito: {
+      type: 'array',
+      maxItems: LIMITES_ATIVIDADE.gabarito.max,
+      items: { type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' },
+    },
     durationSeconds: {
       type: 'integer',
       minimum: LIMITES_ATIVIDADE.duracao.min,

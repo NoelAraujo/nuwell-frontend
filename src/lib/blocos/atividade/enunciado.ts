@@ -4,6 +4,13 @@ import { parseRichText, type RichTextPart } from '../../math/mathText.ts';
 import type { StartInteractiveActivityRequest } from '../../backend/liveActivity.ts';
 import { idDaAlternativa } from './formatacao.ts';
 import { LIMITES_ATIVIDADE, type DadosAtividade } from './modelo.ts';
+import {
+  LIMITE_HTML_SEQUENCIA,
+  escreverSequencia,
+  htmlDoMapa,
+  mapaDoGrafo,
+} from './sequenciaGrafo.ts';
+import { completarDadosGrafos } from '../grafos/modelo.ts';
 import { lerPreferenciasAtividade } from '../../state/preferenciasAtividade.ts';
 
 export { idDaAlternativa };
@@ -157,8 +164,18 @@ export async function serializarEnunciadoAtividade({
   limiteHtml,
 }: OpcoesEnunciado): Promise<EnunciadoSerializado> {
   const dados = bloco.data;
-  const teto = limiteHtml ?? (dados.modalidade === 'resposta-aberta' ? LIMITE_HTML.aberta : LIMITE_HTML.escolha);
-  const apoio = blocosReferenciados(slide, bloco);
+  const sequencia = dados.modalidade === 'sequencia-grafo';
+  const teto =
+    limiteHtml ??
+    (sequencia ? LIMITE_HTML_SEQUENCIA : dados.modalidade === 'resposta-aberta' ? LIMITE_HTML.aberta : LIMITE_HTML.escolha);
+  const vinculados = blocosReferenciados(slide, bloco);
+  const grafo = sequencia ? vinculados.find((item) => item.type === 'grafos') : undefined;
+  if (sequencia && !grafo) throw new Error('Vincule um bloco de grafo ao enunciado desta atividade.');
+  const apoio = vinculados.filter((item) => item !== grafo);
+  const mapa =
+    grafo?.type === 'grafos'
+      ? htmlDoMapa(mapaDoGrafo(completarDadosGrafos(grafo.data as unknown as Record<string, unknown>), dados.gabarito))
+      : '';
   const pergunta = dados.pergunta.trim();
   const texto = (pergunta || apoio.map(textoDoBloco).filter(Boolean).join('\n\n')).trim();
   if (!texto) throw new Error('Escreva a pergunta ou vincule um bloco de texto ao enunciado.');
@@ -167,6 +184,7 @@ export async function serializarEnunciadoAtividade({
       dados.titulo?.trim() ? `<h2>${textoComFormulasHtml(dados.titulo.trim())}</h2>` : '',
       ...apoio.map((item) => blocoParaHtml(item, midias.get(item.id) ?? null)),
       pergunta ? `<p class="atv-pergunta">${textoComFormulasHtml(pergunta)}</p>` : '',
+      mapa,
     ].join('');
 
   // O texto tem prioridade. As figuras dividem o que sobra do teto, na ordem do enunciado, e o que uma não usa passa para a próxima.
@@ -226,6 +244,18 @@ export async function montarPedidoAtividade(opcoes: OpcoesPedidoAtividade): Prom
     ...(duracao !== undefined ? { durationSeconds: duracao } : {}),
     ...(maximoDeAlunos !== undefined ? { maxStudents: maximoDeAlunos } : {}),
   };
+  if (dados.modalidade === 'sequencia-grafo') {
+    return {
+      ...base,
+      kind: 'open-response.text',
+      prompt: enunciado.texto,
+      promptHtml: enunciado.html,
+      // Folga para o grafo inteiro: até 64 ids e os separadores.
+      maxLength: Math.min(LIMITES_ATIVIDADE.maxCaracteres.max, escreverSequencia(Array(64).fill('x'.repeat(64))).length),
+      allowImage: false,
+      allowText: true,
+    };
+  }
   if (dados.modalidade === 'resposta-aberta') {
     return {
       ...base,

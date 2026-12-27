@@ -13,6 +13,7 @@ import {
   parsearDiretivaVazado,
 } from '../importacao/diretivasMarkdown.ts';
 import { parsearBlocoAtividadeMarkdown } from '../blocos/atividade/parserMarkdown.ts';
+import { lerSequencia } from '../blocos/atividade/sequenciaGrafo.ts';
 import { PADROES_TIMELINE, type EventoTimeline } from '../blocos/timeline/modelo.ts';
 import { coresDaPaleta, type PaletaNomeadaDinamico } from '../blocos/dinamico/modelo.ts';
 import type { ListItem } from '../importacao/beamer-estrutura.ts';
@@ -1026,7 +1027,7 @@ export function parsearDiretivaBloco(
   }
 
   // 19. atividade (quiz / poll / open-response)
-  if (['quiz', 'pool', 'poll', 'enquete', 'votacao', 'open-response', 'resposta-aberta', 'atividade'].includes(nome)) {
+  if (['quiz', 'pool', 'poll', 'enquete', 'votacao', 'open-response', 'resposta-aberta', 'graph-sequence', 'sequencia-grafo', 'atividade'].includes(nome)) {
     const {
       kv,
       aparencia: apFinal,
@@ -1043,6 +1044,7 @@ export function parsearDiretivaBloco(
           'permitetexto',
           'permiteimagem',
           'maxcaracteres',
+          'gabarito',
           'durationseconds',
           'maxstudents',
         ],
@@ -1069,6 +1071,7 @@ export function parsearDiretivaBloco(
     if (pImg !== undefined) dados.permiteImagem = pImg;
     const maxC = lerNum(kv.maxcaracteres);
     if (maxC !== undefined) dados.maxCaracteres = maxC;
+    if (kv.gabarito) dados.gabarito = lerSequencia(kv.gabarito);
     const dur = lerNum(kv.durationseconds);
     if (dur !== undefined) dados.durationSeconds = dur;
     const maxS = lerNum(kv.maxstudents);

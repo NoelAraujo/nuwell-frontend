@@ -23,6 +23,8 @@
   import QuizActivityView from './QuizActivityView.svelte';
   import PollActivityView from './PollActivityView.svelte';
   import OpenResponseActivityView from './OpenResponseActivityView.svelte';
+  import SequenciaGrafoView from './SequenciaGrafoView.svelte';
+  import { lerMapa } from '../sequenciaGrafo';
 
   const TIPOS: readonly LiveActivityKind[] = ['quiz.multiple-choice', 'poll.multiple-choice', 'open-response.text'];
   const POLL_CONECTADO_MS = 30_000;
@@ -73,6 +75,7 @@
   const agora = $derived(agoraMs ?? agoraInterno);
   const atividade = $derived(progresso?.activity ?? null);
   const modalidade = $derived(modalidadeDoProgresso(progresso));
+  const sequencia = $derived(isOpenResponseProgress(progresso) ? lerMapa(progresso.activity.payload.promptHtml) : null);
   const encerradaPeloProfessor = $derived(atividade?.status === 'ended');
   const mostrandoResultado = $derived(
     Boolean(atividade && encerradaPeloProfessor && resultadoAbertoId === atividade.id),
@@ -387,6 +390,19 @@
         <QuizActivityView {progresso} {escolhida} {enviando} {erro} {finalizada} {pausada} onescolher={escolher} />
       {:else if isPoolProgress(progresso)}
         <PollActivityView {progresso} {escolhida} {enviando} {erro} {finalizada} {pausada} onescolher={escolher} />
+      {:else if isOpenResponseProgress(progresso) && sequencia}
+        <SequenciaGrafoView
+          mapa={sequencia.mapa}
+          html={sequencia.html}
+          texto={progresso.activity.payload.prompt}
+          {textoInicial}
+          {enviado}
+          {enviando}
+          {erro}
+          {finalizada}
+          {pausada}
+          onenviar={enviarAberta}
+        />
       {:else if isOpenResponseProgress(progresso)}
         <OpenResponseActivityView
           {progresso}

@@ -972,13 +972,19 @@ function serializarBloco(bloco: Block, modo: ModoMarkdown, oculto: boolean): str
 
     case 'atividade': {
       const d = bloco.data;
-      const tag = d.modalidade === 'quiz' ? 'quiz' : d.modalidade === 'votacao' ? 'poll' : 'open-response';
+      const tag = {
+        quiz: 'quiz',
+        votacao: 'poll',
+        'resposta-aberta': 'open-response',
+        'sequencia-grafo': 'graph-sequence',
+      }[d.modalidade];
       const linhas = [completo ? `:::${tag} #${bloco.id}` : `:::${tag}`];
       const extras: Record<string, unknown> = {};
       if (completo) {
         anexarCabecalhoComum(linhas, extras);
         if (d.titulo) linhas.push(`titulo: ${converterInlineDeckParaMarkdown(d.titulo, modo)}`);
         if (d.referencias?.length) linhas.push(`referencias: ${d.referencias.join(', ')}`);
+        if (d.gabarito?.length) linhas.push(`gabarito: ${d.gabarito.join(', ')}`);
         if (d.permiteTexto === false) linhas.push('permiteTexto: false');
         if (d.permiteImagem === true) linhas.push('permiteImagem: true');
         if (d.maxCaracteres !== undefined) linhas.push(`maxCaracteres: ${d.maxCaracteres}`);

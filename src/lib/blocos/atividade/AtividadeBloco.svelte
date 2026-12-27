@@ -56,6 +56,7 @@
           respostas: (n: number) => `${n} response${n === 1 ? '' : 's'}`,
           dica: 'Students answer on their phones; responses show in the monitor.',
           semTexto: 'Photo only',
+          dicaSequencia: 'Students tap the graph vertices in order, on their phones.',
           iniciar: 'Start activity',
           iniciarCurto: 'Start',
           encerrar: 'End activity',
@@ -74,6 +75,7 @@
           respostas: (n: number) => `${n} resposta${n === 1 ? '' : 's'}`,
           dica: 'Os alunos respondem no celular; as respostas aparecem no monitor.',
           semTexto: 'Só foto',
+          dicaSequencia: 'Os alunos tocam nos vértices do grafo em ordem, no celular.',
           iniciar: 'Iniciar atividade',
           iniciarCurto: 'Iniciar',
           encerrar: 'Encerrar atividade',
@@ -97,7 +99,11 @@
     isQuizProgress(progresso) || isPoolProgress(progresso) ? progresso.summary.totalAnswered : 0,
   );
   let gabaritoVisivel = $state(false);
-  const podeAlternarGabarito = $derived(permitirAlternarGabarito && dados.modalidade === 'quiz' && !encerrada);
+  const podeAlternarGabarito = $derived(
+    permitirAlternarGabarito &&
+      dados.modalidade === 'quiz' &&
+      !encerrada,
+  );
   const revelarEfetivo = $derived(revelarCorreta || (podeAlternarGabarito && gabaritoVisivel));
   const indiceCorreto = $derived(resolverIndiceCorretoExibido(dados, progresso, revelarEfetivo));
   const respostas = $derived(
@@ -228,7 +234,13 @@
     {/if}
   </div>
 
-  {#if dados.modalidade === 'resposta-aberta'}
+  {#if dados.modalidade === 'sequencia-grafo'}
+    <p class="atividade-dica">
+      {isOpenResponseProgress(progresso) && (ativa || encerrada)
+        ? texto.respostas(progresso.summary.totalResponses)
+        : texto.dicaSequencia}
+    </p>
+  {:else if dados.modalidade === 'resposta-aberta'}
     {#if encerrada && respostas.length}
       <ul class="atividade-respostas">
         {#each respostas.slice(0, 3) as resposta (resposta.studentId)}<li>

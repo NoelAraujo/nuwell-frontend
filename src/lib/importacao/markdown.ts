@@ -49,7 +49,7 @@ export interface ResultadoMarkdown {
 
 const normalizar = (texto: string) => String(texto || '').replace(/\r\n?/g, '\n');
 const DIRETIVA_ATIVIDADE =
-  /^:::\s*(quiz|pool|poll|enquete|votacao|open-response|resposta-aberta|atividade)(?:\s+.*)?$/i;
+  /^:::\s*(quiz|pool|poll|enquete|votacao|open-response|resposta-aberta|graph-sequence|sequencia-grafo|atividade)(?:\s+.*)?$/i;
 const DIRETIVA_HEADER = /^:::\s*(header|head)\s*$/i;
 const DIRETIVA_INDICADOR = /^:::\s*(indicador|metric)\s*$/i;
 const DIRETIVA_CAIXA = /^:::\s*(caixa|box|alerta|alert|exemplo|example)(?:\s+(.*))?$/i;

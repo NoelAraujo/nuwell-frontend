@@ -490,7 +490,7 @@ function mesclarDadosBlocoLimpo(anterior: Block, novoData: Record<string, unknow
 
     case 'atividade': {
       const prox = { ...prev };
-      for (const k of ['modalidade', 'titulo', 'pergunta', 'opcoes', 'indiceCorreto'] as const) {
+      for (const k of ['modalidade', 'titulo', 'pergunta', 'opcoes', 'indiceCorreto', 'gabarito'] as const) {
         if (novoData[k] !== undefined) prox[k] = novoData[k];
       }
       return prox;

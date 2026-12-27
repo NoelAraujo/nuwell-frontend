@@ -24,6 +24,8 @@
     modalidadeDoProgresso,
     rotuloModalidadeAtividade,
   } from './formatacao';
+  import MapaCalorGrafo from './MapaCalorGrafo.svelte';
+  import { acessosPorVertice, agruparRespostas, lerMapa } from './sequenciaGrafo';
   import { ControlePausaSessao } from './pausaSessao.svelte';
   import {
     baixarCsv,
@@ -101,6 +103,23 @@
   );
   const alunosEscolha = $derived(isQuizProgress(progresso) || isPoolProgress(progresso) ? progresso.students : []);
   const respostas = $derived(isOpenResponseProgress(progresso) ? progresso.responses : []);
+  const porSequencia = $derived(
+    isOpenResponseProgress(progresso) && modalidadeDoProgresso(progresso) === 'sequencia-grafo',
+  );
+  const grupos = $derived(
+    agruparRespostas(
+      respostas
+        .filter((item) => item.status === 'submitted')
+        .map((item) => ({ aluno: item.studentName, texto: item.text })),
+    ),
+  );
+  // Só o que os alunos marcaram, sem certo nem errado: o professor decide em aula o que fazer com isso.
+  const mapa = $derived(
+    porSequencia && isOpenResponseProgress(progresso)
+      ? (lerMapa(progresso.activity.payload.promptHtml ?? '')?.mapa ?? null)
+      : null,
+  );
+  const acessos = $derived(acessosPorVertice(grupos.flatMap((grupo) => grupo.alunos.map(() => grupo.sequencia))));
   const acertos = $derived(idCorreta ? alunosEscolha.filter((aluno) => aluno.optionId === idCorreta).length : null);
 
   $effect(() => {
@@ -333,12 +352,43 @@
               <span>Enviaram</span><strong>{progresso.summary.totalResponses}/{progresso.summary.totalStudents}</strong>
             </div>
           </div>
+          {#if mapa && grupos.length}
+            <MapaCalorGrafo
+              {mapa}
+              {acessos}
+              total={grupos.reduce((soma, grupo) => soma + grupo.alunos.length, 0)}
+              titulo={txt('Mapa de calor da turma', 'Class heat map')}
+              legenda={txt(
+                'A cor e o número indicam quantos alunos marcaram cada vértice.',
+                'The color and the number show how many students marked each vertex.',
+              )}
+              rotuloEscala={txt('Número de alunos em cada cor:', 'Number of students for each color:')}
+            />
+          {/if}
+          {#if porSequencia}
+            <ul class="lam-grupos" aria-label={txt('Respostas agrupadas', 'Grouped answers')}>
+              {#each grupos as grupo (grupo.texto)}
+                <li>
+                  <strong class="lam-grupo-total">{grupo.alunos.length}</strong>
+                  <div>
+                    <span>{grupo.texto}</span>
+                    <small>{grupo.alunos.join(', ')}</small>
+                    <progress max={progresso.summary.totalResponses} value={grupo.alunos.length}></progress>
+                  </div>
+                </li>
+              {:else}
+                <li class="lam-nota">{txt('Nenhuma resposta enviada ainda.', 'No answers yet.')}</li>
+              {/each}
+            </ul>
+          {/if}
           <ul class="lam-respostas" aria-label="Respostas dos alunos">
-            {#each respostas as resposta (resposta.studentId)}
+            {#each porSequencia ? [] : respostas as resposta (resposta.studentId)}
               <li class:is-pendente={resposta.status !== 'submitted'}>
                 <strong>{resposta.studentName}</strong>
                 {#if resposta.status === 'submitted'}
-                  {#if resposta.text}<p>{resposta.text}</p>{/if}
+                  {#if resposta.text}<p>
+                      {resposta.text}
+                    </p>{/if}
                   {#if resposta.image}
                     {@const url = resolveLiveActivityAssetUrl(resposta.image.url)}
                     {#if url}
@@ -841,6 +891,42 @@
   .lam-vazio {
     color: var(--muted);
     font-style: italic;
+  }
+  .lam-grupos {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .lam-grupos li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    overflow-wrap: anywhere;
+  }
+  .lam-grupos li > div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .lam-grupos small {
+    color: var(--muted);
+  }
+  .lam-grupos progress {
+    width: 100%;
+    height: 6px;
+    accent-color: var(--accent);
+  }
+  .lam-grupo-total {
+    min-width: 2ch;
+    font-size: 1.8em;
+    text-align: center;
   }
   .lam-respostas {
     display: flex;
