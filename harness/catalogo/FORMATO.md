@@ -1,6 +1,6 @@
 # Formato de uma área do catálogo
 
-Arquivo `harness/catalogo/<area>.py`, só dados:
+Arquivo `harness/catalogo/<area>.py`, só dados (o que várias áreas repetem fica em `_comum.py`, que não é área):
 
     OPCOES = [{
         'id': 'aula.margem',                 # único: <escopo>.<nome>

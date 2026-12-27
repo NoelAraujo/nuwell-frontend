@@ -1,5 +1,7 @@
 """Opções dos blocos de texto: título, texto, caixa e lista."""
 
+from ._comum import OCULTAR
+
 _CORES = {
     'azul': '#1d4ed8', 'azul escuro': '#1e3a8a', 'azul claro': '#dbeafe',
     'verde': '#15803d', 'verde escuro': '#14532d', 'verde claro': '#dcfce7',
@@ -24,9 +26,8 @@ def _o(bloco, nome, rotulo, caminho, tipo, sinonimos, exemplos, onde, **extra):
                  'caminho': caminho, 'tipo': tipo, 'sinonimos': sinonimos, 'exemplos': exemplos}, **extra)
 
 
-def _cor(bloco, nome, rotulo, caminho, sinonimos, exemplos, onde, **extra):
-    return _o(bloco, nome, rotulo, caminho, 'escolha', sinonimos, exemplos, onde,
-              valores=extra.pop('valores', _CORES), **extra)
+def _cor(bloco, nome, rotulo, caminho, sinonimos, exemplos, onde, valores=_CORES, **extra):
+    return _o(bloco, nome, rotulo, caminho, 'escolha', sinonimos, exemplos, onde, valores=valores, **extra)
 
 
 def _numero(bloco, nome, rotulo, caminho, sinonimos, exemplos, onde, minimo, maximo, passo, padrao, **extra):
@@ -107,8 +108,7 @@ OPCOES = [
     _o('titulo', 'subtitulo_visivel', 'subtítulo oculto', 'dados.semSubtitulo', 'escolha',
        ['o subtitulo', 'subtitulo visivel'],
        [('Esconda o subtítulo.', True), ('Mostre o subtítulo.', False)], _T + 'Mostrar subtítulo',
-       valores={'mostre': False, 'mostrar': False, 'exiba': False, 'ative': False, 'esconda': True,
-                'esconder': True, 'oculte': True, 'ocultar': True, 'tire': True, 'remova': True, 'desative': True}),
+       valores=OCULTAR),
     _o('titulo', 'descricao', 'descrição acessível do título', 'dados.descricao', 'texto',
        ['descricao acessivel do titulo', 'texto alternativo do titulo', 'descricao para leitor de tela do titulo'],
        [('Defina a descrição acessível do título como: Capa da aula de grafos', 'Capa da aula de grafos')],

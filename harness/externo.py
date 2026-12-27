@@ -75,6 +75,9 @@ class ClienteExterno:
             texto = ''
         return ErroOllama('O %s devolveu o erro %d. %s' % (self.nome, status, texto.replace(self._chave, '***')[:200]))
 
+    def _formato_inesperado(self):
+        return ErroOllama('O %s respondeu em um formato inesperado.' % self.nome)
+
     def versao(self):
         # /models do OpenRouter é público: quem confere a chave é /key.
         if self.provedor == 'openrouter':
@@ -86,10 +89,13 @@ class ClienteExterno:
     def modelos(self):
         if self._lista is None:
             saida = []
-            for m in self._pedir('/models').get('data') or []:
-                suporta = m.get('supported_parameters')  # o DeepSeek não informa; os dele aceitam ferramentas
-                if suporta is None or 'tools' in suporta:
-                    saida.append({'nome': str(m['id']), 'tamanho': 0, 'ferramentas': True, 'pensa': False})
+            try:
+                for m in self._pedir('/models').get('data') or []:
+                    suporta = m.get('supported_parameters')  # o DeepSeek não informa; os dele aceitam ferramentas
+                    if suporta is None or 'tools' in suporta:
+                        saida.append({'nome': str(m['id']), 'tamanho': 0, 'ferramentas': True, 'pensa': False})
+            except (AttributeError, KeyError, TypeError):
+                raise self._formato_inesperado()
             self._lista = sorted(saida, key=lambda m: m['nome'])
         return self._lista
 
@@ -103,15 +109,17 @@ class ClienteExterno:
         try:
             escolha = resposta['choices'][0]
             mensagem = escolha['message']
-        except (KeyError, IndexError, TypeError):
-            raise ErroOllama('O %s respondeu em um formato inesperado.' % self.nome)
-        chamadas = [{'function': {'name': c['function']['name'], 'arguments': c['function'].get('arguments') or '{}'}}
-                    for c in mensagem.get('tool_calls') or []]
-        texto = mensagem.get('content') or ''
+            chamadas = [{'function': {'name': c['function']['name'],
+                                      'arguments': c['function'].get('arguments') or '{}'}}
+                        for c in mensagem.get('tool_calls') or []]
+            texto = mensagem.get('content') or ''
+            cortado = escolha.get('finish_reason') == 'length'
+        except (AttributeError, KeyError, IndexError, TypeError):
+            raise self._formato_inesperado()
         if 'format' in corpo:  # alguns modelos cercam o JSON com ```
             texto = texto.strip().removeprefix('```json').removeprefix('```').removesuffix('```').strip()
         yield {'message': {'content': texto, 'tool_calls': chamadas}, 'done': True,
-               'done_reason': 'length' if escolha.get('finish_reason') == 'length' else 'stop'}
+               'done_reason': 'length' if cortado else 'stop'}
 
     def _traduzir(self, corpo):
         mensagens, pendentes, n = [], [], 0

@@ -6,13 +6,13 @@ _DIMENSOES = _G + 'Dimensões'
 _AREA = _G + 'Área de trabalho'
 
 
-def _liga(id, rotulo, onde, caminho, sinonimos, exemplos, escopo='aula', **extra):
-    return dict(id=id, rotulo=rotulo, onde=onde, escopo=escopo, caminho=caminho, tipo='liga',
-                sinonimos=sinonimos, exemplos=exemplos, **extra)
+def _liga(id, rotulo, onde, caminho, sinonimos, exemplos):
+    return dict(id=id, rotulo=rotulo, onde=onde, escopo='aula', caminho=caminho, tipo='liga',
+                sinonimos=sinonimos, exemplos=exemplos)
 
 
-def _texto(id, rotulo, onde, caminho, sinonimos, exemplos, escopo='aula'):
-    return dict(id=id, rotulo=rotulo, onde=onde, escopo=escopo, caminho=caminho, tipo='texto',
+def _texto(id, rotulo, onde, caminho, sinonimos, exemplos):
+    return dict(id=id, rotulo=rotulo, onde=onde, escopo='aula', caminho=caminho, tipo='texto',
                 sinonimos=sinonimos, exemplos=exemplos)
 
 

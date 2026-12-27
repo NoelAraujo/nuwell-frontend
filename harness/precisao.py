@@ -7,13 +7,14 @@ import json
 import re
 import unicodedata
 
+from .estilos import funcao
+
 _S = {'type': 'string'}
 _I = {'type': 'integer', 'description': '1 é o primeiro; -1 é o último'}
 
 
 def _f(nome, descricao, parametros):
-    return {'type': 'function', 'function': {'name': nome, 'description': descricao,
-            'parameters': {'type': 'object', 'properties': parametros, 'required': list(parametros)}}}
+    return funcao(nome, descricao, parametros, parametros)  # nos ajustes finos, tudo é obrigatório
 
 
 def _opcoes(*valores):
@@ -156,8 +157,22 @@ def _tem_sinal(acao, frase, limpa, itens):
     if re.search(_SINAIS[acao], _simples(frase) if acao == 'trocar_trecho' else limpa):
         return True
     fora = _simples(frase)
-    return acao in ('trocar_item', 'remover_item', 'adicionar_item') and any(
-        re.search(r'\b%s\b' % re.escape(_simples(i).strip(' .')), fora) for i in itens)
+    return acao in ('trocar_item', 'remover_item', 'adicionar_item') and bool(itens_citados(fora, itens))
+
+
+def itens_citados(frase, itens):
+    """As posições (começando em 1) dos itens que aparecem na frase, já sem acentos.
+
+    Item que fica vazio sem os acentos (só símbolos ou outro alfabeto) não conta: casaria com tudo.
+    """
+    nomes = (_simples(str(item)).strip(' .;:!?"\'') for item in itens)
+    return [n for n, nome in enumerate(nomes, 1)
+            if nome and re.search(r'(?<!\w)%s(?!\w)' % re.escape(nome), frase)]
+
+
+def com_textos(estrutura, textos):
+    """Os itens de uma lista com o texto novo, sem perder os subitens."""
+    return [{**item, 'texto': texto} for item, texto in zip(estrutura, textos)]
 
 
 def classificar(cliente, cancelamento, modelo, pedido, evitar=(), itens=()):
@@ -235,7 +250,7 @@ def _posicao(frase):
 
 def literais(comando, pedido, args):
     """O que o professor pôs entre aspas vale letra por letra, sem passar pela grafia do modelo."""
-    frase = pedido.split('Pedido do professor:')[-1]
+    frase = frase_do_professor(pedido)
     aspas = re.findall(r'["“]([^"”]+)["”]', frase)
     posicao = _posicao(frase)
     if comando in ('trocar_item', 'remover_item') and posicao is not None:

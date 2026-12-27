@@ -1,6 +1,7 @@
 """Testes do agente e do servidor com um Projeto falso e um Ollama falso. Não usa modelo nem GPU."""
 import http.client
 import json
+import os
 import socket
 import sys
 import tempfile
@@ -15,6 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from harness import agente
 from harness.ollama import Cancelamento, Cliente
 from harness.servidor import criar_servidor
+
+# Sem isto o servidor dos testes leria a conexão real da pessoa (e usaria a chave dela).
+os.environ.setdefault('NUWELL_CONFIG', os.devnull)
 
 
 class ProjetoFalso:
@@ -312,6 +316,20 @@ class TesteServidor(Base):
         time.sleep(0.2)
         self.assertEqual(self.pedir('GET', '/api/estado')[1]['execucao']['estado'], 'rodando')
         self.pedir('POST', '/api/execucoes/%s/cancelar' % ident)
+
+    def test_leitura_nao_descarta_sessoes(self):
+        self.assertEqual(self.pedir('POST', '/api/aula/carregar', {'ndjson': '["a"]', 'sessao': 'minha'})[0], 200)
+        for i in range(30):
+            self.pedir('GET', '/api/aula?sessao=%d' % i)
+        self.assertEqual(self.pedir('GET', '/api/aula?sessao=minha')[1]['ndjson'], '["a"]')
+
+    def test_corpo_malformado_nao_derruba(self):
+        corpo = {'pedido': 'x', 'modelo': 'falso', 'historico': {'a': 1}, 'termometro': 3}
+        status, dados = self.pedir('POST', '/api/execucoes', corpo)
+        self.assertEqual(status, 201, dados)
+        self.eventos(dados['id'])
+        for ruim in ({'esquecer': ['x']}, {'provedor': {}}):
+            self.assertEqual(self.pedir('POST', '/api/conexao', ruim)[0], 400, ruim)
 
     def test_seguranca_e_validacao(self):
         porta = self.servidor.server_port

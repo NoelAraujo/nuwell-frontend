@@ -211,8 +211,7 @@ def _ajuste_fino(projeto, pedido, modelo, emitir, cancelamento, cliente, comando
             comando, alvo = precisao.classificar(cliente, cancelamento, modelo, pedido, recusadas, _itens(projeto))
             continue
         emitir('ferramenta', nome=comando, args=args)
-        emitir('resultado', nome=comando, ok=True, texto=feito)
-        emitir('aula', resumo=projeto.resumo())
+        _feito(projeto, emitir, comando, feito)
         emitir('resposta', texto=feito)
         return 'concluido', feito
     comando, args, motivo = primeiro
@@ -243,7 +242,10 @@ class _Contador:
 def executar_em_todos(projeto, pedido, modelo, emitir, cancelamento, cliente, **opcoes):
     """O mesmo pedido em cada slide, um de cada vez. A falha de um não para os outros."""
     frase = precisao.frase_do_professor(pedido)
-    if opcoes.get('conversa') or globais.interpretar(frase) or (globais.no_catalogo(frase) or ({'escopo': ''},))[0]['escopo'] in ('aula', 'editor') or tarefas.reconhecer(frase)[0] == 'conversa':  # pergunta se responde uma vez
+    origem, achado = globais.decidir(frase) or (None, None)
+    # Pergunta se responde uma vez, e o que vale para a apresentação inteira se aplica uma vez.
+    if (opcoes.get('conversa') or origem == 'aula' or (origem == 'opcao' and achado[0]['escopo'] in ('aula', 'editor'))
+            or tarefas.reconhecer(frase)[0] == 'conversa'):
         return executar(projeto, pedido, modelo, emitir, cancelamento, cliente, **opcoes)
     emitir('inicio', modelo=modelo, pedido=pedido)
     slides = [s['id'] for s in projeto.resumo().get('slides') or []]
@@ -303,16 +305,18 @@ def executar(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar=Fals
     return estado
 
 
+def _feito(projeto, emitir, nome, texto):
+    emitir('resultado', nome=nome, ok=True, texto=texto)
+    emitir('aula', resumo=projeto.resumo())
+
+
 def _global(projeto, frase, emitir):
-    """Configuração da apresentação inteira. None quando o pedido não é disso."""
-    # Se o slide tem o bloco que a frase cita, a opção é do bloco, não da apresentação.
-    tipos = _tipos(projeto)
-    do_bloco = globais.no_catalogo(frase, tipos)
-    if do_bloco and do_bloco[0]['escopo'] == 'bloco' and do_bloco[0]['bloco'] in tipos:
-        return _opcao(projeto, frase, emitir)
-    achado = globais.interpretar(frase)
-    if not achado:
-        return _opcao(projeto, frase, emitir)
+    """Configuração pedida em palavras, sem modelo. None quando o pedido não é disso."""
+    origem, achado = globais.decidir(frase, _tipos(projeto)) or (None, None)
+    if not origem:
+        return None
+    if origem == 'opcao':
+        return _opcao(projeto, *achado, frase, emitir)
     config, ditos = achado
     if config is None:
         return 'erro', ditos
@@ -327,8 +331,7 @@ def _global(projeto, frase, emitir):
     except ValueError as problema:
         emitir('resultado', nome='configurar_aula', ok=False, texto=str(problema))
         return 'erro', str(problema)
-    emitir('resultado', nome='configurar_aula', ok=True, texto=texto)
-    emitir('aula', resumo=projeto.resumo())
+    _feito(projeto, emitir, 'configurar_aula', texto)
     return 'concluido', 'Configurei a apresentação: %s.' % ', '.join(ditos)
 
 
@@ -347,12 +350,8 @@ def _dito(opcao, valor, frase):
     return dita or str(valor)
 
 
-def _opcao(projeto, frase, emitir):
-    """Qualquer outra opção do catálogo. None quando o pedido não é de nenhuma."""
-    achado = globais.no_catalogo(frase, _tipos(projeto))
-    if not achado:
-        return None
-    opcao, valor = achado
+def _opcao(projeto, opcao, valor, frase, emitir):
+    """Qualquer outra opção do catálogo."""
     emitir('etapa', nome='aplicando')
     dito = {True: 'ligado', False: 'desligado'}.get(valor) if opcao['tipo'] == 'liga' else \
         None if isinstance(valor, tuple) else _dito(opcao, valor, frase)
@@ -364,8 +363,7 @@ def _opcao(projeto, frase, emitir):
         except ValueError as problema:
             return 'erro', str(problema)
         emitir('ferramenta', nome=nome, args=args)
-        emitir('resultado', nome=nome, ok=True, texto='Feito.')
-        emitir('aula', resumo=projeto.resumo())
+        _feito(projeto, emitir, nome, 'Feito.')
     return 'concluido', 'Ajustei %s%s.' % (opcao['rotulo'], ': %s' % dito if dito else '')
 
 
@@ -383,9 +381,7 @@ def _tarefa(projeto, pedido, modelo, emitir, cancelamento, cliente, temperatura,
     def rodar(comando, args):
         emitir('etapa', nome='aplicando')
         emitir('ferramenta', nome=comando, args=args)
-        texto = str(projeto.executar(comando, json.loads(json.dumps(args))))
-        emitir('resultado', nome=comando, ok=True, texto=texto)
-        emitir('aula', resumo=projeto.resumo())
+        _feito(projeto, emitir, comando, str(projeto.executar(comando, json.loads(json.dumps(args)))))
 
     def propor(mudancas, frase_final):
         emitir('proposta', slide=projeto.numero_atual(), mudancas=mudancas)

@@ -59,8 +59,8 @@ def _derrubar(sock):
 
 
 class Cliente:
-
     formato_fixo = True  # aceita `format` com um esquema JSON
+
     def __init__(self, url=None, espera=900.0, espera_curta=5.0):
         url = (url or os.environ.get('OLLAMA_URL') or URL_PADRAO).strip().rstrip('/')
         if '://' not in url:

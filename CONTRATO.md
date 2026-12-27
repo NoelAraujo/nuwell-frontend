@@ -40,7 +40,7 @@ Corrigir defeitos já vistos: itens de lista numerada não repetem "1."; grafos 
 
 ## HTTP (servidor.py, só em 127.0.0.1, porta 8765 ou --porta)
 - `GET /` e arquivos de `web/`
-- `GET /api/estado` -> {"ollama": {"ok","url","versao","erro"}, "modelos": [{"nome","tamanho","ferramentas": bool,"pensa": bool}], "execucao": {"id","estado"} | null, "aula": resumo}
+- `GET /api/estado` -> {"ollama": {"ok","url","versao","erro"}, "modelos": [{"nome","tamanho","ferramentas": bool,"pensa": bool}], "execucao": {"id","estado"} | null, "aula": resumo, "fila": {"simultaneas","rodando","esperando"}}
 - `POST /api/execucoes` {pedido, modelo, pensar, temperatura?, contexto?, max_voltas?} -> 201 {"id"} | 409 se já há uma rodando
 - `GET /api/execucoes/<id>/eventos` -> SSE (`data: <json>\n\n`); reenvia desde o começo ou a partir de `?desde=seq`; termina após `fim`
 - `POST /api/execucoes/<id>/cancelar` -> 200; fecha a conexão com o Ollama para parar a geração de verdade
@@ -54,7 +54,8 @@ Erros: {"erro": "frase em português"}.
 - `POST /api/aula/carregar` {ndjson, slide} -> passa a trabalhar sobre a apresentação enviada
 
 Sessões: cada apresentação tem a sua aula, execução e pilha de desfazer. Informe `"sessao"` no corpo dos POSTs
-ou `?sessao=` nos GETs (sem isso, vale a sessão `padrao`). O 409 vale por sessão. No máximo `--simultaneas`
+ou `?sessao=` nos GETs (sem isso, vale a sessão `padrao`).
+Só os POSTs criam sessão; um GET de sessão desconhecida devolve uma aula vazia. O 409 vale por sessão. No máximo `--simultaneas`
 execuções rodam ao mesmo tempo; as demais ficam `na-fila` e emitem `fila` {posicao} até chegar a vez.
 
 Um pedido novo continua sobre a aula atual. Segurança: recusar Host que não seja 127.0.0.1/localhost e POST com Origin
@@ -76,6 +77,8 @@ Rodar: `python3 -m harness.servidor`.
 - Perguntas sobre quantidade e tipos de bloco, atividades, gabaritos, notas do apresentador, vazios, ocultos, marcados, duração (estimativa), roteiro e tema são respondidas pelo próprio arquivo (`harness/consultas.py`), sem modelo.
 
 - Evento `modo {conversa: true}`: o pedido é uma conversa; nada será editado.
+
+- Evento `preferencia {id, valor}`: opção do editor, que a página aplica; a aula não muda.
 
 - Evento `entendido {pedido}`: a fala curta ("agora em azul") já completada com a conversa.
 

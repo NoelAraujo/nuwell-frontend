@@ -6,7 +6,7 @@ import threading
 import time
 from pathlib import Path
 
-from .agente import executar
+from .agente import MAX_VOLTAS, executar
 from .blocos import Projeto
 from .ollama import Cancelamento, Cliente, ErroOllama
 
@@ -51,7 +51,7 @@ class Tela:
                 print(cor('2', limpo(campos['texto'])), end='', flush=True)
         elif tipo == 'ferramenta':
             args = ', '.join('%s=%s' % (k, v) for k, v in campos['args'].items())
-            self.linha('[%4.0fs] %s %s' % (time.monotonic() - self.inicio, campos['nome'], cor('2', limpo(args)[:100])))
+            self.linha('[%4.0fs] %s %s' % (time.monotonic() - self.inicio, limpo(campos['nome']), cor('2', limpo(args)[:100])))
         elif tipo == 'resultado' and not campos['ok']:
             self.linha(cor('31', '        ' + limpo(campos['texto'])[:300]))
         elif tipo == 'fim':
@@ -98,7 +98,7 @@ def main(argv=None):
     p.add_argument('--ver-pensamento', action='store_true')
     p.add_argument('--temperatura', type=float, default=0.5)
     p.add_argument('--contexto', type=int, default=8192)
-    p.add_argument('--max-voltas', type=int, default=20)
+    p.add_argument('--max-voltas', type=int, default=MAX_VOLTAS)
     p.add_argument('--listar-modelos', action='store_true')
     args = p.parse_args(argv)
     cliente = Cliente()

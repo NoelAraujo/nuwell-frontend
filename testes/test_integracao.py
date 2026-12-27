@@ -50,6 +50,7 @@ class Integracao(unittest.TestCase):
         Falso.fila = list(CHAMADAS)
         porta = porta_livre()
         ambiente = {**os.environ, 'OLLAMA_URL': 'http://127.0.0.1:%d' % falso.server_port, 'PYTHONDONTWRITEBYTECODE': '1'}
+        ambiente.setdefault('NUWELL_CONFIG', os.devnull)
         servidor = subprocess.Popen([sys.executable, '-m', 'harness.servidor', '--porta', str(porta)], cwd=RAIZ, env=ambiente,
                                     stdout=subprocess.DEVNULL)
         base = 'http://127.0.0.1:%d' % porta

@@ -1,5 +1,8 @@
 """Configurações do slide atual: SlideSettingsDialog e LayoutPicker (escopo 'slide')."""
 
+from .animacao import (CONCLUSOES_DE_MORPH, DESTAQUES, ENTRADAS, ESTILOS_DE_MORPH, GRANULARIDADES, MODOS,
+                       TRANSICOES)
+
 _ONDE = 'Configurações do slide › '
 
 
@@ -19,27 +22,11 @@ def _porcento(maximo):
             for palavra in (str(n), '%d%%' % n, '%d por cento' % n)}
 
 
-_TRANSICOES = {
-    'nenhum': 'none', 'nenhuma': 'none', 'sem': 'none', 'dissolver': 'fade', 'esmaecer': 'fade', 'fade': 'fade',
-    'deslizar': 'slide', 'deslizante': 'slide', 'fluxo': 'editorial', 'editorial': 'editorial',
-    'transformar': 'morph', 'morph': 'morph', 'rolar': 'proof-scroll', 'profundidade': 'parallax',
-    'parallax': 'parallax', 'queimar': 'burn', 'cubo': 'cube', 'moeda': 'flip', 'virar': 'flip', 'flip': 'flip',
-}
-_ENTRADAS = {
-    'dissolver': 'fade', 'fade': 'fade', 'desfoque': 'blur-dim', 'deslizar para cima': 'slide-up',
-    'subindo': 'slide-up', 'deslizar da esquerda': 'slide-left', 'da esquerda': 'slide-left', 'zoom': 'zoom',
-    'caixa': 'box', 'neon': 'neon', 'sublinhar': 'underline', 'sublinhado': 'underline',
-}
-_DESTAQUES = {
-    'caixa': 'box', 'caixa neon': 'neon-box', 'neon': 'neon-box', 'caixa tracejada': 'dashed-box',
-    'tracejada': 'dashed-box', 'tracejado': 'dashed-box', 'minimalista': 'minimalist',
-    'profissional': 'professional', 'halo suave': 'soft', 'halo': 'soft', 'suave': 'soft',
-    'sublinhado': 'underline', 'negrito': 'bold',
-}
 _FUNDOS = {
     'branco': '#ffffff', 'preto': '#111111', 'cinza': '#6b7280', 'cinza claro': '#e5e7eb', 'vermelho': '#c62828',
     'azul': '#1e63d6', 'azul escuro': '#0d2a5c', 'azul claro': '#cfe3ff', 'verde': '#1b7f3b',
     'verde escuro': '#0f4d24', 'amarelo': '#f5c518', 'laranja': '#d9690f', 'roxo': '#6a3fc4', 'rosa': '#d6336c',
+    'branca': '#ffffff', 'preta': '#111111', 'vermelha': '#c62828', 'amarela': '#f5c518', 'roxa': '#6a3fc4',
     'marrom': '#7a4a26', 'papel': '#f7f4ee', 'grafite': '#151a1e', 'escuro': '#151a1e',
     # as cores harmônicas do destaque, gravadas como referência
     'suave': 'var(--harmonia-background-0)', 'claro': 'var(--harmonia-background-1)',
@@ -50,9 +37,10 @@ _IMAGEM = {'fundo.tipo': 'imagem'}
 _REVELAR = {'animacao.mode': 'reveal'}
 
 
-def _granularidade(nome, rotulo, sinonimos, valores, exemplos):
+def _granularidade(nome, rotulo, sinonimos, do_slide, exemplos):
+    """`do_slide` são as formas de dizer o valor além das que valem para a aula."""
     return _o('animacao_' + nome, rotulo, 'Animação', 'animacao.granularity.' + nome, 'escolha',
-              sinonimos, exemplos, valores=valores)
+              sinonimos, exemplos, valores=dict(GRANULARIDADES[nome], **do_slide))
 
 
 OPCOES = [
@@ -92,7 +80,7 @@ OPCOES = [
        ['transicao deste slide', 'transicao neste slide', 'transicao so deste slide', 'transicao so neste slide',
         'transicao so do slide', 'transicao do slide atual'],
        [('Mude a transição deste slide para cubo.', 'cube'), ('Deixe a transição do slide atual em moeda.', 'flip')],
-       valores=_TRANSICOES),
+       valores=TRANSICOES),
     _o('transicao_velocidade', 'velocidade da transição deste slide', 'Transição', 'transicao.speed', 'numero',
        _s('velocidade da transicao'), [('Coloque a velocidade da transição deste slide em 1,5.', 1.5)],
        minimo=0.5, maximo=2, passo=0.1, padrao=1),
@@ -102,40 +90,37 @@ OPCOES = [
        _s('animacao', 'modo de animacao', 'animacao do conteudo'),
        [('Mude a animação deste slide para estático.', 'static'),
         ('Coloque a animação neste slide em revelar em etapas.', 'reveal')],
-       valores={'estatico': 'static', 'estatica': 'static', 'nenhuma': 'static', 'sem': 'static',
-                'revelar': 'reveal', 'revelar em etapas': 'reveal', 'abrindo espaco': 'grow', 'revelar abrindo espaco': 'grow', 'em etapas': 'reveal',
-                'destacar': 'spotlight', 'destacar etapa atual': 'spotlight', 'spotlight': 'spotlight'}),
+       valores=MODOS),
     _o('animacao_entrada', 'entrada dos fragmentos neste slide', 'Animação', 'animacao.appearStyle', 'escolha',
        _s('estilo de entrada', 'entrada dos fragmentos', 'entrada dos itens', 'efeito de entrada'),
-       [('Use o efeito de entrada deste slide com zoom.', 'zoom')], valores=_ENTRADAS, tambem=_REVELAR),
+       [('Use o efeito de entrada deste slide com zoom.', 'zoom')], valores=ENTRADAS, tambem=_REVELAR),
     _o('animacao_destaque', 'estilo de destaque da etapa neste slide', 'Animação', 'animacao.spotlightStyle',
        'escolha', _s('estilo de destaque', 'destaque da etapa'),
        [('Mude o estilo de destaque deste slide para caixa tracejada.', 'dashed-box')],
-       valores=_DESTAQUES, tambem={'animacao.mode': 'spotlight'}),
+       valores=DESTAQUES, tambem={'animacao.mode': 'spotlight'}),
     _o('animacao_velocidade', 'velocidade da animação deste slide', 'Animação', 'animacao.speed', 'numero',
        _s('velocidade da animacao', 'velocidade de entrada'),
        [('Coloque a velocidade da animação deste slide em 2.', 2)], minimo=0.5, maximo=2, passo=0.1, padrao=1),
     _granularidade('list', 'revelação das listas neste slide',
                    _s('animacao das listas', 'revelacao das listas') + ['revele a lista deste slide',
                                                                         'revele as listas deste slide'],
-                   {'por item': 'item', 'item por item': 'item', 'inteira': 'block', 'lista inteira': 'block'},
+                   {'por item': 'item', 'item por item': 'item', 'lista inteira': 'block'},
                    [('Revele a lista deste slide item por item.', 'item')]),
     _granularidade('text', 'revelação do texto neste slide',
                    _s('animacao do texto', 'revelacao do texto', 'animacao do texto longo'),
-                   {'inteiro': 'block', 'por sentenca': 'sentence', 'por frase': 'sentence', 'por trecho': 'clause'},
+                   {'por sentenca': 'sentence', 'por frase': 'sentence', 'por trecho': 'clause'},
                    [('Deixe a revelação do texto deste slide por frase.', 'sentence')]),
     _granularidade('table', 'revelação das tabelas neste slide',
                    _s('animacao da tabela', 'revelacao da tabela', 'animacao das tabelas'),
-                   {'inteira': 'table', 'por linha': 'row', 'linha por linha': 'row', 'por celula': 'cell',
-                    'celula por celula': 'cell'},
+                   {'por linha': 'row', 'linha por linha': 'row', 'por celula': 'cell', 'celula por celula': 'cell'},
                    [('Coloque a animação da tabela deste slide linha por linha.', 'row')]),
     _granularidade('code', 'revelação do código neste slide',
                    _s('animacao do codigo', 'revelacao do codigo'),
-                   {'inteiro': 'block', 'por linha': 'line', 'linha por linha': 'line', 'por grupo': 'group'},
+                   {'por linha': 'line', 'linha por linha': 'line', 'por grupo': 'group'},
                    [('Deixe a revelação do código neste slide por grupo.', 'group')]),
     _granularidade('block', 'revelação dos blocos complexos neste slide',
                    _s('animacao dos blocos complexos', 'revelacao dos blocos complexos', 'animacao dos blocos'),
-                   {'bloco inteiro': 'block', 'inteiros': 'block', 'partes': 'parts', 'partes internas': 'parts'},
+                   {'bloco inteiro': 'block'},
                    [('Mude a animação dos blocos complexos deste slide para partes internas.', 'parts')]),
     _o('equacao_morph', 'morph de equações neste slide', 'Animação', 'animacao.equationMorph', 'liga',
        _s('morph de equacoes', 'morph das equacoes', 'transformacao de equacoes'),
@@ -143,13 +128,12 @@ OPCOES = [
     _o('equacao_morph_estilo', 'estilo do morph de equações neste slide', 'Animação',
        'animacao.equationMorphStyle', 'escolha', _s('estilo do morph', 'efeito do morph'),
        [('Use o estilo do morph deste slide como deslizar.', 'slide')],
-       valores={'dissolver': 'fade', 'fade': 'fade', 'realce': 'box', 'caixa': 'box', 'deslizar': 'slide',
-                'zoom': 'zoom'},
+       valores=ESTILOS_DE_MORPH,
        tambem={'animacao.equationMorph': True}),
     _o('equacao_morph_fim', 'o que fica ao terminar o morph neste slide', 'Animação',
        'animacao.equationMorphCompletionView', 'escolha', _s('conclusao do morph', 'fim do morph'),
        [('No fim do morph deste slide, mostre todas as linhas.', 'all')],
-       valores={'ultima linha': 'last', 'so a ultima': 'last', 'todas as linhas': 'all', 'todas': 'all'},
+       valores=CONCLUSOES_DE_MORPH,
        tambem={'animacao.equationMorph': True}),
 
     # Fundo

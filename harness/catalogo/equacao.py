@@ -1,5 +1,7 @@
 """Opções do bloco de equação: texto, gráfico, mapa de calor e janelas de resolução passo a passo."""
 
+from ._comum import CORES_VIVAS, OCULTAR
+
 _ONDE = 'Bloco de equação › '
 _TEXTO, _GRAFICO, _MAPA = _ONDE + 'Expressão', _ONDE + 'Gráfico', _ONDE + 'Mapa de calor'
 _AVANCADO, _FIGURA = _GRAFICO + ' › Opções avançadas', _GRAFICO + ' › Ajustes da figura'
@@ -8,10 +10,8 @@ _AVANCADO, _FIGURA = _GRAFICO + ' › Opções avançadas', _GRAFICO + ' › Aju
 _LIGA_GRAFICO = {'dados.grafico.ativo': True, 'dados.heatmap.ativo': False}
 _LIGA_MAPA = {'dados.heatmap.ativo': True, 'dados.grafico.ativo': False}
 
-_CORES = {'preto': '#000000', 'preta': '#000000', 'branco': '#ffffff', 'branca': '#ffffff', 'cinza': '#6b7280',
-          'vermelho': '#dc2626', 'vermelha': '#dc2626', 'azul': '#2563eb', 'verde': '#16a34a',
-          'amarelo': '#eab308', 'amarela': '#eab308', 'laranja': '#ea580c', 'roxo': '#7c3aed', 'roxa': '#7c3aed',
-          'rosa': '#db2777'}
+_CORES = dict(CORES_VIVAS, preto='#000000', preta='#000000', branco='#ffffff', branca='#ffffff', cinza='#6b7280',
+              amarelo='#eab308', amarela='#eab308')
 
 _PALETAS = {p: p for p in ('monochrome', 'viridis', 'magma', 'plasma', 'inferno', 'cividis', 'ylorrd', 'greens', 'reds',
                            'copper', 'hot', 'bicolor', 'bluered', 'cool', 'spectral', 'rdylbu', 'prgn', 'brbg',
@@ -350,8 +350,7 @@ OPCOES += [
     _opcao('mapa_sem_numeros', 'ocultar números do mapa de calor', _MAPA, 'dados.heatmap.hideLabels', 'escolha',
            _do_mapa('numeros') + _do_mapa('valores'),
            [('Esconda os números do mapa de calor.', True), ('Mostre os valores no mapa de calor.', False)],
-           valores={'esconda': True, 'esconder': True, 'oculte': True, 'ocultar': True, 'tire': True, 'tirar': True,
-                    'remova': True, 'sem': True, 'mostre': False, 'mostrar': False, 'exiba': False, 'exibir': False},
+           valores=OCULTAR,
            tambem=_LIGA_MAPA),
 ]
 

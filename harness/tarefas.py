@@ -47,7 +47,11 @@ def idioma_pedido(frase):
     lingua = next((nome for chave, nome in _LINGUAS.items() if re.search(r'\b(para|em|ao) (o )?%s\b' % chave, f)), None)
     if not lingua or re.search(r'\b(interface|editor|menus?|site|botoes|programa)\b', f):
         return None
-    if re.search(r'\btradu', f) or re.search(r'\b(slides?|texto|apresentacao|aula|conteudo)\b', f):
+    traduz = re.search(r'\btradu', f)
+    # "Crie um quiz sobre o texto em inglês" pede coisa nova, não a tradução do que está no slide.
+    if not traduz and re.search(r'\b(cri[ae]r?|mont[ae]r?|ger[ae]r?|adicion\w*|acrescent\w*|um|uma|nov[oa])\b', f):
+        return None
+    if traduz or re.search(r'\b(slides?|texto|apresentacao|aula|conteudo)\b', f):
         return 'traduzir', lingua
     if re.search(r'\bidioma\b|\blingua\b', f):
         return 'qual', lingua
@@ -59,8 +63,9 @@ def reconhecer(frase):
     f = _simples(frase).strip()
     if ajuda(frase):
         return 'conversa', None
-    if idioma_pedido(frase):
-        return idioma_pedido(frase)
+    idioma = idioma_pedido(frase)
+    if idioma:
+        return idioma
     if re.search(r'\bsem (mudar|alterar|editar|mexer)', f):
         return 'conversa', None
     # Mexer na redação é proposta para a pessoa aprovar; "letra menor" é outra coisa.
@@ -135,6 +140,13 @@ def manter_acentos(antes, depois):
     return re.sub(r'\w+', voltar, depois)
 
 
+def _novos_textos(cliente, cancelamento, modelo, campos, sistema, usuario, temperatura=0):
+    """Um texto novo para cada campo, na mesma ordem; [] se o modelo não devolver a mesma quantidade."""
+    novos = _pedir(cliente, cancelamento, modelo, {'textos': _lista(len(campos))}, sistema, usuario,
+                   temperatura).get('textos')
+    return novos if isinstance(novos, list) and len(novos) == len(campos) else []
+
+
 def revisar(cliente, cancelamento, modelo, blocos, tipo):
     """As mudanças propostas, sem aplicar: [{bloco, campo, indice, antes, depois}]."""
     campos = _campos(blocos)
@@ -143,15 +155,10 @@ def revisar(cliente, cancelamento, modelo, blocos, tipo):
     ordem = ('Corrija só a ortografia, a acentuação e a concordância de cada texto. Não reescreva.'
              if tipo == 'portugues' else
              'Corrija erros de conteúdo (fatos, fórmulas, números). O que estiver certo fica idêntico.')
-    formato = {'type': 'object', 'required': ['textos'], 'properties': {'textos': {
-        'type': 'array', 'items': _TEXTO, 'minItems': len(campos), 'maxItems': len(campos)}}}
-    r = precisao._json(cliente, cancelamento, modelo, formato,
-                       'Você revisa slides em português do Brasil. %s Devolva a mesma quantidade de textos, '
-                       'na mesma ordem.' % ordem,
-                       json.dumps([c[3] for c in campos], ensure_ascii=False))
-    novos = r.get('textos')
-    if not isinstance(novos, list) or len(novos) != len(campos):
-        return []
+    novos = _novos_textos(cliente, cancelamento, modelo, campos,
+                          'Você revisa slides em português do Brasil. %s Devolva a mesma quantidade de textos, '
+                          'na mesma ordem.' % ordem,
+                          json.dumps([c[3] for c in campos], ensure_ascii=False))
     minimo = 0.85 if tipo == 'portugues' else 0.5
     saida = []
     for (bloco, campo, indice, antes), depois in zip(campos, novos):
@@ -160,7 +167,7 @@ def revisar(cliente, cancelamento, modelo, blocos, tipo):
         depois = manter_acentos(antes, depois.strip())
         if depois.rstrip('.') == antes.rstrip('.'):  # só o ponto final não é correção
             continue
-        if depois and depois != antes and difflib.SequenceMatcher(None, antes, depois).ratio() >= minimo:
+        if depois and difflib.SequenceMatcher(None, antes, depois).ratio() >= minimo:
             saida.append({'bloco': bloco, 'campo': campo, 'indice': indice, 'antes': antes, 'depois': depois})
     return saida
 
@@ -173,21 +180,16 @@ def reescrever(cliente, cancelamento, modelo, blocos, pedido, historico):
         campos = [c for c in campos if len(c[3].split()) >= 8]
     if not campos:
         return []
-    formato = {'type': 'object', 'required': ['textos'], 'properties': {'textos': {
-        'type': 'array', 'items': _TEXTO, 'minItems': len(campos), 'maxItems': len(campos)}}}
     anterior = historico[-1]['resposta'] if historico else ''
     ordem = ('Reescreva cada texto com bem menos palavras, mantendo a ideia.' if encurtar else
              'Reescreva os textos conforme o pedido; o que não precisa mudar fica idêntico.')
     for temperatura in (0, 0.7):  # a segunda tentativa, se a primeira devolver tudo igual
-        r = precisao._json(cliente, cancelamento, modelo, formato,
-                           'Você edita slides em português do Brasil. %s Devolva a mesma quantidade, na mesma '
-                           'ordem, em frases completas.' % ordem,
-                           'Pedido: %s\nConversa anterior: %s\nTextos: %s'
-                           % (pedido, anterior[:600], json.dumps([c[3] for c in campos], ensure_ascii=False)),
-                           temperatura)
-        novos = r.get('textos')
-        if not isinstance(novos, list) or len(novos) != len(campos):
-            continue
+        novos = _novos_textos(cliente, cancelamento, modelo, campos,
+                              'Você edita slides em português do Brasil. %s Devolva a mesma quantidade, na mesma '
+                              'ordem, em frases completas.' % ordem,
+                              'Pedido: %s\nConversa anterior: %s\nTextos: %s'
+                              % (pedido, anterior[:600], json.dumps([c[3] for c in campos], ensure_ascii=False)),
+                              temperatura)
         mudancas = [{'bloco': b, 'campo': c, 'indice': i, 'antes': a, 'depois': manter_acentos(a, d.strip())}
                     for (b, c, i, a), d in zip(campos, novos) if isinstance(d, str) and d.strip()]
         mudancas = [m for m in mudancas if m['depois'].rstrip('.') != m['antes'].rstrip('.')
@@ -202,15 +204,10 @@ def traduzir(cliente, cancelamento, modelo, blocos, lingua):
     campos = _campos(blocos)
     if not campos:
         return []
-    formato = {'type': 'object', 'required': ['textos'], 'properties': {'textos': {
-        'type': 'array', 'items': _TEXTO, 'minItems': len(campos), 'maxItems': len(campos)}}}
-    r = precisao._json(cliente, cancelamento, modelo, formato,
-                       'Traduza cada texto para %s. Devolva a mesma quantidade, na mesma ordem. Não traduza '
-                       'nomes próprios nem fórmulas.' % lingua,
-                       json.dumps([c[3] for c in campos], ensure_ascii=False))
-    novos = r.get('textos')
-    if not isinstance(novos, list) or len(novos) != len(campos):
-        return []
+    novos = _novos_textos(cliente, cancelamento, modelo, campos,
+                          'Traduza cada texto para %s. Devolva a mesma quantidade, na mesma ordem. Não traduza '
+                          'nomes próprios nem fórmulas.' % lingua,
+                          json.dumps([c[3] for c in campos], ensure_ascii=False))
     return [{'bloco': b, 'campo': c, 'indice': i, 'antes': a, 'depois': d.strip()}
             for (b, c, i, a), d in zip(campos, novos) if isinstance(d, str) and d.strip() and d.strip() != a]
 
@@ -236,15 +233,18 @@ def aplicar(projeto, mudancas):
         feitas += 1
     for ident, novos in dados.items():
         if novos:
+            estrutura = blocos[ident]['d'].get('estrutura')
+            if estrutura and 'itens' in novos:  # só com 'itens', os subitens seriam apagados
+                novos['estrutura'] = precisao.com_textos(estrutura, novos.pop('itens'))
             projeto.executar('alterar_bloco', {'bloco': ident, 'dados': novos})
     return feitas
 
 
 # --- atividades ---
 
-def _pedir(cliente, cancelamento, modelo, propriedades, sistema, usuario):
+def _pedir(cliente, cancelamento, modelo, propriedades, sistema, usuario, temperatura=0):
     formato = {'type': 'object', 'required': list(propriedades), 'properties': propriedades}
-    return precisao._json(cliente, cancelamento, modelo, formato, sistema, usuario)
+    return precisao._json(cliente, cancelamento, modelo, formato, sistema, usuario, temperatura)
 
 
 def _lista(n):

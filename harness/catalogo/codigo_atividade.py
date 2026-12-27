@@ -3,6 +3,8 @@
 Fontes: blocos/{codigo,atividade}/modelo.ts e block-studio/{codigo,atividade}.
 """
 
+from ._comum import CORES_VIVAS
+
 _ONDE_C = 'Estúdio do bloco de código › '
 _ONDE_A = 'Estúdio do bloco de atividade › '
 
@@ -26,10 +28,8 @@ def _duracoes():
     return valores
 
 
-_HEX = {'azul': '#2563eb', 'verde': '#16a34a', 'vermelho': '#dc2626', 'vermelha': '#dc2626', 'laranja': '#ea580c',
-        'amarelo': '#facc15', 'amarela': '#facc15', 'roxo': '#7c3aed', 'roxa': '#7c3aed', 'rosa': '#db2777',
-        'turquesa': '#0d9488', 'cinza': '#64748b', 'preto': '#111827', 'preta': '#111827', 'branco': '#ffffff',
-        'branca': '#ffffff'}
+_HEX = dict(CORES_VIVAS, amarelo='#facc15', amarela='#facc15', turquesa='#0d9488', cinza='#64748b', preto='#111827',
+            preta='#111827', branco='#ffffff', branca='#ffffff')
 # '' apaga a cor gravada: o bloco volta a seguir o tema.
 _CORES = dict(_HEX, **{'do tema': '', 'padrao': ''})
 

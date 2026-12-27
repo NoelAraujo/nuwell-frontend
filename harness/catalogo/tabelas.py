@@ -1,12 +1,12 @@
 """Opções dos blocos tabela, comparacao (antes e depois) e timeline (linha do tempo)."""
 
+from ._comum import CORES_VIVAS, OCULTAR
+
 _ROTULOS = {'tabela': 'Estúdio da tabela', 'comparacao': 'Estúdio de antes e depois',
             'timeline': 'Estúdio da linha do tempo'}
 
-_CORES = {'azul': '#2563eb', 'azul escuro': '#1e3a8a', 'turquesa': '#0d9488', 'verde': '#16a34a',
-          'ambar': '#d97706', 'amarelo': '#ca8a04', 'laranja': '#ea580c', 'vermelho': '#dc2626',
-          'vermelha': '#dc2626', 'rosa': '#db2777', 'roxo': '#7c3aed', 'roxa': '#7c3aed',
-          'cinza': '#64748b', 'preto': '#111827', 'preta': '#111827'}
+_CORES = dict(CORES_VIVAS, turquesa='#0d9488', ambar='#d97706', amarelo='#ca8a04', amarela='#ca8a04', cinza='#64748b',
+              preto='#111827', preta='#111827', **{'azul escuro': '#1e3a8a'})
 
 _PALETAS = {p: p for p in ('bicolor', 'monochrome', 'viridis', 'gnuplot', 'plasma', 'inferno', 'magma', 'cividis',
                            'jet', 'hot', 'cool', 'rainbow', 'copper', 'ylorrd', 'bluered', 'greens', 'reds',
@@ -23,9 +23,9 @@ def _o(bloco, nome, rotulo, caminho, tipo, sinonimos, exemplos, **extra):
                  'exemplos': exemplos}, **extra)
 
 
-def _porcento(minimo, maximo, divisor=100):
+def _porcento(minimo, maximo):
     """A tela mostra porcentagem e o arquivo guarda fração."""
-    return {texto: n / divisor for n in range(minimo, maximo + 1) for texto in (str(n) + '%', str(n) + ' por cento')}
+    return {texto: n / 100 for n in range(minimo, maximo + 1) for texto in (str(n) + '%', str(n) + ' por cento')}
 
 
 _GRAFICO_LIGADO = {'dados.grafico.ativo': True, 'dados.grafico.visao': 'ambos'}
@@ -86,8 +86,7 @@ _TABELA = [
     _o('tabela', 'calor_numeros', 'ocultação dos números nas células', 'dados.mapaCalor.ocultarValores', 'escolha',
        ['numeros nas celulas', 'numeros das celulas', 'valores nas celulas', 'valores das celulas'],
        [('Oculte os números nas células.', True), ('Mostre os valores das células.', False)],
-       valores={'oculte': True, 'ocultar': True, 'esconda': True, 'esconder': True, 'tire': True,
-                'remova': True, 'sem': True, 'mostre': False, 'mostrar': False, 'exiba': False, 'exibir': False}),
+       valores=OCULTAR),
     # gráfico
     _o('tabela', 'grafico_visao', 'modo de exibição da tabela e do gráfico', 'dados.grafico.visao', 'escolha',
        ['modo de exibicao', 'exibicao do grafico', 'exibicao da tabela', 'no bloco de tabela', 'no bloco da tabela'],
@@ -266,9 +265,8 @@ _TIMELINE = [
        ['evento em destaque', 'destaque inicial', 'evento destacado', 'destaque o evento'],
        [('Coloque o evento em destaque no 3.', 2), ('Destaque o evento 1.', 0)],
        valores=dict({str(n): n - 1 for n in range(1, 51)},
-                    **{p: n for n, palavra in enumerate(('primeiro', 'segundo', 'terceiro', 'quarto', 'quinto',
-                                                        'sexto', 'setimo', 'oitavo', 'nono', 'decimo'))
-                       for p in (palavra,)})),
+                    **{p: n for n, p in enumerate(('primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto',
+                                                   'setimo', 'oitavo', 'nono', 'decimo'))})),
     _o('timeline', 'visao', 'visão da linha do tempo repartida', 'dados.visaoLinha', 'escolha',
        _linha('visao da') + ['linha repartida', 'linha do tempo repartida', 'timeline repartida'],
        [('Mude a visão da linha do tempo para inteira.', 'inteira'),

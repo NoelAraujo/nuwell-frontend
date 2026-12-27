@@ -67,6 +67,11 @@ class TesteConexao(unittest.TestCase):
         self.assertNotIn('chave-boa', json.dumps(c.descrever()))
         self.assertEqual('openrouter', Conexao(self.arquivo).provedor)
 
+    def test_arquivo_estranho_nao_impede_de_abrir(self):
+        for texto in ('[]', '{"provedor": [], "chaves": [1]}'):
+            self.arquivo.write_text(texto)
+            self.assertEqual('local', Conexao(self.arquivo).provedor, texto)
+
     def test_traduz_o_formato_fixo(self):
         c = Conexao(self.arquivo)
         c.trocar('openrouter', chave='chave-boa')

@@ -65,7 +65,7 @@ _CONSTELACOES.update({'zodiaco': _ZODIACO, 'todas': _ZODIACO + list(_OUTRAS.valu
 _CORES_TEXTO = {'branco': '#ffffff', 'branca': '#ffffff', 'preto': '#000000', 'preta': '#000000',
                 'cinza': '#94a3b8', 'vermelho': '#ef4444', 'laranja': '#f97316', 'amarelo': '#facc15',
                 'verde': '#22c55e', 'turquesa': '#14b8a6', 'ciano': '#22d3ee', 'azul': '#3b82f6',
-                'roxo': '#8b5cf6', 'rosa': '#f472b6'}
+                'roxo': '#8b5cf6', 'rosa': '#f472b6', 'vermelha': '#ef4444', 'amarela': '#facc15', 'roxa': '#8b5cf6'}
 
 OPCOES = [
     # --- relógio ---

@@ -30,6 +30,20 @@ class TesteGlobais(unittest.TestCase):
             self.assertIsNone(interpretar(frase), frase)
         self.assertEqual(2, no_catalogo('No slide 26, mude o número de colunas do slide para 2.')[1])
 
+    def test_cada_ordem_com_o_seu_verbo(self):
+        cfg = interpretar('Ligue o relógio e desligue o contador de slides.')[0]['cfg']
+        self.assertEqual(({'ativo': True}, False), (cfg['cronometro'], cfg['mostrarContador']))
+        cfg = interpretar('Desligue o relógio e mostre o contador de slides.')[0]['cfg']
+        self.assertEqual(({'ativo': False}, True), (cfg['cronometro'], cfg['mostrarContador']))
+        self.assertTrue(interpretar('Ative o contador de slides sem mudar o tema.')[0]['cfg']['mostrarContador'])
+        self.assertFalse(interpretar('Desligue o relógio, por favor, e o contador de slides.')[0]['cfg']['mostrarContador'])
+        self.assertIn('30 segundo', interpretar('Aumente o relógio em 30 segundos.')[1][0])
+
+    def test_nao_mexe_na_apresentacao_sem_pedido(self):
+        for frase in ('Mostre o autor e o título.', 'Mude o autor da citação para Platão.'):
+            self.assertIsNone(interpretar(frase), frase)
+        self.assertIsNone(no_catalogo('Mude o tema do slide atual para escuro.'))
+
     def test_aplica_sem_modelo(self):
         p, eventos = base(), []
         executar(p, 'O professor está no slide 1 de 1.\n\nPedido do professor: Ative o relógio com 33 minutos.', 'm',

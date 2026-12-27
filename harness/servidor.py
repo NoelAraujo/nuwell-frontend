@@ -38,66 +38,22 @@ class ErroHTTP(Exception):
 
 
 class ProjetoProtegido:
-    """Envolve o Projeto com uma trava: a página lê enquanto o agente escreve."""
+    """Envolve o Projeto com uma trava: a página lê enquanto o agente escreve.
+
+    Cada método do projeto é chamado com a trava; `hasattr` responde o mesmo que no projeto.
+    """
 
     def __init__(self, projeto):
         self.projeto = projeto
         self.trava = threading.RLock()
 
-    def _chamar(self, nome, *args):
-        with self.trava:
-            return getattr(self.projeto, nome)(*args)
+    def __getattr__(self, nome):
+        metodo = getattr(self.projeto, nome)
 
-    def ferramentas(self):
-        return self._chamar('ferramentas')
-
-    def resumo_fino(self):
-        return self._chamar('resumo_fino')
-
-    def aplicar_fino(self, comando, args, pedido):
-        return self._chamar('aplicar_fino', comando, args, pedido)
-
-    def definir_trava(self, ligar):
-        if hasattr(self.projeto, 'definir_trava'):  # o projeto falso dos testes não tem
-            self._chamar('definir_trava', ligar)
-
-    def blocos_do_slide(self, ref=None):
-        return self._chamar('blocos_do_slide', ref)
-
-    def dados_para_consulta(self):
-        return self._chamar('dados_para_consulta')
-
-    def numero_atual(self):
-        return self._chamar('numero_atual')
-
-    def percurso(self, dados, algoritmo):
-        return self._chamar('percurso', dados, algoritmo)
-
-    def definir_atual(self, ident):
-        return self._chamar('definir_atual', ident)
-
-    def definir_alvo(self, tipo):
-        return self._chamar('definir_alvo', tipo)
-
-    def executar(self, nome, args):
-        return self._chamar('executar', nome, args)
-
-    def ndjson(self):
-        return self._chamar('ndjson')
-
-    def resumo(self):
-        return self._chamar('resumo')
-
-    def prompt_sistema(self):
-        return self._chamar('prompt_sistema')
-
-    def repartir(self, slides_antes, quantos):
-        metodo = getattr(self.projeto, 'repartir', None)
-        with self.trava:
-            return metodo(slides_antes, quantos) if metodo else False
-
-    def permitir_arquivos(self, texto):
-        return self._chamar('permitir_arquivos', texto)
+        def travado(*args):
+            with self.trava:
+                return metodo(*args)
+        return travado
 
 
 class Execucao:
@@ -204,16 +160,19 @@ class Aplicacao:
         self.fila = Fila(simultaneas)
 
     def sessao(self, nome=None):
+        """Para leitura. Não guarda sessão nova: um GET (até de outro site) não pode descartar as outras."""
         with self.trava:
-            return self._sessao(nome)
+            return self._sessao(nome, criar=False)
 
-    def _sessao(self, nome):
+    def _sessao(self, nome, criar=True):
         nome = SESSAO_PADRAO if nome is None else nome
         if not isinstance(nome, str) or not 0 < len(nome) <= 120 or not nome.isprintable():
             raise ErroHTTP(400, 'O nome da sessão é inválido.')
         sessao = self.sessoes.pop(nome, None)
         if sessao is None:
             sessao = Sessao(self.fabrica())
+            if not criar:
+                return sessao
             paradas = [n for n, s in self.sessoes.items() if not s.rodando()]
             while len(self.sessoes) >= MAX_SESSOES and paradas:
                 del self.sessoes[paradas.pop(0)]  # a usada há mais tempo
@@ -226,10 +185,7 @@ class Aplicacao:
 
     def _copiar(self, sessao):
         with sessao.projeto.trava:
-            try:
-                return copy.deepcopy(sessao.projeto.projeto)
-            except Exception:
-                return self.fabrica(sessao.projeto.projeto.ndjson())
+            return copy.deepcopy(sessao.projeto.projeto)
 
     def iniciar(self, opcoes, nome=None, todos=False):
         with self.trava:
@@ -244,6 +200,7 @@ class Aplicacao:
             for antiga in terminadas[:max(0, len(terminadas) - MAX_EXECUCOES)]:
                 del self.execucoes[antiga]
             self.fila.entrar(execucao)
+            cliente = self.cliente.cliente  # trocar a conexão no meio não muda esta execução
 
         def emitir(tipo, **campos):
             if tipo == 'fim':
@@ -260,7 +217,7 @@ class Aplicacao:
             try:
                 rodar_agente = agente.executar_em_todos if todos else agente.executar
                 rodar_agente(projeto, emitir=emitir, cancelamento=execucao.cancelamento,
-                             cliente=self.cliente, **opcoes)
+                             cliente=cliente, **opcoes)
             except BaseException as erro:
                 if not execucao.terminou.is_set():
                     execucao.emitir('fim', estado='erro', mensagem='Ocorreu um erro interno no harness: %s' % erro)
@@ -302,8 +259,10 @@ class Aplicacao:
             anterior = self._copiar(sessao)
             try:
                 feitas = tarefas.aplicar(sessao.projeto, mudancas[:200])
-            except ValueError as erro:
-                raise ErroHTTP(400, str(erro))
+            except (ValueError, TypeError) as erro:
+                sessao.projeto = ProjetoProtegido(anterior)  # um bloco pode já ter sido gravado
+                raise ErroHTTP(400, str(erro) if isinstance(erro, ValueError)
+                               else 'As mudanças enviadas estão em um formato inválido.')
             if not feitas:
                 raise ErroHTTP(409, 'O texto do slide mudou desde a proposta. Peça uma nova.')
             sessao.anteriores = (sessao.anteriores + [anterior])[-MAX_DESFAZER:]
@@ -403,12 +362,17 @@ def _numero(corpo, chave, padrao, minimo, maximo, tipo):
     return tipo(valor)
 
 
+def _ultimos(corpo, chave):
+    valor = corpo.get(chave)
+    return valor if isinstance(valor, list) else []
+
+
 def _contexto_da_conversa(corpo):
     historico = [{'pergunta': str(h.get('pergunta', ''))[:2000], 'resposta': str(h.get('resposta', ''))[:3000]}
-                 for h in (corpo.get('historico') or [])[-4:] if isinstance(h, dict)]
+                 for h in _ultimos(corpo, 'historico')[-4:] if isinstance(h, dict)]
     termometro = [{'slide': t['slide'], 'nivel': str(t.get('nivel', '')), 'motivo': str(t.get('motivo', ''))[:200],
                    'score': t['score'] if isinstance(t.get('score'), (int, float)) else 0}
-                  for t in (corpo.get('termometro') or [])[:500]
+                  for t in _ultimos(corpo, 'termometro')[:500]
                   if isinstance(t, dict) and type(t.get('slide')) is int]
     return {'conversa': corpo.get('conversa') is True, 'historico': historico, 'termometro': termometro}
 

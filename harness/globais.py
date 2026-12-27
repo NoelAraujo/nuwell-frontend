@@ -15,12 +15,54 @@ _CORES = {'azul': 'blue', 'turquesa': 'teal', 'verde': 'green', 'ambar': 'amber'
 _TRANSICOES = {'nenhuma': 'none', 'sem': 'none', 'fade': 'fade', 'esmaecer': 'fade', 'deslizar': 'slide',
                'deslizante': 'slide', 'cubo': 'cube', 'virar': 'flip', 'flip': 'flip', 'morph': 'morph',
                'editorial': 'editorial', 'parallax': 'parallax', 'queimar': 'burn'}
-_LIGAR = r'\b(ativ|lig[au]|mostr|habilit|coloqu|adicion|us[ae]|quero|configur|defin|ajust|mud[ae]|bot[ae]|por|ponha|exib|deix|abr[aei]|maximiz)'
-_DESLIGAR = r'\b(desativ|deslig|escond|ocult|tir[ae]|remov|desabilit|sem|fech(?:a|e)(?!d)|recolh(?:a|e)|nao (?:mostr|permit|exib|quero|us|ativ|lig|deix|gir|avanc))\w*'
+_LIGAR = r'\b(?:ativ|lig[au]|mostr|habilit|coloqu|adicion|us[ae]|quero|configur|defin|ajust|mud[ae]|bot[ae]|por(?! favor| fim| enquanto)|ponha|exib|deix|abr[aei]|maximiz)'
+_DESLIGAR = r'\b(?:desativ|deslig|escond|ocult|tir[ae]|remov|desabilit|sem|fech(?:a|e)(?!d)|recolh(?:a|e)|nao (?:mostr|permit|exib|quero|us|ativ|lig|deix|gir|avanc))\w*'
+# Onde começa outra ordem: "ligue o relógio e desligue o contador".
+_OUTRA_ORDEM = r'(?:[,;.]| e| mas)\s+(?=%s|%s)' % (_LIGAR, _DESLIGAR)
+_SO_NESTE_SLIDE = r'\b(?:(?:neste|nesse|deste|desse|no) slide|do slide atual)\b'
 
 
 def _simples(texto):
     return ''.join(c for c in unicodedata.normalize('NFD', str(texto).lower()) if unicodedata.category(c) != 'Mn')
+
+
+def _pergunta(f):
+    """Pergunta não muda nada, a não ser o "pode ligar o relógio?"."""
+    return f.endswith('?') and not re.search(r'\b(pode|consegue)\b', f)
+
+
+def _desliga(f, alvo):
+    """Se a ordem que cita `alvo` é de desligar. Sem verbo nela, vale a frase inteira."""
+    ordens = re.split(_OUTRA_ORDEM, re.sub(r'\bsem (?:mudar|alterar|mexer)[^,;.]*', '', f))
+    ordem = next((o for o in ordens if re.search(alvo, o)), f)
+    if not re.search('%s|%s' % (_LIGAR, _DESLIGAR), ordem):
+        ordem = f
+    return bool(re.search(_DESLIGAR, ordem))
+
+
+def _limitar(opcao, valor):
+    return min(max(valor, opcao.get('minimo', valor)), opcao.get('maximo', valor))
+
+
+def _duracao(segundos):
+    minutos, resto = divmod(segundos, 60)
+    partes = ['%d minuto(s)' % minutos] if minutos else []
+    if resto:
+        partes.append('%d segundo(s)' % resto)
+    return ' e '.join(partes)
+
+
+def decidir(frase, tipos=None):
+    """Quem lê o pedido: ('aula', interpretar) ou ('opcao', no_catalogo), ou None.
+
+    `tipos` são os blocos do slide: se a frase cita uma opção de um deles, ela é do bloco, não da apresentação.
+    """
+    opcao = no_catalogo(frase, tipos)
+    do_bloco = opcao and tipos and opcao[0]['escopo'] == 'bloco' and opcao[0]['bloco'] in tipos
+    achado = None if do_bloco else interpretar(frase)
+    if achado:
+        return 'aula', achado
+    return ('opcao', opcao) if opcao else None
 
 
 def _segundos(f):
@@ -46,16 +88,15 @@ def interpretar(frase):
     """(config para configurar_aula, [o que muda em palavras]) ou (None, motivo) ou None."""
     f = _simples(frase).strip()
     # "no slide 3" é um bloco naquele slide, e pergunta não muda nada.
-    if f.endswith('?') and not re.search(r'\b(pode|consegue)\b', f):
+    if _pergunta(f):
         return None
-    if re.search(r'\b(neste slide|nesse slide|deste slide|desse slide|do slide atual|no slide|num bloco|bloco|linha do tempo|timeline)\b', f):
+    if re.search(_SO_NESTE_SLIDE + r'|\b(num bloco|bloco|linha do tempo|timeline)\b', f):
         return None
     # Frase que cita um bloco trata do bloco, e quem cuida disso é o catálogo.
-    if re.search(r'\b(grafo|vertices?|arestas?|tabela|equacao|cena|objeto 3d|modelo 3d|camera|etapas?|quiz|votacao|atividade|video|figura|codigo)\b', f):
+    if re.search(r'\b(grafo|vertices?|arestas?|tabela|equacao|cena|objeto 3d|modelo 3d|camera|etapas?|quiz|votacao|atividade|video|figura|codigo|citacao)\b', f):
         return None
     cfg, ditos, raiz = {}, [], {}
-    desligar = bool(re.search(_DESLIGAR, f))
-    acao = desligar or bool(re.search(_LIGAR, f))
+    acao = bool(re.search('%s|%s' % (_LIGAR, _DESLIGAR), f))
 
     # Trocar o modo do relógio ("duração" ou "horário de término") é uma opção do catálogo.
     if (re.search(r'\b(relogio|cronometro|timer|tempo da apresentacao)\b', f) and not re.search(r'\b(modo|base) d', f)) or \
@@ -64,15 +105,17 @@ def interpretar(frase):
         segundos = _segundos(f)
         fim = re.search(r'\b(?:ate|termin\w*|acab\w*|fim)\b[^\d]*\b(\d{1,2})(?::|h)(\d{2})?\b', f)
         avanco = bool(re.search(r'\bavanc', f))
+        desligar = _desliga(f, r'relogio|cronometro|timer|tempo da|\bdura')
+        sem_avanco = avanco and _desliga(f, r'\bavanc')
         soma = segundos and re.search(r'\b(aument|acrescent|som[ae]|adicione mais|diminu|reduz|tir[ae])', f) \
             and re.search(r'\bem \d|\bmais \d|\btir[ae] \d|\bacrescent', f)
-        if avanco and desligar:
+        if sem_avanco:
             relogio['avancarAuto'] = False
             ditos.append('avanço automático desligado')
         elif soma:
             sinal = -1 if re.search(r'\b(diminu|reduz|tir[ae])', f) else 1
             relogio.update(ativo=True, modo='duration', segundos=('relativo', sinal * segundos))
-            ditos.append('relógio %s em %d minuto(s)' % ('reduzido' if sinal < 0 else 'aumentado', segundos // 60))
+            ditos.append('relógio %s em %s' % ('reduzido' if sinal < 0 else 'aumentado', _duracao(segundos)))
         elif desligar and not segundos:
             relogio['ativo'] = False
             ditos.append('relógio desligado')
@@ -84,12 +127,11 @@ def interpretar(frase):
             if not 0 < segundos <= MAXIMO_DO_RELOGIO:
                 return None, 'O relógio aceita de 1 segundo até 2 horas.'
             relogio.update(ativo=True, modo='duration', segundos=segundos)
-            minutos, resto = divmod(segundos, 60)
-            ditos.append('relógio ligado com %d minuto(s)%s' % (minutos, ' e %d segundo(s)' % resto if resto else ''))
+            ditos.append('relógio ligado com %s' % _duracao(segundos))
         elif acao:
             relogio['ativo'] = True
             ditos.append('relógio ligado')
-        if avanco and not desligar:
+        if avanco and not sem_avanco:
             relogio.update(avancarAuto=True, ativo=True)
             ditos.append('avanço automático ligado')
         if relogio:
@@ -108,7 +150,7 @@ def interpretar(frase):
 
     if re.search(r'\btransic', f):
         tipo = next((v for k, v in _TRANSICOES.items() if re.search(r'\b%s\b' % k, f)), None)
-        if desligar:
+        if _desliga(f, 'transic'):
             tipo = 'none'
         if tipo:
             cfg['transicao'] = tipo
@@ -118,10 +160,11 @@ def interpretar(frase):
                                 (r'\brotulos?\b', 'mostrarRotulos', 'rótulos dos slides'),
                                 (r'\btermometro\b', 'entropia', 'termômetro')):
         if acao and re.search(padrao, f):
+            desligar = _desliga(f, padrao)
             cfg[chave] = not desligar
             ditos.append('%s %s' % (nome, 'desligado' if desligar else 'ligado'))
 
-    autor = re.search(r'\b(?:o autor|autoria)\b[^:]*?(?:é|e|:|para)\s+(.{2,80}?)[.!]?$', frase.strip(), re.I)
+    autor = re.search(r'\b(?:o autor|autoria)\b[^:]*?(?:\bé\b|\be\b(?!\s+(?:o|a|os|as)\b)|:|\bpara\b)\s+(.{2,80}?)[.!]?$', frase.strip(), re.I)
     if autor:
         raiz['autor'] = autor[1].strip()
         ditos.append('autor %s' % autor[1].strip())
@@ -134,22 +177,23 @@ def interpretar(frase):
 def no_catalogo(frase, tipos=None):
     """(opção, valor) do catálogo, ou None. Vence o sinônimo mais longo; o valor é lido pelo tipo."""
     f = _simples(frase).strip()
-    if len(f) > 160 or re.search(r'\bsobre\b', f) or (f.endswith('?') and not re.search(r'\b(pode|consegue)\b', f)):
+    if len(f) > 160 or _pergunta(f):
         return None
     candidatos = sorted(((len(s), o, s) for o in OPCOES for s in o['sinonimos']
                          if s in f and re.search(r'(?<![a-z0-9])%s(?![a-z0-9])' % re.escape(s), f)),
                         # Entre áreas que usam as mesmas palavras, vence o bloco que o slide tem.
                         key=lambda c: (tipos is not None and c[1]['escopo'] == 'bloco' and c[1]['bloco'] not in tipos, -c[0]))
-    desligar = bool(re.search(_DESLIGAR, f))
-    so_o_slide = bool(re.search(r'\b(neste|nesse|deste|desse|no) slide\b', f))
+    so_o_slide = bool(re.search(_SO_NESTE_SLIDE, f))
     for _, opcao, sinonimo in candidatos:
+        if re.search(r'\bsobre\b', f) and not re.search(r'\bsobre\b', sinonimo):
+            continue
         if so_o_slide and opcao['escopo'] == 'aula' and 'slide' not in sinonimo:
             continue  # "neste slide" não muda a apresentação inteira
         # O valor não pode sair das palavras que só dizem qual é a opção.
         resto = re.sub(r'(?<![a-z0-9])%s(?![a-z0-9])' % re.escape(sinonimo), ' ', f)
         valor = None
         if opcao['tipo'] == 'liga':
-            if desligar:
+            if _desliga(f, re.escape(sinonimo)):
                 valor = False
             elif re.search(_LIGAR, f) or re.search(r'\bpermit', f):
                 valor = True
@@ -172,7 +216,7 @@ def no_catalogo(frase, tipos=None):
                 sinal = -1 if re.search(r'\b(diminu|reduz|menos|menor|devagar|lent)', f) else 1
                 valor = ('relativo', sinal * opcao['passo'])
             if isinstance(valor, (int, float)):
-                valor = min(max(valor, opcao.get('minimo', valor)), opcao.get('maximo', valor))
+                valor = _limitar(opcao, valor)
         else:
             # Primeiro o que está entre aspas; só depois o que vem após "para".
             texto = re.search(r'["“](.+?)["”]', frase) or re.search(r'(?::| para | como )\s*(.+?)[.!]?$', frase.strip())
@@ -207,8 +251,7 @@ def aplicar_opcao(projeto, opcao, valor):
         antes = atual
         for parte in caminho.split('.'):
             antes = antes.get(parte) if isinstance(antes, dict) else None
-        valor = round((opcao['padrao'] if antes is None else antes) + valor[1], 3)
-        valor = min(max(valor, opcao.get('minimo', valor)), opcao.get('maximo', valor))
+        valor = _limitar(opcao, round((opcao['padrao'] if antes is None else antes) + valor[1], 3))
     config = {}
     for chave, v in dict(opcao.get('tambem', {}) if valor is not False else {}, **{caminho: valor}).items():
         _aninhar(config, chave, v)

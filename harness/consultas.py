@@ -4,7 +4,8 @@ Contar, listar e localizar é trabalho de código: o modelo pequeno erra ou inve
 não é de um destes assuntos, `responder` devolve None e a conversa segue para o modelo.
 """
 import re
-import unicodedata
+
+from .tarefas import _simples
 
 _PERGUNTA = (r'^(quant|quais|qual|tem\b|ha\b|existe|onde|list[ae]|mostr[ae]|me (diga|mostre|liste)|'
              r'(eu )?quero (saber|ver))|\?$')
@@ -18,10 +19,6 @@ _TIPOS = [(r'tabelas?', 'tabela', 'tabela'), (r'grafos?\b', 'grafos', 'grafo'), 
 _MODALIDADES = {'quiz': 'quiz', 'votacao': 'votação', 'resposta-aberta': 'resposta aberta',
                 'sequencia-grafo': 'sequência no grafo'}
 _MAXIMO = 15
-
-
-def _simples(texto):
-    return ''.join(c for c in unicodedata.normalize('NFD', str(texto).lower()) if unicodedata.category(c) != 'Mn')
 
 
 def _numeros(lista):
@@ -77,7 +74,8 @@ def _interacoes(slides, f):
     achadas = _atividades(slides)
     com = sorted({n for n, _ in achadas})
     if re.search(r'\bsem (atividade|interac|quiz)|nao tem (atividade|quiz)', f):
-        return 'Estão sem atividade %s.' % _numeros([s['n'] for s in slides if s['n'] not in com])
+        faltam = [s['n'] for s in slides if s['n'] not in com]
+        return 'Estão sem atividade %s.' % _numeros(faltam) if faltam else 'Todos os slides têm atividade.'
     if not achadas:
         return 'A apresentação não tem nenhuma atividade para os alunos.'
     marcos = [0] + com + [len(slides) + 1]
@@ -108,10 +106,9 @@ def _vazios(slides):
 
 
 def _duracao(slides):
-    palavras = len(re.findall(r'\w+', ' '.join(
-        str(v) for s in slides if not s['d'].get('hidden') for b in s['blocos'] for v in _textos(b['d']))))
-    visiveis = sum(1 for s in slides if not s['d'].get('hidden'))
-    atividades = len(_atividades([s for s in slides if not s['d'].get('hidden')]))
+    mostrados = [s for s in slides if not s['d'].get('hidden')]
+    palavras = len(re.findall(r'\w+', ' '.join(v for s in mostrados for b in s['blocos'] for v in _textos(b['d']))))
+    visiveis, atividades = len(mostrados), len(_atividades(mostrados))
     minutos = round(palavras / 130 + visiveis * 0.5 + atividades * 2)
     return ('Estimativa: cerca de %d minutos. A conta usa %d palavras lidas a 130 por minuto, meio minuto de '
             'explicação em cada um dos %d slides e 2 minutos em cada uma das %d atividades. O seu ritmo pode ser '

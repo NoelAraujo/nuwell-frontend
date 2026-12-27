@@ -1,12 +1,12 @@
 """Opções dos blocos Cena 3D e Objeto 3D (block-studio/cena3d e block-studio/objeto3d)."""
 
+from ._comum import CORES_VIVAS
+
 _CENA = 'Estúdio da Cena 3D › '
 _OBJETO = 'Estúdio do Objeto 3D › '
-_CORES = {'branco': '#ffffff', 'branca': '#ffffff', 'preto': '#000000', 'preta': '#000000',
-          'cinza': '#64748b', 'azul': '#2563eb', 'azul escuro': '#152443', 'azul claro': '#dbeafe',
-          'verde': '#16a34a', 'verde claro': '#dcfce7', 'vermelho': '#dc2626', 'vermelha': '#dc2626',
-          'amarelo': '#facc15', 'amarela': '#facc15', 'amarelo claro': '#fef9c3', 'laranja': '#ea580c',
-          'roxo': '#7c3aed', 'roxa': '#7c3aed', 'rosa': '#db2777'}
+_CORES = dict(CORES_VIVAS, branco='#ffffff', branca='#ffffff', preto='#000000', preta='#000000', cinza='#64748b',
+              amarelo='#facc15', amarela='#facc15', **{'azul escuro': '#152443', 'azul claro': '#dbeafe',
+                                                       'verde claro': '#dcfce7', 'amarelo claro': '#fef9c3'})
 
 
 def _opcao(bloco, nome, rotulo, onde, caminho, tipo, sinonimos, exemplos, **extra):

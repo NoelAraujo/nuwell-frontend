@@ -1,5 +1,7 @@
 """Opções do bloco de grafos (estúdio: Construir, Explorar, Demonstrar e Aparência)."""
 
+from ._comum import CORES_VIVAS
+
 _EXPLORAR = 'Estúdio de grafos › Explorar'
 _DEMONSTRAR = 'Estúdio de grafos › Demonstrar'
 _CONSTRUIR = 'Estúdio de grafos › Construir'
@@ -8,11 +10,8 @@ _APARENCIA = 'Estúdio de grafos › Aparência'
 _ALGORITMOS = {'bfs': 'BFS', 'busca em largura': 'BFS', 'dfs': 'DFS', 'busca em profundidade': 'DFS',
                'dijkstra': 'Dijkstra', 'prim': 'Prim', 'kruskal': 'Kruskal', 'propagacao': 'Propagação'}
 # 'tema' e 'padrao' apagam a cor do bloco (botão "Usar do tema").
-_CORES = {'branco': '#ffffff', 'preto': '#000000', 'cinza': '#64748b', 'azul': '#2563eb', 'verde': '#16a34a',
-          'vermelho': '#dc2626', 'vermelha': '#dc2626', 'amarelo': '#facc15', 'amarela': '#facc15',
-          'laranja': '#ea580c', 'roxo': '#7c3aed', 'roxa': '#7c3aed', 'rosa': '#db2777',
-          'turquesa': '#0d9488', 'tema': '', 'padrao': ''}
-_CORES.update({'branca': '#ffffff', 'preta': '#000000'})
+_CORES = dict(CORES_VIVAS, branco='#ffffff', branca='#ffffff', preto='#000000', preta='#000000', cinza='#64748b',
+              amarelo='#facc15', amarela='#facc15', turquesa='#0d9488', tema='', padrao='')
 
 
 def _o(nome, rotulo, onde, caminho, tipo, sinonimos, exemplos, **mais):
