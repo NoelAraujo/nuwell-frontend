@@ -12,8 +12,15 @@
   import { desenharImagemMovimento } from './imagemMovimento';
   import { medirContrasteVazado } from './medicaoContraste';
   import type { ResultadoContrasteVazado } from './contraste';
-  import { calcularGeometriaTextoVazado, latexDeLinhaVazado, linhaVazadoTemFormulaMista } from './geometria';
-  import type { DadosVazado } from './modelo';
+  import {
+    calcularGeometriaTextoVazado,
+    latexDeLinhaVazado,
+    linhaVazadoTemFormulaMista,
+    OCUPACAO_MAXIMA_ALTURA,
+    quebrarTextoVazado,
+    type LinhaVisivelVazado,
+  } from './geometria';
+  import { CSS_DA_FAMILIA_VAZADO, type DadosVazado } from './modelo';
 
   interface Props {
     dados: DadosVazado;
@@ -51,6 +58,10 @@
   let imagemMovimentoPronta = $state(false);
   let imagemFalhou = $state(false);
   let erroMedicao = $state(false);
+  /** Linhas depois da quebra por palavras; vazio até a primeira medida. */
+  let quebradas = $state<LinhaVisivelVazado[]>([]);
+  /** Altura que o texto pede quando o bloco cresce com o conteúdo (slide com rolagem). */
+  let alturaMinima = $state(0);
   let sequenciaMedicao = 0;
   let sequenciaContraste = 0;
   let formulas = $state<Record<number, MathJaxSvg>>({});
@@ -75,6 +86,7 @@
       latexDeLinhaVazado(linha) || !dados.visual.maiusculas ? linha : linha.toUpperCase(),
     ),
   );
+  const visiveis = $derived(quebradas.length ? quebradas : linhas.map((texto, origem) => ({ texto, origem })));
   const imagemLocal = imagemLocalReativa(() => ({
     projeto,
     referencia: dados.fundo.tipo === 'imagem' ? dados.fundo.imagem : '',
@@ -87,13 +99,7 @@
       return { url: '', erro: erro instanceof Error ? erro.message : 'Referência de imagem inválida.' };
     }
   });
-  const familia = $derived(
-    dados.visual.familia === 'mono'
-      ? 'var(--font-mono)'
-      : dados.visual.familia === 'titulo'
-        ? 'var(--font-serif, var(--font-ui))'
-        : 'var(--font-ui)',
-  );
+  const familia = $derived(CSS_DA_FAMILIA_VAZADO[dados.visual.familia]);
   const estiloFundo = $derived(
     dados.fundo.tipo === 'gradiente'
       ? `linear-gradient(${dados.fundo.gradiente.angulo}deg, ${dados.fundo.gradiente.inicio}, ${dados.fundo.gradiente.fim})`
@@ -342,22 +348,35 @@
     contexto.font = estilo.font;
     const tamanhoBasePx = Number.parseFloat(estilo.fontSize);
     const espacamento = Number.parseFloat(estilo.letterSpacing) || 0;
-    const larguras = linhas.map((linha, indice) => {
-      if (formulas[indice]) return (formulas[indice]!.width * tamanhoBasePx) / 15;
-      const caracteres = Array.from(linha).length;
-      return contexto.measureText(linha).width + Math.max(0, caracteres - 1) * espacamento;
-    });
+    const medir = (texto: string, origem: number) => {
+      if (formulas[origem]) return (formulas[origem]!.width * tamanhoBasePx) / 15;
+      const caracteres = Array.from(texto).length;
+      return contexto.measureText(texto).width + Math.max(0, caracteres - 1) * espacamento;
+    };
     const maiorLinha = Math.max(
       tamanhoBasePx,
       ...linhas.map((_, indice) => ((formulas[indice]?.height ?? 0) * tamanhoBasePx) / 15),
     );
+    // Na grade com rolagem o bloco acompanha o texto, como um parágrafo; no resto, o texto satura nele.
+    const caixa = quadro.closest<HTMLElement>('[data-block]');
+    const cresce = Boolean(quadro.closest('[data-rolagem]')) && !!caixa && getComputedStyle(caixa).position !== 'absolute';
+    const satura = !cresce && !contentScale.conteudoPodePassar;
+    const quebra = quebrarTextoVazado({
+      linhas,
+      medir,
+      inteira: (origem) => Boolean(latexDeLinhaVazado(linhas[origem]!)),
+      larguraMaximaPx: larguraQuadro * dados.visual.largura,
+      alturaMaximaPx: satura ? alturaQuadro * OCUPACAO_MAXIMA_ALTURA : undefined,
+      alturaDeUmaLinhaPx: maiorLinha,
+      passoLinhaPx: tamanhoBasePx * 1.15,
+    });
+    const alturaTexto = (quebra.linhas.length - 1) * tamanhoBasePx * 1.15 + maiorLinha;
+    const alturaPedida = cresce ? Math.ceil((alturaTexto * quebra.escala) / OCUPACAO_MAXIMA_ALTURA) : 0;
     const resultado = calcularGeometriaTextoVazado({
-      alturaTextoPx: contentScale.conteudoPodePassar
-        ? undefined
-        : (linhas.length - 1) * tamanhoBasePx * 1.15 + maiorLinha,
+      alturaTextoPx: contentScale.conteudoPodePassar && !cresce ? undefined : alturaTexto,
       larguraQuadro,
-      alturaQuadro,
-      largurasLinhasPx: larguras,
+      alturaQuadro: Math.max(alturaQuadro, alturaPedida),
+      largurasLinhasPx: quebra.linhas.map((linha) => medir(linha.texto, linha.origem)),
       tamanhoCqw: dados.visual.tamanho,
       larguraMaxima: dados.visual.largura,
       posicaoVertical: dados.visual.posicaoVertical,
@@ -366,7 +385,9 @@
     erroMedicao = resultado === null;
     if (resultado) {
       largura = larguraQuadro;
-      altura = alturaQuadro;
+      altura = Math.max(alturaQuadro, alturaPedida);
+      alturaMinima = alturaPedida;
+      quebradas = quebra.linhas;
       geometria = resultado;
       const escalaSlide = Number.parseFloat(slide?.style.getPropertyValue('--deck-slide-content-scale') || '') || 1;
       passoLinhaPx = ((resultado.tamanhoCqw * tamanhoSlide) / 100) * contentScale.value * escalaSlide * 1.15;
@@ -450,6 +471,8 @@
       const sequencia = ++sequenciaMedicao;
       void document.fonts.ready.then(async () => {
         await tick();
+        // Fonte embutida só é baixada quando usada: medir antes dela daria a largura da substituta.
+        if (medidor) await document.fonts.load(getComputedStyle(medidor).font, dados.texto).catch(() => []);
         if (ativo && sequencia === sequenciaMedicao) medirTexto();
       });
     };
@@ -490,7 +513,7 @@
         : dados.visual.alinhamento === 'direita'
           ? largura / 2 + margem / 2 - larguraPx
           : largura / 2 - margem / 2;
-    const linhaY = centroTexto + (indice - (linhas.length - 1) / 2) * passoLinhaPx + tamanhoPx * 0.35;
+    const linhaY = centroTexto + (indice - (visiveis.length - 1) / 2) * passoLinhaPx + tamanhoPx * 0.35;
     return { x, y: linhaY - (svg.height + svg.verticalAlign) * escala, larguraPx, alturaPx, escala };
   }
 
@@ -517,6 +540,7 @@
 <div
   bind:this={quadro}
   class="vazado"
+  style:min-height={alturaMinima ? `${alturaMinima}px` : undefined}
   class:animar-entrada={animacaoPermitida && dados.movimento.entrada}
   class:parallax-ativo={parallaxAtivo}
   class:aba-oculta={!abaVisivel}
@@ -582,8 +606,8 @@
       <defs>
         <mask id={mascaraId} x="0" y="0" width="100%" height="100%" maskUnits="userSpaceOnUse">
           <rect width="100%" height="100%" fill="white" />
-          {#each linhas as linha, indice (indice)}
-            {@const formula = formulas[indice]}
+          {#each visiveis as { texto: linha, origem }, indice (indice)}
+            {@const formula = formulas[origem]}
             {@const formulaPosicao = formula ? geometriaFormula(indice, formula) : null}
             {#if formula && formulaPosicao}
               <svg
@@ -605,7 +629,7 @@
             {:else}
               <text
                 x={xTexto}
-                y={centroTexto + (indice - (linhas.length - 1) / 2) * passoLinhaPx}
+                y={centroTexto + (indice - (visiveis.length - 1) / 2) * passoLinhaPx}
                 text-anchor={alinhamentoTexto}
                 dominant-baseline="central"
                 style:font-family={familia}

@@ -24,6 +24,11 @@ export async function renderizador(grupo, cenarios) {
   // Recarrega antes: "MathJax não é carregado" olha os recursos baixados pela página inteira.
   await page.reload({ waitUntil: 'networkidle' });
   await preparar(grupo, cenarios, 'renderer', { viewport: { width: 1280, height: 900 } });
+  // Slide de altura fixa: aqui se confere o texto dentro de um quadro (posição vertical e saturação).
+  await page.evaluate(async () => {
+    const { contentScale } = await import('/src/lib/zoom/contentScale.svelte.ts');
+    contentScale.alturaAcompanha = false;
+  });
   const bloco = page.locator('#main-preview [data-block="rabre"] .vazado');
   await bloco.waitFor();
   await page.waitForFunction(() => {
@@ -61,7 +66,9 @@ export async function renderizador(grupo, cenarios) {
   await page.waitForFunction(() => {
     const bloco = document.querySelector('#main-preview [data-block="rabre"] .vazado');
     return (
-      bloco?.querySelector('mask text')?.textContent === 'Texto vazado' &&
+      // O vazado quebra linha como um parágrafo: o texto se confere juntando as linhas desenhadas.
+      [...(bloco?.querySelectorAll('mask text') ?? [])].map((linha) => linha.textContent.trim()).join(' ') ===
+        'Texto vazado' &&
       getComputedStyle(bloco.querySelector('.vazado-fundo')).backgroundColor === 'rgb(40, 94, 113)'
     );
   });
@@ -78,7 +85,7 @@ export async function renderizador(grupo, cenarios) {
   const textoMisto = page.locator('#main-preview [data-block="rerro"] .vazado-cena');
   assert.equal(await textoMisto.getAttribute('data-formula-mista'), '');
   assert.equal(
-    await page.locator('#main-preview [data-block="rerro"] mask text').textContent(),
+    (await page.locator('#main-preview [data-block="rerro"] mask text').allTextContents()).map((t) => t.trim()).join(' '),
     'Texto $\\frac{a}{b}$ misturado',
   );
   const mathjaxAntesDaFormula = await page.evaluate(() =>
@@ -143,7 +150,7 @@ export async function renderizador(grupo, cenarios) {
       document.querySelector('#main-preview [data-block="rerro"] .vazado-cena')?.getAttribute('aria-label') ===
       '$\\frac{$',
   );
-  assert.equal(await erro.locator('mask text').textContent(), '$\\frac{$');
+  assert.equal((await erro.locator('mask text').allTextContents()).join('').trim(), '$\\frac{$');
   assert.equal(await erro.locator('.vazado-status').count(), 0, 'falha LaTeX não aparece como erro no slide');
   await page.evaluate(async () => {
     const { editor } = await import('/src/lib/state/editor.svelte.ts');
@@ -176,7 +183,7 @@ export async function renderizador(grupo, cenarios) {
     bloco.data.visual = {
       ...bloco.data.visual,
       familia: 'titulo',
-      tamanho: 12,
+      tamanho: 1.5,
       largura: 0.8,
       posicaoVertical: 0.35,
       alinhamento: 'centro',
@@ -186,7 +193,7 @@ export async function renderizador(grupo, cenarios) {
     editor.slide.square = false;
   });
   await page.waitForFunction(
-    () => document.querySelectorAll('#main-preview [data-block="rabre"] mask text').length === 3,
+    () => document.querySelectorAll('#main-preview [data-block="rabre"] mask text').length >= 3,
   );
   const medirLinhas = () =>
     page.locator('#main-preview [data-block="rabre"] .vazado').evaluate((el) => {
@@ -209,18 +216,18 @@ export async function renderizador(grupo, cenarios) {
     return (
       Boolean(bloco) &&
       document.fonts.status === 'loaded' &&
-      linhas.length === 3 &&
+      linhas.length >= 3 &&
       linhas.every((linha) => linha.getBBox().width <= bloco.getBoundingClientRect().width * 0.81)
     );
   });
   const depoisDasFontes = await medirLinhas();
-  assert.equal(depoisDasFontes.linhas.length, 3);
+  assert.ok(depoisDasFontes.linhas.length >= 3);
   assert.ok(
-    antesDasFontes.linhas.length === 3 &&
+    antesDasFontes.linhas.length >= 3 &&
       depoisDasFontes.linhas.every((linha) => linha.largura <= depoisDasFontes.largura * 0.81),
   );
   assert.ok(
-    Math.abs(depoisDasFontes.linhas.reduce((soma, linha) => soma + linha.y, 0) / 3 / depoisDasFontes.altura - 0.35) <
+    Math.abs(depoisDasFontes.linhas.reduce((soma, linha) => soma + linha.y, 0) / depoisDasFontes.linhas.length / depoisDasFontes.altura - 0.35) <
       0.01,
   );
   assert.ok(depoisDasFontes.linhas.every((linha) => linha.familia.length > 0));
@@ -234,7 +241,7 @@ export async function renderizador(grupo, cenarios) {
       await document.fonts.ready;
     }, familia);
     const medidaFonte = await medirLinhas();
-    assert.equal(medidaFonte.linhas.length, 3, familia);
+    assert.ok(medidaFonte.linhas.length >= 3, familia);
     assert.ok(
       medidaFonte.linhas.every((linha) => linha.largura <= medidaFonte.largura * 0.81),
       familia,
@@ -265,7 +272,7 @@ export async function renderizador(grupo, cenarios) {
       { largura, altura },
     );
     const medida = await medirLinhas();
-    assert.equal(medida.linhas.length, 3);
+    assert.ok(medida.linhas.length >= 3);
     assert.ok(
       medida.linhas.every((linha) => linha.largura <= medida.largura * 0.81),
       `${largura}×${altura}`,

@@ -13,6 +13,8 @@
     validarDadosVazado,
     type DadosVazado,
     type TipoFundoVazado,
+    FAMILIAS_VAZADO,
+    TAMANHOS_VAZADO,
   } from '../../blocos/vazado/modelo';
   import { sessaoEstudio } from '../sessao.svelte';
   import { idioma } from '../../state/idioma.svelte';
@@ -311,11 +313,18 @@
             value={dados.visual.familia}
             onchange={(event) => visual({ familia: event.currentTarget.value as DadosVazado['visual']['familia'] })}
           >
-            <option value="titulo">{t('vazado.family.title')}</option><option value="corpo">
-              {t('vazado.family.body')}
-            </option><option value="mono">{t('vazado.family.mono')}</option>
+            {#each FAMILIAS_VAZADO as opcao (opcao)}
+              <option value={opcao}>{t(`vazado.family.${opcao}`)}</option>
+            {/each}
           </select>
         </label>
+        <div class="vazado-tamanhos" role="group" aria-label={t('vazado.size')}>
+          {#each TAMANHOS_VAZADO as [nome, tamanho] (nome)}
+            <button type="button" aria-pressed={dados.visual.tamanho === tamanho} onclick={() => visual({ tamanho })}>
+              {nome}
+            </button>
+          {/each}
+        </div>
         {@render numerico({
           id: 'vazado-size',
           rotulo: t('vazado.size'),
@@ -493,6 +502,17 @@
 </div>
 
 <style>
+  .vazado-tamanhos {
+    display: flex;
+    gap: 6px;
+  }
+  .vazado-tamanhos button {
+    flex: 1;
+  }
+  .vazado-tamanhos button[aria-pressed='true'] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
   .vazado-estudio {
     color: var(--ink);
   }

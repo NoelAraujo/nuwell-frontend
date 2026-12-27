@@ -66,7 +66,73 @@ function entradaValida(entrada: EntradaGeometriaTextoVazado): boolean {
 }
 
 /** Fração da altura do quadro que o texto pode ocupar. */
-const OCUPACAO_MAXIMA_ALTURA = 0.94;
+export const OCUPACAO_MAXIMA_ALTURA = 0.94;
+
+export interface LinhaVisivelVazado {
+  texto: string;
+  /** Índice da linha digitada de onde esta saiu. */
+  origem: number;
+}
+
+export interface EntradaQuebraVazado {
+  linhas: readonly string[];
+  /** Largura em px no tamanho pedido. Recebe o índice da linha digitada, porque fórmulas não se medem como texto. */
+  medir: (texto: string, origem: number) => number;
+  /** Linhas que não se partem (fórmulas). */
+  inteira: (origem: number) => boolean;
+  larguraMaximaPx: number;
+  /** Ausente: o bloco cresce com o texto e nada satura na altura. */
+  alturaMaximaPx?: number;
+  alturaDeUmaLinhaPx: number;
+  passoLinhaPx: number;
+}
+
+function quebrar({ linhas, medir, inteira }: EntradaQuebraVazado, limitePx: number): LinhaVisivelVazado[] {
+  return linhas.flatMap((linha, origem) => {
+    if (inteira(origem) || medir(linha, origem) <= limitePx) return [{ texto: linha, origem }];
+    const partes: LinhaVisivelVazado[] = [];
+    let atual = '';
+    for (const palavra of linha.split(/\s+/).filter(Boolean)) {
+      const junta = atual ? `${atual} ${palavra}` : palavra;
+      if (atual && medir(junta, origem) > limitePx) {
+        partes.push({ texto: atual, origem });
+        atual = palavra;
+      } else atual = junta;
+    }
+    partes.push({ texto: atual, origem });
+    return partes;
+  });
+}
+
+/**
+ * Quebra por palavras, como um parágrafo. A letra só encolhe (`escala < 1`) quando uma palavra sozinha não cabe
+ * na largura, ou quando o bloco tem altura fixa e as linhas não cabem nela.
+ */
+export function quebrarTextoVazado(entrada: EntradaQuebraVazado): { linhas: LinhaVisivelVazado[]; escala: number } {
+  const { medir, inteira, larguraMaximaPx, alturaMaximaPx, alturaDeUmaLinhaPx, passoLinhaPx } = entrada;
+  const indivisiveis = entrada.linhas.flatMap((linha, origem) =>
+    (inteira(origem) ? [linha] : linha.split(/\s+/)).map((trecho) => medir(trecho, origem)),
+  );
+  const maior = Math.max(0, ...indivisiveis);
+  const teto = maior > larguraMaximaPx ? larguraMaximaPx / maior : 1;
+  const tentar = (escala: number) => ({ linhas: quebrar(entrada, larguraMaximaPx / escala), escala });
+  const cabe = ({ linhas, escala }: ReturnType<typeof tentar>) =>
+    alturaMaximaPx === undefined ||
+    ((linhas.length - 1) * passoLinhaPx + alturaDeUmaLinhaPx) * escala <= alturaMaximaPx;
+  let melhor = tentar(teto);
+  if (cabe(melhor)) return melhor;
+  let abaixo = 0;
+  let acima = teto;
+  for (let i = 0; i < 12; i++) {
+    const meio = (abaixo + acima) / 2;
+    const tentativa = tentar(meio);
+    if (cabe(tentativa)) {
+      abaixo = meio;
+      melhor = tentativa;
+    } else acima = meio;
+  }
+  return melhor;
+}
 
 export function calcularGeometriaTextoVazado(entrada: EntradaGeometriaTextoVazado): GeometriaTextoVazado | null {
   if (!entradaValida(entrada)) return null;

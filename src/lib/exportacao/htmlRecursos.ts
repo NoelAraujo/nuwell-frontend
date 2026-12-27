@@ -23,6 +23,8 @@ export interface RecursosHtmlDeck {
   temTimelineEtapas: boolean;
   temFormasEtapas: boolean;
   temImagens: boolean;
+  /** Fontes `Nw …` usadas por blocos vazados; só elas entram no HTML exportado. */
+  fontesVazado?: string[];
 }
 
 export interface EntradaInspecaoHtml {
@@ -52,6 +54,7 @@ export function detectarRecursosHtml(entrada: EntradaInspecaoHtml): RecursosHtml
   let temTimelineEtapas = false;
   let temFormasEtapas = false;
   let temImagens = false;
+  const fontesVazado = new Set<string>();
   let usaEquationMorph = Boolean(entrada.sinaisDom?.temEquationMorph);
 
   const transicoes = new Set<SlideTransition>([entrada.transicaoGlobal]);
@@ -72,6 +75,7 @@ export function detectarRecursosHtml(entrada: EntradaInspecaoHtml): RecursosHtml
       (animSlide?.mode ?? entrada.animacaoGlobal.mode) !== 'static';
 
     for (const bloco of slide.blocks) {
+      if (bloco.type === 'vazado') fontesVazado.add(`Nw ${bloco.data.visual.familia}`);
       if (bloco.type === 'equacao') {
         temMatematica = true;
         if (morphAtivoNoSlide && /\\\\/.test(bloco.data.latex ?? '')) {
@@ -126,5 +130,6 @@ export function detectarRecursosHtml(entrada: EntradaInspecaoHtml): RecursosHtml
     temTimelineEtapas,
     temFormasEtapas,
     temImagens,
+    fontesVazado: [...fontesVazado],
   };
 }

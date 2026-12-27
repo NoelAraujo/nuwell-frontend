@@ -66,6 +66,8 @@ export function coletarCssDoDocumento(
       if (rule.type === CSSRule.FONT_FACE_RULE) {
         const katex = /KaTeX/i.test(txt);
         if (!recursos.temMatematica && katex) continue;
+        const doVazado = /Nw [a-z]+/.exec(txt)?.[0];
+        if (doVazado && !recursos.fontesVazado?.includes(doVazado)) continue;
         for (const m of txt.matchAll(RE_URL_WOFF2)) {
           if (!m[1]) continue;
           (katex ? urlsFontesKatex : urlsFontesDoSlide).add(m[1]);

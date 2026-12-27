@@ -3,7 +3,15 @@ import { arquivoValido, nomeValido } from '../../deck/projetos.ts';
 /** Contrato persistente do bloco Texto vazado. Puro: sem DOM, Svelte ou estado de renderização. */
 
 export type TipoFundoVazado = 'imagem' | 'cor' | 'gradiente';
-export type FamiliaVazado = 'titulo' | 'corpo' | 'mono';
+export type FamiliaVazado =
+  | 'titulo'
+  | 'corpo'
+  | 'mono'
+  | 'geometrica'
+  | 'elegante'
+  | 'condensada'
+  | 'cartaz'
+  | 'manuscrita';
 export type AlinhamentoVazado = 'esquerda' | 'centro' | 'direita';
 export type ModoTelaVazado = 'automatica' | 'grade';
 export type IdiomaVazado = 'pt-BR' | 'en-US';
@@ -47,7 +55,37 @@ export interface DadosVazado {
 }
 
 export const TIPOS_FUNDO_VAZADO: readonly TipoFundoVazado[] = ['imagem', 'cor', 'gradiente'];
-export const FAMILIAS_VAZADO: readonly FamiliaVazado[] = ['titulo', 'corpo', 'mono'];
+export const FAMILIAS_VAZADO: readonly FamiliaVazado[] = [
+  'titulo',
+  'corpo',
+  'mono',
+  'geometrica',
+  'elegante',
+  'condensada',
+  'cartaz',
+  'manuscrita',
+];
+
+/** `font-family` de cada opção. As `Nw …` vêm no projeto (`styles/fonts.css`), iguais em qualquer computador. */
+export const CSS_DA_FAMILIA_VAZADO: Record<FamiliaVazado, string> = {
+  titulo: 'var(--font-serif, var(--font-ui))',
+  corpo: 'var(--font-ui)',
+  mono: 'var(--font-mono)',
+  geometrica: "'Nw geometrica', var(--font-ui)",
+  elegante: "'Nw elegante', var(--font-serif)",
+  condensada: "'Nw condensada', var(--font-ui)",
+  cartaz: "'Nw cartaz', var(--font-ui)",
+  manuscrita: "'Nw manuscrita', cursive",
+};
+
+/** Atalhos de tamanho do estúdio, em cqw. */
+export const TAMANHOS_VAZADO = [
+  ['P', 4],
+  ['M', 7],
+  ['G', 12],
+  ['GG', 20],
+  ['XG', 32],
+] as const;
 export const ALINHAMENTOS_VAZADO: readonly AlinhamentoVazado[] = ['esquerda', 'centro', 'direita'];
 export const MODOS_TELA_VAZADO: readonly ModoTelaVazado[] = ['automatica', 'grade'];
 

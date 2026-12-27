@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calcularGeometriaTextoVazado,
+  quebrarTextoVazado,
   cqwParaPx,
   latexDeLinhaVazado,
   linhaVazadoTemFormulaMista,
@@ -76,4 +77,23 @@ test('com a altura do texto, satura também na vertical e mantém o texto dentro
   assert.equal(geometria?.tamanhoCqw, 10);
   assert.equal(geometria?.centroYpx, 106);
   assert.equal(calcularGeometriaTextoVazado({ ...entrada, alturaTextoPx: 100 })?.tamanhoCqw, 20);
+});
+
+test('texto vazado quebra como parágrafo e só encolhe quando não há como quebrar', () => {
+  const base = {
+    linhas: ['um dois tres'],
+    medir: (texto) => texto.length * 10,
+    inteira: () => false,
+    larguraMaximaPx: 80,
+    alturaDeUmaLinhaPx: 20,
+    passoLinhaPx: 20,
+  };
+  const solto = quebrarTextoVazado(base);
+  assert.deepEqual(solto.linhas.map((l) => l.texto), ['um dois', 'tres']);
+  assert.equal(solto.escala, 1);
+  const palavraLonga = quebrarTextoVazado({ ...base, linhas: ['inconstitucional'] });
+  assert.equal(palavraLonga.escala, 0.5);
+  const alturaFixa = quebrarTextoVazado({ ...base, alturaMaximaPx: 20 });
+  assert.ok(alturaFixa.escala < 1);
+  assert.ok(alturaFixa.linhas.length * 20 * alturaFixa.escala <= 20);
 });

@@ -75,6 +75,11 @@
     "vite": "8.4.0"
   },
   "dependencies": {
+    "@fontsource-variable/montserrat": "^6.0.1",
+    "@fontsource-variable/oswald": "^6.0.1",
+    "@fontsource-variable/playfair-display": "^6.0.1",
+    "@fontsource/bebas-neue": "^6.0.0",
+    "@fontsource/pacifico": "^6.0.1",
     "fast-diff": "^1.3.0",
     "fflate": "^0.8.3",
     "highlight.js": "^11.12.0",
