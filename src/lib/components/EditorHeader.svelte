@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import AssistenteIA from './AssistenteIA.svelte';
   import { abrir } from '../deck/ndjson';
   import { slugDoTitulo } from '../deck/projetos';
   import { deckParaMarkdown, type ModoMarkdown } from '../markdown';
@@ -794,6 +795,7 @@
         <Icon name="code" /><span>{t('markdown.toggle')}</span>
       </button>
     {/if}
+    {#if import.meta.env.DEV}<AssistenteIA />{/if}
     <button class="quiet-button settings-button" id="settings-trigger" onclick={onsettings}>
       <Icon name="settings" /><span>{t('header.settings')}</span>
     </button>

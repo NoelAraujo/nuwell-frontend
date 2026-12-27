@@ -6,6 +6,7 @@
   import FiguraEquacaoHost from '$lib/block-studio/equacao/FiguraEquacaoHost.svelte';
   import Filmstrip from '$lib/components/Filmstrip.svelte';
   import type BlockTitleStudioComponent from '$lib/components/BlockTitleStudio.svelte';
+  import { assistente } from '$lib/harness/assistente.svelte';
   import type GlobalSettingsDialogComponent from '$lib/components/GlobalSettingsDialog.svelte';
   import LayoutMeasurer from '$lib/components/LayoutMeasurer.svelte';
   import AvisoDoArquivo from '$lib/projetos/AvisoDoArquivo.svelte';
@@ -90,6 +91,13 @@
     () => import('$lib/components/SlideSettingsDialog.svelte'),
     'slide-settings',
   );
+  /** Assistente de IA local: só no dev, onde o Vite faz o proxy até o harness. */
+  const AssistenteJanela = import.meta.env.DEV
+    ? new SobDemanda(() => import('$lib/components/AssistenteJanela.svelte'), 'assistente-ia')
+    : null;
+  $effect(() => {
+    if (AssistenteJanela && assistente.memoria.aberta) void pronto(AssistenteJanela, 'o assistente');
+  });
   const GlobalSettingsDialog = new SobDemanda<typeof GlobalSettingsDialogComponent>(
     () => import('$lib/components/GlobalSettingsDialog.svelte'),
     'global-settings',
@@ -782,6 +790,7 @@
   {#if GlobalSettingsDialog.componente}{@const Janela = GlobalSettingsDialog.componente}<Janela
       bind:this={globalSettings}
     />{/if}
+  {#if AssistenteJanela?.componente}{@const Janela = AssistenteJanela.componente}<Janela />{/if}
   {#if DeckMetadataDialog.componente}{@const JanelaMetadados = DeckMetadataDialog.componente}<JanelaMetadados
       bind:this={deckMetadata}
     />{/if}

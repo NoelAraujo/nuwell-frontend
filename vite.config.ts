@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite';
 import { brotli } from './vite/brotli.ts';
 import { player3d } from './vite/player3d.ts';
 import { projetos } from './vite/projetos.ts';
@@ -31,6 +31,31 @@ function cacheDoServidor(): Plugin {
     config(config) {
       if (config.cacheDir || config.server?.port !== PORTA) return;
       return { cacheDir: `node_modules/.vite-servidor-${PORTA}` };
+    },
+  };
+}
+
+/** O assistente de IA local (nuwell-harness). Sem ele, só estas rotas falham. */
+const HARNESS = process.env.NUWELL_HARNESS?.trim() || 'http://127.0.0.1:8790';
+
+/**
+ * Proxy do harness, inclusive o SSE. O harness recusa POST com `Origin` estrangeiro,
+ * então o `Origin` só é reescrito quando quem pede é a própria página deste servidor,
+ * neste computador. Qualquer outro site continua com o seu e leva 403.
+ */
+function proxyDoHarness(): ProxyOptions {
+  return {
+    target: HARNESS,
+    changeOrigin: true,
+    rewrite: (caminho) => caminho.replace(/^\/harness/, ''),
+    configure(proxy) {
+      proxy.on('proxyReq', (saida, entrada) => {
+        const { origin, host = '' } = entrada.headers;
+        const daqui = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(entrada.socket.remoteAddress ?? '');
+        if (!daqui) saida.setHeader('origin', 'http://recusado.invalid');
+        else if (/^(127\.0\.0\.1|localhost):\d+$/.test(host) && origin === `http://${host}`)
+          saida.setHeader('origin', HARNESS);
+      });
     },
   };
 }
@@ -89,6 +114,7 @@ export default defineConfig(({ mode }) => {
         '/colab-socket': { target: backendProxy, changeOrigin: true, ws: true },
       }
     : undefined;
+  const proxyAssistente = { '/harness/api/': proxyDoHarness() };
   return {
     // `projetos()`: a pasta `projetos/<nome>/deck.ndjson` e a API dela (só no dev).
     // `brotli()`: o build sai com `.br` ao lado de cada arquivo de texto, e o preview os serve.
@@ -104,7 +130,7 @@ export default defineConfig(({ mode }) => {
     optimizeDeps: {
       entries: ['index.html', 'homepage/index.html'],
     },
-    server: { host: '127.0.0.1', port: PORTA, strictPort: true, proxy: proxyBackend },
+    server: { host: '127.0.0.1', port: PORTA, strictPort: true, proxy: { ...proxyAssistente, ...proxyBackend } },
     preview: { host: '127.0.0.1', port: 5191, strictPort: true, proxy: proxyBackend },
     build: {
       outDir: 'dist',

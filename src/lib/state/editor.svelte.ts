@@ -443,6 +443,24 @@ class Editor {
     this.#descartarTrocaERealcesOrfaos();
   }
 
+  /**
+   * O assistente de IA escreve direto na apresentação aberta. Uma execução inteira
+   * é um único passo de desfazer: só a primeira mudança abre o passo.
+   */
+  aplicarDoAssistente(deck: Deck, novoPasso: boolean) {
+    const activeId = this.slide.id;
+    if (novoPasso) this.#registrar();
+    else this.actionRevision++;
+    this.#substituirSlides(deck.slides);
+    this.#adotarDocumento(deck, activeId);
+    this.raioBlocos = deck.aparencia?.raio ?? this.raioBlocos;
+    this.espacoBlocos = deck.aparencia?.espaco ?? this.espacoBlocos;
+    this.margemSlide = deck.aparencia?.margem ?? this.margemSlide;
+    if (deck.config) this.#adotarConfiguracoesDoDeck(deck.config);
+    this.#descartarSelecaoOrfa();
+    this.#descartarTrocaERealcesOrfaos();
+  }
+
   #substituirSlides(novos: Slide[]) {
     const existing = new Map(this.slides.map((slide) => [slide.id, slide]));
     this.slides = novos.map((next) => {
