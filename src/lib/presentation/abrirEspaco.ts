@@ -4,7 +4,8 @@
  * até o layout que o professor montou.
  *
  * A grade não muda: cada bloco ganha largura, altura e deslocamento em relação à
- * própria área, medidos a partir do layout final.
+ * própria área, medidos a partir do layout final. Vale também para os blocos de
+ * posição livre ("Meu Rascunho"); os fixados ficam onde estão.
  */
 type Retangulo = { x: number; y: number; w: number; h: number };
 type No = { eixo: 'x' | 'y'; filhos: No[] } | { ids: number[] };
@@ -31,7 +32,14 @@ function dividir(ids: number[], finais: Retangulo[]): No {
     }
     if (grupos.length > 1) return { eixo, filhos: grupos.map((g) => dividir(g, finais)) };
   }
-  return { ids };
+  if (ids.length === 1) return { ids };
+  // Blocos livres sobrepostos não têm corte limpo: separa pela ordem dos centros,
+  // no eixo em que eles mais se espalham.
+  const centro = (id: number, eixo: 'x' | 'y') => finais[id]![eixo] + finais[id]![eixo === 'x' ? 'w' : 'h'] / 2;
+  const espalha = (eixo: 'x' | 'y') =>
+    Math.max(...ids.map((id) => centro(id, eixo))) - Math.min(...ids.map((id) => centro(id, eixo)));
+  const eixo = espalha('x') >= espalha('y') ? 'x' : 'y';
+  return { eixo, filhos: [...ids].sort((a, b) => centro(a, eixo) - centro(b, eixo)).map((id) => ({ ids: [id] })) };
 }
 
 const folhas = (no: No): number[] => ('ids' in no ? no.ids : no.filhos.flatMap(folhas));
@@ -39,8 +47,7 @@ const folhas = (no: No): number[] => ('ids' in no ? no.ids : no.filhos.flatMap(f
 /** Um ramo sem bloco visível não ocupa espaço; os irmãos repartem o que sobra. */
 function dispor(no: No, visivel: boolean[], area: Retangulo, finais: Retangulo[], saida: Retangulo[]) {
   if ('ids' in no) {
-    // Arranjo sem corte (em "cata-vento"): cada um mantém o seu lugar.
-    for (const id of no.ids) saida[id] = no.ids.length === 1 ? area : finais[id]!;
+    saida[no.ids[0]!] = area;
     return;
   }
   const tam = no.eixo === 'x' ? 'w' : 'h';
@@ -70,7 +77,21 @@ function origem(arvore: No, id: number, visivel: boolean[], alvo: Retangulo): Re
   return eixo === 'x' ? { ...alvo, x: alvo.x + alvo.w, w: 0 } : { ...alvo, y: alvo.y + alvo.h, h: 0 };
 }
 
-const PROPRIEDADES = ['visibility', 'width', 'height', 'translate', 'justify-self', 'align-self', 'min-width', 'min-height', 'max-width', 'max-height', 'margin-right', 'margin-bottom', 'transition'];
+const PROPRIEDADES = [
+  'visibility',
+  'width',
+  'height',
+  'translate',
+  'justify-self',
+  'align-self',
+  'min-width',
+  'min-height',
+  'max-width',
+  'max-height',
+  'margin-right',
+  'margin-bottom',
+  'transition',
+];
 
 function apareceu(bloco: HTMLElement): boolean {
   if (bloco.dataset.fragmentState) return bloco.dataset.fragmentState !== 'future';
@@ -85,9 +106,35 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
   let animarPendente = false;
   let fimDaAnimacao = 0;
   let mexidos = new Set<HTMLElement>();
+  // O editor escreve posição e tamanho no `style` dos blocos livres: desfazer é devolver
+  // o valor de antes, não apagar.
+  const originais = new WeakMap<HTMLElement, string[]>();
+  const deixados = new WeakMap<HTMLElement, string[]>();
+  const lerEstilo = (bloco: HTMLElement) => PROPRIEDADES.map((p) => bloco.style.getPropertyValue(p));
+  // Um valor diferente do que deixamos foi escrito pelo editor (o professor mudou o layout):
+  // ele passa a ser o original.
+  const atualizarOriginais = (bloco: HTMLElement) => {
+    const antigos = originais.get(bloco);
+    const nossos = deixados.get(bloco);
+    originais.set(
+      bloco,
+      lerEstilo(bloco).map((valor, i) => (antigos && valor === nossos?.[i] ? antigos[i]! : valor)),
+    );
+  };
+  const devolver = (bloco: HTMLElement, p: string) => {
+    const valor = originais.get(bloco)?.[PROPRIEDADES.indexOf(p)];
+    if (valor) bloco.style.setProperty(p, valor);
+    else bloco.style.removeProperty(p);
+  };
 
   const limpar = () => {
-    for (const bloco of mexidos) for (const p of PROPRIEDADES) bloco.style.removeProperty(p);
+    for (const bloco of mexidos) {
+      atualizarOriginais(bloco);
+      for (const p of PROPRIEDADES) devolver(bloco, p);
+      bloco.removeAttribute('data-abrindo');
+      deixados.delete(bloco);
+      originais.delete(bloco);
+    }
     mexidos = new Set();
     antes = new Set();
   };
@@ -95,7 +142,10 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
   /** A área unificada entra como um bloco só: os membros se repartem dentro dela. */
   const blocosDaGrade = () =>
     [...grade.querySelectorAll<HTMLElement>(':scope > [data-block], :scope > .deck-area-unificada')].filter(
-      (b) => !b.hidden && getComputedStyle(b).position !== 'absolute',
+      (b) =>
+        !b.hidden &&
+        !b.classList.contains('is-fixado') &&
+        (b.classList.contains('is-free-pos') || getComputedStyle(b).position !== 'absolute'),
     );
 
   const transicao = (...propriedades: string[]) => {
@@ -110,7 +160,7 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
     estilo.transition = animar
       ? transicao('width', 'height', 'margin', 'translate', 'opacity', 'filter', 'visibility')
       : soAparencia();
-    estilo.removeProperty('visibility');
+    devolver(bloco, 'visibility');
     estilo.justifySelf = 'start';
     estilo.alignSelf = 'start';
     estilo.minWidth = '0';
@@ -131,10 +181,13 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
     const blocos = blocosDaGrade();
     if (blocos.length < 2) return;
     // Mede o layout final: sem os nossos ajustes, e sem animar a volta.
-    const atuais = blocos.map((b) => PROPRIEDADES.map((p) => b.style.getPropertyValue(p)));
+    const atuais = blocos.map(lerEstilo);
     for (const b of blocos) {
+      atualizarOriginais(b);
+      // Tira o bloco da regra que desliga transições durante a medição de encaixe do texto.
+      b.setAttribute('data-abrindo', '');
       b.style.transition = soAparencia();
-      for (const p of PROPRIEDADES) if (p !== 'transition') b.style.removeProperty(p);
+      for (const p of PROPRIEDADES) if (p !== 'transition') devolver(b, p);
     }
     const finais = blocos.map((b) => ({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }));
     const repor = (p: string, k: number) => blocos.forEach((b, i) => b.style.setProperty(p, atuais[i]![k]!));
@@ -142,10 +195,14 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
     // Fixa os valores antes de devolver a transição; senão ela partiria do layout final.
     void grade.offsetWidth;
     repor('transition', PROPRIEDADES.indexOf('transition'));
+    blocos.forEach((b) => deixados.set(b, lerEstilo(b)));
     if (finais.some((r) => !r.w || !r.h)) return; // slide ainda fora da tela
 
     const visivel = blocos.map(apareceu);
-    const arvore = dividir(finais.map((_, i) => i), finais);
+    const arvore = dividir(
+      finais.map((_, i) => i),
+      finais,
+    );
     // No caminho, os blocos ocupam o slide inteiro; com todos na tela vale o layout do professor.
     const ocupado = uniao(finais);
     const margens = getComputedStyle(grade);
@@ -175,6 +232,7 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
         b.style.visibility = 'hidden';
       }
     });
+    blocos.forEach((b) => deixados.set(b, lerEstilo(b)));
     if (animar && antes.size > 0) fimDaAnimacao = performance.now() + duracao;
     antes = new Set(blocos.filter((_, i) => visivel[i]));
   }

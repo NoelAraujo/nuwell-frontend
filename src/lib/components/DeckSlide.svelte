@@ -796,6 +796,7 @@
     // Onde a linha acompanha o conteúdo não: medir a fonte pela célula (container de
     // tamanho) faria a linha encolher a zero.
     if (block.pos) classes.push('is-free-pos');
+    if (block.pinned) classes.push('is-fixado');
     if (visivel && !sangria && !rolagem && !block.pos && !mesmaArea(areas.get(id), preset.get(id)))
       classes.push('swapped-position');
     if (swap?.source === id) classes.push('swap-source');

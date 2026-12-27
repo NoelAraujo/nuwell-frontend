@@ -28,6 +28,14 @@
   transform: none !important;
   top: 0 !important;
   left: 0 !important;
+}
+
+/* Fora os blocos de "Revelar abrindo espaço": a medição acontece enquanto eles mudam de
+   tamanho, e desligar a transição ali os faria saltar para o tamanho final. */
+.deck-slide[data-presentation-mode] [data-encaixe-medindo][data-fragment]:not([data-abrindo]),
+.deck-slide[data-presentation-mode] [data-encaixe-medindo] [data-fragment]:not([data-abrindo]),
+.deck-slide[data-presentation-mode] [data-encaixe-medindo].piece:not([data-abrindo]),
+.deck-slide[data-presentation-mode] [data-encaixe-medindo] .piece:not([data-abrindo]) {
   transition: none !important;
 }
 
