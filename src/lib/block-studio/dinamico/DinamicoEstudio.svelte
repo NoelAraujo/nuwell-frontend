@@ -78,7 +78,13 @@
   }
   function escolherPaleta(value: PaletaDinamico) {
     if (value === 'custom') atualizar({ paleta: value, cores: dados.cores });
-    else atualizar({ paleta: value, cores: coresDaPaleta(value) }, ['corTexto']);
+    else {
+      const foto = FOTOS_CELESTES.find((id) => id === value);
+      atualizar({
+        paleta: value, cores: coresDaPaleta(value),
+        ...(foto && dados.fotoCeleste ? { fotoCeleste: foto } : {}),
+      }, ['corTexto']);
+    }
   }
   function mudarCor(indice: number, value: string) {
     if (indice < 0) {
@@ -92,6 +98,7 @@
   function restaurarAba() {
     if (aba === 'estilo')
       atualizar({ estilo: PADROES_DINAMICO.estilo, paleta: PADROES_DINAMICO.paleta, cores: coresDaPaleta('aurora') }, [
+        'fotoCeleste',
         'voo',
         'constelacoes',
         'corTexto',
@@ -259,6 +266,26 @@
         {/each}
       </div>
     </details>
+    {#if dados.estilo === 'estrelas'}
+      <div class="settings-row dinamico-switch-row">
+        <b id="foto-celeste-label">{pt ? 'Foto de fundo' : 'Background photo'}</b>
+        <button type="button" class="settings-switch" role="switch" aria-labelledby="foto-celeste-label"
+          aria-checked={!!dados.fotoCeleste}
+          onclick={() => dados.fotoCeleste
+            ? atualizar({}, ['fotoCeleste'])
+            : atualizar({ fotoCeleste: FOTOS_CELESTES.find((id) => id === dados.paleta) ?? 'crab' })}>
+          <span></span>
+        </button>
+      </div>
+      {#if dados.fotoCeleste}
+        <select class="settings-choice" aria-label={pt ? 'Fotografia da NASA' : 'NASA photograph'}
+          value={dados.fotoCeleste} onchange={(e) => atualizar({ fotoCeleste: e.currentTarget.value })}>
+          {#each FOTOS_CELESTES as foto}
+            <option value={foto}>{t(`dinamico.palette.${foto}`)} · {foto === 'pleiades' ? 'Spitzer' : 'Hubble'}</option>
+          {/each}
+        </select>
+      {/if}
+    {/if}
     <details class="ajustes" name="fundo-estilo">
       <summary>
         <strong>{t('dinamico.customColors')}</strong>

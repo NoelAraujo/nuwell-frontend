@@ -6,6 +6,7 @@
   import { carregarCena } from './registro';
 
   let {
+    fotoCeleste,
     constelacoes,
     voo,
     estilo,
@@ -15,6 +16,7 @@
     velocidade = 1,
     idioma = 'pt-BR',
   }: {
+    fotoCeleste?: DadosDinamico['fotoCeleste'];
     constelacoes?: DadosDinamico['constelacoes'];
     voo?: DadosDinamico['voo'];
     estilo: EstiloCientifico;
@@ -24,6 +26,21 @@
     velocidade?: number;
     idioma?: string;
   } = $props();
+  // NASA Image and Video Library, identificadores originais do Spitzer e do Hubble.
+  const fotos = {
+    pleiades: new URL('./fotos/PIA09262.jpg', import.meta.url).href,
+    crab: new URL('./fotos/PIA03606.jpg', import.meta.url).href,
+    pillars: new URL('./fotos/GSFC_20171208_Archive_e000842.jpg', import.meta.url).href,
+  };
+  let foto = $state.raw<HTMLImageElement>();
+  $effect(() => {
+    foto = undefined;
+    if (!fotoCeleste) return;
+    const imagem = new Image();
+    imagem.onload = () => { foto = imagem; };
+    imagem.src = fotos[fotoCeleste];
+    return () => { imagem.onload = null; };
+  });
   let canvas = $state<HTMLCanvasElement>();
   let cena = $state<DesenharCena>();
   let falhou = $state(false);
@@ -79,6 +96,7 @@
       desenhar = cena,
       visiveis = constelacoes,
       variante = voo,
+      imagem = foto,
       paleta = cores;
     const idiomaAtual = idioma;
     const movimento = ativo && !imprimindo,
@@ -119,6 +137,17 @@
       ctx.globalAlpha = 1;
       ctx.fillStyle = paleta.fundo;
       ctx.fillRect(0, 0, largura, altura);
+      if (imagem) {
+        // Recorte central na caixa visível, inclusive nas cenas com escala fixa.
+        const fator = Math.max(el.width / imagem.naturalWidth, el.height / imagem.naturalHeight);
+        const wFoto = imagem.naturalWidth * fator;
+        const hFoto = imagem.naturalHeight * fator;
+        ctx.save();
+        ctx.resetTransform();
+        ctx.globalAlpha = 0.48;
+        ctx.drawImage(imagem, (el.width - wFoto) / 2, (el.height - hFoto) / 2, wFoto, hFoto);
+        ctx.restore();
+      }
       ctx.save();
       desenhar(ctx, {
         largura,

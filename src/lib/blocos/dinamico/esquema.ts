@@ -7,6 +7,7 @@ import {
   PADRAO_HEX,
   PALETAS_DINAMICO,
   IDS_CONSTELACOES,
+  FOTOS_CELESTES,
   VOOS,
 } from './modelo.ts';
 
@@ -23,6 +24,7 @@ export const ESQUEMA_DADOS_DINAMICO = {
   additionalProperties: false,
   properties: {
     constelacoes: { type: 'array', items: { enum: [...IDS_CONSTELACOES] }, uniqueItems: true },
+    fotoCeleste: { enum: [...FOTOS_CELESTES] },
     voo: { enum: [...VOOS] },
     estilo: { enum: [...ESTILOS_DINAMICO] },
     paleta: { enum: [...PALETAS_DINAMICO] },

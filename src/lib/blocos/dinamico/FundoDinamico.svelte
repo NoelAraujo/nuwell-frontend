@@ -107,6 +107,7 @@
   {#if ehCientifico(modelo.estilo)}
     <FundoCientifico
       constelacoes={modelo.constelacoes}
+      fotoCeleste={modelo.estilo === 'estrelas' ? modelo.fotoCeleste : undefined}
       voo={modelo.voo}
       estilo={modelo.estilo}
       {cores}

@@ -75,6 +75,7 @@ export const VOOS = ['tracos', 'atlas', 'rastros'] as const;
 
 export interface DadosDinamico {
   /** Ausente mostra todas. Lista vazia mantém o voo sem figuras. */
+  fotoCeleste?: (typeof FOTOS_CELESTES)[number];
   constelacoes?: Constelacao[];
   voo?: (typeof VOOS)[number];
   estilo: EstiloDinamico;
@@ -233,6 +234,7 @@ export function completarDadosDinamico(dados: Record<string, unknown>): Record<s
 }
 
 const CAMPOS = [
+  'fotoCeleste',
   'constelacoes',
   'voo',
   'estilo',
@@ -307,6 +309,8 @@ export function validarDadosDinamico(valor: unknown): string | null {
   if (d.voo !== undefined && !enumValido(d.voo, VOOS)) return 'dinamico: voo inválido.';
   if (d.estilo !== undefined && !enumValido(d.estilo, ESTILOS_DINAMICO))
     return `dinamico: estilo inválido ("${String(d.estilo)}").`;
+  if (d.fotoCeleste !== undefined && !enumValido(d.fotoCeleste, FOTOS_CELESTES))
+    return 'dinamico: foto celeste inválida.';
   if (d.paleta !== undefined && !enumValido(d.paleta, PALETAS_DINAMICO))
     return `dinamico: paleta inválida ("${String(d.paleta)}").`;
   const paleta: PaletaDinamico = enumValido(d.paleta, PALETAS_DINAMICO) ? d.paleta : PADROES_DINAMICO.paleta;
