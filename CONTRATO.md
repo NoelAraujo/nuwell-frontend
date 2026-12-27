@@ -1,0 +1,62 @@
+# Nuwell Harness: contrato entre as partes
+
+Objetivo: o professor abre uma página local no navegador, pede uma aula a um modelo do Ollama e acompanha a montagem.
+Tudo roda na máquina dele. Só biblioteca padrão do Python (3.11+) e HTML/CSS/JS sem dependências nem CDN.
+Textos da interface e mensagens em português do Brasil, com frases completas.
+
+`vendor/nuwell.py` e `vendor/deck.schema.json` são cópias do Nuwell (não editar). `referencia/` é o protótipo que funcionou.
+
+## Donos dos arquivos (ninguém edita o do outro)
+- A (blocos): `harness/blocos.py`, `testes/test_blocos.py`
+- B (agente e servidor): `harness/__init__.py`, `harness/ollama.py`, `harness/agente.py`, `harness/servidor.py`, `testes/test_servidor.py`
+- C (web): `web/index.html`, `web/app.js`, `web/estilo.css`
+
+## blocos.py
+```python
+class Projeto:
+    def __init__(self, texto_ndjson: str | None = None)
+    def ferramentas(self) -> list[dict]            # formato de tools do Ollama
+    def executar(self, nome: str, args: dict) -> str   # resultado para o modelo; ValueError = volta para o modelo corrigir; atômico
+    def ndjson(self) -> str                        # deck completo e válido
+    def resumo(self) -> dict  # {"titulo": str, "slides": [{"id","categoria","blocos":[{"id","tipo","rotulo"}]}]}
+    def prompt_sistema(self) -> str
+```
+Cobrir TODOS os tipos de bloco do esquema e todas as configurações (dados do bloco, aparência, slide/layout/transição,
+cabeçalho do deck). Como modelos pequenos não aguentam dezenas de esquemas grandes de uma vez, usar descoberta:
+poucas ferramentas genéricas (ex.: `descrever_bloco(tipo)`, `adicionar_bloco`, `alterar_bloco`, `remover_bloco`,
+`novo_slide`, `configurar_slide`, `configurar_aula`, `ver_aula`) mais atalhos para os blocos comuns e o grafo com atividade.
+Blocos que dependem de arquivo (figura, vídeo, objeto 3D) não podem inventar caminhos.
+Corrigir defeitos já vistos: itens de lista numerada não repetem "1."; grafos não precisam sair sempre como a mesma árvore.
+
+## Eventos do agente (dicionários, na ordem em que acontecem)
+`{"tipo": T, "seq": n, "t": segundos_desde_o_inicio, ...}`
+- `inicio` {modelo, pedido}
+- `pensando` {texto}   (pedaço incremental)
+- `resposta` {texto}   (pedaço incremental)
+- `ferramenta` {nome, args}
+- `resultado` {nome, ok, texto}
+- `aula` {resumo}      (depois de cada mudança)
+- `fim` {estado: "concluido"|"cancelado"|"erro"|"limite", mensagem}
+
+## HTTP (servidor.py, só em 127.0.0.1, porta 8765 ou --porta)
+- `GET /` e arquivos de `web/`
+- `GET /api/estado` -> {"ollama": {"ok","url","versao","erro"}, "modelos": [{"nome","tamanho","ferramentas": bool,"pensa": bool}], "execucao": {"id","estado"} | null, "aula": resumo}
+- `POST /api/execucoes` {pedido, modelo, pensar, temperatura?, contexto?, max_voltas?} -> 201 {"id"} | 409 se já há uma rodando
+- `GET /api/execucoes/<id>/eventos` -> SSE (`data: <json>\n\n`); reenvia desde o começo ou a partir de `?desde=seq`; termina após `fim`
+- `POST /api/execucoes/<id>/cancelar` -> 200; fecha a conexão com o Ollama para parar a geração de verdade
+- `GET /api/aula` -> {resumo, ndjson}
+- `GET /api/aula/baixar` -> deck.ndjson como anexo
+- `POST /api/aula/nova` -> aula vazia (409 se rodando)
+- `POST /api/aula/desfazer` -> volta ao estado anterior à última execução
+- `POST /api/aula/salvar` {nome} -> grava `<raiz>/projetos/<slug>/deck.ndjson` (raiz = --raiz ou a pasta do harness); nunca sobrescreve sem {"substituir": true}
+Erros: {"erro": "frase em português"}.
+
+- `POST /api/aula/carregar` {ndjson, slide} -> passa a trabalhar sobre a apresentação enviada
+
+Sessões: cada apresentação tem a sua aula, execução e pilha de desfazer. Informe `"sessao"` no corpo dos POSTs
+ou `?sessao=` nos GETs (sem isso, vale a sessão `padrao`). O 409 vale por sessão. No máximo `--simultaneas`
+execuções rodam ao mesmo tempo; as demais ficam `na-fila` e emitem `fila` {posicao} até chegar a vez.
+
+Um pedido novo continua sobre a aula atual. Segurança: recusar Host que não seja 127.0.0.1/localhost e POST com Origin
+estrangeiro ou Content-Type diferente de application/json. URL do Ollama: env OLLAMA_URL, padrão http://127.0.0.1:11434.
+Rodar: `python3 -m harness.servidor`.
