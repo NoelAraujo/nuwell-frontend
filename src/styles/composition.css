@@ -353,6 +353,12 @@
     padding-inline: 12px;
   }
 }
+/* Celular: "Projetos" fica só com o ícone, para Refazer não cobrir a engrenagem. */
+@media (max-width: 440px) {
+  .composition .header-back-projects span {
+    display: none;
+  }
+}
 @media (max-width: 800px) {
   .composition .editor-header {
     grid-template-columns: minmax(0, 1fr) auto;

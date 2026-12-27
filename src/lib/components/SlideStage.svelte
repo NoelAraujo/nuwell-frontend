@@ -40,6 +40,7 @@
   import StageFreeOverlay from './StageFreeOverlay.svelte';
   import BlockCatalogPalette, { registrarRecenteBloco } from './BlockCatalogPalette.svelte';
   import { NOME_DO_TIPO } from '../deck/catalogo';
+  import { compilarPosicoesParaGrade } from '../deck/layoutLivre';
   import { ranquearLayoutsPorEntropia } from '../deck/entropia/ranquearLayouts';
   import { podeUnificarBlocos } from '../deck/unificarBlocos';
   import { ordenarBlocosVisualmente, type ModoAlinhamentoBlocos, type PosicaoLivre } from '../deck/layoutLivre';
@@ -187,6 +188,10 @@
   let cursorArmadoPos = $state<{ x: number; y: number } | null>(null);
 
   const temRascunhoLivre = $derived((altLSnapshot ?? editor.slide).blocks.some((b) => Boolean(b.pos)));
+
+  const gradeDoRascunho = $derived(
+    altLDockAberto && temRascunhoLivre ? compilarPosicoesParaGrade((altLSnapshot ?? editor.slide).blocks) : null,
+  );
 
   const layoutsRanqueados = $derived(
     altLDockAberto
@@ -689,8 +694,10 @@
       if (multiSelectedIds.length > 0) {
         event.preventDefault();
         multiSelectedIds = [];
+        return;
       }
-      return;
+      // Menu do bloco aberto: o Esc é dele. Sem nada aberto, segue para soltar o bloco selecionado.
+      if (event.defaultPrevented || document.querySelector('.block-tools-menu')) return;
     }
     const alvoTexto =
       document.activeElement instanceof HTMLElement &&
@@ -753,6 +760,7 @@
       event.preventDefault();
       toolTarget = null;
       selecaoSemContorno = editor.selectedBlock;
+      document.querySelector<HTMLElement>(`#main-preview [data-block="${bloco.id}"]`)?.focus({ preventScroll: true });
       return true;
     }
     const passo = event.shiftKey ? 5 : 1;
@@ -1896,6 +1904,7 @@
       extras={layoutsRanqueados.extras}
       ativo={editor.slide.layout}
       temRascunho={temRascunhoLivre}
+      gradeRascunho={gradeDoRascunho}
       rascunhoAtivo={rascunhoAtivoDock}
       onpreview={preverLayoutAltL}
       onconfirm={confirmarLayoutAltL}

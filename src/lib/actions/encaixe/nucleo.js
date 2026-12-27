@@ -218,6 +218,20 @@ export function buscarMaiorFator(cabe, teto) {
 }
 
 /**
+ * Caixa com moldura: o título pode ter teto de zoom próprio (abaixo), diferente do corpo. A subida do corpo até o meio
+ * do título é medida em `em` do corpo, então precisa da razão entre os dois para o filete continuar no meio do título.
+ */
+export function alinharMoldura(raiz) {
+  if (raiz.dataset.boxVisual !== 'moldura') return;
+  const titulo = raiz.querySelector(':scope > h2');
+  const corpo = raiz.querySelector(':scope > .caixa-corpo');
+  if (!titulo || !corpo) return;
+  const razao = (Number(titulo.style.zoom) || 1) / (Number(corpo.style.zoom) || 1);
+  if (razao === 1) corpo.style.removeProperty('--caixa-razao-titulo');
+  else corpo.style.setProperty('--caixa-razao-titulo', String(razao));
+}
+
+/**
  * Encaixa o bloco `raiz`: escolhe o `zoom` dos filhos diretos para o conteúdo caber (docs/ENCAIXE-DE-CONTEUDO.md).
  *
  * Duas etapas. Primeiro, o filho com texto de uma linha só cortado (o título da moldura da caixa) ganha um teto próprio:
@@ -236,6 +250,7 @@ export function encaixarBloco(raiz, { vertical = true, teto = 1, originais = new
     filhos.forEach((filho, i) => {
       filho.style.zoom = String(Math.min(fator, tetos[i]) * base[i]);
     });
+    alinharMoldura(raiz);
   };
   aplicar(teto);
   filhos.forEach((filho, i) => {
@@ -246,6 +261,7 @@ export function encaixarBloco(raiz, { vertical = true, teto = 1, originais = new
     }, teto);
     filho.style.zoom = String(tetos[i] * base[i]);
   });
+  alinharMoldura(raiz);
   if (medida.cabe()) return teto;
   const fator = buscarMaiorFator((tentativa) => {
     aplicar(tentativa);

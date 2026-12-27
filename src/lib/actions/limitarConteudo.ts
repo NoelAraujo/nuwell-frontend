@@ -1,6 +1,6 @@
 import { criarControleDeOscilacao } from './encaixe/controleDeOscilacao';
 import { FLUTUANTES, medirTransbordo } from './encaixe/medidorDeTransbordo';
-import { encaixarBloco } from './encaixe/nucleo.js';
+import { alinharMoldura, encaixarBloco } from './encaixe/nucleo.js';
 
 const VARIAVEIS_ESCALA = ['--deck-content-scale', '--deck-slide-content-scale'];
 
@@ -25,6 +25,7 @@ export function limitarConteudo(
   function restore() {
     for (const [element, zoom] of original) element.style.zoom = zoom;
     original.clear();
+    alinharMoldura(root);
   }
   function agendarMedicao() {
     if (!disposed && !frame) frame = requestAnimationFrame(fit);

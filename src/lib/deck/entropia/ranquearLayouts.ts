@@ -1,6 +1,6 @@
 import { LAYOUTS } from '../../data/layouts.ts';
-import type { LayoutKey, Slide } from '../../types.ts';
-import { retangulos } from '../grade.ts';
+import type { Block, LayoutKey, Slide } from '../../types.ts';
+import { retangulos, type Grade } from '../grade.ts';
 import { ordenarBlocosVisualmente } from '../layoutLivre.ts';
 import { gradeDoLayout, paresDeLeitura } from '../presets.ts';
 import { avaliarEntropiaSlide } from './index.ts';
@@ -18,9 +18,30 @@ const NOME_POR_LAYOUT = new Map<LayoutKey, string>(LAYOUTS.map((layout) => [layo
 
 const nivelSobControle = (nivel: NivelAlertaEntropia): boolean => nivel === 'simples' || nivel === 'ok';
 
+/** Quanto a grade foge do que foi desenhado: posição e largura médias de cada bloco (0 = igual). */
+function distanciaDoDesenho(grade: Grade, desenhados: readonly Block[]): number {
+  const caixas = retangulos(grade);
+  const ate = (pesos: number[], n: number) =>
+    pesos.slice(0, n).reduce((a, v) => a + v, 0) / (pesos.reduce((a, v) => a + v, 0) || 1);
+  let soma = 0;
+  for (const bloco of desenhados) {
+    const caixa = caixas.get(bloco.id);
+    if (!caixa) return Infinity;
+    const [x, y, w, h] = bloco.pos!;
+    const esquerda = ate(grade.colunas, caixa.c0);
+    const direita = ate(grade.colunas, caixa.c1);
+    const meioY = (ate(grade.linhas, caixa.l0) + ate(grade.linhas, caixa.l1)) / 2;
+    soma +=
+      Math.abs((esquerda + direita) / 2 - (x + w / 2) / 100) +
+      Math.abs(meioY - (y + h / 2) / 100) +
+      Math.abs(direita - esquerda - w / 100) / 2;
+  }
+  return soma / desenhados.length;
+}
+
 /**
  * Simula cada layout candidato sobre os blocos do slide (sem mutar o slide original),
- * prioriza pares de leitura intactos e desempata pela menor entropia
+ * prioriza pares de leitura intactos, depois a semelhança com as posições desenhadas, e desempata pela menor entropia
  * (mais sob controle) e separa `top4` e `extras`.
  */
 export function ranquearLayoutsPorEntropia(
@@ -32,6 +53,8 @@ export function ranquearLayoutsPorEntropia(
   const ordem = blocos.map((b) => b.id);
   const pares = paresDeLeitura(blocos, ordem);
   const idiomaAvaliacao = opcoes?.idioma === 'en' ? 'en-US' : 'pt-BR';
+  // Só há desenho a respeitar quando o professor posicionou pelo menos dois blocos.
+  const desenhados = blocos.filter((b) => b.pos);
   const chavesBrutas = opcoes?.candidatos ?? LAYOUTS.map((layout) => layout.key);
 
   const chavesUnicas: LayoutKey[] = [];
@@ -68,11 +91,15 @@ export function ranquearLayoutsPorEntropia(
       nome: NOME_POR_LAYOUT.get(key) ?? key,
       score: resultado.score,
       separados,
+      // Em faixas, para que layouts quase iguais ao desenho se decidam pela entropia.
+      distancia: desenhados.length < 2 ? 0 : Math.round(distanciaDoDesenho(gradeSimulada, desenhados) * 20),
       nivel: resultado.nivel,
     };
   });
 
-  avaliados.sort((a, b) => a.separados - b.separados || a.score - b.score || a.indice - b.indice);
+  avaliados.sort(
+    (a, b) => a.separados - b.separados || a.distancia - b.distancia || a.score - b.score || a.indice - b.indice,
+  );
 
   const top4: LayoutRanqueado[] = avaliados.slice(0, 4).map(({ key, nome, score, nivel, separados }) => ({
     key,

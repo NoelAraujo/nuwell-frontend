@@ -382,6 +382,11 @@
 </div>
 
 <style>
+  /* Em slide com rolagem a linha cresce com o conteúdo: sem piso, o grafo ficava com altura zero. */
+  :global([data-rolagem]) .grafos-bloco {
+    min-height: 180px;
+  }
+
   .grafos-bloco {
     position: relative;
     width: 100%;

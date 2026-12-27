@@ -34,12 +34,18 @@
     if (temAlgoParaMostrar(deteccao)) formula.dataset.equacaoAcao = '';
   }
 
+  const ESPERA_DO_SEGUNDO_CLIQUE_MS = 300;
+
   async function clicou(evento: MouseEvent) {
     const formula = formulaDo(evento);
     if (!formula || evento.button !== 0 || evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey) return;
     if (!window.getSelection()?.isCollapsed) return;
     const latex = formula.dataset.equacaoLatex ?? '';
     const atual = ++pedido;
+    // Duplo clique edita o bloco: o menu só abre se o segundo clique não vier.
+    if (evento.detail > 1) return;
+    await new Promise((resolve) => setTimeout(resolve, ESPERA_DO_SEGUNDO_CLIQUE_MS));
+    if (atual !== pedido) return;
     const deteccao = await detectarNoTexto(latex);
     if (atual !== pedido || !temAlgoParaMostrar(deteccao)) return;
     menu = { deteccao, latex, x: evento.clientX, y: evento.clientY };

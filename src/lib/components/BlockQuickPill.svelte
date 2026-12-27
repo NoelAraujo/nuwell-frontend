@@ -571,6 +571,14 @@
       visibility 0s linear 420ms;
   }
 
+  /* Tela estreita: a barra quebra em linhas em vez de sair da janela. */
+  @media (max-width: 560px) {
+    .block-quick-pill {
+      flex-wrap: wrap;
+      max-width: calc(100vw - 96px);
+    }
+  }
+
   .block-quick-pill:active {
     cursor: grabbing;
   }

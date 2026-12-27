@@ -15,7 +15,17 @@ import type { Block, BlockId, BlockType, Slide } from '../types.ts';
 /** Retângulo livre em porcentagem do slide: `[x, y, w, h]` (`0..100`). */
 export type PosicaoLivre = [number, number, number, number];
 
-export type ModoAlinhamentoBlocos = 'topo' | 'centroVertical' | 'base' | 'esquerda' | 'centroHorizontal' | 'direita' | 'largura' | 'altura' | 'distribuirHorizontal' | 'distribuirVertical';
+export type ModoAlinhamentoBlocos =
+  | 'topo'
+  | 'centroVertical'
+  | 'base'
+  | 'esquerda'
+  | 'centroHorizontal'
+  | 'direita'
+  | 'largura'
+  | 'altura'
+  | 'distribuirHorizontal'
+  | 'distribuirVertical';
 
 /** Alinha posições em torno da caixa envolvente; distribuição exige três blocos. */
 export function alinharBlocos(posicoes: ReadonlyArray<PosicaoLivre>, modo: ModoAlinhamentoBlocos): PosicaoLivre[] {
@@ -185,6 +195,9 @@ export function dividirTextoInteligente(texto: string): { primeiro: string; segu
   };
 }
 
+const MAX_COLUNAS_DO_RASCUNHO = 4;
+const somar = (valores: number[]): number => valores.reduce((total, v) => total + v, 0);
+
 interface BlocoPosicionado {
   id: BlockId;
   type: BlockType;
@@ -215,7 +228,7 @@ const sobreposicaoVertical = (a: PosicaoLivre, b: PosicaoLivre): boolean => {
  * - Ignora blocos `pinned`.
  * - Coloca `titulo` (ou bloco largo no topo `y < 14 && w > 45`) como faixa superior.
  * - Agrupa silenciosamente blocos próximos verticalmente em linhas.
- * - Separa esquerda/direita respeitando proporção aproximada limitada a `0.36..0.64`.
+ * - Blocos lado a lado viram colunas (até 4), com larguras aproximadas às do rascunho.
  */
 export function compilarPosicoesParaGrade(
   blocos: ReadonlyArray<{ id: BlockId; type: BlockType; pos?: PosicaoLivre; pinned?: boolean }>,
@@ -267,53 +280,39 @@ export function compilarPosicoesParaGrade(
     }
   }
 
-  // Converte cada faixa em uma ou mais linhas de 1 ou 2 blocos (ordenados esquerda → direita).
+  // Cada faixa vira uma linha, ordenada da esquerda para a direita; acima de 4 blocos ela quebra.
   const linhasCorpo: BlocoPosicionado[][] = [];
   for (const faixa of faixas) {
     const ordenadosX = [...faixa].sort((a, b) => a.pos[0] - b.pos[0] || a.pos[1] - b.pos[1]);
-    if (ordenadosX.length <= 2) {
-      linhasCorpo.push(ordenadosX);
-    } else {
-      for (let i = 0; i < ordenadosX.length; i += 2) {
-        linhasCorpo.push(ordenadosX.slice(i, i + 2));
-      }
+    for (let i = 0; i < ordenadosX.length; i += MAX_COLUNAS_DO_RASCUNHO) {
+      linhasCorpo.push(ordenadosX.slice(i, i + MAX_COLUNAS_DO_RASCUNHO));
     }
   }
 
-  const paresDuplos = linhasCorpo.filter((linha) => linha.length === 2);
-  const temDuasColunas = paresDuplos.length > 0;
-
-  let colunas: number[];
-  if (temDuasColunas) {
-    let somaFracaoEsq = 0;
-    for (const [esq, dir] of paresDuplos) {
-      const somaLarg = Math.max(1, esq!.pos[2] + dir!.pos[2]);
-      somaFracaoEsq += esq!.pos[2] / somaLarg;
-    }
-    const fracaoEsq = limitar(somaFracaoEsq / paresDuplos.length, 0.36, 0.64);
-    colunas = [arredondar2(fracaoEsq * 2), arredondar2((1 - fracaoEsq) * 2)];
-  } else {
-    colunas = [1];
-  }
+  // Larguras tiradas das linhas cheias, sem deixar uma coluna muito longe da divisão igual.
+  const total = Math.max(1, ...linhasCorpo.map((linha) => linha.length));
+  const cheias = linhasCorpo.filter((linha) => linha.length === total);
+  const colunas = Array.from({ length: total }, (_, c) => {
+    if (total === 1) return 1;
+    const fracao =
+      somar(cheias.map((linha) => linha[c]!.pos[2] / Math.max(1, somar(linha.map((b) => b.pos[2]))))) / cheias.length;
+    return arredondar2(limitar(fracao, 0.72 / total, 1.28 / total) * total);
+  });
+  // Uma linha com menos blocos que colunas reparte as colunas entre eles.
+  const repartir = (linha: BlocoPosicionado[]): string[] =>
+    Array.from({ length: total }, (_, c) => linha[Math.floor((c * linha.length) / total)]!.id);
 
   const areas: string[][] = [];
   const linhas: number[] = [];
 
   if (faixaSuperior) {
-    areas.push(temDuasColunas ? [faixaSuperior.id, faixaSuperior.id] : [faixaSuperior.id]);
+    areas.push(repartir([faixaSuperior]));
     linhas.push(pesoLinhaBloco(faixaSuperior));
   }
 
   for (const linha of linhasCorpo) {
-    if (linha.length === 2) {
-      const [esq, dir] = linha;
-      areas.push([esq!.id, dir!.id]);
-      linhas.push(Math.max(pesoLinhaBloco(esq!), pesoLinhaBloco(dir!)));
-    } else {
-      const unico = linha[0]!;
-      areas.push(temDuasColunas ? [unico.id, unico.id] : [unico.id]);
-      linhas.push(pesoLinhaBloco(unico));
-    }
+    areas.push(repartir(linha));
+    linhas.push(Math.max(...linha.map(pesoLinhaBloco)));
   }
 
   const grade: Grade = { colunas, linhas, areas };
@@ -438,12 +437,7 @@ function caixaGradeParaPos(caixa: Retangulo, grade: Grade): PosicaoLivre {
   const y0 = linOffsets[l0]!;
   const y1 = linOffsets[l1]!;
 
-  return [
-    (x0 / somaCols) * 100,
-    (y0 / somaLins) * 100,
-    ((x1 - x0) / somaCols) * 100,
-    ((y1 - y0) / somaLins) * 100,
-  ];
+  return [(x0 / somaCols) * 100, (y0 / somaLins) * 100, ((x1 - x0) / somaCols) * 100, ((y1 - y0) / somaLins) * 100];
 }
 
 /**
@@ -456,9 +450,10 @@ function caixaGradeParaPos(caixa: Retangulo, grade: Grade): PosicaoLivre {
  *   agrupa em faixas horizontais por `sobreposicaoVertical`, ordena faixas por `min(y)`
  *   crescente e, dentro de cada faixa, por `x` crescente (desempate por `y`).
  */
-export function ordenarBlocosVisualmente(
-  slide: Pick<Slide, 'blocks' | 'grid'>,
-): { visiveis: Block[]; ocultos: Block[] } {
+export function ordenarBlocosVisualmente(slide: Pick<Slide, 'blocks' | 'grid'>): {
+  visiveis: Block[];
+  ocultos: Block[];
+} {
   const areas = retangulos(slide.grid);
   const visiveisBrutos: Block[] = [];
   const ocultos: Block[] = [];

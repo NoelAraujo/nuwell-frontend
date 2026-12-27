@@ -47,11 +47,6 @@
 
   const MINIATURAS_CACHE: Partial<Record<LayoutKey, MiniRect[]>> = {};
 
-  const MINIATURA_RASCUNHO: MiniRect[] = [
-    { x: 0.8, y: 1.0, w: 19.6, h: 7.4 },
-    { x: 22.0, y: 1.0, w: 13.2, h: 11.6 },
-    { x: 3.6, y: 10.0, w: 16.8, h: 9.0 },
-  ];
 
   const RASCUNHO_ID = '__rascunho__' as const;
   type ItemKey = LayoutKey | typeof RASCUNHO_ID;
@@ -80,6 +75,8 @@
     extras: LayoutRanqueado[];
     ativo: LayoutKey;
     temRascunho?: boolean;
+    /** A grade que o "Meu Rascunho" aplicaria, para a miniatura mostrar o desenho real. */
+    gradeRascunho?: Grade | null;
     rascunhoAtivo?: boolean;
     onpreview: (key: LayoutKey) => void;
     onconfirm: (key: LayoutKey) => void;
@@ -94,6 +91,7 @@
     extras,
     ativo,
     temRascunho = false,
+    gradeRascunho = null,
     rascunhoAtivo,
     onpreview,
     onconfirm,
@@ -374,7 +372,7 @@
   >
     <span class="alt-l-dot" aria-hidden="true"></span>
     <svg class="alt-l-mini" viewBox="0 0 36 20" aria-hidden="true">
-      {#each MINIATURA_RASCUNHO as rect, i (i)}
+      {#each gradeRascunho ? calcularMiniatura(gradeRascunho) : [] as rect, i (i)}
         <rect
           x={rect.x.toFixed(1)}
           y={rect.y.toFixed(1)}

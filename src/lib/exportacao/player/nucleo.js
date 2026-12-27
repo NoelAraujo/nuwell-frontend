@@ -175,6 +175,7 @@
         filho.style.zoom = filho.getAttribute('data-nw-zoom');
         capturados.set(filho, Number(filho.getAttribute('data-nw-zoom')) || 1);
       });
+      encaixe.alinharMoldura(bloco);
       if (!bloco.clientWidth || !bloco.clientHeight) return false;
       // Outro navegador ou outra máquina pode desenhar o texto um pouco mais largo que o editor: uma linha a
       // mais e o texto passava da caixa. Confere o capturado e, se não couber, encolhe a partir dele.
@@ -190,6 +191,7 @@
       originais.set(filho, Number(base) || 1);
       filho.style.zoom = base;
     });
+    encaixe.alinharMoldura(bloco);
     if (!bloco.clientWidth || !bloco.clientHeight) return false;
     medidor = encaixe.medirTransbordo(bloco, { vertical: vertical });
     if (!medidor.cabe())

@@ -410,6 +410,9 @@
         document.getElementById(entry.target) ??
         (entry.section === 'animation' ? document.getElementById('global-animation-options') : null);
       const control = target?.querySelector<HTMLElement>('select, input, button') ?? target;
+      // Controle dentro de uma seção recolhida não recebe foco sem abri-la.
+      const recolhida = target?.closest('details');
+      if (recolhida) recolhida.open = true;
       control?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       const surface =

@@ -32,7 +32,7 @@ export interface ScriptsPlayerHtml {
  */
 export function comoScriptDeEncaixe(modulo: string): string {
   const corpo = modulo.replace(/^export (?=(?:async )?function |const |let )/gm, '');
-  return `(function () {\n${corpo}\nwindow.__NUWELL_ENCAIXE__ = { medirTransbordo: medirTransbordo, encaixarBloco: encaixarBloco, encaixarLegenda: encaixarLegenda, encaixarImagemNoQuadro: encaixarImagemNoQuadro };\n})();`;
+  return `(function () {\n${corpo}\nwindow.__NUWELL_ENCAIXE__ = { medirTransbordo: medirTransbordo, encaixarBloco: encaixarBloco, alinharMoldura: alinharMoldura, encaixarLegenda: encaixarLegenda, encaixarImagemNoQuadro: encaixarImagemNoQuadro };\n})();`;
 }
 
 export interface SlideHtmlCapturado {

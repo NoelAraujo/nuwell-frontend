@@ -18,6 +18,9 @@ export declare function medirTransbordo(raiz: HTMLElement, opcoes?: { vertical?:
 /** Maior fator (0–`teto`) em que o conteúdo cabe. `cabe` aplica o fator e diz se coube. */
 export declare function buscarMaiorFator(cabe: (fator: number) => boolean, teto: number): number;
 
+/** Ajusta a subida do corpo da caixa com moldura quando título e corpo têm zooms diferentes. */
+export declare function alinharMoldura(raiz: HTMLElement): void;
+
 /**
  * Encaixa o bloco: teto próprio para o filho com linha cortada e um fator comum para todos (ver `nucleo.js`).
  * Devolve o fator comum.

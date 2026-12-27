@@ -172,7 +172,7 @@ export function buildSearchIndex({
         theme: 'aparência tema claro escuro sistema system automático accent cor destaque idioma language',
         workspace: 'editor área edição zoom mesa slides filmstrip miniaturas entropia densidade',
         advanced:
-          'avançado advanced sobre about versão version pdf normalizar auto-embed execução código unkernel erofs judge0 changelog licença',
+          'avançado advanced sobre about versão version pdf normalizar auto-embed execução código judge0 changelog licença',
       } satisfies Record<Section, string>
     )[sectionKey],
   }));
@@ -548,12 +548,6 @@ export function buildSearchIndex({
       label: t('settings.searchAutoEmbed'),
       target: 'global-auto-embed',
       terms: 'embed auto-embed url link vídeo video imagem image mídia media',
-    },
-    {
-      section: 'advanced',
-      label: t('settings.searchUnkernel'),
-      target: 'global-unkernel-code',
-      terms: 'linux unkernel kernel shell erofs wasm execução local compilador compilers',
     },
     {
       section: 'advanced',

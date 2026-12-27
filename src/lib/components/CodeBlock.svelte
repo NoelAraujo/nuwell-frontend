@@ -57,6 +57,8 @@
   const codeId = $props.id();
   const menuId = `${codeId}-menu`;
   let compactOverride = $state<boolean | null>(null);
+  /** Quem usou "Expandir" continua com o botão para recolher, mesmo com a escolha já gravada no bloco. */
+  let alternouCompacto = $state(false);
   let lineNumbersOverride = $state<boolean | null>(null);
   let softWrapOverride = $state<boolean | null>(null);
   let copyStatus = $state<'idle' | 'copied' | 'failed'>('idle');
@@ -103,6 +105,7 @@
 
   function alternarCompacto() {
     const proximo = !isCompact;
+    alternouCompacto = true;
     if (onviewchange) {
       compactOverride = null;
       onviewchange({ compacto: proximo });
@@ -507,7 +510,7 @@
           <Icon name="play" /><span>{t('action.run')}</span>
         </button>
       {/if}
-      {#if interactive && !forceExpanded && (isCompact || compactOverride !== null)}
+      {#if interactive && !forceExpanded && (isCompact || alternouCompacto)}
         <button
           type="button"
           class="deck-code-action"

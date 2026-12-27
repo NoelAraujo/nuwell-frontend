@@ -2331,8 +2331,8 @@
     flex: 1 1 auto;
     min-height: 0;
     border: max(1px, 0.04em) solid var(--caixa-cor);
-    padding: calc(var(--deck-font-subtitulo) * 0.625 + 0.1em) 0.7em 0.45em;
-    margin-top: calc(var(--deck-font-subtitulo) * -0.625);
+    padding: calc(var(--deck-font-subtitulo) * 0.625 * var(--caixa-razao-titulo, 1) + 0.1em) 0.7em 0.45em;
+    margin-top: calc(var(--deck-font-subtitulo) * -0.625 * var(--caixa-razao-titulo, 1));
   }
   .d-box[data-box-visual='moldura'] > .caixa-corpo:first-child {
     margin-top: 0;
