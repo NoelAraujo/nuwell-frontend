@@ -4,6 +4,7 @@
   import { sessaoEstudio } from '../sessao.svelte';
   import { idioma } from '../../state/idioma.svelte';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import type { LadoComparacao, PontoComparacao } from '../../blocos/comparacao/modelo';
   let { ferramenta }: { ferramenta: string } = $props();
   const pt = (a: string, b: string) => (idioma.atual === 'en-US' ? b : a);
@@ -98,26 +99,28 @@
             </label>{/if}
         {/if}
       {/each}
-      <label class="studio-control-field">
-        <span>{pt('Nome da camada', 'Layer name')}</span><input
-          maxlength="80"
-          value={camada.nome}
-          oninput={(e) => ui.alterarCamada({ nome: e.currentTarget.value })}
-        />
-      </label>
-      <label class="studio-control-field">
-        <span>{pt('Descrição da imagem', 'Image description')}</span><textarea
-          maxlength="2000"
-          value={camada.descricao}
-          oninput={(e) => ui.alterarCamada({ descricao: e.currentTarget.value })}></textarea>
-      </label>
-      <label class="studio-control-field">
-        <span>{pt('Crédito da imagem', 'Image credit')}</span><input
-          maxlength="500"
-          value={camada.credito}
-          oninput={(e) => ui.alterarCamada({ credito: e.currentTarget.value })}
-        />
-      </label>
+      <SettingsDisclosure title={pt('Descrição e crédito', 'Description and credit')}>
+        <label class="studio-control-field">
+          <span>{pt('Nome da camada', 'Layer name')}</span><input
+            maxlength="80"
+            value={camada.nome}
+            oninput={(e) => ui.alterarCamada({ nome: e.currentTarget.value })}
+          />
+        </label>
+        <label class="studio-control-field">
+          <span>{pt('Descrição da imagem', 'Image description')}</span><textarea
+            maxlength="2000"
+            value={camada.descricao}
+            oninput={(e) => ui.alterarCamada({ descricao: e.currentTarget.value })}></textarea>
+        </label>
+        <label class="studio-control-field">
+          <span>{pt('Crédito da imagem', 'Image credit')}</span><input
+            maxlength="500"
+            value={camada.credito}
+            oninput={(e) => ui.alterarCamada({ credito: e.currentTarget.value })}
+          />
+        </label>
+      </SettingsDisclosure>
     {:else if ferramenta === 'comparisonAlign'}
       <label class="studio-control-check studio-control-switch comparison-check">
         <span>{pt('Sobreposição transparente para alinhar', 'Transparent overlay for alignment')}</span>
@@ -159,29 +162,33 @@
         format={percent}
         oninput={(v) => ui.alterarTransformacao({ ampliacao: v / 100 })}
       />
-      <SettingsSlider
-        id="comparison-x"
-        label={pt('Posição horizontal', 'Horizontal position')}
-        min={-50}
-        max={50}
-        step={1}
-        value={camada.transformacao.deslocamento.x * 100}
-        format={percent}
-        oninput={(v) => ui.alterarTransformacao({ deslocamento: { ...camada.transformacao.deslocamento, x: v / 100 } })}
-      />
-      <SettingsSlider
-        id="comparison-y"
-        label={pt('Posição vertical', 'Vertical position')}
-        min={-50}
-        max={50}
-        step={1}
-        value={camada.transformacao.deslocamento.y * 100}
-        format={percent}
-        oninput={(v) => ui.alterarTransformacao({ deslocamento: { ...camada.transformacao.deslocamento, y: v / 100 } })}
-      />
-      <button type="button" onclick={() => ui.redefinirEnquadramento()}>
-        {pt('Redefinir enquadramento desta camada', 'Reset this layer framing')}
-      </button>
+      <SettingsDisclosure title={pt('Posição fina', 'Fine positioning')}>
+        <SettingsSlider
+          id="comparison-x"
+          label={pt('Posição horizontal', 'Horizontal position')}
+          min={-50}
+          max={50}
+          step={1}
+          value={camada.transformacao.deslocamento.x * 100}
+          format={percent}
+          oninput={(v) =>
+            ui.alterarTransformacao({ deslocamento: { ...camada.transformacao.deslocamento, x: v / 100 } })}
+        />
+        <SettingsSlider
+          id="comparison-y"
+          label={pt('Posição vertical', 'Vertical position')}
+          min={-50}
+          max={50}
+          step={1}
+          value={camada.transformacao.deslocamento.y * 100}
+          format={percent}
+          oninput={(v) =>
+            ui.alterarTransformacao({ deslocamento: { ...camada.transformacao.deslocamento, y: v / 100 } })}
+        />
+        <button type="button" onclick={() => ui.redefinirEnquadramento()}>
+          {pt('Redefinir enquadramento desta camada', 'Reset this layer framing')}
+        </button>
+      </SettingsDisclosure>
     {:else if ferramenta === 'comparisonNotes'}
       <label class="studio-control-check studio-control-switch comparison-check">
         <span>{pt('Mostrar só esta camada para anotar', 'Isolate this layer to annotate')}</span>
@@ -243,27 +250,31 @@
             value={nota.texto}
             oninput={(e) => ui.alterarAnotacao({ texto: e.currentTarget.value })}></textarea>
         </label>
-        {#each ['ponto', 'caixa'] as tipo (tipo)}
-          <h4>{tipo === 'ponto' ? pt('Ponto na imagem', 'Image anchor') : pt('Caixa no quadro', 'Label in frame')}</h4>
-          <div class="studio-control-row">
-            {#each ['x', 'y'] as eixo (eixo)}<label class="studio-control-field">
-                <span>
-                  {eixo === 'x' ? pt('Horizontal (%)', 'Horizontal (%)') : pt('Vertical (%)', 'Vertical (%)')}
-                </span><input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={Math.round(nota[tipo as 'ponto' | 'caixa'][eixo as 'x' | 'y'] * 100)}
-                  oninput={(e) =>
-                    pontoCampo(tipo as 'ponto' | 'caixa', eixo as 'x' | 'y', Number(e.currentTarget.value))}
-                />
-              </label>{/each}
-          </div>
-        {/each}
-        <button type="button" onclick={() => ui.removerAnotacao()}>
-          {pt('Excluir anotação', 'Delete annotation')}
-        </button>
+        <SettingsDisclosure title={pt('Posições da anotação', 'Annotation positions')}>
+          {#each ['ponto', 'caixa'] as tipo (tipo)}
+            <h4>
+              {tipo === 'ponto' ? pt('Ponto na imagem', 'Image anchor') : pt('Caixa no quadro', 'Label in frame')}
+            </h4>
+            <div class="studio-control-row">
+              {#each ['x', 'y'] as eixo (eixo)}<label class="studio-control-field">
+                  <span>
+                    {eixo === 'x' ? pt('Horizontal (%)', 'Horizontal (%)') : pt('Vertical (%)', 'Vertical (%)')}
+                  </span><input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value={Math.round(nota[tipo as 'ponto' | 'caixa'][eixo as 'x' | 'y'] * 100)}
+                    oninput={(e) =>
+                      pontoCampo(tipo as 'ponto' | 'caixa', eixo as 'x' | 'y', Number(e.currentTarget.value))}
+                  />
+                </label>{/each}
+            </div>
+          {/each}
+          <button type="button" onclick={() => ui.removerAnotacao()}>
+            {pt('Excluir anotação', 'Delete annotation')}
+          </button>
+        </SettingsDisclosure>
       {/if}
     {:else if ferramenta === 'comparisonReveal'}
       <label class="studio-control-field">
@@ -305,17 +316,19 @@
           </option>
         </select>
       </label>
-      <SettingsSlider
-        id="comparison-duration"
-        label={pt('Duração', 'Duration')}
-        min={1}
-        max={30}
-        step={1}
-        value={dados.revelacao.duracao}
-        format={(v) => `${v} s`}
-        oninput={(v) => revelacao({ duracao: v })}
-      />
-      <button type="button" onclick={() => ui.teste++}>{pt('Testar apresentação', 'Preview presentation')}</button>
+      <SettingsDisclosure title={pt('Duração e teste', 'Duration and preview')}>
+        <SettingsSlider
+          id="comparison-duration"
+          label={pt('Duração', 'Duration')}
+          min={1}
+          max={30}
+          step={1}
+          value={dados.revelacao.duracao}
+          format={(v) => `${v} s`}
+          oninput={(v) => revelacao({ duracao: v })}
+        />
+        <button type="button" onclick={() => ui.teste++}>{pt('Testar apresentação', 'Preview presentation')}</button>
+      </SettingsDisclosure>
     {/if}
     {#if ui.ocupado}<p role="status" class="studio-control-note">
         {pt('Preparando ou salvando imagens…', 'Preparing or saving images…')}

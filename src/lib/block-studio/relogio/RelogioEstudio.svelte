@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
   import {
     DURACAO_MAX_RELOGIO,
@@ -108,77 +109,87 @@
         </div>
       </div>
 
-      <div class="relogio-sliders">
-        <SettingsSlider
-          id="relogio-min"
-          label={palavras.minutos}
-          min={0}
-          max={maxMinutos}
-          step={1}
-          value={minutos}
-          format={(v) => `${v} min`}
-          oninput={(v) => definirDuracao(v, segundos)}
-          onreset={totalSegundos !== DURACAO_PADRAO_RELOGIO
-            ? () => definirDuracao(DURACAO_PADRAO_RELOGIO / 60, 0)
-            : undefined}
-        />
-        <SettingsSlider
-          id="relogio-sec"
-          label={palavras.segundos}
-          min={0}
-          max={59}
-          step={1}
-          value={segundos}
-          format={(v) => `${v} s`}
-          oninput={(v) => definirDuracao(minutos, v)}
-        />
-      </div>
+      <SettingsDisclosure
+        title={ingles ? 'Exact duration' : 'Duração exata'}
+        summary={`${minutos} min${segundos ? ` ${segundos} s` : ''}`}
+      >
+        <div class="relogio-sliders">
+          <SettingsSlider
+            id="relogio-min"
+            label={palavras.minutos}
+            min={0}
+            max={maxMinutos}
+            step={1}
+            value={minutos}
+            format={(v) => `${v} min`}
+            oninput={(v) => definirDuracao(v, segundos)}
+            onreset={totalSegundos !== DURACAO_PADRAO_RELOGIO
+              ? () => definirDuracao(DURACAO_PADRAO_RELOGIO / 60, 0)
+              : undefined}
+          />
+          <SettingsSlider
+            id="relogio-sec"
+            label={palavras.segundos}
+            min={0}
+            max={59}
+            step={1}
+            value={segundos}
+            format={(v) => `${v} s`}
+            oninput={(v) => definirDuracao(minutos, v)}
+          />
+        </div>
+      </SettingsDisclosure>
     </div>
   {:else}
-    <div class="relogio-secao relogio-switches">
-      <div class="settings-row studio-switch-row relogio-switch-row">
-        <label for="relogio-sw-segundos"><b>{palavras.exibirSegundos}</b></label>
-        <button
-          id="relogio-sw-segundos"
-          type="button"
-          class="settings-switch studio-settings-switch"
-          role="switch"
-          aria-label={palavras.exibirSegundos}
-          aria-checked={dados.mostrarSegundos !== false}
-          onclick={() => atualizar({ mostrarSegundos: dados.mostrarSegundos === false })}
-        >
-          <span></span>
-        </button>
+    <SettingsDisclosure
+      title={ingles ? 'Display options' : 'Opções de exibição'}
+      summary={`${dados.mostrarSegundos !== false ? (ingles ? 'Seconds' : 'Segundos') : ''}${dados.mostrarData ? (dados.mostrarSegundos !== false ? ' · ' : '') + (ingles ? 'Date' : 'Data') : ''}${dados.formato12h ? (dados.mostrarSegundos !== false || dados.mostrarData ? ' · ' : '') + '12 h' : ''}`}
+    >
+      <div class="relogio-secao relogio-switches">
+        <div class="settings-row studio-switch-row relogio-switch-row">
+          <label for="relogio-sw-segundos"><b>{palavras.exibirSegundos}</b></label>
+          <button
+            id="relogio-sw-segundos"
+            type="button"
+            class="settings-switch studio-settings-switch"
+            role="switch"
+            aria-label={palavras.exibirSegundos}
+            aria-checked={dados.mostrarSegundos !== false}
+            onclick={() => atualizar({ mostrarSegundos: dados.mostrarSegundos === false })}
+          >
+            <span></span>
+          </button>
+        </div>
+        <div class="settings-row studio-switch-row relogio-switch-row">
+          <label for="relogio-sw-data"><b>{palavras.exibirData}</b></label>
+          <button
+            id="relogio-sw-data"
+            type="button"
+            class="settings-switch studio-settings-switch"
+            role="switch"
+            aria-label={palavras.exibirData}
+            aria-checked={Boolean(dados.mostrarData)}
+            onclick={() => (dados.mostrarData ? atualizar({}, ['mostrarData']) : atualizar({ mostrarData: true }))}
+          >
+            <span></span>
+          </button>
+        </div>
+        <div class="settings-row studio-switch-row relogio-switch-row">
+          <label for="relogio-sw-12h"><b>{palavras.formato12h}</b></label>
+          <button
+            id="relogio-sw-12h"
+            type="button"
+            class="settings-switch studio-settings-switch"
+            role="switch"
+            aria-label={palavras.formato12h}
+            aria-checked={Boolean(dados.formato12h)}
+            onclick={() => (dados.formato12h ? atualizar({}, ['formato12h']) : atualizar({ formato12h: true }))}
+          >
+            <span></span>
+          </button>
+        </div>
       </div>
-      <div class="settings-row studio-switch-row relogio-switch-row">
-        <label for="relogio-sw-data"><b>{palavras.exibirData}</b></label>
-        <button
-          id="relogio-sw-data"
-          type="button"
-          class="settings-switch studio-settings-switch"
-          role="switch"
-          aria-label={palavras.exibirData}
-          aria-checked={Boolean(dados.mostrarData)}
-          onclick={() => (dados.mostrarData ? atualizar({}, ['mostrarData']) : atualizar({ mostrarData: true }))}
-        >
-          <span></span>
-        </button>
-      </div>
-      <div class="settings-row studio-switch-row relogio-switch-row">
-        <label for="relogio-sw-12h"><b>{palavras.formato12h}</b></label>
-        <button
-          id="relogio-sw-12h"
-          type="button"
-          class="settings-switch studio-settings-switch"
-          role="switch"
-          aria-label={palavras.formato12h}
-          aria-checked={Boolean(dados.formato12h)}
-          onclick={() => (dados.formato12h ? atualizar({}, ['formato12h']) : atualizar({ formato12h: true }))}
-        >
-          <span></span>
-        </button>
-      </div>
-    </div>
+    </SettingsDisclosure>
   {/if}
 </div>
 

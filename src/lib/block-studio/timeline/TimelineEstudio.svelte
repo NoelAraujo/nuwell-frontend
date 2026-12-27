@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import { tick } from 'svelte';
   import ColorControl from '../../components/ColorControl.svelte';
   import Icon from '../../components/Icon.svelte';
@@ -442,57 +443,68 @@
             oninput={(event) => editar('titulo', event.currentTarget.value)}
           />
         </label>
-        <label class="studio-control-field" for={`timeline-texto-${atual}`}>
-          <b>{textos.texto}</b><textarea
-            id={`timeline-texto-${atual}`}
-            rows="3"
-            value={evento.texto ?? ''}
-            oninput={(event) => editar('texto', event.currentTarget.value)}></textarea>
-        </label>
-        <p class="studio-control-note">
-          {en
-            ? 'Titles and text support formulas and LaTeX formatting.'
-            : 'Títulos e textos aceitam fórmulas e formatação LaTeX.'}
-        </p>
-        <div class="studio-control-field">
-          <b>{textos.imagem}</b>
-          <input bind:this={arquivoInput} type="file" accept="image/*" hidden onchange={enviarArquivoImagem} />
-          <div class="timeline-imagem-acoes">
-            <button
-              type="button"
-              data-timeline-upload-image
-              onclick={() => arquivoInput?.click()}
-              disabled={enviandoImagem}
-            >
-              <Icon name="upload" />{enviandoImagem ? (en ? 'Uploading…' : 'Enviando…') : textos.enviarImagem}
-            </button>
-            {#if evento.imagem}
+        <SettingsDisclosure
+          title={en ? 'Event details' : 'Detalhes do evento'}
+          summary={[evento.texto?.trim(), evento.imagem].filter(Boolean).length
+            ? en
+              ? 'Configured'
+              : 'Configurado'
+            : en
+              ? 'Optional'
+              : 'Opcional'}
+        >
+          <label class="studio-control-field" for={`timeline-texto-${atual}`}>
+            <b>{textos.texto}</b><textarea
+              id={`timeline-texto-${atual}`}
+              rows="3"
+              value={evento.texto ?? ''}
+              oninput={(event) => editar('texto', event.currentTarget.value)}></textarea>
+          </label>
+          <p class="studio-control-note">
+            {en
+              ? 'Titles and text support formulas and LaTeX formatting.'
+              : 'Títulos e textos aceitam fórmulas e formatação LaTeX.'}
+          </p>
+          <div class="studio-control-field">
+            <b>{textos.imagem}</b>
+            <input bind:this={arquivoInput} type="file" accept="image/*" hidden onchange={enviarArquivoImagem} />
+            <div class="timeline-imagem-acoes">
               <button
                 type="button"
-                data-timeline-remove-image
-                onclick={() => {
-                  editar('imagem', '');
-                  editar('alt', '');
-                }}
+                data-timeline-upload-image
+                onclick={() => arquivoInput?.click()}
+                disabled={enviandoImagem}
               >
-                {textos.removerImagem}
+                <Icon name="upload" />{enviandoImagem ? (en ? 'Uploading…' : 'Enviando…') : textos.enviarImagem}
               </button>
+              {#if evento.imagem}
+                <button
+                  type="button"
+                  data-timeline-remove-image
+                  onclick={() => {
+                    editar('imagem', '');
+                    editar('alt', '');
+                  }}
+                >
+                  {textos.removerImagem}
+                </button>
+              {/if}
+            </div>
+            {#if imagemAtualUrl}
+              <img class="timeline-imagem-previa" src={imagemAtualUrl} alt={evento.alt ?? evento.titulo} />
+              <label class="studio-control-field" for={`timeline-alt-${atual}`}>
+                <b>{textos.alt}</b>
+                <input
+                  id={`timeline-alt-${atual}`}
+                  type="text"
+                  value={evento.alt ?? ''}
+                  oninput={(event) => editar('alt', event.currentTarget.value)}
+                />
+              </label>
             {/if}
+            {#if erroImagem}<p class="timeline-aviso" role="alert">{erroImagem}</p>{/if}
           </div>
-          {#if imagemAtualUrl}
-            <img class="timeline-imagem-previa" src={imagemAtualUrl} alt={evento.alt ?? evento.titulo} />
-            <label class="studio-control-field" for={`timeline-alt-${atual}`}>
-              <b>{textos.alt}</b>
-              <input
-                id={`timeline-alt-${atual}`}
-                type="text"
-                value={evento.alt ?? ''}
-                oninput={(event) => editar('alt', event.currentTarget.value)}
-              />
-            </label>
-          {/if}
-          {#if erroImagem}<p class="timeline-aviso" role="alert">{erroImagem}</p>{/if}
-        </div>
+        </SettingsDisclosure>
       </fieldset>
     {/if}
     {#if eventosAlteradosNaLinha && onrepartir}

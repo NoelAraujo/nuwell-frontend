@@ -1,5 +1,7 @@
 <script lang="ts">
   import { estadoEstudio } from '../../state/editorStudio.svelte';
+  import { idioma } from '../../state/idioma.svelte';
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import type { FerramentaEquacao } from './ui.svelte';
   import EquacaoAcoes from './EquacaoAcoes.svelte';
   import EquacaoConfig from './EquacaoConfig.svelte';
@@ -16,7 +18,9 @@
   {#if ferramenta === 'latex'}<EquacaoFerramentas />{/if}
 {:else if ferramenta === 'plot'}
   <EquacaoConfig />
-  <EquacaoAcoes />
+  <SettingsDisclosure title={idioma.atual === 'en-US' ? 'Generate and export' : 'Gerar e exportar'}>
+    <EquacaoAcoes />
+  </SettingsDisclosure>
 {:else if ferramenta === 'equationHeatmap'}
   <EquacaoHeatmapConfig />
 {:else if ferramenta === 'annotate'}

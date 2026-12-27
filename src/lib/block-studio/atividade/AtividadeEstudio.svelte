@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
   import {
     formatarDuracaoConfiguracao,
@@ -20,7 +21,12 @@
   import { resumoDoBloco } from '../../estrutura/estrutura';
   import { idLivre } from '../../deck/editar';
   import { idioma } from '../../state/idioma.svelte';
-  import { escreverSequencia, gabaritoDoAlgoritmo, lerSequencia, type TipoGabarito } from '../../blocos/atividade/sequenciaGrafo';
+  import {
+    escreverSequencia,
+    gabaritoDoAlgoritmo,
+    lerSequencia,
+    type TipoGabarito,
+  } from '../../blocos/atividade/sequenciaGrafo';
   import { completarDadosGrafos } from '../../blocos/grafos/modelo';
   import type { AlgoritmoGrafo } from '../../grafos/tipos';
   import { lerPreferenciasAtividade, salvarPreferenciasAtividade } from '../../state/preferenciasAtividade';
@@ -201,11 +207,41 @@
     referencias.flatMap((id) => candidatos.find((item) => item.id === id && item.type === 'grafos') ?? [])[0],
   );
   const OPCOES_DE_GABARITO = [
-    { id: 'bfs-ordem', algoritmo: 'BFS', tipo: 'ordem', pt: 'Busca em largura (BFS): ordem de visita', en: 'Breadth-first search (BFS): visit order' },
-    { id: 'bfs-caminho', algoritmo: 'BFS', tipo: 'caminho', pt: 'Busca em largura (BFS): caminho até o destino', en: 'Breadth-first search (BFS): path to target' },
-    { id: 'dfs-ordem', algoritmo: 'DFS', tipo: 'ordem', pt: 'Busca em profundidade (DFS): ordem de visita', en: 'Depth-first search (DFS): visit order' },
-    { id: 'dfs-caminho', algoritmo: 'DFS', tipo: 'caminho', pt: 'Busca em profundidade (DFS): caminho até o destino', en: 'Depth-first search (DFS): path to target' },
-    { id: 'dijkstra-caminho', algoritmo: 'Dijkstra', tipo: 'caminho', pt: 'Dijkstra: caminho de menor custo', en: 'Dijkstra: lowest-cost path' },
+    {
+      id: 'bfs-ordem',
+      algoritmo: 'BFS',
+      tipo: 'ordem',
+      pt: 'Busca em largura (BFS): ordem de visita',
+      en: 'Breadth-first search (BFS): visit order',
+    },
+    {
+      id: 'bfs-caminho',
+      algoritmo: 'BFS',
+      tipo: 'caminho',
+      pt: 'Busca em largura (BFS): caminho até o destino',
+      en: 'Breadth-first search (BFS): path to target',
+    },
+    {
+      id: 'dfs-ordem',
+      algoritmo: 'DFS',
+      tipo: 'ordem',
+      pt: 'Busca em profundidade (DFS): ordem de visita',
+      en: 'Depth-first search (DFS): visit order',
+    },
+    {
+      id: 'dfs-caminho',
+      algoritmo: 'DFS',
+      tipo: 'caminho',
+      pt: 'Busca em profundidade (DFS): caminho até o destino',
+      en: 'Depth-first search (DFS): path to target',
+    },
+    {
+      id: 'dijkstra-caminho',
+      algoritmo: 'Dijkstra',
+      tipo: 'caminho',
+      pt: 'Dijkstra: caminho de menor custo',
+      en: 'Dijkstra: lowest-cost path',
+    },
   ] as const;
   let erroGabarito = $state('');
 
@@ -424,61 +460,66 @@
         </span>
         <p class="atv-dica">{palavras.enunciadoDica}</p>
         {#if listaOrdenada.length === 0}<p class="atv-dica">{palavras.semBlocos}</p>{/if}
-        <ul class="atv-refs">
-          {#each listaOrdenada as item (item.id)}
-            {@const ligado = referencias.includes(item.id)}
-            {@const posicao = referencias.indexOf(item.id)}
-            <li class:is-ligado={ligado}>
-              <label class="atv-ref-info">
-                <input
-                  type="checkbox"
-                  role="switch"
-                  class="studio-switch-input"
-                  data-ref={item.id}
-                  checked={ligado}
-                  aria-label={`${palavras.vincular}: ${NOME_DO_TIPO[item.type]}`}
-                  onchange={(evento) => vincular(item.id, evento.currentTarget.checked)}
-                />
-                <span>
-                  <strong>
-                    {NOME_DO_TIPO[item.type]}{#if idsDosNovos.has(item.id)}
-                      <em>({palavras.novo})</em>{/if}
-                  </strong><small>{resumoDoBloco(item) || '—'}</small>
+        <SettingsDisclosure
+          title={en ? 'Blocks in the prompt' : 'Blocos no enunciado'}
+          summary={`${referencias.length} ${en ? 'linked' : 'vinculados'}`}
+        >
+          <ul class="atv-refs">
+            {#each listaOrdenada as item (item.id)}
+              {@const ligado = referencias.includes(item.id)}
+              {@const posicao = referencias.indexOf(item.id)}
+              <li class:is-ligado={ligado}>
+                <label class="atv-ref-info">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    class="studio-switch-input"
+                    data-ref={item.id}
+                    checked={ligado}
+                    aria-label={`${palavras.vincular}: ${NOME_DO_TIPO[item.type]}`}
+                    onchange={(evento) => vincular(item.id, evento.currentTarget.checked)}
+                  />
+                  <span>
+                    <strong>
+                      {NOME_DO_TIPO[item.type]}{#if idsDosNovos.has(item.id)}
+                        <em>({palavras.novo})</em>{/if}
+                    </strong><small>{resumoDoBloco(item) || '—'}</small>
+                  </span>
+                </label>
+                <span class="atv-ref-botoes">
+                  {#if ligado}
+                    <button
+                      type="button"
+                      aria-label={`${palavras.subir}: ${NOME_DO_TIPO[item.type]}`}
+                      title={palavras.subir}
+                      disabled={posicao === 0}
+                      onclick={() => mover(item.id, -1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`${palavras.descer}: ${NOME_DO_TIPO[item.type]}`}
+                      title={palavras.descer}
+                      disabled={posicao === referencias.length - 1}
+                      onclick={() => mover(item.id, 1)}
+                    >
+                      ↓
+                    </button>
+                  {/if}
+                  {#if idsDosNovos.has(item.id)}<button
+                      type="button"
+                      aria-label={palavras.remover}
+                      title={palavras.remover}
+                      onclick={() => removerNovo(item.id)}
+                    >
+                      ✕
+                    </button>{/if}
                 </span>
-              </label>
-              <span class="atv-ref-botoes">
-                {#if ligado}
-                  <button
-                    type="button"
-                    aria-label={`${palavras.subir}: ${NOME_DO_TIPO[item.type]}`}
-                    title={palavras.subir}
-                    disabled={posicao === 0}
-                    onclick={() => mover(item.id, -1)}
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`${palavras.descer}: ${NOME_DO_TIPO[item.type]}`}
-                    title={palavras.descer}
-                    disabled={posicao === referencias.length - 1}
-                    onclick={() => mover(item.id, 1)}
-                  >
-                    ↓
-                  </button>
-                {/if}
-                {#if idsDosNovos.has(item.id)}<button
-                    type="button"
-                    aria-label={palavras.remover}
-                    title={palavras.remover}
-                    onclick={() => removerNovo(item.id)}
-                  >
-                    ✕
-                  </button>{/if}
-              </span>
-            </li>
-          {/each}
-        </ul>
+              </li>
+            {/each}
+          </ul>
+        </SettingsDisclosure>
         <div class="atv-criar" role="group" aria-label={palavras.criar}>
           <span class="atv-dica">{palavras.criar}</span>
           <button type="button" data-criar="texto" onclick={() => criar('texto')}>{palavras.criarTexto}</button>
@@ -603,7 +644,9 @@ Qual é o valor da integral?
     {:else if dados.modalidade === 'sequencia-grafo'}
       <div class="settings-subsection">
         {#if !grafoVinculado}
-          <p class="atv-dica">{en ? 'Link a graph block to the prompt first.' : 'Primeiro vincule um bloco de grafo ao enunciado.'}</p>
+          <p class="atv-dica">
+            {en ? 'Link a graph block to the prompt first.' : 'Primeiro vincule um bloco de grafo ao enunciado.'}
+          </p>
         {:else}
           <div class="atv-campo">
             <label for="atv-gabarito-auto"><b>{en ? 'Fill from algorithm' : 'Calcular gabarito'}</b></label>
@@ -781,57 +824,62 @@ Qual é o valor da integral?
     </div>
   {:else if ferramenta === 'activityAppearance'}
     <div class="settings-subsection">
-      {#each CAMPOS_COR as campo (campo.chave)}
-        {@const atual = aparencia[campo.chave]}
-        {@const exibida = atual ?? campo.padrao}
-        <section class="studio-color-field">
-          <span class="studio-field-label">{campo.rotulo}</span>
-          <div class="studio-color-line">
-            <label class="studio-color-custom studio-color-custom--trigger" style="--custom-color-preview: {exibida}">
-              <input
-                type="color"
-                value={exibida}
-                aria-label={campo.rotulo}
-                data-ak={campo.chave}
-                oninput={(evento) => atualizarAparencia?.({ [campo.chave]: evento.currentTarget.value })}
-              />
-              <span class="studio-color-preview" aria-hidden="true"></span>
-            </label>
-            <div class="studio-swatches" role="group" aria-label={campo.rotulo}>
-              {#each palette(campo.tipo) as item (item.label)}
-                <button
-                  type="button"
-                  class="studio-swatch"
-                  style="--studio-swatch-color: {item.color}; --studio-swatch-ink: {contrastText(item.color)}"
-                  aria-label={item.label}
-                  title={item.label}
-                  aria-pressed={Boolean(atual && colorsMatch(atual, item.color))}
-                  onclick={() => atualizarAparencia?.({ [campo.chave]: item.color })}
-                ></button>
-              {/each}
+      <SettingsDisclosure
+        title={en ? 'Colours and spacing' : 'Cores e espaçamento'}
+        summary={`${Object.keys(aparencia).length} ${en ? 'custom' : 'personalizados'}`}
+      >
+        {#each CAMPOS_COR as campo (campo.chave)}
+          {@const atual = aparencia[campo.chave]}
+          {@const exibida = atual ?? campo.padrao}
+          <section class="studio-color-field">
+            <span class="studio-field-label">{campo.rotulo}</span>
+            <div class="studio-color-line">
+              <label class="studio-color-custom studio-color-custom--trigger" style="--custom-color-preview: {exibida}">
+                <input
+                  type="color"
+                  value={exibida}
+                  aria-label={campo.rotulo}
+                  data-ak={campo.chave}
+                  oninput={(evento) => atualizarAparencia?.({ [campo.chave]: evento.currentTarget.value })}
+                />
+                <span class="studio-color-preview" aria-hidden="true"></span>
+              </label>
+              <div class="studio-swatches" role="group" aria-label={campo.rotulo}>
+                {#each palette(campo.tipo) as item (item.label)}
+                  <button
+                    type="button"
+                    class="studio-swatch"
+                    style="--studio-swatch-color: {item.color}; --studio-swatch-ink: {contrastText(item.color)}"
+                    aria-label={item.label}
+                    title={item.label}
+                    aria-pressed={Boolean(atual && colorsMatch(atual, item.color))}
+                    onclick={() => atualizarAparencia?.({ [campo.chave]: item.color })}
+                  ></button>
+                {/each}
+              </div>
+              <output class="studio-color-hex">{exibida.toUpperCase()}</output>
             </div>
-            <output class="studio-color-hex">{exibida.toUpperCase()}</output>
-          </div>
-          {#if atual}<button
-              type="button"
-              class="quiet studio-color-reset"
-              onclick={() => atualizarAparencia?.({ [campo.chave]: undefined })}
-            >
-              {palavras.tema}
-            </button>
-          {:else}<button type="button" class="quiet studio-color-reset" disabled>{palavras.usandoTema}</button>{/if}
-        </section>
-      {/each}
-      <SettingsSlider
-        id="atv-espaco"
-        label={palavras.espaco}
-        min={0}
-        max={2}
-        step={0.1}
-        value={aparencia.espaco ?? PADRAO_ESPACO}
-        format={(v) => `${v.toFixed(1)} em`}
-        oninput={(v) => atualizarAparencia?.({ espaco: Math.abs(v - PADRAO_ESPACO) < 0.05 ? undefined : v })}
-      />
+            {#if atual}<button
+                type="button"
+                class="quiet studio-color-reset"
+                onclick={() => atualizarAparencia?.({ [campo.chave]: undefined })}
+              >
+                {palavras.tema}
+              </button>
+            {:else}<button type="button" class="quiet studio-color-reset" disabled>{palavras.usandoTema}</button>{/if}
+          </section>
+        {/each}
+        <SettingsSlider
+          id="atv-espaco"
+          label={palavras.espaco}
+          min={0}
+          max={2}
+          step={0.1}
+          value={aparencia.espaco ?? PADRAO_ESPACO}
+          format={(v) => `${v.toFixed(1)} em`}
+          oninput={(v) => atualizarAparencia?.({ espaco: Math.abs(v - PADRAO_ESPACO) < 0.05 ? undefined : v })}
+        />
+      </SettingsDisclosure>
     </div>
   {/if}
 </div>

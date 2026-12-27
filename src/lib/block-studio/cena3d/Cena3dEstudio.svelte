@@ -5,6 +5,7 @@
   import type { BlockAppearance } from '../../types';
   import { sessaoEstudio } from '../sessao.svelte';
   import Cena3dAparencia from './Cena3dAparencia.svelte';
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import Cena3dApresentacao from './Cena3dApresentacao.svelte';
   import Cena3dCopia from './Cena3dCopia.svelte';
   import Cena3dEtapas from './Cena3dEtapas.svelte';
@@ -88,8 +89,10 @@
         tabindex={aba.id === abaAtiva ? 0 : -1}
         data-studio-tab={aba.id}
         data-module-tool={aba.id}
-        onclick={() => onferramenta(aba.id)}>{pt(aba.br, aba.en)}</button
+        onclick={() => onferramenta(aba.id)}
       >
+        {pt(aba.br, aba.en)}
+      </button>
     {/each}
   </div>
   <div id="cena3d-painel" class="cena3d-painel" role="tabpanel" aria-labelledby={`studio-tab-${abaAtiva}`}>
@@ -99,9 +102,15 @@
       <Cena3dEtapas {dados} {atualizar} />
     {:else}
       <div class="studio-control-stack">
-        <Cena3dCopia {dados} {atualizar} />
-        <Cena3dApresentacao {dados} {atualizar} />
-        <Cena3dAparencia {aparencia} {atualizarAparencia} />
+        <SettingsDisclosure title={pt('Cópia da cena', 'Scene copy')}>
+          <Cena3dCopia {dados} {atualizar} />
+        </SettingsDisclosure>
+        <SettingsDisclosure title={pt('Apresentação', 'Presentation')} open>
+          <Cena3dApresentacao {dados} {atualizar} />
+        </SettingsDisclosure>
+        <SettingsDisclosure title={pt('Aparência do bloco', 'Block appearance')}>
+          <Cena3dAparencia {aparencia} {atualizarAparencia} />
+        </SettingsDisclosure>
       </div>
     {/if}
   </div>

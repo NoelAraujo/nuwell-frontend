@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import { onDestroy } from 'svelte';
   import Icon from '../../components/Icon.svelte';
   import { LIMITE_VIDEO_PROJETO, tipoDoAsset } from '../../deck/projetos.ts';
@@ -77,11 +78,15 @@
     if (!arquivo || operacao) return;
     erroEnvio = '';
     const extensao = /\.(mp4|webm)$/i.exec(arquivo.name)?.[1]?.toLowerCase();
-    const id = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, '0')).join('');
+    const id =
+      crypto.randomUUID?.() ??
+      Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(16).padStart(8, '0')).join('');
     const nome = `video-${id}.${extensao}`;
     const tipo = tipoDoAsset('videos', nome);
     if (!tipo || !arquivo.size || arquivo.size > LIMITE_VIDEO_PROJETO) {
-      erroEnvio = ingles ? 'Choose a non-empty MP4 or WebM up to 600 MB.' : 'Escolha um vídeo MP4 ou WebM de até 600 MB.';
+      erroEnvio = ingles
+        ? 'Choose a non-empty MP4 or WebM up to 600 MB.'
+        : 'Escolha um vídeo MP4 ou WebM de até 600 MB.';
       return;
     }
 
@@ -93,15 +98,30 @@
     nomeArquivo = arquivo.name;
     try {
       await salvarAssetProjeto(
-        destino, 'videos', nome, arquivo.slice(0, arquivo.size, tipo), controle.signal,
-        navegador ? undefined : (fracao) => { progresso = fracao < 1 ? fracao : undefined; },
+        destino,
+        'videos',
+        nome,
+        arquivo.slice(0, arquivo.size, tipo),
+        controle.signal,
+        navegador
+          ? undefined
+          : (fracao) => {
+              progresso = fracao < 1 ? fracao : undefined;
+            },
       );
       if (!controle.signal.aborted && destino === projeto) definirUrl(`videos/${nome}`);
     } catch (erro) {
       if (!controle.signal.aborted) {
-        erroEnvio = erro instanceof DOMException && erro.name === 'QuotaExceededError'
-          ? (ingles ? 'There is not enough browser storage for this video.' : 'Falta espaço no navegador para guardar este vídeo.')
-          : erro instanceof Error ? erro.message : (ingles ? 'Could not save the video.' : 'Não foi possível guardar o vídeo.');
+        erroEnvio =
+          erro instanceof DOMException && erro.name === 'QuotaExceededError'
+            ? ingles
+              ? 'There is not enough browser storage for this video.'
+              : 'Falta espaço no navegador para guardar este vídeo.'
+            : erro instanceof Error
+              ? erro.message
+              : ingles
+                ? 'Could not save the video.'
+                : 'Não foi possível guardar o vídeo.';
       }
     } finally {
       operacao = undefined;
@@ -187,17 +207,22 @@
     </div>
 
     {#if !embed}
-      <div class="studio-control-field">
-        <label for="video-studio-poster"><b>{palavras.poster}</b></label>
-        <input
-          id="video-studio-poster"
-          type="text"
-          value={dados.poster ?? ''}
-          placeholder="/api/projetos/.../imagens/capa.webp"
-          oninput={(e) => definirPoster(e.currentTarget.value)}
-        />
-        <p class="studio-control-note">{palavras.posterDica}</p>
-      </div>
+      <SettingsDisclosure
+        title={palavras.poster}
+        summary={dados.poster ? (ingles ? 'Configured' : 'Configurada') : ingles ? 'Optional' : 'Opcional'}
+      >
+        <div class="studio-control-field">
+          <label for="video-studio-poster"><b>{palavras.poster}</b></label>
+          <input
+            id="video-studio-poster"
+            type="text"
+            value={dados.poster ?? ''}
+            placeholder="/api/projetos/.../imagens/capa.webp"
+            oninput={(e) => definirPoster(e.currentTarget.value)}
+          />
+          <p class="studio-control-note">{palavras.posterDica}</p>
+        </div>
+      </SettingsDisclosure>
     {/if}
   {:else if ferramenta === 'videoPlayback'}
     <div class="video-switches">

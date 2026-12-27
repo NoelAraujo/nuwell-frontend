@@ -5,6 +5,7 @@
   import SettingsSlider from '../../components/SettingsSlider.svelte';
   import NumberValueInput from '../../components/NumberValueInput.svelte';
   import ColorControl from '../../components/ColorControl.svelte';
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import type { DadosObjeto3d, VetorObjeto3d } from '../../blocos/objeto3d/modelo';
   import { distanciaParaSlider, sliderParaDistancia, limitar } from '../../blocos/objeto3d/geometria';
   import { validarGlb } from '../../blocos/objeto3d/validarGlb';
@@ -337,8 +338,7 @@
           0.01,
           null,
         )}
-        <fieldset class="settings-subsection">
-          <legend>Orientação do modelo</legend>
+        <SettingsDisclosure title="Orientação do modelo">
           <div class="studio-control-choice">
             <button
               type="button"
@@ -361,9 +361,8 @@
                 +90° {eixo.toUpperCase()}
               </button>{/each}
           </div>
-        </fieldset>
-        <fieldset class="settings-subsection">
-          <legend>Pivô</legend>
+        </SettingsDisclosure>
+        <SettingsDisclosure title="Pivô">
           <p class="studio-control-note">Ponto em torno do qual o modelo gira.</p>
           {#each ['x', 'y', 'z'] as eixo (eixo)}{@const k = eixo as keyof VetorObjeto3d}{@render slider(
               `Pivô ${eixo.toUpperCase()}`,
@@ -375,9 +374,8 @@
               '',
               (v) => vetor('pivo', k, v),
             )}{/each}
-        </fieldset>
-        <fieldset class="settings-subsection">
-          <legend>Crédito do modelo</legend>
+        </SettingsDisclosure>
+        <SettingsDisclosure title="Crédito do modelo" summary={dados.credito.autor || 'Sem crédito informado'}>
           <label class="studio-control-field">
             <span>Autor</span><input
               value={dados.credito.autor}
@@ -416,7 +414,7 @@
             >
               Preencha autor, licença e fonte antes de aplicar.
             </p>{/if}
-        </fieldset>
+        </SettingsDisclosure>
       </fieldset>
     {/if}
     {#if avisoPeso}<p class="studio-control-note" role="status">{avisoPeso}</p>
@@ -507,8 +505,10 @@
         oninput={(v) => camera('distancia', Number(v))}
       />
     </div>
-    <fieldset class="settings-subsection">
-      <legend>Limites na apresentação</legend>
+    <SettingsDisclosure
+      title="Limites na apresentação"
+      summary={dados.camera.permitirGiro ? 'Giro livre' : 'Enquadramento travado'}
+    >
       {@render interruptor('Travar enquadramento na apresentação', !dados.camera.permitirGiro, () =>
         camera('permitirGiro', !dados.camera.permitirGiro),
       )}
@@ -536,9 +536,8 @@
         0.01,
         null,
       )}
-    </fieldset>
-    <fieldset class="settings-subsection">
-      <legend>Alvo da câmera</legend>
+    </SettingsDisclosure>
+    <SettingsDisclosure title="Alvo da câmera">
       {#each ['x', 'y', 'z'] as eixo (eixo)}{@const k = eixo as keyof VetorObjeto3d}{@render slider(
           `Alvo ${eixo.toUpperCase()}`,
           dados.camera.alvo[k],
@@ -549,7 +548,7 @@
           '',
           (v) => atualizar({ camera: { ...dados.camera, alvo: { ...dados.camera.alvo, [k]: v } } }),
         )}{/each}
-    </fieldset>
+    </SettingsDisclosure>
   {:else if ferramenta === 'object3dLight'}
     <label class="studio-control-field">
       <span>Iluminação</span><select
@@ -578,8 +577,7 @@
     {@render interruptor('Sombra de contato', dados.luz.sombraContato, () =>
       atualizar({ luz: { ...dados.luz, sombraContato: !dados.luz.sombraContato } }),
     )}
-    <fieldset class="settings-subsection">
-      <legend>Fundo</legend>
+    <SettingsDisclosure title="Fundo" summary={dados.fundo.tipo === 'tema' ? 'Cor do tema' : 'Transparente'}>
       <label class="studio-control-field">
         <span>Fundo do objeto</span><select
           aria-label="Fundo do objeto"
@@ -604,7 +602,7 @@
             Usar cor do tema
           </button>
         </div>{/if}
-    </fieldset>
+    </SettingsDisclosure>
   {:else if ferramenta === 'object3dAnimation'}
     <label class="studio-control-field">
       <span>Clipe do arquivo</span><select
@@ -628,8 +626,10 @@
     {@render slider('Velocidade do clipe', dados.animacao.velocidade, 0.1, 4, 0.1, 1, '×', (v) =>
       atualizar({ animacao: { ...dados.animacao, velocidade: v } }),
     )}
-    <fieldset class="settings-subsection">
-      <legend>Rotação automática</legend>
+    <SettingsDisclosure
+      title="Rotação automática"
+      summary={dados.rotacao.modo === 'automatica' ? `${dados.rotacao.velocidade}°/s` : 'Desativada'}
+    >
       {@render interruptor('Rotação automática', dados.rotacao.modo === 'automatica', () =>
         atualizar({
           rotacao: { ...dados.rotacao, modo: dados.rotacao.modo === 'automatica' ? 'desligada' : 'automatica' },
@@ -651,7 +651,7 @@
       {@render interruptor('Pausar ao interagir', dados.rotacao.pausarAoInteragir, () =>
         atualizar({ rotacao: { ...dados.rotacao, pausarAoInteragir: !dados.rotacao.pausarAoInteragir } }),
       )}
-    </fieldset>
+    </SettingsDisclosure>
   {:else if ferramenta === 'object3dLabels'}
     <p class="studio-control-note">
       Escolha um rótulo para editar o texto, prender o ponto no modelo ou mover a caixa.
@@ -688,8 +688,7 @@
           Escolher ponto no modelo
         </button>
       </div>
-      <fieldset class="settings-subsection">
-        <legend>Ponto no modelo</legend>
+      <SettingsDisclosure title="Ponto no modelo">
         {#each ['x', 'y', 'z'] as eixo (eixo)}{@const k = eixo as keyof VetorObjeto3d}{@render slider(
             `Ponto ${eixo.toUpperCase()}`,
             rotulo.ponto[k],
@@ -700,9 +699,8 @@
             '',
             (v) => editarRotulo({ ponto: { ...rotulo.ponto, [k]: v } }),
           )}{/each}
-      </fieldset>
-      <fieldset class="settings-subsection">
-        <legend>Posição da caixa</legend>
+      </SettingsDisclosure>
+      <SettingsDisclosure title="Posição da caixa">
         {#each ['x', 'y'] as eixo (eixo)}{@const k = eixo as 'x' | 'y'}{@render slider(
             `Caixa ${eixo.toUpperCase()}`,
             rotulo.caixa[k] * 100,
@@ -713,7 +711,7 @@
             '%',
             (v) => editarRotulo({ caixa: { ...rotulo.caixa, [k]: v / 100 } }),
           )}{/each}
-      </fieldset>
+      </SettingsDisclosure>
       <div class="studio-control-actions">
         <button
           type="button"
@@ -746,8 +744,7 @@
   .object3d-controls {
     min-width: 0;
   }
-  .object3d-fields,
-  .settings-subsection {
+  .object3d-fields {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
@@ -755,16 +752,6 @@
     border: 0;
     padding: 0;
     margin: 0;
-  }
-  .settings-subsection {
-    margin-top: 28px;
-  }
-  .settings-subsection legend {
-    padding: 0;
-    margin-bottom: 12px;
-    color: var(--ink);
-    font-size: 12px;
-    font-weight: 700;
   }
   .object3d-file-input {
     display: none;

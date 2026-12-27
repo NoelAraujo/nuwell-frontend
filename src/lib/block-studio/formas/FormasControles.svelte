@@ -21,6 +21,7 @@
   } from '../../blocos/formas/modelo';
   import { uiFormas } from './ui.svelte';
   import { IC } from './icones';
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
 
   let { ferramenta, onferramenta }: { ferramenta: string; onferramenta: (id: string) => void } = $props();
 
@@ -446,9 +447,16 @@
       {@render deslizante(pt('Opacidade', 'Opacity'), forma.op, 0, 1, 0.01, `${Math.round(forma.op * 100)}%`, (v) =>
         definir('op', v, ehForma),
       )}
-      {@render deslizante(pt('Difuso (blur)', 'Blur'), forma.blur, 0, 60, 1, String(Math.round(forma.blur)), (v) =>
-        definir('blur', v, ehForma),
-      )}
+      <SettingsDisclosure
+        title={pt('Efeitos', 'Effects')}
+        summary={forma.blur
+          ? `${pt('Difuso', 'Blur')} ${Math.round(forma.blur)}`
+          : pt('Sem efeitos extras', 'No extra effects')}
+      >
+        {@render deslizante(pt('Difuso (blur)', 'Blur'), forma.blur, 0, 60, 1, String(Math.round(forma.blur)), (v) =>
+          definir('blur', v, ehForma),
+        )}
+      </SettingsDisclosure>
     {/if}
     {#if ligacao}
       <label class="campo">
@@ -463,30 +471,35 @@
       </label>
       <h4>{pt('Cor da ligação', 'Connector colour')}</h4>
       {@render cores(ligacao.cor, ehLigacao, ['#7a828e', 'auto'])}
-      <label class="campo">
-        <span>{pt('Pontas', 'Ends')}</span>
-        <select value={ligacao.ponta} onchange={(e) => escolher('ponta', e.currentTarget.value, ehLigacao)}>
-          <option value="fim">{pt('Seta no destino', 'Arrow at target')}</option>
-          <option value="dupla">{pt('Seta dupla', 'Double arrow')}</option>
-          <option value="nenhuma">{pt('Só a linha', 'Line only')}</option>
-        </select>
-      </label>
-      {@render deslizante(pt('Espessura', 'Width'), ligacao.esp, 1, 16, 1, String(ligacao.esp), (v) =>
-        definir('esp', v, ehLigacao),
-      )}
-      {@render deslizante(pt('Curva', 'Curve'), ligacao.curva, -200, 200, 1, String(Math.round(ligacao.curva)), (v) =>
-        definir('curva', v, ehLigacao),
-      )}
-      <label class="check">
-        <span>{pt('Tracejada', 'Dashed')}</span>
-        <input
-          type="checkbox"
-          role="switch"
-          class="studio-switch-input"
-          checked={ligacao.tracejado}
-          onchange={(e) => escolher('tracejado', e.currentTarget.checked, ehLigacao)}
-        />
-      </label>
+      <SettingsDisclosure
+        title={pt('Linha e pontas', 'Line and ends')}
+        summary={`${ligacao.esp}px · ${ligacao.tracejado ? pt('tracejada', 'dashed') : pt('contínua', 'solid')}`}
+      >
+        <label class="campo">
+          <span>{pt('Pontas', 'Ends')}</span>
+          <select value={ligacao.ponta} onchange={(e) => escolher('ponta', e.currentTarget.value, ehLigacao)}>
+            <option value="fim">{pt('Seta no destino', 'Arrow at target')}</option>
+            <option value="dupla">{pt('Seta dupla', 'Double arrow')}</option>
+            <option value="nenhuma">{pt('Só a linha', 'Line only')}</option>
+          </select>
+        </label>
+        {@render deslizante(pt('Espessura', 'Width'), ligacao.esp, 1, 16, 1, String(ligacao.esp), (v) =>
+          definir('esp', v, ehLigacao),
+        )}
+        {@render deslizante(pt('Curva', 'Curve'), ligacao.curva, -200, 200, 1, String(Math.round(ligacao.curva)), (v) =>
+          definir('curva', v, ehLigacao),
+        )}
+        <label class="check">
+          <span>{pt('Tracejada', 'Dashed')}</span>
+          <input
+            type="checkbox"
+            role="switch"
+            class="studio-switch-input"
+            checked={ligacao.tracejado}
+            onchange={(e) => escolher('tracejado', e.currentTarget.checked, ehLigacao)}
+          />
+        </label>
+      </SettingsDisclosure>
     {/if}
     {#if forma || ligacao}
       <div class="linha">
@@ -544,9 +557,11 @@
           {pt('Editar pontos', 'Edit points')}
         </button>
       </div>
-      {@render deslizante(pt('Rotação', 'Rotation'), forma.rot, -180, 180, 1, `${Math.round(forma.rot)}°`, (v) =>
-        definir('rot', v, textoOuNao(false)),
-      )}
+      <SettingsDisclosure title={pt('Rotação', 'Rotation')} summary={`${Math.round(forma.rot)}°`}>
+        {@render deslizante(pt('Rotação', 'Rotation'), forma.rot, -180, 180, 1, `${Math.round(forma.rot)}°`, (v) =>
+          definir('rot', v, textoOuNao(false)),
+        )}
+      </SettingsDisclosure>
     {/if}
   {:else if ferramenta === 'formasCena'}
     <label class="campo">
@@ -567,46 +582,51 @@
         <option value="vazio">{pt('Palco vazio', 'Empty stage')}</option>
       </select>
     </label>
-    <label class="campo">
-      <span>{pt('Fundo', 'Background')}</span>
-      <select
-        value={dados.fundo}
-        onchange={(e) => {
-          const v = e.currentTarget.value as typeof dados.fundo;
-          uiFormas.editar((d) => void (d.fundo = v));
-        }}
-      >
-        <option value="transparente">{pt('Transparente (tema do slide)', 'Transparent (slide theme)')}</option>
-        <option value="claro">{pt('Claro', 'Light')}</option>
-        <option value="escuro">{pt('Escuro', 'Dark')}</option>
-      </select>
-    </label>
-    <label class="check">
-      <span>{pt('Misturar cores nas interseções', 'Blend colours where shapes overlap')}</span>
-      <input
-        type="checkbox"
-        role="switch"
-        class="studio-switch-input"
-        checked={dados.misturar}
-        onchange={(e) => {
-          const v = e.currentTarget.checked;
-          uiFormas.editar((d) => void (d.misturar = v));
-        }}
-      />
-    </label>
-    {@render deslizante(
-      pt('Duração da transição', 'Transition duration'),
-      dados.duracao,
-      200,
-      2500,
-      100,
-      `${(dados.duracao / 1000).toFixed(1)} s`,
-      (v) => {
-        if (emUso !== 'duracao') uiFormas.marcar();
-        emUso = 'duracao';
-        uiFormas.mudar((d) => void (d.duracao = v));
-      },
-    )}
+    <SettingsDisclosure
+      title={pt('Fundo e transição', 'Background and transition')}
+      summary={`${pt(dados.fundo === 'transparente' ? 'Transparente' : dados.fundo === 'claro' ? 'Claro' : 'Escuro', dados.fundo === 'transparente' ? 'Transparent' : dados.fundo === 'claro' ? 'Light' : 'Dark')} · ${(dados.duracao / 1000).toFixed(1)} s`}
+    >
+      <label class="campo">
+        <span>{pt('Fundo', 'Background')}</span>
+        <select
+          value={dados.fundo}
+          onchange={(e) => {
+            const v = e.currentTarget.value as typeof dados.fundo;
+            uiFormas.editar((d) => void (d.fundo = v));
+          }}
+        >
+          <option value="transparente">{pt('Transparente (tema do slide)', 'Transparent (slide theme)')}</option>
+          <option value="claro">{pt('Claro', 'Light')}</option>
+          <option value="escuro">{pt('Escuro', 'Dark')}</option>
+        </select>
+      </label>
+      <label class="check">
+        <span>{pt('Misturar cores nas interseções', 'Blend colours where shapes overlap')}</span>
+        <input
+          type="checkbox"
+          role="switch"
+          class="studio-switch-input"
+          checked={dados.misturar}
+          onchange={(e) => {
+            const v = e.currentTarget.checked;
+            uiFormas.editar((d) => void (d.misturar = v));
+          }}
+        />
+      </label>
+      {@render deslizante(
+        pt('Duração da transição', 'Transition duration'),
+        dados.duracao,
+        200,
+        2500,
+        100,
+        `${(dados.duracao / 1000).toFixed(1)} s`,
+        (v) => {
+          if (emUso !== 'duracao') uiFormas.marcar();
+          emUso = 'duracao';
+          uiFormas.mudar((d) => void (d.duracao = v));
+        },
+      )}
+    </SettingsDisclosure>
     <p class="nota">
       {pt('Na apresentação, cada clique avança um passo.', 'When presenting, each click advances one step.')}
     </p>

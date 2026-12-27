@@ -14,6 +14,7 @@
   } from '../../blocos/tabela/modelo';
   import { HEATMAP_PALETTES } from '../../../../vendor/equation-engine/origem/src/lib/math/shared/heatmap-palettes';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import EquacaoPaletaDropdown from '../equacao/EquacaoPaletaDropdown.svelte';
   import { sessaoEstudio } from '../sessao.svelte';
   import { criarBlocoFiguraDoGrafico, gerarGraficoTabelaSvg } from '../../blocos/tabela/grafico';
@@ -390,8 +391,7 @@
         />
       </label>
 
-      <fieldset class="settings-subsection">
-        <legend>Colar CSV / TSV (Excel ou Google Sheets)</legend>
+      <SettingsDisclosure title="Colar CSV / TSV (Excel ou Google Sheets)">
         <label class="studio-control-field">
           <textarea rows="4" placeholder="Região&#9;Q1&#9;Q2&#10;Norte&#9;124&#9;180" bind:value={textoColagem}
           ></textarea>
@@ -402,7 +402,7 @@
           </button>
           <button type="button" onclick={transpor}>Transpor (L ↔ C)</button>
         </div>
-      </fieldset>
+      </SettingsDisclosure>
 
       <div class="studio-control-actions">
         <button type="button" onclick={copiarTsv}>Copiar TSV</button>
@@ -432,8 +432,7 @@
         </button>
       </div>
 
-      <fieldset class="settings-subsection">
-        <legend>Colunas</legend>
+      <SettingsDisclosure title="Colunas">
         <label class="studio-control-field">
           <span>Coluna ativa</span>
           <select bind:value={tabelaUi.colunaSelecionada}>
@@ -456,7 +455,7 @@
             → Direita
           </button>
         </div>
-      </fieldset>
+      </SettingsDisclosure>
     {:else if ferramenta === 'sort'}
       <label class="studio-control-field">
         <span>Ordenar pela coluna</span>
@@ -493,8 +492,7 @@
         </button>
       </div>
 
-      <fieldset class="settings-subsection">
-        <legend>Linha de resumo (rodapé)</legend>
+      <SettingsDisclosure title="Linha de resumo (rodapé)">
         {@render campoSwitch(
           'Exibir linha de resumo',
           estilo.resumo?.ativo === true,
@@ -519,40 +517,42 @@
             </select>
           </label>
         {/if}
-      </fieldset>
+      </SettingsDisclosure>
     {:else if ferramenta === 'filter'}
       <label class="studio-control-field">
         <span>Busca global na prévia</span>
         <input type="search" placeholder="Filtrar texto…" bind:value={tabelaUi.buscaGlobal} />
       </label>
-      {#each cabecalhos as cab, idx (idx)}
-        {@const opcoesCat = colunasCategoricas[idx]}
-        <label class="studio-control-field">
-          <span>{cab || `Coluna ${idx + 1}`} {colunasNumericas.includes(idx) ? '(ex: >30, 20-40)' : ''}</span>
-          {#if opcoesCat}
-            <select
-              value={tabelaUi.filtrosColuna[idx] ?? ''}
-              onchange={(e) => {
-                tabelaUi.filtrosColuna = { ...tabelaUi.filtrosColuna, [idx]: e.currentTarget.value };
-              }}
-            >
-              <option value="">Todas ({opcoesCat.length})</option>
-              {#each opcoesCat as opt (opt)}
-                <option value={opt}>{opt}</option>
-              {/each}
-            </select>
-          {:else}
-            <input
-              type="text"
-              placeholder={colunasNumericas.includes(idx) ? '>30, 20-40' : `Filtrar ${cab}`}
-              value={tabelaUi.filtrosColuna[idx] ?? ''}
-              oninput={(e) => {
-                tabelaUi.filtrosColuna = { ...tabelaUi.filtrosColuna, [idx]: e.currentTarget.value };
-              }}
-            />
-          {/if}
-        </label>
-      {/each}
+      <SettingsDisclosure title="Filtros por coluna">
+        {#each cabecalhos as cab, idx (idx)}
+          {@const opcoesCat = colunasCategoricas[idx]}
+          <label class="studio-control-field">
+            <span>{cab || `Coluna ${idx + 1}`} {colunasNumericas.includes(idx) ? '(ex: >30, 20-40)' : ''}</span>
+            {#if opcoesCat}
+              <select
+                value={tabelaUi.filtrosColuna[idx] ?? ''}
+                onchange={(e) => {
+                  tabelaUi.filtrosColuna = { ...tabelaUi.filtrosColuna, [idx]: e.currentTarget.value };
+                }}
+              >
+                <option value="">Todas ({opcoesCat.length})</option>
+                {#each opcoesCat as opt (opt)}
+                  <option value={opt}>{opt}</option>
+                {/each}
+              </select>
+            {:else}
+              <input
+                type="text"
+                placeholder={colunasNumericas.includes(idx) ? '>30, 20-40' : `Filtrar ${cab}`}
+                value={tabelaUi.filtrosColuna[idx] ?? ''}
+                oninput={(e) => {
+                  tabelaUi.filtrosColuna = { ...tabelaUi.filtrosColuna, [idx]: e.currentTarget.value };
+                }}
+              />
+            {/if}
+          </label>
+        {/each}
+      </SettingsDisclosure>
       <div class="studio-control-actions">
         <button type="button" onclick={() => tabelaUi.limparFiltros()}>Limpar filtros</button>
       </div>
@@ -685,8 +685,7 @@
           oninput={(v) => atualizarCalor({ intensidade: v })}
         />
         {#if colunasNumericas.length}
-          <fieldset class="settings-subsection">
-            <legend>Colunas participantes</legend>
+          <SettingsDisclosure title="Colunas participantes">
             <div class="tbl-checks">
               {#each colunasNumericas as col (col)}
                 {@const ativa = !calor.colunas?.length || calor.colunas.includes(col)}
@@ -702,7 +701,7 @@
                 </label>
               {/each}
             </div>
-          </fieldset>
+          </SettingsDisclosure>
         {/if}
         {@render campoSwitch('Mostrar legenda da escala', calor.legenda === true, () =>
           atualizarCalor({ legenda: !calor.legenda }),
@@ -780,8 +779,7 @@
           {/each}
         </select>
       </label>
-      <fieldset class="settings-subsection">
-        <legend>Séries numéricas (Eixo Y)</legend>
+      <SettingsDisclosure title="Séries numéricas (Eixo Y)" open={true}>
         <div class="tbl-checks">
           {#each cabecalhos as cab, idx (idx)}
             {#if idx !== (grafico.colunaX ?? 0)}
@@ -798,143 +796,144 @@
             {/if}
           {/each}
         </div>
-      </fieldset>
-      <EquacaoPaletaDropdown
-        paletas={HEATMAP_PALETTES}
-        valor={grafico.paleta ?? PADROES_TABELA.paletaGrafico}
-        rotulo="Paleta das séries"
-        onchange={(chave) => atualizarGrafico({ paleta: chave, cor: undefined })}
-      />
-      {#if grafico.tipo !== 'pizza'}
-        <div class="tbl-color-pair">
-          <label class="studio-control-field">
-            <span>Cor principal</span>
-            <div class="tbl-color-row">
-              <input
-                type="color"
-                value={grafico.cor ?? '#124899'}
-                oninput={(e) => atualizarGrafico({ cor: e.currentTarget.value, paleta: undefined })}
-              />
-              {#if grafico.cor}
-                <button type="button" onclick={() => atualizarGrafico({ cor: undefined })}>Usar paleta</button>
-              {/if}
-            </div>
-          </label>
-          <label class="studio-control-field">
-            <span>Cor do destaque</span>
-            <div class="tbl-color-row">
-              <input
-                type="color"
-                value={grafico.corDestaque ?? '#072a4f'}
-                oninput={(e) => atualizarGrafico({ corDestaque: e.currentTarget.value })}
-              />
-              {#if grafico.corDestaque}
-                <button type="button" onclick={() => atualizarGrafico({ corDestaque: undefined })}>Limpar</button>
-              {/if}
-            </div>
-          </label>
-        </div>
-      {/if}
-      <label class="studio-control-field">
-        <span>Título do gráfico</span>
-        <input
-          type="text"
-          placeholder="Opcional"
-          value={grafico.titulo ?? ''}
-          oninput={(e) => atualizarGrafico({ titulo: e.currentTarget.value })}
+      </SettingsDisclosure>
+      <SettingsDisclosure title="Aparência e rótulos">
+        <EquacaoPaletaDropdown
+          paletas={HEATMAP_PALETTES}
+          valor={grafico.paleta ?? PADROES_TABELA.paletaGrafico}
+          rotulo="Paleta das séries"
+          onchange={(chave) => atualizarGrafico({ paleta: chave, cor: undefined })}
         />
-      </label>
-      <label class="studio-control-field">
-        <span>Fonte dos dados</span>
-        <input
-          type="text"
-          placeholder="Opcional"
-          value={grafico.fonte ?? ''}
-          oninput={(e) => atualizarGrafico({ fonte: e.currentTarget.value })}
-        />
-      </label>
-      {@render campoSwitch('Mostrar valores', grafico.mostrarValores === true, () =>
-        atualizarGrafico({ mostrarValores: !grafico.mostrarValores }),
-      )}
-      {#if grafico.mostrarValores && grafico.tipo === 'barras'}
+        {#if grafico.tipo !== 'pizza'}
+          <div class="tbl-color-pair">
+            <label class="studio-control-field">
+              <span>Cor principal</span>
+              <div class="tbl-color-row">
+                <input
+                  type="color"
+                  value={grafico.cor ?? '#124899'}
+                  oninput={(e) => atualizarGrafico({ cor: e.currentTarget.value, paleta: undefined })}
+                />
+                {#if grafico.cor}
+                  <button type="button" onclick={() => atualizarGrafico({ cor: undefined })}>Usar paleta</button>
+                {/if}
+              </div>
+            </label>
+            <label class="studio-control-field">
+              <span>Cor do destaque</span>
+              <div class="tbl-color-row">
+                <input
+                  type="color"
+                  value={grafico.corDestaque ?? '#072a4f'}
+                  oninput={(e) => atualizarGrafico({ corDestaque: e.currentTarget.value })}
+                />
+                {#if grafico.corDestaque}
+                  <button type="button" onclick={() => atualizarGrafico({ corDestaque: undefined })}>Limpar</button>
+                {/if}
+              </div>
+            </label>
+          </div>
+        {/if}
         <label class="studio-control-field">
-          <span>Posição dos valores</span>
-          <select
-            value={grafico.posicaoValores ?? 'fora'}
-            onchange={(e) => atualizarGrafico({ posicaoValores: e.currentTarget.value as PosicaoValoresGrafico })}
-          >
-            <option value="fora">Acima da barra</option>
-            <option value="dentro">Dentro da barra</option>
-          </select>
+          <span>Título do gráfico</span>
+          <input
+            type="text"
+            placeholder="Opcional"
+            value={grafico.titulo ?? ''}
+            oninput={(e) => atualizarGrafico({ titulo: e.currentTarget.value })}
+          />
         </label>
-      {/if}
-      {#if grafico.tipo !== 'pizza'}
-        <div class="tbl-color-pair">
+        <label class="studio-control-field">
+          <span>Fonte dos dados</span>
+          <input
+            type="text"
+            placeholder="Opcional"
+            value={grafico.fonte ?? ''}
+            oninput={(e) => atualizarGrafico({ fonte: e.currentTarget.value })}
+          />
+        </label>
+        {@render campoSwitch('Mostrar valores', grafico.mostrarValores === true, () =>
+          atualizarGrafico({ mostrarValores: !grafico.mostrarValores }),
+        )}
+        {#if grafico.mostrarValores && grafico.tipo === 'barras'}
           <label class="studio-control-field">
-            <span>Sufixo / unidade</span>
-            <input
-              type="text"
-              maxlength="12"
-              placeholder="Ex.: %, ms"
-              value={grafico.sufixoValor ?? ''}
-              oninput={(e) => atualizarGrafico({ sufixoValor: e.currentTarget.value || undefined })}
-            />
-          </label>
-          <label class="studio-control-field">
-            <span>Casas decimais</span>
+            <span>Posição dos valores</span>
             <select
-              value={grafico.casasDecimais === undefined ? '' : String(grafico.casasDecimais)}
-              onchange={(e) =>
-                atualizarGrafico({
-                  casasDecimais: e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value),
-                })}
+              value={grafico.posicaoValores ?? 'fora'}
+              onchange={(e) => atualizarGrafico({ posicaoValores: e.currentTarget.value as PosicaoValoresGrafico })}
             >
-              <option value="">Auto</option>
-              <option value="0">0</option>
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
+              <option value="fora">Acima da barra</option>
+              <option value="dentro">Dentro da barra</option>
             </select>
           </label>
-        </div>
-        <div class="tbl-color-pair">
-          <label class="studio-control-field">
-            <span>Eixo Y mínimo</span>
-            <input
-              type="number"
-              step="any"
-              placeholder="Auto"
-              value={grafico.eixoYMin ?? ''}
-              oninput={(e) => {
-                const v = e.currentTarget.value.trim();
-                atualizarGrafico({ eixoYMin: v === '' ? undefined : Number(v) });
-              }}
-            />
-          </label>
-          <label class="studio-control-field">
-            <span>Eixo Y máximo</span>
-            <input
-              type="number"
-              step="any"
-              placeholder="Auto"
-              value={grafico.eixoYMax ?? ''}
-              oninput={(e) => {
-                const v = e.currentTarget.value.trim();
-                atualizarGrafico({ eixoYMax: v === '' ? undefined : Number(v) });
-              }}
-            />
-          </label>
-        </div>
-      {/if}
-      {@render campoSwitch('Mostrar legenda', grafico.legenda !== false, () =>
-        atualizarGrafico({ legenda: grafico.legenda === false }),
-      )}
-      {@render campoSwitch('Mostrar grade e eixos', grafico.eixos !== false, () =>
-        atualizarGrafico({ eixos: grafico.eixos === false }),
-      )}
+        {/if}
+        {#if grafico.tipo !== 'pizza'}
+          <div class="tbl-color-pair">
+            <label class="studio-control-field">
+              <span>Sufixo / unidade</span>
+              <input
+                type="text"
+                maxlength="12"
+                placeholder="Ex.: %, ms"
+                value={grafico.sufixoValor ?? ''}
+                oninput={(e) => atualizarGrafico({ sufixoValor: e.currentTarget.value || undefined })}
+              />
+            </label>
+            <label class="studio-control-field">
+              <span>Casas decimais</span>
+              <select
+                value={grafico.casasDecimais === undefined ? '' : String(grafico.casasDecimais)}
+                onchange={(e) =>
+                  atualizarGrafico({
+                    casasDecimais: e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value),
+                  })}
+              >
+                <option value="">Auto</option>
+                <option value="0">0</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+              </select>
+            </label>
+          </div>
+          <div class="tbl-color-pair">
+            <label class="studio-control-field">
+              <span>Eixo Y mínimo</span>
+              <input
+                type="number"
+                step="any"
+                placeholder="Auto"
+                value={grafico.eixoYMin ?? ''}
+                oninput={(e) => {
+                  const v = e.currentTarget.value.trim();
+                  atualizarGrafico({ eixoYMin: v === '' ? undefined : Number(v) });
+                }}
+              />
+            </label>
+            <label class="studio-control-field">
+              <span>Eixo Y máximo</span>
+              <input
+                type="number"
+                step="any"
+                placeholder="Auto"
+                value={grafico.eixoYMax ?? ''}
+                oninput={(e) => {
+                  const v = e.currentTarget.value.trim();
+                  atualizarGrafico({ eixoYMax: v === '' ? undefined : Number(v) });
+                }}
+              />
+            </label>
+          </div>
+        {/if}
+        {@render campoSwitch('Mostrar legenda', grafico.legenda !== false, () =>
+          atualizarGrafico({ legenda: grafico.legenda === false }),
+        )}
+        {@render campoSwitch('Mostrar grade e eixos', grafico.eixos !== false, () =>
+          atualizarGrafico({ eixos: grafico.eixos === false }),
+        )}
+      </SettingsDisclosure>
       {#if (grafico.tipo === 'barras' || grafico.tipo === 'linhas') && linhas.length > 1}
-        <fieldset class="settings-subsection">
-          <legend>Separação visual entre grupos</legend>
+        <SettingsDisclosure title="Separação visual entre grupos">
           <div class="tbl-checks">
             {#each linhas.slice(1) as linha, relIdx (relIdx + 1)}
               {@const idxReal = relIdx + 1}
@@ -950,11 +949,10 @@
               </label>
             {/each}
           </div>
-        </fieldset>
+        </SettingsDisclosure>
       {/if}
       {#if grafico.tipo !== 'pizza'}
-        <fieldset class="settings-subsection">
-          <legend>Linhas de referência e anotações</legend>
+        <SettingsDisclosure title="Linhas de referência e anotações">
           <div class="studio-control-actions">
             <button type="button" onclick={adicionarLinhaMedia}>+ Média (± DP)</button>
             <button type="button" onclick={() => adicionarLinhaReferencia()}>+ Nova linha</button>
@@ -1008,7 +1006,7 @@
               </label>
             </div>
           {/each}
-        </fieldset>
+        </SettingsDisclosure>
       {/if}
       <div class="studio-control-actions">
         <button type="button" class="primary" onclick={inserirGraficoComoBloco}>
@@ -1025,17 +1023,6 @@
 {/if}
 
 <style>
-  .tbl-controls fieldset.settings-subsection {
-    border: 0;
-    padding: 0;
-    margin: 12px 0 0;
-  }
-  .tbl-controls fieldset.settings-subsection legend {
-    padding: 0 0 8px;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--ink);
-  }
   .tbl-checks {
     display: flex;
     flex-direction: column;

@@ -3,6 +3,7 @@
   import Icon from '../../components/Icon.svelte';
   import NumberValueInput from '../../components/NumberValueInput.svelte';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import { persistirImagemVazado } from '../../blocos/vazado/arquivos';
   import { prepararImagemVazado } from '../../blocos/vazado/assets';
   import type { ResultadoContrasteVazado } from '../../blocos/vazado/contraste';
@@ -14,6 +15,7 @@
     type TipoFundoVazado,
   } from '../../blocos/vazado/modelo';
   import { sessaoEstudio } from '../sessao.svelte';
+  import { idioma } from '../../state/idioma.svelte';
   import { t } from '../i18n';
 
   type CampoNumerico = 'peso' | 'espacamento' | 'tamanho' | 'posicaoVertical' | 'largura';
@@ -289,158 +291,160 @@
           oninput={(event) => atualizar({ texto: event.currentTarget.value })}></textarea>
       </label>
       {#if temFormulaMista}<p class="studio-control-note" role="status">{t('vazado.mixedFormula')}</p>{/if}
-      <label class="studio-control-field" for="vazado-familia">
-        <b>{t('vazado.family')}</b>
-        <select
-          id="vazado-familia"
-          class="settings-choice"
-          value={dados.visual.familia}
-          onchange={(event) => visual({ familia: event.currentTarget.value as DadosVazado['visual']['familia'] })}
-        >
-          <option value="titulo">{t('vazado.family.title')}</option><option value="corpo">
-            {t('vazado.family.body')}
-          </option><option value="mono">{t('vazado.family.mono')}</option>
-        </select>
-      </label>
-      <SettingsSlider
-        id="vazado-size"
-        label={t('vazado.size')}
-        min={1}
-        max={40}
-        step={0.1}
-        value={dados.visual.tamanho}
-        format={(v) => `${v.toFixed(1)} cqw`}
-        oninput={(tamanho) => visual({ tamanho })}
-      />
-      <NumberValueInput
-        id="vazado-size-number"
-        label={t('vazado.size')}
-        value={dados.visual.tamanho}
-        min={1}
-        max={40}
-        step={0.1}
-        resetValue={12}
-        oninput={(value) => numeroVisual('tamanho', value)}
-      />
-      <SettingsSlider
-        id="vazado-width"
-        label={t('vazado.width')}
-        min={0.1}
-        max={1}
-        step={0.01}
-        value={dados.visual.largura}
-        format={(v) => `${Math.round(v * 100)}%`}
-        oninput={(largura) => visual({ largura })}
-      />
-      <NumberValueInput
-        id="vazado-width-number"
-        label={t('vazado.width')}
-        value={dados.visual.largura}
-        min={0.1}
-        max={1}
-        step={0.01}
-        resetValue={0.9}
-        oninput={(value) => numeroVisual('largura', value)}
-      />
-      <SettingsSlider
-        id="vazado-position-y"
-        label={t('vazado.positionY')}
-        min={0}
-        max={1}
-        step={0.01}
-        value={dados.visual.posicaoVertical}
-        format={(v) => `${Math.round(v * 100)}%`}
-        oninput={(posicaoVertical) => visual({ posicaoVertical })}
-      />
-      <NumberValueInput
-        id="vazado-position-y-number"
-        label={t('vazado.positionY')}
-        value={dados.visual.posicaoVertical}
-        min={0}
-        max={1}
-        step={0.01}
-        resetValue={0.5}
-        oninput={(value) => numeroVisual('posicaoVertical', value)}
-      />
-      <label class="studio-control-field" for="vazado-align">
-        <b>{t('field.alignment')}</b>
-        <select
-          id="vazado-align"
-          class="settings-choice"
-          value={dados.visual.alinhamento}
-          onchange={(event) =>
-            visual({ alinhamento: event.currentTarget.value as DadosVazado['visual']['alinhamento'] })}
-        >
-          <option value="esquerda">{t('opt.left')}</option><option value="centro">{t('opt.center')}</option><option
-            value="direita"
+      <SettingsDisclosure title={idioma.atual === 'en-US' ? 'Typography' : 'Tipografia'}>
+        <label class="studio-control-field" for="vazado-familia">
+          <b>{t('vazado.family')}</b>
+          <select
+            id="vazado-familia"
+            class="settings-choice"
+            value={dados.visual.familia}
+            onchange={(event) => visual({ familia: event.currentTarget.value as DadosVazado['visual']['familia'] })}
           >
-            {t('opt.right')}
-          </option>
-        </select>
-      </label>
-      <SettingsSlider
-        id="vazado-weight"
-        label={t('vazado.weight')}
-        min={100}
-        max={900}
-        step={100}
-        value={dados.visual.peso}
-        oninput={(peso) => visual({ peso })}
-      />
-      <NumberValueInput
-        id="vazado-weight-number"
-        label={t('vazado.weight')}
-        value={dados.visual.peso}
-        min={100}
-        max={900}
-        step={100}
-        resetValue={800}
-        oninput={(value) => numeroVisual('peso', value)}
-      />
-      <SettingsSlider
-        id="vazado-spacing"
-        label={t('vazado.spacing')}
-        min={-0.2}
-        max={1}
-        step={0.01}
-        value={dados.visual.espacamento}
-        format={(v) => `${v.toFixed(2)} cqw`}
-        oninput={(espacamento) => visual({ espacamento })}
-      />
-      <NumberValueInput
-        id="vazado-spacing-number"
-        label={t('vazado.spacing')}
-        value={dados.visual.espacamento}
-        min={-0.2}
-        max={1}
-        step={0.01}
-        resetValue={0}
-        oninput={(value) => numeroVisual('espacamento', value)}
-      />
-      <div class="settings-row">
-        <b id="vazado-italic-label">{t('vazado.italic')}</b><button
-          type="button"
-          class="settings-switch"
-          role="switch"
-          aria-labelledby="vazado-italic-label"
-          aria-checked={dados.visual.italico}
-          onclick={() => visual({ italico: !dados.visual.italico })}
-        >
-          <span></span>
-        </button>
-      </div>
-      <div class="settings-row">
-        <b id="vazado-uppercase-label">{t('vazado.uppercase')}</b><button
-          type="button"
-          class="settings-switch"
-          role="switch"
-          aria-labelledby="vazado-uppercase-label"
-          aria-checked={dados.visual.maiusculas}
-          onclick={() => visual({ maiusculas: !dados.visual.maiusculas })}
-        >
-          <span></span>
-        </button>
-      </div>
+            <option value="titulo">{t('vazado.family.title')}</option><option value="corpo">
+              {t('vazado.family.body')}
+            </option><option value="mono">{t('vazado.family.mono')}</option>
+          </select>
+        </label>
+        <SettingsSlider
+          id="vazado-size"
+          label={t('vazado.size')}
+          min={1}
+          max={40}
+          step={0.1}
+          value={dados.visual.tamanho}
+          format={(v) => `${v.toFixed(1)} cqw`}
+          oninput={(tamanho) => visual({ tamanho })}
+        />
+        <NumberValueInput
+          id="vazado-size-number"
+          label={t('vazado.size')}
+          value={dados.visual.tamanho}
+          min={1}
+          max={40}
+          step={0.1}
+          resetValue={12}
+          oninput={(value) => numeroVisual('tamanho', value)}
+        />
+        <SettingsSlider
+          id="vazado-width"
+          label={t('vazado.width')}
+          min={0.1}
+          max={1}
+          step={0.01}
+          value={dados.visual.largura}
+          format={(v) => `${Math.round(v * 100)}%`}
+          oninput={(largura) => visual({ largura })}
+        />
+        <NumberValueInput
+          id="vazado-width-number"
+          label={t('vazado.width')}
+          value={dados.visual.largura}
+          min={0.1}
+          max={1}
+          step={0.01}
+          resetValue={0.9}
+          oninput={(value) => numeroVisual('largura', value)}
+        />
+        <SettingsSlider
+          id="vazado-position-y"
+          label={t('vazado.positionY')}
+          min={0}
+          max={1}
+          step={0.01}
+          value={dados.visual.posicaoVertical}
+          format={(v) => `${Math.round(v * 100)}%`}
+          oninput={(posicaoVertical) => visual({ posicaoVertical })}
+        />
+        <NumberValueInput
+          id="vazado-position-y-number"
+          label={t('vazado.positionY')}
+          value={dados.visual.posicaoVertical}
+          min={0}
+          max={1}
+          step={0.01}
+          resetValue={0.5}
+          oninput={(value) => numeroVisual('posicaoVertical', value)}
+        />
+        <label class="studio-control-field" for="vazado-align">
+          <b>{t('field.alignment')}</b>
+          <select
+            id="vazado-align"
+            class="settings-choice"
+            value={dados.visual.alinhamento}
+            onchange={(event) =>
+              visual({ alinhamento: event.currentTarget.value as DadosVazado['visual']['alinhamento'] })}
+          >
+            <option value="esquerda">{t('opt.left')}</option><option value="centro">{t('opt.center')}</option><option
+              value="direita"
+            >
+              {t('opt.right')}
+            </option>
+          </select>
+        </label>
+        <SettingsSlider
+          id="vazado-weight"
+          label={t('vazado.weight')}
+          min={100}
+          max={900}
+          step={100}
+          value={dados.visual.peso}
+          oninput={(peso) => visual({ peso })}
+        />
+        <NumberValueInput
+          id="vazado-weight-number"
+          label={t('vazado.weight')}
+          value={dados.visual.peso}
+          min={100}
+          max={900}
+          step={100}
+          resetValue={800}
+          oninput={(value) => numeroVisual('peso', value)}
+        />
+        <SettingsSlider
+          id="vazado-spacing"
+          label={t('vazado.spacing')}
+          min={-0.2}
+          max={1}
+          step={0.01}
+          value={dados.visual.espacamento}
+          format={(v) => `${v.toFixed(2)} cqw`}
+          oninput={(espacamento) => visual({ espacamento })}
+        />
+        <NumberValueInput
+          id="vazado-spacing-number"
+          label={t('vazado.spacing')}
+          value={dados.visual.espacamento}
+          min={-0.2}
+          max={1}
+          step={0.01}
+          resetValue={0}
+          oninput={(value) => numeroVisual('espacamento', value)}
+        />
+        <div class="settings-row">
+          <b id="vazado-italic-label">{t('vazado.italic')}</b><button
+            type="button"
+            class="settings-switch"
+            role="switch"
+            aria-labelledby="vazado-italic-label"
+            aria-checked={dados.visual.italico}
+            onclick={() => visual({ italico: !dados.visual.italico })}
+          >
+            <span></span>
+          </button>
+        </div>
+        <div class="settings-row">
+          <b id="vazado-uppercase-label">{t('vazado.uppercase')}</b><button
+            type="button"
+            class="settings-switch"
+            role="switch"
+            aria-labelledby="vazado-uppercase-label"
+            aria-checked={dados.visual.maiusculas}
+            onclick={() => visual({ maiusculas: !dados.visual.maiusculas })}
+          >
+            <span></span>
+          </button>
+        </div>
+      </SettingsDisclosure>
     {:else if ferramenta === 'vazadoEffects'}
       <ColorControl
         label={t('vazado.veilColor')}
@@ -471,85 +475,87 @@
           if (value !== '') atualizar({ veu: { ...dados.veu, opacidade: Number(value) } });
         }}
       />
-      <SettingsSlider
-        id="vazado-blur"
-        label={t('vazado.blur')}
-        min={0}
-        max={4}
-        step={0.1}
-        value={dados.efeitos.desfoque}
-        format={(v) => `${v.toFixed(1)} cqw`}
-        oninput={(desfoque) => efeitos({ desfoque })}
-      />
-      <NumberValueInput
-        id="vazado-blur-number"
-        label={t('vazado.blur')}
-        value={dados.efeitos.desfoque}
-        min={0}
-        max={4}
-        step={0.1}
-        resetValue={0}
-        oninput={(value) => numeroEfeito('desfoque', value)}
-      />
-      <SettingsSlider
-        id="vazado-saturation"
-        label={t('vazado.saturation')}
-        min={0}
-        max={2}
-        step={0.1}
-        value={dados.efeitos.saturacao}
-        format={(v) => `${v.toFixed(1)}×`}
-        oninput={(saturacao) => efeitos({ saturacao })}
-      />
-      <NumberValueInput
-        id="vazado-saturation-number"
-        label={t('vazado.saturation')}
-        value={dados.efeitos.saturacao}
-        min={0}
-        max={2}
-        step={0.1}
-        resetValue={1}
-        oninput={(value) => numeroEfeito('saturacao', value)}
-      />
-      <SettingsSlider
-        id="vazado-hue"
-        label={t('vazado.hue')}
-        min={-180}
-        max={180}
-        step={1}
-        value={dados.efeitos.matiz}
-        format={(v) => `${Math.round(v)}°`}
-        oninput={(matiz) => efeitos({ matiz })}
-      />
-      <NumberValueInput
-        id="vazado-hue-number"
-        label={t('vazado.hue')}
-        value={dados.efeitos.matiz}
-        min={-180}
-        max={180}
-        resetValue={0}
-        oninput={(value) => numeroEfeito('matiz', value)}
-      />
-      <SettingsSlider
-        id="vazado-vignette"
-        label={t('vazado.vignette')}
-        min={0}
-        max={1}
-        step={0.01}
-        value={dados.efeitos.vinheta}
-        format={(v) => `${Math.round(v * 100)}%`}
-        oninput={(vinheta) => efeitos({ vinheta })}
-      />
-      <NumberValueInput
-        id="vazado-vignette-number"
-        label={t('vazado.vignette')}
-        value={dados.efeitos.vinheta}
-        min={0}
-        max={1}
-        step={0.01}
-        resetValue={0}
-        oninput={(value) => numeroEfeito('vinheta', value)}
-      />
+      <SettingsDisclosure title={idioma.atual === 'en-US' ? 'Image filters' : 'Filtros da imagem'}>
+        <SettingsSlider
+          id="vazado-blur"
+          label={t('vazado.blur')}
+          min={0}
+          max={4}
+          step={0.1}
+          value={dados.efeitos.desfoque}
+          format={(v) => `${v.toFixed(1)} cqw`}
+          oninput={(desfoque) => efeitos({ desfoque })}
+        />
+        <NumberValueInput
+          id="vazado-blur-number"
+          label={t('vazado.blur')}
+          value={dados.efeitos.desfoque}
+          min={0}
+          max={4}
+          step={0.1}
+          resetValue={0}
+          oninput={(value) => numeroEfeito('desfoque', value)}
+        />
+        <SettingsSlider
+          id="vazado-saturation"
+          label={t('vazado.saturation')}
+          min={0}
+          max={2}
+          step={0.1}
+          value={dados.efeitos.saturacao}
+          format={(v) => `${v.toFixed(1)}×`}
+          oninput={(saturacao) => efeitos({ saturacao })}
+        />
+        <NumberValueInput
+          id="vazado-saturation-number"
+          label={t('vazado.saturation')}
+          value={dados.efeitos.saturacao}
+          min={0}
+          max={2}
+          step={0.1}
+          resetValue={1}
+          oninput={(value) => numeroEfeito('saturacao', value)}
+        />
+        <SettingsSlider
+          id="vazado-hue"
+          label={t('vazado.hue')}
+          min={-180}
+          max={180}
+          step={1}
+          value={dados.efeitos.matiz}
+          format={(v) => `${Math.round(v)}°`}
+          oninput={(matiz) => efeitos({ matiz })}
+        />
+        <NumberValueInput
+          id="vazado-hue-number"
+          label={t('vazado.hue')}
+          value={dados.efeitos.matiz}
+          min={-180}
+          max={180}
+          resetValue={0}
+          oninput={(value) => numeroEfeito('matiz', value)}
+        />
+        <SettingsSlider
+          id="vazado-vignette"
+          label={t('vazado.vignette')}
+          min={0}
+          max={1}
+          step={0.01}
+          value={dados.efeitos.vinheta}
+          format={(v) => `${Math.round(v * 100)}%`}
+          oninput={(vinheta) => efeitos({ vinheta })}
+        />
+        <NumberValueInput
+          id="vazado-vignette-number"
+          label={t('vazado.vignette')}
+          value={dados.efeitos.vinheta}
+          min={0}
+          max={1}
+          step={0.01}
+          resetValue={0}
+          oninput={(value) => numeroEfeito('vinheta', value)}
+        />
+      </SettingsDisclosure>
     {:else if ferramenta === 'vazadoMotion'}
       {#each ['kenBurns', 'parallax', 'entrada'] as campo (campo)}
         {@const chave = campo as keyof DadosVazado['movimento']}

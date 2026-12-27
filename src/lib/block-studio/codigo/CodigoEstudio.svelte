@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
   import { interpretarLinhasDestacadas } from '../../blocos/codigo/linhas';
   import { inserirTabNoTextarea } from '../../blocos/codigo/textareaTab';
@@ -347,19 +348,21 @@
       {#if totalLines <= 40}
         <div class="codigo-field-row">
           <span class="codigo-label-inline">Selecionar linhas (1–{totalLines})</span>
-          <div class="codigo-line-chips">
-            {#each Array.from({ length: totalLines }, (_, i) => i + 1) as num (num)}
-              <button
-                type="button"
-                class="codigo-line-chip"
-                class:is-active={highlightedSet.has(num)}
-                aria-pressed={highlightedSet.has(num)}
-                onclick={() => toggleLineChip(num)}
-              >
-                {num}
-              </button>
-            {/each}
-          </div>
+          <SettingsDisclosure title="Escolher linhas" summary={`${highlightedSet.size} selecionadas`}>
+            <div class="codigo-line-chips">
+              {#each Array.from({ length: totalLines }, (_, i) => i + 1) as num (num)}
+                <button
+                  type="button"
+                  class="codigo-line-chip"
+                  class:is-active={highlightedSet.has(num)}
+                  aria-pressed={highlightedSet.has(num)}
+                  onclick={() => toggleLineChip(num)}
+                >
+                  {num}
+                </button>
+              {/each}
+            </div>
+          </SettingsDisclosure>
         </div>
       {/if}
 
@@ -522,66 +525,71 @@
         </div>
       </div>
 
-      {#each COLOR_FIELDS as field (field.key)}
-        {@const current = aparencia[field.key]}
-        {@const displayColor = current ?? field.fallback}
-        <section class="studio-color-field">
-          <span class="studio-field-label">{t(field.labelKey)}</span>
-          <div class="studio-color-line">
-            <label
-              class="studio-color-custom studio-color-custom--trigger"
-              style="--custom-color-preview: {displayColor}"
-            >
-              <input
-                type="color"
-                value={displayColor}
-                aria-label={t(field.labelKey)}
-                data-ak={field.key}
-                oninput={(e) => atualizarAparencia?.({ [field.key]: e.currentTarget.value })}
-              />
-              <span class="studio-color-preview" aria-hidden="true"></span>
-            </label>
-            <div class="studio-swatches" role="group" aria-label={t(field.labelKey)}>
-              {#each palette(field.kind) as item (item.label)}
-                <button
-                  type="button"
-                  class="studio-swatch"
-                  style="--studio-swatch-color: {item.color}; --studio-swatch-ink: {contrastText(item.color)}"
-                  aria-label={item.label}
-                  title={item.label}
-                  aria-pressed={Boolean(current && colorsMatch(current, item.color))}
-                  onclick={() => atualizarAparencia?.({ [field.key]: item.color })}
-                ></button>
-              {/each}
+      <SettingsDisclosure
+        title="Cores do bloco"
+        summary={Object.keys(aparencia).filter((k) => k.startsWith('cor') || k === 'borda').length + ' personalizadas'}
+      >
+        {#each COLOR_FIELDS as field (field.key)}
+          {@const current = aparencia[field.key]}
+          {@const displayColor = current ?? field.fallback}
+          <section class="studio-color-field">
+            <span class="studio-field-label">{t(field.labelKey)}</span>
+            <div class="studio-color-line">
+              <label
+                class="studio-color-custom studio-color-custom--trigger"
+                style="--custom-color-preview: {displayColor}"
+              >
+                <input
+                  type="color"
+                  value={displayColor}
+                  aria-label={t(field.labelKey)}
+                  data-ak={field.key}
+                  oninput={(e) => atualizarAparencia?.({ [field.key]: e.currentTarget.value })}
+                />
+                <span class="studio-color-preview" aria-hidden="true"></span>
+              </label>
+              <div class="studio-swatches" role="group" aria-label={t(field.labelKey)}>
+                {#each palette(field.kind) as item (item.label)}
+                  <button
+                    type="button"
+                    class="studio-swatch"
+                    style="--studio-swatch-color: {item.color}; --studio-swatch-ink: {contrastText(item.color)}"
+                    aria-label={item.label}
+                    title={item.label}
+                    aria-pressed={Boolean(current && colorsMatch(current, item.color))}
+                    onclick={() => atualizarAparencia?.({ [field.key]: item.color })}
+                  ></button>
+                {/each}
+              </div>
+              <output class="studio-color-hex">{displayColor.toUpperCase()}</output>
             </div>
-            <output class="studio-color-hex">{displayColor.toUpperCase()}</output>
-          </div>
-          {#if current}
-            <button
-              type="button"
-              class="quiet studio-color-reset"
-              onclick={() => atualizarAparencia?.({ [field.key]: undefined })}
-            >
-              {t('color.useTheme')}
-            </button>
-          {:else}
-            <button type="button" class="quiet studio-color-reset" disabled>
-              {t('color.usingTheme')}
-            </button>
-          {/if}
-        </section>
-      {/each}
+            {#if current}
+              <button
+                type="button"
+                class="quiet studio-color-reset"
+                onclick={() => atualizarAparencia?.({ [field.key]: undefined })}
+              >
+                {t('color.useTheme')}
+              </button>
+            {:else}
+              <button type="button" class="quiet studio-color-reset" disabled>
+                {t('color.usingTheme')}
+              </button>
+            {/if}
+          </section>
+        {/each}
 
-      <SettingsSlider
-        id="codigo-padding-slider"
-        label={t('field.spacing')}
-        min={0}
-        max={2}
-        step={0.1}
-        value={aparencia.espaco ?? 1.1}
-        format={(v) => `${v.toFixed(1)} em`}
-        oninput={(v) => atualizarAparencia?.({ espaco: Math.abs(v - 1.1) < 0.05 ? undefined : v })}
-      />
+        <SettingsSlider
+          id="codigo-padding-slider"
+          label={t('field.spacing')}
+          min={0}
+          max={2}
+          step={0.1}
+          value={aparencia.espaco ?? 1.1}
+          format={(v) => `${v.toFixed(1)} em`}
+          oninput={(v) => atualizarAparencia?.({ espaco: Math.abs(v - 1.1) < 0.05 ? undefined : v })}
+        />
+      </SettingsDisclosure>
     </div>
   {/if}
 </div>

@@ -40,6 +40,7 @@
     substituirDadosTabular,
   } from '../../blocos/tabela/operacoes';
   import { sessaoEstudio } from '../sessao.svelte';
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import { accent } from '../cores';
   import { tabelaUi } from './ui.svelte';
   import { letraColuna, MAX_ARQUIVO_BYTES, MODELOS_RAPIDOS, type TipoAlvoGrade } from './tabelaEstudioModelos';
@@ -471,11 +472,7 @@
         </div>
       </div>
 
-      <div class="tbl-creator-section">
-        <div class="tbl-creator-head">
-          <strong>Modelos prontos</strong>
-          <span>1 clique</span>
-        </div>
+      <SettingsDisclosure title="Modelos prontos" summary={`${MODELOS_RAPIDOS.length} modelos`}>
         <div class="tbl-template-list">
           {#each MODELOS_RAPIDOS as mod (mod.id)}
             <button type="button" class="tbl-template-btn" onclick={() => aplicarModelo(mod)}>
@@ -484,7 +481,7 @@
             </button>
           {/each}
         </div>
-      </div>
+      </SettingsDisclosure>
     </div>
 
     <div class="tbl-creator-drop">

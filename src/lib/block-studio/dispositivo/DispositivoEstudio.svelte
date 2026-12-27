@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '../../components/Icon.svelte';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import NumberValueInput from '../../components/NumberValueInput.svelte';
   import {
     criarDadosDispositivo,
@@ -114,16 +115,16 @@
   {:else if ferramenta === 'deviceScreens'}
     {#each dados.aparelho === 'conjunto' ? ['principal', 'secundaria'] : ['principal'] as valor (valor)}
       {@const lado = valor as 'principal' | 'secundaria'}{@const conf = dados.telas[lado]!}
-      <fieldset class="settings-subsection">
-        <legend>
-          {t(
-            dados.aparelho === 'conjunto'
-              ? lado === 'principal'
-                ? 'device.notebookScreen'
-                : 'device.phoneScreen'
-              : 'tool.deviceScreens',
-          )}
-        </legend>
+      <SettingsDisclosure
+        title={t(
+          dados.aparelho === 'conjunto'
+            ? lado === 'principal'
+              ? 'device.notebookScreen'
+              : 'device.phoneScreen'
+            : 'tool.deviceScreens',
+        )}
+        summary={conf.imagem ? conf.imagem.split('/').at(-1) || conf.ajuste : t('device.chooseImage')}
+      >
         <div class="studio-control-field">
           <div class="studio-control-actions">
             <button
@@ -164,7 +165,7 @@
             </option>
           </select>
         </label>
-      </fieldset>
+      </SettingsDisclosure>
     {/each}
   {:else if ferramenta === 'deviceAngle'}
     <p class="studio-control-note">{t('device.dragRotate')}</p>
@@ -255,30 +256,32 @@
         {#each FUNDOS_DISPOSITIVO as fundo (fundo)}<option value={fundo}>{t(`device.${fundo}`)}</option>{/each}
       </select>
     </label>
-    <SettingsSlider
-      id="device-reflection"
-      label={t('device.reflection')}
-      min={0}
-      max={20}
-      step={1}
-      value={dados.reflexo * 100}
-      format={(v) => `${v}%`}
-      oninput={(v) => atualizar({ reflexo: v / 100 })}
-    />
-    {#each ['sombra', 'sangria', 'rotulosSangria'] as campo (campo)}{@const key = campo as
-        'sombra' | 'sangria' | 'rotulosSangria'}
-      <div class="settings-row">
-        <b>{t(`device.${campo}`)}</b><button
-          type="button"
-          class="settings-switch"
-          role="switch"
-          aria-label={t(`device.${campo}`)}
-          aria-checked={Boolean(dados[key])}
-          onclick={() => atualizar({ [key]: !dados[key] })}
-        >
-          <span></span>
-        </button>
-      </div>{/each}
+    <SettingsDisclosure title={t('tool.deviceAppearance')}>
+      <SettingsSlider
+        id="device-reflection"
+        label={t('device.reflection')}
+        min={0}
+        max={20}
+        step={1}
+        value={dados.reflexo * 100}
+        format={(v) => `${v}%`}
+        oninput={(v) => atualizar({ reflexo: v / 100 })}
+      />
+      {#each ['sombra', 'sangria', 'rotulosSangria'] as campo (campo)}{@const key = campo as
+          'sombra' | 'sangria' | 'rotulosSangria'}
+        <div class="settings-row">
+          <b>{t(`device.${campo}`)}</b><button
+            type="button"
+            class="settings-switch"
+            role="switch"
+            aria-label={t(`device.${campo}`)}
+            aria-checked={Boolean(dados[key])}
+            onclick={() => atualizar({ [key]: !dados[key] })}
+          >
+            <span></span>
+          </button>
+        </div>{/each}
+    </SettingsDisclosure>
   {:else if ferramenta === 'deviceBehavior'}
     {#each ['travar', 'inclinarComMouse', 'flutuar'] as campo (campo)}{@const key =
         campo as keyof DadosDispositivo['comportamento']}
@@ -316,17 +319,6 @@
     border: 0;
     border-radius: 0;
     padding: 13px 0;
-  }
-  .settings-subsection {
-    border: 0;
-    padding: 0;
-    margin: 28px 0 0;
-    min-width: 0;
-  }
-  .settings-subsection legend {
-    font-size: 12px;
-    font-weight: 700;
-    margin-bottom: 12px;
   }
   .settings-switch {
     position: relative;

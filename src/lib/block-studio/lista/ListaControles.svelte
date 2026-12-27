@@ -44,6 +44,7 @@
     type SeparadorLista,
     type TamanhoTituloLista,
   } from '../../blocos/lista/opcoes';
+  import SettingsDisclosure from '../SettingsDisclosure.svelte';
 
   let { ferramenta }: { ferramenta: 'items' | 'listTitle' | 'markers' | 'spacing' } = $props();
 
@@ -494,21 +495,26 @@
     </section>
     {#if temSolucoes(dados.estrutura)}
       {@const modoSolucoes = dados.solucoes ?? 'cada'}
-      <section class="lista-secao">
-        <span class="field-label">{t('list.solutions')}</span>
-        <div class="segments lista-segmentos" role="group" aria-label={t('list.solutions')}>
-          {#each MODOS_SOLUCAO as [valor, chave] (valor)}
-            <button
-              type="button"
-              aria-pressed={modoSolucoes === valor}
-              onclick={() => opcao('solucoes', valor === 'cada' ? undefined : valor)}
-            >
-              {t(chave)}
-            </button>
-          {/each}
-        </div>
-        <p class="muted">{t(MODOS_SOLUCAO.find(([valor]) => valor === modoSolucoes)![2])}</p>
-      </section>
+      <SettingsDisclosure
+        title={t('list.solutions')}
+        summary={t(MODOS_SOLUCAO.find(([valor]) => valor === modoSolucoes)![1])}
+      >
+        <section class="lista-secao">
+          <span class="field-label">{t('list.solutions')}</span>
+          <div class="segments lista-segmentos" role="group" aria-label={t('list.solutions')}>
+            {#each MODOS_SOLUCAO as [valor, chave] (valor)}
+              <button
+                type="button"
+                aria-pressed={modoSolucoes === valor}
+                onclick={() => opcao('solucoes', valor === 'cada' ? undefined : valor)}
+              >
+                {t(chave)}
+              </button>
+            {/each}
+          </div>
+          <p class="muted">{t(MODOS_SOLUCAO.find(([valor]) => valor === modoSolucoes)![2])}</p>
+        </section>
+      </SettingsDisclosure>
     {/if}
   {:else if ferramenta === 'listTitle'}
     <section class="lista-secao">
@@ -523,42 +529,47 @@
       />
     </section>
     {#if dados.titulo?.trim()}
-      <section class="lista-secao">
-        <span class="field-label">{t('list.titleSize')}</span>
-        <div class="segments lista-segmentos" role="group" aria-label={t('list.titleSize')}>
-          {#each TAMANHOS as [valor, chave] (valor)}
-            <button
-              type="button"
-              aria-pressed={(dados.tamanhoTitulo ?? 'maior') === valor}
-              onclick={() => opcao('tamanhoTitulo', valor === 'maior' ? undefined : valor)}
-            >
-              {t(chave)}
+      <SettingsDisclosure
+        title={t('list.titleSize')}
+        summary={`${t(TAMANHOS.find(([valor]) => valor === (dados.tamanhoTitulo ?? 'maior'))![1])} · ${formatarEm(dados.espacoTitulo ?? ESPACO_TITULO_PADRAO)}`}
+      >
+        <section class="lista-secao">
+          <span class="field-label">{t('list.titleSize')}</span>
+          <div class="segments lista-segmentos" role="group" aria-label={t('list.titleSize')}>
+            {#each TAMANHOS as [valor, chave] (valor)}
+              <button
+                type="button"
+                aria-pressed={(dados.tamanhoTitulo ?? 'maior') === valor}
+                onclick={() => opcao('tamanhoTitulo', valor === 'maior' ? undefined : valor)}
+              >
+                {t(chave)}
+              </button>
+            {/each}
+          </div>
+          <p class="muted">{t('list.titleSizeHint')}</p>
+        </section>
+        <section class="lista-secao">
+          <div class="range-heading">
+            <label for="lista-espaco-titulo">{t('list.titleGap')}</label>
+            <output for="lista-espaco-titulo">{formatarEm(dados.espacoTitulo ?? ESPACO_TITULO_PADRAO)}</output>
+          </div>
+          <input
+            id="lista-espaco-titulo"
+            type="range"
+            min="0"
+            max={ESPACO_TITULO_MAXIMO}
+            step="0.05"
+            value={dados.espacoTitulo ?? ESPACO_TITULO_PADRAO}
+            aria-valuetext={formatarEm(dados.espacoTitulo ?? ESPACO_TITULO_PADRAO)}
+            oninput={(event) => opcao('espacoTitulo', Number(event.currentTarget.value))}
+          />
+          {#if dados.espacoTitulo !== undefined}
+            <button type="button" class="quiet lista-padrao" onclick={() => opcao('espacoTitulo', undefined)}>
+              {t('list.defaultGap')}
             </button>
-          {/each}
-        </div>
-        <p class="muted">{t('list.titleSizeHint')}</p>
-      </section>
-      <section class="lista-secao">
-        <div class="range-heading">
-          <label for="lista-espaco-titulo">{t('list.titleGap')}</label>
-          <output for="lista-espaco-titulo">{formatarEm(dados.espacoTitulo ?? ESPACO_TITULO_PADRAO)}</output>
-        </div>
-        <input
-          id="lista-espaco-titulo"
-          type="range"
-          min="0"
-          max={ESPACO_TITULO_MAXIMO}
-          step="0.05"
-          value={dados.espacoTitulo ?? ESPACO_TITULO_PADRAO}
-          aria-valuetext={formatarEm(dados.espacoTitulo ?? ESPACO_TITULO_PADRAO)}
-          oninput={(event) => opcao('espacoTitulo', Number(event.currentTarget.value))}
-        />
-        {#if dados.espacoTitulo !== undefined}
-          <button type="button" class="quiet lista-padrao" onclick={() => opcao('espacoTitulo', undefined)}>
-            {t('list.defaultGap')}
-          </button>
-        {/if}
-      </section>
+          {/if}
+        </section>
+      </SettingsDisclosure>
     {:else}
       <p class="muted">{t('list.noTitle')}</p>
     {/if}
@@ -567,64 +578,69 @@
       <span class="field-label">{t('list.markersMain')}</span>
       {@render escolhaMarcador(t('list.markersMain'), Boolean(dados.ordenada), definirOrdenada)}
     </section>
-    {#if dados.ordenada}
-      <section class="lista-secao">
-        <span class="field-label">{t('list.numberStyle')}</span>
-        <div class="segments lista-segmentos lista-numeros" role="group" aria-label={t('list.numberStyle')}>
-          {#each ESTILOS_NUMERO as estilo (estilo)}
-            <button
-              type="button"
-              aria-pressed={(dados.estiloNumero ?? '1.') === estilo}
-              onclick={() => opcao('estiloNumero', estilo === '1.' ? undefined : (estilo as EstiloNumeroLista))}
-            >
-              {estilo}
-            </button>
-          {/each}
-        </div>
-      </section>
-      <section class="lista-secao">
-        <label class="field-label" for="lista-inicio">{t('list.start')}</label>
-        <input
-          id="lista-inicio"
-          class="lista-campo lista-inicio"
-          type="number"
-          min="0"
-          max={INICIO_MAXIMO}
-          step="1"
-          value={dados.inicio ?? 1}
-          oninput={(event) => definirInicio(event.currentTarget.value)}
-        />
-        <p class="muted">{t('list.startHint')}</p>
-      </section>
-    {:else if horizontal}
-      <p class="muted">{t('list.horizontalNoSymbol')}</p>
-    {:else}
-      <section class="lista-secao">
-        <span class="field-label">{t('list.symbol')}</span>
-        <div class="segments lista-segmentos lista-simbolos" role="group" aria-label={t('list.symbol')}>
-          {#each SIMBOLOS as [valor, chave] (valor)}
-            <button type="button" aria-pressed={marcador === valor} onclick={() => definirMarcador(valor)}>
-              <span class="lista-glifo" aria-hidden="true">{SIMBOLO_MARCADOR[valor] || '∅'}</span>{t(chave)}
-            </button>
-          {/each}
-        </div>
-      </section>
-    {/if}
-    {#if horizontal}
-      <!-- Lado a lado não há subitens. -->
-    {:else if subitens}
-      <section class="lista-secao">
-        <span class="field-label">{t('list.markersNested')}</span>
-        {@render escolhaMarcador(
-          t('list.markersNested'),
-          subitens === 'misto' ? null : subitens === 'numeros',
-          (numerada) => gravar(definirNumeracaoDosSubitens(linhas, numerada)),
-        )}
-        {#if subitens === 'misto'}<p class="muted">{t('list.markersMixed')}</p>{/if}
-      </section>
-    {:else}
-      <p class="muted">{t('list.markersNoNested')}</p>
-    {/if}
+    <SettingsDisclosure
+      title={t('list.markersMain')}
+      summary={dados.ordenada ? (dados.estiloNumero ?? '1.') : t(SIMBOLOS.find(([valor]) => valor === marcador)![1])}
+    >
+      {#if dados.ordenada}
+        <section class="lista-secao">
+          <span class="field-label">{t('list.numberStyle')}</span>
+          <div class="segments lista-segmentos lista-numeros" role="group" aria-label={t('list.numberStyle')}>
+            {#each ESTILOS_NUMERO as estilo (estilo)}
+              <button
+                type="button"
+                aria-pressed={(dados.estiloNumero ?? '1.') === estilo}
+                onclick={() => opcao('estiloNumero', estilo === '1.' ? undefined : (estilo as EstiloNumeroLista))}
+              >
+                {estilo}
+              </button>
+            {/each}
+          </div>
+        </section>
+        <section class="lista-secao">
+          <label class="field-label" for="lista-inicio">{t('list.start')}</label>
+          <input
+            id="lista-inicio"
+            class="lista-campo lista-inicio"
+            type="number"
+            min="0"
+            max={INICIO_MAXIMO}
+            step="1"
+            value={dados.inicio ?? 1}
+            oninput={(event) => definirInicio(event.currentTarget.value)}
+          />
+          <p class="muted">{t('list.startHint')}</p>
+        </section>
+      {:else if horizontal}
+        <p class="muted">{t('list.horizontalNoSymbol')}</p>
+      {:else}
+        <section class="lista-secao">
+          <span class="field-label">{t('list.symbol')}</span>
+          <div class="segments lista-segmentos lista-simbolos" role="group" aria-label={t('list.symbol')}>
+            {#each SIMBOLOS as [valor, chave] (valor)}
+              <button type="button" aria-pressed={marcador === valor} onclick={() => definirMarcador(valor)}>
+                <span class="lista-glifo" aria-hidden="true">{SIMBOLO_MARCADOR[valor] || '∅'}</span>{t(chave)}
+              </button>
+            {/each}
+          </div>
+        </section>
+      {/if}
+      {#if horizontal}
+        <!-- Lado a lado não há subitens. -->
+      {:else if subitens}
+        <section class="lista-secao">
+          <span class="field-label">{t('list.markersNested')}</span>
+          {@render escolhaMarcador(
+            t('list.markersNested'),
+            subitens === 'misto' ? null : subitens === 'numeros',
+            (numerada) => gravar(definirNumeracaoDosSubitens(linhas, numerada)),
+          )}
+          {#if subitens === 'misto'}<p class="muted">{t('list.markersMixed')}</p>{/if}
+        </section>
+      {:else}
+        <p class="muted">{t('list.markersNoNested')}</p>
+      {/if}
+    </SettingsDisclosure>
   {:else}
     <section class="lista-secao">
       <span class="field-label">{t('list.direction')}</span>
@@ -650,109 +666,114 @@
         <p class="muted">{t('list.horizontalHint')}</p>
       {/if}
     </section>
-    {#if horizontal}
+    <SettingsDisclosure
+      title={t('list.spacing')}
+      summary={`${formatarEm(espaco)} · ${t(horizontal ? 'list.horizontal' : dados.colunas === 2 ? 'list.twoColumns' : 'list.oneColumn')}`}
+    >
+      {#if horizontal}
+        <section class="lista-secao">
+          <span class="field-label">{t('list.separator')}</span>
+          <div class="segments lista-segmentos lista-simbolos" role="group" aria-label={t('list.separator')}>
+            {#each SEPARADORES as [valor, glifo, chave] (valor)}
+              <button
+                type="button"
+                aria-pressed={(dados.separador ?? 'barra') === valor}
+                onclick={() => opcao('separador', valor === 'barra' ? undefined : valor)}
+              >
+                <span class="lista-glifo" aria-hidden="true">{glifo}</span>{t(chave)}
+              </button>
+            {/each}
+          </div>
+        </section>
+      {/if}
       <section class="lista-secao">
-        <span class="field-label">{t('list.separator')}</span>
-        <div class="segments lista-segmentos lista-simbolos" role="group" aria-label={t('list.separator')}>
-          {#each SEPARADORES as [valor, glifo, chave] (valor)}
-            <button
-              type="button"
-              aria-pressed={(dados.separador ?? 'barra') === valor}
-              onclick={() => opcao('separador', valor === 'barra' ? undefined : valor)}
-            >
-              <span class="lista-glifo" aria-hidden="true">{glifo}</span>{t(chave)}
+        <div class="range-heading">
+          <label for="lista-espaco">{t('list.spacing')}</label>
+          <output for="lista-espaco">{formatarEm(espaco)}</output>
+        </div>
+        <input
+          id="lista-espaco"
+          type="range"
+          min="0"
+          max="1.2"
+          step="0.05"
+          value={espaco}
+          aria-valuetext={formatarEm(espaco)}
+          oninput={(event) => definirEspaco(Number(event.currentTarget.value))}
+        />
+        <div class="lista-limites muted" aria-hidden="true">
+          <span>{t('list.spacingTight')}</span><span>{t('list.spacingLoose')}</span>
+        </div>
+      </section>
+      {#if !horizontal}
+        <section class="lista-secao">
+          <span class="field-label">{t('list.columns')}</span>
+          <div class="segments lista-segmentos" role="group" aria-label={t('list.columns')}>
+            <button type="button" aria-pressed={dados.colunas !== 2} onclick={() => opcao('colunas', undefined)}>
+              {t('list.oneColumn')}
             </button>
-          {/each}
-        </div>
-      </section>
-    {/if}
-    <section class="lista-secao">
-      <div class="range-heading">
-        <label for="lista-espaco">{t('list.spacing')}</label>
-        <output for="lista-espaco">{formatarEm(espaco)}</output>
-      </div>
-      <input
-        id="lista-espaco"
-        type="range"
-        min="0"
-        max="1.2"
-        step="0.05"
-        value={espaco}
-        aria-valuetext={formatarEm(espaco)}
-        oninput={(event) => definirEspaco(Number(event.currentTarget.value))}
-      />
-      <div class="lista-limites muted" aria-hidden="true">
-        <span>{t('list.spacingTight')}</span><span>{t('list.spacingLoose')}</span>
-      </div>
-    </section>
-    {#if !horizontal}
+            <button type="button" aria-pressed={dados.colunas === 2} onclick={() => opcao('colunas', 2)}>
+              {t('list.twoColumns')}
+            </button>
+          </div>
+        </section>
+      {/if}
       <section class="lista-secao">
-        <span class="field-label">{t('list.columns')}</span>
-        <div class="segments lista-segmentos" role="group" aria-label={t('list.columns')}>
-          <button type="button" aria-pressed={dados.colunas !== 2} onclick={() => opcao('colunas', undefined)}>
-            {t('list.oneColumn')}
+        <span class="field-label">{t('field.alignment')}</span>
+        <div class="segments lista-segmentos" role="group" aria-label={t('field.alignment')}>
+          <button
+            type="button"
+            aria-pressed={alinhamento === 'left'}
+            onclick={() => sessaoEstudio.atualizarAparencia({ alinhamento: undefined })}
+          >
+            {@render icone(ICONES.left)}{t('opt.left')}
           </button>
-          <button type="button" aria-pressed={dados.colunas === 2} onclick={() => opcao('colunas', 2)}>
-            {t('list.twoColumns')}
+          <button
+            type="button"
+            aria-pressed={alinhamento === 'center'}
+            onclick={() => sessaoEstudio.atualizarAparencia({ alinhamento: 'center' })}
+          >
+            {@render icone(ICONES.center)}{t('opt.center')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={alinhamento === 'right'}
+            disabled={!direitaPermitida}
+            title={direitaPermitida ? undefined : t('list.rightNeedsNone')}
+            onclick={() => sessaoEstudio.atualizarAparencia({ alinhamento: 'right' })}
+          >
+            {@render icone(ICONES.right)}{t('opt.right')}
+          </button>
+        </div>
+        {#if !direitaPermitida}<p class="muted">{t('list.rightNeedsNone')}</p>{/if}
+      </section>
+      <section class="lista-secao">
+        <span class="field-label">{t('field.verticalAlignment')}</span>
+        <div class="segments lista-segmentos" role="group" aria-label={t('field.verticalAlignment')}>
+          <button
+            type="button"
+            aria-pressed={alinhamentoVertical === 'top'}
+            onclick={() => sessaoEstudio.atualizarAparencia({ alinhamentoVertical: 'top' })}
+          >
+            {t('opt.top')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={alinhamentoVertical === 'center'}
+            onclick={() => sessaoEstudio.atualizarAparencia({ alinhamentoVertical: 'center' })}
+          >
+            {t('opt.center')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={alinhamentoVertical === 'bottom'}
+            onclick={() => sessaoEstudio.atualizarAparencia({ alinhamentoVertical: 'bottom' })}
+          >
+            {t('opt.bottom')}
           </button>
         </div>
       </section>
-    {/if}
-    <section class="lista-secao">
-      <span class="field-label">{t('field.alignment')}</span>
-      <div class="segments lista-segmentos" role="group" aria-label={t('field.alignment')}>
-        <button
-          type="button"
-          aria-pressed={alinhamento === 'left'}
-          onclick={() => sessaoEstudio.atualizarAparencia({ alinhamento: undefined })}
-        >
-          {@render icone(ICONES.left)}{t('opt.left')}
-        </button>
-        <button
-          type="button"
-          aria-pressed={alinhamento === 'center'}
-          onclick={() => sessaoEstudio.atualizarAparencia({ alinhamento: 'center' })}
-        >
-          {@render icone(ICONES.center)}{t('opt.center')}
-        </button>
-        <button
-          type="button"
-          aria-pressed={alinhamento === 'right'}
-          disabled={!direitaPermitida}
-          title={direitaPermitida ? undefined : t('list.rightNeedsNone')}
-          onclick={() => sessaoEstudio.atualizarAparencia({ alinhamento: 'right' })}
-        >
-          {@render icone(ICONES.right)}{t('opt.right')}
-        </button>
-      </div>
-      {#if !direitaPermitida}<p class="muted">{t('list.rightNeedsNone')}</p>{/if}
-    </section>
-    <section class="lista-secao">
-      <span class="field-label">{t('field.verticalAlignment')}</span>
-      <div class="segments lista-segmentos" role="group" aria-label={t('field.verticalAlignment')}>
-        <button
-          type="button"
-          aria-pressed={alinhamentoVertical === 'top'}
-          onclick={() => sessaoEstudio.atualizarAparencia({ alinhamentoVertical: 'top' })}
-        >
-          {t('opt.top')}
-        </button>
-        <button
-          type="button"
-          aria-pressed={alinhamentoVertical === 'center'}
-          onclick={() => sessaoEstudio.atualizarAparencia({ alinhamentoVertical: 'center' })}
-        >
-          {t('opt.center')}
-        </button>
-        <button
-          type="button"
-          aria-pressed={alinhamentoVertical === 'bottom'}
-          onclick={() => sessaoEstudio.atualizarAparencia({ alinhamentoVertical: 'bottom' })}
-        >
-          {t('opt.bottom')}
-        </button>
-      </div>
-    </section>
+    </SettingsDisclosure>
   {/if}
 </div>
 
