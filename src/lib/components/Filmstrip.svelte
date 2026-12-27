@@ -12,7 +12,8 @@
   import { filmstripCollapsedInitially, filmstripPreferences as prefs } from '../state/filmstripPreferences.svelte';
   import { slideNotes } from '../state/slideNotes.svelte';
   import { contentScale } from '../zoom/contentScale.svelte';
-  import { acumularVocabularioAnterior, avaliarEntropiaSlide, type NivelAlertaEntropia } from '../deck/entropia/index';
+  import type { NivelAlertaEntropia } from '../deck/entropia/index';
+  import { criarAvaliadorDeNiveis } from '../deck/entropia/niveisDoDeck';
   import './mesa-slides.css';
   import type Sortable from 'sortablejs';
   import { carregarSortable } from '../estrutura/sortable';
@@ -97,20 +98,12 @@
     }, 140);
     return () => clearTimeout(timer);
   });
-  const entropiaPorSlide = $derived.by(() => {
-    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- Map local dentro de $derived.by; o derived já é reativo
-    const mapa = new Map<number, NivelAlertaEntropia>();
-    if (!editor.entropyEnabled) return mapa;
-    const lang = idioma.atual;
-    const escala = escalaMesa;
-    for (let idx = 0; idx < editor.slides.length; idx++) {
-      const slide = editor.slides[idx]!;
-      const vocabularioAnterior = idx > 0 ? acumularVocabularioAnterior(editor.slides, idx) : undefined;
-      const nivel = avaliarEntropiaSlide(slide, { idioma: lang, escalaConteudo: escala, vocabularioAnterior }).nivel;
-      if (nivel !== 'ok') mapa.set(slide.id, nivel);
-    }
-    return mapa;
-  });
+  const avaliarNiveis = criarAvaliadorDeNiveis();
+  const entropiaPorSlide = $derived(
+    editor.entropyEnabled
+      ? avaliarNiveis(editor.slides, { idioma: idioma.atual, escalaConteudo: escalaMesa })
+      : new Map<number, NivelAlertaEntropia>(),
+  );
   const visibleSlides = $derived.by(() => {
     const termo = normalizarBusca(query.trim());
     return slides.filter(({ slide }) => {

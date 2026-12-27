@@ -3,7 +3,9 @@ import './exigir-limite-memoria.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { converterMarkdown } from '../src/lib/importacao/markdown.ts';
+import { criarAvaliadorDeNiveis } from '../src/lib/deck/entropia/niveisDoDeck.ts';
 import {
+  acumularVocabularioAnterior,
   analisarPixelsRgba,
   avaliarEntropiaSlide,
   calcularEntropiaTextoBloco,
@@ -955,4 +957,41 @@ test('recuos no LaTeX não criam competição entre duas equações nos cortes d
     assert.deepEqual(medir(curta.replace('=', ' '.repeat(n - curta.length) + '=')), base);
   }
   assert.ok(medir(longa).conflito > base.conflito);
+});
+
+test('níveis do deck: recalcular só o que mudou dá o mesmo que recalcular tudo', () => {
+  const frase = 'A heterocedasticidade idiossincrática compromete inferências paramétricas convencionais frequentemente utilizadas.';
+  const slide = (id, ...blocos) => ({
+    id,
+    layout: 'stack',
+    blocks: blocos.map((b, i) => ({ id: id * 10 + i, ...b })),
+    grid: { base: 'stack', colunas: [1], linhas: blocos.map(() => 1), areas: blocos.map((_, i) => [id * 10 + i]) },
+  });
+  const slides = [
+    slide(1, { type: 'titulo', data: { titulo: 'Aula', subtitulo: '' } }),
+    slide(2, { type: 'texto', data: { texto: frase } }),
+    slide(3, { type: 'codigo', data: { codigo: 'jacobianMatrix = rungeKutta4(estadoInicial)\n'.repeat(12) } }),
+    slide(4, { type: 'lista', data: { titulo: 'Itens', itens: ['um', 'dois'] } }),
+  ];
+  const completo = () =>
+    slides.map((s, i) =>
+      avaliarEntropiaSlide(s, {
+        idioma: 'pt-BR',
+        escalaConteudo: 1,
+        vocabularioAnterior: i > 0 ? acumularVocabularioAnterior(slides, i) : undefined,
+      }).nivel,
+    );
+  const niveisDoDeck = criarAvaliadorDeNiveis();
+  const incremental = () => {
+    const niveis = niveisDoDeck(slides, { idioma: 'pt-BR', escalaConteudo: 1 });
+    return slides.map((s) => niveis.get(s.id) ?? 'ok');
+  };
+  assert.deepEqual(incremental(), completo());
+  // O título do primeiro slide passa a apresentar os termos usados depois.
+  slides[0].blocks[0].data.titulo = frase + ' jacobian matrix runge kutta estado inicial';
+  assert.deepEqual(incremental(), completo());
+  slides[3].blocks[0].data.itens = Array(30).fill(frase);
+  assert.deepEqual(incremental(), completo());
+  slides.splice(0, 1);
+  assert.deepEqual(incremental(), completo());
 });

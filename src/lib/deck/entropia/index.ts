@@ -41,8 +41,11 @@ export interface OpcoesAvaliacaoEntropia {
   vocabularioAnterior?: ReadonlyMap<string, number>;
 }
 
-function coletarTermosSlide(slide: Slide): Map<string, number> {
-  const mapa = new Map<string, number>();
+// Normalizar as palavras é a parte cara; o mesmo texto dá sempre o mesmo resultado.
+const termosPorTexto = new Map<string, ReadonlyMap<string, number>>();
+const LIMITE_DE_TEXTOS = 2000;
+
+export function coletarTermosSlide(slide: Slide): ReadonlyMap<string, number> {
   const textos: string[] = [];
   for (const b of slide.blocks) {
     if (b.type === 'titulo') textos.push(b.data.titulo, b.data.subtitulo);
@@ -55,16 +58,17 @@ function coletarTermosSlide(slide: Slide): Map<string, number> {
       textos.push(...(b.data.cabecalhos ?? []), ...(b.data.linhas ?? []).flat());
     }
   }
-  const limpo = limparFormatacaoInline(
-    textos
-      .filter(Boolean)
-      .join(' ')
-      .replace(/\$[^$]+\$/g, ' '),
-  ).replace(/[^\p{L}\p{N}]+/gu, ' ');
+  const junto = textos.filter(Boolean).join(' ');
+  const pronto = termosPorTexto.get(junto);
+  if (pronto) return pronto;
+  const mapa = new Map<string, number>();
+  const limpo = limparFormatacaoInline(junto.replace(/\$[^$]+\$/g, ' ')).replace(/[^\p{L}\p{N}]+/gu, ' ');
   for (const raw of limpo.split(/\s+/)) {
     const w = normalizarPalavraLexical(raw);
     if (w.length >= 3) mapa.set(w, (mapa.get(w) ?? 0) + 1);
   }
+  if (termosPorTexto.size >= LIMITE_DE_TEXTOS) termosPorTexto.clear();
+  termosPorTexto.set(junto, mapa);
   return mapa;
 }
 
