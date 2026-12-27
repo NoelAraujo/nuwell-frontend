@@ -305,7 +305,7 @@ test('segurança: sanitizarEnunciadoHtml e sanitizarLatexEnunciado bloqueiam XSS
 });
 
 test('teacherSession e formatacao de tempo: formatarErroAtividade, código de sessão e expiração', () => {
-  assert.match(api.gerarCodigoAcessoSessao(), /^[A-Z2-9]{6}$/);
+  assert.match(api.gerarCodigoAcessoSessao(), /^[A-HJ-NP-Z2-9]{8}$/);
   assert.match(api.formatarErroAtividade(new api.ApiError(409, 'Conflito'), 'Falha'), /Já existe uma atividade ativa/);
   assert.match(api.formatarErroAtividade(new api.ApiError(401, 'Expirou'), 'Falha'), /sessão de professor expirou/);
   assert.match(api.formatarErroAtividade(new api.ApiError(404, 'Sumiu'), 'Falha'), /Sessão não encontrada/);

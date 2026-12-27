@@ -323,7 +323,8 @@ test('vazado: máscara, ajuste de texto e fórmula MathJax em SVG', { timeout: 9
       bloco.data.texto = 'Zoom';
       bloco.data.visual = {
         ...bloco.data.visual,
-        tamanho: 6,
+        // Pequeno o bastante para não saturar na largura da coluna ao ampliar 1,82×.
+        tamanho: 3,
         largura: 0.9,
         posicaoVertical: 0.35,
       };

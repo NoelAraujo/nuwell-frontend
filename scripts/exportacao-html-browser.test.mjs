@@ -123,7 +123,7 @@ test('HTML exportado funciona 100% offline: fragmentos, transição Flow, zoom, 
 
     // 1) Sem controles de edição, mesa de slides nem estrutura.
     assert.equal(await page.locator('[contenteditable]').count(), 0);
-    assert.equal(await page.locator('.filmstrip, .editor-header, .block-tools-toolbar').count(), 0);
+    assert.equal(await page.locator('.filmstrip, .editor-header, .block-quick-pill').count(), 0);
 
     // 2) Fragmentos: passo 0 -> passo 1 via ArrowRight
     const frag1 = page.locator('[data-nw-slide="0"] [data-fragment-index="1"]');

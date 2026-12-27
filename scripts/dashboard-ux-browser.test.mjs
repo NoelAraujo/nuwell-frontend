@@ -163,12 +163,13 @@ test(
         await page.locator('.filmstrip .deck-slide').first().waitFor({ timeout: 20000 });
       });
 
-      await t.test('B5 — botão principal da homepage vai para o editor (Tour)', async () => {
+      await t.test('B5 — botão principal da homepage vai para o painel de projetos', async () => {
         await page.goto(`${base}/`, { waitUntil: 'networkidle' });
         const principal = page.locator('.hero-actions a').first();
         const href = await principal.getAttribute('href');
-        assert.equal(href, '/editor');
+        assert.equal(href, '/projetos');
         await page.goto(`${base}/editor`, { waitUntil: 'networkidle' });
+        // O editor continua acessível pelo seu próprio endereço.
         await page.locator('.filmstrip .deck-slide').first().waitFor({ timeout: 20000 });
       });
     } finally {

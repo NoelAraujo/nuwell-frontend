@@ -122,7 +122,7 @@ test('aparência por bloco: o estúdio aplica, renderiza, desfaz, persiste e dup
       });
     const selecionar = async (id) => {
       await page.locator(`#main-preview [data-block="${id}"]`).click({ position: { x: 40, y: 12 } });
-      await page.locator('.block-tools-toolbar').waitFor({ state: 'visible' });
+      await page.locator('.block-quick-pill').waitFor({ state: 'visible' });
     };
     const ferramenta = (id) =>
       page.evaluate(async (id) => {
@@ -202,7 +202,7 @@ test('aparência por bloco: o estúdio aplica, renderiza, desfaz, persiste e dup
     if ((await page.locator('#slide-estrutura-trigger').getAttribute('aria-pressed')) === 'true')
       await page.locator('#slide-estrutura-trigger').click();
     await selecionar('intro');
-    await page.locator('.block-tools-toolbar').getByRole('button', { name: 'Duplicar', exact: true }).click();
+    await page.locator('.block-quick-pill').getByRole('button', { name: 'Duplicar bloco', exact: true }).click();
     const copia = await waitFor(async () => await bloco('intro-2'), 'cópia intro-2');
     assert.deepEqual(copia.aparencia, esperado);
     const estiloCopia = await estilo('intro-2');

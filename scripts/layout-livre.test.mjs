@@ -132,7 +132,7 @@ test('compilarPosicoesParaGrade gera sempre Grade válida, ignora pinned e prese
     { id: 'b3', type: 'citacao', pos: [68, 27, 26, 30] },
   ]);
   assert.deepEqual(validarGrade(gradeLargo), []);
-  assert.deepEqual(gradeLargo.areas[0], ['banner', 'banner']);
+  assert.deepEqual(gradeLargo.areas[0], ['banner', 'banner', 'banner']);
   assert.ok(gradeLargo.areas.flat().includes('b1'));
   assert.ok(gradeLargo.areas.flat().includes('b2'));
   assert.ok(gradeLargo.areas.flat().includes('b3'));
@@ -242,4 +242,16 @@ test('Bhaskara em duas colagens mantém a leitura ao trocar de layout', () => {
     square: false, category: '', number: '01', footer: '' };
   const { top4 } = ranquearLayoutsPorEntropia(slide);
   for (const key of ['columns', 'stack', 'coluna']) assert.ok(top4.some((item) => item.key === key), key);
+});
+
+test('três blocos desenhados lado a lado viram três colunas e puxam as sugestões', () => {
+  const lista = (id, pos) => ({ id, type: 'lista', pos, data: { titulo: 'Uma lista', itens: ['Primeiro item', 'Segundo item'] } });
+  const blocks = [lista('a', [8, 36, 24, 22]), lista('b', [41, 11, 18, 32]), lista('c', [76, 27, 18, 31])];
+  const grade = compilarPosicoesParaGrade(blocks);
+  assert.deepEqual(validarGrade(grade), []);
+  assert.deepEqual(grade.areas, [['a', 'b', 'c']]);
+  const slide = { id: 1, layout: 'coluna', blocks, grid: gradeDoLayout('coluna', blocks, ['a', 'b', 'c']),
+    square: false, category: '', number: '01', footer: '' };
+  const { top4 } = ranquearLayoutsPorEntropia(slide);
+  assert.deepEqual(gradeDoLayout(top4[0].key, blocks, ['a', 'b', 'c']).areas, [['a', 'b', 'c']]);
 });

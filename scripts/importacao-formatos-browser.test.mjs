@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { build } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { chromium } from 'playwright';
+import { player3d } from '../vite/player3d.ts';
 
 // Ponta a ponta no NAVEGADOR (build estático, IndexedDB, sem backend): cada
 // formato entra pelo diálogo de importação e precisa abrir no editor. As fixtures
@@ -69,7 +70,8 @@ async function compilarEstatico(destino) {
     logLevel: 'error',
     root: RAIZ,
     resolve: { alias: { $lib: join(RAIZ, 'src/lib') } },
-    plugins: [svelte()],
+    // `player3d()` resolve o módulo virtual que a exportação HTML importa sob demanda.
+    plugins: [svelte(), player3d()],
     worker: { format: 'es' },
     build: {
       outDir: destino,

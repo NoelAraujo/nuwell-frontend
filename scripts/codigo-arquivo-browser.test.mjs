@@ -2,16 +2,13 @@
 import './exigir-limite-memoria.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createServer } from 'vite';
+import { editorDeTeste } from './editor-de-teste.mjs';
 import { chromium } from 'playwright';
 
 test('bloco de código: carregar arquivo pelo botão e arrastando', { timeout: 120000 }, async () => {
-  const root = await mkdtemp(join(tmpdir(), 'nuwell-codigo-arquivo-'));
-  const anterior = process.env.NUWELL_PROJECT_ROOT;
-  process.env.NUWELL_PROJECT_ROOT = root;
+  const editor = await editorDeTeste('nuwell-codigo-arquivo-');
   const registros = [
     { f: 'nuwell/deck/1', v: 3, t: 'Código' },
     {
@@ -22,20 +19,14 @@ test('bloco de código: carregar arquivo pelo botão e arrastando', { timeout: 1
     },
     { i: 'c', T: 'codigo', d: { codigo: 'x = 0\n', linguagem: 'javascript' } },
   ];
-  let server, browser;
+  let browser;
   try {
-    await mkdir(join(root, 'projetos', 'demo'), { recursive: true });
-    await writeFile(
-      join(root, 'projetos', 'demo', 'deck.ndjson'),
-      registros.map((r) => JSON.stringify(r)).join('\n') + '\n',
-    );
-    server = await createServer({ logLevel: 'error', server: { hmr: false, port: 0, host: '127.0.0.1' } });
-    await server.listen();
+    await writeFile(join(editor.pasta, 'deck.ndjson'), registros.map((r) => JSON.stringify(r)).join('\n') + '\n');
     browser = await chromium.launch({ channel: 'chrome', headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
     const erros = [];
     page.on('pageerror', (e) => erros.push(e.stack || e.message));
-    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?projeto=demo`, { waitUntil: 'networkidle' });
+    await page.goto(editor.url, { waitUntil: 'networkidle' });
     await page.locator('#main-preview [data-block="c"] .deck-code-frame').waitFor();
     await page.evaluate(async () => {
       const { estadoEstudio } = await import('/src/lib/state/editorStudio.svelte.ts');
@@ -87,9 +78,6 @@ test('bloco de código: carregar arquivo pelo botão e arrastando', { timeout: 1
     assert.deepEqual(erros, []);
   } finally {
     await browser?.close();
-    await server?.close();
-    if (anterior === undefined) delete process.env.NUWELL_PROJECT_ROOT;
-    else process.env.NUWELL_PROJECT_ROOT = anterior;
-    await rm(root, { recursive: true, force: true });
+    await editor.fechar();
   }
 });

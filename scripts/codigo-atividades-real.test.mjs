@@ -151,13 +151,11 @@ test('atividades de código reais: digitação e reconstrução, professor × al
     aluno.on('pageerror', (e) => errosAluno.push(e.stack || e.message));
 
     await professor.goto(`${base}/?projeto=demo`, { waitUntil: 'networkidle' });
-    await professor.getByRole('button', { name: 'Apresentar' }).click();
-    const apresentacao = professor.locator('#presentation-dialog[open]');
-    await apresentacao.waitFor();
-    const monitor = apresentacao.locator('.code-activity-monitor');
+    // O acompanhamento vive no palco do editor: a apresentação não projeta o monitor.
+    const monitor = professor.locator('aside.code-activity-monitor');
     const iniciar = async (rotulo) => {
-      await apresentacao.locator('.deck-code-menu-trigger').click();
-      await apresentacao.getByRole('menuitem', { name: rotulo }).click();
+      await professor.locator('#main-preview .deck-code-menu-trigger').click();
+      await professor.getByRole('menuitem', { name: rotulo }).click();
       await monitor.waitFor();
       const mostrar = monitor.getByRole('button', { name: 'Mostrar' });
       if ((await mostrar.count()) > 0 && (await mostrar.isVisible())) await mostrar.click();
@@ -175,7 +173,7 @@ test('atividades de código reais: digitação e reconstrução, professor × al
     const esperarPercentual = async () => {
       await professor.waitForFunction(
         () => {
-          const no = document.querySelector('#presentation-dialog .code-activity-monitor .cam-percent');
+          const no = document.querySelector('aside.code-activity-monitor .cam-percent');
           return no && /\(([1-9][0-9]*)%\)/.test(no.textContent ?? '');
         },
         undefined,
@@ -194,6 +192,13 @@ test('atividades de código reais: digitação e reconstrução, professor × al
           cause: erro,
         });
       }
+    };
+
+    /** Encerrada, o aluno volta à tela da aula e abre o resultado quando quiser. */
+    const verResultado = async () => {
+      await aluno.getByRole('button', { name: 'Ver resultado da atividade' }).click({ timeout: 15000 });
+      await aluno.locator('.results-card').waitFor({ timeout: 15000 });
+      await aluno.getByRole('button', { name: 'Voltar para a aula' }).click();
     };
 
     // ---------- Digitação ----------
@@ -216,7 +221,7 @@ test('atividades de código reais: digitação e reconstrução, professor × al
     await esperarPercentual();
     await professor.waitForFunction(
       () =>
-        document.querySelector('#presentation-dialog .code-activity-monitor tbody')?.textContent?.includes('Carlos'),
+        document.querySelector('aside.code-activity-monitor tbody')?.textContent?.includes('Carlos'),
       undefined,
       { timeout: 15000 },
     );
@@ -227,8 +232,8 @@ test('atividades de código reais: digitação e reconstrução, professor × al
     );
 
     await monitor.getByRole('button', { name: 'Encerrar atividade' }).click();
-    await aluno.getByRole('button', { name: 'Aguardar próxima atividade' }).waitFor({ timeout: 15000 });
-    await monitor.getByRole('button', { name: 'Ocultar' }).click();
+    await verResultado();
+    await monitor.getByRole('button', { name: 'Fechar', exact: true }).click();
 
     // ---------- Reconstrução ----------
     const codigoReconstrucao = await iniciar('Iniciar reconstrução');
@@ -254,7 +259,7 @@ test('atividades de código reais: digitação e reconstrução, professor × al
     }
     await professor.waitForFunction(
       () =>
-        document.querySelector('#presentation-dialog .code-activity-monitor tbody')?.textContent?.includes('Carlos'),
+        document.querySelector('aside.code-activity-monitor tbody')?.textContent?.includes('Carlos'),
       undefined,
       { timeout: 15000 },
     );
@@ -265,7 +270,17 @@ test('atividades de código reais: digitação e reconstrução, professor × al
     );
 
     await monitor.getByRole('button', { name: 'Encerrar atividade' }).click();
-    await aluno.getByRole('button', { name: 'Aguardar próxima atividade' }).waitFor({ timeout: 15000 });
+    await verResultado();
+
+    // ---------- Início pela apresentação: o aluno recebe, o monitor não é projetado ----------
+    await monitor.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await professor.getByRole('button', { name: 'Apresentar' }).click();
+    const apresentacao = professor.locator('#presentation-dialog[open]');
+    await apresentacao.waitFor();
+    await apresentacao.locator('.deck-code-menu-trigger').click();
+    await apresentacao.getByRole('menuitem', { name: 'Iniciar digitação' }).click();
+    await esperarAluno('.typing-activity');
+    assert.equal(await apresentacao.locator('.code-activity-monitor').count(), 0);
 
     assert.deepEqual(errosProfessor, []);
     assert.deepEqual(errosAluno, []);

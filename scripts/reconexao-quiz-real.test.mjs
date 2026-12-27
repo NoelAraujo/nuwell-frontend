@@ -264,6 +264,8 @@ test(
       assert.equal(await monitor.getByRole('button', { name: 'Encerrar atividade' }).count(), 1);
 
       await monitor.getByRole('button', { name: 'Encerrar atividade' }).click();
+      // Encerrada, o celular volta à tela da aula; o resultado abre quando o aluno pede.
+      await aluno.getByRole('button', { name: 'Ver resultado da atividade' }).click({ timeout: 15000 });
       await aluno.locator('.escolha-botao.is-correta').waitFor({ timeout: 15000 });
       assert.equal(await aluno.locator('.escolha-botao.is-correta .escolha-letra').innerText(), 'A');
 

@@ -98,11 +98,8 @@ test('estúdio de comparação: cancelar, aplicar, anotar, restaurar e undo/redo
       return dialog;
     };
     const abrirFerramenta = async (dialog, id) => {
-      const voltar = dialog.locator('[data-options-back]');
-      if (await voltar.count()) await voltar.click();
-      const quick = dialog.locator(`[data-module-tool="${id}"]`);
-      if (await quick.count()) await quick.click();
-      else await dialog.locator(`[data-options-open="${id}"]`).click();
+      await dialog.locator('.studio-picker-trigger').click();
+      await dialog.locator(`[data-options-open="${id}"]`).click();
       await dialog.locator(`[data-tool="${id}"].is-expanded`).waitFor();
     };
     const png = await page.evaluate(async () => {
@@ -154,6 +151,7 @@ test('estúdio de comparação: cancelar, aplicar, anotar, restaurar e undo/redo
     // Primeira tentativa: ambas as imagens e uma anotação existem só no rascunho.
     let dialog = await abrirEstudio();
     await prepararDuasImagens(dialog);
+    await dialog.locator('.settings-disclosure > summary').filter({ hasText: 'Descrição e crédito' }).click();
     await dialog.getByLabel('Nome da camada', { exact: true }).fill('Fachada · rascunho');
     await adicionarNota(dialog, 'inicial', 'Nota descartada');
     await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
@@ -165,6 +163,7 @@ test('estúdio de comparação: cancelar, aplicar, anotar, restaurar e undo/redo
     dialog = await abrirEstudio();
     await prepararDuasImagens(dialog);
     await dialog.getByLabel('Camada em edição', { exact: true }).selectOption('inicial');
+    await dialog.locator('.settings-disclosure > summary').filter({ hasText: 'Descrição e crédito' }).click();
     await dialog.getByLabel('Nome da camada', { exact: true }).fill('Fachada exterior');
     await dialog.getByLabel('Descrição da imagem', { exact: true }).fill('Vista externa da casa');
     await adicionarNota(dialog, 'inicial', 'Porta principal');
@@ -271,6 +270,7 @@ test('estúdio de comparação: cancelar, aplicar, anotar, restaurar e undo/redo
       .setInputFiles({ name: 'exterior-novo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
     await dialog.getByText(/Nova imagem preparada/).waitFor();
     await dialog.getByLabel('Anotações ao trocar Fachada exterior', { exact: true }).selectOption('preservar');
+    await dialog.locator('.settings-disclosure > summary').filter({ hasText: 'Descrição e crédito' }).click();
     await dialog.getByLabel('Descrição da imagem', { exact: true }).fill('Edição temporária');
     await dialog.getByRole('button', { name: 'Restaurar', exact: true }).click();
     const dadosRestaurados = await page.evaluate(async () => {
@@ -306,16 +306,16 @@ test('estúdio de comparação: cancelar, aplicar, anotar, restaurar e undo/redo
     assert.deepEqual(transformacao, { encaixe: 'conter', ampliacao: 1, deslocamento: { x: 0, y: 0 } });
     await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await dialog.waitFor({ state: 'detached' });
-    // Entrada real pelo menu, além do fluxo de configuração exercitado acima.
+    // Entrada real pelo botão Inserir: catálogo → Comparação → clique no slide.
     await page.locator('#slide-inserir-trigger').click();
     await page
-      .locator('.estrutura-paleta')
-      .getByRole('menuitem', { name: /^Mídia e efeitos/ })
+      .locator('.block-catalog-palette .palette-card')
+      .filter({ has: page.locator('.palette-card-name', { hasText: /^Comparação$/ }) })
+      .first()
       .click();
-    await page
-      .locator('.estrutura-paleta')
-      .getByRole('menuitem', { name: /^Comparação/ })
-      .click();
+    await page.locator('.block-catalog-palette').waitFor({ state: 'detached' });
+    await page.locator('#main-preview .deck-slide').click({ position: { x: 200, y: 200 } });
+    await page.locator('#main-preview [data-block-type="comparacao"]').nth(1).waitFor();
     const inserted = await page.evaluate(async () => {
       const { editor } = await import('/src/lib/state/editor.svelte.ts');
       return editor.slide.blocks

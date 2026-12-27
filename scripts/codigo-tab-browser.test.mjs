@@ -3,10 +3,9 @@
 import './exigir-limite-memoria.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createServer } from 'vite';
+import { editorDeTeste } from './editor-de-teste.mjs';
 import { chromium } from 'playwright';
 
 const registros = [
@@ -21,26 +20,13 @@ const registros = [
 ];
 
 test('Tab no código do palco recua com espaços e não tira o foco', { timeout: 120000 }, async () => {
-  const raiz = await mkdtemp(join(tmpdir(), 'nuwell-tab-codigo-'));
-  const anterior = process.env.NUWELL_PROJECT_ROOT;
-  process.env.NUWELL_PROJECT_ROOT = raiz;
-  let servidor;
+  const editor = await editorDeTeste('nuwell-tab-codigo-');
   let navegador;
   try {
-    await mkdir(join(raiz, 'projetos', 'demo'), { recursive: true });
-    await writeFile(
-      join(raiz, 'projetos', 'demo', 'deck.ndjson'),
-      registros.map((r) => JSON.stringify(r)).join('\n') + '\n',
-    );
-    servidor = await createServer({
-      logLevel: 'error',
-      cacheDir: join(raiz, '.vite'),
-      server: { hmr: false, port: 0, host: '127.0.0.1' },
-    });
-    await servidor.listen();
+    await writeFile(join(editor.pasta, 'deck.ndjson'), registros.map((r) => JSON.stringify(r)).join('\n') + '\n');
     navegador = await chromium.launch({ channel: 'chrome', headless: true });
     const page = await navegador.newPage({ viewport: { width: 1440, height: 1000 } });
-    await page.goto(`http://127.0.0.1:${servidor.httpServer.address().port}/?projeto=demo`, {
+    await page.goto(editor.url, {
       waitUntil: 'networkidle',
     });
     await page.addStyleTag({ content: '.estrutura-flutuante { display: none !important; }' });
@@ -71,9 +57,6 @@ test('Tab no código do palco recua com espaços e não tira o foco', { timeout:
     assert.equal(await texto(), 'def f():\nreturn 1');
   } finally {
     await navegador?.close();
-    await servidor?.close();
-    if (anterior === undefined) delete process.env.NUWELL_PROJECT_ROOT;
-    else process.env.NUWELL_PROJECT_ROOT = anterior;
-    await rm(raiz, { recursive: true, force: true });
+    await editor.fechar();
   }
 });

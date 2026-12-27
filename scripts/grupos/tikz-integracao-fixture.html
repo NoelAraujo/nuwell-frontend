@@ -1,0 +1,39 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="/src/styles/fonts.css" />
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/layers.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/composition.css" />
+    <link rel="stylesheet" href="/src/styles/presentation-fragments.css" />
+    <link rel="stylesheet" href="/src/styles/content-scale.css" />
+    <link rel="stylesheet" href="/src/styles/skeleton.css" />
+    <style>
+      main {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        padding: 16px;
+      }
+      .case {
+        width: 100%;
+        min-width: 0;
+      }
+      .deck-slide {
+        width: 100%;
+        aspect-ratio: 16/9;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module">
+      import { mount } from 'svelte';
+      import Fixture from './tikz-integracao-fixture.svelte';
+      mount(Fixture, { target: document.getElementById('app') });
+    </script>
+  </body>
+</html>

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { build } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { player3d } from '../vite/player3d.ts';
 import { chromium } from 'playwright';
 
 // Importação multi-formato no build estático (IndexedDB): confere número de
@@ -67,7 +68,8 @@ async function compilarEstatico(destino) {
     logLevel: 'error',
     root: RAIZ,
     resolve: { alias: { $lib: join(RAIZ, 'src/lib') } },
-    plugins: [svelte()],
+    // `player3d()` resolve o módulo virtual que a exportação HTML importa sob demanda.
+    plugins: [svelte(), player3d()],
     worker: { format: 'es' },
     build: { outDir: destino, emptyOutDir: true, rollupOptions: { input: join(RAIZ, 'index.html') } },
   });

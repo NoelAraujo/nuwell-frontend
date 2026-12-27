@@ -3,10 +3,9 @@
 import './exigir-limite-memoria.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createServer } from 'vite';
+import { editorDeTeste } from './editor-de-teste.mjs';
 import { chromium } from 'playwright';
 import { aguardarCondicao } from './aguardar.mjs';
 
@@ -28,26 +27,14 @@ test(
   'caixa: moldura por padrão, sublinhado e sombra dura, e escolha do visual no estúdio',
   { timeout: 120000 },
   async () => {
-    const root = await mkdtemp(join(tmpdir(), 'nuwell-caixa-'));
-    const anterior = process.env.NUWELL_PROJECT_ROOT;
-    process.env.NUWELL_PROJECT_ROOT = root;
-    let server;
+    const editor = await editorDeTeste('nuwell-caixa-');
     let browser;
     try {
-      await mkdir(join(root, 'projetos', 'demo'), { recursive: true });
-      await writeFile(
-        join(root, 'projetos', 'demo', 'deck.ndjson'),
-        records.map((r) => JSON.stringify(r)).join('\n') + '\n',
-      );
-      server = await createServer({
-        logLevel: 'error',
-        cacheDir: join(root, '.vite'),
-        server: { hmr: false, port: 0, host: '127.0.0.1' },
-      });
-      await server.listen();
+      await writeFile(join(editor.pasta, 'deck.ndjson'), records.map((r) => JSON.stringify(r)).join('\n') + '\n');
       browser = await chromium.launch({ channel: 'chrome', headless: true });
       const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-      await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?projeto=demo`, {
+      page.setDefaultTimeout(10_000);
+      await page.goto(editor.url, {
         waitUntil: 'networkidle',
       });
       const caixa = (id) => page.locator(`.main-preview [data-block=${id}]`);
@@ -139,6 +126,7 @@ test(
       });
       const dialog = page.locator('dialog.block-studio-reference[open]');
       await dialog.waitFor();
+      await dialog.locator('.studio-picker-trigger').click();
       await dialog.locator('[data-module-tool="boxStyle"], [data-options-open="boxStyle"]').click();
       const escolhas = dialog.locator('button[data-choice=visual]');
       assert.equal(await escolhas.count(), 3, 'três visuais para escolher');
@@ -158,10 +146,7 @@ test(
       assert.match(ndjson, /"T":"caixa","d":\{[^}]*"visual":"sombra"/);
     } finally {
       await browser?.close();
-      await server?.close();
-      if (anterior === undefined) delete process.env.NUWELL_PROJECT_ROOT;
-      else process.env.NUWELL_PROJECT_ROOT = anterior;
-      await rm(root, { recursive: true, force: true });
+      await editor.fechar();
     }
   },
 );

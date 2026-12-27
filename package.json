@@ -46,7 +46,7 @@
     "test:media-zoom": "bash scripts/testes.sh scripts/media-zoom.test.mjs scripts/tikz-zoom.test.mjs",
     "repro:media-zoom": "bash scripts/teste-memoria-limitada.sh sh -c 'node scripts/figure-zoom-browser.mjs && node scripts/figure-height-browser.mjs \"$@\"' --",
     "test:global-settings": "bash scripts/testes.sh scripts/global-settings-*.test.mjs scripts/editorViewPreferences.test.mjs",
-    "test:titulo": "bash scripts/testes.sh scripts/titulo.test.mjs scripts/titulo-ndjson.test.mjs scripts/titulo-browser.test.mjs",
+    "test:titulo": "bash scripts/testes.sh scripts/titulo.test.mjs scripts/titulo-ndjson.test.mjs scripts/grupos/texto-titulo.test.mjs",
     "build:equation-engine": "node scripts/build-equation-engine.mjs",
     "build:tikz-core": "node scripts/build-tikz-core.mjs",
     "prebuild": "npm run build:equation-engine && npm run build:tikz-core"

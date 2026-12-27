@@ -82,7 +82,7 @@ test(
       await writeFile(join(root, 'projetos', 'demo', 'deck.ndjson'), text);
       server = await createServer({
         logLevel: 'error',
-        cacheDir: join(root, '.vite'),
+        cacheDir: 'node_modules/.vite-testes-plugins',
         plugins: [
           {
             name: 'comparacao-render-fixtures',

@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ $# -eq 0 ]]; then
-  set -- scripts/*.test.mjs
+  set -- scripts/*.test.mjs scripts/grupos/*.test.mjs
 fi
 # Autorizado pelo usuário: paralelismo dentro do MESMO cgroup de 4 GiB.
 # Use TEST_CONCURRENCY=2 para testes leves; navegadores pesados podem exigir 1.
@@ -20,5 +20,14 @@ for argumento in "$@"; do
       exit 2 ;;
   esac
 done
+# Com vários testes de navegador na mesma rodada, um Vite só serve a todos (menos tempo por arquivo).
+compartilhado=()
+navegadores=0
+for argumento in "$@"; do
+  if [[ "$argumento" == *browser*.test.mjs ]]; then navegadores=$((navegadores + 1)); fi
+done
+if ((navegadores > 1)); then
+  compartilhado=(--test-global-setup=./scripts/servidor-compartilhado.mjs)
+fi
 exec bash scripts/teste-memoria-limitada.sh node \
-  --import ./scripts/exigir-limite-memoria.mjs --test --test-concurrency="$concorrencia" "$@"
+  --import ./scripts/exigir-limite-memoria.mjs --test --test-concurrency="$concorrencia" "${compartilhado[@]}" "$@"

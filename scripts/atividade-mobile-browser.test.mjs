@@ -294,6 +294,10 @@ async function conferirQuizOuVotacao(pagina, largura, cenario) {
       `${cenario}: clique marcou a alternativa ${indice + 1}`,
     );
   }
+  // Tocar só marca a alternativa; a resposta só conta depois de "Enviar resposta".
+  assert.equal(await pagina.locator('.escolha-resultado').count(), 0, `${cenario}: marcar não envia`);
+  const enviar = pagina.locator('[data-enviar]');
+  await conferirElemento(enviar, largura, `${cenario} enviar`, { clicavel: true });
   await pagina.locator('.escolha-resultado[data-resultado="enviada"]').waitFor({ timeout: 10_000 });
 }
 
