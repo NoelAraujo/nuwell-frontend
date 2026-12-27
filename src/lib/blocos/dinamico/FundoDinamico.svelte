@@ -27,7 +27,17 @@
       '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" stitchTiles="stitch"/></filter><path fill="#808080" filter="url(#n)" d="M0 0h128v128H0z"/></svg>',
     );
   const modelo = $derived(completarDadosDinamico({ ...dados }) as unknown as DadosDinamico);
-  const cores = $derived(modelo.cores ?? coresDaPaleta('aurora'));
+  const comTextoNoVoo = $derived(
+    modelo.estilo === 'estrelas' &&
+      !!modelo.voo &&
+      !!(
+        (modelo.tituloVisivel !== false && modelo.titulo.trim()) ||
+        (modelo.subtituloVisivel !== false && modelo.subtitulo.trim())
+      ),
+  );
+  const cores = $derived(
+    comTextoNoVoo ? { ...modelo.cores, fundo: '#000000' } : (modelo.cores ?? coresDaPaleta('aurora')),
+  );
   const contraste = $derived(contrasteDaPaleta(cores, modelo.corTexto));
   let elemento = $state<HTMLDivElement>(),
     visivel = $state(false),
@@ -42,8 +52,10 @@
   });
   /** `animar` diz se o contexto permite movimento; `animacao` é a escolha da pessoa nas configurações do bloco. */
   const movimentoPermitido = $derived(animar && modelo.animacao !== false && visivel && documentoVisivel && !reduzido);
+  const continuo = $derived(modelo.animarSemFoco !== false);
+  const movendo = $derived(movimentoPermitido && (continuo || dono));
   $effect(() => {
-    if (!movimentoPermitido) {
+    if (!movimentoPermitido || continuo) {
       dono = false;
       return;
     }
@@ -79,17 +91,29 @@
 
 <div
   class="fundo-dinamico"
+  class:voo-com-texto={comTextoNoVoo}
   bind:this={elemento}
   data-estilo={modelo.estilo}
-  data-movendo={dono || undefined}
+  data-movendo={movendo || undefined}
   data-alinhamento={modelo.alinhamento}
+  data-alinhamento-vertical={modelo.alinhamentoVertical}
   style:background={cores.fundo}
-  style:color={contraste.cor}
+  style:color={comTextoNoVoo ? (modelo.corTexto ?? '#ffffff') : contraste.cor}
   style:--dinamico-suavidade={`${modelo.suavidade}cqw`}
   style:--dinamico-velocidade={modelo.velocidade}
+  style:--dinamico-escala-titulo={modelo.escalaTitulo}
+  style:--dinamico-escala-subtitulo={modelo.escalaSubtitulo}
 >
   {#if ehCientifico(modelo.estilo)}
-    <FundoCientifico estilo={modelo.estilo} {cores} ativo={dono} velocidade={modelo.velocidade} {idioma} />
+    <FundoCientifico
+      constelacoes={modelo.constelacoes}
+      voo={modelo.voo}
+      estilo={modelo.estilo}
+      {cores}
+      ativo={movendo}
+      velocidade={modelo.velocidade}
+      {idioma}
+    />
   {:else}
     <div class="dinamico-pintura" aria-hidden="true">
       <div class="dinamico-manchas">
@@ -122,8 +146,13 @@
       <h1 class="dinamico-campo">{@render campo('titulo', modelo.titulo)}</h1>
       <p class="dinamico-campo">{@render campo('subtitulo', modelo.subtitulo)}</p>
     </div>
-  {:else if modelo.titulo || modelo.subtitulo}<div class="dinamico-texto" use:limitarConteudo={encaixe}>
-      {#if modelo.titulo}<h1><MathText text={modelo.titulo} preserveLineBreaks /></h1>{/if}{#if modelo.subtitulo}<p>
+  {:else if (modelo.tituloVisivel !== false && modelo.titulo) || (modelo.subtituloVisivel !== false && modelo.subtitulo)}<div
+      class="dinamico-texto"
+      use:limitarConteudo={encaixe}
+    >
+      {#if modelo.tituloVisivel !== false && modelo.titulo}<h1>
+          <MathText text={modelo.titulo} preserveLineBreaks />
+        </h1>{/if}{#if modelo.subtituloVisivel !== false && modelo.subtitulo}<p>
           <MathText text={modelo.subtitulo} preserveLineBreaks />
         </p>{/if}
     </div>{/if}
@@ -139,6 +168,7 @@
     isolation: isolate;
   }
   .dinamico-pintura {
+    container-type: size;
     position: absolute;
     inset: 0 auto auto 0;
     width: 50%;
@@ -150,7 +180,18 @@
   }
   .dinamico-manchas {
     position: absolute;
-    inset: -8%;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    width: max(116cqw, calc(116cqh * 5 / 3));
+    aspect-ratio: 5 / 3;
+  }
+  /* Em retrato, gira a composição inteira para distribuir as cores na vertical. */
+  @container (aspect-ratio < 1) {
+    .dinamico-manchas {
+      width: max(116cqh, calc(116cqw * 5 / 3));
+      rotate: 90deg;
+    }
   }
   .dinamico-mancha {
     position: absolute;
@@ -211,7 +252,10 @@
   }
   .dinamico-texto h1 {
     margin: 0;
-    font-size: calc(4.8cqw * var(--deck-content-scale, 1) * var(--deck-slide-content-scale, 1));
+    font-size: calc(
+      var(--titulo-dinamico, 4.8cqw) * var(--dinamico-escala-titulo, 1) * var(--deck-content-scale, 1) *
+        var(--deck-slide-content-scale, 1)
+    );
     font-weight: 700;
     line-height: 1.08;
     letter-spacing: -0.03em;
@@ -219,12 +263,44 @@
   }
   .dinamico-texto p {
     margin: 0;
-    font-size: calc(3cqw * var(--deck-content-scale, 1) * var(--deck-slide-content-scale, 1));
+    font-size: calc(
+      var(--subtitulo-dinamico, 3cqw) * var(--dinamico-escala-subtitulo, 1) * var(--deck-content-scale, 1) *
+        var(--deck-slide-content-scale, 1)
+    );
     line-height: 1.4;
     text-wrap: pretty;
   }
   [data-alinhamento='centro'] .dinamico-texto {
     text-align: center;
+  }
+  [data-alinhamento='direita'] .dinamico-texto {
+    text-align: right;
+  }
+  [data-alinhamento-vertical='topo'] .dinamico-texto {
+    justify-content: flex-start;
+  }
+  [data-alinhamento-vertical='base'] .dinamico-texto {
+    justify-content: flex-end;
+  }
+  .voo-com-texto .dinamico-texto {
+    --titulo-dinamico: 7.2cqw;
+    --subtitulo-dinamico: 4.5cqw;
+    isolation: isolate;
+  }
+  .voo-com-texto .dinamico-texto :is(h1, p) {
+    position: relative;
+  }
+  .voo-com-texto .dinamico-texto :is(h1, p)::before {
+    content: '';
+    position: absolute;
+    /* Só a sombra ultrapassa a caixa, sem aumentar a largura medida pelo encaixe. */
+    inset: 0;
+    z-index: var(--layer-dynamic-text-backplate);
+    background: black;
+    box-shadow:
+      0 0 0 1cqw black,
+      0 0 4cqw 2cqw black;
+    pointer-events: none;
   }
   /* Percursos opostos evitam que as quatro manchas apenas deslizem juntas.
      Velocidade não linear: 3× chega a ciclos de 4–7 s, mantendo 0,2× tranquilo. */

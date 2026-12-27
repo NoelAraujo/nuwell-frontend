@@ -21,6 +21,7 @@
   --layer-stage-timer: 2;
   --layer-timer-foreground: 1;
   --layer-slide-background: 0;
+  --layer-dynamic-text-backplate: -1;
   --layer-presentation-surround-image: 1;
   --layer-slide-detail: 5;
   --layer-editor: 5;

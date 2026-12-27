@@ -1,11 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { CoresDinamico } from '../modelo';
+  import type { CoresDinamico, DadosDinamico } from '../modelo';
   import type { DesenharCena } from './contrato';
   import type { EstiloCientifico } from './estilos';
   import { carregarCena } from './registro';
 
   let {
+    constelacoes,
+    voo,
     estilo,
     cores,
     ativo = false,
@@ -13,6 +15,8 @@
     velocidade = 1,
     idioma = 'pt-BR',
   }: {
+    constelacoes?: DadosDinamico['constelacoes'];
+    voo?: DadosDinamico['voo'];
     estilo: EstiloCientifico;
     cores: CoresDinamico;
     ativo?: boolean;
@@ -73,7 +77,10 @@
   $effect(() => {
     const el = canvas,
       desenhar = cena,
+      visiveis = constelacoes,
+      variante = voo,
       paleta = cores;
+    const idiomaAtual = idioma;
     const movimento = ativo && !imprimindo,
       pausa = pausado,
       taxa = velocidade;
@@ -93,16 +100,31 @@
     el.width = Math.max(1, Math.round(rect.width * ratio));
     el.height = Math.max(1, Math.round(rect.height * ratio));
     // Canvas limitado a 1920×1080 inclusive em 4K. O modelo nunca armazena quadros.
+    // Cenas fixas usam recorte central. O voo recompõe o céu na área visível.
+    const adaptar = estilo === 'estrelas' && variante;
+    const escala = adaptar ? Math.max(el.width, el.height) / 1000 : Math.max(el.width / 1000, el.height / 600);
+    const largura = adaptar ? el.width / escala : 1000;
+    const altura = adaptar ? el.height / escala : 600;
+    const x = (el.width - largura * escala) / 2;
+    const y = (el.height - altura * escala) / 2;
     if (!movimento) tempo = 0;
     const pintar = () => {
-      ctx.setTransform(el.width / 1000, 0, 0, el.height / 600, 0, 0);
+      ctx.setTransform(escala, 0, 0, escala, x, y);
       ctx.globalCompositeOperation = 'source-over';
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
       ctx.fillStyle = paleta.fundo;
-      ctx.fillRect(0, 0, 1000, 600);
+      ctx.fillRect(0, 0, largura, altura);
       ctx.save();
-      desenhar(ctx, { largura: 1000, altura: 600, t: tempo, cores: paleta });
+      desenhar(ctx, {
+        largura,
+        altura,
+        t: tempo,
+        cores: paleta,
+        voo: variante,
+        constelacoes: visiveis,
+        idioma: idiomaAtual,
+      });
       ctx.restore();
     };
     pintar();

@@ -1466,7 +1466,11 @@
               )}{@render textField(block.id, field, valor, false)}{/snippet}
               <FundoDinamico
                 dados={block.data}
-                animar={presentation ? ativoNoPasso(block) : animarBlocos}
+                animar={presentation
+                  ? ativoNoPasso(block) &&
+                    (block.data.animarSemFoco !== false ||
+                      fragmentAttributes(block.id, '$block')['data-fragment-state'] !== 'past')
+                  : animarBlocos}
                 idioma={idioma.atual}
                 campo={blockEditing ? campoDinamico : undefined}
               />{/if}

@@ -13,7 +13,8 @@ import { ESTILOS_CIENTIFICOS, type EstiloCientifico } from './cientifico/estilos
 export type EstiloDinamico = 'malha' | 'aurora' | 'conico' | EstiloCientifico;
 export type PaletaNomeadaDinamico = 'aurora' | 'entardecer' | 'oceano' | 'papel' | 'grafite';
 export type PaletaDinamico = PaletaNomeadaDinamico | 'custom';
-export type AlinhamentoDinamico = 'esquerda' | 'centro';
+export type AlinhamentoDinamico = 'esquerda' | 'centro' | 'direita';
+export type AlinhamentoVerticalDinamico = 'topo' | 'centro' | 'base';
 export type ModoTelaDinamico = 'grade' | 'sangria';
 
 export interface CoresDinamico {
@@ -28,7 +29,45 @@ export interface TelaDinamico {
   rotulos?: boolean;
 }
 
+export const ZODIACO = {
+  aries: { pt: 'Áries', en: 'Aries' },
+  touro: { pt: 'Touro', en: 'Taurus' },
+  gemeos: { pt: 'Gêmeos', en: 'Gemini' },
+  cancer: { pt: 'Câncer', en: 'Cancer' },
+  leao: { pt: 'Leão', en: 'Leo' },
+  virgem: { pt: 'Virgem', en: 'Virgo' },
+  libra: { pt: 'Libra', en: 'Libra' },
+  escorpiao: { pt: 'Escorpião', en: 'Scorpius' },
+  sagitario: { pt: 'Sagitário', en: 'Sagittarius' },
+  capricornio: { pt: 'Capricórnio', en: 'Capricornus' },
+  aquario: { pt: 'Aquário', en: 'Aquarius' },
+  peixes: { pt: 'Peixes', en: 'Pisces' },
+} as const;
+
+export const OUTRAS_CONSTELACOES = {
+  menor: { pt: 'Ursa Menor', en: 'Ursa Minor' },
+  pegaso: { pt: 'Pégaso', en: 'Pegasus' },
+  andromeda: { pt: 'Andrômeda', en: 'Andromeda' },
+  centauro: { pt: 'Centauro', en: 'Centaurus' },
+  cao: { pt: 'Cão Maior', en: 'Canis Major' },
+  aguia: { pt: 'Águia', en: 'Aquila' },
+  orion: { pt: 'Órion', en: 'Orion' },
+  cassiopeia: { pt: 'Cassiopeia', en: 'Cassiopeia' },
+  cruzeiro: { pt: 'Cruzeiro do Sul', en: 'Southern Cross' },
+  ursa: { pt: 'Ursa Maior', en: 'Ursa Major' },
+  lira: { pt: 'Lira', en: 'Lyra' },
+  cisne: { pt: 'Cisne', en: 'Cygnus' },
+} as const;
+export const CONSTELACOES = { ...ZODIACO, ...OUTRAS_CONSTELACOES };
+export type Constelacao = keyof typeof CONSTELACOES;
+export const IDS_CONSTELACOES = Object.keys(CONSTELACOES) as Constelacao[];
+
+export const VOOS = ['tracos', 'atlas', 'rastros'] as const;
+
 export interface DadosDinamico {
+  /** Ausente mostra todas. Lista vazia mantém o voo sem figuras. */
+  constelacoes?: Constelacao[];
+  voo?: (typeof VOOS)[number];
   estilo: EstiloDinamico;
   paleta: PaletaDinamico;
   cores: CoresDinamico;
@@ -36,6 +75,8 @@ export interface DadosDinamico {
   velocidade: number;
   /** Movimento do fundo. Ausente = ligado. */
   animacao?: boolean;
+  /** Mantém o movimento após a revelação, mesmo com outro bloco em destaque. */
+  animarSemFoco?: boolean;
   /** Desfoque em cqw, 2 a 18. */
   suavidade: number;
   /** 0 a 0,4. */
@@ -43,6 +84,11 @@ export interface DadosDinamico {
   titulo: string;
   subtitulo: string;
   alinhamento: AlinhamentoDinamico;
+  alinhamentoVertical?: AlinhamentoVerticalDinamico;
+  escalaTitulo?: number;
+  escalaSubtitulo?: number;
+  tituloVisivel?: boolean;
+  subtituloVisivel?: boolean;
   /** Ausente = automática (pior caso de contraste da paleta). */
   corTexto?: string;
   tela?: TelaDinamico;
@@ -62,7 +108,8 @@ export const PALETAS_DINAMICO: readonly PaletaDinamico[] = [
   'grafite',
   'custom',
 ];
-export const ALINHAMENTOS_DINAMICO: readonly AlinhamentoDinamico[] = ['esquerda', 'centro'];
+export const ALINHAMENTOS_DINAMICO: readonly AlinhamentoDinamico[] = ['esquerda', 'centro', 'direita'];
+export const ALINHAMENTOS_VERTICAIS_DINAMICO: readonly AlinhamentoVerticalDinamico[] = ['topo', 'centro', 'base'];
 export const MODOS_TELA_DINAMICO: readonly ModoTelaDinamico[] = ['grade', 'sangria'];
 
 export const LIMITES_DINAMICO = {
@@ -81,11 +128,17 @@ export const PADROES_DINAMICO = {
   paleta: 'aurora',
   velocidade: 1,
   animacao: true,
+  animarSemFoco: true,
   suavidade: 9,
   grao: 0.12,
   titulo: '',
   subtitulo: '',
   alinhamento: 'esquerda',
+  alinhamentoVertical: 'centro',
+  escalaTitulo: 1,
+  escalaSubtitulo: 1,
+  tituloVisivel: true,
+  subtituloVisivel: true,
   modoTela: 'sangria',
   rotulos: false,
 } as const;
@@ -121,11 +174,18 @@ export function criarDadosDinamico(idioma: 'pt-BR' | 'en-US' = 'pt-BR'): DadosDi
     paleta: PADROES_DINAMICO.paleta,
     cores: coresDaPaleta(PADROES_DINAMICO.paleta),
     velocidade: PADROES_DINAMICO.velocidade,
+    animacao: PADROES_DINAMICO.animacao,
+    animarSemFoco: PADROES_DINAMICO.animarSemFoco,
     suavidade: PADROES_DINAMICO.suavidade,
     grao: PADROES_DINAMICO.grao,
     titulo: ingles ? 'Dynamic background' : 'Fundo dinâmico',
     subtitulo: ingles ? 'Slow gradients behind your text' : 'Gradientes lentos por trás do seu texto',
     alinhamento: PADROES_DINAMICO.alinhamento,
+    alinhamentoVertical: PADROES_DINAMICO.alinhamentoVertical,
+    escalaTitulo: PADROES_DINAMICO.escalaTitulo,
+    escalaSubtitulo: PADROES_DINAMICO.escalaSubtitulo,
+    tituloVisivel: PADROES_DINAMICO.tituloVisivel,
+    subtituloVisivel: PADROES_DINAMICO.subtituloVisivel,
   };
 }
 
@@ -146,21 +206,36 @@ export function completarDadosDinamico(dados: Record<string, unknown>): Record<s
   completo.titulo ??= PADROES_DINAMICO.titulo;
   completo.subtitulo ??= PADROES_DINAMICO.subtitulo;
   completo.alinhamento ??= PADROES_DINAMICO.alinhamento;
+  completo.animacao ??= PADROES_DINAMICO.animacao;
+  completo.animarSemFoco ??= PADROES_DINAMICO.animarSemFoco;
+  completo.alinhamentoVertical ??= PADROES_DINAMICO.alinhamentoVertical;
+  completo.escalaTitulo ??= PADROES_DINAMICO.escalaTitulo;
+  completo.escalaSubtitulo ??= PADROES_DINAMICO.escalaSubtitulo;
+  completo.tituloVisivel ??= PADROES_DINAMICO.tituloVisivel;
+  completo.subtituloVisivel ??= PADROES_DINAMICO.subtituloVisivel;
   if (completo.cores === undefined && ehNomeada(completo.paleta)) completo.cores = coresDaPaleta(completo.paleta);
   return completo;
 }
 
 const CAMPOS = [
+  'constelacoes',
+  'voo',
   'estilo',
   'paleta',
   'cores',
   'velocidade',
   'animacao',
+  'animarSemFoco',
   'suavidade',
   'grao',
   'titulo',
   'subtitulo',
   'alinhamento',
+  'alinhamentoVertical',
+  'escalaTitulo',
+  'escalaSubtitulo',
+  'tituloVisivel',
+  'subtituloVisivel',
   'corTexto',
   'tela',
 ];
@@ -207,6 +282,14 @@ export function validarDadosDinamico(valor: unknown): string | null {
   const d = valor;
   const desconhecido = erroDeCampoDesconhecido(d, CAMPOS, 'dinamico');
   if (desconhecido) return desconhecido;
+  if (
+    d.constelacoes !== undefined &&
+    (!Array.isArray(d.constelacoes) ||
+      d.constelacoes.some((id) => !enumValido(id, IDS_CONSTELACOES)) ||
+      new Set(d.constelacoes).size !== d.constelacoes.length)
+  )
+    return 'dinamico: escolha constelações válidas sem repetições.';
+  if (d.voo !== undefined && !enumValido(d.voo, VOOS)) return 'dinamico: voo inválido.';
   if (d.estilo !== undefined && !enumValido(d.estilo, ESTILOS_DINAMICO))
     return `dinamico: estilo inválido ("${String(d.estilo)}").`;
   if (d.paleta !== undefined && !enumValido(d.paleta, PALETAS_DINAMICO))
@@ -221,6 +304,8 @@ export function validarDadosDinamico(valor: unknown): string | null {
   const L = LIMITES_DINAMICO;
   if (d.velocidade !== undefined && !numeroEm(d.velocidade, L.velocidadeMin, L.velocidadeMax))
     return `dinamico: velocidade precisa ser número de ${L.velocidadeMin} a ${L.velocidadeMax}.`;
+  if (d.animarSemFoco !== undefined && typeof d.animarSemFoco !== 'boolean')
+    return 'dinamico: animarSemFoco precisa ser booleano.';
   if (d.animacao !== undefined && typeof d.animacao !== 'boolean') return 'dinamico: animacao precisa ser booleano.';
   if (d.suavidade !== undefined && !numeroEm(d.suavidade, L.suavidadeMin, L.suavidadeMax))
     return `dinamico: suavidade precisa ser número de ${L.suavidadeMin} a ${L.suavidadeMax}.`;
@@ -234,6 +319,16 @@ export function validarDadosDinamico(valor: unknown): string | null {
   }
   if (d.alinhamento !== undefined && !enumValido(d.alinhamento, ALINHAMENTOS_DINAMICO))
     return `dinamico: alinhamento inválido ("${String(d.alinhamento)}").`;
+  if (d.alinhamentoVertical !== undefined && !enumValido(d.alinhamentoVertical, ALINHAMENTOS_VERTICAIS_DINAMICO))
+    return `dinamico: alinhamentoVertical inválido ("${String(d.alinhamentoVertical)}").`;
+  if (d.escalaTitulo !== undefined && !numeroEm(d.escalaTitulo, 0.5, 3))
+    return 'dinamico.escalaTitulo precisa estar entre 0,5 e 3.';
+  if (d.escalaSubtitulo !== undefined && !numeroEm(d.escalaSubtitulo, 0.5, 3))
+    return 'dinamico.escalaSubtitulo precisa estar entre 0,5 e 3.';
+  if (d.tituloVisivel !== undefined && typeof d.tituloVisivel !== 'boolean')
+    return 'dinamico.tituloVisivel precisa ser booleano.';
+  if (d.subtituloVisivel !== undefined && typeof d.subtituloVisivel !== 'boolean')
+    return 'dinamico.subtituloVisivel precisa ser booleano.';
   if (d.corTexto !== undefined && !hex(d.corTexto)) return 'dinamico: corTexto precisa ser cor #rrggbb.';
   if (d.tela !== undefined) {
     if (!objeto(d.tela)) return 'dinamico: tela precisa ser objeto.';
@@ -255,12 +350,18 @@ export function tirarPadroesDinamico(dados: Record<string, unknown>): Record<str
   if (saida.paleta === P.paleta) delete saida.paleta;
   if (saida.paleta !== 'custom') delete saida.cores;
   if (saida.velocidade === P.velocidade) delete saida.velocidade;
+  if (saida.animarSemFoco === P.animarSemFoco) delete saida.animarSemFoco;
   if (saida.animacao === P.animacao) delete saida.animacao;
   if (saida.suavidade === P.suavidade) delete saida.suavidade;
   if (saida.grao === P.grao) delete saida.grao;
   if (saida.titulo === P.titulo) delete saida.titulo;
   if (saida.subtitulo === P.subtitulo) delete saida.subtitulo;
   if (saida.alinhamento === P.alinhamento) delete saida.alinhamento;
+  if (saida.alinhamentoVertical === P.alinhamentoVertical) delete saida.alinhamentoVertical;
+  if (saida.escalaTitulo === P.escalaTitulo) delete saida.escalaTitulo;
+  if (saida.escalaSubtitulo === P.escalaSubtitulo) delete saida.escalaSubtitulo;
+  if (saida.tituloVisivel === P.tituloVisivel) delete saida.tituloVisivel;
+  if (saida.subtituloVisivel === P.subtituloVisivel) delete saida.subtituloVisivel;
   if (objeto(saida.tela)) {
     const tela: Record<string, unknown> = { ...saida.tela };
     if (tela.modo === P.modoTela) delete tela.modo;

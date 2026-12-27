@@ -1,3 +1,4 @@
+import { vooEstelar } from './voo';
 import type { DesenharCena } from '../../contrato';
 import { modulo, suaveEntre } from '../comum';
 
@@ -212,6 +213,7 @@ function galaxia(
 }
 
 const estrelas: DesenharCena = (ctx, q) => {
+  if (q.voo) return vooEstelar(ctx, q);
   const { t, cores } = q;
   const m = cores.manchas;
   preparar(ctx, q);

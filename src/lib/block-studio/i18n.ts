@@ -289,6 +289,11 @@ const mensagens: Catálogo = {
     'Chooses the most readable colour over the palette.',
   ],
   'dinamico.animation': ['Animação', 'Animation'],
+  'dinamico.continuous': ['Animar sem foco', 'Animate when unfocused'],
+  'dinamico.continuousHelp': [
+    'Mantém o fundo em movimento enquanto outros blocos são revelados.',
+    'Keeps the background moving as other blocks are revealed.',
+  ],
   'dinamico.animationHelp': [
     'Move o fundo no palco, na prévia e na apresentação.',
     'Moves the background on the stage, in the preview and in the presentation.',

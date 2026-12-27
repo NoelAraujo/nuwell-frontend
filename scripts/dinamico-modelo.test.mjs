@@ -102,6 +102,13 @@ test('completarDadosDinamico: só ausências; não encobre valor inválido', () 
     titulo: '',
     subtitulo: '',
     alinhamento: 'esquerda',
+    alinhamentoVertical: 'centro',
+    escalaTitulo: 1,
+    escalaSubtitulo: 1,
+    tituloVisivel: true,
+    subtituloVisivel: true,
+    animacao: true,
+    animarSemFoco: true,
     cores: coresDaPaleta('aurora'),
   });
   assert.equal(completarDadosDinamico({ paleta: 'oceano' }).cores.fundo, '#06202b');
@@ -134,7 +141,8 @@ test('validar: textos, enums, cor do texto, tela e campos desconhecidos', () => 
   assert.match(validarDadosDinamico({ titulo: 3 }), /titulo/);
   assert.match(validarDadosDinamico({ estilo: 'x' }), /estilo/);
   assert.match(validarDadosDinamico({ paleta: 'x' }), /paleta/);
-  assert.match(validarDadosDinamico({ alinhamento: 'direita' }), /alinhamento/);
+  assert.equal(validarDadosDinamico({ alinhamento: 'direita' }), null);
+  assert.match(validarDadosDinamico({ alinhamento: 'abaixo' }), /alinhamento/);
   assert.equal(validarDadosDinamico({ corTexto: '#FfFfFf' }), null);
   for (const ruim of ['#fff', 'white', '#gggggg', 1])
     assert.match(validarDadosDinamico({ corTexto: ruim }), /corTexto/);
@@ -212,7 +220,10 @@ test('roundtrip: valores fora do padrão e paleta custom', () => {
     velocidade: 0.2,
     suavidade: 18,
     grao: 0.4,
-    alinhamento: 'centro',
+    alinhamento: 'direita',
+    alinhamentoVertical: 'topo',
+    escalaTitulo: 1.4,
+    escalaSubtitulo: 0.8,
     corTexto: '#ffffff',
     tela: { modo: 'grade', rotulos: true },
   };

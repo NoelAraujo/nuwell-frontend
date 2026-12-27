@@ -1683,7 +1683,7 @@
         onstartactivity={handleStageActivity}
         onendactivity={handleStageEndActivity}
         editMode={!somenteLeitura && !ajustandoDivisorias && editMode}
-        animarBlocos
+        animarBlocos={!estadoEstudio.aberto}
         persistCodeView={!somenteLeitura}
         inlineEditBlock={somenteLeitura || ajustandoDivisorias ? null : inlineEditBlock}
         oninlineedit={somenteLeitura ? undefined : oninlineedit}

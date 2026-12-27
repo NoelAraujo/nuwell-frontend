@@ -1,10 +1,13 @@
 import {
   ALINHAMENTOS_DINAMICO,
+  ALINHAMENTOS_VERTICAIS_DINAMICO,
   ESTILOS_DINAMICO,
   LIMITES_DINAMICO as L,
   MODOS_TELA_DINAMICO,
   PADRAO_HEX,
   PALETAS_DINAMICO,
+  IDS_CONSTELACOES,
+  VOOS,
 } from './modelo.ts';
 
 /** Compartilhado com o codec: o formato de cor tem um único dono. */
@@ -19,6 +22,8 @@ export const ESQUEMA_DADOS_DINAMICO = {
   type: 'object',
   additionalProperties: false,
   properties: {
+    constelacoes: { type: 'array', items: { enum: [...IDS_CONSTELACOES] }, uniqueItems: true },
+    voo: { enum: [...VOOS] },
     estilo: { enum: [...ESTILOS_DINAMICO] },
     paleta: { enum: [...PALETAS_DINAMICO] },
     cores: {
@@ -29,11 +34,17 @@ export const ESQUEMA_DADOS_DINAMICO = {
     },
     velocidade: numero(L.velocidadeMin, L.velocidadeMax),
     animacao: { type: 'boolean' },
+    animarSemFoco: { type: 'boolean' },
     suavidade: numero(L.suavidadeMin, L.suavidadeMax),
     grao: numero(L.graoMin, L.graoMax),
     titulo: { type: 'string', maxLength: L.titulo },
     subtitulo: { type: 'string', maxLength: L.subtitulo },
     alinhamento: { enum: [...ALINHAMENTOS_DINAMICO] },
+    alinhamentoVertical: { enum: [...ALINHAMENTOS_VERTICAIS_DINAMICO] },
+    escalaTitulo: numero(0.5, 3),
+    escalaSubtitulo: numero(0.5, 3),
+    tituloVisivel: { type: 'boolean' },
+    subtituloVisivel: { type: 'boolean' },
     corTexto: cor,
     tela: {
       type: 'object',
