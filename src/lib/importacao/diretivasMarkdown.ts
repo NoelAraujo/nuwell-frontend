@@ -16,6 +16,8 @@ import {
   type DadosDinamico,
   type EstiloDinamico,
   type PaletaNomeadaDinamico,
+  PALETAS_DINAMICO,
+  type PaletaDinamico,
 } from '../blocos/dinamico/modelo.ts';
 import {
   criarDadosDispositivo,
@@ -189,10 +191,11 @@ export function parsearDiretivaDinamico(linhas: readonly string[], idioma: 'pt-B
   const paletaRaw = primeiro(kv, 'paleta', 'palette', 'tema', 'theme');
   if (paletaRaw) {
     const v = normalizarValorEnum(paletaRaw);
-    const paleta = MAPA_PALETA_DINAMICO[v];
+    const paleta =
+      MAPA_PALETA_DINAMICO[v] ?? (PALETAS_DINAMICO.includes(v as PaletaDinamico) ? (v as PaletaDinamico) : undefined);
     if (paleta) {
       dados.paleta = paleta;
-      dados.cores = coresDaPaleta(paleta);
+      if ((paleta as string) !== 'custom') dados.cores = coresDaPaleta(paleta as PaletaNomeadaDinamico);
     }
   }
 
@@ -204,6 +207,8 @@ export function parsearDiretivaDinamico(linhas: readonly string[], idioma: 'pt-B
       left: 'esquerda',
       centro: 'centro',
       center: 'centro',
+      direita: 'direita',
+      right: 'direita',
     };
     if (mapa[v]) dados.alinhamento = mapa[v]!;
   }
@@ -218,7 +223,7 @@ export function parsearDiretivaDinamico(linhas: readonly string[], idioma: 'pt-B
   const anim = lerBooleano(primeiro(kv, 'animacao', 'animation', 'animate'));
   if (anim !== undefined) dados.animacao = anim;
 
-  const corTexto = primeiro(kv, 'cor-texto', 'text-color');
+  const corTexto = primeiro(kv, 'cor-texto', 'text-color', 'cortexto');
   if (corTexto && HEX_COR.test(corTexto)) dados.corTexto = corTexto;
 
   return dados;

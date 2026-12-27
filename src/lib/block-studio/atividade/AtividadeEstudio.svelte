@@ -25,10 +25,8 @@
     escreverSequencia,
     gabaritoDoAlgoritmo,
     lerSequencia,
-    type TipoGabarito,
   } from '../../blocos/atividade/sequenciaGrafo';
   import { completarDadosGrafos } from '../../blocos/grafos/modelo';
-  import type { AlgoritmoGrafo } from '../../grafos/tipos';
   import { lerPreferenciasAtividade, salvarPreferenciasAtividade } from '../../state/preferenciasAtividade';
   import { autossave } from '../../projetos/autossave.svelte';
   import { liveActivityStore } from '../../backend/liveActivityStore.svelte';
@@ -251,20 +249,16 @@
     ultimoCalculo.texto === escreverSequencia(dados.gabarito ?? []) ? ultimoCalculo.id : '',
   );
 
-  function escolherAlgoritmo(id: string) {
-    const opcao = OPCOES_DE_GABARITO.find((item) => item.id === id);
-    if (opcao) calcularGabarito(opcao.id, opcao.algoritmo, opcao.tipo);
-  }
-
   function definirGabarito(ids: string[]) {
     erroGabarito = '';
     atualizar({ gabarito: ids }, ids.length ? [] : ['gabarito']);
   }
 
-  function calcularGabarito(id: string, algoritmo: AlgoritmoGrafo, tipo: TipoGabarito) {
-    if (grafoVinculado?.type !== 'grafos') return;
+  function escolherAlgoritmo(id: string) {
+    const opcao = OPCOES_DE_GABARITO.find((item) => item.id === id);
+    if (!opcao || grafoVinculado?.type !== 'grafos') return;
     const grafo = completarDadosGrafos(grafoVinculado.data as unknown as Record<string, unknown>);
-    const ids = gabaritoDoAlgoritmo(grafo, algoritmo, tipo);
+    const ids = gabaritoDoAlgoritmo(grafo, opcao.algoritmo, opcao.tipo);
     ultimoCalculo = { id, texto: escreverSequencia(ids) };
     if (ids.length) definirGabarito(ids);
     else erroGabarito = en ? 'There is no path to the destination.' : 'Não há caminho até o destino do grafo.';
@@ -308,15 +302,10 @@
       ...resultado.dados,
       ...(novasRefs.length ? { referencias: novasRefs } : {}),
     };
-    const unset: string[] = [];
+    // Sai o que não existe na modalidade importada, igual à troca pela lista.
+    const unset = transicionarModalidadeAtividade(dados, resultado.dados.modalidade)?.unset ?? [];
     if (!patch.titulo) unset.push('titulo');
     if (!novasRefs.length) unset.push('referencias');
-    if (resultado.dados.modalidade === 'resposta-aberta') {
-      unset.push('opcoes', 'indiceCorreto');
-    } else {
-      unset.push('permiteTexto', 'permiteImagem', 'maxCaracteres');
-      if (resultado.dados.modalidade === 'votacao') unset.push('indiceCorreto');
-    }
     perguntaRascunho = resultado.dados.pergunta;
     tituloRascunho = resultado.dados.titulo ?? '';
     atualizar(patch, unset);
@@ -462,7 +451,7 @@
         {#if listaOrdenada.length === 0}<p class="atv-dica">{palavras.semBlocos}</p>{/if}
         <SettingsDisclosure
           title={en ? 'Blocks in the prompt' : 'Blocos no enunciado'}
-          summary={`${referencias.length} ${en ? 'linked' : 'vinculados'}`}
+          summary={`${referencias.length} ${en ? 'linked' : referencias.length === 1 ? 'vinculado' : 'vinculados'}`}
         >
           <ul class="atv-refs">
             {#each listaOrdenada as item (item.id)}
@@ -826,7 +815,7 @@ Qual é o valor da integral?
     <div class="settings-subsection">
       <SettingsDisclosure
         title={en ? 'Colours and spacing' : 'Cores e espaçamento'}
-        summary={`${Object.keys(aparencia).length} ${en ? 'custom' : 'personalizados'}`}
+        summary={`${Object.keys(aparencia).length} ${en ? 'custom' : Object.keys(aparencia).length === 1 ? 'personalizado' : 'personalizados'}`}
       >
         {#each CAMPOS_COR as campo (campo.chave)}
           {@const atual = aparencia[campo.chave]}

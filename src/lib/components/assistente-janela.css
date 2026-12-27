@@ -1,0 +1,71 @@
+/*
+ * O que a janela do assistente e as partes dela têm em comum. Os seletores de elemento
+ * param na prévia, que é um slide de verdade e não pode herdar a aparência da janela.
+ */
+.assistente-janela :is(p, small):where(:not(.previa *)),
+.assistente-janela .ajuda {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+.assistente-janela small:where(:not(.previa *)) {
+  display: block;
+}
+.assistente-janela button:where(:not(.settings-switch, .previa *)) {
+  font: inherit;
+}
+.assistente-janela .rotulo {
+  display: block;
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+.assistente-janela .alerta {
+  padding: 9px 11px;
+  border: 1px solid var(--danger-line);
+  border-radius: var(--radius-md);
+  background: var(--danger-soft);
+  font-size: var(--font-size-sm);
+}
+.assistente-janela .fala {
+  white-space: pre-wrap;
+}
+.assistente-janela .primario {
+  padding: 7px 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font-weight: 600;
+  cursor: pointer;
+}
+.assistente-janela .primario:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.assistente-janela :is(textarea, select, .endereco):where(:not(.previa *)) {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+.assistente-janela textarea:where(:not(.previa *)) {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  resize: vertical;
+}
+.assistente-janela details:where(:not(.previa *)) {
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.assistente-janela details[open]:where(:not(.previa *)) {
+  padding-bottom: 12px;
+}
+.assistente-janela summary:where(:not(.previa *)) {
+  padding: 10px 0;
+  font-weight: 600;
+  cursor: pointer;
+}

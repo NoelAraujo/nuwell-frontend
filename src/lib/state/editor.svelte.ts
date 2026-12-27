@@ -465,10 +465,6 @@ class Editor {
     const antes = this.#coletarConfiguracoesDoDeck();
     this.#substituirSlides(deck.slides);
     this.#adotarDocumento(deck, activeId);
-    this.raioBlocos = deck.aparencia?.raio ?? this.raioBlocos;
-    this.espacoBlocos = deck.aparencia?.espaco ?? this.espacoBlocos;
-    this.margemSlide = deck.aparencia?.margem ?? this.margemSlide;
-    if (deck.config) this.#adotarConfiguracoesDoDeck(deck.config);
     const passo = this.#historico.at(-1);
     // Para o "desfazer" voltar também o relógio, o tema e o resto.
     if (passo && JSON.stringify(antes) !== JSON.stringify(this.#coletarConfiguracoesDoDeck()))

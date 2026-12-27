@@ -244,6 +244,7 @@ test(
       }, id);
       await estudio.waitFor();
       await ferramenta('cena3dApresentacao');
+      await estudio.locator('summary', { hasText: 'Cópia da cena' }).click();
       await estudio.getByRole('button', { name: 'Voltar à cena original' }).click();
       assert.equal((await rascunho()).montagem, undefined);
 

@@ -119,16 +119,12 @@ const PADRAO: Ajustes = { modelo: '', pensar: true, temperatura: '0.5', contexto
 
 function lerAjustes(): Ajustes {
   const ajustes = { ...PADRAO };
-  try {
-    const lido = JSON.parse(armazenamentoLocal().ler(CHAVE_AJUSTES) ?? '{}') as Record<string, unknown>;
-    for (const chave of ['modelo', 'temperatura', 'contexto', 'voltas'] as const) {
-      const valor = lido[chave];
-      if (typeof valor === 'string') ajustes[chave] = valor;
-    }
-    if (typeof lido.pensar === 'boolean') ajustes.pensar = lido.pensar;
-  } catch {
-    /* preferência ilegível: valem os padrões */
+  const lido = (lerJson(CHAVE_AJUSTES) ?? {}) as Record<string, unknown>;
+  for (const chave of ['modelo', 'temperatura', 'contexto', 'voltas'] as const) {
+    const valor = lido[chave];
+    if (typeof valor === 'string') ajustes[chave] = valor;
   }
+  if (typeof lido.pensar === 'boolean') ajustes.pensar = lido.pensar;
   return ajustes;
 }
 
@@ -379,6 +375,7 @@ class Assistente {
     sessao.conversa = id;
     sessao.turnos = turnos;
     sessao.execucao = null;
+    sessao.edicao.esquecer();
     sessao.mudou = false;
     sessao.falhaAoAplicar = '';
   }
@@ -438,8 +435,9 @@ class Assistente {
       this.estado = estado;
       const remota = estado.execucao;
       const sessao = this.sessoes.get(aberta);
-      // Retoma depois de um F5, ou quando a execução começou em outra aba.
-      if (remota && (remota.estado === 'rodando' || remota.estado === 'na-fila') && (sessao?.execucao?.id !== remota.id || !!sessao.execucao.fim)) {
+      // Retoma depois de um F5, ou quando a execução começou em outra aba. Com um envio
+      // em andamento, a execução remota é a dele: retomá-la aqui descartaria a edição.
+      if (!this.enviando && remota && (remota.estado === 'rodando' || remota.estado === 'na-fila') && (sessao?.execucao?.id !== remota.id || !!sessao.execucao.fim)) {
         const nova = this.#sessao(aberta);
         nova.edicao.esquecer(); // este editor não começou a execução: não há onde aplicar
         this.#acompanhar(nova, remota.id);
@@ -480,7 +478,9 @@ class Assistente {
       return true;
     };
     // O idioma dos menus é preferência do editor, não da apresentação: a tela troca sozinha.
-    const lingua = /\b(interface|editor|menus?|site|botoes|programa)\b.*\b(ingles|portugues)\b|\b(ingles|portugues)\b.*\b(interface|editor|menus?|site|botoes|programa)\b/.exec(f);
+    // Só uma ordem curta e que não fale do conteúdo: "uma aula sobre um programa, em inglês" é um pedido.
+    const sobreConteudo = f.length > 80 || /\b(slide|aula|apresentacao|bloco|sobre|texto|conteudo)\b/.test(f);
+    const lingua = !sobreConteudo && /\b(interface|editor|menus?|site|botoes|programa)\b.*\b(ingles|portugues)\b|\b(ingles|portugues)\b.*\b(interface|editor|menus?|site|botoes|programa)\b/.exec(f);
     if (lingua) {
       const ingles = (lingua[2] ?? lingua[3]) === 'ingles';
       idioma.definir(ingles ? 'en-US' : 'pt-BR');
@@ -508,9 +508,10 @@ class Assistente {
     if (await this.#semModelo(sessao, digitado)) return;
     if (!modelo) return;
     const falado = digitado;
-    let f = semAcento(digitado);
+    const f = semAcento(digitado);
     // "Faça o mesmo no próximo": repete o último pedido que mudou a apresentação, no slide citado.
-    const repetir = /\b(o mesmo|a mesma coisa|igual)\b/.test(f);
+    // "Igual" no meio de uma frase ("um título igual ao do livro") não repete nada.
+    const repetir = /\b(faca|faz|fazer|repita|repete) (o mesmo|a mesma coisa|igual)\b(?! (a|ao|aos|as|que)\b)|^((agora|e|tambem) )*(o mesmo|a mesma coisa)\b/.test(f);
     const anterior = [...sessao.turnos].reverse().find((t) => t.execucao?.passos.some((p) => p.tipo === 'ferramenta' && p.ok))?.execucao;
     // "No slide 5", "no próximo": o editor vai até lá antes, porque o assistente só mexe no slide aberto.
     const citado = /\bslide (\d+)\b/.exec(f);
@@ -518,10 +519,9 @@ class Assistente {
       ? Number(citado[1]) - 1
       : /\bproximo\b/.test(f) ? editor.active + 1 : /\b(slide anterior|no anterior)\b/.test(f) ? editor.active - 1 : -1;
     if (alvo >= 0 && alvo < editor.slides.length) editor.selectSlide(alvo);
-    const todos = editor.slides.length > 1 && /\b(todos os slides|todos os outros|nos outros slides|em todos|na apresentacao (toda|inteira))\b/.test(f);
+    const todos = editor.slides.length > 1 && /\b(todos os slides|todos os outros|nos outros slides|em todos(?! os\b)|na apresentacao (toda|inteira))\b/.test(f);
     if (repetir && anterior) {
       digitado = anterior.pergunta.replace(/\b(n[oe] )?slide \d+\b/gi, '').trim();
-      f = semAcento(digitado);
     }
     // Em todos os slides o harness monta o contexto de cada um; vai só o pedido.
     const pedido = todos
@@ -713,13 +713,13 @@ class Assistente {
         execucao.modelo = String(evento.modelo ?? '');
         execucao.atividade = { tipo: 'carregando' };
         break;
-      case 'pensando':
       case 'entendido':
         execucao.pergunta = String(evento.pedido ?? execucao.pergunta);
         break;
       case 'modo':
         execucao.dialogo = evento.conversa === true;
         break;
+      case 'pensando':
       case 'resposta':
         if (ultimo && ultimo.tipo !== 'ferramenta' && ultimo.tipo === evento.tipo) ultimo.texto += String(evento.texto ?? '');
         else execucao.passos.push({ tipo: evento.tipo as 'pensando' | 'resposta', texto: String(evento.texto ?? '') });
@@ -762,7 +762,8 @@ class Assistente {
         break;
       }
       case 'preferencia':
-        aplicarPreferencia(String(evento.id), evento.valor);
+        // Algumas mexem nos slides: com outra apresentação na tela, mexeriam na errada.
+        if (sessao.edicao.aberta) aplicarPreferencia(String(evento.id), evento.valor);
         break;
       case 'proposta':
         execucao.propostas.push({ slide: Number(evento.slide), mudancas: evento.mudancas as Mudanca[] });

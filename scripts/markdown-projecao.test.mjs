@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { blocoNovo, TIPOS } from '../src/lib/deck/catalogo.ts';
 import { validar, paraNDJSON, parsear } from '../src/lib/deck/ndjson.ts';
+import { coresDaPaleta } from '../src/lib/blocos/dinamico/modelo.ts';
 import { deckParaMarkdown } from '../src/lib/markdown/serializar.ts';
 import { parsearMarkdownEstendido } from '../src/lib/markdown/parsear.ts';
 import { reconciliarMarkdownNoDeck } from '../src/lib/markdown/reconciliar.ts';
@@ -484,6 +485,36 @@ test('Ida e volta: fundo, origem e alinhamento vertical (Completo)', () => {
   assert.deepEqual(slide.fundo, fundo);
   assert.deepEqual(slide.origem, origem);
   assert.deepEqual(slide.blocks[0].aparencia, { alinhamentoVertical: 'center' });
+});
+
+test('Ida e volta: campos do fundo dinâmico recriado do Markdown (Completo)', () => {
+  const base = blocoNovo('dinamico', 'd1', {}, 'pt-BR');
+  const data = {
+    ...base.data,
+    estilo: 'estrelas',
+    paleta: 'pleiades',
+    cores: coresDaPaleta('pleiades'),
+    corTexto: '#ffffff',
+    voo: 'atlas',
+    constelacoes: [],
+    fotoCeleste: 'crab',
+    animarSemFoco: false,
+    alinhamento: 'direita',
+    alinhamentoVertical: 'base',
+    escalaTitulo: 1.5,
+    escalaSubtitulo: 0.8,
+    tituloVisivel: false,
+    subtituloVisivel: false,
+  };
+  const deck = { titulo: 'T', slides: [slideSimples(1, [{ ...base, data }])] };
+  const md = deckParaMarkdown(deck, { modo: 'completo', idioma: 'pt-BR' }).texto;
+  // Deck sem o bloco: tudo precisa vir do texto.
+  const rec = reconciliarMarkdownNoDeck({ titulo: 'T', slides: [slideSimples(1, [])] }, md, {
+    modo: 'completo',
+    idioma: 'pt-BR',
+  });
+  assert.equal(rec.ok, true, rec.ok ? '' : JSON.stringify(rec.diagnosticos));
+  assert.deepEqual(rec.deck.slides[0].blocks[0].data, data);
 });
 
 test('Ida e volta: título com quebras, slide vazio e texto em parágrafos', () => {

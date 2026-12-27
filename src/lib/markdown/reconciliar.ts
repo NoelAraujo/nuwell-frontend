@@ -26,6 +26,8 @@ import { ajustarFormatacao } from '../blocos/titulo/texto.ts';
 import { reconciliarDocumentoAnotacoes } from '../math/annotations/reconcile.ts';
 import { reconciliarLinhasDestacadasCodigo } from '../blocos/codigo/modelo.ts';
 import { limparReferenciasAtividade } from '../blocos/atividade/ligacao.ts';
+import { transicionarModalidadeAtividade } from '../blocos/atividade/formatacao.ts';
+import type { ModalidadeAtividade } from '../blocos/atividade/modelo.ts';
 import { coresDaPaleta, type PaletaNomeadaDinamico } from '../blocos/dinamico/modelo.ts';
 import type { Block, BlockId, BlockType, Slide } from '../types.ts';
 import { emUmaLinha } from './serializar.ts';
@@ -490,6 +492,11 @@ function mesclarDadosBlocoLimpo(anterior: Block, novoData: Record<string, unknow
 
     case 'atividade': {
       const prox = { ...prev };
+      // Trocar o tipo no Markdown descarta o que o novo tipo não aceita (alternativas, gabarito…).
+      if (novoData.modalidade !== undefined) {
+        const troca = transicionarModalidadeAtividade(anterior.data, novoData.modalidade as ModalidadeAtividade);
+        for (const k of troca?.unset ?? []) delete prox[k];
+      }
       for (const k of ['modalidade', 'titulo', 'pergunta', 'opcoes', 'indiceCorreto', 'gabarito'] as const) {
         if (novoData[k] !== undefined) prox[k] = novoData[k];
       }

@@ -6,7 +6,7 @@ import { idDaAlternativa } from './formatacao.ts';
 import { LIMITES_ATIVIDADE, type DadosAtividade } from './modelo.ts';
 import {
   LIMITE_HTML_SEQUENCIA,
-  escreverSequencia,
+  SEPARADOR_SEQUENCIA,
   htmlDoMapa,
   mapaDoGrafo,
 } from './sequenciaGrafo.ts';
@@ -250,8 +250,8 @@ export async function montarPedidoAtividade(opcoes: OpcoesPedidoAtividade): Prom
       kind: 'open-response.text',
       prompt: enunciado.texto,
       promptHtml: enunciado.html,
-      // Folga para o grafo inteiro: até 64 ids e os separadores.
-      maxLength: Math.min(LIMITES_ATIVIDADE.maxCaracteres.max, escreverSequencia(Array(64).fill('x'.repeat(64))).length),
+      // Folga para o grafo inteiro: até 64 ids de 64 caracteres e os separadores.
+      maxLength: Math.min(LIMITES_ATIVIDADE.maxCaracteres.max, 64 * 64 + 63 * SEPARADOR_SEQUENCIA.length),
       allowImage: false,
       allowText: true,
     };

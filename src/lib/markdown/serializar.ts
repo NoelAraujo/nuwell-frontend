@@ -84,6 +84,21 @@ function serializarTextoLimpo(textoMd: string): string[] {
   });
 }
 
+/** Campos de `:::dinamico` que vão e voltam pelo sub-bloco `json`. */
+export const CAMPOS_JSON_DINAMICO = [
+  'cores',
+  'tela',
+  'voo',
+  'constelacoes',
+  'fotoCeleste',
+  'animarSemFoco',
+  'alinhamentoVertical',
+  'escalaTitulo',
+  'escalaSubtitulo',
+  'tituloVisivel',
+  'subtituloVisivel',
+] as const;
+
 /** Escolhe uma cerca de crases que não colide com o conteúdo. */
 function cercaSegura(conteudo: string, minimo = 3): string {
   let tamanho = minimo;
@@ -836,8 +851,7 @@ function serializarBloco(bloco: Block, modo: ModoMarkdown, oculto: boolean): str
         if (enxuto.suavidade !== undefined) linhas.push(`suavidade: ${String(enxuto.suavidade)}`);
         if (enxuto.grao !== undefined) linhas.push(`grao: ${String(enxuto.grao)}`);
         if (enxuto.corTexto) linhas.push(`corTexto: ${String(enxuto.corTexto)}`);
-        if (enxuto.cores) extras.cores = enxuto.cores;
-        if (enxuto.tela) extras.tela = enxuto.tela;
+        for (const k of CAMPOS_JSON_DINAMICO) if (enxuto[k] !== undefined) extras[k] = enxuto[k];
       }
       const bj = completo ? blocoJsonExtras(extras) : [];
       if (bj.length) {

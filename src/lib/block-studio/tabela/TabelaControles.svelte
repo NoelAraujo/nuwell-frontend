@@ -365,6 +365,18 @@
   </div>
 {/snippet}
 
+{#snippet opcoesLinhas()}
+  {#each linhas as row, idx (idx)}
+    <option value={idx}>{idx + 1}: {row[0] || `Linha ${idx + 1}`}</option>
+  {/each}
+{/snippet}
+
+{#snippet opcoesColunas()}
+  {#each cabecalhos as cab, idx (idx)}
+    <option value={idx}>{cab || `Coluna ${idx + 1}`}</option>
+  {/each}
+{/snippet}
+
 {#if dados}
   <div class="studio-control-stack tbl-controls">
     {#if ferramenta === 'editTable'}
@@ -400,11 +412,11 @@
           <button type="button" class="primary" disabled={!textoColagem.trim()} onclick={aplicarColagem}>
             Substituir dados
           </button>
-          <button type="button" onclick={transpor}>Transpor (L ↔ C)</button>
         </div>
       </SettingsDisclosure>
 
       <div class="studio-control-actions">
+        <button type="button" onclick={transpor}>Transpor (L ↔ C)</button>
         <button type="button" onclick={copiarTsv}>Copiar TSV</button>
         <button
           type="button"
@@ -417,9 +429,7 @@
       <label class="studio-control-field">
         <span>Linha ativa</span>
         <select bind:value={tabelaUi.linhaSelecionada}>
-          {#each linhas as row, idx (idx)}
-            <option value={idx}>{idx + 1}: {row[0] || `Linha ${idx + 1}`}</option>
-          {/each}
+          {@render opcoesLinhas()}
         </select>
       </label>
       <div class="studio-control-actions">
@@ -460,9 +470,7 @@
       <label class="studio-control-field">
         <span>Ordenar pela coluna</span>
         <select bind:value={tabelaUi.colunaSelecionada}>
-          {#each cabecalhos as cab, idx (idx)}
-            <option value={idx}>{cab || `Coluna ${idx + 1}`}</option>
-          {/each}
+          {@render opcoesColunas()}
         </select>
       </label>
       <div class="studio-control-actions">
@@ -560,9 +568,7 @@
       <label class="studio-control-field">
         <span>Linha</span>
         <select bind:value={tabelaUi.linhaSelecionada}>
-          {#each linhas as row, idx (idx)}
-            <option value={idx}>{idx + 1}: {row[0] || `Linha ${idx + 1}`}</option>
-          {/each}
+          {@render opcoesLinhas()}
         </select>
       </label>
       <div class="studio-control-actions">
@@ -774,9 +780,7 @@
           value={grafico.colunaX ?? 0}
           onchange={(e) => atualizarGrafico({ colunaX: Number(e.currentTarget.value) })}
         >
-          {#each cabecalhos as cab, idx (idx)}
-            <option value={idx}>{cab || `Coluna ${idx + 1}`}</option>
-          {/each}
+          {@render opcoesColunas()}
         </select>
       </label>
       <SettingsDisclosure title="Séries numéricas (Eixo Y)" open={true}>

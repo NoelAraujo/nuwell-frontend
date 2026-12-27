@@ -57,7 +57,9 @@ test('dinâmico: LaTeX, navegação única, cores compartilhadas e movimento per
     const abrir = async (tool) => {
       const back = dialog.locator('[data-options-back]');
       if (await back.count()) await back.click();
-      await dialog.locator(`[data-module-tool="${tool}"], [data-options-open="${tool}"]`).click();
+      const item = dialog.locator(`[data-module-tool="${tool}"], [data-options-open="${tool}"]`);
+      if (!(await item.isVisible())) await dialog.locator('.studio-picker-trigger').click();
+      await item.click();
     };
     await abrir('dynamicStyle');
     assert.equal(await dialog.getByRole('tab').count(), 0, 'sem navegação interna duplicada');
@@ -76,12 +78,14 @@ test('dinâmico: LaTeX, navegação única, cores compartilhadas e movimento per
       'temas nítidos não oferecem controles de borrão',
     );
     await abrir('dynamicStyle');
+    await dialog.locator('summary', { hasText: 'Paleta' }).click();
     await dialog.getByRole('button', { name: 'Papel', exact: true }).click();
     await dialog.locator('#dinamico-style').selectOption('aurora');
     await abrir('dynamicText');
     await dialog.locator('#dinamico-title').fill('Título $x^2+y^2$');
     await dialog.locator('#dinamico-subtitle').fill('Integral $\\int_0^1 x\\,dx$');
     await dialog.locator('.latex-math[data-latex="x^2+y^2"] [aria-hidden=true]').waitFor();
+    await dialog.locator('summary', { hasText: 'Cor e contraste' }).click();
     const toggle = dialog.getByRole('switch', { name: 'Automática pelo pior contraste' });
     assert.deepEqual(
       await toggle.evaluate((el) => {

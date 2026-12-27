@@ -30,6 +30,10 @@
   let avisoPeso = $state(''),
     confirmarPeso: ((sim: boolean) => void) | null = null;
   const rotulo = $derived(dados.rotulos.find((r) => r.id === ui.selecionado));
+  const creditoIncompleto = $derived(
+    dados.credito.exigeAtribuicao &&
+      (!dados.credito.autor.trim() || !dados.credito.licenca.trim() || !dados.credito.fonte.trim()),
+  );
   let seletorArquivo = $state<HTMLInputElement>();
   const campoId = (nome: string) =>
     `object3d-${ferramenta}-${nome
@@ -375,7 +379,11 @@
               (v) => vetor('pivo', k, v),
             )}{/each}
         </SettingsDisclosure>
-        <SettingsDisclosure title="Crédito do modelo" summary={dados.credito.autor || 'Sem crédito informado'}>
+        <!-- O resumo avisa do que falta mesmo com a seção fechada. -->
+        <SettingsDisclosure
+          title="Crédito do modelo"
+          summary={creditoIncompleto ? 'Crédito incompleto' : dados.credito.autor || 'Sem crédito informado'}
+        >
           <label class="studio-control-field">
             <span>Autor</span><input
               value={dados.credito.autor}
@@ -408,7 +416,7 @@
           {@render interruptor('Licença exige atribuição', dados.credito.exigeAtribuicao, () =>
             atualizar({ credito: { ...dados.credito, exigeAtribuicao: !dados.credito.exigeAtribuicao } }),
           )}
-          {#if dados.credito.exigeAtribuicao && (!dados.credito.autor.trim() || !dados.credito.licenca.trim() || !dados.credito.fonte.trim())}<p
+          {#if creditoIncompleto}<p
               class="studio-control-note"
               role="status"
             >
@@ -577,7 +585,10 @@
     {@render interruptor('Sombra de contato', dados.luz.sombraContato, () =>
       atualizar({ luz: { ...dados.luz, sombraContato: !dados.luz.sombraContato } }),
     )}
-    <SettingsDisclosure title="Fundo" summary={dados.fundo.tipo === 'tema' ? 'Cor do tema' : 'Transparente'}>
+    <SettingsDisclosure
+      title="Fundo"
+      summary={dados.fundo.tipo !== 'tema' ? 'Transparente' : dados.fundo.cor ? 'Cor sólida' : 'Cor do tema'}
+    >
       <label class="studio-control-field">
         <span>Fundo do objeto</span><select
           aria-label="Fundo do objeto"

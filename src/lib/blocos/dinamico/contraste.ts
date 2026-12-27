@@ -1,4 +1,10 @@
 import { luminanciaHex, razaoContraste } from '../figura/contraste.ts';
+import { vooComTexto, type DadosDinamico } from './modelo.ts';
+
+/** Contraste contra o que está de fato atrás do texto: a paleta, ou a placa preta do voo estelar. */
+export function contrasteDoTexto(dados: DadosDinamico) {
+  return contrasteDaPaleta(vooComTexto(dados) ? { fundo: '#000000', manchas: [] } : dados.cores, dados.corTexto);
+}
 export function contrasteDaPaleta(cores: { fundo: string; manchas: readonly string[] }, escolhida?: string) {
   const luminancias = [cores.fundo, ...cores.manchas].map(luminanciaHex);
   const pior = (cor: string) => Math.min(...luminancias.map((l) => razaoContraste(luminanciaHex(cor), l)));

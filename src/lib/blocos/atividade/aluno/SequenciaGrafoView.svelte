@@ -1,6 +1,12 @@
 <script lang="ts">
   import EnunciadoAluno from './EnunciadoAluno.svelte';
-  import { escreverSequencia, lerSequencia, type MapaGrafo } from '../sequenciaGrafo';
+  import {
+    RAIO_VERTICE,
+    areaDoMapa,
+    escreverSequencia,
+    lerSequencia,
+    type MapaGrafo,
+  } from '../sequenciaGrafo';
 
   interface Props {
     mapa: MapaGrafo;
@@ -44,13 +50,12 @@
     if (marcados.length > fixos) marcados = marcados.slice(0, -1);
   };
 
-  const RAIO = 34;
   /** Encurta a aresta para ela encostar na borda do vértice (a seta não fica escondida). */
   function linha(de: number, para: number) {
     const u = mapa.v[de]!;
     const v = mapa.v[para]!;
     const d = Math.hypot(v.x - u.x, v.y - u.y) || 1;
-    const corte = (RAIO + 2) / d;
+    const corte = (RAIO_VERTICE + 2) / d;
     return {
       x1: u.x + (v.x - u.x) * corte,
       y1: u.y + (v.y - u.y) * corte,
@@ -58,14 +63,7 @@
       y2: v.y - (v.y - u.y) * corte,
     };
   }
-  const area = $derived.by(() => {
-    const xs = mapa.v.map((v) => v.x);
-    const ys = mapa.v.map((v) => v.y);
-    const margem = 56;
-    const x = Math.min(...xs) - margem;
-    const y = Math.min(...ys) - margem;
-    return { x, y, largura: Math.max(...xs) - x + margem, altura: Math.max(...ys) - y + margem };
-  });
+  const area = $derived(areaDoMapa(mapa));
 </script>
 
 <section class="sequencia" aria-live="polite">
@@ -107,11 +105,11 @@
           }
         }}
       >
-        <circle cx={v.x} cy={v.y} r={RAIO} />
+        <circle cx={v.x} cy={v.y} r={RAIO_VERTICE} />
         <text x={v.x} y={v.y}>{v.rotulo}</text>
         {#if passo}
-          <circle class="sequencia-selo" cx={v.x + RAIO - 6} cy={v.y - RAIO + 6} r="17" />
-          <text class="sequencia-ordem" x={v.x + RAIO - 6} y={v.y - RAIO + 6}>{passo}</text>
+          <circle class="sequencia-selo" cx={v.x + RAIO_VERTICE - 6} cy={v.y - RAIO_VERTICE + 6} r="17" />
+          <text class="sequencia-ordem" x={v.x + RAIO_VERTICE - 6} y={v.y - RAIO_VERTICE + 6}>{passo}</text>
         {/if}
       </g>
     {/each}

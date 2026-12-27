@@ -5,8 +5,8 @@
   import { limitarConteudo } from '../../actions/limitarConteudo';
   import { contentScale } from '../../zoom/contentScale.svelte';
   import MathText from '../../components/MathText.svelte';
-  import { completarDadosDinamico, coresDaPaleta, type DadosDinamico } from './modelo';
-  import { contrasteDaPaleta, MANCHAS } from './contraste';
+  import { completarDadosDinamico, coresDaPaleta, vooComTexto, type DadosDinamico } from './modelo';
+  import { contrasteDoTexto, MANCHAS } from './contraste';
   import { reservarMovimento } from './movimento';
   /** `campo`: quando a edição direta está ativa, o dono desenha o campo editável do título/subtítulo no lugar do texto. */
   let {
@@ -26,19 +26,14 @@
     encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" stitchTiles="stitch"/></filter><path fill="#808080" filter="url(#n)" d="M0 0h128v128H0z"/></svg>',
     );
-  const modelo = $derived(completarDadosDinamico({ ...dados }) as unknown as DadosDinamico);
-  const comTextoNoVoo = $derived(
-    modelo.estilo === 'estrelas' &&
-      !!modelo.voo &&
-      !!(
-        (modelo.tituloVisivel !== false && modelo.titulo.trim()) ||
-        (modelo.subtituloVisivel !== false && modelo.subtitulo.trim())
-      ),
-  );
+  const modelo = $derived(completarDadosDinamico(dados) as unknown as DadosDinamico);
+  const comTextoNoVoo = $derived(vooComTexto(modelo));
   const cores = $derived(
     comTextoNoVoo ? { ...modelo.cores, fundo: '#000000' } : (modelo.cores ?? coresDaPaleta('aurora')),
   );
-  const contraste = $derived(contrasteDaPaleta(cores, modelo.corTexto));
+  const contraste = $derived(contrasteDoTexto({ ...modelo, cores }));
+  const titulo = $derived(modelo.tituloVisivel !== false ? modelo.titulo : '');
+  const subtitulo = $derived(modelo.subtituloVisivel !== false ? modelo.subtitulo : '');
   let elemento = $state<HTMLDivElement>(),
     visivel = $state(false),
     documentoVisivel = $state(true),
@@ -48,24 +43,28 @@
   const encaixe = $derived({
     ativo: !contentScale.conteudoPodePassar,
     escala: contentScale.value,
-    conteudo: JSON.stringify([modelo.titulo, modelo.subtitulo, modelo.alinhamento, Boolean(campo)]),
+    // Tudo o que muda o tamanho ou a posição do texto pede nova medição do encaixe.
+    conteudo: [
+      titulo,
+      subtitulo,
+      modelo.alinhamento,
+      modelo.alinhamentoVertical,
+      modelo.escalaTitulo,
+      modelo.escalaSubtitulo,
+      comTextoNoVoo,
+      Boolean(campo),
+    ],
   });
   /** `animar` diz se o contexto permite movimento; `animacao` é a escolha da pessoa nas configurações do bloco. */
   const movimentoPermitido = $derived(animar && modelo.animacao !== false && visivel && documentoVisivel && !reduzido);
   const continuo = $derived(modelo.animarSemFoco !== false);
-  const movendo = $derived(movimentoPermitido && (continuo || dono));
+  const movendo = $derived(movimentoPermitido && dono);
   $effect(() => {
-    if (!movimentoPermitido || continuo) {
-      dono = false;
-      return;
-    }
+    if (!movimentoPermitido || !elemento) return;
     return reservarMovimento(
-      () => {
-        dono = false;
-      },
-      () => {
-        dono = true;
-      },
+      () => (dono = false),
+      () => (dono = true),
+      { camada: elemento.closest('dialog'), exclusivo: !continuo },
     );
   });
   onMount(() => {
@@ -98,7 +97,7 @@
   data-alinhamento={modelo.alinhamento}
   data-alinhamento-vertical={modelo.alinhamentoVertical}
   style:background={cores.fundo}
-  style:color={comTextoNoVoo ? (modelo.corTexto ?? '#ffffff') : contraste.cor}
+  style:color={contraste.cor}
   style:--dinamico-suavidade={`${modelo.suavidade}cqw`}
   style:--dinamico-velocidade={modelo.velocidade}
   style:--dinamico-escala-titulo={modelo.escalaTitulo}
@@ -144,17 +143,16 @@
     </div>
   {/if}
   {#if campo}<div class="dinamico-texto" use:limitarConteudo={encaixe}>
-      <h1 class="dinamico-campo">{@render campo('titulo', modelo.titulo)}</h1>
-      <p class="dinamico-campo">{@render campo('subtitulo', modelo.subtitulo)}</p>
+      {#if modelo.tituloVisivel !== false}<h1 class="dinamico-campo">{@render campo('titulo', modelo.titulo)}</h1>{/if}
+      {#if modelo.subtituloVisivel !== false}<p class="dinamico-campo">
+          {@render campo('subtitulo', modelo.subtitulo)}
+        </p>{/if}
     </div>
-  {:else if (modelo.tituloVisivel !== false && modelo.titulo) || (modelo.subtituloVisivel !== false && modelo.subtitulo)}<div
-      class="dinamico-texto"
-      use:limitarConteudo={encaixe}
-    >
-      {#if modelo.tituloVisivel !== false && modelo.titulo}<h1>
-          <MathText text={modelo.titulo} preserveLineBreaks />
-        </h1>{/if}{#if modelo.subtituloVisivel !== false && modelo.subtitulo}<p>
-          <MathText text={modelo.subtitulo} preserveLineBreaks />
+  {:else if titulo || subtitulo}<div class="dinamico-texto" use:limitarConteudo={encaixe}>
+      {#if titulo}<h1>
+          <MathText text={titulo} preserveLineBreaks />
+        </h1>{/if}{#if subtitulo}<p>
+          <MathText text={subtitulo} preserveLineBreaks />
         </p>{/if}
     </div>{/if}
 </div>

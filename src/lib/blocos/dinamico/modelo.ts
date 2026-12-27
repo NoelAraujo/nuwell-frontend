@@ -1,4 +1,3 @@
-import { ESTILOS_CIENTIFICOS, type EstiloCientifico } from './cientifico/estilos.ts';
 /**
  * Contrato persistente do bloco "Fundo dinâmico" (`dinamico`). Puro: sem DOM nem Svelte.
  * Não contém estado transitório (quadro da animação, pausa, pré-visualização).
@@ -9,6 +8,7 @@ import { ESTILOS_CIENTIFICOS, type EstiloCientifico } from './cientifico/estilos
  * padrão — ligado, automática, sangria. Forma no arquivo (`tirarPadroesDinamico`):
  * sem padrões e com `cores` só quando a paleta é `custom`.
  */
+import { ESTILOS_CIENTIFICOS, type EstiloCientifico } from './cientifico/estilos.ts';
 
 export type EstiloDinamico = 'malha' | 'aurora' | 'conico' | EstiloCientifico;
 export type PaletaNomeadaDinamico =
@@ -74,8 +74,8 @@ export const FOTOS_CELESTES = ['pleiades', 'crab', 'pillars'] as const;
 export const VOOS = ['tracos', 'atlas', 'rastros'] as const;
 
 export interface DadosDinamico {
-  /** Ausente mostra todas. Lista vazia mantém o voo sem figuras. */
   fotoCeleste?: (typeof FOTOS_CELESTES)[number];
+  /** Ausente mostra todas. Lista vazia mantém o voo sem figuras. */
   constelacoes?: Constelacao[];
   voo?: (typeof VOOS)[number];
   estilo: EstiloDinamico;
@@ -132,6 +132,8 @@ export const LIMITES_DINAMICO = {
   suavidadeMax: 18,
   graoMin: 0,
   graoMax: 0.4,
+  escalaMin: 0.5,
+  escalaMax: 3,
   titulo: 500,
   subtitulo: 2000,
 } as const;
@@ -155,6 +157,9 @@ export const PADROES_DINAMICO = {
   modoTela: 'sangria',
   rotulos: false,
 } as const;
+
+/** Padrões que são campos de `data`; `modoTela` e `rotulos` moram dentro de `tela`. */
+const { modoTela: _modoTela, rotulos: _rotulos, ...PADROES_DOS_CAMPOS } = PADROES_DINAMICO;
 
 /** Cores exatas do mockup (`blocos-esteticos-foto-e-fundo-vivo.html`, objeto `paletas`). */
 const CORES_NOMEADAS: Readonly<
@@ -186,22 +191,10 @@ export const PADRAO_HEX = /^#[0-9a-fA-F]{6}$/;
 export function criarDadosDinamico(idioma: 'pt-BR' | 'en-US' = 'pt-BR'): DadosDinamico {
   const ingles = idioma === 'en-US';
   return {
-    estilo: PADROES_DINAMICO.estilo,
-    paleta: PADROES_DINAMICO.paleta,
+    ...PADROES_DOS_CAMPOS,
     cores: coresDaPaleta(PADROES_DINAMICO.paleta),
-    velocidade: PADROES_DINAMICO.velocidade,
-    animacao: PADROES_DINAMICO.animacao,
-    animarSemFoco: PADROES_DINAMICO.animarSemFoco,
-    suavidade: PADROES_DINAMICO.suavidade,
-    grao: PADROES_DINAMICO.grao,
     titulo: ingles ? 'Dynamic background' : 'Fundo dinâmico',
     subtitulo: ingles ? 'Slow gradients behind your text' : 'Gradientes lentos por trás do seu texto',
-    alinhamento: PADROES_DINAMICO.alinhamento,
-    alinhamentoVertical: PADROES_DINAMICO.alinhamentoVertical,
-    escalaTitulo: PADROES_DINAMICO.escalaTitulo,
-    escalaSubtitulo: PADROES_DINAMICO.escalaSubtitulo,
-    tituloVisivel: PADROES_DINAMICO.tituloVisivel,
-    subtituloVisivel: PADROES_DINAMICO.subtituloVisivel,
   };
 }
 
@@ -214,21 +207,7 @@ const objeto = (valor: unknown): valor is Record<string, unknown> =>
  */
 export function completarDadosDinamico(dados: Record<string, unknown>): Record<string, unknown> {
   const completo: Record<string, unknown> = { ...dados };
-  completo.estilo ??= PADROES_DINAMICO.estilo;
-  completo.paleta ??= PADROES_DINAMICO.paleta;
-  completo.velocidade ??= PADROES_DINAMICO.velocidade;
-  completo.suavidade ??= PADROES_DINAMICO.suavidade;
-  completo.grao ??= PADROES_DINAMICO.grao;
-  completo.titulo ??= PADROES_DINAMICO.titulo;
-  completo.subtitulo ??= PADROES_DINAMICO.subtitulo;
-  completo.alinhamento ??= PADROES_DINAMICO.alinhamento;
-  completo.animacao ??= PADROES_DINAMICO.animacao;
-  completo.animarSemFoco ??= PADROES_DINAMICO.animarSemFoco;
-  completo.alinhamentoVertical ??= PADROES_DINAMICO.alinhamentoVertical;
-  completo.escalaTitulo ??= PADROES_DINAMICO.escalaTitulo;
-  completo.escalaSubtitulo ??= PADROES_DINAMICO.escalaSubtitulo;
-  completo.tituloVisivel ??= PADROES_DINAMICO.tituloVisivel;
-  completo.subtituloVisivel ??= PADROES_DINAMICO.subtituloVisivel;
+  for (const [campo, padrao] of Object.entries(PADROES_DOS_CAMPOS)) completo[campo] ??= padrao;
   if (completo.cores === undefined && ehNomeada(completo.paleta)) completo.cores = coresDaPaleta(completo.paleta);
   return completo;
 }
@@ -321,15 +300,19 @@ export function validarDadosDinamico(valor: unknown): string | null {
     return 'dinamico: a paleta "custom" exige cores.';
   }
   const L = LIMITES_DINAMICO;
-  if (d.velocidade !== undefined && !numeroEm(d.velocidade, L.velocidadeMin, L.velocidadeMax))
-    return `dinamico: velocidade precisa ser número de ${L.velocidadeMin} a ${L.velocidadeMax}.`;
-  if (d.animarSemFoco !== undefined && typeof d.animarSemFoco !== 'boolean')
-    return 'dinamico: animarSemFoco precisa ser booleano.';
-  if (d.animacao !== undefined && typeof d.animacao !== 'boolean') return 'dinamico: animacao precisa ser booleano.';
-  if (d.suavidade !== undefined && !numeroEm(d.suavidade, L.suavidadeMin, L.suavidadeMax))
-    return `dinamico: suavidade precisa ser número de ${L.suavidadeMin} a ${L.suavidadeMax}.`;
-  if (d.grao !== undefined && !numeroEm(d.grao, L.graoMin, L.graoMax))
-    return `dinamico: grao precisa ser número de ${L.graoMin} a ${L.graoMax}.`;
+  for (const [campo, min, max] of [
+    ['velocidade', L.velocidadeMin, L.velocidadeMax],
+    ['suavidade', L.suavidadeMin, L.suavidadeMax],
+    ['grao', L.graoMin, L.graoMax],
+    ['escalaTitulo', L.escalaMin, L.escalaMax],
+    ['escalaSubtitulo', L.escalaMin, L.escalaMax],
+  ] as const) {
+    if (d[campo] !== undefined && !numeroEm(d[campo], min, max))
+      return `dinamico: ${campo} precisa ser número de ${min} a ${max}.`;
+  }
+  for (const campo of ['animacao', 'animarSemFoco', 'tituloVisivel', 'subtituloVisivel'] as const) {
+    if (d[campo] !== undefined && typeof d[campo] !== 'boolean') return `dinamico: ${campo} precisa ser booleano.`;
+  }
   for (const campo of ['titulo', 'subtitulo'] as const) {
     const v = d[campo];
     if (v === undefined) continue;
@@ -340,14 +323,6 @@ export function validarDadosDinamico(valor: unknown): string | null {
     return `dinamico: alinhamento inválido ("${String(d.alinhamento)}").`;
   if (d.alinhamentoVertical !== undefined && !enumValido(d.alinhamentoVertical, ALINHAMENTOS_VERTICAIS_DINAMICO))
     return `dinamico: alinhamentoVertical inválido ("${String(d.alinhamentoVertical)}").`;
-  if (d.escalaTitulo !== undefined && !numeroEm(d.escalaTitulo, 0.5, 3))
-    return 'dinamico.escalaTitulo precisa estar entre 0,5 e 3.';
-  if (d.escalaSubtitulo !== undefined && !numeroEm(d.escalaSubtitulo, 0.5, 3))
-    return 'dinamico.escalaSubtitulo precisa estar entre 0,5 e 3.';
-  if (d.tituloVisivel !== undefined && typeof d.tituloVisivel !== 'boolean')
-    return 'dinamico.tituloVisivel precisa ser booleano.';
-  if (d.subtituloVisivel !== undefined && typeof d.subtituloVisivel !== 'boolean')
-    return 'dinamico.subtituloVisivel precisa ser booleano.';
   if (d.corTexto !== undefined && !hex(d.corTexto)) return 'dinamico: corTexto precisa ser cor #rrggbb.';
   if (d.tela !== undefined) {
     if (!objeto(d.tela)) return 'dinamico: tela precisa ser objeto.';
@@ -364,29 +339,23 @@ export function validarDadosDinamico(valor: unknown): string | null {
 /** Escrita: tira o que repete o padrão e as `cores` derivadas. Não altera a entrada. */
 export function tirarPadroesDinamico(dados: Record<string, unknown>): Record<string, unknown> {
   const saida: Record<string, unknown> = { ...dados };
-  const P = PADROES_DINAMICO;
-  if (saida.estilo === P.estilo) delete saida.estilo;
-  if (saida.paleta === P.paleta) delete saida.paleta;
+  for (const [campo, padrao] of Object.entries(PADROES_DOS_CAMPOS)) if (saida[campo] === padrao) delete saida[campo];
   if (saida.paleta !== 'custom') delete saida.cores;
-  if (saida.velocidade === P.velocidade) delete saida.velocidade;
-  if (saida.animarSemFoco === P.animarSemFoco) delete saida.animarSemFoco;
-  if (saida.animacao === P.animacao) delete saida.animacao;
-  if (saida.suavidade === P.suavidade) delete saida.suavidade;
-  if (saida.grao === P.grao) delete saida.grao;
-  if (saida.titulo === P.titulo) delete saida.titulo;
-  if (saida.subtitulo === P.subtitulo) delete saida.subtitulo;
-  if (saida.alinhamento === P.alinhamento) delete saida.alinhamento;
-  if (saida.alinhamentoVertical === P.alinhamentoVertical) delete saida.alinhamentoVertical;
-  if (saida.escalaTitulo === P.escalaTitulo) delete saida.escalaTitulo;
-  if (saida.escalaSubtitulo === P.escalaSubtitulo) delete saida.escalaSubtitulo;
-  if (saida.tituloVisivel === P.tituloVisivel) delete saida.tituloVisivel;
-  if (saida.subtituloVisivel === P.subtituloVisivel) delete saida.subtituloVisivel;
   if (objeto(saida.tela)) {
     const tela: Record<string, unknown> = { ...saida.tela };
-    if (tela.modo === P.modoTela) delete tela.modo;
-    if (tela.rotulos === P.rotulos) delete tela.rotulos;
+    if (tela.modo === PADROES_DINAMICO.modoTela) delete tela.modo;
+    if (tela.rotulos === PADROES_DINAMICO.rotulos) delete tela.rotulos;
     if (Object.keys(tela).length) saida.tela = tela;
     else delete saida.tela;
   }
   return saida;
+}
+
+/** Voo estelar com texto visível: o céu fica preto e o texto ganha uma placa preta por trás. */
+export function vooComTexto(d: DadosDinamico): boolean {
+  return (
+    d.estilo === 'estrelas' &&
+    !!d.voo &&
+    !!((d.tituloVisivel !== false && d.titulo.trim()) || (d.subtituloVisivel !== false && d.subtitulo.trim()))
+  );
 }

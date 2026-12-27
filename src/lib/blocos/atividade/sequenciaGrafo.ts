@@ -50,6 +50,19 @@ export function mapaDoGrafo(dados: DadosGrafos, gabarito: readonly string[] = []
   };
 }
 
+/** Raio do vértice nos desenhos do aluno e do mapa de calor. */
+export const RAIO_VERTICE = 34;
+
+/** `viewBox` que enquadra os vértices com folga para o raio e o selo. */
+export function areaDoMapa(mapa: MapaGrafo) {
+  const xs = mapa.v.map((v) => v.x);
+  const ys = mapa.v.map((v) => v.y);
+  const margem = 56;
+  const x = Math.min(...xs) - margem;
+  const y = Math.min(...ys) - margem;
+  return { x, y, largura: Math.max(...xs) - x + margem, altura: Math.max(...ys) - y + margem };
+}
+
 const escapar = (texto: string) => texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const desescapar = (texto: string) => texto.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 

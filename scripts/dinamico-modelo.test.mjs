@@ -287,7 +287,7 @@ test('esquema declara o dinamico estrito', () => {
   assert.deepEqual([d.properties.grao.minimum, d.properties.grao.maximum], [0, 0.4]);
   assert.equal(d.properties.titulo.maxLength, 500);
   assert.equal(d.properties.subtitulo.maxLength, 2000);
-  assert.deepEqual(d.properties.paleta.enum, ['aurora', 'entardecer', 'oceano', 'papel', 'grafite', 'custom']);
+  assert.deepEqual(d.properties.paleta.enum, ['aurora', 'entardecer', 'oceano', 'papel', 'grafite', 'pleiades', 'crab', 'pillars', 'custom']);
   assert.deepEqual(d.then.required, ['cores']);
   assert.equal(d.properties.cores.properties.manchas.minItems, 4);
 });

@@ -84,6 +84,7 @@
 
   const totalLines = $derived(Math.max(1, (codeDraft || '').split('\n').length));
   const highlightedSet = $derived(new Set(dados.linhasDestacadas ?? []));
+  const coresPersonalizadas = $derived(COLOR_FIELDS.filter((field) => aparencia[field.key]).length);
 
   let ultimaEscolha = $state(lerPreferenciasAtividade());
   $effect(() => {
@@ -348,7 +349,7 @@
       {#if totalLines <= 40}
         <div class="codigo-field-row">
           <span class="codigo-label-inline">Selecionar linhas (1–{totalLines})</span>
-          <SettingsDisclosure title="Escolher linhas" summary={`${highlightedSet.size} selecionadas`}>
+          <SettingsDisclosure title="Escolher linhas" summary={`${highlightedSet.size} ${highlightedSet.size === 1 ? 'selecionada' : 'selecionadas'}`}>
             <div class="codigo-line-chips">
               {#each Array.from({ length: totalLines }, (_, i) => i + 1) as num (num)}
                 <button
@@ -527,7 +528,7 @@
 
       <SettingsDisclosure
         title="Cores do bloco"
-        summary={Object.keys(aparencia).filter((k) => k.startsWith('cor') || k === 'borda').length + ' personalizadas'}
+        summary={`${coresPersonalizadas} ${coresPersonalizadas === 1 ? 'personalizada' : 'personalizadas'}`}
       >
         {#each COLOR_FIELDS as field (field.key)}
           {@const current = aparencia[field.key]}

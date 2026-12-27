@@ -47,8 +47,7 @@ export function descreverAtividade(execucao: Execucao): string {
 
 /** A etapa em que o harness disse estar. */
 export function descreverEtapa(execucao: Execucao): string {
-  if (execucao.caiu || execucao.cancelando || execucao.atividade.tipo === 'fila') return descreverAtividade(execucao);
-  if (!execucao.etapa) return descreverAtividade(execucao);
+  if (execucao.caiu || execucao.cancelando || execucao.atividade.tipo === 'fila' || !execucao.etapa) return descreverAtividade(execucao);
   return {
     entendendo: txt('Entendendo o pedido.', 'Understanding the request.'),
     lendo: txt('Lendo o slide.', 'Reading the slide.'),

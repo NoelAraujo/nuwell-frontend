@@ -37,6 +37,7 @@
     <div role="status">
       <b>{execucao.fim ? descreverFim(execucao.fim) : descreverAtividade(execucao)}</b>
       {#if assistente.falhaAoAplicar}<span class="erro">{assistente.falhaAoAplicar}</span>
+      {:else if !execucao.fim && execucao.falhaAoCancelar}<span class="erro">{txt('Não foi possível cancelar. Tente de novo.', 'The run could not be cancelled. Try again.')}</span>
       {:else if execucao.fim}<span>{assistente.mudou ? txt('As mudanças já estão nos slides.', 'The changes are already in the slides.') : txt('A apresentação não foi alterada.', 'The presentation was not changed.')}</span>
       {:else}<span>{txt('As mudanças aparecem nos slides assim que são feitas.', 'Changes show up in the slides as soon as they are made.')}</span>{/if}
     </div>

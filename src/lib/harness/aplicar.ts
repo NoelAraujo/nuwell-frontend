@@ -34,15 +34,32 @@ export class Edicao {
     return apresentacaoAberta() === this.projeto;
   }
 
+  /** Deixa de aplicar o que vier desta execução e de contar com o passo de desfazer dela. */
   esquecer(): void {
     this.base = null;
+    this.passoAberto = false;
   }
+}
+
+/**
+ * Leva para `atual` só as chaves que o assistente mudou, sem passar por cima do que a
+ * pessoa mudou nas outras. O que voltou ao padrão some do arquivo: some daqui também.
+ */
+function mesclar(atual: object = {}, base: object = {}, novo: object = {}): object | undefined {
+  const saida = { ...atual } as Record<string, unknown>;
+  const antes = base as Record<string, unknown>;
+  const depois = novo as Record<string, unknown>;
+  for (const chave of new Set([...Object.keys(antes), ...Object.keys(depois)])) {
+    if (JSON.stringify(antes[chave]) === JSON.stringify(depois[chave])) continue;
+    if (depois[chave] === undefined) delete saida[chave];
+    else saida[chave] = depois[chave];
+  }
+  return Object.keys(saida).length ? saida : undefined;
 }
 
 /** Manda a apresentação aberta ao harness, antes de cada pedido. */
 export async function prepararEdicao(edicao: Edicao, chamar: Chamar): Promise<void> {
-  edicao.base = null;
-  edicao.passoAberto = false;
+  edicao.esquecer();
   const texto = paraNDJSON(editor.documentoAtual());
   await chamar('/aula/carregar', { sessao: edicao.projeto, ndjson: texto, slide: editor.active + 1 });
   edicao.base = ler(texto);
@@ -58,32 +75,26 @@ export async function aplicarMudancas(edicao: Edicao, chamar: Chamar): Promise<v
   const antes = new Map(base.slides.map((s) => [s.id, JSON.stringify(s)]));
   const mudados = new Map(novo.slides.filter((s) => antes.get(s.id) !== JSON.stringify(s)).map((s) => [s.id, s]));
   const removidos = new Set(base.slides.filter((s) => !novo.slides.some((n) => n.id === s.id)).map((s) => s.id));
-  // Fora dos slides: título, tema e margens também podem ter mudado.
-  const fora = Object.fromEntries(
-    (['titulo', 'config', 'metadados', 'aparencia'] as const)
-      .filter((c) => JSON.stringify(base[c]) !== JSON.stringify(novo[c]))
-      .map((c) => [c, c === 'titulo' ? novo.titulo : { ...base[c], ...novo[c] }]),
-  ) as Partial<Deck>;
-  // O que voltou ao padrão some do arquivo: precisa sumir daqui também.
-  const sumiram = Object.keys(base.config ?? {}).filter((k) => !(k in (novo.config ?? {})));
+  // Fora dos slides: título, configurações, autor e margens também podem ter mudado.
+  const grupos = (['config', 'metadados', 'aparencia'] as const).filter((c) => JSON.stringify(base[c]) !== JSON.stringify(novo[c]));
+  const tituloMudou = base.titulo !== novo.titulo;
   // O tamanho padrão some do arquivo, então "mudou" pode ser passar a não existir.
   const tamanhoMudou = JSON.stringify(base.slideSize) !== JSON.stringify(novo.slideSize);
-  if (!mudados.size && !removidos.size && !tamanhoMudou && !Object.keys(fora).length) return;
+  if (!mudados.size && !removidos.size && !tamanhoMudou && !tituloMudou && !grupos.length) return;
   const atual = ler(paraNDJSON(editor.documentoAtual()));
   const slides = atual.slides.filter((s) => !removidos.has(s.id)).map((s) => mudados.get(s.id) ?? s);
   for (const [indice, slide] of novo.slides.entries()) {
-    if (!mudados.has(slide.id) || slides.some((s) => s.id === slide.id)) continue;
+    // Um slide que a pessoa apagou durante a execução não volta só porque foi alterado.
+    if (!mudados.has(slide.id) || antes.has(slide.id) || slides.some((s) => s.id === slide.id)) continue;
     const anterior = slides.findIndex((s) => s.id === novo.slides[indice - 1]?.id);
     slides.splice(anterior >= 0 ? anterior + 1 : slides.length, 0, slide);
   }
   editor.aplicarDoAssistente(
     {
       ...atual,
-      ...fora,
+      ...Object.fromEntries(grupos.map((c) => [c, mesclar(atual[c], base[c], novo[c])])),
+      ...(tituloMudou && { titulo: novo.titulo }),
       ...(tamanhoMudou && { slideSize: novo.slideSize }),
-      ...(fora.config && {
-        config: Object.fromEntries(Object.entries({ ...atual.config, ...fora.config }).filter(([k]) => !sumiram.includes(k))),
-      }),
       slides,
     },
     !edicao.passoAberto,

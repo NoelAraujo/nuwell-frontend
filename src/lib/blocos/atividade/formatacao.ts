@@ -91,7 +91,7 @@ export function formatarDuracaoConfiguracao(segundos: number): string {
   return resto ? `${min} min ${resto} s` : `${min} min`;
 }
 
-/** Calcula `patch` e `unset` ao alternar entre `quiz`, `votacao` e `resposta-aberta` no estúdio. */
+/** Calcula `patch` e `unset` ao trocar a modalidade da atividade. */
 export function transicionarModalidadeAtividade(
   dadosAtuais: DadosAtividade,
   novaModalidade: ModalidadeAtividade,

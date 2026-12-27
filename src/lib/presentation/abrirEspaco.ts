@@ -70,7 +70,7 @@ function origem(arvore: No, id: number, visivel: boolean[], alvo: Retangulo): Re
   return eixo === 'x' ? { ...alvo, x: alvo.x + alvo.w, w: 0 } : { ...alvo, y: alvo.y + alvo.h, h: 0 };
 }
 
-const PROPRIEDADES = ['width', 'height', 'translate', 'justify-self', 'align-self', 'min-width', 'min-height', 'max-width', 'max-height', 'margin-right', 'margin-bottom', 'transition'];
+const PROPRIEDADES = ['visibility', 'width', 'height', 'translate', 'justify-self', 'align-self', 'min-width', 'min-height', 'max-width', 'max-height', 'margin-right', 'margin-bottom', 'transition'];
 
 function apareceu(bloco: HTMLElement): boolean {
   if (bloco.dataset.fragmentState) return bloco.dataset.fragmentState !== 'future';
@@ -82,6 +82,8 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
   let { ativo, duracao } = opcoes;
   let antes = new Set<HTMLElement>();
   let quadro = 0;
+  let animarPendente = false;
+  let fimDaAnimacao = 0;
   let mexidos = new Set<HTMLElement>();
 
   const limpar = () => {
@@ -90,10 +92,25 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
     antes = new Set();
   };
 
+  /** A área unificada entra como um bloco só: os membros se repartem dentro dela. */
+  const blocosDaGrade = () =>
+    [...grade.querySelectorAll<HTMLElement>(':scope > [data-block], :scope > .deck-area-unificada')].filter(
+      (b) => !b.hidden && getComputedStyle(b).position !== 'absolute',
+    );
+
+  const transicao = (...propriedades: string[]) => {
+    const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : duracao;
+    return propriedades.map((p) => `${p} ${ms}ms cubic-bezier(0.65, 0, 0.25, 1)`).join(', ');
+  };
+  // Trocar a transição por 'none' cortaria o esmaecimento do bloco que está entrando ou saindo.
+  const soAparencia = () => transicao('opacity', 'filter');
+
   const por = (bloco: HTMLElement, alvo: Retangulo, base: Retangulo, animar: boolean) => {
     const estilo = bloco.style;
-    const quando = `${duracao}ms cubic-bezier(0.65, 0, 0.25, 1)`;
-    estilo.transition = animar ? ['width', 'height', 'margin', 'translate', 'opacity', 'filter'].map((p) => `${p} ${quando}`).join(', ') : 'none';
+    estilo.transition = animar
+      ? transicao('width', 'height', 'margin', 'translate', 'opacity', 'filter', 'visibility')
+      : soAparencia();
+    estilo.removeProperty('visibility');
     estilo.justifySelf = 'start';
     estilo.alignSelf = 'start';
     estilo.minWidth = '0';
@@ -109,19 +126,22 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
   };
 
   function aplicar(animar: boolean) {
-    if (!ativo) return;
-    const blocos = [...grade.querySelectorAll<HTMLElement>(':scope > [data-block]')].filter(
-      (b) => !b.hidden && getComputedStyle(b).position !== 'absolute',
-    );
+    // A captura do HTML exportado fotografa o passo 0: medidas fixas ficariam gravadas no arquivo.
+    if (!ativo || grade.closest('#html-export-root')) return;
+    const blocos = blocosDaGrade();
     if (blocos.length < 2) return;
     // Mede o layout final: sem os nossos ajustes, e sem animar a volta.
     const atuais = blocos.map((b) => PROPRIEDADES.map((p) => b.style.getPropertyValue(p)));
     for (const b of blocos) {
-      b.style.transition = 'none';
+      b.style.transition = soAparencia();
       for (const p of PROPRIEDADES) if (p !== 'transition') b.style.removeProperty(p);
     }
     const finais = blocos.map((b) => ({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }));
-    blocos.forEach((b, i) => PROPRIEDADES.forEach((p, k) => b.style.setProperty(p, atuais[i]![k]!)));
+    const repor = (p: string, k: number) => blocos.forEach((b, i) => b.style.setProperty(p, atuais[i]![k]!));
+    PROPRIEDADES.forEach((p, k) => p !== 'transition' && repor(p, k));
+    // Fixa os valores antes de devolver a transição; senão ela partiria do layout final.
+    void grade.offsetWidth;
+    repor('transition', PROPRIEDADES.indexOf('transition'));
     if (finais.some((r) => !r.w || !r.h)) return; // slide ainda fora da tela
 
     const visivel = blocos.map(apareceu);
@@ -139,7 +159,7 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
     blocos.forEach((b, i) => {
       if (chegando(i)) por(b, origem(arvore, i, visivel, alvos[i]!), finais[i]!, false);
     });
-    grade.offsetWidth; // fixa a posição de partida antes de animar
+    void grade.offsetWidth; // fixa a posição de partida antes de animar
     blocos.forEach((b, i) => {
       mexidos.add(b);
       if (visivel[i]) por(b, alvos[i]!, finais[i]!, animar && antes.size > 0);
@@ -149,23 +169,42 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
         const lugar: Retangulo[] = [];
         dispor(arvore, depois, area, finais, lugar);
         por(b, origem(arvore, i, depois, lugar[i]!), finais[i]!, animar);
+        b.style.visibility = 'hidden';
+      } else {
+        // Fora da tela: com "Desfocar" ele apareceria por cima de quem ocupa o seu lugar.
+        b.style.visibility = 'hidden';
       }
     });
+    if (animar && antes.size > 0) fimDaAnimacao = performance.now() + duracao;
     antes = new Set(blocos.filter((_, i) => visivel[i]));
   }
 
+  // Um pedido sem animação no mesmo quadro (redimensionamento) não cancela o passo animado.
   const agendar = (animar: boolean) => {
+    animarPendente ||= animar;
     cancelAnimationFrame(quadro);
-    quadro = requestAnimationFrame(() => aplicar(animar));
+    quadro = requestAnimationFrame(() => {
+      aplicar(animarPendente);
+      animarPendente = false;
+    });
   };
-  const passos = new MutationObserver(() => agendar(true));
+  const passos = new MutationObserver((mudancas) => {
+    if (!ativo) return;
+    const visiveis = blocosDaGrade().filter(apareceu);
+    if (visiveis.length !== antes.size || visiveis.some((b) => !antes.has(b))) agendar(true);
+    // Mudança só de conteúdo: medir no meio da animação a cortaria.
+    else if (performance.now() >= fimDaAnimacao && mudancas.some((m) => m.type === 'childList')) agendar(false);
+  });
   passos.observe(grade, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-fragment-state'] });
   const tamanho = new ResizeObserver(() => agendar(false));
   tamanho.observe(grade);
-  agendar(false);
+  // Já na montagem: a transição entre slides mede os blocos antes do próximo quadro.
+  aplicar(false);
 
   return {
     update(novas: { ativo: boolean; duracao: number }) {
+      // O objeto é recriado a cada passo; reaplicar sem mudança cortaria a animação.
+      if (novas.ativo === ativo && novas.duracao === duracao) return;
       ({ ativo, duracao } = novas);
       if (!ativo) limpar();
       else agendar(false);

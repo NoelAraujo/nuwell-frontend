@@ -126,6 +126,12 @@
     uiFormas.selecionar([]);
   }
 
+  const FUNDOS = $derived({
+    transparente: pt('Transparente', 'Transparent'),
+    claro: pt('Claro', 'Light'),
+    escuro: pt('Escuro', 'Dark'),
+  });
+
   const ALINHAMENTOS = $derived([
     ['x-min', pt('Esquerda', 'Left')],
     ['x-meio', pt('Centro', 'Center')],
@@ -584,7 +590,7 @@
     </label>
     <SettingsDisclosure
       title={pt('Fundo e transição', 'Background and transition')}
-      summary={`${pt(dados.fundo === 'transparente' ? 'Transparente' : dados.fundo === 'claro' ? 'Claro' : 'Escuro', dados.fundo === 'transparente' ? 'Transparent' : dados.fundo === 'claro' ? 'Light' : 'Dark')} · ${(dados.duracao / 1000).toFixed(1)} s`}
+      summary={`${FUNDOS[dados.fundo]} · ${(dados.duracao / 1000).toFixed(1)} s`}
     >
       <label class="campo">
         <span>{pt('Fundo', 'Background')}</span>
@@ -596,8 +602,8 @@
           }}
         >
           <option value="transparente">{pt('Transparente (tema do slide)', 'Transparent (slide theme)')}</option>
-          <option value="claro">{pt('Claro', 'Light')}</option>
-          <option value="escuro">{pt('Escuro', 'Dark')}</option>
+          <option value="claro">{FUNDOS.claro}</option>
+          <option value="escuro">{FUNDOS.escuro}</option>
         </select>
       </label>
       <label class="check">

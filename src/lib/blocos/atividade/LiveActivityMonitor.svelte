@@ -25,7 +25,7 @@
     rotuloModalidadeAtividade,
   } from './formatacao';
   import MapaCalorGrafo from './MapaCalorGrafo.svelte';
-  import { acessosPorVertice, agruparRespostas, lerMapa } from './sequenciaGrafo';
+  import { acessosPorVertice, agruparRespostas, lerMapa, lerSequencia } from './sequenciaGrafo';
   import { ControlePausaSessao } from './pausaSessao.svelte';
   import {
     baixarCsv,
@@ -103,23 +103,18 @@
   );
   const alunosEscolha = $derived(isQuizProgress(progresso) || isPoolProgress(progresso) ? progresso.students : []);
   const respostas = $derived(isOpenResponseProgress(progresso) ? progresso.responses : []);
-  const porSequencia = $derived(
-    isOpenResponseProgress(progresso) && modalidadeDoProgresso(progresso) === 'sequencia-grafo',
-  );
-  const grupos = $derived(
-    agruparRespostas(
-      respostas
-        .filter((item) => item.status === 'submitted')
-        .map((item) => ({ aluno: item.studentName, texto: item.text })),
-    ),
-  );
-  // Só o que os alunos marcaram, sem certo nem errado: o professor decide em aula o que fazer com isso.
+  // Só a sequência no grafo leva o desenho no enunciado. O monitor mostra o que os alunos marcaram, sem certo
+  // nem errado: o professor decide em aula o que fazer com isso.
   const mapa = $derived(
-    porSequencia && isOpenResponseProgress(progresso)
-      ? (lerMapa(progresso.activity.payload.promptHtml ?? '')?.mapa ?? null)
-      : null,
+    isOpenResponseProgress(progresso) ? (lerMapa(progresso.activity.payload.promptHtml)?.mapa ?? null) : null,
   );
-  const acessos = $derived(acessosPorVertice(grupos.flatMap((grupo) => grupo.alunos.map(() => grupo.sequencia))));
+  const enviadas = $derived(
+    respostas
+      .filter((item) => item.status === 'submitted')
+      .map((item) => ({ aluno: item.studentName, texto: item.text })),
+  );
+  const grupos = $derived(agruparRespostas(enviadas));
+  const acessos = $derived(acessosPorVertice(enviadas.map((item) => lerSequencia(item.texto))));
   const acertos = $derived(idCorreta ? alunosEscolha.filter((aluno) => aluno.optionId === idCorreta).length : null);
 
   $effect(() => {
@@ -352,20 +347,20 @@
               <span>Enviaram</span><strong>{progresso.summary.totalResponses}/{progresso.summary.totalStudents}</strong>
             </div>
           </div>
-          {#if mapa && grupos.length}
-            <MapaCalorGrafo
-              {mapa}
-              {acessos}
-              total={grupos.reduce((soma, grupo) => soma + grupo.alunos.length, 0)}
-              titulo={txt('Mapa de calor da turma', 'Class heat map')}
-              legenda={txt(
-                'A cor e o número indicam quantos alunos marcaram cada vértice.',
-                'The color and the number show how many students marked each vertex.',
-              )}
-              rotuloEscala={txt('Número de alunos em cada cor:', 'Number of students for each color:')}
-            />
-          {/if}
-          {#if porSequencia}
+          {#if mapa}
+            {#if grupos.length}
+              <MapaCalorGrafo
+                {mapa}
+                {acessos}
+                total={enviadas.length}
+                titulo={txt('Mapa de calor da turma', 'Class heat map')}
+                legenda={txt(
+                  'A cor e o número indicam quantos alunos marcaram cada vértice.',
+                  'The color and the number show how many students marked each vertex.',
+                )}
+                rotuloEscala={txt('Número de alunos em cada cor:', 'Number of students for each color:')}
+              />
+            {/if}
             <ul class="lam-grupos" aria-label={txt('Respostas agrupadas', 'Grouped answers')}>
               {#each grupos as grupo (grupo.texto)}
                 <li>
@@ -380,34 +375,33 @@
                 <li class="lam-nota">{txt('Nenhuma resposta enviada ainda.', 'No answers yet.')}</li>
               {/each}
             </ul>
-          {/if}
-          <ul class="lam-respostas" aria-label="Respostas dos alunos">
-            {#each porSequencia ? [] : respostas as resposta (resposta.studentId)}
-              <li class:is-pendente={resposta.status !== 'submitted'}>
-                <strong>{resposta.studentName}</strong>
-                {#if resposta.status === 'submitted'}
-                  {#if resposta.text}<p>
-                      {resposta.text}
-                    </p>{/if}
-                  {#if resposta.image}
-                    {@const url = resolveLiveActivityAssetUrl(resposta.image.url)}
-                    {#if url}
-                      <FotoResposta
-                        contentKey={resposta.image.contentKey}
-                        {url}
-                        cache={cacheDeFotos}
-                        alt={`Foto enviada por ${resposta.studentName}`}
-                        rotulo={`foto de ${resposta.studentName}`}
-                        aoAbrir={(objeto) => {
-                          fotoAberta = objeto;
-                        }}
-                      />
+          {:else}
+            <ul class="lam-respostas" aria-label="Respostas dos alunos">
+              {#each respostas as resposta (resposta.studentId)}
+                <li class:is-pendente={resposta.status !== 'submitted'}>
+                  <strong>{resposta.studentName}</strong>
+                  {#if resposta.status === 'submitted'}
+                    {#if resposta.text}<p>{resposta.text}</p>{/if}
+                    {#if resposta.image}
+                      {@const url = resolveLiveActivityAssetUrl(resposta.image.url)}
+                      {#if url}
+                        <FotoResposta
+                          contentKey={resposta.image.contentKey}
+                          {url}
+                          cache={cacheDeFotos}
+                          alt={`Foto enviada por ${resposta.studentName}`}
+                          rotulo={`foto de ${resposta.studentName}`}
+                          aoAbrir={(objeto) => {
+                            fotoAberta = objeto;
+                          }}
+                        />
+                      {/if}
                     {/if}
-                  {/if}
-                {:else}<em>{resposta.status === 'typing' ? 'Digitando…' : 'Conectado'}</em>{/if}
-              </li>
-            {:else}<li class="lam-vazio">Nenhuma resposta ainda.</li>{/each}
-          </ul>
+                  {:else}<em>{resposta.status === 'typing' ? 'Digitando…' : 'Conectado'}</em>{/if}
+                </li>
+              {:else}<li class="lam-vazio">Nenhuma resposta ainda.</li>{/each}
+            </ul>
+          {/if}
         {:else}
           <div class="lam-resumo" aria-label="Resumo da turma">
             <div>

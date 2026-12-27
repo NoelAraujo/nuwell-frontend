@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { faixasDeCalor, type MapaGrafo } from './sequenciaGrafo';
+  import { RAIO_VERTICE, areaDoMapa, faixasDeCalor, type MapaGrafo } from './sequenciaGrafo';
 
   interface Props {
     mapa: MapaGrafo;
@@ -13,18 +13,10 @@
   }
   let { mapa, acessos, total, titulo, legenda, rotuloEscala }: Props = $props();
 
-  const RAIO = 34;
   const faixas = $derived(faixasDeCalor(total));
   /** Zero não tem tom: o vértice fica vazio. */
   const tom = (n: number) => (n ? faixas.find((faixa) => n <= faixa.ate)?.tom : undefined);
-  const area = $derived.by(() => {
-    const xs = mapa.v.map((v) => v.x);
-    const ys = mapa.v.map((v) => v.y);
-    const margem = 56;
-    const x = Math.min(...xs) - margem;
-    const y = Math.min(...ys) - margem;
-    return { x, y, largura: Math.max(...xs) - x + margem, altura: Math.max(...ys) - y + margem };
-  });
+  const area = $derived(areaDoMapa(mapa));
 </script>
 
 <figure class="calor" data-mapa-de-calor>
@@ -41,11 +33,11 @@
     {#each mapa.v as v (v.id)}
       {@const n = acessos.get(v.id) ?? 0}
       <g data-calor={v.id} data-acessos={n} data-tom={tom(n)}>
-        <circle cx={v.x} cy={v.y} r={RAIO} />
+        <circle cx={v.x} cy={v.y} r={RAIO_VERTICE} />
         <text x={v.x} y={v.y}>{v.rotulo}</text>
         {#if n}
-          <circle class="selo" cx={v.x + RAIO - 6} cy={v.y - RAIO + 6} r="17" />
-          <text class="selo-numero" x={v.x + RAIO - 6} y={v.y - RAIO + 6}>{n}</text>
+          <circle class="selo" cx={v.x + RAIO_VERTICE - 6} cy={v.y - RAIO_VERTICE + 6} r="17" />
+          <text class="selo-numero" x={v.x + RAIO_VERTICE - 6} y={v.y - RAIO_VERTICE + 6}>{n}</text>
         {/if}
       </g>
     {/each}

@@ -1062,7 +1062,7 @@
       class="deck-content"
       bind:this={gradeElement}
       use:abrirEspaco={{
-        ativo: presentation?.mode === 'grow' && presentation.active !== false,
+        ativo: presentation?.mode === 'grow',
         duracao: 700 / (presentation?.speed ?? 1),
       }}
       data-ajustando-divisorias={ajustandoDivisorias || undefined}

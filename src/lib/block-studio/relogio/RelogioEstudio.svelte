@@ -26,6 +26,15 @@
   const minutos = $derived(Math.floor(totalSegundos / 60));
   const segundos = $derived(totalSegundos % 60);
   const maxMinutos = $derived(Math.max(MAX_SLIDER_MIN, minutos));
+  const resumoExibicao = $derived(
+    [
+      dados.mostrarSegundos !== false && (ingles ? 'Seconds' : 'Segundos'),
+      dados.mostrarData && (ingles ? 'Date' : 'Data'),
+      dados.formato12h && '12 h',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
 
   const palavras = $derived(
     ingles
@@ -143,7 +152,7 @@
   {:else}
     <SettingsDisclosure
       title={ingles ? 'Display options' : 'Opções de exibição'}
-      summary={`${dados.mostrarSegundos !== false ? (ingles ? 'Seconds' : 'Segundos') : ''}${dados.mostrarData ? (dados.mostrarSegundos !== false ? ' · ' : '') + (ingles ? 'Date' : 'Data') : ''}${dados.formato12h ? (dados.mostrarSegundos !== false || dados.mostrarData ? ' · ' : '') + '12 h' : ''}`}
+      summary={resumoExibicao}
     >
       <div class="relogio-secao relogio-switches">
         <div class="settings-row studio-switch-row relogio-switch-row">

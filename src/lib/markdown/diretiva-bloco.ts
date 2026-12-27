@@ -15,9 +15,9 @@ import {
 import { parsearBlocoAtividadeMarkdown } from '../blocos/atividade/parserMarkdown.ts';
 import { lerSequencia } from '../blocos/atividade/sequenciaGrafo.ts';
 import { PADROES_TIMELINE, type EventoTimeline } from '../blocos/timeline/modelo.ts';
-import { coresDaPaleta, type PaletaNomeadaDinamico } from '../blocos/dinamico/modelo.ts';
 import type { ListItem } from '../importacao/beamer-estrutura.ts';
 import { lerCorpoDeDiretiva } from './diretivas.ts';
+import { CAMPOS_JSON_DINAMICO } from './serializar.ts';
 import {
   ABERTURA_CERCA,
   SEPARADOR_TABELA,
@@ -845,7 +845,7 @@ export function parsearDiretivaBloco(
       corpo,
       linhaInicio,
       {
-        json: ['cores', 'tela', 'aparenciaTitulo'],
+        json: [...CAMPOS_JSON_DINAMICO, 'aparenciaTitulo'],
       },
       erros,
     );
@@ -861,14 +861,11 @@ export function parsearDiretivaBloco(
       } else if (k === 'grao') {
         const n = lerNum(v);
         if (n !== undefined) dados.grao = n;
-      } else if (k === 'paleta' && v.toLowerCase() === 'custom') dados.paleta = 'custom';
+      }
     }
-    if (json?.cores) {
-      dados.cores = json.cores as typeof dados.cores;
-    } else if (dados.paleta !== 'custom') {
-      dados.cores = coresDaPaleta(dados.paleta as PaletaNomeadaDinamico);
+    for (const k of CAMPOS_JSON_DINAMICO) {
+      if (json?.[k] !== undefined) Object.assign(dados, { [k]: json[k] });
     }
-    if (json?.tela) dados.tela = json.tela as typeof dados.tela;
     return [
       {
         idExplicito,

@@ -123,7 +123,7 @@
               : 'device.phoneScreen'
             : 'tool.deviceScreens',
         )}
-        summary={conf.imagem ? conf.imagem.split('/').at(-1) || conf.ajuste : t('device.chooseImage')}
+        summary={conf.imagem?.split('/').at(-1) || t('device.chooseImage')}
       >
         <div class="studio-control-field">
           <div class="studio-control-actions">

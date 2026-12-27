@@ -99,11 +99,7 @@
     isQuizProgress(progresso) || isPoolProgress(progresso) ? progresso.summary.totalAnswered : 0,
   );
   let gabaritoVisivel = $state(false);
-  const podeAlternarGabarito = $derived(
-    permitirAlternarGabarito &&
-      dados.modalidade === 'quiz' &&
-      !encerrada,
-  );
+  const podeAlternarGabarito = $derived(permitirAlternarGabarito && dados.modalidade === 'quiz' && !encerrada);
   const revelarEfetivo = $derived(revelarCorreta || (podeAlternarGabarito && gabaritoVisivel));
   const indiceCorreto = $derived(resolverIndiceCorretoExibido(dados, progresso, revelarEfetivo));
   const respostas = $derived(

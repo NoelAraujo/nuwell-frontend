@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ESTILOS_CIENTIFICOS, GRUPOS_CIENTIFICOS, ehCientifico } from '../../blocos/dinamico/cientifico/estilos';
+  import type { HTMLButtonAttributes } from 'svelte/elements';
   import { idioma } from '../../state/idioma.svelte';
   import ColorControl from '../../components/ColorControl.svelte';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
@@ -13,10 +14,11 @@
     coresDaPaleta,
     PALETAS_DINAMICO,
     PADROES_DINAMICO,
+    LIMITES_DINAMICO as L,
     type DadosDinamico,
     type PaletaDinamico,
   } from '../../blocos/dinamico/modelo';
-  import { contrasteDaPaleta } from '../../blocos/dinamico/contraste';
+  import { contrasteDoTexto } from '../../blocos/dinamico/contraste';
   import { t } from '../i18n';
 
   let {
@@ -36,17 +38,16 @@
     dynamicScreen: 'tela',
   };
   const aba = $derived(abaDaFerramenta[ferramenta] ?? 'estilo');
-  const paletas: { id: PaletaDinamico; nome: string }[] = PALETAS_DINAMICO.map((id) => ({
-    id,
-    nome: t(`dinamico.palette.${id}`),
-  }));
   const paletasDisponiveis = $derived(
-    paletas.filter(({ id }) => id === 'custom' || id === dados.paleta ||
-      FOTOS_CELESTES.some((foto) => foto === id) === (dados.estilo === 'estrelas')),
+    PALETAS_DINAMICO.filter(
+      (id) =>
+        id === 'custom' ||
+        id === dados.paleta ||
+        FOTOS_CELESTES.some((foto) => foto === id) === (dados.estilo === 'estrelas'),
+    ),
   );
-  const coresAtuais = $derived(dados.cores);
-  const contraste = $derived(contrasteDaPaleta(coresAtuais, dados.corTexto));
-  const contrasteAutomatico = $derived(contrasteDaPaleta(coresAtuais));
+  const contraste = $derived(contrasteDoTexto(dados));
+  const contrasteAutomatico = $derived(contrasteDoTexto({ ...dados, corTexto: undefined }));
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const pt = $derived(idioma.atual === 'pt-BR');
   let busca = $state('');
@@ -71,6 +72,22 @@
       }))
       .filter((grupo) => grupo.ids.length),
   );
+  const camposDeTexto = [
+    {
+      id: 'title',
+      visivel: 'tituloVisivel',
+      escala: 'escalaTitulo',
+      mostrar: ['Mostrar título', 'Show title'],
+      tamanho: ['Tamanho do título', 'Title size'],
+    },
+    {
+      id: 'subtitle',
+      visivel: 'subtituloVisivel',
+      escala: 'escalaSubtitulo',
+      mostrar: ['Mostrar subtítulo', 'Show subtitle'],
+      tamanho: ['Tamanho do subtítulo', 'Subtitle size'],
+    },
+  ] as const;
   function selecionar(ids: Constelacao[], marcada: boolean) {
     const constelacoes = IDS_CONSTELACOES.filter((item) => (ids.includes(item) ? marcada : visiveis.includes(item)));
     if (constelacoes.length === IDS_CONSTELACOES.length) atualizar({}, ['constelacoes']);
@@ -97,7 +114,7 @@
   }
   function restaurarAba() {
     if (aba === 'estilo')
-      atualizar({ estilo: PADROES_DINAMICO.estilo, paleta: PADROES_DINAMICO.paleta, cores: coresDaPaleta('aurora') }, [
+      atualizar({ estilo: PADROES_DINAMICO.estilo, paleta: PADROES_DINAMICO.paleta, cores: coresDaPaleta(PADROES_DINAMICO.paleta) }, [
         'fotoCeleste',
         'voo',
         'constelacoes',
@@ -129,6 +146,19 @@
   }
 </script>
 
+{#snippet interruptor(marcado: boolean, alternar: () => void, atributos: HTMLButtonAttributes)}
+  <button
+    type="button"
+    class="settings-switch studio-settings-switch"
+    role="switch"
+    aria-checked={marcado}
+    onclick={alternar}
+    {...atributos}
+  >
+    <span></span>
+  </button>
+{/snippet}
+
 {#snippet amostraPaleta(id: PaletaDinamico)}
   {@const cores = id === 'custom' ? dados.cores : coresDaPaleta(id)}
   <i
@@ -154,12 +184,12 @@
             {t('dinamico.styleAurora')}
           </option><option value="conico">{t('dinamico.styleConic')}</option>
         </optgroup>{#each GRUPOS_CIENTIFICOS as grupo (grupo.id)}<optgroup
-            label={idioma.atual === 'pt-BR' ? grupo.pt : grupo.en}
+            label={pt ? grupo.pt : grupo.en}
           >
             {#each ESTILOS_CIENTIFICOS.filter((item) => item.grupo === grupo.id) as estilo (estilo.id)}<option
                 value={estilo.id}
               >
-                {idioma.atual === 'pt-BR' ? estilo.pt : estilo.en}
+                {pt ? estilo.pt : estilo.en}
               </option>{/each}
           </optgroup>{/each}
       </select>
@@ -208,31 +238,17 @@
                 <legend>{nomeGrupo} · {total}/{grupo.ids.length}</legend>
                 <label class="grupo-todas">
                   {termo ? (pt ? 'Todas encontradas' : 'All matches') : pt ? 'Todas do grupo' : 'All in group'}
-                  <button
-                    type="button"
-                    class="settings-switch"
-                    role="switch"
-                    aria-checked={todas}
-                    aria-label={(pt ? 'Selecionar todas em ' : 'Select all in ') + nomeGrupo}
-                    onclick={() => selecionar(grupo.ids, !todas)}
-                  >
-                    <span></span>
-                  </button>
+                  {@render interruptor(todas, () => selecionar(grupo.ids, !todas), {
+                    'aria-label': (pt ? 'Selecionar todas em ' : 'Select all in ') + nomeGrupo,
+                  })}
                 </label>
                 <div class="estrelas-grid">
                   {#each grupo.ids as id (id)}
                     <label>
                       {nomeDe(id)}
-                      <button
-                        type="button"
-                        class="settings-switch"
-                        role="switch"
-                        aria-label={nomeDe(id)}
-                        aria-checked={visiveis.includes(id)}
-                        onclick={() => selecionar([id], !visiveis.includes(id))}
-                      >
-                        <span></span>
-                      </button>
+                      {@render interruptor(visiveis.includes(id), () => selecionar([id], !visiveis.includes(id)), {
+                        'aria-label': nomeDe(id),
+                      })}
                     </label>
                   {/each}
                 </div>
@@ -253,15 +269,15 @@
         </span>
       </summary>
       <div class="dinamico-palette-options" role="group" aria-label={t('dinamico.palette')}>
-        {#each paletasDisponiveis as palette (palette.id)}
+        {#each paletasDisponiveis as id (id)}
           <button
             type="button"
             class="dinamico-palette"
-            aria-pressed={dados.paleta === palette.id}
-            onclick={() => escolherPaleta(palette.id)}
+            aria-pressed={dados.paleta === id}
+            onclick={() => escolherPaleta(id)}
           >
-            {@render amostraPaleta(palette.id)}
-            {palette.nome}
+            {@render amostraPaleta(id)}
+            {t(`dinamico.palette.${id}`)}
           </button>
         {/each}
       </div>
@@ -269,18 +285,19 @@
     {#if dados.estilo === 'estrelas'}
       <div class="settings-row dinamico-switch-row">
         <b id="foto-celeste-label">{pt ? 'Foto de fundo' : 'Background photo'}</b>
-        <button type="button" class="settings-switch" role="switch" aria-labelledby="foto-celeste-label"
-          aria-checked={!!dados.fotoCeleste}
-          onclick={() => dados.fotoCeleste
-            ? atualizar({}, ['fotoCeleste'])
-            : atualizar({ fotoCeleste: FOTOS_CELESTES.find((id) => id === dados.paleta) ?? 'crab' })}>
-          <span></span>
-        </button>
+        {@render interruptor(
+          !!dados.fotoCeleste,
+          () =>
+            dados.fotoCeleste
+              ? atualizar({}, ['fotoCeleste'])
+              : atualizar({ fotoCeleste: FOTOS_CELESTES.find((id) => id === dados.paleta) ?? 'crab' }),
+          { 'aria-labelledby': 'foto-celeste-label' },
+        )}
       </div>
       {#if dados.fotoCeleste}
         <select class="settings-choice" aria-label={pt ? 'Fotografia da NASA' : 'NASA photograph'}
           value={dados.fotoCeleste} onchange={(e) => atualizar({ fotoCeleste: e.currentTarget.value })}>
-          {#each FOTOS_CELESTES as foto}
+          {#each FOTOS_CELESTES as foto (foto)}
             <option value={foto}>{t(`dinamico.palette.${foto}`)} · {foto === 'pleiades' ? 'Spitzer' : 'Hubble'}</option>
           {/each}
         </select>
@@ -319,41 +336,31 @@
         <b id="dinamico-animation-label">{t('dinamico.animation')}</b>
         <p class="studio-control-note">{t('dinamico.animationHelp')}</p>
       </div>
-      <button
-        type="button"
-        class="settings-switch"
-        role="switch"
-        aria-labelledby="dinamico-animation-label"
-        aria-checked={dados.animacao !== false}
-        onclick={() => atualizar({ animacao: dados.animacao === false })}
-      >
-        <span></span>
-      </button>
+      {@render interruptor(dados.animacao !== false, () => atualizar({ animacao: dados.animacao === false }), {
+        'aria-labelledby': 'dinamico-animation-label',
+      })}
     </div>
     <div class="settings-row dinamico-switch-row">
       <div>
         <b id="dinamico-continuous-label">{t('dinamico.continuous')}</b>
         <p id="dinamico-continuous-help" class="studio-control-note">{t('dinamico.continuousHelp')}</p>
       </div>
-      <button
-        type="button"
-        class="settings-switch"
-        role="switch"
-        aria-labelledby="dinamico-continuous-label"
-        aria-describedby="dinamico-continuous-help"
-        disabled={dados.animacao === false}
-        aria-checked={dados.animarSemFoco !== false}
-        onclick={() => atualizar({ animarSemFoco: dados.animarSemFoco === false })}
-      >
-        <span></span>
-      </button>
+      {@render interruptor(
+        dados.animarSemFoco !== false,
+        () => atualizar({ animarSemFoco: dados.animarSemFoco === false }),
+        {
+          'aria-labelledby': 'dinamico-continuous-label',
+          'aria-describedby': 'dinamico-continuous-help',
+          disabled: dados.animacao === false,
+        },
+      )}
     </div>
     <SettingsSlider
       id="dinamico-speed"
       label={t('dinamico.speed')}
       help={t('dinamico.speedHelp')}
-      min={0.2}
-      max={3}
+      min={L.velocidadeMin}
+      max={L.velocidadeMax}
       step={0.1}
       value={dados.velocidade}
       format={(v) => `${v.toFixed(1)}×`}
@@ -362,8 +369,8 @@
     {#if !ehCientifico(dados.estilo)}<SettingsSlider
         id="dinamico-softness"
         label={t('dinamico.softness')}
-        min={2}
-        max={18}
+        min={L.suavidadeMin}
+        max={L.suavidadeMax}
         step={1}
         value={dados.suavidade}
         format={(v) => `${v} cqw`}
@@ -372,8 +379,8 @@
     {#if !ehCientifico(dados.estilo)}<SettingsSlider
         id="dinamico-grain"
         label={t('dinamico.grain')}
-        min={0}
-        max={0.4}
+        min={L.graoMin}
+        max={L.graoMax}
         step={0.01}
         value={dados.grao}
         format={pct}
@@ -452,54 +459,26 @@
         </span>
       </summary>
       <div class="conteudo-grupo">
-        <div class="settings-row dinamico-switch-row">
-          <b id="dinamico-title-visible-label">{pt ? 'Mostrar título' : 'Show title'}</b>
-          <button
-            type="button"
-            class="settings-switch"
-            role="switch"
-            aria-labelledby="dinamico-title-visible-label"
-            aria-checked={dados.tituloVisivel !== false}
-            onclick={() => atualizar({ tituloVisivel: dados.tituloVisivel === false })}
-          >
-            <span></span>
-          </button>
-        </div>
-        <SettingsSlider
-          id="dinamico-title-size"
-          label={pt ? 'Tamanho do título' : 'Title size'}
-          min={0.5}
-          max={3}
-          step={0.05}
-          value={dados.escalaTitulo ?? 1}
-          format={(v) => `${Math.round(v * 100)}%`}
-          oninput={(escalaTitulo) => atualizar({ escalaTitulo })}
-          onreset={() => atualizar({}, ['escalaTitulo'])}
-        />
-        <div class="settings-row dinamico-switch-row">
-          <b id="dinamico-subtitle-visible-label">{pt ? 'Mostrar subtítulo' : 'Show subtitle'}</b>
-          <button
-            type="button"
-            class="settings-switch"
-            role="switch"
-            aria-labelledby="dinamico-subtitle-visible-label"
-            aria-checked={dados.subtituloVisivel !== false}
-            onclick={() => atualizar({ subtituloVisivel: dados.subtituloVisivel === false })}
-          >
-            <span></span>
-          </button>
-        </div>
-        <SettingsSlider
-          id="dinamico-subtitle-size"
-          label={pt ? 'Tamanho do subtítulo' : 'Subtitle size'}
-          min={0.5}
-          max={3}
-          step={0.05}
-          value={dados.escalaSubtitulo ?? 1}
-          format={(v) => `${Math.round(v * 100)}%`}
-          oninput={(escalaSubtitulo) => atualizar({ escalaSubtitulo })}
-          onreset={() => atualizar({}, ['escalaSubtitulo'])}
-        />
+        {#each camposDeTexto as item (item.id)}
+          {@const visivel = dados[item.visivel] !== false}
+          <div class="settings-row dinamico-switch-row">
+            <b id={`dinamico-${item.id}-visible-label`}>{pt ? item.mostrar[0] : item.mostrar[1]}</b>
+            {@render interruptor(visivel, () => atualizar({ [item.visivel]: !visivel }), {
+              'aria-labelledby': `dinamico-${item.id}-visible-label`,
+            })}
+          </div>
+          <SettingsSlider
+            id={`dinamico-${item.id}-size`}
+            label={pt ? item.tamanho[0] : item.tamanho[1]}
+            min={L.escalaMin}
+            max={L.escalaMax}
+            step={0.05}
+            value={dados[item.escala] ?? 1}
+            format={pct}
+            oninput={(escala) => atualizar({ [item.escala]: escala })}
+            onreset={() => atualizar({}, [item.escala])}
+          />
+        {/each}
       </div>
     </details>
     <details class="ajustes">
@@ -513,16 +492,11 @@
             <b id="dinamico-auto-label">{t('dinamico.automatic')}</b>
             <p class="studio-control-note">{t('dinamico.autoHelp')}</p>
           </div>
-          <button
-            type="button"
-            class="settings-switch"
-            role="switch"
-            aria-labelledby="dinamico-auto-label"
-            aria-checked={!dados.corTexto}
-            onclick={() => (dados.corTexto ? atualizar({}, ['corTexto']) : atualizar({ corTexto: contraste.cor }))}
-          >
-            <span></span>
-          </button>
+          {@render interruptor(
+            !dados.corTexto,
+            () => (dados.corTexto ? atualizar({}, ['corTexto']) : atualizar({ corTexto: contraste.cor })),
+            { 'aria-labelledby': 'dinamico-auto-label' },
+          )}
         </div>
         {#if dados.corTexto}<ColorControl
             label={t('dinamico.textColor')}
@@ -550,16 +524,10 @@
       </select>
     </div>
     <div class="settings-row dinamico-switch-row">
-      <b id="dinamico-labels-label">{t('dinamico.slideLabels')}</b><button
-        type="button"
-        class="settings-switch"
-        role="switch"
-        aria-labelledby="dinamico-labels-label"
-        aria-checked={dados.tela?.rotulos ?? false}
-        onclick={() => tela({ rotulos: !(dados.tela?.rotulos ?? false) })}
-      >
-        <span></span>
-      </button>
+      <b id="dinamico-labels-label">{t('dinamico.slideLabels')}</b>
+      {@render interruptor(dados.tela?.rotulos ?? false, () => tela({ rotulos: !(dados.tela?.rotulos ?? false) }), {
+        'aria-labelledby': 'dinamico-labels-label',
+      })}
     </div>
   {/if}
   <div class="dinamico-reset-row">
@@ -790,46 +758,6 @@
     border: 0;
     border-radius: 0;
     background: transparent;
-  }
-  /* Mesma geometria dos switches de equação; neutraliza botões herdados do host. */
-  .dinamico-editor .settings-switch {
-    position: relative;
-    width: 32px;
-    min-width: 32px;
-    height: 20px;
-    min-height: 20px;
-    padding: 0;
-    border: 0;
-    border-radius: 20px;
-    background: var(--accent);
-    flex: 0 0 32px;
-    gap: 0;
-    line-height: 0;
-  }
-  .dinamico-editor .settings-switch span {
-    display: block;
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    top: 3px;
-    right: 3px;
-    background: var(--panel);
-    border-radius: 50%;
-  }
-  .dinamico-editor .settings-switch[aria-checked='false'] {
-    background: var(--n-400);
-  }
-  .dinamico-editor .settings-switch[aria-checked='false'] span {
-    right: 15px;
-  }
-  .dinamico-editor .settings-switch::before {
-    content: '';
-    position: absolute;
-    inset: -8px;
-  }
-  .dinamico-editor .settings-switch:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
   }
   @media (max-width: 520px) {
     .dinamico-palette-options {

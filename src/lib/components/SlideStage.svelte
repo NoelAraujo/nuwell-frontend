@@ -211,9 +211,7 @@
     if (atualId === ultimoSlideIdDock) return;
     ultimoSlideIdDock = atualId;
     menuColagem = null;
-    altLDockAberto = false;
-    rascunhoAtivoDock = false;
-    altLSnapshot = null;
+    fecharDockAltL();
     multiSelectedIds = [];
     paletaInserirAncora = null;
     slashPaletteTarget = null;
@@ -250,10 +248,18 @@
       else if (data.tela) {
         data.tela = { ...data.tela };
         delete data.tela.modo;
+        // Cancelar a prévia devolve o bloco como era, sem um `tela: {}` sobrando.
+        if (!bloco.data.tela && !Object.keys(data.tela).length) delete data.tela;
       }
       return { ...bloco, data };
     });
     editor.restaurarSnapshotSlide(snapshot.id, { ...snapshot, blocks }, historico);
+  }
+
+  function fecharDockAltL() {
+    altLDockAberto = false;
+    rascunhoAtivoDock = false;
+    altLSnapshot = null;
   }
 
   function abrirDockAltL() {
@@ -322,9 +328,7 @@
     }
     editor.aplicarRascunhoParaGrade(editor.slide.id, true);
     animarFlipBlocos(preview ?? null, antes);
-    altLDockAberto = false;
-    rascunhoAtivoDock = false;
-    altLSnapshot = null;
+    fecharDockAltL();
     anunciarMensagem(
       'Rascunho compilado em grade (Alt+Shift+L desfaz).',
       'Draft compiled into grid (Alt+Shift+L undoes).',
@@ -344,16 +348,9 @@
   }
 
   function confirmarLayoutAltL(key: LayoutKey) {
-    const antes = capturarRetangulosBlocos(preview ?? null);
-    if (altLSnapshot) {
-      ultimoAltLSnapshot = altLSnapshot;
-      restaurarLayout(altLSnapshot, false);
-    }
-    editor.applyLayout(key, { encaixarNaGrade: true });
-    animarFlipBlocos(preview ?? null, antes);
-    altLDockAberto = false;
-    rascunhoAtivoDock = false;
-    altLSnapshot = null;
+    if (altLSnapshot) ultimoAltLSnapshot = altLSnapshot;
+    preverLayoutAltL(key);
+    fecharDockAltL();
     anunciarMensagem('Layout aplicado (Alt+Shift+L desfaz).', 'Layout applied (Alt+Shift+L undoes).');
   }
 
@@ -363,9 +360,7 @@
       restaurarLayout(altLSnapshot, false);
       animarFlipBlocos(preview ?? null, antes);
     }
-    altLDockAberto = false;
-    rascunhoAtivoDock = false;
-    altLSnapshot = null;
+    fecharDockAltL();
   }
 
   function desfazerUltimoAltL() {

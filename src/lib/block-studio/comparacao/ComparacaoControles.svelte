@@ -185,10 +185,10 @@
           oninput={(v) =>
             ui.alterarTransformacao({ deslocamento: { ...camada.transformacao.deslocamento, y: v / 100 } })}
         />
-        <button type="button" onclick={() => ui.redefinirEnquadramento()}>
-          {pt('Redefinir enquadramento desta camada', 'Reset this layer framing')}
-        </button>
       </SettingsDisclosure>
+      <button type="button" onclick={() => ui.redefinirEnquadramento()}>
+        {pt('Redefinir enquadramento desta camada', 'Reset this layer framing')}
+      </button>
     {:else if ferramenta === 'comparisonNotes'}
       <label class="studio-control-check studio-control-switch comparison-check">
         <span>{pt('Mostrar só esta camada para anotar', 'Isolate this layer to annotate')}</span>
@@ -271,10 +271,10 @@
                 </label>{/each}
             </div>
           {/each}
-          <button type="button" onclick={() => ui.removerAnotacao()}>
-            {pt('Excluir anotação', 'Delete annotation')}
-          </button>
         </SettingsDisclosure>
+        <button type="button" onclick={() => ui.removerAnotacao()}>
+          {pt('Excluir anotação', 'Delete annotation')}
+        </button>
       {/if}
     {:else if ferramenta === 'comparisonReveal'}
       <label class="studio-control-field">

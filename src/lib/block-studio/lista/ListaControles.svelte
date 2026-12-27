@@ -328,21 +328,25 @@
   </div>
 {/snippet}
 
+{#snippet campoTitulo(id: string, rotulo: string)}
+  <section class="lista-secao">
+    <label class="field-label" for={id}>{rotulo}</label>
+    <input
+      {id}
+      class="lista-campo"
+      type="text"
+      value={dados?.titulo ?? ''}
+      placeholder={t('list.titlePlaceholder')}
+      oninput={(event) => sessaoEstudio.atualizarDados({ titulo: event.currentTarget.value })}
+    />
+  </section>
+{/snippet}
+
 <div class="lista-estudio" bind:this={raiz}>
   {#if !dados}
     <p class="muted">{t('studio.error')}</p>
   {:else if ferramenta === 'items'}
-    <section class="lista-secao">
-      <label class="field-label" for="lista-titulo">{t('list.title')}</label>
-      <input
-        id="lista-titulo"
-        class="lista-campo"
-        type="text"
-        value={dados.titulo ?? ''}
-        placeholder={t('list.titlePlaceholder')}
-        oninput={(event) => sessaoEstudio.atualizarDados({ titulo: event.currentTarget.value })}
-      />
-    </section>
+    {@render campoTitulo('lista-titulo', t('list.title'))}
 
     {#if querHorizontal && motivoHorizontal}
       <p class="lista-aviso" role="status">{t('list.backToVertical')} {textoMotivo(motivoHorizontal)}</p>
@@ -495,12 +499,9 @@
     </section>
     {#if temSolucoes(dados.estrutura)}
       {@const modoSolucoes = dados.solucoes ?? 'cada'}
-      <SettingsDisclosure
-        title={t('list.solutions')}
-        summary={t(MODOS_SOLUCAO.find(([valor]) => valor === modoSolucoes)![1])}
-      >
+      {@const [, nomeModo, dicaModo] = MODOS_SOLUCAO.find(([valor]) => valor === modoSolucoes)!}
+      <SettingsDisclosure title={t('list.solutions')} summary={t(nomeModo)}>
         <section class="lista-secao">
-          <span class="field-label">{t('list.solutions')}</span>
           <div class="segments lista-segmentos" role="group" aria-label={t('list.solutions')}>
             {#each MODOS_SOLUCAO as [valor, chave] (valor)}
               <button
@@ -512,29 +513,18 @@
               </button>
             {/each}
           </div>
-          <p class="muted">{t(MODOS_SOLUCAO.find(([valor]) => valor === modoSolucoes)![2])}</p>
+          <p class="muted">{t(dicaModo)}</p>
         </section>
       </SettingsDisclosure>
     {/if}
   {:else if ferramenta === 'listTitle'}
-    <section class="lista-secao">
-      <label class="field-label" for="lista-titulo-texto">{t('list.titleText')}</label>
-      <input
-        id="lista-titulo-texto"
-        class="lista-campo"
-        type="text"
-        value={dados.titulo ?? ''}
-        placeholder={t('list.titlePlaceholder')}
-        oninput={(event) => sessaoEstudio.atualizarDados({ titulo: event.currentTarget.value })}
-      />
-    </section>
+    {@render campoTitulo('lista-titulo-texto', t('list.titleText'))}
     {#if dados.titulo?.trim()}
       <SettingsDisclosure
         title={t('list.titleSize')}
         summary={`${t(TAMANHOS.find(([valor]) => valor === (dados.tamanhoTitulo ?? 'maior'))![1])} · ${formatarEm(dados.espacoTitulo ?? ESPACO_TITULO_PADRAO)}`}
       >
         <section class="lista-secao">
-          <span class="field-label">{t('list.titleSize')}</span>
           <div class="segments lista-segmentos" role="group" aria-label={t('list.titleSize')}>
             {#each TAMANHOS as [valor, chave] (valor)}
               <button
@@ -580,7 +570,11 @@
     </section>
     <SettingsDisclosure
       title={t('list.markersMain')}
-      summary={dados.ordenada ? (dados.estiloNumero ?? '1.') : t(SIMBOLOS.find(([valor]) => valor === marcador)![1])}
+      summary={dados.ordenada
+        ? (dados.estiloNumero ?? '1.')
+        : horizontal
+          ? ''
+          : t(SIMBOLOS.find(([valor]) => valor === marcador)![1])}
     >
       {#if dados.ordenada}
         <section class="lista-secao">

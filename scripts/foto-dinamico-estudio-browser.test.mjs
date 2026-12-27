@@ -112,6 +112,7 @@ test(
       await dialog.locator('.studio-picker-trigger').click();
       await dialog.locator('[data-module-tool="dynamicStyle"], [data-options-open="dynamicStyle"]').click();
       await dialog.locator('#dinamico-style').selectOption('conico');
+      await dialog.locator('summary', { hasText: 'Paleta' }).click();
       await dialog.getByRole('button', { name: 'Papel', exact: true }).click();
       await dialog.locator('.studio-picker-trigger').click();
       await dialog.locator('[data-module-tool="dynamicText"], [data-options-open="dynamicText"]').click();
