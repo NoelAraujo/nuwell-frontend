@@ -270,10 +270,10 @@ export function diferenciarDecks(before: Deck, after: Deck): Operacao[] {
       ordering.splice(position, 1);
       ordering.splice(index, 0, slide.id);
     }
-    const structural = !iguais(
-      previous.blocks.map((b) => [b.id, b.type]),
-      slide.blocks.map((b) => [b.id, b.type]),
-    );
+    // Posição livre e fixação não têm operação própria: sem reenviar o slide, a
+    // mudança não chegaria ao arquivo.
+    const forma = (b: Block) => [b.id, b.type, b.pos ?? null, b.pinned === true];
+    const structural = !iguais(previous.blocks.map(forma), slide.blocks.map(forma));
     if (structural) {
       ops.push({ op: 'replace-slide', s, slide: clone(slide) });
       continue;
