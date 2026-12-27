@@ -390,6 +390,7 @@
 
 <div
   bind:this={painel}
+  id="stage-layout-dock"
   class="alt-l-dock"
   class:compacto
   role="dialog"

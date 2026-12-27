@@ -238,16 +238,9 @@
   }
 
   function abrirDockAltL() {
-    if (somenteLeitura || editMode || ajustandoDivisorias || emSangria) return;
-    if (inlineEditBlock) {
-      slideView?.salvarEdicaoInline();
-      inlineEditBlock = null;
-      inlineOriginal = null;
-    }
-    if (multiSelectedIds.length >= 2) {
-      alinharSelecaoParcialPalco();
-      return;
-    }
+    if (somenteLeitura || ajustandoDivisorias) return;
+    if (editMode || inlineEditBlock) sairDoModoEdicao();
+    multiSelectedIds = [];
     const snap = editor.capturarSnapshotSlide(editor.slide.id);
     altLSnapshot = snap;
     altLDockAberto = true;
@@ -259,6 +252,11 @@
       return;
     }
     rascunhoAtivoDock = false;
+    // O fundo continua em tela cheia até a pessoa escolher uma prévia.
+    if (emSangria) {
+      altLIndice = -1;
+      return;
+    }
     const primeiro = layoutsRanqueados.top4[0];
     if (primeiro) {
       preverLayoutAltL(primeiro.key);
@@ -322,7 +320,7 @@
     if (altLSnapshot) {
       editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
     }
-    editor.applyLayout(key);
+    editor.applyLayout(key, { encaixarNaGrade: true });
     animarFlipBlocos(preview ?? null, antes);
   }
 
@@ -332,7 +330,7 @@
       ultimoAltLSnapshot = altLSnapshot;
       editor.restaurarSnapshotSlide(editor.slide.id, altLSnapshot, false);
     }
-    editor.applyLayout(key);
+    editor.applyLayout(key, { encaixarNaGrade: true });
     animarFlipBlocos(preview ?? null, antes);
     altLDockAberto = false;
     rascunhoAtivoDock = false;
@@ -631,7 +629,7 @@
       return;
     }
     if (event.altKey && event.code === 'KeyL') {
-      if (editMode || ajustandoDivisorias) return;
+      if (ajustandoDivisorias) return;
       event.preventDefault();
       if (event.shiftKey) {
         desfazerUltimoAltL();
@@ -887,51 +885,6 @@
     };
     window.addEventListener('keydown', aoTeclar);
     return () => window.removeEventListener('keydown', aoTeclar);
-  });
-
-  // --- Popover rápido de layout ---------------------------------------------
-  /** Os layouts mais usados no dia a dia; o seletor completo fica em "Mais opções". */
-  const LAYOUTS_RAPIDOS: readonly { key: LayoutKey; pt: string; en: string }[] = [
-    { key: 'coluna', pt: 'Uma coluna', en: 'One column' },
-    { key: 'stack', pt: 'Empilhado', en: 'Stacked' },
-    { key: 'columns', pt: 'Duas colunas', en: 'Two columns' },
-    { key: 'center', pt: 'Título central', en: 'Centered title' },
-    { key: 'split', pt: 'Dividido', en: 'Split' },
-    { key: 'photo', pt: 'Imagem em destaque', en: 'Featured image' },
-  ];
-  let layoutAberto = $state(false);
-  let layoutGatilho = $state<HTMLButtonElement>();
-
-  function aplicarLayoutRapido(key: LayoutKey) {
-    editor.applyLayout(key);
-    layoutAberto = false;
-  }
-
-  function abrirMaisOpcoesDeSlide() {
-    layoutAberto = false;
-    onsettings();
-  }
-
-  $effect(() => {
-    if (!layoutAberto) return;
-    const aoApontar = (evento: PointerEvent) => {
-      const alvo = evento.target;
-      if (alvo instanceof Node && layoutGatilho?.contains(alvo)) return;
-      if (alvo instanceof Element && alvo.closest('.stage-layout-popover')) return;
-      layoutAberto = false;
-    };
-    const aoTeclar = (evento: KeyboardEvent) => {
-      if (evento.key !== 'Escape') return;
-      evento.preventDefault();
-      layoutAberto = false;
-      layoutGatilho?.focus({ preventScroll: true });
-    };
-    window.addEventListener('pointerdown', aoApontar, true);
-    window.addEventListener('keydown', aoTeclar);
-    return () => {
-      window.removeEventListener('pointerdown', aoApontar, true);
-      window.removeEventListener('keydown', aoTeclar);
-    };
   });
 
   // --- Arquivos soltos ou colados no palco ----------------------------------
@@ -1774,7 +1727,7 @@
           topPct={multiBarPos.topPct}
           onunificar={executarUnificacaoMultipla}
           onajustar={ajustarSelecao}
-          onalinhar={abrirDockAltL}
+          onalinhar={alinharSelecaoParcialPalco}
           onexcluir={executarExclusaoMultipla}
         />
       {/if}
@@ -1869,15 +1822,15 @@
           </button>
         {/if}
         <button
-          bind:this={layoutGatilho}
           type="button"
           class="slide-layout-trigger icon-control"
           id="slide-layout-trigger"
+          aria-haspopup="dialog"
+          aria-expanded={layoutsVisiveis}
+          aria-controls={layoutsVisiveis ? 'stage-layout-dock' : undefined}
+          onclick={() => (altLDockAberto ? cancelarLayoutAltL() : abrirDockAltL())}
           aria-label={idioma.atual === 'pt-BR' ? 'Layout do slide (Alt+L)' : 'Slide layout (Alt+L)'}
           title={idioma.atual === 'pt-BR' ? 'Organizar layout (Alt+L)' : 'Organize layout (Alt+L)'}
-          aria-haspopup="menu"
-          aria-expanded={altLDockAberto}
-          onclick={() => (altLDockAberto ? cancelarLayoutAltL() : abrirDockAltL())}
         >
           <Icon name="grid" />
           <span class="stage-pill-label">{idioma.atual === 'pt-BR' ? 'Layout' : 'Layout'}</span>
@@ -1910,35 +1863,6 @@
         >
           <Icon name="settings" />
           <span class="stage-pill-label">{idioma.atual === 'pt-BR' ? 'Slide' : 'Slide'}</span>
-        </button>
-      </div>
-    {/if}
-    {#if layoutAberto && !somenteLeitura}
-      <div
-        class="stage-layout-popover"
-        role="menu"
-        aria-label={idioma.atual === 'pt-BR' ? 'Layout do slide' : 'Slide layout'}
-      >
-        <p class="stage-layout-titulo">
-          <Icon name="grid" />{idioma.atual === 'pt-BR' ? 'Layout do slide' : 'Slide layout'}
-        </p>
-        <div class="stage-layout-opcoes">
-          {#each LAYOUTS_RAPIDOS as layout (layout.key)}
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={editor.slide.layout === layout.key}
-              class:is-current={editor.slide.layout === layout.key}
-              data-layout={layout.key}
-              onclick={() => aplicarLayoutRapido(layout.key)}
-            >
-              <Icon name="grid" />
-              <span>{idioma.atual === 'pt-BR' ? layout.pt : layout.en}</span>
-            </button>
-          {/each}
-        </div>
-        <button type="button" role="menuitem" class="stage-layout-mais" onclick={abrirMaisOpcoesDeSlide}>
-          {idioma.atual === 'pt-BR' ? 'Mais opções de slide…' : 'More slide options…'}
         </button>
       </div>
     {/if}
@@ -2126,110 +2050,6 @@
     border-color: var(--accent);
   }
 
-  .stage-layout-popover {
-    position: absolute;
-    inset-block-start: 6px;
-    inset-inline-start: 50%;
-    translate: -50% 0;
-    z-index: var(--layer-menu);
-    width: min(320px, calc(100% - 16px));
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg, 8px);
-    background: var(--panel);
-    box-shadow: var(--shadow-elevated);
-  }
-
-  .stage-layout-titulo {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0;
-    color: var(--muted);
-    font-size: var(--font-size-xs);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-
-  .stage-layout-titulo :global(svg) {
-    width: 14px;
-    height: 14px;
-    flex: 0 0 14px;
-  }
-
-  .stage-layout-opcoes {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
-  }
-
-  .stage-layout-opcoes button {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 8px;
-    min-height: 34px;
-    padding: 6px 8px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--ink);
-    text-align: left;
-    font-size: var(--font-size-sm);
-  }
-
-  .stage-layout-opcoes button span {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: left;
-  }
-
-  .stage-layout-opcoes button :global(svg) {
-    width: 15px;
-    height: 15px;
-    flex: 0 0 15px;
-    color: var(--muted);
-  }
-
-  .stage-layout-opcoes button:hover:not(:disabled) {
-    background: var(--surface-hover);
-  }
-
-  .stage-layout-opcoes button.is-current {
-    border-color: var(--accent);
-    background: var(--selected);
-  }
-
-  .stage-layout-opcoes button.is-current :global(svg) {
-    color: var(--accent);
-  }
-
-  .stage-layout-mais {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 30px;
-    padding: 4px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--surface-sunken);
-    color: var(--ink);
-    font-size: var(--font-size-sm);
-    font-weight: 500;
-  }
-
-  .stage-layout-mais:hover:not(:disabled) {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
   .composition-stage.recebendo-arquivos :global(.main-preview) {
     outline: 2px dashed var(--accent);
     outline-offset: 6px;
@@ -2336,10 +2156,6 @@
   @media (max-width: 700px) {
     .stage-edit-banner-hint {
       display: none;
-    }
-
-    .stage-layout-opcoes {
-      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

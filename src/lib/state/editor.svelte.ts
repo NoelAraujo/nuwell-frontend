@@ -28,6 +28,7 @@ import {
   type AcaoDeGrade,
   type DirecaoInsercao,
 } from '../deck/grade';
+import { sangriaDoSlide } from '../deck/sangria';
 import { calcularPesosProporcionais, comporAutomatico, gradeDoLayout, paresDeLeitura } from '../deck/presets';
 import type { ResultadoAplicacaoDivisao } from '../deck/dividir';
 import { dividirBlocoEmPartes } from '../deck/dividirBloco';
@@ -1676,8 +1677,16 @@ class Editor {
   }
 
   /** Aplicar layout troca a grade pela do layout pronto, com cada bloco na vaga do mesmo tipo. */
-  applyLayout(layout: LayoutKey) {
+  applyLayout(layout: LayoutKey, { encaixarNaGrade = false } = {}) {
     this.#registrar();
+    if (encaixarNaGrade && sangriaDoSlide(this.slide)) {
+      const bloco = this.slide.blocks[0]!;
+      if (bloco.type === 'dinamico' || bloco.type === 'vazado') {
+        bloco.data.tela = { ...bloco.data.tela, modo: 'grade' };
+      } else {
+        Object.assign(bloco.data, { sangria: false });
+      }
+    }
     this.clearSwapSource();
     const naGrade = this.slide.blocks.filter((b) => !b.pinned);
     const idsNaGrade = new Set(naGrade.map((b) => b.id));
