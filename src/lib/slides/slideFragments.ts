@@ -180,6 +180,30 @@ function solutionParts(items: readonly (ListItem | string)[], modo: ModoSolucoes
   });
 }
 
+/**
+ * A grade em ordem de leitura e, depois, os blocos soltos (fora dela): por linhas, da
+ * esquerda para a direita. Sem eles, um slide montado à mão não teria o que revelar.
+ * Os fixados ficam sempre na tela.
+ */
+function ordemDaRevelacao(slide: Slide): string[] {
+  const naGrade = ordemDeLeitura(slide.grid);
+  const soltos = slide.blocks
+    .flatMap((b) => (b.pos && !b.pinned && !naGrade.includes(b.id) ? [{ id: b.id, pos: b.pos }] : []))
+    .sort((a, b) => a.pos[1] - b.pos[1]);
+  const linhas: (typeof soltos)[] = [];
+  let fim = -Infinity;
+  for (const bloco of soltos) {
+    const [, y, , h] = bloco.pos;
+    // Mesma linha: o centro do bloco cai dentro da altura da linha atual.
+    if (y + h / 2 < fim) linhas.at(-1)!.push(bloco);
+    else {
+      linhas.push([bloco]);
+      fim = y + h;
+    }
+  }
+  return [...naGrade, ...linhas.flatMap((linha) => linha.sort((a, b) => a.pos[0] - b.pos[0]).map((b) => b.id))];
+}
+
 /** Sequência de revelação na ordem visual da grade, ignorando blocos ocultos. */
 export function collectSlideFragments(
   slide: Slide,
@@ -187,7 +211,7 @@ export function collectSlideFragments(
   equationMorph = false,
 ): SlideFragment[] {
   const blocks = new Map(slide.blocks.map((block) => [block.id, block]));
-  return ordemDeLeitura(slide.grid).flatMap((id) => {
+  return ordemDaRevelacao(slide).flatMap((id) => {
     const block = blocks.get(id);
     if (!block) return [];
     // Sem revelação automática o slide aparece inteiro, menos as soluções:
