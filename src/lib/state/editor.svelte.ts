@@ -2095,6 +2095,18 @@ class Editor {
     this.slide.spacing = spacing;
   }
 
+  /**
+   * O slide que a transação não mudou continua sendo o mesmo objeto. Trocar todos
+   * faria o palco e as miniaturas redesenharem a apresentação inteira a cada tecla.
+   */
+  #trocarSoOsAlterados(antes: readonly Slide[], depois: Slide[]) {
+    const vivos = new Map(this.slides.map((slide) => [slide.id, slide]));
+    const anteriores = new Map(antes.map((slide) => [slide.id, JSON.stringify(slide)]));
+    this.slides = depois.map((slide) =>
+      anteriores.get(slide.id) === JSON.stringify(slide) ? (vivos.get(slide.id) ?? slide) : slide,
+    );
+  }
+
   /** UI e agente usam a mesma aplicação atômica, validada antes do histórico. */
   aplicarOperacoes(ops: readonly Operacao[]): { ok: true } | { ok: false; erro: string } {
     const before = abrirDocumento(this.documentoAtual());
@@ -2103,7 +2115,7 @@ class Editor {
     if (!result.ok) return result;
     const activeId = this.slide.id;
     this.#registrar();
-    this.slides = result.deck.slides;
+    this.#trocarSoOsAlterados(before.deck.slides, result.deck.slides);
     this.#adotarDocumento(result.deck, activeId);
     return { ok: true };
   }
@@ -2133,7 +2145,7 @@ class Editor {
     }
     this.ultimaOrigemAlteracao = 'markdown';
     this.#ultimaEdicaoMarkdownEm = agora;
-    this.slides = result.deck.slides;
+    this.#trocarSoOsAlterados(before.deck.slides, result.deck.slides);
     this.#adotarDocumento(result.deck, activeId);
     return { ok: true };
   }
