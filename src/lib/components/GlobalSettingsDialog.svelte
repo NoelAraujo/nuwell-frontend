@@ -1576,7 +1576,7 @@
                 )}
               </div>
               {#if presentationMotion.animation.mode !== 'static'}
-                {#if presentationMotion.animation.mode === 'reveal'}
+                {#if presentationMotion.animation.mode === 'reveal' || presentationMotion.animation.mode === 'grow'}
                   <div id="global-animation-appear-style">
                     {@render choiceMenu(
                       t('settings.fragments'),

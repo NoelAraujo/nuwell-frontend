@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { abrirEspaco } from '../presentation/abrirEspaco';
   import { limitarConteudo } from '../actions/limitarConteudo';
   import { limitarAoRodape } from '../actions/limitarAoRodape';
   import { contrasteLegenda } from '../actions/contrasteLegenda';
@@ -1029,7 +1030,7 @@
   style:--deck-radius-base={`${editor.raioBlocos}cqw`}
   style:--deck-gap-base={`${editor.espacoBlocos}cqw`}
   style:--deck-margin-base={`${editor.margemSlide}cqw`}
-  data-presentation-mode={presentation?.mode}
+  data-presentation-mode={presentation?.mode === 'grow' ? 'reveal' : presentation?.mode}
   data-appear-style={presentation?.appearStyle}
   data-spotlight-style={presentation?.spotlightStyle}
   style:--fragment-duration={`${220 / (presentation?.speed ?? 1)}ms`}
@@ -1060,6 +1061,10 @@
     <div
       class="deck-content"
       bind:this={gradeElement}
+      use:abrirEspaco={{
+        ativo: presentation?.mode === 'grow' && presentation.active !== false,
+        duracao: 700 / (presentation?.speed ?? 1),
+      }}
       data-ajustando-divisorias={ajustandoDivisorias || undefined}
       data-linhas-automaticas={linhasAutomaticas || undefined}
       data-rolagem={rolagem ? '' : undefined}

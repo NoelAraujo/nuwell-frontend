@@ -21,7 +21,7 @@ export type SlideTransition = (typeof TRANSITIONS)[number]['id'];
  * antes) deixava a lista de `normalizeAnimationSettings` para trás em silêncio —
  * o valor novo caía no padrão sem erro nenhum.
  */
-const PRESENTATION_MODES = ['static', 'reveal', 'spotlight'] as const;
+const PRESENTATION_MODES = ['static', 'reveal', 'spotlight', 'grow'] as const;
 const TEXT_GRANULARITIES = ['block', 'sentence', 'clause'] as const;
 const LIST_GRANULARITIES = ['block', 'item'] as const;
 const BLOCK_GRANULARITIES = ['block', 'parts'] as const;

@@ -1,0 +1,179 @@
+/**
+ * Animação "Revelar abrindo espaço": só os blocos que já apareceram ocupam o slide.
+ * O primeiro fica com tudo; cada um que chega entra pela borda e os outros encolhem,
+ * até o layout que o professor montou.
+ *
+ * A grade não muda: cada bloco ganha largura, altura e deslocamento em relação à
+ * própria área, medidos a partir do layout final.
+ */
+type Retangulo = { x: number; y: number; w: number; h: number };
+type No = { eixo: 'x' | 'y'; filhos: No[] } | { ids: number[] };
+
+const FOLGA = 2; // px: arredondamento da grade
+
+const uniao = (rs: Retangulo[]): Retangulo => {
+  const x = Math.min(...rs.map((r) => r.x));
+  const y = Math.min(...rs.map((r) => r.y));
+  return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
+};
+
+/** Divide o layout final por cortes que atravessam tudo: primeiro em linhas, depois em colunas. */
+function dividir(ids: number[], finais: Retangulo[]): No {
+  for (const eixo of ['y', 'x'] as const) {
+    const tam = eixo === 'x' ? 'w' : 'h';
+    const grupos: number[][] = [];
+    let fim = -Infinity;
+    for (const id of [...ids].sort((a, b) => finais[a]![eixo] - finais[b]![eixo])) {
+      const r = finais[id]!;
+      if (r[eixo] >= fim - FOLGA) grupos.push([id]);
+      else grupos.at(-1)!.push(id);
+      fim = Math.max(fim, r[eixo] + r[tam]);
+    }
+    if (grupos.length > 1) return { eixo, filhos: grupos.map((g) => dividir(g, finais)) };
+  }
+  return { ids };
+}
+
+const folhas = (no: No): number[] => ('ids' in no ? no.ids : no.filhos.flatMap(folhas));
+
+/** Um ramo sem bloco visível não ocupa espaço; os irmãos repartem o que sobra. */
+function dispor(no: No, visivel: boolean[], area: Retangulo, finais: Retangulo[], saida: Retangulo[]) {
+  if ('ids' in no) {
+    // Arranjo sem corte (em "cata-vento"): cada um mantém o seu lugar.
+    for (const id of no.ids) saida[id] = no.ids.length === 1 ? area : finais[id]!;
+    return;
+  }
+  const tam = no.eixo === 'x' ? 'w' : 'h';
+  const caixas = no.filhos.map((f) => uniao(folhas(f).map((id) => finais[id]!)));
+  const vao = Math.max(0, caixas[1]![no.eixo] - (caixas[0]![no.eixo] + caixas[0]![tam]));
+  const vivos = no.filhos.map((_, i) => i).filter((i) => folhas(no.filhos[i]!).some((id) => visivel[id]));
+  const total = vivos.reduce((soma, i) => soma + caixas[i]![tam], 0);
+  const livre = area[tam] - vao * (vivos.length - 1);
+  let pos = area[no.eixo];
+  for (const i of vivos) {
+    const parte = (caixas[i]![tam] / total) * livre;
+    dispor(no.filhos[i]!, visivel, { ...area, [no.eixo]: pos, [tam]: parte }, finais, saida);
+    pos += parte + vao;
+  }
+}
+
+/** A fatia sem espessura, na borda em que o espaço vai abrir: de onde o bloco nasce e para onde volta. */
+function origem(arvore: No, id: number, visivel: boolean[], alvo: Retangulo): Retangulo {
+  let no = arvore;
+  let eixo: 'x' | 'y' = 'x';
+  while ('filhos' in no) {
+    const filho: No = no.filhos.find((f) => folhas(f).includes(id))!;
+    eixo = no.eixo;
+    if (!folhas(filho).some((o) => o !== id && visivel[o])) break;
+    no = filho;
+  }
+  return eixo === 'x' ? { ...alvo, x: alvo.x + alvo.w, w: 0 } : { ...alvo, y: alvo.y + alvo.h, h: 0 };
+}
+
+const PROPRIEDADES = ['width', 'height', 'translate', 'justify-self', 'align-self', 'min-width', 'min-height', 'max-width', 'max-height', 'margin-right', 'margin-bottom', 'transition'];
+
+function apareceu(bloco: HTMLElement): boolean {
+  if (bloco.dataset.fragmentState) return bloco.dataset.fragmentState !== 'future';
+  const partes = bloco.querySelectorAll<HTMLElement>('[data-fragment-state]');
+  return !partes.length || [...partes].some((p) => p.dataset.fragmentState !== 'future');
+}
+
+export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duracao: number }) {
+  let { ativo, duracao } = opcoes;
+  let antes = new Set<HTMLElement>();
+  let quadro = 0;
+  let mexidos = new Set<HTMLElement>();
+
+  const limpar = () => {
+    for (const bloco of mexidos) for (const p of PROPRIEDADES) bloco.style.removeProperty(p);
+    mexidos = new Set();
+    antes = new Set();
+  };
+
+  const por = (bloco: HTMLElement, alvo: Retangulo, base: Retangulo, animar: boolean) => {
+    const estilo = bloco.style;
+    const quando = `${duracao}ms cubic-bezier(0.65, 0, 0.25, 1)`;
+    estilo.transition = animar ? ['width', 'height', 'margin', 'translate', 'opacity', 'filter'].map((p) => `${p} ${quando}`).join(', ') : 'none';
+    estilo.justifySelf = 'start';
+    estilo.alignSelf = 'start';
+    estilo.minWidth = '0';
+    estilo.minHeight = '0';
+    estilo.maxWidth = 'none';
+    estilo.maxHeight = 'none';
+    estilo.width = `${alvo.w}px`;
+    estilo.height = `${alvo.h}px`;
+    estilo.translate = `${alvo.x - base.x}px ${alvo.y - base.y}px`;
+    // Para a grade, o bloco continua do tamanho final: sem isto as colunas se mexem junto.
+    estilo.marginRight = `${base.w - alvo.w}px`;
+    estilo.marginBottom = `${base.h - alvo.h}px`;
+  };
+
+  function aplicar(animar: boolean) {
+    if (!ativo) return;
+    const blocos = [...grade.querySelectorAll<HTMLElement>(':scope > [data-block]')].filter(
+      (b) => !b.hidden && getComputedStyle(b).position !== 'absolute',
+    );
+    if (blocos.length < 2) return;
+    // Mede o layout final: sem os nossos ajustes, e sem animar a volta.
+    const atuais = blocos.map((b) => PROPRIEDADES.map((p) => b.style.getPropertyValue(p)));
+    for (const b of blocos) {
+      b.style.transition = 'none';
+      for (const p of PROPRIEDADES) if (p !== 'transition') b.style.removeProperty(p);
+    }
+    const finais = blocos.map((b) => ({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }));
+    blocos.forEach((b, i) => PROPRIEDADES.forEach((p, k) => b.style.setProperty(p, atuais[i]![k]!)));
+    if (finais.some((r) => !r.w || !r.h)) return; // slide ainda fora da tela
+
+    const visivel = blocos.map(apareceu);
+    const arvore = dividir(finais.map((_, i) => i), finais);
+    // No caminho, os blocos ocupam o slide inteiro; com todos na tela vale o layout do professor.
+    const ocupado = uniao(finais);
+    const margens = getComputedStyle(grade);
+    const topo = blocos[0]!.offsetParent === grade ? 0 : grade.offsetTop;
+    const fundo = topo + grade.clientHeight - parseFloat(margens.paddingBottom);
+    const area = { ...ocupado, h: Math.max(ocupado.h, fundo - ocupado.y) };
+    const alvos: Retangulo[] = [];
+    if (visivel.every(Boolean)) alvos.push(...finais);
+    else if (visivel.some(Boolean)) dispor(arvore, visivel, area, finais, alvos);
+    const chegando = (i: number) => animar && visivel[i] && antes.size > 0 && !antes.has(blocos[i]!);
+    blocos.forEach((b, i) => {
+      if (chegando(i)) por(b, origem(arvore, i, visivel, alvos[i]!), finais[i]!, false);
+    });
+    grade.offsetWidth; // fixa a posição de partida antes de animar
+    blocos.forEach((b, i) => {
+      mexidos.add(b);
+      if (visivel[i]) por(b, alvos[i]!, finais[i]!, animar && antes.size > 0);
+      else if (antes.has(b)) {
+        // Voltou um passo: encolhe para a borda enquanto os outros crescem.
+        const depois = visivel.map((v, k) => v || k === i);
+        const lugar: Retangulo[] = [];
+        dispor(arvore, depois, area, finais, lugar);
+        por(b, origem(arvore, i, depois, lugar[i]!), finais[i]!, animar);
+      }
+    });
+    antes = new Set(blocos.filter((_, i) => visivel[i]));
+  }
+
+  const agendar = (animar: boolean) => {
+    cancelAnimationFrame(quadro);
+    quadro = requestAnimationFrame(() => aplicar(animar));
+  };
+  const passos = new MutationObserver(() => agendar(true));
+  passos.observe(grade, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-fragment-state'] });
+  const tamanho = new ResizeObserver(() => agendar(false));
+  tamanho.observe(grade);
+  agendar(false);
+
+  return {
+    update(novas: { ativo: boolean; duracao: number }) {
+      ({ ativo, duracao } = novas);
+      if (!ativo) limpar();
+      else agendar(false);
+    },
+    destroy() {
+      cancelAnimationFrame(quadro);
+      passos.disconnect();
+      tamanho.disconnect();
+    },
+  };
+}

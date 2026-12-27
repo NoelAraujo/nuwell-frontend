@@ -166,7 +166,7 @@ const slideTransicao = {
 const slideAnimacao = {
   type: 'object',
   properties: {
-    mode: { enum: ['static', 'reveal', 'spotlight'] },
+    mode: { enum: ['static', 'reveal', 'spotlight', 'grow'] },
     appearStyle: { enum: ['fade', 'blur-dim', 'slide-up', 'slide-left', 'zoom', 'box', 'neon', 'underline'] },
     spotlightStyle: {
       enum: ['box', 'neon-box', 'dashed-box', 'minimalist', 'professional', 'soft', 'underline', 'bold'],

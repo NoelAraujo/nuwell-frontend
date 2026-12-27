@@ -80,6 +80,7 @@ export type SearchEntry = {
 export const ANIMATION_MODES = [
   { id: 'static', label: 'Estático' },
   { id: 'reveal', label: 'Revelar em etapas' },
+  { id: 'grow', label: 'Revelar abrindo espaço', labelEn: 'Reveal and make room' },
   { id: 'spotlight', label: 'Destacar etapa atual' },
 ];
 export const APPEAR_STYLES = [
@@ -278,7 +279,7 @@ export function buildSearchIndex({
       target: 'global-animation-options',
       terms: 'animação conteúdo aparecer',
     },
-    ...(animationMode === 'reveal'
+    ...(animationMode === 'reveal' || animationMode === 'grow'
       ? [
           {
             section: 'animation' as Section,

@@ -395,7 +395,7 @@
                 </select>
               </label>
 
-              {#if animacaoResolvida.animation.mode === 'reveal'}
+              {#if animacaoResolvida.animation.mode === 'reveal' || animacaoResolvida.animation.mode === 'grow'}
                 <label class="global-field" for="slide-motion-appear">
                   <span>{t('settings.fragments')}</span>
                   <select
