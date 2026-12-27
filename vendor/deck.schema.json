@@ -929,7 +929,7 @@
                   "enum": [
                     "static",
                     "reveal",
-                    "spotlight"
+                    "spotlight", "grow"
                   ]
                 },
                 "appearStyle": {

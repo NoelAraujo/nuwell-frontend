@@ -60,3 +60,23 @@ execuções rodam ao mesmo tempo; as demais ficam `na-fila` e emitem `fila` {pos
 Um pedido novo continua sobre a aula atual. Segurança: recusar Host que não seja 127.0.0.1/localhost e POST com Origin
 estrangeiro ou Content-Type diferente de application/json. URL do Ollama: env OLLAMA_URL, padrão http://127.0.0.1:11434.
 Rodar: `python3 -m harness.servidor`.
+
+## Conexão, etapas e todos os slides
+
+- `GET /api/conexao` devolve `{provedor: local|openrouter|deepseek, porta, chaves: {openrouter, deepseek}}` (`chaves` só diz se há uma guardada).
+- `POST /api/conexao` com `{provedor, porta?, chave?}` testa e, se der certo, troca; `{esquecer: provedor}` apaga a chave. Recusado (409) com pedido em andamento. O Ollama é sempre `127.0.0.1`. Fica em `~/.config/nuwell-harness/conexao.json` (modo 600); `NUWELL_CONFIG` muda o arquivo.
+- `POST /api/execucoes` aceita `todos: true`: o pedido é feito em cada slide, um de cada vez.
+- Eventos novos: `etapa {nome: entendendo|lendo|preparando|aplicando|conferindo}`, `tokens {total}` (pedaços escritos pelo modelo; nos provedores externos, só as respostas completas) e `slide {slide, de, situacao: analisando|alterado|igual|falhou}`.
+
+## Conversa, propostas e consultas
+
+- `POST /api/execucoes` aceita `conversa: true` (nada é editado), `historico: [{pergunta, resposta}]` (os 4 últimos valem) e `termometro: [{slide, nivel: simples|ok|atencao|red-flag, score, motivo}]`, calculado pelo editor.
+- Evento `proposta {slide, mudancas: [{bloco, campo, indice, antes, depois}]}`: texto sugerido, ainda não gravado.
+- `POST /api/aula/aplicar {sessao, mudancas}` grava o que a pessoa aprovou, sem usar o modelo, só onde o texto ainda é `antes`. Devolve `{ok, feitas}`; 409 se nada mais confere. Entra na pilha de desfazer.
+- Perguntas sobre quantidade e tipos de bloco, atividades, gabaritos, notas do apresentador, vazios, ocultos, marcados, duração (estimativa), roteiro e tema são respondidas pelo próprio arquivo (`harness/consultas.py`), sem modelo.
+
+- Evento `modo {conversa: true}`: o pedido é uma conversa; nada será editado.
+
+- Evento `entendido {pedido}`: a fala curta ("agora em azul") já completada com a conversa.
+
+- Configurações globais (relógio, tema, cor de destaque, transição, contador, rótulos, termômetro, autor) são lidas do pedido por `globais.interpretar`, sem modelo.

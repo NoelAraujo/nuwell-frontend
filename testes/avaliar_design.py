@@ -37,6 +37,35 @@ def config(p):
     return json.dumps([p.cabecalho, p.slides[0]['d'], p.slides[0]['g']], ensure_ascii=False).lower()
 
 
+def com_tabela():
+    p = base()
+    p.executar('adicionar_tabela', {'cabecalhos': ['Planeta', 'Luas'], 'linhas': [['Terra', '1'], ['Marte', '2']]})
+    p.executar('adicionar_linha_do_tempo', {'eventos': [{'quando': '1971', 'titulo': 'Mariner 9', 'texto': 'Órbita.'},
+                                                        {'quando': '2012', 'titulo': 'Curiosity', 'texto': 'Pouso.'}]})
+    return p
+
+
+def d(p, tipo):
+    return bloco(p, tipo)['d']
+
+
+# Cada uma: (pedido, conferência). Usam um slide que também tem tabela e linha do tempo.
+ESPECIFICAS = {
+    'letras': ('Numere a lista com letras.', lambda p: d(p, 'lista').get('estiloNumero') in ('a)', 'A.')),
+    'marcador': ('Troque o marcador da lista para check.', lambda p: d(p, 'lista').get('marcador') == 'check'),
+    'zebra': ('Deixe a tabela zebrada.', lambda p: d(p, 'tabela').get('estilo', {}).get('zebra') is True),
+    'barras': ('Mostre a tabela como gráfico de barras.',
+               lambda p: d(p, 'tabela').get('grafico', {}).get('tipo') == 'barras'),
+    'horizontal': ('Deixe a linha do tempo na horizontal.',
+                   lambda p: d(p, 'timeline').get('orientacao') == 'horizontal'),
+    'centralizar': ('Centralize o texto do parágrafo.',
+                    lambda p: bloco(p, 'texto').get('aparencia', {}).get('alinhamento') == 'center'),
+    'destaque': ('Mude a cor de destaque da apresentação para verde.',
+                 lambda p: p.cabecalho.get('cfg', {}).get('acento') == '#1b7f3b'),
+    'fundo_slide': ('Coloque o fundo do slide inteiro em azul escuro.',
+                    lambda p: p.slides[0]['d'].get('fundo', {}).get('cor') == '#0d2a5c'),
+}
+
 ANTES = config(base())
 avaliar.base = base
 avaliar.TAREFAS = {
@@ -60,5 +89,9 @@ avaliar.TAREFAS = {
 }
 
 if __name__ == '__main__':
-    sys.argv = ['avaliar', sys.argv[1], '--vezes', sys.argv[2] if len(sys.argv) > 2 else '2', '--detalhes']
+    vezes = sys.argv[2] if len(sys.argv) > 2 else '2'
+    if 'especificas' in sys.argv[3:]:
+        avaliar.base = com_tabela
+        avaliar.TAREFAS = {n: (avaliar.ATUAL + pedido, confere) for n, (pedido, confere) in ESPECIFICAS.items()}
+    sys.argv = ['avaliar', sys.argv[1], '--vezes', vezes, '--detalhes']
     avaliar.main()

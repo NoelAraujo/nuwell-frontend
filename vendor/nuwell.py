@@ -1210,7 +1210,7 @@ def montar_cabecalho(cabecalho, args):
 
 
 TRANSICOES_SLIDE = ("none", "fade", "editorial", "morph", "proof-scroll", "parallax", "burn", "cube", "flip")
-MODOS_ANIMACAO = ("static", "reveal", "spotlight")
+MODOS_ANIMACAO = ("static", "reveal", "spotlight", "grow")
 ESTILOS_APARICAO = ("fade", "blur-dim", "slide-up", "slide-left", "zoom", "box", "neon", "underline")
 ESTILOS_DESTAQUE = ("box", "neon-box", "dashed-box", "minimalist", "professional", "soft", "underline", "bold")
 ESTILOS_MORPH = ("fade", "box", "slide", "zoom")

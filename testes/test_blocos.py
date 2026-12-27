@@ -1,6 +1,8 @@
 import json
 import unittest
 
+from harness.agente import _escolher_ferramentas
+
 from harness import blocos
 from harness.blocos import EXEMPLOS, TIPOS, Projeto, nuwell
 
@@ -301,8 +303,10 @@ class Configuracoes(unittest.TestCase):
 class Tamanho(unittest.TestCase):
     def test_ferramentas_e_prompt_pequenos(self):
         p = Projeto()
-        total = len(json.dumps(p.ferramentas(), ensure_ascii=False)) + len(p.prompt_sistema())
-        self.assertLess(total / 3, 3000, total)  # ~3 caracteres por token, estimativa folgada
+        for pedido in ('Crie um slide.', 'Mude a cor da caixa.'):  # o que o modelo recebe de fato
+            enviadas = _escolher_ferramentas(p.ferramentas(), pedido)
+            total = len(json.dumps(enviadas, ensure_ascii=False)) + len(p.prompt_sistema())
+            self.assertLess(total / 3, 3000, total)  # ~3 caracteres por token, estimativa folgada
 
 
 if __name__ == '__main__':

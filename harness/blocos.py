@@ -14,6 +14,8 @@ import unicodedata
 from collections import deque
 from pathlib import Path
 
+from . import estilos, precisao
+
 VENDOR = Path(__file__).resolve().parent.parent / 'vendor'
 
 
@@ -306,7 +308,9 @@ FERRAMENTAS = [
        {'transicao': {'type': 'string', 'enum': ['nenhuma', 'esmaecer', 'deslizar', 'cubo', 'virar']}}, ['transicao']),
     _f('configurar_aula', 'Título, tema, cores, tamanho, margens, autor.', {'config': _O}, ['config']),
 ]
-_NOMES = {f['function']['name']: f['function']['parameters'] for f in FERRAMENTAS}
+ESTILOS = estilos.dos_blocos(RAMOS, TIPOS)
+FERRAMENTAS_DE_ESTILO = estilos.ferramentas(ESTILOS)
+_NOMES = {f['function']['name']: f['function']['parameters'] for f in FERRAMENTAS + FERRAMENTAS_DE_ESTILO + precisao.FERRAMENTAS}
 
 PROMPT = """Você monta aulas em slides chamando ferramentas, uma de cada vez.
 - Escreva em português do Brasil, com frases completas.
@@ -398,8 +402,82 @@ class Projeto:
 
     # --- saída ---
 
+    def blocos_do_slide(self, ref=None):
+        return copy.deepcopy(self._slide(ref)['blocos'])
+
+    def dados_para_consulta(self):
+        return {'cabecalho': copy.deepcopy(self.cabecalho),
+                'slides': [{'n': n, 'd': copy.deepcopy(s['d']), 'blocos': copy.deepcopy(s['blocos'])}
+                           for n, s in enumerate(self.slides, 1)]}
+
+    def numero_atual(self):
+        return self._numero(self._slide(None))
+
+    def percurso(self, dados, algoritmo):
+        return _percurso(dict(dados, algoritmo=algoritmo))
+
+    def definir_atual(self, ident):
+        self.atual = self._slide(ident)['i']
+
+    def definir_trava(self, ligar):
+        """Com a trava, só o slide atual pode mudar."""
+        self.trava = (self.atual or self.slides[-1]['i']) if ligar and self.slides else None
+
+    def definir_alvo(self, tipo):
+        """Tipo de bloco que o pedido citou; os ajustes finos agem nele."""
+        self.alvo = tipo
+
+    def aplicar_fino(self, comando, args, pedido):
+        """Executa um ajuste fino e confere contra o pedido; se não bater, desfaz. Devolve o que mudou."""
+        self.frase = precisao.frase_do_professor(pedido)
+        antes = copy.deepcopy((self.cabecalho, self.slides, self.atual))
+        try:
+            slide = self._slide(None)
+            velho = copy.deepcopy(slide)
+            args = self._pelo_nome(comando, dict(args), pedido)
+            self.executar(comando, args)
+            return conferir(comando, args, pedido, velho, self._slide(None))
+        except ValueError:
+            self.cabecalho, self.slides, self.atual = antes
+            raise
+
+    def _pelo_nome(self, comando, args, pedido):
+        """"Tire a Terra" vale pelo item citado, mesmo que o modelo conte errado."""
+        if comando not in ('trocar_item', 'remover_item', 'adicionar_item'):
+            return args
+        frase = precisao.frase_do_professor(pedido)
+        fora = _simples(re.sub(r'["“][^"”]*["”]', ' ', frase))
+        listas = [b for b in self._slide(None)['blocos'] if b['T'] == 'lista']
+        if len(listas) != 1:
+            return args
+        itens = listas[0]['d'].get('itens') or []
+        citados = [i for i, item in enumerate(itens, 1)
+                   if re.search(r'\b%s\b' % re.escape(_simples(item).strip(' .')), fora)]
+        if len(citados) != 1:
+            return args
+        if comando == 'adicionar_item':
+            if re.search(r'\bdepois d', fora):
+                args['posicao'] = citados[0] + 1
+            elif re.search(r'\bantes d', fora):
+                args['posicao'] = citados[0]
+        elif precisao._posicao(frase) is None:
+            args['posicao'] = citados[0]
+        elif precisao._posicao(frase) not in (citados[0], citados[0] - len(itens) - 1):
+            _erro('O pedido cita a posição e um item que não está nela. Diga só um dos dois.')
+        return args
+
+    def resumo_fino(self):
+        """O texto do slide atual, para o modelo preencher os valores."""
+        return [{'tipo': b['T'], **{k: v for k, v in b['d'].items() if k in ('titulo', 'texto', 'itens')}}
+                for b in self._slide(None)['blocos']]
+
     def ferramentas(self) -> list[dict]:
-        return copy.deepcopy(FERRAMENTAS)
+        """Os estilos por tipo só entram para os blocos que o slide atual tem, para a lista ficar curta."""
+        atual = [s for s in self.slides if s['i'] == self.atual] or self.slides[-1:]
+        presentes = {'estilo_' + b['T'] for s in atual for b in s['blocos']}
+        return copy.deepcopy(FERRAMENTAS + [f for f in FERRAMENTAS_DE_ESTILO
+                                            if not f['function']['name'].startswith('estilo_')
+                                            or f['function']['name'] in presentes | {'estilo_da_caixa'}])
 
     def prompt_sistema(self) -> str:
         return PROMPT
@@ -437,7 +515,16 @@ class Projeto:
             _erro('Falta informar: %s.' % ', '.join(faltam))
         estado = copy.deepcopy((self.cabecalho, self.slides, self.atual))
         try:
-            resposta = getattr(self, '_cmd_' + nome)(copy.deepcopy(args))
+            tipo = nome[len('estilo_'):] if nome.startswith('estilo_') else None
+            if tipo in ESTILOS:
+                resposta = self._estilo(tipo, copy.deepcopy(args))
+            else:
+                resposta = getattr(self, '_cmd_' + nome)(copy.deepcopy(args))
+            trava = getattr(self, 'trava', None)
+            if trava and [s for s in estado[1] if s['i'] != trava] != [s for s in self.slides if s['i'] != trava]:
+                _erro('O professor está em outro slide, e este comando mexeria fora dele. Blocos do slide atual: %s.'
+                      % (', '.join('%s (%s)' % (b['i'], b['T']) for s in estado[1] if s['i'] == trava
+                                   for b in s['blocos']) or 'nenhum'))
             if (self.cabecalho, self.slides) != estado[:2]:
                 nuwell.validar_offline(self.ndjson())
             return resposta
@@ -487,7 +574,8 @@ class Projeto:
         _erro('Slide "%s" não existe. Slides: %s.' % (ref, ', '.join(s['i'] for s in self.slides)))
 
     def _bloco(self, ident, slide=None):
-        onde = [self._slide(slide)] if slide is not None else self.slides
+        trava = getattr(self, 'trava', None)  # com a trava, só se procura no slide atual
+        onde = [self._slide(slide)] if slide is not None else [s for s in self.slides if not trava or s['i'] == trava]
         achados = [(s, b) for s in onde for b in s['blocos'] if b['i'] == str(ident)]
         if len(achados) == 1:
             return achados[0]
@@ -783,6 +871,193 @@ class Projeto:
         nome = {'nenhuma': 'none', 'esmaecer': 'fade', 'deslizar': 'slide', 'cubo': 'cube', 'virar': 'flip'}.get(nome, nome)
         return self._cmd_configurar_slide({'config': {'transicao': nome}})
 
+    def _alvo(self, aceitos, serve=lambda bloco: True):
+        """O bloco do slide atual em que um ajuste fino age."""
+        slide = self._slide(None)
+        candidatos = [b for b in slide['blocos'] if (aceitos is None or b['T'] in aceitos) and serve(b)]
+        citado = getattr(self, 'alvo', None)
+        if citado:
+            candidatos = [b for b in candidatos if b['T'] == citado]
+        if len(candidatos) == 1:
+            return slide, candidatos[0]
+        if not candidatos:
+            _erro('O slide atual não tem %s que aceite este ajuste.' % (citado or 'um bloco'))
+        _erro('Há mais de um bloco possível (%s). Diga qual no pedido.'
+              % ', '.join(b['T'] for b in candidatos))
+
+    def _itens(self, posicao=None):
+        slide, bloco = self._alvo(('lista',))
+        itens = list(bloco['d'].get('itens') or [])
+        indice = None
+        if posicao is not None:
+            numero = converter(posicao, {'type': 'integer'})
+            if not isinstance(numero, int) or not (1 <= numero <= len(itens) or numero == -1):
+                _erro('A lista tem %d itens; não existe o item %s.' % (len(itens), posicao))
+            indice = len(itens) - 1 if numero == -1 else numero - 1
+        return slide, bloco, itens, indice
+
+    def _gravar_itens(self, slide, bloco, itens):
+        self._preparar(slide, bloco, {'itens': itens}, novo=False)
+        return 'Lista alterada: %d itens.' % len(itens)
+
+    def _cmd_trocar_item(self, args):
+        slide, bloco, itens, i = self._itens(args['posicao'])
+        itens[i] = str(args['texto'])
+        return self._gravar_itens(slide, bloco, itens)
+
+    def _cmd_remover_item(self, args):
+        slide, bloco, itens, i = self._itens(args['posicao'])
+        del itens[i]
+        return self._gravar_itens(slide, bloco, itens)
+
+    def _cmd_adicionar_item(self, args):
+        slide, bloco, itens, _ = self._itens()
+        posicao = converter(args.get('posicao', len(itens) + 1), {'type': 'integer'})
+        itens.insert(max(0, min(len(itens), posicao - 1)), str(args['texto']))
+        return self._gravar_itens(slide, bloco, itens)
+
+    def _cmd_trocar_trecho(self, args):
+        de, para = str(args['de']), str(args['para'])
+        def troca(valor):
+            if isinstance(valor, str):
+                return valor.replace(de, para)
+            if isinstance(valor, list):
+                return [troca(v) for v in valor]
+            return valor
+        tem = lambda b: any(troca(v) != v for v in b['d'].values())
+        slide, bloco = self._alvo(None, tem)
+        self._preparar(slide, bloco, {k: troca(v) for k, v in bloco['d'].items() if troca(v) != v}, novo=False)
+        return 'Trecho trocado.'
+
+    def _cmd_mudar_titulo(self, args):
+        slide, bloco = self._alvo(None, lambda b: 'titulo' in RAMOS[b['T']]['properties']['d']['properties']
+                                  and (getattr(self, 'alvo', None) or b['d'].get('titulo')))
+        self._preparar(slide, bloco, {'titulo': str(args['titulo'])}, novo=False)
+        return 'Título alterado.'
+
+    def _cmd_numerar_lista(self, args):
+        slide, bloco = self._alvo(('lista',))
+        estilo = {'numeros': '1.', 'letras': 'a)', 'romanos': 'i.'}.get(_simples(args['com']))
+        if not estilo:
+            _erro('Numere com numeros, letras ou romanos.')
+        self._preparar(slide, bloco, {'ordenada': True, 'estiloNumero': estilo}, novo=False)
+        return 'Lista numerada.'
+
+    def _cmd_alinhar(self, args):
+        lado = _simples(args['lado'])
+        # "Alinhe o título": só contam os blocos que têm um.
+        so_titulo = 'titulo' in _simples(getattr(self, 'frase', '')) and not getattr(self, 'alvo', None)
+        _, bloco = self._alvo(None, (lambda b: b['d'].get('titulo')) if so_titulo else (lambda b: True))
+        self._aparencia(bloco, {'alinhamento': estilos.EM_INGLES.get(lado, lado)})
+        return 'Bloco %s alinhado.' % bloco['T']
+
+    def _cmd_cor_da_borda(self, args):
+        _, bloco = self._alvo(None)
+        self._aparencia(bloco, {'borda': _cor(args['cor'])})
+        return 'Borda aplicada no bloco %s.' % bloco['T']
+
+    def _cmd_cor_do_titulo(self, args):
+        _, bloco = self._alvo(None, lambda b: b['d'].get('titulo'))
+        titulo = {**bloco.get('aparencia', {}).get('titulo', {}), 'titleColor': _cor(args['cor'])}
+        self._aparencia(bloco, {'titulo': titulo})
+        return 'Cor do título alterada.'
+
+    def _cmd_tamanho_da_letra(self, args):
+        atual = self._slide(None)['d'].get('escalaTexto', 1)
+        fator = {'maior': 1.2, 'menor': 1 / 1.2}.get(_simples(args['mudanca']))
+        if not fator:
+            _erro('Use maior ou menor.')
+        return self._cmd_configurar_slide({'config': {'escalaTexto': round(min(5, max(0.5, atual * fator)), 2)}})
+
+    def _estilo(self, tipo, args):
+        ident = args.pop('bloco')
+        slide, bloco = self._bloco(ident, args.pop('slide', None))
+        if bloco['T'] != tipo:
+            _erro('O bloco %s é %s: use estilo_%s.' % (bloco['i'], bloco['T'], bloco['T']))
+        dados = {}
+        for nome, valor in args.items():
+            if nome not in ESTILOS[tipo]:
+                _erro('%s não tem o ajuste "%s". Ajustes: %s.' % (tipo, nome, ', '.join(ESTILOS[tipo])))
+            caminho, parametro = ESTILOS[tipo][nome]
+            opcoes = parametro.get('enum')
+            if opcoes and str(valor) not in opcoes:
+                valor = estilos.EM_INGLES.get(_simples(valor), valor)
+            elif parametro['type'] == 'string' and not opcoes and 'cor' in nome.lower():
+                valor = _cor(valor)
+            elif parametro['type'] in ('number', 'integer'):  # fora da faixa vira o limite
+                numero = converter(valor, {'type': parametro['type']})
+                if isinstance(numero, (int, float)):
+                    valor = min(parametro.get('maximum', numero), max(parametro.get('minimum', numero), numero))
+            if len(caminho) == 1:
+                dados[caminho[0]] = valor
+            else:
+                dados.setdefault(caminho[0], {})[caminho[1]] = valor
+        if not dados:
+            _erro('Informe o que mudar: %s.' % ', '.join(ESTILOS[tipo]))
+        if 'focoImagem' in dados:
+            dados['focoImagem'] = {'x': 0.5, 'y': 0.5, **bloco['d'].get('focoImagem', {}), **dados['focoImagem']}
+        for grupo in estilos.COM_ATIVO:
+            if grupo in dados and grupo in ESTILOS_COM_ATIVO.get(tipo, ()):
+                dados[grupo].setdefault('ativo', True)
+        self._preparar(slide, bloco, dados, novo=False)
+        return 'Estilo do bloco %s alterado.' % bloco['i']
+
+    def _cmd_aparencia_bloco(self, args):
+        slide, bloco = self._bloco(args.pop('bloco'), args.pop('slide', None))
+        campos = {'borda': 'borda', 'cor_secundaria': 'corSecundaria', 'alinhamento': 'alinhamento',
+                  'alinhamento_vertical': 'alinhamentoVertical', 'espaco': 'espaco'}
+        novo = {}
+        for nome, valor in args.items():
+            if nome not in campos:
+                _erro('Ajuste desconhecido: %s. Ajustes: %s.' % (nome, ', '.join(campos)))
+            if nome in ('borda', 'cor_secundaria'):
+                valor = _cor(valor)
+            elif nome.startswith('alinhamento'):
+                valor = estilos.EM_INGLES.get(_simples(valor), valor)
+            novo[campos[nome]] = valor
+        if not novo:
+            _erro('Informe o que mudar: %s.' % ', '.join(campos))
+        self._aparencia(bloco, novo)
+        return 'Aparência do bloco %s alterada.' % bloco['i']
+
+    def _cmd_fundo_do_slide(self, args):
+        ref = args.pop('slide', None)
+        if not args:
+            _erro('Informe cor, opacidade, desfoque ou texto.')
+        antes = self._slide(ref)['d'].get('fundo') or {}
+        fundo = {**antes, **args}
+        if 'cor' in args:
+            fundo.update(cor=_cor(args['cor']), tipo='cor')
+        fundo.setdefault('tipo', 'cor')
+        return self._cmd_configurar_slide({'slide': ref, 'config': {'fundo': fundo}})
+
+    def _cmd_animacao_do_slide(self, args):
+        ref = args.pop('slide', None)
+        campos = {'modo': 'mode', 'entrada': 'appearStyle', 'destaque': 'spotlightStyle', 'velocidade': 'speed'}
+        if not args or any(n not in campos for n in args):
+            _erro('Informe: %s.' % ', '.join(campos))
+        antes = self._slide(ref)['d'].get('animacao') or {}
+        animacao = {**antes, **{campos[n]: v for n, v in args.items()}}
+        animacao.setdefault('mode', 'spotlight' if 'destaque' in args else 'reveal')
+        return self._cmd_configurar_slide({'slide': ref, 'config': {'animacao': animacao}})
+
+    def _cmd_texto_do_slide(self, args):
+        ref = args.pop('slide', None)
+        campos = {'escala': 'escalaTexto', 'espacamento': 'espacamento'}
+        if not args or any(n not in campos for n in args):
+            _erro('Informe escala ou espacamento.')
+        return self._cmd_configurar_slide({'slide': ref, 'config': {campos[n]: v for n, v in args.items()}})
+
+    def _cmd_aparencia_da_aula(self, args):
+        campos = {'cor_de_destaque': 'acento', 'escala_do_conteudo': 'escalaConteudo',
+                  'cantos_arredondados': 'raio', 'espaco_entre_blocos': 'espaco', 'margem': 'margem'}
+        if not args or any(n not in campos for n in args):
+            _erro('Informe: %s.' % ', '.join(campos))
+        config = {campos[n]: v for n, v in args.items()}
+        if 'acento' in config:
+            config['acento'] = _cor(config['acento'])
+        return self._cmd_configurar_aula({'config': config})
+
     def _cmd_adicionar_caixa(self, args):
         return self._adicionar('caixa', args, args.pop('slide', None))
 
@@ -823,7 +1098,7 @@ class Projeto:
             _erro('Tipo "%s" não existe. Tipos: %s.' % (tipo, ', '.join(TIPOS)))
         slide = self._slide(ref)
         bloco = {'i': self._novo_id(), 'T': tipo, 'd': {}}
-        dados = {k: v for k, v in dados.items() if v is not None}
+        dados = _apelidos_de_campo(tipo, {k: v for k, v in dados.items() if v is not None})
         self._preparar(slide, bloco, dados, novo=True)
         self._aparencia(bloco, aparencia)
         slide['blocos'].append(bloco)
@@ -834,7 +1109,7 @@ class Projeto:
     def _cmd_alterar_bloco(self, args):
         ident, ref, aparencia = args.pop('bloco'), args.pop('slide', None), args.pop('aparencia', None)
         slide, bloco = self._bloco(ident, ref)
-        dados = _juntar_dados(args)
+        dados = _apelidos_de_campo(bloco['T'], _juntar_dados(args))
         if not dados and not aparencia:
             _erro('Informe em dados ou em aparencia o que mudar.')
         if dados:
@@ -1076,6 +1351,10 @@ _EM_INGLES = {'red': 'vermelho', 'blue': 'azul', 'dark blue': 'azul escuro', 'li
               'black': 'preto', 'white': 'branco', 'gray': 'cinza', 'grey': 'cinza'}
 
 
+ESTILOS_COM_ATIVO = {t: {c[0] for c, _ in campos.values() if len(c) == 2 and c[1] == 'ativo'}
+                     for t, campos in ESTILOS.items()}
+
+
 def _cor(valor):
     nome = _simples(valor)
     if re.fullmatch(r'#[0-9a-f]{6}', nome):
@@ -1089,6 +1368,41 @@ def _cor(valor):
 def _escura(cor):
     r, g, b = (int(cor[i:i + 2], 16) for i in (1, 3, 5))
     return 0.299 * r + 0.587 * g + 0.114 * b < 128
+
+
+def conferir(comando, args, pedido, antes, depois):
+    """A mudança tem de ser a que o professor pediu. Levanta ValueError; devolve a frase do que mudou."""
+    frase = _simples(precisao.frase_do_professor(pedido))
+    if antes == depois:
+        _erro('Nada mudou no slide: talvez ele já esteja assim.')
+    mudados = [(a, d) for a, d in zip(antes['blocos'], depois['blocos']) if a != d]
+    if len(antes['blocos']) != len(depois['blocos']) or len(mudados) > 1:
+        _erro('A mudança mexeria em mais de um bloco.')
+    for campo in ('texto', 'titulo', 'para'):  # o modelo não pode inventar o texto novo
+        if campo in args and _simples(str(args[campo])).strip(' .') not in frase:
+            _erro('O texto "%s" não está no seu pedido. Escreva-o entre aspas.' % args[campo])
+    if 'de' in args and _simples(str(args['de'])).strip(' .') not in frase:
+        _erro('O trecho "%s" não está no seu pedido.' % args['de'])
+    if comando == 'cor_da_borda' and not re.search(r'borda|contorn|moldura', frase):
+        _erro('O pedido não fala em borda. Diga o que deve ganhar a cor.')
+    a, d = mudados[0] if mudados else ({'d': {}}, {'d': {}})
+    velhos, novos = a['d'].get('itens') or [], d['d'].get('itens') or []
+    if comando == 'remover_item':
+        saiu = next((i for i, item in enumerate(velhos) if i >= len(novos) or novos[i] != item), 0)
+        return 'Item %d removido: "%s".' % (saiu + 1, velhos[saiu])
+    if comando == 'trocar_item':
+        trocados = [(i, v, n) for i, (v, n) in enumerate(zip(velhos, novos)) if v != n]
+        return 'Item %d: "%s" virou "%s".' % (trocados[0][0] + 1, trocados[0][1], trocados[0][2])
+    if comando == 'adicionar_item':
+        return 'Item acrescentado: "%s".' % args['texto']
+    if comando == 'trocar_trecho':
+        return 'Trocado "%s" por "%s".' % (args['de'], args['para'])
+    return {'mudar_titulo': lambda: 'Título mudado para "%s".' % args['titulo'],
+            'numerar_lista': lambda: 'Lista numerada com %s.' % args['com'],
+            'alinhar': lambda: 'Bloco %s alinhado: %s.' % (d['T'], args['lado']),
+            'cor_da_borda': lambda: 'Borda %s no bloco %s.' % (args['cor'], d['T']),
+            'cor_do_titulo': lambda: 'Título do bloco %s na cor %s.' % (d['T'], args['cor']),
+            'tamanho_da_letra': lambda: 'Letras do slide %s.' % (args['mudanca'] + 'es')}[comando]()
 
 
 def _ajustar_caixa(dados):
@@ -1130,6 +1444,14 @@ def _vizinhos(d):
             if not d.get('dirigido', True):
                 viz[a['para']].append(a['de'])
     return viz
+
+
+def _apelidos_de_campo(tipo, dados):
+    """Modelos pequenos chamam o texto de "conteudo"."""
+    if tipo in ('texto', 'caixa', 'citacao') and 'conteudo' in dados and 'texto' not in dados:
+        dados = dict(dados)
+        dados['texto'] = dados.pop('conteudo')
+    return dados
 
 
 def _percurso(d):

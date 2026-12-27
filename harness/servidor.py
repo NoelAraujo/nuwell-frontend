@@ -14,7 +14,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import agente
+from . import agente, tarefas
+from .conexao import Conexao
 from .ollama import Cancelamento, Cliente, ErroOllama
 
 PASTA = Path(__file__).resolve().parent.parent
@@ -49,6 +50,34 @@ class ProjetoProtegido:
 
     def ferramentas(self):
         return self._chamar('ferramentas')
+
+    def resumo_fino(self):
+        return self._chamar('resumo_fino')
+
+    def aplicar_fino(self, comando, args, pedido):
+        return self._chamar('aplicar_fino', comando, args, pedido)
+
+    def definir_trava(self, ligar):
+        if hasattr(self.projeto, 'definir_trava'):  # o projeto falso dos testes não tem
+            self._chamar('definir_trava', ligar)
+
+    def blocos_do_slide(self, ref=None):
+        return self._chamar('blocos_do_slide', ref)
+
+    def dados_para_consulta(self):
+        return self._chamar('dados_para_consulta')
+
+    def numero_atual(self):
+        return self._chamar('numero_atual')
+
+    def percurso(self, dados, algoritmo):
+        return self._chamar('percurso', dados, algoritmo)
+
+    def definir_atual(self, ident):
+        return self._chamar('definir_atual', ident)
+
+    def definir_alvo(self, tipo):
+        return self._chamar('definir_alvo', tipo)
 
     def executar(self, nome, args):
         return self._chamar('executar', nome, args)
@@ -202,7 +231,7 @@ class Aplicacao:
             except Exception:
                 return self.fabrica(sessao.projeto.projeto.ndjson())
 
-    def iniciar(self, opcoes, nome=None):
+    def iniciar(self, opcoes, nome=None, todos=False):
         with self.trava:
             sessao = self._sessao(nome)
             self._exigir_parado(sessao)
@@ -229,8 +258,9 @@ class Aplicacao:
                 emitir('fim', estado='cancelado', mensagem='O pedido foi cancelado antes de chegar a sua vez.')
                 return
             try:
-                agente.executar(projeto, emitir=emitir, cancelamento=execucao.cancelamento,
-                                cliente=self.cliente, **opcoes)
+                rodar_agente = agente.executar_em_todos if todos else agente.executar
+                rodar_agente(projeto, emitir=emitir, cancelamento=execucao.cancelamento,
+                             cliente=self.cliente, **opcoes)
             except BaseException as erro:
                 if not execucao.terminou.is_set():
                     execucao.emitir('fim', estado='erro', mensagem='Ocorreu um erro interno no harness: %s' % erro)
@@ -261,6 +291,23 @@ class Aplicacao:
             sessao.anteriores = []
             sessao.atual = None
             return sessao
+
+    def aplicar_proposta(self, mudancas, nome=None):
+        """Grava o que a pessoa aprovou na conversa. Não usa o modelo."""
+        if not isinstance(mudancas, list) or not mudancas or not all(isinstance(m, dict) for m in mudancas[:200]):
+            raise ErroHTTP(400, 'Não há mudanças para aplicar.')
+        with self.trava:
+            sessao = self._sessao(nome)
+            self._exigir_parado(sessao)
+            anterior = self._copiar(sessao)
+            try:
+                feitas = tarefas.aplicar(sessao.projeto, mudancas[:200])
+            except ValueError as erro:
+                raise ErroHTTP(400, str(erro))
+            if not feitas:
+                raise ErroHTTP(409, 'O texto do slide mudou desde a proposta. Peça uma nova.')
+            sessao.anteriores = (sessao.anteriores + [anterior])[-MAX_DESFAZER:]
+        return {'ok': True, 'feitas': feitas}
 
     def desfazer(self, nome=None):
         with self.trava:
@@ -316,6 +363,20 @@ class Aplicacao:
                 raise ErroHTTP(500, 'Não foi possível salvar o projeto: %s.' % (erro.strerror or erro))
         return {'ok': True, 'slug': slug, 'caminho': str(destino)}
 
+    def conectar(self, corpo):
+        with self.trava:
+            if any(x.rodando() for x in self.sessoes.values()):
+                raise ErroHTTP(409, 'Há um pedido em andamento. Espere terminar antes de trocar a conexão.')
+        try:
+            if corpo.get('esquecer'):
+                self.cliente.esquecer(corpo['esquecer'])
+                modelos = []
+            else:
+                modelos = self.cliente.trocar(corpo.get('provedor'), corpo.get('porta'), corpo.get('chave'))
+        except ErroOllama as erro:
+            raise ErroHTTP(400, str(erro))
+        return dict(self.cliente.descrever(), modelos=len(modelos))
+
     def estado(self, nome=None):
         ollama = {'ok': False, 'url': self.cliente.url, 'versao': None, 'erro': None}
         modelos = []
@@ -340,6 +401,16 @@ def _numero(corpo, chave, padrao, minimo, maximo, tipo):
             or (tipo is int and valor != int(valor)):
         raise ErroHTTP(400, 'O campo "%s" precisa ser um número entre %s e %s.' % (chave, minimo, maximo))
     return tipo(valor)
+
+
+def _contexto_da_conversa(corpo):
+    historico = [{'pergunta': str(h.get('pergunta', ''))[:2000], 'resposta': str(h.get('resposta', ''))[:3000]}
+                 for h in (corpo.get('historico') or [])[-4:] if isinstance(h, dict)]
+    termometro = [{'slide': t['slide'], 'nivel': str(t.get('nivel', '')), 'motivo': str(t.get('motivo', ''))[:200],
+                   'score': t['score'] if isinstance(t.get('score'), (int, float)) else 0}
+                  for t in (corpo.get('termometro') or [])[:500]
+                  if isinstance(t, dict) and type(t.get('slide')) is int]
+    return {'conversa': corpo.get('conversa') is True, 'historico': historico, 'termometro': termometro}
 
 
 def _opcoes(corpo):
@@ -414,6 +485,8 @@ class Pedido(BaseHTTPRequestHandler):
         nome = parse_qs(url.query).get('sessao', [None])[0]
         if caminho == '/api/estado':
             self._json(200, self.app.estado(nome))
+        elif caminho == '/api/conexao':
+            self._json(200, self.app.cliente.descrever())
         elif caminho == '/api/aula':
             projeto = self.app.sessao(nome).projeto
             with projeto.trava:
@@ -506,16 +579,21 @@ class Pedido(BaseHTTPRequestHandler):
         cancelar = re.fullmatch(r'/api/execucoes/(\w+)/cancelar', caminho)
         nome = corpo.get('sessao')
         if caminho == '/api/execucoes':
-            self._json(201, {'id': self.app.iniciar(_opcoes(corpo), nome).id})
+            self._json(201, {'id': self.app.iniciar(dict(_opcoes(corpo), **_contexto_da_conversa(corpo)), nome,
+                                             corpo.get('todos') is True).id})
         elif cancelar:
             execucao = self.app.buscar(cancelar.group(1))
             self.app.cancelar(execucao)
             self._json(200, {'ok': True, 'estado': execucao.estado})
+        elif caminho == '/api/conexao':
+            self._json(200, self.app.conectar(corpo))
         elif caminho == '/api/aula/carregar':
             sessao = self.app.carregar(corpo.get('ndjson'), corpo.get('slide'), nome)
             self._json(200, {'ok': True, 'resumo': sessao.projeto.resumo()})
         elif caminho == '/api/aula/nova':
             self._json(200, {'ok': True, 'resumo': self.app.nova(nome).projeto.resumo()})
+        elif caminho == '/api/aula/aplicar':
+            self._json(200, self.app.aplicar_proposta(corpo.get('mudancas'), nome))
         elif caminho == '/api/aula/desfazer':
             self._json(200, {'ok': True, 'resumo': self.app.desfazer(nome).projeto.resumo()})
         elif caminho == '/api/aula/salvar':
@@ -537,7 +615,7 @@ def criar_servidor(porta=PORTA, fabrica=None, cliente=None, raiz=None, web=None,
     """`fabrica(texto_ndjson=None)` cria um Projeto; o padrão é harness.blocos.Projeto."""
     if fabrica is None:
         from .blocos import Projeto as fabrica
-    app = Aplicacao(fabrica, cliente or Cliente(), raiz or PASTA, web or PASTA / 'web', simultaneas)
+    app = Aplicacao(fabrica, Conexao(cliente=cliente), raiz or PASTA, web or PASTA / 'web', simultaneas)
     servidor = Servidor(('127.0.0.1', porta), Pedido)
     servidor.app = app
     return servidor

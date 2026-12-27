@@ -141,7 +141,7 @@ class TesteAgente(Base):
         agente.executar(self.projeto, 'Crie uma aula.', modelo,
                         lambda tipo, **c: eventos.append(dict(c, tipo=tipo)), Cancelamento(),
                         Cliente(self.falso.url), **opcoes)
-        return eventos
+        return [e for e in eventos if e['tipo'] not in ('etapa', 'tokens')]
 
     def test_caminho_feliz_e_erro_devolvido_ao_modelo(self):
         eventos = self.rodar([[fala('hum', 'thinking'), chamada('adicionar_texto'), FIM],

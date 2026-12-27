@@ -2,6 +2,7 @@
 import json
 import re
 
+from . import consultas, globais, precisao, tarefas
 from .ollama import Cancelado, ErroOllama, sem_ferramentas
 
 MAX_VOLTAS = 20
@@ -46,9 +47,12 @@ def _repartir(projeto, pedido, slides_antes, emitir):
         emitir('aula', resumo=projeto.resumo())
 
 
-SO_DESIGN = ('colorir', 'estilo_da_caixa', 'organizar_em_colunas', 'mudar_tema', 'mudar_transicao')
+SO_DESIGN = ('colorir', 'organizar_em_colunas', 'mudar_tema', 'mudar_transicao', 'aparencia_bloco',
+             'fundo_do_slide', 'animacao_do_slide', 'texto_do_slide', 'aparencia_da_aula')
 DE_DESIGN = SO_DESIGN + ('ver_aula', 'mover', 'remover_bloco', 'remover_slide')
-_PEDE_DESIGN = re.compile(r'\b(mov[ae]|reorden|de lugar|cor\b|cores|fundo|colunas?|tema|transi|estilo|remov|apag)', re.I)
+_PEDE_DESIGN = re.compile(r'\b(mov[ae]|reorden|de lugar|cor\b|cores|fundo|colunas?|tema|transi|estilo|remov|apag'
+                          r'|deix|zebr|bordas?\b|alinh|centraliz|tamanho|maior|menor|marcador|numer|orienta|horizontal'
+                          r'|vertical|paleta|gr[aá]fico|anima|margem|margens|cantos|espa[cç]|destaque|mostr|ocult|escond)', re.I)
 _PEDE_TEXTO = re.compile(r'\b(adicion|cri[ae]|acrescent|escrev|inclu|explique|monte|troque o t|reescrev|corrij|resum)', re.I)
 
 
@@ -57,7 +61,8 @@ def _escolher_ferramentas(todas, pedido):
     do_professor = pedido.split('Pedido do professor:')[-1].split('\n')[0]
     so_design = _PEDE_DESIGN.search(do_professor) and not _PEDE_TEXTO.search(do_professor)
     nome = lambda f: f['function']['name']
-    escolhidas = [f for f in todas if (nome(f) in DE_DESIGN if so_design else nome(f) not in SO_DESIGN)]
+    escolhidas = [f for f in todas if (nome(f) in DE_DESIGN or nome(f).startswith('estilo_') if so_design
+                  else nome(f) not in SO_DESIGN and not nome(f).startswith('estilo_'))]
     return escolhidas or todas
 
 
@@ -168,13 +173,124 @@ def _foto(projeto):
         return None
 
 
+_OUTROS_SLIDES = re.compile(r'\b(slides\b|(um|novo|outro|mais um) slide|slide \d|todos|todas|toda a (aula|apresenta))', re.I)
+
+
+def _so_o_slide_atual(pedido):
+    """O pedido veio do editor, com um slide aberto, e não fala de outros slides."""
+    frase = precisao.frase_do_professor(pedido)
+    return bool(re.search(r'professor está no slide \d', pedido)) and not _OUTROS_SLIDES.search(frase)
+
+
+def _itens(projeto):
+    """Os itens das listas do slide atual."""
+    if not hasattr(projeto, 'resumo_fino'):
+        return []
+    try:
+        return [i for b in projeto.resumo_fino() for i in b.get('itens') or []]
+    except ValueError:
+        return []
+
+
+def _ajuste_fino(projeto, pedido, modelo, emitir, cancelamento, cliente, comando, alvo):
+    """Tenta a ação escolhida; se a conferência recusar, pergunta de novo sem ela. Nada fica pela metade."""
+    recusadas, primeiro = [], None
+    while comando and len(recusadas) < 3:
+        emitir('etapa', nome='preparando')
+        projeto.definir_alvo(alvo)
+        slide = json.dumps(projeto.resumo_fino(), ensure_ascii=False)
+        args = precisao.valores(cliente, cancelamento, modelo, comando, pedido, slide)
+        cancelamento.conferir()
+        emitir('etapa', nome='conferindo')
+        try:
+            feito = projeto.aplicar_fino(comando, args, pedido)
+        except (ValueError, KeyError, TypeError) as problema:
+            primeiro = primeiro or (comando, args, 'Faltou um valor no pedido.'
+                                    if isinstance(problema, KeyError) else str(problema))
+            recusadas.append(comando)
+            comando, alvo = precisao.classificar(cliente, cancelamento, modelo, pedido, recusadas, _itens(projeto))
+            continue
+        emitir('ferramenta', nome=comando, args=args)
+        emitir('resultado', nome=comando, ok=True, texto=feito)
+        emitir('aula', resumo=projeto.resumo())
+        emitir('resposta', texto=feito)
+        return 'concluido', feito
+    comando, args, motivo = primeiro
+    emitir('ferramenta', nome=comando, args=args)
+    emitir('resultado', nome=comando, ok=False, texto='Erro: ' + motivo)
+    return 'erro', 'Não fiz o ajuste, e nada mudou. ' + motivo
+
+
+class _Contador:
+    """Repassa o cliente e avisa quantos pedaços o modelo já escreveu."""
+
+    def __init__(self, cliente, emitir):
+        self.cliente, self.emitir, self.total = cliente, emitir, 0
+
+    def __getattr__(self, nome):
+        return getattr(self.cliente, nome)
+
+    def chat(self, corpo, cancelamento):
+        for pedaco in self.cliente.chat(corpo, cancelamento):
+            m = pedaco.get('message') or {}
+            if m.get('content') or m.get('thinking') or m.get('tool_calls'):
+                self.total += 1
+                if self.total % 4 == 1:
+                    self.emitir('tokens', total=self.total)
+            yield pedaco
+
+
+def executar_em_todos(projeto, pedido, modelo, emitir, cancelamento, cliente, **opcoes):
+    """O mesmo pedido em cada slide, um de cada vez. A falha de um não para os outros."""
+    frase = precisao.frase_do_professor(pedido)
+    if opcoes.get('conversa') or globais.interpretar(frase) or (globais.no_catalogo(frase) or ({'escopo': ''},))[0]['escopo'] in ('aula', 'editor') or tarefas.reconhecer(frase)[0] == 'conversa':  # pergunta se responde uma vez
+        return executar(projeto, pedido, modelo, emitir, cancelamento, cliente, **opcoes)
+    emitir('inicio', modelo=modelo, pedido=pedido)
+    slides = [s['id'] for s in projeto.resumo().get('slides') or []]
+    mudados, falhas, estado, mensagem = 0, 0, 'concluido', ''
+    for n, ident in enumerate(slides, 1):
+        if cancelamento.cancelado:
+            estado = 'cancelado'
+            break
+        antes = _foto(projeto)
+        projeto.definir_atual(ident)
+        emitir('slide', slide=n, de=len(slides), situacao='analisando')
+        fim = {}
+
+        def repassar(tipo, **campos):
+            if tipo == 'fim':
+                fim.update(campos)
+            elif tipo != 'inicio':
+                emitir(tipo, **campos)
+
+        executar(projeto, 'O professor está no slide %d de %d.\n\nPedido do professor: %s' % (n, len(slides), frase),
+                 modelo, repassar, cancelamento, cliente, **opcoes)
+        mudou = _foto(projeto) != antes
+        mudados += mudou
+        # Um slide sem o que o pedido muda não é falha: ele só fica como estava.
+        ruim = fim.get('estado') in ('erro', 'limite') and 'O slide atual não tem' not in fim.get('mensagem', '')
+        falhas += ruim
+        emitir('slide', slide=n, de=len(slides), situacao='alterado' if mudou else 'falhou' if ruim else 'igual')
+        if fim.get('estado') == 'cancelado':
+            estado = 'cancelado'
+            break
+        if ruim and not mudados and falhas >= 3:  # nada funciona: não insiste em 50 slides
+            estado, mensagem = 'erro', fim.get('mensagem', '') + ' '
+            break
+    mensagem += '%d slide(s) alterado(s) e %d com falha.' % (mudados, falhas)
+    emitir('fim', estado=estado, mensagem=mensagem)
+    return estado
+
+
 def executar(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar=False, temperatura=0.5,
-             contexto=8192, max_voltas=MAX_VOLTAS):
+             contexto=8192, max_voltas=MAX_VOLTAS, conversa=False, historico=(), termometro=()):
     """Roda uma execução completa. `emitir(tipo, **campos)` recebe os eventos; o último é sempre `fim`."""
     emitir('inicio', modelo=modelo, pedido=pedido)
+    cliente = _Contador(cliente, emitir)
     try:
         estado, mensagem = _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar,
-                                  temperatura, contexto, max_voltas)
+                                  temperatura, contexto, max_voltas, conversa, list(historico),
+                                  list(termometro))
     except Cancelado:
         estado, mensagem = 'cancelado', 'A execução foi cancelada. O que já foi montado continua na aula.'
     except _Limite as erro:
@@ -187,7 +303,174 @@ def executar(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar=Fals
     return estado
 
 
-def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, temperatura, contexto, max_voltas):
+def _global(projeto, frase, emitir):
+    """Configuração da apresentação inteira. None quando o pedido não é disso."""
+    # Se o slide tem o bloco que a frase cita, a opção é do bloco, não da apresentação.
+    tipos = _tipos(projeto)
+    do_bloco = globais.no_catalogo(frase, tipos)
+    if do_bloco and do_bloco[0]['escopo'] == 'bloco' and do_bloco[0]['bloco'] in tipos:
+        return _opcao(projeto, frase, emitir)
+    achado = globais.interpretar(frase)
+    if not achado:
+        return _opcao(projeto, frase, emitir)
+    config, ditos = achado
+    if config is None:
+        return 'erro', ditos
+    relogio = config.get('cfg', {}).get('cronometro', {})
+    if isinstance(relogio.get('segundos'), tuple):
+        atual = projeto.dados_para_consulta()['cabecalho'].get('cfg', {}).get('cronometro', {}).get('segundos', 300)
+        relogio['segundos'] = min(max(atual + relogio['segundos'][1], 1), globais.MAXIMO_DO_RELOGIO)
+    emitir('etapa', nome='aplicando')
+    emitir('ferramenta', nome='configurar_aula', args={'config': config})
+    try:
+        texto = str(projeto.executar('configurar_aula', {'config': json.loads(json.dumps(config))}))
+    except ValueError as problema:
+        emitir('resultado', nome='configurar_aula', ok=False, texto=str(problema))
+        return 'erro', str(problema)
+    emitir('resultado', nome='configurar_aula', ok=True, texto=texto)
+    emitir('aula', resumo=projeto.resumo())
+    return 'concluido', 'Configurei a apresentação: %s.' % ', '.join(ditos)
+
+
+def _tipos(projeto):
+    # O servidor entrega o projeto embrulhado (ProjetoProtegido): só os métodos existem.
+    try:
+        return {b.get('T') for b in projeto.blocos_do_slide(None)}
+    except (ValueError, IndexError, AttributeError):  # apresentação vazia
+        return set()
+
+
+def _dito(opcao, valor, frase):
+    """A palavra que o professor usou, e não o código gravado (um #hex, milissegundos)."""
+    palavras = [p for p, v in opcao.get('valores', {}).items() if v == valor]
+    dita = next((p for p in palavras if p in globais._simples(frase)), palavras[0] if palavras else None)
+    return dita or str(valor)
+
+
+def _opcao(projeto, frase, emitir):
+    """Qualquer outra opção do catálogo. None quando o pedido não é de nenhuma."""
+    achado = globais.no_catalogo(frase, _tipos(projeto))
+    if not achado:
+        return None
+    opcao, valor = achado
+    emitir('etapa', nome='aplicando')
+    dito = {True: 'ligado', False: 'desligado'}.get(valor) if opcao['tipo'] == 'liga' else \
+        None if isinstance(valor, tuple) else _dito(opcao, valor, frase)
+    if opcao['escopo'] == 'editor':
+        emitir('preferencia', id=opcao['id'], valor=list(valor) if isinstance(valor, tuple) else valor)
+    else:
+        try:
+            nome, args = globais.aplicar_opcao(projeto, opcao, valor)
+        except ValueError as problema:
+            return 'erro', str(problema)
+        emitir('ferramenta', nome=nome, args=args)
+        emitir('resultado', nome=nome, ok=True, texto='Feito.')
+        emitir('aula', resumo=projeto.resumo())
+    return 'concluido', 'Ajustei %s%s.' % (opcao['rotulo'], ': %s' % dito if dito else '')
+
+
+def _tarefa(projeto, pedido, modelo, emitir, cancelamento, cliente, temperatura, contexto,
+            conversa, historico, termometro):
+    """Atividade, revisão, slide novo ou conversa. None quando o pedido é de outro tipo."""
+    frase = precisao.frase_do_professor(pedido)
+    nome, detalhe = ('conversa', None) if conversa else tarefas.reconhecer(frase)
+    if nome is None:
+        return None
+    if nome == 'conversa':  # a tela mostra só o diálogo, sem acompanhamento de edição
+        emitir('modo', conversa=True)
+    emitir('etapa', nome='preparando')
+
+    def rodar(comando, args):
+        emitir('etapa', nome='aplicando')
+        emitir('ferramenta', nome=comando, args=args)
+        texto = str(projeto.executar(comando, json.loads(json.dumps(args))))
+        emitir('resultado', nome=comando, ok=True, texto=texto)
+        emitir('aula', resumo=projeto.resumo())
+
+    def propor(mudancas, frase_final):
+        emitir('proposta', slide=projeto.numero_atual(), mudancas=mudancas)
+        emitir('resposta', texto=frase_final)
+
+    try:
+        if nome == 'atividade':
+            comando, args, aviso = tarefas.atividade(projeto, cliente, cancelamento, modelo, detalhe, frase)
+            cancelamento.conferir()
+            rodar(comando, args)
+            return 'concluido', ('A atividade foi criada. ' + aviso).strip()
+        if nome == 'slide_novo':
+            comandos = tarefas.slide_novo(projeto, cliente, cancelamento, modelo, frase)
+            cancelamento.conferir()
+            projeto.definir_trava(False)
+            antes = len(projeto.resumo().get('slides') or [])
+            for comando, args in comandos:
+                rodar(comando, args)
+            _repartir(projeto, pedido, antes, emitir)
+            return 'concluido', 'O slide novo foi criado. Leia o texto antes de usar em aula.'
+        if nome == 'qual':
+            emitir('modo', conversa=True)
+            emitir('resposta', texto='Você quer traduzir o texto dos slides para %s ou mudar o idioma dos menus '
+                                     'do editor? Para os slides, diga "traduza este slide para %s".'
+                                     % (detalhe, detalhe.split()[0]))
+            return 'concluido', 'Nada foi alterado.'
+        if nome == 'traduzir':
+            mudancas = tarefas.traduzir(cliente, cancelamento, modelo, projeto.blocos_do_slide(None), detalhe)
+            cancelamento.conferir()
+            if not mudancas:
+                return 'erro', 'Não consegui traduzir este slide, e nada mudou.'
+            propor(mudancas, 'Confira a tradução para %s antes de aplicar.' % detalhe)
+            return 'concluido', 'Nada foi alterado ainda.'
+        if nome == 'revisar':
+            mudancas = tarefas.revisar(cliente, cancelamento, modelo, projeto.blocos_do_slide(None), detalhe)
+            cancelamento.conferir()
+            if not mudancas:
+                return 'concluido', 'O modelo não encontrou o que corrigir, e nada mudou.'
+            if detalhe == 'conteudo':  # fato errado o modelo pode inventar: quem decide é a pessoa
+                propor(mudancas, 'Confira a correção proposta antes de aplicar.')
+                return 'concluido', 'Há uma proposta de correção. Nada foi alterado ainda.'
+            emitir('etapa', nome='aplicando')
+            feitas = tarefas.aplicar(projeto, mudancas)
+            emitir('aula', resumo=projeto.resumo())
+            return 'concluido', 'Revisão feita: ' + ' '.join(
+                '"%s" virou "%s".' % (m['antes'][:80], m['depois'][:80]) for m in mudancas[:feitas])
+        ajuda = tarefas.ajuda(frase)
+        if ajuda:
+            emitir('resposta', texto=ajuda)
+            return 'concluido', 'Nada foi alterado.'
+        pronta = consultas.responder(projeto, frase, termometro)
+        if pronta:
+            emitir('resposta', texto=pronta)
+            return 'concluido', 'Nada foi alterado.'
+        if tarefas.sobre_o_termometro(frase):
+            emitir('resposta', texto=tarefas.relatorio(termometro))
+            return 'concluido', 'Nada foi alterado.'
+        if tarefas.propor(frase):
+            mudancas = tarefas.reescrever(cliente, cancelamento, modelo, projeto.blocos_do_slide(None),
+                                          frase, historico)
+            cancelamento.conferir()
+            if mudancas:
+                propor(mudancas, 'Esta é a minha proposta. Peça ajustes ou aplique no slide.')
+                return 'concluido', 'Nada foi alterado ainda.'
+            emitir('resposta', texto='O modelo não conseguiu propor um texto diferente. Diga o que mudar, ou '
+                                     'troque de modelo nas opções.')
+            return 'concluido', 'Nada foi alterado.'
+        emitir('etapa', nome='lendo')
+        corpo = {'model': modelo, 'think': False,
+                 'messages': tarefas.mensagens_da_conversa(projeto, frase, historico, termometro),
+                 'options': {'num_ctx': contexto, 'temperature': temperatura, 'num_predict': 700}}
+        escreveu = False
+        for pedaco in cliente.chat(corpo, cancelamento):
+            texto = (pedaco.get('message') or {}).get('content')
+            if texto:
+                escreveu = True
+                emitir('resposta', texto=texto)
+        return ('concluido', 'Nada foi alterado.') if escreveu else ('erro', 'O modelo não respondeu.')
+    except ValueError as problema:
+        return 'erro', str(problema)
+
+
+def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, temperatura, contexto, max_voltas,
+           conversa, historico, termometro):
+    emitir('etapa', nome='entendendo')
     capacidades = cliente.capacidades(modelo)
     cancelamento.conferir()
     if capacidades and 'tools' not in capacidades:
@@ -200,7 +483,32 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
             projeto.permitir_arquivos(pedido)
         except AttributeError:  # projeto sem arquivos, como o falso dos testes
             pass
+    if hasattr(projeto, 'definir_trava'):
+        projeto.definir_trava(_so_o_slide_atual(pedido))
+    if getattr(cliente, 'formato_fixo', False) and projeto.resumo().get('slides') and hasattr(projeto, 'aplicar_fino'):
+        frase = precisao.frase_do_professor(pedido)
+        feito = None if conversa else _global(projeto, frase, emitir)
+        if feito:
+            return feito
+        if historico and precisao.depende_do_anterior(frase):
+            completa = precisao.completar(cliente, cancelamento, modelo, historico, frase)
+            pedido = pedido.replace(frase, completa)
+            emitir('entendido', pedido=completa)
+        feito = _tarefa(projeto, pedido, modelo, emitir, cancelamento, cliente, temperatura, contexto,
+                        conversa, historico, termometro)
+        if feito:
+            return feito
+        comando, alvo = precisao.classificar(cliente, cancelamento, modelo, pedido, itens=_itens(projeto))
+        cancelamento.conferir()
+        if comando:
+            return _ajuste_fino(projeto, pedido, modelo, emitir, cancelamento, cliente, comando, alvo)
+    emitir('etapa', nome='lendo')
     ferramentas = _escolher_ferramentas(projeto.ferramentas(), pedido)
+    so_altera = (getattr(cliente, 'formato_fixo', False) and bool(projeto.resumo().get('slides'))
+                 and not precisao.pede_coisa_nova(pedido))
+    if so_altera:  # sem pedir nada novo, o modelo não recebe como criar
+        ferramentas = [f for f in ferramentas
+                       if not f['function']['name'].startswith(('adicionar_', 'novo_'))]
     conteudo = pedido
     if projeto.resumo().get('slides'):
         conteudo = ('Aula atual (continue a partir dela, sem recriar o que já existe):\n%s\n\nPedido: %s'
@@ -213,9 +521,11 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
 
     voltas, protecao, vazias = [], _Protecao(), 0
     cortes = 0
+    alterou = False
     slides_antes = len(projeto.resumo().get('slides') or [])
     for _ in range(max_voltas):
         cancelamento.conferir()
+        emitir('etapa', nome='preparando')
         corpo = {'model': modelo, 'messages': compactar(inicio, voltas, limite, projeto.resumo()),
                  'tools': ferramentas, 'think': pensar,
                  'options': {'num_ctx': contexto, 'temperature': temperatura,
@@ -242,9 +552,11 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
                     continue
                 raise _Limite('A resposta do modelo foi cortada por falta de espaço. Aumente o contexto ou '
                               'faça um pedido menor.')
+            if so_altera and not alterou:
+                return 'erro', 'Não consegui fazer esse pedido, e nada mudou. Tente escrever de outro jeito.'
             if texto.strip():
                 _repartir(projeto, pedido, slides_antes, emitir)
-                return 'concluido', 'A execução terminou.'
+                return 'concluido', 'A execução terminou.' if alterou else 'O modelo não mudou nada na apresentação.'
             vazias += 1
             if vazias >= 2:
                 return 'erro', 'O modelo parou de responder sem concluir. Tente de novo ou escolha outro modelo.'
@@ -269,8 +581,11 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
             emitir('ferramenta', nome=nome, args=args)
             repetida = protecao.antes(assinatura)
             erro = erro or repetida
+            if so_altera and nome.startswith(('adicionar_', 'novo_')):
+                erro = 'O pedido não pede nada novo: altere o que já existe.'
             mudou = False
             if erro is None:
+                emitir('etapa', nome='aplicando')
                 antes = _foto(projeto)
                 try:
                     resultado = str(projeto.executar(nome, json.loads(json.dumps(args))))
@@ -279,6 +594,7 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
                 except Exception as problema:  # argumento com tipo ou formato inesperado
                     erro = 'Argumentos inválidos (%s: %s).' % (type(problema).__name__, problema)
                 mudou = _foto(projeto) != antes
+                alterou = alterou or mudou
             ok = erro is None
             if not ok:
                 resultado = 'Erro: ' + erro
