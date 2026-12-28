@@ -130,6 +130,9 @@ export default defineConfig(({ mode }) => {
     },
     optimizeDeps: {
       entries: ['index.html', 'homepage/index.html'],
+      // Importados só ao abrir a janela que os usa: sem isto o Vite os descobre no meio
+      // da sessão, reotimiza e recarrega a página.
+      include: ['swiper', 'swiper/modules'],
     },
     server: { host: '127.0.0.1', port: PORTA, strictPort: true, proxy: { ...proxyAssistente, ...proxyBackend } },
     preview: { host: '127.0.0.1', port: 5191, strictPort: true, proxy: proxyBackend },
