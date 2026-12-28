@@ -5,6 +5,22 @@ from harness.blocos import Projeto, nuwell
 
 
 class Rico(unittest.TestCase):
+    def test_bancada_separada_da_previsao_e_da_resposta(self):
+        nota = r'Compare $V_C$ com a entrada.'
+        resposta = {'slides': [{'titulo': 'Carga', 'blocos': [
+            {'tipo': 'texto', 'texto': 'Preveja o pico.'},
+            {'tipo': 'cena3d', 'cena': 'elx-cena-rc', 'nota': nota},
+            {'tipo': 'texto', 'texto': 'Compare com a previsão.'}]}]}
+        projeto = Projeto()
+        pdfrico.montar(projeto, resposta, *pdfrico.pintor([]))
+        nuwell.validar_offline(projeto.ndjson())
+        self.assertEqual(len(projeto.slides), 3)
+        tela = projeto.slides[1]
+        self.assertEqual([b['T'] for b in tela['blocos']], ['titulo', 'cena3d'])
+        self.assertEqual(tela['blocos'][1]['d']['montagem']['etapas'][0]['nota'], nota)
+        self.assertEqual(tela['g']['colunas'], [100])
+        self.assertFalse(tela['g']['rolagem'])
+
     def test_json_com_barras_do_latex_sem_escapar(self):
         lido = pdfrico.ler_json('```json\n{"a": "\\vec r + \\frac{1}{2}", "b": "\\\\theta"}\n```')
         self.assertEqual(lido, {'a': '\\vec r + \\frac{1}{2}', 'b': '\\theta'})

@@ -67,6 +67,7 @@ RESUMOS = {
     'video': 'vídeo', 'relogio': 'relógio ou cronômetro', 'formas': 'diagrama de formas animado',
     'vazado': 'palavra gigante recortada sobre um fundo', 'dinamico': 'fundo animado com título',
     'comparacao': 'antes e depois', 'dispositivo': 'tela em celular ou notebook', 'objeto3d': 'modelo 3D de arquivo',
+    'movimento': 'simulação de cinemática',
     'cena3d': 'simulação 3D pronta (física, química, óptica...)', 'fonte': 'código LaTeX cru',
     'artigo': 'páginas de um artigo com trechos destacados',
 }
@@ -97,6 +98,7 @@ EXEMPLOS = {
     'dispositivo': {'aparelho': 'celular'},
     'objeto3d': {'modelo': {'arquivo': '', 'nome': 'Coração'}},
     'cena3d': {'cena': 'fis-cena-pendulo'},
+    'movimento': {'cena': 'mru'},
     'artigo': {'titulo': 'Artigo da aula'},
     'fonte': {'formato': 'latex', 'codigo': '\\begin{center}Olá\\end{center}', 'motivo': 'Trecho em LaTeX puro.'},
 }
@@ -114,6 +116,16 @@ NOTAS = {
     'objeto3d': 'modelo.arquivo só se o professor informou (modelos/x.glb); senão use "".',
     'cena3d': 'cena pronta: descrever_bloco("cena3d:fisica") lista as cenas. Disciplinas: %s.'
               % ', '.join(d['id'] for d in RAMOS['cena3d']['properties']['d']['x-nuwell-disciplinas']),
+    'movimento': 'Simulação interativa de física básica (2D em motor="formas", 3D em motor="formas3d"). '
+                 'cenas: mru, mruv, obliquo, circular, pendulo, plano-inclinado. '
+                 'estilos: classico, estroboscopico, quadro-negro, tecnico. quadriculado=true liga malha no fundo. '
+                 'reproducao="continuo" (padrão) ou "passos". '
+                 'Escolha corpo realista coerente com o contexto físico — '
+                 'parábola/voo: basquete, futebol, golfinho, aguia; '
+                 'órbita/aeroespacial: satelite-real, falcon9, aviao, helicoptero; '
+                 'rampa/plano inclinado: caixa-carga, skate, bicicleta, van, tartaruga; '
+                 'MRU/MRUV: maria-fumaca, trem-bala, formula1, esportivo, moto, navio, guepardo, zebra, cavalo, capivara, barata-real '
+                 '(também aceita vetores clássicos: esfera, bola, carrinho, barata, foguete, caixa, satelite, disco).',
     'formas': 'Cada forma tem id e base (forma, x, y, rotulo...). passos, nasce e mud animam o diagrama.',
     'equacao': 'Escreva o LaTeX sem cifrões. Gráficos em grafico, mapa de calor em heatmap.',
     'codigo': 'atividades={"typing":true} pede para os alunos digitarem o código.',
@@ -336,6 +348,7 @@ _NOMES = {f['function']['name']: f['function']['parameters'] for f in FERRAMENTA
 PROMPT = """Você monta aulas em slides chamando ferramentas, uma de cada vez.
 - Escreva em português do Brasil, com frases completas.
 - Para cada slide: novo_slide e depois os blocos (poucos, de 1 a 3 por slide).
+- Uma montagem com vários equipamentos exige aproximação e uma pergunta por etapa dentro do 3D. Use cena3d_montar ou cena3d_circuito. Reserve a tela à cena e, se útil, ao esquema. Coloque previsão e cálculo em slides separados. Use $...$ para fórmulas em nota e destaque.
 - Se pedirem vários slides, cada assunto vai num slide: chame novo_slide de novo antes do próximo assunto.
 - Use o atalho adicionar_... quando houver. Para os outros tipos (titulo, figura, citacao etc.), chame descrever_bloco antes.
 - Nunca invente arquivos, imagens ou endereços da internet.
@@ -1094,7 +1107,13 @@ class Projeto:
 
     def _cmd_adicionar_bloco(self, args):
         tipo, ref, aparencia = args.pop('tipo'), args.pop('slide', None), args.pop('aparencia', None)
-        return self._adicionar(tipo, _juntar_dados(args), ref, aparencia)
+        dados = _juntar_dados(args)
+        if tipo in ('cena3d', 'cena'):
+            dados = extensoes.cena3d.orientar(dados)
+        resultado = self._adicionar(tipo, dados, ref, aparencia)
+        if tipo in ('cena3d', 'cena'):
+            extensoes.cena3d.ampliar_palco(self._slide(ref))
+        return resultado
 
     def _cmd_adicionar_grafo_com_atividade(self, args):
         pergunta = args.pop('pergunta')

@@ -1,0 +1,178 @@
+"""Opções do bloco de simulação de cinemática (`movimento`)."""
+
+
+def _mov(nome, rotulo, aba, caminho, tipo, sinonimos, exemplos, **extra):
+    return dict(
+        id='bloco.movimento.%s' % nome,
+        rotulo=rotulo,
+        onde='Estúdio do bloco › Movimento › %s' % aba,
+        escopo='bloco',
+        bloco='movimento',
+        caminho=caminho,
+        tipo=tipo,
+        sinonimos=sinonimos,
+        exemplos=exemplos,
+        **extra,
+    )
+
+
+_CENAS = {
+    'mru': 'mru',
+    'movimento retilineo uniforme': 'mru',
+    'uniforme': 'mru',
+    'mruv': 'mruv',
+    'movimento uniformemente variado': 'mruv',
+    'acelerado': 'mruv',
+    'obliquo': 'obliquo',
+    'lancamento obliquo': 'obliquo',
+    'parabola': 'obliquo',
+    'projetil': 'obliquo',
+    'circular': 'circular',
+    'mcu': 'circular',
+    'movimento circular': 'circular',
+    'orbita': 'circular',
+    'pendulo': 'pendulo',
+    'pendulo simples': 'pendulo',
+    'plano inclinado': 'plano-inclinado',
+    'plano-inclinado': 'plano-inclinado',
+    'rampa': 'plano-inclinado',
+}
+
+_CORPOS = {
+    # Esporte & Voo (Realista)
+    'basquete': 'basquete',
+    'bola de basquete': 'basquete',
+    'futebol': 'futebol',
+    'bola de futebol': 'futebol',
+    'golfinho': 'golfinho',
+    'aguia': 'aguia',
+    # Aeroespacial & Órbita (Realista)
+    'satelite real': 'satelite-real',
+    'satelite espacial': 'satelite-real',
+    'satelite-real': 'satelite-real',
+    'falcon 9': 'falcon9',
+    'falcon9': 'falcon9',
+    'spacex': 'falcon9',
+    'foguete spacex': 'falcon9',
+    'aviao': 'aviao',
+    'boeing': 'aviao',
+    'helicoptero': 'helicoptero',
+    # Trens, Veículos & Cargas (Realista)
+    'maria fumaca': 'maria-fumaca',
+    'maria-fumaca': 'maria-fumaca',
+    'locomotiva a vapor': 'maria-fumaca',
+    'locomotiva antiga': 'maria-fumaca',
+    'trem antigo': 'maria-fumaca',
+    'trem bala': 'trem-bala',
+    'trem-bala': 'trem-bala',
+    'shinkansen': 'trem-bala',
+    'trem moderno': 'trem-bala',
+    'formula 1': 'formula1',
+    'formula1': 'formula1',
+    'f1': 'formula1',
+    'carro esportivo': 'esportivo',
+    'esportivo': 'esportivo',
+    'van': 'van',
+    'van utilitaria': 'van',
+    'moto': 'moto',
+    'motocicleta': 'moto',
+    'bicicleta': 'bicicleta',
+    'bike': 'bicicleta',
+    'skate': 'skate',
+    'navio': 'navio',
+    'barco': 'navio',
+    'caixa de carga': 'caixa-carga',
+    'caixa-carga': 'caixa-carga',
+    # Animais (Realista)
+    'guepardo': 'guepardo',
+    'zebra': 'zebra',
+    'cavalo': 'cavalo',
+    'capivara': 'capivara',
+    'tartaruga': 'tartaruga',
+    'barata real': 'barata-real',
+    'barata-real': 'barata-real',
+    'barata realista': 'barata-real',
+    # Clássicos (Vetor)
+    'esfera': 'esfera',
+    'bolinha': 'esfera',
+    'bola': 'bola',
+    'carrinho': 'carrinho',
+    'barata': 'barata',
+    'foguete': 'foguete',
+    'caixa': 'caixa',
+    'bloco': 'caixa',
+    'satelite': 'satelite',
+    'disco': 'disco',
+}
+
+_ESTILOS = {
+    'classico': 'classico',
+    'estroboscopico': 'estroboscopico',
+    'quadro negro': 'quadro-negro',
+    'quadro-negro': 'quadro-negro',
+    'lousa': 'quadro-negro',
+    'tecnico': 'tecnico',
+}
+
+OPCOES = [
+    _mov('motor', 'renderização do movimento', 'Cena física', 'dados.motor', 'escolha',
+         ['renderizacao do movimento', 'motor do movimento'],
+         [('Mude o motor do movimento para 3D.', 'formas3d'),
+          ('Use o motor do movimento em 2D.', 'formas')],
+         valores={'2d': 'formas', 'formas': 'formas', '3d': 'formas3d', 'formas3d': 'formas3d'}),
+
+    _mov('cena', 'tipo de movimento', 'Cena física', 'dados.cena', 'escolha',
+         ['tipo de movimento', 'cena do movimento', 'cena fisica'],
+         [('Mude a cena do movimento para plano inclinado.', 'plano-inclinado'),
+          ('Troque o tipo de movimento para pendulo.', 'pendulo')],
+         valores=_CENAS),
+
+    _mov('corpo', 'objeto em movimento', 'Cena física', 'dados.corpo', 'escolha',
+         ['objeto em movimento', 'objeto do movimento', 'corpo do movimento', 'corpo em movimento'],
+         [('Troque o objeto do movimento para capivara.', 'capivara'),
+          ('Use o corpo do movimento como falcon 9.', 'falcon9'),
+          ('Mude o objeto em movimento para maria fumaca.', 'maria-fumaca')],
+         valores=_CORPOS),
+
+    _mov('estilo', 'estilo visual do movimento', 'Cena física', 'dados.estilo', 'escolha',
+         ['estilo do movimento', 'estilo visual do movimento'],
+         [('Mude o estilo do movimento para tecnico.', 'tecnico'),
+          ('Use estilo visual do movimento quadro negro.', 'quadro-negro')],
+         valores=_ESTILOS),
+
+    _mov('reproducao', 'reprodução do movimento', 'Cena física', 'dados.reproducao', 'escolha',
+         ['reproducao do movimento', 'modo de reproducao do movimento'],
+         [('Mude a reproducao do movimento para passos.', 'passos'),
+          ('Deixe a reproducao do movimento continuo.', 'continuo')],
+         valores={'continuo': 'continuo', 'continua': 'continuo', 'passos': 'passos', 'cliques': 'passos'}),
+
+    _mov('quadriculado', 'fundo quadriculado do movimento', 'Elementos', 'dados.quadriculado', 'liga',
+         ['fundo quadriculado do movimento', 'quadriculado do movimento', 'malha quadriculada do movimento'],
+         [('Ative o fundo quadriculado do movimento.', True),
+          ('Desative o quadriculado do movimento.', False)]),
+
+    _mov('trajetoria', 'trajetória do movimento', 'Elementos', 'dados.mostrarTrajetoria', 'liga',
+         ['trajetoria do movimento', 'rastro do movimento'],
+         [('Esconda a trajetoria do movimento.', False),
+          ('Mostre a trajetoria do movimento.', True)]),
+
+    _mov('vetores', 'vetores do movimento', 'Elementos', 'dados.mostrarVetores', 'liga',
+         ['vetores do movimento', 'setas do movimento'],
+         [('Esconda os vetores do movimento.', False),
+          ('Mostre os vetores do movimento.', True)]),
+
+    _mov('grade', 'eixos e grade do movimento', 'Elementos', 'dados.mostrarGrade', 'liga',
+         ['eixos do movimento', 'grade do movimento'],
+         [('Oculte os eixos do movimento.', False),
+          ('Mostre a grade do movimento.', True)]),
+
+    _mov('rotulos', 'rótulos do movimento', 'Elementos', 'dados.mostrarRotulos', 'liga',
+         ['rotulos do movimento', 'legendas do movimento'],
+         [('Oculte os rotulos do movimento.', False),
+          ('Mostre os rotulos do movimento.', True)]),
+
+    _mov('girarCamera', 'rotação da câmera 3D do movimento', 'Elementos', 'dados.girarCamera', 'liga',
+         ['camera girando no movimento', 'girar camera do movimento'],
+         [('Ative girar camera do movimento.', True),
+          ('Desative girar camera do movimento.', False)]),
+]

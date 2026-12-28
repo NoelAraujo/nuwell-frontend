@@ -62,6 +62,26 @@ class Cena3d(unittest.TestCase):
         self.assertIn('1,49 mA', p.executar('cena3d_etapa', {'nome': 'Fraco', 'params': {'r1': {'R': 2200}}}))
         self.assertEqual([e['nome'] for e in cena(p)['d']['montagem']['etapas']], ['Ligado', 'R maior', 'Fraco'])
 
+    def test_circuitikz_preserva_a_figura_e_confere_o_divisor(self):
+        p = novo()
+        codigo = (r'\begin{circuitikz}\draw (0,0) to[battery1,l={$5\,\mathrm{V}$},invert] (0,3)'
+                  r' to[R,l={$R_{1}=1\,k\Omega$}] (3,3) to[R,l={$R_{2}=2\,k\Omega$}] (3,0)'
+                  r' -- (0,0);\end{circuitikz}')
+        p.executar('adicionar_bloco', {'tipo': 'figura', 'dados': {
+            'tipo': 'imagem', 'imagem': '', 'tikz': codigo, 'tikzMotor': 'tex'}})
+        acao = extensoes.atalho('Converta o Circuitikz em 3D', {'figura'})
+        self.assertEqual(acao, ('cena3d_circuitikz', {}))
+        resposta = p.executar(*acao)
+        self.assertIn('r1.b = r2.a', resposta)
+        figura, bancada = p.slides[0]['blocos']
+        self.assertEqual(figura['d']['tikz'], codigo)
+        pecas = bancada['d']['montagem']['pecas']
+        self.assertEqual([i['params']['R'] for i in pecas if i['peca'] == 'elx-resistor'], [1000, 2000])
+        self.assertEqual(next(i['params']['tensao'] for i in pecas if i['peca'] == 'elx-fonte'), 5)
+        nuwell.validar_offline(p.ndjson())
+        self.recusa(p, 'cena3d_circuitikz', {'codigo': r'\draw (0,0) rectangle (3,3);'}, 'Revise o Circuitikz')
+        self.recusa(p, 'cena3d_circuitikz', {'codigo': codigo.replace(r'1\,k\Omega', '')}, 'sem valor')
+
     def test_fisica_errada_volta_para_o_modelo(self):
         p = novo()
         casos = [([FONTE, LED], ['f.pos d1.a', 'd1.k f.neg'], 'queimaria'),
@@ -73,6 +93,19 @@ class Cena3d(unittest.TestCase):
             with self.subTest(erro):
                 self.recusa(p, 'cena3d_circuito', {'componentes': componentes, 'ligacoes': ligacoes}, erro)
 
+    def test_vista_fornecida_nao_dispensa_aproximacao(self):
+        p = novo()
+        nota = r'Localize $R_1$.'
+        p.executar('cena3d_circuito', {
+            'componentes': [FONTE, RESISTOR, LED], 'ligacoes': LIGACOES,
+            'etapas': [{'nome': 'Bancada', 'nota': nota, 'vista': {'zoom': 90}}]})
+        etapas = cena(p)['d']['montagem']['etapas']
+        self.assertEqual(etapas[0]['nota'], nota)
+        self.assertEqual(etapas[0]['vista']['zoom'], 90)
+        self.assertGreater(etapas[1]['vista']['zoom'], 200)
+        self.assertTrue(etapas[1]['nota'])
+        self.assertFalse(p.slides[0]['d']['fragmentacaoAutomatica'])
+
     def test_montagem_sem_coordenadas(self):
         p = novo()
         resposta = p.executar('cena3d_montar', {'pecas': [
@@ -80,6 +113,10 @@ class Cena3d(unittest.TestCase):
         self.assertIn('A luz chega em', resposta)
         xs = [x['x'] for x in cena(p)['d']['montagem']['pecas']]
         self.assertEqual(xs, sorted(xs))
+        etapas = cena(p)['d']['montagem']['etapas']
+        self.assertGreater(etapas[-1]['vista']['zoom'], etapas[0]['vista']['zoom'])
+        self.assertEqual(etapas[-1]['foco'], ['lente'])
+        self.assertTrue(all(e['nota'] for e in etapas))
         p.executar('cena3d_montar', {'bloco': 'b1', 'pecas': '[{"id":"c","peca":"cpt-base-cpu"},'
                                      '{"id":"m","peca":"cpt-memoria-cache"}]', 'fluxos': ['c>m']})
         montagem = cena(p)['d']['montagem']

@@ -49,7 +49,19 @@ def quiz_certo(p, resposta):
 
 
 # nome: (pedido, conferência que devolve True quando o resultado é o pedido)
+def sequencia_experimental(projeto, _):
+    for a, b, c in zip(projeto.slides, projeto.slides[1:], projeto.slides[2:]):
+        if [s['d'].get('categoria') for s in (a, b, c)] != ['Previsão', 'Observação', 'Interpretação']:
+            continue
+        if len(b['blocos']) == 2 and b['blocos'][1]['T'] == 'cena3d' and b['g']['colunas'] == [100]:
+            return True
+    return False
+
+
 TAREFAS = {
+    'experimento': (NOVOS + 'Use criar_experimento para ensinar reflexão com opt-cena-reflexao. '
+                    'Peça uma previsão sobre o raio, peça que observem o espelho e depois compare os ângulos.',
+                    sequencia_experimental),
     'caixa': (ATUAL + 'Adicione uma caixa de destaque com uma curiosidade sobre Marte.',
               lambda p: len(p.slides) == 1 and len(blocos(p, 'caixa', 0)) == 1 and 'marte' in texto(blocos(p, 'caixa', 0)[0])
               and len(blocos(p, 'lista')) == 1),

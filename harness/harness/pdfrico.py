@@ -8,7 +8,8 @@ import json
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from . import pdfmat
+from . import pdfcircuito, pdfmat
+from .extensoes import cena3d
 
 _S = {'type': 'string'}
 _L = {'type': 'array', 'items': _S}
@@ -19,7 +20,13 @@ ESQUEMA = {'type': 'object', 'required': ['grandezas', 'slides'], 'properties': 
     'slides': {'type': 'array', 'items': {'type': 'object', 'required': ['titulo', 'blocos'], 'properties': {
         'titulo': _S, 'secao': _S,
         'blocos': {'type': 'array', 'items': {'type': 'object', 'required': ['tipo'], 'properties': {
-            'tipo': {'type': 'string', 'enum': ['texto', 'definicao', 'cartao', 'equacao', 'lista', 'tabela', 'figura']},
+            'tipo': {'type': 'string', 'enum': ['texto', 'definicao', 'cartao', 'equacao', 'lista', 'tabela', 'figura',
+                                                 'circuito', 'cena3d']},
+            'fonte': {'type': 'number'}, 'cena': _S, 'nota': _S,
+            'malha': {'type': 'array', 'items': {'type': 'object', 'properties': {
+                'peca': _S, 'valor': {'type': 'number'},
+                'paralelo': {'type': 'array', 'items': {'type': 'array', 'items': {'type': 'object', 'properties': {
+                    'peca': _S, 'valor': {'type': 'number'}}}}}}}},
             'titulo': _S, 'texto': _S, 'equacoes': _L, 'linhas': _L, 'itens': _L, 'cabecalhos': _L,
             'celulas': {'type': 'array', 'items': _L}, 'tikz': _S, 'legenda': _S}}}}}}}}
 
@@ -44,11 +51,27 @@ Peças de um slide (`blocos`, na ordem em que o professor apresenta):
   a entender (eixos e vetores, trajetória, círculo, gráfico de uma função). DUAS ou TRÊS figuras seguidas ficam lado a
   lado e aparecem uma por vez: use para etapas ou casos (uma figura por caso, todas do mesmo tamanho).
 
+- circuito: {fonte, malha, titulo} — para TODO circuito elétrico com fonte contínua; nunca o desenhe em TikZ. O
+  harness desenha o esquema e monta o mesmo circuito na protoboard 3D. `fonte` em volts (até 30). `malha` é a lista
+  em série, do + ao −; cada item é {"peca", "valor"} com peca em resistor (ohms), capacitor (µF), led, lampada,
+  chave, botao; ou {"paralelo": [[itens], [itens]]} para ramos em paralelo. LED sempre em série com um resistor. Se a
+  aula não dá valores, use 5 V e valores usuais (330, 1000 ohms, 100 µF). Exemplo, divisor de tensão:
+  {"tipo":"circuito","fonte":9,"malha":[{"peca":"resistor","valor":1000},{"peca":"resistor","valor":2000}]}
+- cena3d: {cena} — bancada 3D pronta, quando o assunto da aula é exatamente o dela (no máximo uma por assunto). Óptica:
+  opt-cena-reflexao, opt-cena-snell (reflexão total), opt-cena-imagem (lentes), opt-cena-prisma,
+  opt-cena-telescopio, opt-cena-malus (polarização), opt-cena-young (fenda dupla), opt-cena-rede (difração),
+  opt-cena-michelson, opt-cena-mach-zehnder, opt-cena-brewster, opt-cena-espectro (linhas de emissão),
+  opt-cena-fibra, opt-cena-airy, opt-cena-associacao (lentes combinadas). Eletrônica: elx-cena-ohm,
+  elx-cena-divisor, elx-cena-serie-paralelo, elx-cena-rc (carga e descarga), elx-cena-led.
+
 Regras do TikZ: só o que vai dentro do tikzpicture (\draw, \fill, \node, \coordinate, \foreach, plot). Sem pacotes nem
 bibliotecas. Cores prontas: azul, verde, roxo. Coordenadas entre -5 e 5. Vetores com [->,verde,line width=1.4pt].
 Todo eixo e vetor tem rótulo num node, com $...$, afastado das linhas (above, below, left, right) para não sobrepor.
 
 Slides:
+- Cena 3D com vários equipamentos ocupa uma tela própria. Coloque em "nota" uma única pergunta de
+  observação para a primeira vista, com matemática em $...$. Não repita em lista ou rodapé. Separe em
+  slides sucessivos a previsão, a observação do instrumento e a interpretação do resultado.
 - Um assunto por slide, título curto e informativo.
 - Exemplo ou exercício SEMPRE começa por um slide de enunciado: uma definicao "Exemplo N" com o texto completo do
   problema em `texto` e TODAS as fórmulas e dados fornecidos em `equacoes`, mais a lista dos itens pedidos (a), (b)...
@@ -233,14 +256,16 @@ def _peca(b, pintar, cores):
         if any('&' in e for e in equacoes):
             equacoes = [r'\begin{aligned} %s \end{aligned}' % r' \\[2pt] '.join(equacoes)]
         conteudo += [{'tipo': 'texto', 'texto': r'$\displaystyle %s$' % e} for e in equacoes]
+        exemplo = bool(re.match(r'(?i)(exemplo|example|exerc)', titulo))
+        visual = 'cantoneiras' if exemplo else 'tonal' if tipo == 'cartao' else 'faixa'
         cor = next((c for nome, c in cores.items() if nome in titulo.lower()), None)
         extras = {'aparencia': {'borda': cor, 'corSecundaria': cor}} if cor else {}
 
         def altura(largura):
             return 1.4 + _altura_texto(texto, largura) + sum(
                 (1.6 if _alta(e) else 1) * (1 + e.count(r'\\')) for e in equacoes)
-        return tipo, altura, 'caixa', {'titulo': titulo or 'Definição', 'texto': '', 'estilo': 'normal',
-                                       'conteudo': conteudo}, extras
+        return tipo, altura, 'caixa', {'titulo': titulo or 'Definição', 'texto': '', 'conteudo': conteudo,
+                                       'estilo': 'exemplo' if exemplo else 'normal', 'visual': visual}, extras
     if tipo == 'equacao':
         linhas = _linhas(b.get('linhas') or b.get('equacoes'), pintar)
         if not linhas:
@@ -265,6 +290,9 @@ def _peca(b, pintar, cores):
         celulas = [(l + [''] * n)[:n] for l in celulas]
         if celulas:
             return tipo, lambda _: 1.2 + 1.1 * len(celulas), 'tabela', {'cabecalhos': cabecalhos, 'linhas': celulas}, {}
+    if tipo == 'cena3d' and re.fullmatch(r'(opt|elx)-cena-[a-z0-9-]+', str(b.get('cena') or '')):
+        dados = _cena('montar', {'cena': b['cena'], 'nota': b.get('nota')})
+        return dados and ('bancada', lambda _: 6.5, 'cena3d', dados, {})
     if tipo == 'figura':
         fonte = tikz(str(b.get('tikz') or ''))
         if fonte:
@@ -275,12 +303,50 @@ def _peca(b, pintar, cores):
     return None
 
 
+def _cena(acao, pedido):
+    """Dados do bloco 3D, ou None se o catálogo recusa (cena que não existe, circuito que queima)."""
+    try:
+        return cena3d.chamar(acao, pedido)['dados']
+    except ValueError:
+        return None
+
+
+def _circuito(b):
+    """O esquema e, quando a física confere, a mesma montagem na protoboard."""
+    feito = pdfcircuito.montar(b.get('fonte') or 5, b.get('malha'))
+    if not feito:
+        return []
+    componentes, ligacoes, desenho = feito
+    titulo = _no_titulo(str(b.get('titulo') or ''))[:60]
+    esquema = ('figura', lambda _: 4.5, 'figura', {
+        'tipo': 'imagem', 'imagem': '', 'legenda': titulo, 'estiloLegenda': 'simples' if titulo else 'nenhuma',
+        'tikz': desenho, 'tikzMotor': 'tex'}, {})
+    dados = _cena('circuito', {'componentes': componentes, 'ligacoes': ligacoes, 'titulo': titulo or 'Protoboard', 'nota': b.get('nota')})
+    if not dados:
+        return [esquema]
+    return [('bancada', lambda _: 6.5, 'figura', esquema[3], {}), ('bancada', lambda _: 6.5, 'cena3d', dados, {})]
+
+
+def _pecas(blocos, pintar, cores):
+    saida = []
+    for b in blocos:
+        if not isinstance(b, dict):
+            continue
+        if b.get('tipo') == 'circuito':
+            saida += _circuito(b)
+        else:
+            peca = _peca(b, pintar, cores)
+            if peca:
+                saida.append(peca)
+    return saida
+
+
 def fileiras(pecas):
     """Agrupa o que vai lado a lado. Cada fileira: (altura, [peças])."""
-    limite = {'cartao': 3, 'figura': 3, 'equacao': 2}
+    limite = {'cartao': 3, 'figura': 3, 'equacao': 2, 'bancada': 2}
     saida = []
     for p in pecas:
-        if saida and p[0] in limite and saida[-1][0][0] == p[0] and len(saida[-1]) < limite[p[0]]:
+        if saida and (p[0] != 'bancada' or saida[-1][0][2] == 'figura') and p[0] in limite and saida[-1][0][0] == p[0] and len(saida[-1]) < limite[p[0]]:
             saida[-1].append(p)
         else:
             saida.append([p])
@@ -291,10 +357,10 @@ def paginar(linhas, altura=ALTURA):
     """Fileiras de um assunto repartidas em telas, sem partir fileira."""
     telas, atual, soma = [], [], 0
     for h, fileira in linhas:
-        if atual and soma + h > altura:
+        if atual and (soma + h > altura or fileira[0][0] == 'bancada' or atual[-1][1][0][0] == 'bancada'):
             leva = []
             # A frase que anuncia a conta vai junto com ela.
-            if len(atual) > 1 and atual[-1][1][0][0] == 'texto' and atual[-1][1][0][3]['texto'].endswith((':', ',')):
+            if fileira[0][0] != 'bancada' and len(atual) > 1 and atual[-1][1][0][0] == 'texto' and atual[-1][1][0][3]['texto'].endswith((':', ',')):
                 leva = [atual.pop()]
             telas.append(atual)
             atual, soma = leva, sum(x for x, _ in leva)
@@ -359,7 +425,7 @@ def telas(resposta, pintar, cores):
     """[(titulo, secao, fileiras)]: cada assunto repartido em telas e as telas ralas vizinhas juntadas."""
     saida = []
     for s in resposta.get('slides') or []:
-        pecas = [p for p in (_peca(b, pintar, cores) for b in s.get('blocos') or [] if isinstance(b, dict)) if p]
+        pecas = _pecas(s.get('blocos') or [], pintar, cores)
         titulo = _no_titulo(str(s.get('titulo') or ''))[:120]
         secao = str(s.get('secao') or '').strip()[:60]
         for tela in paginar(fileiras(pecas)):
@@ -370,7 +436,8 @@ def telas(resposta, pintar, cores):
                 # Figura sozinha vai para o lado das contas do vizinho: não soma altura.
                 ao_lado = not duas_figuras and any(_so_figura(a) and _soma(b) <= ALTURA and _cabe_ao_lado(b)
                                                    for a, b in ((tela, anterior), (anterior, tela)))
-                if parentes and not secao and (ao_lado or not duas_figuras and _soma(anterior) + _soma(tela) <= ALTURA + 1):
+                bancada = any(f[0][0] == 'bancada' for _, f in anterior + tela)
+                if not bancada and parentes and not secao and (ao_lado or not duas_figuras and _soma(anterior) + _soma(tela) <= ALTURA + 1):
                     saida[-1] = (antes, secao_antes, anterior + tela)
                     continue
             saida.append((titulo, secao, tela))
@@ -391,7 +458,11 @@ def montar(projeto, resposta, pintar, cores):
             entraram, nomes = [], []
             for peca in fileira:
                 try:
-                    projeto.executar('adicionar_bloco', {'tipo': peca[2], 'dados': dict(peca[3])})
+                    dados = json.loads(json.dumps(peca[3]))
+                    if peca[2] == 'cena3d':  # montada pelo catálogo, não passa pelo bloco genérico
+                        projeto._adicionar('cena3d', dados, None)
+                    else:
+                        projeto.executar('adicionar_bloco', {'tipo': peca[2], 'dados': dados})
                 except ValueError:
                     continue
                 bloco = slide['blocos'][-1]
@@ -399,13 +470,15 @@ def montar(projeto, resposta, pintar, cores):
                 entraram.append(peca)
                 nomes.append(bloco['i'])
             if entraram:
-                if len(entraram) > 1 and entraram[0][0] in ('cartao', 'figura'):
+                if len(entraram) > 1 and entraram[0][0] in ('cartao', 'figura', 'bancada'):
                     for bloco in slide['blocos'][-len(entraram):]:
                         bloco['abreEspaco'] = True
                 linhas.append((round(h, 1), entraram))
                 ids.append(nomes)
         if linhas:
             slide['g'] = grade(linhas, titulo_id, ids)
+            if any(f[0][0] == 'bancada' for _, f in linhas):
+                cena3d.ampliar_palco(slide)
             if '.' in slide['g']['areas'][-1]:
                 slide['g']['rolagem'] = False
         if secao:

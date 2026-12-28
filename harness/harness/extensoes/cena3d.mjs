@@ -11,6 +11,7 @@ const { validarDadosCena3d } = await import(`${RAIZ}/blocos/cena3d/modelo.ts`);
 const { boardLayout } = await import(`${RAIZ}/cenas3d/circuits/look.js`);
 const { fit } = await import(`${RAIZ}/cenas3d/circuits/encaixe.js`);
 const { connect } = await import(`${RAIZ}/cenas3d/circuits/netlist.js`);
+const { lerCircuitikz } = await import(`${RAIZ}/cenas3d/circuits/tikz.js`);
 const { buildPiece, createSim } = await import(`${RAIZ}/cenas3d/circuits/sim.js`);
 const { objectMatrix, place } = await import(`${RAIZ}/cenas3d/optics/space.js`);
 const { trace } = await import(`${RAIZ}/cenas3d/optics/trace.js`);
@@ -274,6 +275,7 @@ const pino = (id, texto, z, cor = '#4053bb') => ({
 
 /** Confere como o editor: esquema e regras do bloco, depois cada peça é construída como na tela. */
 function conferirCena(dados) {
+  if (dados.montagem && !dados.estudio) roteiroDidatico(dados.montagem);
   const erro = validarDadosCena3d(dados);
   if (erro) recusar(erro);
   if (!dados.montagem) return;
@@ -415,6 +417,118 @@ function lerLigacoes(ligacoes, itens, terminais) {
   return [...nos.values()].filter((n) => n.length > 1);
 }
 
+// A topologia vem do leitor do editor. O posicionamento e a conferência dos nós
+// continuam no mesmo caminho dos circuitos montados por componentes.
+function circuitikz({ codigo, titulo, protoboard }) {
+  const { pecas, nos, erros, avisos } = lerCircuitikz(codigo);
+  const localizar = (a) => `linha ${a.linha}, coluna ${a.coluna}: ${a.mensagem}`;
+  const rever = [...erros, ...avisos.filter((a) => !['troca', 'curto-demais'].includes(a.codigo))];
+  if (rever.length) recusar('Revise o Circuitikz antes de montar. ' + rever.slice(0, 4).map(localizar).join('\n'));
+  const ids = new Map(pecas.map(({ id }) => [id, simples(id).replace(/ /g, '-')]));
+  const componentes = pecas.map(({ id, peca, params }) => ({ id: ids.get(id), nome: id, peca, params }));
+  const ligacoes = nos.map(({ terminais }) =>
+    terminais.map((t) => {
+      const ponto = t.lastIndexOf('.');
+      return ids.get(t.slice(0, ponto)) + t.slice(ponto);
+    }),
+  );
+  const saida = circuito({ componentes, ligacoes, titulo, protoboard });
+  saida.resumo += '\nNós: ' + ligacoes.map((grupo) => grupo.join(' = ')).join(' | ');
+  if (avisos.length) saida.resumo += '\n' + avisos.map(localizar).join('\n');
+  return saida;
+}
+
+// A placa é vista quase de cima. O mostrador, quase de frente. Compensa a
+// perspectiva da câmera de referência (motor/enquadramento.ts) ao trocar de alvo.
+function aproximar(x, y, z, inclinacao, zoom) {
+  const a = (inclinacao * Math.PI) / 180;
+  const escala = (0.825 * zoom) / 100;
+  const fator = escala / (1 - ((z * Math.cos(a) - y * Math.sin(a)) * escala) / 2200);
+  return {
+    giro: 0, inclinacao, zoom,
+    panX: redondo((-x * fator) / 678),
+    panY: redondo(((y * Math.cos(a) + z * Math.sin(a)) * fator - 64) / 638),
+  };
+}
+
+// O modelo pode escolher o que explicar, mas a aproximação não depende dele.
+// Fios, bancadas e suportes não contam como instrumentos.
+function roteiroDidatico(montagem) {
+  const { pecas, etapas } = montagem;
+  const alvos = pecas.filter((p) => {
+    const def = items.get(p.peca);
+    return def && !def.board && !def.locked && !p.oculta && !['elx-fio', 'elx-juncao', 'elx-terra'].includes(p.peca);
+  });
+  if (alvos.length < 2 || !etapas.length) return false;
+  const nome = (p) => p.nome || items.get(p.peca).name || p.id;
+  const alvo = (e) => alvos.find((p) => e.foco?.includes(p.id) || e.params?.[p.id]);
+  let mudou = false;
+  const zooms = etapas.map((e) => e.vista.zoom);
+  const comparacao = etapas.length > 1 && etapas.some((e) => e.foco?.length > 1 && e.vista.zoom >= 125);
+  if (!comparacao && (Math.max(...zooms) < 125 || Math.max(...zooms) < Math.min(...zooms) * 1.18)) {
+    // Preservar a sequência dos parâmetros, inclusive quando há só uma vista.
+    const existente = etapas.find((e) => alvo(e) && e !== etapas[0]);
+    const p = (existente && alvo(existente)) || alvos.find((x) => x.peca === 'opt-lente' || x.peca === 'opt-espelho')
+      || alvos.find((x) => !items.get(x.peca).bench) || alvos[0];
+    const caixaAlvo = caixa(items.get(p.peca), p.params || {}, p.giro, p.tamanho);
+    const { x0, x1, y0, y1, z1 } = caixaAlvo;
+    const zoom = Math.max(140, Math.min(310, Math.floor(41000 / Math.max(x1 - x0, y1 - y0, z1, 1))));
+    const anterior = etapas.at(-1).vista.zoom;
+    const escala = Math.abs(zoom - anterior) < 30 ? zoom + 60 : zoom;
+    const vista = lerVista(aproximar(p.x + (x0 + x1) / 2, p.y + (y0 + y1) / 2, (p.altura || 0) + z1 / 2, 36, escala), {});
+    if (existente && existente.vista.zoom === 100) existente.vista = vista;
+    else {
+      if (etapas.length >= 40) recusar('Reserve uma etapa para a aproximação ou varie o zoom nas etapas existentes.');
+      const ultima = etapas.at(-1);
+      etapas.push({ nome: nome(p).slice(0, 60), vista, foco: [p.id], ...(ultima.params && { params: ultima.params }) });
+    }
+    mudou = true;
+  }
+  for (const e of etapas) {
+    if (e.nota?.trim()) continue;
+    const p = alvo(e);
+    if (p) e.nota = 'Observe ' + nome(p) + '. Qual é a função dessa peça no conjunto?';
+    else if (e.nome === 'Conexões na placa') e.nota = 'Siga os fios e identifique quais terminais compartilham a mesma tira.';
+    else if (e.nome.startsWith('Escala do ')) e.nota = 'Leia a escala e registre a posição do ponteiro com a unidade indicada.';
+    else if (e.nome === 'Circuito montado') e.nota = 'Trace o caminho da corrente da fonte até o retorno.';
+    else e.nota = 'Localize ' + nome(alvos[0]) + ' e ' + nome(alvos[1]) + '. Como essas peças interagem?';
+    mudou = true;
+  }
+  return mudou;
+}
+
+function vistasDoCircuito(pecas, caixas, fora, tamanho) {
+  const geral = { nome: 'Circuito montado', vista: { giro: 0, inclinacao: 40, zoom: 100 } };
+  const leituras = pecas.flatMap((p) => {
+    if (p.peca === 'elx-osciloscopio')
+      return [{ nome: 'Osciloscópio', vista: aproximar(p.x - 62, p.y - 28, 122, 70, 220),
+        nota: 'Compare os canais. Qual é o intervalo de tempo entre dois picos consecutivos?' }];
+    if (p.peca === 'elx-multimetro')
+      return [{ nome: 'Multímetro', vista: aproximar(p.x, p.y - 33, 180, 73, 290),
+        nota: 'Confira a unidade do visor antes de registrar a leitura.' }];
+    if (['elx-voltimetro', 'elx-amperimetro'].includes(p.peca))
+      return [{ nome: 'Escala do ' + (p.peca === 'elx-voltimetro' ? 'voltímetro' : 'amperímetro'),
+        vista: aproximar(p.x, p.y - 25, 72, 68, 335) }];
+    return [];
+  });
+  if (!tamanho) return [...leituras, geral];
+  const bancada = new Set(fora.map((i) => i.id));
+  const componentes = pecas.filter((p) => caixas.has(p.id) && !bancada.has(p.id));
+  if (!componentes.length) return [...leituras, geral];
+  // O halo luminoso do LED ultrapassa as pernas. Enquadrar só o corpo e os terminais.
+  const limite = (p) => p.peca === 'elx-led' ? { x0: -50, x1: 50, y0: -16, y1: 16 } : caixas.get(p.id);
+  const extremos = (eixo) => [
+    Math.min(...componentes.map((p) => p[eixo] + limite(p)[eixo + '0'])),
+    Math.max(...componentes.map((p) => p[eixo] + limite(p)[eixo + '1'])),
+  ];
+  const [x0, x1] = extremos('x');
+  const [y0, y1] = extremos('y');
+  const zoom = Math.floor(Math.min(350, 69000 / (x1 - x0 + 25), 38500 / (y1 - y0 + 60)));
+  if (zoom <= 115) return [...leituras, geral];
+  const placa = { nome: 'Conexões na placa', vista: aproximar((x0 + x1) / 2, (y0 + y1) / 2, 16, 17, zoom) };
+  return [placa, ...leituras, geral];
+}
+
 function circuito(p) {
   const itens = lerItens(p.componentes, 'componentes', 'elx-');
   for (const i of itens) {
@@ -513,10 +627,23 @@ function circuito(p) {
   conferirNos(pecas, nos, itens);
 
   const vista = { giro: 0, inclinacao: 40, zoom: 100 };
-  const etapas = (p.etapas?.length ? p.etapas : [{ nome: 'Circuito montado' }]).map((e) => lerEtapa(e, pecas, vista));
-  const resultados = etapas.map((e) => [e.nome, resolver(pecas, e)]);
+  const automaticas = vistasDoCircuito(pecas, caixas, fora, tamanho);
+  const etapas = p.etapas?.length ? p.etapas.map((e) => lerEtapa(e, pecas, vista)) : automaticas;
+  if (p.etapas?.length) {
+    const detalhes = automaticas.slice(0, -1);
+    const ultima = etapas.at(-1);
+    for (const detalhe of detalhes) {
+      const alvo = etapas.find((e, i) => i > 0 && e.foco?.length && !p.etapas[i]?.vista && e.vista.zoom === 100);
+      if (alvo && detalhe.nome === 'Conexões na placa') alvo.vista = detalhe.vista;
+      else if (!etapas.some((e) => JSON.stringify(e.vista) === JSON.stringify(detalhe.vista)))
+        etapas.push({ ...detalhe, ...(ultima.params && { params: ultima.params }) });
+    }
+  }
+  // Um movimento de câmera não muda o circuito.
+  const resultados = (p.etapas?.length ? etapas : etapas.slice(-1)).map((e) => [e.nome, resolver(pecas, e)]);
   const marcas = itens.filter((i) => i.nome).map((i) => pino(i.id, i.nome, Math.min(100, caixas.get(i.id).z1)));
   const dados = { montagem: { pecas, marcas, etapas }, ...(p.titulo && { titulo: String(p.titulo).slice(0, 240) }) };
+  if (p.nota) etapas[0].nota = String(p.nota).slice(0, 400);
   conferirCena(dados);
   return {
     dados,
@@ -671,17 +798,40 @@ function montar(p) {
     const cena = cenas.get(String(p.cena).trim()) ?? recusar(`Cena pronta "${p.cena}" não existe. Use cena3d_catalogo.`);
     const titulo = p.titulo ? { titulo: String(p.titulo).slice(0, 240) } : {};
     let dados = { cena: cena.id, ...titulo };
-    if (p.etapas?.length) {
+    if (p.experimento) {
+      // A abertura fica sem o selo do catálogo, que costuma trazer o resultado antes da observação.
+      const montagem = montagemDeCena(cena);
+      const { destaque: _, ...abertura } = montagem.etapas[0];
+      const proprias = (p.etapas ?? []).map((e) => {
+        const lida = lerEtapa(e, montagem.pecas, abertura.vista);
+        const params = { ...abertura.params };
+        for (const [id, v] of Object.entries(lida.params ?? {})) params[id] = { ...params[id], ...v };
+        return { ...lida, ...(Object.keys(params).length && { params }) };
+      });
+      // Com etapas do agente, as do catálogo saem: elas narram o resultado.
+      montagem.etapas = [abertura, ...(proprias.length ? proprias : montagem.etapas.slice(1))];
+      // Rótulos também entregam a resposta: nenhum na abertura. Os índices do catálogo não valem para etapas novas.
+      const seguintes = montagem.etapas.map((_, i) => i).slice(1);
+      montagem.marcas = (montagem.marcas ?? []).flatMap((m) => {
+        if (proprias.length) return m.tipo === 'pin' || m.etapas ? [] : [m];
+        if (m.tipo !== 'pin') return [m];
+        const etapas = (m.etapas ?? seguintes).filter((i) => i > 0);
+        return etapas.length ? [{ ...m, etapas }] : [];
+      });
+      dados = { montagem, ...titulo };
+    } else if (p.etapas?.length) {
       const montagem = montagemDeCena(cena);
       const vista = montagem.etapas.at(-1).vista;
       montagem.etapas.push(...p.etapas.map((e) => lerEtapa(e, montagem.pecas, vista)));
       dados = { montagem, ...titulo };
     }
-    conferirCena(dados);
     const copia = montagemDeCena(cena);
+    if (!dados.montagem && (roteiroDidatico(copia) || p.nota)) dados.montagem = copia;
+    if (p.nota) dados.montagem.etapas[0].nota = String(p.nota).slice(0, 400);
+    conferirCena(dados);
     return {
       dados,
-      resumo: `Cena pronta ${cena.id} (${cena.name}). Etapas: ${[...copia.etapas, ...(p.etapas ?? [])].map((e) => e.nome ?? e).join('; ')}. Peças: ${copia.pecas
+      resumo: `Cena pronta ${cena.id} (${cena.name}). Etapas: ${(dados.montagem ?? copia).etapas.map((e) => e.nome).join('; ')}. Peças: ${copia.pecas
         .filter((x) => x.peca !== 'elx-fio')
         .slice(0, 12)
         .map((x) => `${x.id}=${x.peca}`)
@@ -735,6 +885,7 @@ function montar(p) {
   }
   const vista = optica ? { giro: 0, inclinacao: 52, zoom: 100 } : { giro: -20, inclinacao: 58, zoom: 100 };
   const etapas = (p.etapas?.length ? p.etapas : [{ nome: 'Visão geral' }]).map((e) => lerEtapa(e, pecas, vista));
+  if (p.nota) etapas[0].nota = String(p.nota).slice(0, 400);
   const dados = { montagem: { pecas, marcas, etapas }, ...(p.titulo && { titulo: String(p.titulo).slice(0, 240) }) };
   conferirCena(dados);
   return {
@@ -766,7 +917,23 @@ function etapa(p) {
   };
 }
 
-const ACOES = { catalogo: (p) => ({ resumo: catalogo(p) }), circuito, montar, etapa };
+// O caminho genérico de adicionar_bloco consulta só uma vez as cenas de cada disciplina.
+function roteiros({ prefixo }) {
+  const ajustes = {};
+  for (const [id, cena] of cenas) {
+    if (!id.startsWith(prefixo + '-')) continue;
+    const montagem = montagemDeCena(cena);
+    if (roteiroDidatico(montagem)) ajustes[id] = montagem;
+  }
+  return { ajustes };
+}
+
+function orientar({ dados }) {
+  conferirCena(dados);
+  return { dados };
+}
+
+const ACOES = { roteiros, orientar, catalogo: (p) => ({ resumo: catalogo(p) }), circuito, circuitikz, montar, etapa };
 
 let entrada = '';
 for await (const parte of process.stdin) entrada += parte;
