@@ -1,0 +1,106 @@
+{
+  "PropertyTable": {
+    "Properties": [
+      {
+        "CID": 2519,
+        "SMILES": "CN1C=NC2=C1C(=O)N(C(=O)N2C)C",
+        "Title": "Caffeine"
+      },
+      {
+        "CID": 1983,
+        "SMILES": "CC(=O)NC1=CC=C(C=C1)O",
+        "Title": "Acetaminophen"
+      },
+      {
+        "CID": 3672,
+        "SMILES": "CC(C)CC1=CC=C(C=C1)C(C)C(=O)O",
+        "Title": "Ibuprofen, (+-)-"
+      },
+      {
+        "CID": 338,
+        "SMILES": "C1=CC=C(C(=C1)C(=O)O)O",
+        "Title": "Salicylic Acid"
+      },
+      {
+        "CID": 241,
+        "SMILES": "C1=CC=CC=C1",
+        "Title": "Benzene"
+      },
+      {
+        "CID": 996,
+        "SMILES": "C1=CC=C(C=C1)O",
+        "Title": "Phenol"
+      },
+      {
+        "CID": 702,
+        "SMILES": "CCO",
+        "Title": "Ethanol"
+      },
+      {
+        "CID": 712,
+        "SMILES": "C=O",
+        "Title": "Formaldehyde"
+      },
+      {
+        "CID": 887,
+        "SMILES": "CO",
+        "Title": "Methanol"
+      },
+      {
+        "CID": 180,
+        "SMILES": "CC(=O)C",
+        "Title": "Acetone"
+      },
+      {
+        "CID": 962,
+        "SMILES": "O",
+        "Title": "Water"
+      },
+      {
+        "CID": 750,
+        "SMILES": "C(C(=O)O)N",
+        "Title": "Glycine"
+      },
+      {
+        "CID": 5957,
+        "SMILES": "C1=NC(=C2C(=N1)N(C=N2)[C@H]3[C@@H]([C@@H]([C@H](O3)COP(=O)(O)OP(=O)(O)OP(=O)(O)O)O)O)N",
+        "Title": "5'-Atp"
+      },
+      {
+        "CID": 5793,
+        "SMILES": "C([C@@H]1[C@H]([C@@H]([C@H](C(O1)O)O)O)O)O",
+        "Title": "D-Glucose"
+      },
+      {
+        "CID": 5288826,
+        "SMILES": "CN1CC[C@]23[C@@H]4[C@H]1CC5=C2C(=C(C=C5)O)O[C@H]3[C@H](C=C4)O",
+        "Title": "Morphine"
+      },
+      {
+        "CID": 222,
+        "SMILES": "N",
+        "Title": "Ammonia"
+      },
+      {
+        "CID": 5234,
+        "SMILES": "[Na+].[Cl-]",
+        "Title": "Sodium Chloride"
+      },
+      {
+        "CID": 6057,
+        "SMILES": "C1=CC(=CC=C1C[C@@H](C(=O)O)N)O",
+        "Title": "L-Tyrosine"
+      },
+      {
+        "CID": 2244,
+        "SMILES": "CC(=O)OC1=CC=CC=C1C(=O)O",
+        "Title": "Aspirin"
+      },
+      {
+        "CID": 190,
+        "SMILES": "C1=NC2=NC=NC(=C2N1)N",
+        "Title": "Adenine"
+      }
+    ]
+  }
+}

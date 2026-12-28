@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Estruturas químicas · Nuwell</title>
+<link rel="stylesheet" href="estilo.css">
+<main>
+<header><div><h1>Estruturas químicas</h1>
+<p>Cole um recorte com Ctrl+V ou escolha uma imagem com uma molécula.</p></div>
+<label class="upload">Escolher imagem<input type="file" accept="image/png,image/jpeg,image/webp"></label></header>
+<a href="aula.html">Comparar 15 desenhos de uma aula em PowerPoint e Impress</a><p id="status" role="status"></p>
+<nav>
+<select id="grupo" aria-label="Amostras"><option>Prints da web</option><option>Imagens de referência</option></select>
+<select id="metodo" aria-label="Preparo da imagem"><option value="-auto">MolVec · detectar barras</option><option value="">MolVec · leitura direta</option><option value="-3x">Contraste e ampliação 3×</option><option value="-recorte">Recorte e binarização 2×</option><option value="osra">OSRA · exemplos</option><option value="imago">Imago · exemplos</option><option value="voto">Votação · exemplos</option></select><select aria-label="Geometria do desenho"><option value="original">Preservar posições lidas</option><option value="organizada">Reorganizar ligações</option></select>
+<label><input type="checkbox"> Só pendências</label></nav>
+<p id="nota">OSRA, Imago e votação estão disponíveis nos prints da web. Nesses modos, novos envios usam MolVec com detecção de barras.</p><table><thead><tr><th>Imagem original</th><th>Reconstrução 2D</th></tr></thead><tbody></tbody></table>
+<footer>Os exemplos foram processados previamente com MolVec e RDKit. A comparação usa o SMILES canônico da leitura e da referência do PubChem. O nome vem da referência. Imagens novas são processadas localmente e precisam de revisão.</footer>
+</main>
+<template>
+<tr><td><a target="_blank" rel="noopener"><img alt="Ampliar original"></a><a class="fonte" target="_blank" rel="noopener"></a></td>
+<td><img alt="Estrutura reconstruída" hidden><div><strong></strong> <span></span></div>
+<details hidden><summary>Dados moleculares</summary><pre></pre><a>Baixar MOL</a></details></td></tr>
+</template>
+<script type="module" src="mockup.js"></script>
+</html>
