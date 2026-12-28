@@ -37,6 +37,8 @@ export interface DefinicaoPeca {
   words?: string;
   icon: string;
   params?: ParametroPeca[];
+  /** O que a peça baixa antes de ser construída; null quando já está tudo aqui. */
+  prepare?: (valores: Valores) => Promise<unknown> | null;
   /** Só na eletrônica: terminais e elementos da peça (circuits/CONTRATO.md). */
   circuit?: (valores: Valores, objeto?: unknown) => unknown;
   /** `recebido`: a luz que chegou (óptica) ou o estado elétrico da peça (circuits/CONTRATO.md). */

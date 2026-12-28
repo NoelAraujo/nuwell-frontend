@@ -1,8 +1,8 @@
 import type { Group } from 'three';
 import { T } from '../three.js';
-import { itemOf } from '../catalog/registro.js';
+import { itemOf, valuesOf } from '../catalog/registro.js';
 import { mountItem, type PecaMontada } from '../catalog/mount.js';
-import type { ObjetoCena } from '../tipos.ts';
+import type { CenaMotor, ObjetoCena } from '../tipos.ts';
 import { liberarArvore } from './liberar.ts';
 
 /** Quanto a montagem pode ocupar o quadro antes de ceder a vez ao navegador. */
@@ -29,6 +29,17 @@ export interface Pecas {
 /** Velocidade da peça que gira sozinha (rad/s). */
 const VELOCIDADE_DO_GIRO = 0.7;
 const menosMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Baixa os modelos que as peças usam em qualquer etapa. Devolve null se nada falta, e a cena pode ser montada já. */
+export function prepararPecas({ objetos, etapas }: CenaMotor): Promise<unknown> | null {
+  const esperas = objetos.flatMap((o) =>
+    [o.params, ...etapas.map((e) => e.params?.[o.id])].map(
+      (params) => params && itemOf(o)?.prepare?.(valuesOf({ ...o, params })),
+    ),
+  );
+  const faltam = esperas.filter((espera) => !!espera);
+  return faltam.length ? Promise.all(faltam) : null;
+}
 
 /** As peças de uma cena, num grupo. Cada instância tem os seus relógios: os ids se repetem entre cenas. */
 export function criarPecas(grupo: Group): Pecas {

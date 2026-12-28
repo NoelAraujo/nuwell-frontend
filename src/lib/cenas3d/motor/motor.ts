@@ -11,7 +11,7 @@ import { ligarGestos } from './gestos.ts';
 import { motorInerte } from './inerte.ts';
 import { ceder, criarLaco } from './laco.ts';
 import { criarMarcas, type EstadoDoPalco } from './marcas.ts';
-import { criarPecas } from './pecas.ts';
+import { criarPecas, prepararPecas } from './pecas.ts';
 import { criarPalco } from './renderizador.ts';
 import { ligarTeclado } from './teclado.ts';
 import { clonarCena, descartar, type Viva } from './viva.ts';
@@ -177,6 +177,11 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
     for (const [id, params] of Object.entries(etapa?.params ?? {})) {
       const objeto = cena.objetos.find((o) => o.id === id);
       if (objeto) objeto.params = { ...params };
+    }
+    const preparo = prepararPecas(cena);
+    if (preparo) {
+      await preparo;
+      if (minha !== geracao) return;
     }
     const grupo = new T.Group();
     const pecas = criarPecas(grupo);
