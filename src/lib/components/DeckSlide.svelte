@@ -44,6 +44,7 @@
   import Formas from '../blocos/formas/Formas.svelte';
   import Grafos from '../blocos/grafos/Grafos.svelte';
   import Cena3d from '../blocos/cena3d/Cena3d.svelte';
+  import Artigo from '../blocos/artigo/Artigo.svelte';
   import VideoBloco from '../blocos/video/VideoBloco.svelte';
   import RelogioBloco from '../blocos/relogio/RelogioBloco.svelte';
   import { accent } from '../state/accent.svelte';
@@ -820,6 +821,7 @@
         'vazado',
         'video',
         'cena3d',
+        'artigo',
         'objeto3d',
         'grafos',
         'formas',
@@ -1342,6 +1344,24 @@
                 dados={block.data}
                 {projeto}
                 etapa={block.data.etapa + (block.data.porEtapas ? passosRevelados(block.id) : 0)}
+                estatico={ariaHidden ||
+                  Boolean(swap) ||
+                  Boolean(presentation && (presentation.mode === 'static' || presentation.active === false))}
+                apresentacao={Boolean(
+                  presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
+                )}
+                ativo={!ariaHidden && !swap && (!presentation || presentation.active !== false)}
+              />
+            {/if}
+          </section>
+        {:else if block.type === 'artigo'}
+          <section {...blockAttributes(block)} data-artigo-grow={blocoCresce(block) || undefined}>
+            {#if temArea(block)}
+              <Artigo
+                dados={block.data}
+                {projeto}
+                {imageLoading}
+                etapa={block.data.passoInicial + (block.data.porEtapas ? passosRevelados(block.id) : 0)}
                 estatico={ariaHidden ||
                   Boolean(swap) ||
                   Boolean(presentation && (presentation.mode === 'static' || presentation.active === false))}
@@ -2161,6 +2181,7 @@
   }
   .d-grafos,
   .d-cena3d,
+  .d-artigo,
   .d-formas {
     container-type: normal;
     display: grid;
@@ -2174,7 +2195,8 @@
     padding: 0;
   }
   /* Com rolagem a linha tem a altura do conteúdo, e a cena não tem altura própria. */
-  .d-cena3d[data-cena3d-grow] {
+  .d-cena3d[data-cena3d-grow],
+  .d-artigo[data-artigo-grow] {
     aspect-ratio: 16/9;
   }
   .d-timeline {

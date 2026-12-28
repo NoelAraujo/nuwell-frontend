@@ -580,6 +580,32 @@ def erro_cena3d(d, cenas):
     return None
 
 
+def erro_artigo(d):
+    """Regras cruzadas de src/lib/blocos/artigo/modelo.ts."""
+    paginas = d.get("paginas", [])
+    ids_paginas = set()
+    for i, p in enumerate(paginas):
+        pid = p["id"]
+        if pid in ids_paginas:
+            return 'd.paginas[%d]: id repetido "%s".' % (i, pid)
+        ids_paginas.add(pid)
+    destaques = d.get("destaques", [])
+    ids_destaques = set()
+    for i, dest in enumerate(destaques):
+        did = dest["id"]
+        if did in ids_destaques:
+            return 'd.destaques[%d]: id repetido "%s".' % (i, did)
+        ids_destaques.add(did)
+        if dest["pagina"] not in ids_paginas:
+            return 'd.destaques[%d].pagina: página inexistente "%s".' % (i, dest["pagina"])
+        area = dest["area"]
+        if area["x"] + area["largura"] > 1.0001 or area["y"] + area["altura"] > 1.0001:
+            return "d.destaques[%d].area: retângulo ultrapassa os limites [0, 1] da página." % i
+    if d.get("passoInicial", 0) > len(destaques):
+        return "d.passoInicial: passo inicial maior que a quantidade de destaques."
+    return None
+
+
 def erro_pos(pos):
     if not isinstance(pos, list) or len(pos) != 4:
         return "pos precisa ser uma lista de 4 números [x, y, w, h]."
@@ -670,6 +696,8 @@ def erro_semantico(item, ramo, conhecidos, pendencias):
             return "d.rotulos repete um id."
     if tipo == "dispositivo" and "secundaria" in d.get("telas", {}) and d.get("aparelho") != "conjunto":
         return "d.telas.secundaria só é aceita no aparelho conjunto."
+    if tipo == "artigo":
+        return erro_artigo(d)
     if tipo == "figura":
         if len(d.get("mermaid", "").encode("utf-16-le")) > 100000:
             return "d.mermaid aceita no máximo 50000 caracteres."

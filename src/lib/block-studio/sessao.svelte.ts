@@ -5,6 +5,7 @@ import { validarDadosFormas } from '../blocos/formas/modelo';
 import { agruparLinhasTimeline } from '../blocos/timeline/ligacao';
 import { validarDadosTimeline } from '../blocos/timeline/modelo';
 import { validarDadosAtividade } from '../blocos/atividade/modelo';
+import { validarDadosArtigo } from '../blocos/artigo/modelo';
 import { validarDadosTabela } from '../blocos/tabela/modelo';
 import type { Block, BlockAppearance, BlockId, Slide } from '../types';
 import { editor } from '../state/editor.svelte';
@@ -190,6 +191,10 @@ class SessaoEstudio {
     }
     if (rascunho.type === 'tabela') {
       const erro = validarDadosTabela(rascunho.data);
+      if (erro) return { ok: false, erro };
+    }
+    if (rascunho.type === 'artigo') {
+      const erro = validarDadosArtigo(rascunho.data);
       if (erro) return { ok: false, erro };
     }
     const s = idDeSlide(endereco.slideId);

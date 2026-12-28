@@ -108,6 +108,10 @@
   {:else if tipo === 'cena3d'}
     <path class="s" d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z" />
     <path class="m" d="M4 7.5 12 12l8-4.5M12 12v9" />
+  {:else if tipo === 'artigo'}
+    <rect class="s" x="5" y="3.5" width="14" height="17" rx="1.8" />
+    <path class="s" d="M8.5 8h7M8.5 11.5h7" />
+    <rect class="f" x="8" y="14" width="8" height="3.2" rx="0.8" />
   {:else if tipo === 'formas'}
     <circle class="m" cx="8.6" cy="15.2" r="5" />
     <path class="f" d="M15.4 3.6l5.4 9.4H10Z" />

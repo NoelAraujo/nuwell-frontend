@@ -16,6 +16,7 @@ import type { DadosDinamico } from './blocos/dinamico/modelo';
 import type { DadosVazado } from './blocos/vazado/modelo';
 import type { DadosObjeto3d } from './blocos/objeto3d/modelo';
 import type { DadosDispositivo } from './blocos/dispositivo/modelo';
+import type { DadosArtigo } from './blocos/artigo/modelo';
 import type { TitleMark, TitleStyle } from './blocos/titulo/tipos';
 import type { DocumentoAnotacoesEquacao } from './math/annotations/types';
 import type { Figura, TikzMotor } from './tikz/proprio/modelo';
@@ -59,7 +60,8 @@ export type BlockType =
   | 'formas'
   | 'atividade'
   | 'video'
-  | 'relogio';
+  | 'relogio'
+  | 'artigo';
 
 /**
  * Legenda da figura: faixa sobre a imagem, acadêmica (FIGURA N, linha, texto, fonte)
@@ -82,6 +84,7 @@ export interface BlockData {
   formas: DadosFormas;
   video: DadosVideo;
   relogio: DadosRelogio;
+  artigo: DadosArtigo;
   atividade: DadosAtividade;
   objeto3d: DadosObjeto3d;
   comparacao: DadosComparacao;
