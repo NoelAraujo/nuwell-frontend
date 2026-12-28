@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from .agente import MAX_VOLTAS, executar
+from . import pdfaula
 from .blocos import Projeto
 from .ollama import Cancelamento, Cliente, ErroOllama
 
@@ -100,6 +101,8 @@ def main(argv=None):
     p.add_argument('--contexto', type=int, default=8192)
     p.add_argument('--max-voltas', type=int, default=MAX_VOLTAS)
     p.add_argument('--listar-modelos', action='store_true')
+    p.add_argument('--pdf', type=Path, help='Converte este PDF de slides em aula.')
+    p.add_argument('--modo-pdf', choices=pdfaula.MODOS, default='fiel', help='fiel: como o professor montou; melhorado: reorganiza.')
     args = p.parse_args(argv)
     cliente = Cliente()
     try:
@@ -107,7 +110,8 @@ def main(argv=None):
             for modelo in cliente.modelos():
                 print(modelo['nome'])
             return 0
-        cliente.versao()
+        if not args.pdf:  # o PDF só usa o modelo em página escaneada
+            cliente.versao()
     except ErroOllama as erro:
         print(erro, file=sys.stderr)
         return 1
@@ -123,6 +127,17 @@ def main(argv=None):
         print('Não foi possível abrir %s: %s' % (args.arquivo, erro), file=sys.stderr)
         return 1
 
+    if args.pdf:
+        try:
+            dados = args.pdf.read_bytes()
+        except OSError as erro:
+            print('Não foi possível abrir %s: %s' % (args.pdf, erro), file=sys.stderr)
+            return 1
+        estado = pdfaula.executar(projeto, dados, args.pedido or 'Converta em slides.', args.modelo, Tela(False),
+                                  Cancelamento(), cliente, modo_pdf=args.modo_pdf)
+        if projeto.resumo()['slides']:
+            gravar(projeto, destino)
+        return 0 if estado == 'concluido' else 1
     if args.pedido:
         estado = rodar(projeto, args.pedido, args, cliente)
         if projeto.resumo()['slides']:

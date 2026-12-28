@@ -109,7 +109,7 @@ class Conversao(unittest.TestCase):
         self.assertEqual(estado, 'concluido')
         self.assertEqual([[(b['T'], b['d'].get('titulo') or b['d'].get('texto') or b['d'].get('itens')) for b in s['blocos']]
                           for s in projeto.slides],
-                         [[('titulo', 'Grafos'), ('lista', ['Um grafo tem vertices e arestas', 'A busca usa uma fila'])],
+                         [[('titulo', 'Grafos'), ('texto', 'Um grafo tem vertices e arestas\nA busca usa uma fila')],
                           [('titulo', 'Pilha'), ('texto', 'A busca em profundidade usa uma pilha')]])
         self.assertIn('Página 2 do PDF', projeto.slides[0]['d']['notes'])
         self.assertEqual(eventos[-1][0], 'fim')
@@ -153,6 +153,24 @@ class Conversao(unittest.TestCase):
         self.assertEqual(tipos(*['• item %s de grafos;' % i for i in 'abcde'])[0][0], 'lista')
         tipo, texto = tipos('Veja o programa', 'void bfs(Graph G)', '{ int v;', 'QUEUEput(e);', 'while (!vazia())', '}')[1]
         self.assertEqual((tipo, texto.splitlines()[0]), ('codigo', 'void bfs(Graph G)'))
+
+    def test_modo_fiel_nao_inventa_caixa_nem_lista(self):
+        linhas = [linha(.1, .2, 'Um arco é um par', .6), linha(.1, .3, 'Exemplo: v-w é um arco', .6)]
+        self.assertEqual(pdfaula.componentes(linhas, None, 'fiel'),
+                         [('texto', {'texto': 'Um arco é um par\nExemplo: v-w é um arco'})])
+        self.assertEqual([t for t, _ in pdfaula.componentes(linhas, None)], ['texto', 'caixa'])
+        marcadas = [linha(.1, .2, '• um', .6), linha(.1, .3, '• dois', .6), linha(.1, .4, 'fim', .6)]
+        self.assertEqual(pdfaula.componentes(marcadas, None, 'fiel'),
+                         [('lista', {'itens': ['um', 'dois']}), ('texto', {'texto': 'fim'})])
+
+    def test_fiel_empilha_e_melhorado_poe_ao_lado(self):
+        def areas(modo):
+            slide = {}
+            b = lambda i, t: {'i': i, 'T': t, 'd': {'texto': 'x'}}
+            pdfaula.arranjar(slide, [b('t', 'titulo')], [b('d', 'texto'), b('e', 'caixa')], [b('g', 'grafos')], [], [], modo=modo)
+            return slide['g']['areas']
+        self.assertEqual(areas('fiel'), [['t'], ['d'], ['e'], ['g']])
+        self.assertEqual(areas('melhorado'), [['t', 't'], ['d', 'g'], ['e', 'g']])
 
     def test_letras_que_o_pdf_perde_voltam(self):
         l = linha(.1, .3, 'ponta nal da la', .6)

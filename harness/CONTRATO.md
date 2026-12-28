@@ -91,8 +91,11 @@ Rodar sozinho: `npm run harness`. Testes: `npm run test:harness`.
 `pedido`, `modelo` e `sessao`. Os eventos são os de qualquer execução: `ferramenta`/`resultado` por
 grupo de páginas e `aula` a cada grupo gravado. Os slides são acrescentados à apresentação da sessão.
 
+`modo_pdf` escolhe a montagem: `fiel` (padrão) repete a ordem e o empilhamento do professor; `melhorado` põe o texto
+ao lado do desenho e o exemplo em caixa. No terminal: `python3 -m harness --pdf aula.pdf --modo-pdf fiel -o aula.ndjson`.
+
 Os slides são montados pelas posições do PDF (`pdfaula`, `pdfdesenho`); o modelo só entra em página escaneada.
 Círculos ligados por linhas viram `grafos` (nas mesmas posições), grade vira `tabela`, moldura e "Exemplo:" viram
-`caixa`, programa vira `codigo`, "1. 2. 3." vira lista numerada. Só fotografia, ou desenho que nenhum bloco
+`caixa` (o "Exemplo:" só no modo melhorado), programa vira `codigo`, "1. 2. 3." vira lista numerada. Só fotografia, ou desenho que nenhum bloco
 representa, vira `figura`. As cores do PDF nunca são copiadas: a mais usada vira a cor de destaque da
 apresentação e as outras, harmônicas dela.

@@ -244,6 +244,8 @@ function emBase64(arquivo: File): Promise<string> {
 class Assistente {
   /** PDF de uma aula a converter em slides; vai junto do próximo envio. */
   pdf = $state.raw<File | null>(null);
+  /** `fiel` repete a montagem do professor; `melhorado` reorganiza o slide. */
+  modoPdf = $state<'fiel' | 'melhorado'>('fiel');
   /** Flutua sobre o editor, sem bloquear: a pessoa vê o slide mudar. */
   readonly memoria = janela<{ opcoes: boolean }>('assistente-ia-flutuante', {
     largura: 440,
@@ -559,7 +561,7 @@ class Assistente {
       await prepararEdicao(sessao.edicao, chamarHarness);
       const { id } = await chamarHarness<{ id: string }>('/execucoes', {
         ...corpo,
-        ...(pdf ? { pedido: digitado.slice(0, LIMITE_DO_PEDIDO), pdf: await emBase64(pdf) } : {}),
+        ...(pdf ? { pedido: digitado.slice(0, LIMITE_DO_PEDIDO), pdf: await emBase64(pdf), modo_pdf: this.modoPdf } : {}),
         sessao: sessao.id,
         historico: historicoDe(sessao.turnos),
         termometro: lerTermometro(),

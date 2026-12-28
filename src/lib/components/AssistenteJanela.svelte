@@ -210,6 +210,11 @@
       {/if}
       {#if assistente.pdf}
         <p class="resumo">{txt(`O PDF “${assistente.pdf.name}” será convertido em slides.`, `“${assistente.pdf.name}” will be turned into slides.`)} <button type="button" class="quiet-button" onclick={() => (assistente.pdf = null)}>{txt('Remover', 'Remove')}</button></p>
+        <fieldset class="modo-pdf">
+          <legend>{txt('Como montar os slides', 'How to build the slides')}</legend>
+          <label><input type="radio" name="modo-pdf" value="fiel" bind:group={assistente.modoPdf} /><span><strong>{txt('Fiel ao PDF', 'Faithful to the PDF')}</strong> {txt('Mesma ordem e montagem do professor.', 'Same order and arrangement as the original.')}</span></label>
+          <label><input type="radio" name="modo-pdf" value="melhorado" bind:group={assistente.modoPdf} /><span><strong>{txt('Melhorado', 'Improved')}</strong> {txt('Texto ao lado do desenho e exemplos em caixa.', 'Text beside the drawing and examples in boxes.')}</span></label>
+        </fieldset>
       {/if}
       {#if provedorAtual !== 'local'}<p class="alerta">{txt(`A conversa vai para o ${NOME_DO_DESTINO[provedorAtual]}. O conteúdo sai do seu computador.`, `This conversation goes to ${NOME_DO_DESTINO[provedorAtual]}.`)}</p>{/if}
       <div class="compor">
@@ -290,6 +295,29 @@
     border-radius: var(--radius-md);
     background: var(--surface-sunken);
     font-size: var(--font-size-sm);
+  }
+  .modo-pdf {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
+  }
+  .modo-pdf legend {
+    padding: 0 4px;
+    color: var(--muted);
+  }
+  .modo-pdf label {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    cursor: pointer;
+  }
+  .modo-pdf input {
+    flex: none;
+    accent-color: var(--accent);
   }
   .compor {
     border: 1px solid var(--line-strong);

@@ -404,7 +404,11 @@ def _opcoes(corpo):
         raise ErroHTTP(400, 'O pedido é grande demais. Use no máximo %d caracteres.' % MAX_PEDIDO)
     if not isinstance(modelo, str) or not modelo.strip():
         raise ErroHTTP(400, 'Escolha um modelo.')
-    extra = {'pdf': _pdf(corpo['pdf'])} if corpo.get('pdf') is not None else {}
+    extra = {}
+    if corpo.get('pdf') is not None:
+        extra = {'pdf': _pdf(corpo['pdf']), 'modo_pdf': corpo.get('modo_pdf', 'fiel')}
+        if extra['modo_pdf'] not in pdfaula.MODOS:
+            raise ErroHTTP(400, 'modo_pdf precisa ser %s.' % ' ou '.join(pdfaula.MODOS))
     return {**extra, 'pedido': pedido.strip(), 'modelo': modelo.strip(), 'pensar': corpo.get('pensar') is True,
             'temperatura': _numero(corpo, 'temperatura', 0.5, 0, 2, float),
             'contexto': _numero(corpo, 'contexto', 8192, 2048, 131072, int),

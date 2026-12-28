@@ -441,7 +441,7 @@
     padding: 2px 6px;
     border-radius: 5px;
     font-size: min(calc(0.72em * var(--content-scale, 1)), 10cqh);
-    background: color-mix(in srgb, var(--surface, #ffffff) 86%, transparent);
+    background: color-mix(in srgb, var(--panel, #ffffff) 86%, transparent);
     color: var(--ink, #152443);
     box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
   }
@@ -462,7 +462,7 @@
     font-size: min(calc(0.95em * var(--content-scale, 1)), 11cqh);
     padding: 3px 12px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--surface, #ffffff) 80%, transparent);
+    background: color-mix(in srgb, var(--slide-bg-papel, var(--panel, #ffffff)) 80%, transparent);
     max-width: 90%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -490,7 +490,7 @@
     padding: 6px 12px;
     border-radius: 999px;
     color: var(--ink, #1e293b);
-    background: color-mix(in srgb, var(--surface, #ffffff) 86%, transparent);
+    background: color-mix(in srgb, var(--panel, #ffffff) 86%, transparent);
     border: 1px solid color-mix(in srgb, var(--line, #cbd5e1) 70%, transparent);
     backdrop-filter: blur(12px);
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
@@ -509,7 +509,7 @@
     border-radius: 999px;
     font-size: 12px;
     color: var(--ink, #1e293b);
-    background: color-mix(in srgb, var(--surface, #ffffff) 88%, transparent);
+    background: color-mix(in srgb, var(--panel, #ffffff) 88%, transparent);
     border: 1px solid color-mix(in srgb, var(--line, #cbd5e1) 75%, transparent);
     backdrop-filter: blur(12px);
     box-shadow: 0 4px 18px rgba(15, 23, 42, 0.1);
@@ -605,7 +605,7 @@
     border-radius: 12px;
     font-size: 12px;
     color: var(--ink, #1e293b);
-    background: color-mix(in srgb, var(--surface, #ffffff) 94%, transparent);
+    background: color-mix(in srgb, var(--panel, #ffffff) 94%, transparent);
     border: 1px solid color-mix(in srgb, var(--line, #cbd5e1) 75%, transparent);
     backdrop-filter: blur(14px);
     box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
@@ -645,7 +645,7 @@
     padding: 3px 8px;
     border-radius: 6px;
     border: 1px solid var(--line, #cbd5e1);
-    background: var(--surface, #ffffff);
+    background: var(--panel, #ffffff);
   }
   .grafos-comparar table {
     width: 100%;
@@ -673,7 +673,7 @@
     padding: 6px 12px;
     border-radius: 999px;
     color: var(--ink, #1e293b);
-    background: color-mix(in srgb, var(--surface, #ffffff) 90%, transparent);
+    background: color-mix(in srgb, var(--panel, #ffffff) 90%, transparent);
     border: 1px solid color-mix(in srgb, var(--line, #cbd5e1) 70%, transparent);
     backdrop-filter: blur(10px);
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);

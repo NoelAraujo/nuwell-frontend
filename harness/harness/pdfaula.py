@@ -520,7 +520,10 @@ def _peso(bloco):
         return max(2, round(len(str(d.get('codigo', '')).splitlines()) * .35, 1))
     if bloco['T'] == 'tabela':
         return max(2, round(len(d.get('linhas', [])) * .5, 1))
-    return 1 if bloco['T'] != 'texto' else 1 + len(str(d.get('texto', ''))) // 160
+    if bloco['T'] == 'texto':  # cada frase precisa de altura para a letra ficar igual nos slides
+        frases = str(d.get('texto', '')).split('\n')
+        return max(1 + len(frases[0]) // 160, round(.65 * sum(1 + len(f) // 75 for f in frases), 2))
+    return 1
 
 
 FONTE = re.compile(r'^\s*(?:fonte|source)\s*:\s*(\S.*)', re.I | re.S)
@@ -632,7 +635,6 @@ def cor_comum(linhas):
     return contagem.most_common(1)[0][0] if contagem else None
 
 
-_DEFINE = re.compile(r'\b(é|são|consiste|chama-se|denomina-se|tem)\b', re.I)
 
 
 def _sem_inicio(trechos, n):
@@ -644,7 +646,11 @@ def _sem_inicio(trechos, n):
     return [t for t in saida if t[0]]
 
 
-def com_molduras(linhas, molduras, base):
+# "fiel" repete a ordem e o empilhamento do professor; "melhorado" pode reorganizar e pôr o exemplo em caixa.
+MODOS = ('fiel', 'melhorado')
+
+
+def com_molduras(linhas, molduras, base, modo='melhorado'):
     """`componentes`, com cada moldura do PDF numa caixa."""
     saida, soltas = [], []
     dentro = lambda l, m: m[1] < (l['y0'] + l['y1']) / 2 < m[3] and m[0] < (l['x0'] + l['x1']) / 2 < m[2]
@@ -655,13 +661,13 @@ def com_molduras(linhas, molduras, base):
             soltas.append(l)
         elif qual not in feitas:
             feitas.add(qual)
-            saida += componentes(soltas, base)
+            saida += componentes(soltas, base, modo)
             soltas = []
             miolo = [k for k in linhas if dentro(k, molduras[qual])]
             proprio = cor_comum(miolo)
             texto = '\n'.join(rico(p, proprio).strip() for p in paragrafos(miolo, .6))
             saida.append(('caixa', {'titulo': '', 'texto': texto, 'estilo': 'normal'}))
-    return saida + componentes(soltas, base)
+    return saida + componentes(soltas, base, modo)
 
 
 _CODIGO = re.compile(r'^(?!•).*[()=\]].*;\s*$|[{}]\s*$|^\s*[{}]|^\s*(int|char|float|link)\b.*;\s*$|←|^\s*(while|for|if|else|return|void|int|public|private|static)\b.*[()]'
@@ -715,10 +721,11 @@ def _bloco_de_codigo(linhas):
     return 'codigo', {'linguagem': linguagem, 'codigo': dito}
 
 
-def componentes(linhas, base):
+def componentes(linhas, base, modo='melhorado'):
     """[(tipo, dados)]: que bloco cada trecho de texto merece."""
     if not linhas:
         return []
+    prosa = _prosa_fiel if modo == 'fiel' else _prosa
     if _monoespacado(linhas):
         if re.search(r'[(){};=]|\breturn\b', codigo(linhas)):
             return [_bloco_de_codigo(linhas)]
@@ -726,8 +733,29 @@ def componentes(linhas, base):
     grupos = _trechos_de_codigo(linhas)
     if any(programa for programa, _ in grupos):
         return [b for programa, parte in grupos
-                for b in ([_bloco_de_codigo(parte)] if programa else _prosa(parte, base))]
-    return _prosa(linhas, base)
+                for b in ([_bloco_de_codigo(parte)] if programa else prosa(parte, base))]
+    return prosa(linhas, base)
+
+
+def _prosa_fiel(linhas, base):
+    """Frases seguidas num texto só, como no PDF; lista apenas onde o professor pôs marcador ou número."""
+    comecos = [(_cru_de(p), p) for p in paragrafos(linhas)]
+    marcados = {re.sub(r'^[•▶▪‣● ]+', '', l['texto']) for l in linhas if re.match(r'[•▶▪‣●]', l['texto'])}
+    saida, atual, conta = [], None, 0
+    for cru, p in comecos:
+        numero = _NUMERADO.match(cru)
+        conta = conta + 1 if numero and int(numero[1]) == conta + 1 else 0
+        tipo = 'numero' if conta else 'marcador' if any(m and cru.startswith(m) for m in marcados) else 'texto'
+        dito = rico(_sem_inicio(p, numero.end()) if conta else p, base).strip()
+        if tipo != atual:
+            saida.append(('texto', {'texto': dito}) if tipo == 'texto' else
+                         ('lista', {'itens': [dito], **({'ordenada': True} if tipo == 'numero' else {})}))
+            atual = tipo
+        elif tipo == 'texto':
+            saida[-1][1]['texto'] += '\n' + dito
+        else:
+            saida[-1][1]['itens'].append(dito)
+    return saida
 
 
 def _prosa(linhas, base):
@@ -748,16 +776,12 @@ def _prosa(linhas, base):
         if segue != numerada:
             despejar()
             numerada = segue
-        forte = next((t[0].strip() for t in p if t[2] and len(t[0].strip()) > 2), '')
         if exemplo:
             despejar()
             saida.append(('caixa', {'titulo': exemplo[1], 'texto': rico(_sem_inicio(p, exemplo.end()), base).strip(),
                                     'estilo': 'exemplo'}))
         elif segue:
             itens.append(rico(_sem_inicio(p, numero.end()), base).strip())
-        elif forte and not saida and not itens and _DEFINE.search(cru) and '=' not in cru:
-            saida.append(('caixa', {'titulo': forte[:1].upper() + forte[1:], 'texto': rico(p, base).strip(),
-                                    'estilo': 'normal'}))
         else:
             itens.append(rico(p, base).strip())
     despejar()
@@ -782,7 +806,7 @@ def _grade(slide, linhas, colunas):
                   'areas': [ids * len(colunas) if len(ids) == 1 else ids for _, ids in linhas], 'colunas': colunas}
 
 
-def arranjar(slide, titulo, acima, graficos, lado, abaixo, direita=True, corte=.6):
+def arranjar(slide, titulo, acima, graficos, lado, abaixo, direita=True, corte=.6, modo='melhorado'):
     """Escolhe o layout pelo que o slide tem. Sem rolagem: as linhas dividem a altura da tela."""
     inteira = lambda blocos: [(_peso(b), [b['i']]) for b in blocos]
     if graficos and lado:  # texto que já ficava ao lado do desenho
@@ -793,19 +817,29 @@ def arranjar(slide, titulo, acima, graficos, lado, abaixo, direita=True, corte=.
                colunas if direita else colunas[::-1])
     elif len(graficos) == 2:
         _grade(slide, inteira(titulo + acima) + [(5, [g['i'] for g in graficos])] + inteira(abaixo), [55, 45])
-    elif len(graficos) == 1 and graficos[0]['T'] != 'figura' and acima + abaixo:
+    elif modo != 'fiel' and len(graficos) == 1 and graficos[0]['T'] != 'figura' and acima + abaixo:
         # A tela é mais larga que o PDF: o texto fica à esquerda e o desenho ocupa a altura toda.
         g = graficos[0]['i']
-        _grade(slide, inteira(titulo) + [(_peso(b), [b['i'], g]) for b in acima + abaixo], [44, 56])
+        textos = acima + abaixo
+        _grade(slide, inteira(titulo) + [(_peso(b), [b['i'], g]) for b in textos], [44, 56])
+        if len(textos) <= 2:
+            # Juntos e na altura do meio do desenho: o de cima desce, o de baixo sobe, a caixa abraça o texto.
+            for b, onde in zip(textos, ['center'] if len(textos) == 1 else ['bottom', 'top']):
+                if b['T'] in ('texto', 'lista', 'caixa'):
+                    b['aparencia'] = {**b.get('aparencia', {}), 'alinhamentoVertical': onde}
+            slide['g']['linhas'][1:] = [1] * len(textos)
+            slide['g']['linhas'][0] = .35
     else:
         _grade(slide, inteira(titulo + acima + graficos + lado + abaixo), [1])
+        if modo == 'fiel' and not graficos and acima and acima[0]['T'] == 'texto':
+            acima[0]['aparencia'] = {**acima[0].get('aparencia', {}), 'alinhamentoVertical': 'top'}
         if not (acima or graficos or lado or abaixo) and len(titulo) == 1:
             slide['g']['base'] = 'center'  # abertura de seção: só o título
 
 
 class Escritor:
-    def __init__(self, projeto, pdf, pasta):
-        self.projeto, self.pdf, self.pasta = projeto, pdf, pasta
+    def __init__(self, projeto, pdf, pasta, modo='fiel'):
+        self.projeto, self.pdf, self.pasta, self.modo = projeto, pdf, pasta, modo
         self.figuras = 0
         self.feitos = 0
 
@@ -848,7 +882,7 @@ class Escritor:
         base = cor_comum(p['acima'] + p['lado'] + p['abaixo'])
         slide = self._novo(p['titulo'], pagina)
         titulo = list(slide['blocos'])
-        acima = com_molduras(p['acima'], pagina['molduras'], base)
+        acima = com_molduras(p['acima'], pagina['molduras'], base, self.modo)
         nome = ''
         # "Exemplo:" sozinho anuncia o desenho: vira o título dele.
         if acima and acima[-1][0] == 'caixa' and not acima[-1][1]['texto']:
@@ -864,14 +898,14 @@ class Escritor:
                 dados = {**g['dados'], **({'titulo': nome} if nome and g['tipo'] == 'grafos' else {})}
                 feitos = self._por(slide, g['tipo'], dados)
             graficos += feitos
-        lado = [b for tipo, dados in componentes(p['lado'], base) for b in self._por(slide, tipo, dados)]
-        abaixo = [b for tipo, dados in com_molduras(p['abaixo'], pagina['molduras'], base) for b in self._por(slide, tipo, dados)]
+        lado = [b for tipo, dados in componentes(p['lado'], base, self.modo) for b in self._por(slide, tipo, dados)]
+        abaixo = [b for tipo, dados in com_molduras(p['abaixo'], pagina['molduras'], base, self.modo) for b in self._por(slide, tipo, dados)]
         corte = .6
         if p['lado']:
             corte = min(l['x0'] for l in p['lado']) if p['direita'] else max(l['x1'] for l in p['lado'])
         if len(lado) > 1:
             abaixo, lado = lado[1:] + abaixo, lado[:1]
-        arranjar(slide, titulo, acima, graficos, lado, abaixo, p['direita'], corte)
+        arranjar(slide, titulo, acima, graficos, lado, abaixo, p['direita'], corte, self.modo)
         self._notas(pagina)
 
     def slide(self, s, pagina):
@@ -899,7 +933,7 @@ def _faixa(lote):
     return '%d' % lote[0]['n'] if len(lote) == 1 else '%d–%d' % (lote[0]['n'], lote[-1]['n'])
 
 
-def _converter(projeto, pdf, pasta, modelo, emitir):
+def _converter(projeto, pdf, pasta, modelo, emitir, modo='fiel'):
     emitir('ferramenta', nome='ler_pdf', args={})
     paginas = ler(pdf, pasta)
     escaneadas = [p for p in paginas if p['escaneada']]
@@ -917,7 +951,7 @@ def _converter(projeto, pdf, pasta, modelo, emitir):
     # No servidor o projeto vem embrulhado numa trava; os atributos são lidos do de dentro.
     interno = projeto.__dict__.get('projeto', projeto)
     trava = projeto.__dict__['trava'] if interno is not projeto else contextlib.nullcontext()
-    escritor = Escritor(interno, pdf, pasta)
+    escritor = Escritor(interno, pdf, pasta, modo)
     # Cada página do PDF é uma tela: a altura não acompanha o conteúdo.
     projeto.executar('configurar_aula', {'config': {'cfg': {'alturaAcompanha': False}}})
     vazios = [s for s in interno.slides if not s['blocos']] if len(interno.slides) == 1 else []
@@ -965,7 +999,7 @@ def _converter(projeto, pdf, pasta, modelo, emitir):
     return mensagem
 
 
-def executar(projeto, dados, pedido, modelo, emitir, cancelamento, cliente, contexto=8192, temperatura=.2, **_):
+def executar(projeto, dados, pedido, modelo, emitir, cancelamento, cliente, contexto=8192, temperatura=.2, modo_pdf='fiel', **_):
     """Uma execução completa, com os mesmos eventos das do agente."""
     emitir('inicio', modelo=modelo, pedido=pedido)
     try:
@@ -974,7 +1008,7 @@ def executar(projeto, dados, pedido, modelo, emitir, cancelamento, cliente, cont
             pdf = pasta / 'aula.pdf'
             pdf.write_bytes(dados)
             m = Modelo(cliente, modelo, cancelamento, contexto, temperatura)
-            estado, mensagem = 'concluido', _converter(projeto, pdf, pasta, m, emitir)
+            estado, mensagem = 'concluido', _converter(projeto, pdf, pasta, m, emitir, modo_pdf)
     except Cancelado:
         estado, mensagem = 'cancelado', 'A conversão foi cancelada. Os slides já criados continuam na aula.'
     except (ErroPdf, ErroOllama) as erro:

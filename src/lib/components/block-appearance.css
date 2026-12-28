@@ -330,6 +330,11 @@ html[data-theme='dark'] .deck-slide:not([data-slide-bg-tone='light']) {
   color: var(--caixa-papel);
 }
 
+/* Com alinhamento vertical, a moldura abraça o texto em vez de encher a célula: é ela que se alinha. */
+.deck-slide .d-box[data-box-visual='moldura'].blk-has-valign > .caixa-corpo {
+  flex: 0 1 auto;
+}
+
 /* Alinhamento vertical explícito para blocos textuais (topo / centro / base). */
 .deck-slide :is(.d-intro, .d-list, .d-box, .d-quote, .d-metric).blk-has-valign {
   display: flex;
