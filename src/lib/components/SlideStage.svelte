@@ -5,6 +5,7 @@
   import { presentationMotion } from '../slides/presentationMotion.svelte';
   import { uiObjeto3d } from '../block-studio/objeto3d/ui.svelte';
   import { estadoEstudio } from '../state/editorStudio.svelte';
+  import { preaquecerEstudioDeBloco } from '../block-studio/carregamento';
   import { abrirEstudioTitulo } from '../state/editorTitulo.svelte';
   import { editor } from '../state/editor.svelte';
   import { armazenamentoLocal } from '../windows/armazenamento';
@@ -1149,12 +1150,14 @@
           const imagem = await salvarImagemProjeto(projeto, nome, arquivo);
           await pastaLocal.espelharImagem(projeto, nome, arquivo);
           editor.addBlockWithData('figura', { imagem, alt: arquivo.name.replace(/\.[^.]+$/, '') });
+          preaquecerEstudioDeBloco();
           figuras++;
           continue;
         }
         if (ehArquivoCodigo(arquivo.name)) {
           const codigo = await arquivo.text();
           editor.addBlockWithData('codigo', { codigo, linguagem: linguagemPorExtensao(arquivo.name) ?? '' });
+          preaquecerEstudioDeBloco();
           codigos++;
           continue;
         }
@@ -1165,6 +1168,7 @@
             continue;
           }
           editor.addBlockWithData('tabela', dados);
+          preaquecerEstudioDeBloco();
           tabelas++;
           continue;
         }
@@ -1947,6 +1951,7 @@
       cursorArmadoPos = null;
       const slideId = editor.slide.id;
       const id = editor.addBlock('figura', null, dados);
+      preaquecerEstudioDeBloco();
       void tick().then(() => selectForTools(slideId, id));
     }}
     {armedType}
