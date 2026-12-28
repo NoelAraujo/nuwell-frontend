@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Nuwell Harness: montar aulas com um modelo local</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="estilo.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a class="pular" href="#pedido">Ir para o campo do pedido</a>
+    <header class="topo">
+      <h1><span class="marca">nuwell</span> harness</h1>
+      <div class="topo-direita">
+        <p id="conexao" class="conexao" data-estado="verificando" role="status">
+          <span class="ponto" aria-hidden="true"></span>
+          <span id="conexao-texto">Verificando a conexão com o Ollama.</span>
+        </p>
+        <button type="button" id="tema">Usar tema escuro</button>
+      </div>
+    </header>
+
+    <div id="aviso-conexao" class="aviso aviso-erro" role="alert" hidden>
+      <p id="aviso-conexao-texto"></p>
+      <button type="button" id="tentar-de-novo">Tentar conectar novamente</button>
+    </div>
+
+    <main>
+      <div class="coluna">
+        <form id="formulario" class="cartao">
+          <h2>Faça o seu pedido</h2>
+          <label for="modelo">Modelo do Ollama que vai montar a aula</label>
+          <select id="modelo" aria-describedby="modelo-nota" disabled>
+            <option value="">Os modelos ainda estão sendo carregados.</option>
+          </select>
+          <p id="modelo-nota" class="nota"></p>
+
+          <label for="pedido">O que você quer na aula?</label>
+          <textarea id="pedido" rows="5" placeholder="Por exemplo: crie uma aula curta sobre busca em largura, com um slide de explicação, um grafo com atividade e um quiz."></textarea>
+          <p class="nota">Um novo pedido continua a aula atual. Pressione Ctrl+Enter para enviar.</p>
+
+          <details id="avancado">
+            <summary>Mostrar as configurações avançadas</summary>
+            <div class="campos">
+              <label class="marcar">
+                <input type="checkbox" id="pensar" checked />
+                <span>Deixar o modelo pensar antes de agir</span>
+              </label>
+              <p id="pensar-nota" class="nota">Com o pensamento ligado, a geração demora mais e costuma errar menos.</p>
+              <div class="campo">
+                <label for="temperatura">Temperatura (de 0 a 2)</label>
+                <input type="number" id="temperatura" min="0" max="2" step="0.1" placeholder="O padrão é 0,5." />
+              </div>
+              <div class="campo">
+                <label for="contexto">Tamanho do contexto (em tokens)</label>
+                <input type="number" id="contexto" min="2048" max="131072" step="1" placeholder="O padrão é 8192." />
+              </div>
+              <div class="campo">
+                <label for="voltas">Número máximo de voltas do agente</label>
+                <input type="number" id="voltas" min="1" max="100" step="1" placeholder="O padrão é 20." />
+              </div>
+            </div>
+          </details>
+
+          <button type="submit" id="enviar" class="primario" disabled>Enviar o pedido</button>
+          <p id="erro-pedido" class="erro" role="alert"></p>
+        </form>
+
+        <section id="execucao" class="cartao" aria-labelledby="execucao-titulo" hidden>
+          <h2 id="execucao-titulo">Acompanhe a execução</h2>
+          <p id="execucao-pedido" class="nota"></p>
+          <div id="registro" class="registro" tabindex="0" role="region" aria-label="Registro da execução"></div>
+        </section>
+      </div>
+
+      <section class="cartao coluna-aula" aria-labelledby="aula-titulo">
+        <h2 id="aula-titulo">A aula ainda não tem título.</h2>
+        <p class="aviso aviso-alerta">
+          O conteúdo é gerado por um modelo e pode conter erros, inclusive gabaritos de quiz marcados errado. Revise tudo
+          antes de usar em sala de aula.
+        </p>
+        <div class="acoes">
+          <button type="button" id="desfazer">Desfazer a última execução</button>
+          <button type="button" id="nova">Começar uma aula nova</button>
+          <button type="button" id="baixar">Baixar o arquivo da aula</button>
+          <button type="button" id="salvar">Salvar a aula no projeto</button>
+        </div>
+        <p id="aula-mensagem" class="nota" role="status"></p>
+        <p id="aula-vazia" class="vazio">A aula está vazia. Os slides aparecem aqui à medida que o modelo os cria.</p>
+        <ol id="slides" class="slides"></ol>
+      </section>
+    </main>
+
+    <div id="barra" class="barra" hidden>
+      <span id="giro" class="giro" aria-hidden="true"></span>
+      <div class="barra-texto">
+        <p id="passo" role="status"></p>
+        <p id="tempo" class="nota"></p>
+      </div>
+      <button type="button" id="cancelar" class="perigo">Cancelar a execução</button>
+    </div>
+
+    <dialog id="dialogo-salvar" aria-labelledby="salvar-titulo">
+      <form id="form-salvar">
+        <h2 id="salvar-titulo">Salve a aula no projeto</h2>
+        <label for="nome">Nome do projeto</label>
+        <input type="text" id="nome" required maxlength="80" autocomplete="off" />
+        <p class="nota">Antes de usar a aula, revise o conteúdo e os gabaritos.</p>
+        <p id="salvar-erro" class="erro" role="alert"></p>
+        <div class="acoes">
+          <button type="submit" id="salvar-confirmar" class="primario">Salvar a aula</button>
+          <button type="button" id="salvar-substituir" class="perigo" hidden>Substituir o projeto existente</button>
+          <button type="button" id="salvar-fechar">Fechar sem salvar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dialogo-nova" aria-labelledby="nova-titulo">
+      <h2 id="nova-titulo">Começar uma aula nova?</h2>
+      <p>A aula atual será esvaziada. Não será possível desfazer. Se você quiser guardá-la, salve ou baixe o arquivo antes.</p>
+      <div class="acoes">
+        <button type="button" id="nova-confirmar" class="perigo">Esvaziar e começar uma aula nova</button>
+        <button type="button" id="nova-fechar">Manter a aula atual</button>
+      </div>
+    </dialog>
+
+    <noscript><p class="aviso aviso-erro">Esta página precisa de JavaScript para funcionar.</p></noscript>
+  </body>
+</html>
