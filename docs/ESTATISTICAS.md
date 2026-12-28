@@ -92,6 +92,6 @@ com URL configurada, usa `<base>/health`. A página é `noindex`.
   e formatação, erro HTTP (`ApiError`), vazio (corpo vazio recusado e resumo sem
   séries), analytics (formato, DNT/offline/dev, payload anônimo, disjuntor) e
   status (sucesso/indisponível).
-- `scripts/estatisticas-browser.test.mjs` (Vite + Chrome, API simulada): abre
+- `scripts/grupos/app-casos-estatisticas.mjs` (Vite + Chrome, API simulada): abre
   `/stats` e confere `1.234`, `12`, `3`, `45`, `6`, tabelas com `th`, erro sem
   números, vazio; abre `/status`, clica em "Testar API" e confere o contrato.

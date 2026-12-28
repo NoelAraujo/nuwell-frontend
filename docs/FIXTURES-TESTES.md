@@ -5,7 +5,7 @@ Todas vivem no repositório; nenhuma lê `../nuwell-backend`, `../mockup` nem `d
 | Teste | Fixture | Comportamento coberto |
 |---|---|---|
 | `scripts/beamer-composto.test.mjs`, `beamer-parity-browser.mjs`, `beamer-taylor-visual-browser.mjs` | `test-fixtures/beamer/composto-zips.zip` (7,7 KB: `.tex`, `.bib`, imagens sintéticas 64×36) | importação de ZIP Beamer composto (`\input`, citações, TikZ, código, caixas, tabela/timeline), reabertura do deck |
-| `scripts/importacao-formatos-browser.test.mjs` | `test-fixtures/importacao-minima/` (`.pptx`, `.odp`, `.ipynb`, `.reveal.html`) | importação ponta a ponta no navegador dos quatro formatos e abertura do deck no editor (conteúdo sintético de astronomia) |
+| `scripts/grupos/estatico-casos-importacao-formatos.mjs` | `test-fixtures/importacao-minima/` (`.pptx`, `.odp`, `.ipynb`, `.reveal.html`) | importação ponta a ponta no navegador dos quatro formatos e abertura do deck no editor (conteúdo sintético de astronomia) |
 | `scripts/beamer.test.mjs`, `scripts/mathText.test.mjs` | `test-fixtures/corpus-importacao/fisica-passo-a-passo/exercicios-fisica.tex` | 16 slides de Física, equações preservadas, round trip |
 | `scripts/tikz-proprio.test.mjs`, `scripts/figuras-tikz-exemplos.test.mjs` | `test-fixtures/tikz/{exemplos,compilador}.js` (compilador de referência recuperado de `063a8c8^`) + `mockups/figuras-tikz/vendor/tikz-core.js` **gerado** | paridade do compilador TikZ próprio contra o de referência. Exige `npm run build:tikz-core` antes (offline, sem checkout externo) |
 | `scripts/global-settings-*.test.mjs` | projeto temporário | preferências globais, palco, cronômetro, animações |

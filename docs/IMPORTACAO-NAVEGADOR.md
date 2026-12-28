@@ -107,10 +107,10 @@ a diferença é só de apresentação, não de conversão.
 - Segurança: `npm test -- scripts/importacao-seguranca.test.mjs` gera ZIPs
   maliciosos no próprio teste (cabeçalho que declara 1 KB e descompacta 30 MB,
   razão acima de 500:1, ZIP aninhado e 501 entradas) e confere o erro tipado.
-- Worker/UI: `npm test -- scripts/importacao-worker-browser.test.mjs` importa um
+- Worker/UI: `npm test -- scripts/grupos/estatico.test.mjs` importa um
   PPTX sintético grande no Chrome, mede os intervalos de `requestAnimationFrame`
   (a UI não pode congelar) e cancela a importação no meio.
-- Navegador: `npm test -- scripts/importacao-navegador-browser.test.mjs` compila o
+- Navegador: `npm test -- scripts/grupos/estatico.test.mjs` compila o
   site estático em diretório temporário, sobe um servidor simples com COOP/COEP,
   importa Beamer + Markdown no Chrome (canal `chrome`) e verifica IndexedDB,
   abertura do projeto, ausência de erros de console e ausência de requisições a

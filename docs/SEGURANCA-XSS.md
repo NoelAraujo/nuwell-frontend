@@ -8,7 +8,7 @@ sempre `window.__xss = (window.__xss || 0) + 1`; nunca `alert`.
 
 ## Como o teste funciona
 
-`scripts/xss-adversarial-browser.test.mjs` gera um projeto temporário
+`scripts/grupos/exportacao-casos-xss-adversarial.mjs` gera um projeto temporário
 (`NUWELL_PROJECT_ROOT`), sobe o Vite, abre o editor e a apresentação no Chrome
 headless e percorre todos os slides. Para cada slide ele verifica:
 
@@ -31,7 +31,7 @@ Reprodução (sempre pelo limitador):
 
 ```sh
 node scripts/build-tikz-core.mjs   # artefato do motor TikZ próprio
-TEST_CONCURRENCY=1 npm test -- scripts/xss-adversarial-browser.test.mjs
+TEST_CONCURRENCY=1 npm test -- scripts/grupos/exportacao.test.mjs
 ./scripts/teste-memoria-limitada.sh npm run check:ci
 ```
 

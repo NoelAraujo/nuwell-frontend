@@ -28,3 +28,19 @@ Regras:
 `palco-casos-*.mjs` por origem). `carregar('cenario')` (de `palco-comum.mjs`) zera o armazenamento do
 navegador, grava uma cópia intacta do deck e carrega o app uma vez. Caso novo que precise do app
 carregado do zero entra aqui; o que aceita só trocar de projeto usa `abrir` (mais rápido).
+
+## Grupos `app`, `exportacao`, `blocos` e `estatico`
+
+Testes independentes que passaram a rodar num processo só (`<grupo>-casos-*.mjs`, um por origem):
+
+- `sessao-de-teste.mjs`: `subirEditor` e `abrirNavegador` no lugar de `createServer` e
+  `chromium.launch`. Um Vite e um Chrome por processo; cada caso recebe contextos novos e
+  `raizDaSessao()` vazia. Plugin só com `configureServer` + `middlewares.use` funciona.
+- `site-estatico.mjs` (grupo `estatico`): o build do app é feito uma vez por processo.
+
+Um caso sozinho: `npm test -- --test-name-pattern='título' scripts/grupos/<grupo>.test.mjs`.
+
+Seguem em arquivo próprio: `comparacao-render` (o plugin transforma módulos),
+`sessao-ao-vivo-configuracoes` (proxy de backend e `ACTIVITY_AUTH` na subida do servidor),
+`colaboracao-*` (backend e Redis próprios; somados passam dos 300 s), `blocos-editor` (já é uma
+sessão só) e os quatro que pedem Firefox.

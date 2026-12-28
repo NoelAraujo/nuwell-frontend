@@ -18,4 +18,4 @@ Os binários são determinísticos: o gerador usa `mtime` fixo (1981-01-01) e
 ```
 
 O teste que consome estas fixtures é
-`scripts/importacao-formatos-browser.test.mjs`. Nenhum teste escreve nesta pasta.
+`scripts/grupos/estatico-casos-importacao-formatos.mjs`. Nenhum teste escreve nesta pasta.
