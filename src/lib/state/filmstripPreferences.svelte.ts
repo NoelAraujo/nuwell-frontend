@@ -12,10 +12,10 @@ export interface FilmstripPreferences {
 }
 
 const DEFAULTS: FilmstripPreferences = {
-  height: 184,
+  height: 430,
   thumbnailSize: 148,
   showTitles: false,
-  collapsed: false,
+  collapsed: true,
   maximized: false,
 };
 
@@ -27,7 +27,7 @@ function ler(): FilmstripPreferences {
     return {
       height:
         typeof value.height === 'number' && Number.isFinite(value.height)
-          ? Math.max(112, Math.min(480, value.height))
+          ? Math.max(280, Math.min(640, value.height))
           : DEFAULTS.height,
       thumbnailSize:
         typeof value.thumbnailSize === 'number' && Number.isFinite(value.thumbnailSize)

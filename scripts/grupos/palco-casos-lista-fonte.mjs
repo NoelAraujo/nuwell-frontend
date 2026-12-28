@@ -26,7 +26,7 @@ export const cenarios = {
 export function registrar(caso, grupo) {
   caso('lista e texto: a mesma letra na mesma célula', async ({ carregar }) => {
     const { page } = await carregar('listaSo', { viewport: { width: 1440, height: 1000 } });
-    await page.locator('.filmstrip .deck-slide').nth(2).waitFor();
+    await page.locator('.filmstrip .deck-slide').nth(2).waitFor({ state: 'attached' });
     await aguardarFontes(page);
     // Espera as fontes e o zoom da tira estabilizarem em medições sucessivas (a tira
     // tem animação infinita de skeleton, então `aguardarAssentar` não se aplica).

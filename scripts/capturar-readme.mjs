@@ -25,9 +25,9 @@ try {
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   await page.goto(`${base}/editor`, { waitUntil: 'load', timeout: 180000 });
-  await page.locator('.filmstrip .deck-slide').first().waitFor({ timeout: 180000 });
+  await page.locator('.filmstrip .deck-slide').first().waitFor({ state: 'attached', timeout: 180000 });
   await aguardarFontes(page);
-  await page.locator('.mesa-thumb-button').first().waitFor({ timeout: 120000 });
+  await page.locator('.mesa-thumb-button').first().waitFor({ state: 'attached', timeout: 120000 });
   const total = await page.locator('.mesa-thumb-button').count();
   console.log('slides do tour:', total);
   // O limitador de memória não repassa variáveis de ambiente: a lista fica aqui.

@@ -47,6 +47,7 @@
     slide: Slide;
     projeto?: string;
     somenteLeitura?: boolean;
+    inline?: boolean;
     larguraPalco?: number;
     onredistribuir?: (linhas: number[]) => void;
     ondividir?: () => void;
@@ -66,6 +67,7 @@
     slide,
     projeto = '',
     somenteLeitura = false,
+    inline = false,
     larguraPalco = 0,
     onredistribuir,
     ondividir,
@@ -407,10 +409,16 @@
   }
 </script>
 
-<div class="entropy-wrap" bind:this={anchorEl} style:visibility={slideAvaliado === slide.id ? undefined : 'hidden'}>
+<div
+  class="entropy-wrap"
+  class:is-inline={inline}
+  bind:this={anchorEl}
+  style:visibility={slideAvaliado === slide.id ? undefined : 'hidden'}
+>
   <button
     type="button"
     class="entropy-pill"
+    class:is-inline={inline}
     data-nivel={resultado.nivel}
     aria-expanded={aberto}
     aria-haspopup="dialog"
@@ -429,17 +437,32 @@
       aberto = !aberto;
     }}
   >
-    <span class="entropy-thermo" aria-hidden="true">
-      <span
-        class="entropy-thermo-fill"
-        data-nivel={resultado.nivel}
-        style:transform={`scaleX(${preenchimentoTermometroPct / 100})`}
-      ></span>
-      <span class="entropy-thermo-limit" style:left={`${limiares.atencao}%`}></span>
-    </span>
-    <span class="entropy-value" data-nivel={resultado.nivel}>
-      <strong>{resultado.score}</strong><span class="entropy-value-limit">/{limiares.atencao}</span>
-    </span>
+    {#if inline}
+      <svg class="entropy-ring" viewBox="0 0 18 18" aria-hidden="true">
+        <circle class="entropy-ring-bg" cx="9" cy="9" r="7" />
+        <circle
+          class="entropy-ring-fg"
+          data-nivel={resultado.nivel}
+          cx="9"
+          cy="9"
+          r="7"
+          stroke-dasharray="43.98"
+          stroke-dashoffset={43.98 - (43.98 * Math.min(100, Math.max(0, preenchimentoTermometroPct))) / 100}
+        />
+      </svg>
+    {:else}
+      <span class="entropy-thermo" aria-hidden="true">
+        <span
+          class="entropy-thermo-fill"
+          data-nivel={resultado.nivel}
+          style:transform={`scaleX(${preenchimentoTermometroPct / 100})`}
+        ></span>
+        <span class="entropy-thermo-limit" style:left={`${limiares.atencao}%`}></span>
+      </span>
+      <span class="entropy-value" data-nivel={resultado.nivel}>
+        <strong>{resultado.score}</strong><span class="entropy-value-limit">/{limiares.atencao}</span>
+      </span>
+    {/if}
     <span class="entropy-reason" data-nivel={resultado.nivel}>{motivoCurto}</span>
   </button>
 
@@ -765,6 +788,110 @@
     bottom: calc(100% + 8px);
     right: 0;
     z-index: var(--layer-slide-chrome);
+  }
+
+  .entropy-wrap.is-inline {
+    position: relative;
+    bottom: auto;
+    right: auto;
+    z-index: auto;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .entropy-pill.is-inline {
+    height: 32px;
+    min-height: 32px;
+    max-width: 160px;
+    padding: 0 9px;
+    gap: 6px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    transform: none;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .entropy-pill.is-inline:hover,
+  .entropy-pill.is-inline:focus-visible,
+  .entropy-pill.is-inline[aria-expanded='true'] {
+    transform: none;
+    box-shadow: none;
+    max-width: 180px;
+    padding: 0 9px;
+    background: var(--surface-hover);
+    border-color: var(--line);
+  }
+
+  .entropy-pill.is-inline[data-nivel='atencao'] {
+    border-color: color-mix(in srgb, var(--warning) 48%, var(--line));
+    background: color-mix(in srgb, var(--warning) 10%, var(--panel));
+  }
+
+  .entropy-pill.is-inline[data-nivel='red-flag'] {
+    border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+    background: color-mix(in srgb, var(--danger) 10%, var(--panel));
+  }
+
+  .entropy-pill.is-inline .entropy-reason {
+    color: var(--ink);
+  }
+
+  .entropy-ring {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    transform: rotate(-90deg);
+  }
+
+  .entropy-ring-bg {
+    fill: none;
+    stroke: color-mix(in srgb, var(--ink) 16%, transparent);
+    stroke-width: 2.4;
+  }
+
+  .entropy-ring-fg {
+    fill: none;
+    stroke: var(--success);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    transition:
+      stroke-dashoffset 220ms ease,
+      stroke 200ms ease;
+  }
+
+  .entropy-ring-fg[data-nivel='atencao'] {
+    stroke: var(--warning);
+  }
+
+  .entropy-ring-fg[data-nivel='red-flag'] {
+    stroke: var(--danger);
+  }
+
+  @media (min-width: 1600px) {
+    .entropy-pill.is-inline {
+      height: 36px;
+      min-height: 36px;
+      padding: 0 11px;
+      font-size: 13px;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .entropy-pill.is-inline {
+      width: 34px;
+      height: 34px;
+      min-height: 34px;
+      padding: 0;
+      justify-content: center;
+    }
+    .entropy-pill.is-inline .entropy-reason {
+      display: none;
+    }
   }
 
   .entropy-pill {

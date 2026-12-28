@@ -770,17 +770,10 @@
         {/if}
       </div>
     {/if}
-    {#if autossave.mensagem}
-      <button
-        type="button"
-        class="save-state save-state-chip"
-        onclick={() => openProjects()}
-        title={autossave.problema ||
-          `${autossave.caminho || 'projetos/'} — ${label('Clique para abrir projetos e pasta de salvamento', 'Click to open projects and save folder')}`}
-      >
-        {#if autossave.estado === 'salvo'}<Icon name="check" />{/if}
+    {#if autossave.mensagem && autossave.estado !== 'salvo'}
+      <span class="save-state" role="status" aria-live="polite" title={autossave.problema || autossave.caminho || undefined}>
         <span>{autossave.mensagem}</span>
-      </button>
+      </span>
     {/if}
     {#if ontogglemarkdown}
       <button

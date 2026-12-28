@@ -313,7 +313,9 @@ test('estúdio de comparação: cancelar, aplicar, anotar, restaurar e undo/redo
       .first()
       .click();
     await page.locator('.block-catalog-palette').waitFor({ state: 'detached' });
-    await page.locator('#main-preview .deck-slide').click({ position: { x: 200, y: 200 } });
+    // Clica à direita do meio: a janela Estrutura, aberta por padrão, cobre a borda esquerda do slide.
+    const alvo = await page.locator('#main-preview .deck-slide').boundingBox();
+    await page.locator('#main-preview .deck-slide').click({ position: { x: alvo.width * 0.6, y: 200 } });
     await page.locator('#main-preview [data-block-type="comparacao"]').nth(1).waitFor();
     const inserted = await page.evaluate(async () => {
       const { editor } = await import('/src/lib/state/editor.svelte.ts');

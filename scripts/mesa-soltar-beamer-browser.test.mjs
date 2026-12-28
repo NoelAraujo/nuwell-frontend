@@ -7,7 +7,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { firefox } from 'playwright';
+import { chromium } from 'playwright';
 
 const BEAMER = String.raw`\documentclass{beamer}
 \begin{document}
@@ -39,11 +39,11 @@ test('soltar um .tex na mesa cria os slides', { timeout: 90000 }, async () => {
       server: { hmr: false, port: 0, host: '127.0.0.1' },
     });
     await server.listen();
-    browser = await firefox.launch({ headless: true });
+    browser = await chromium.launch({ channel: 'chrome', headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?projeto=demo`, { waitUntil: 'networkidle' });
     const miniaturas = page.locator('.mesa-thumb-button');
-    await miniaturas.first().waitFor();
+    await miniaturas.first().waitFor({ state: 'attached' });
     const transferencia = await page.evaluateHandle((texto) => {
       const dados = new DataTransfer();
       dados.items.add(new File([texto], 'aula.tex', { type: 'text/x-tex' }));

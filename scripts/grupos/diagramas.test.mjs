@@ -87,7 +87,7 @@ grupo.caso(
     });
     try {
       const miniaturas = page.locator('.mesa-thumb-button');
-      await miniaturas.nth(1).waitFor();
+      await miniaturas.nth(1).waitFor({ state: 'attached' });
       const prontas = (raiz) =>
         page.waitForFunction(
           (raiz) => document.querySelectorAll(`${raiz} .mermaid-figure[data-state="ready"]`).length === 5,

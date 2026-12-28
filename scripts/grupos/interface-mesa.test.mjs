@@ -3,7 +3,7 @@
  * Origem: editor-ux-cabecalho-estrutura, painel-markdown-scroll, mesaHandle, mesaArraste,
  * anotacaoRemoverSlide (scripts/*-browser.test.mjs).
  */
-import { aguardarAssentar, aguardarSalvo } from '../aguardar.mjs';
+import { abrirMesaDeSlides, aguardarAssentar, aguardarSalvo } from '../aguardar.mjs';
 import { criarGrupoDeInterface, assert, aguardarCondicao } from './interface-base.mjs';
 
 const N = 12;
@@ -27,11 +27,13 @@ const cenarios = Object.fromEntries(
 );
 const { caso } = criarGrupoDeInterface('interface-mesa', cenarios);
 
-async function abrirMesa(abrir, viewport = { width: 1440, height: 1000 }) {
+/** `aberta`: a mesa começa recolhida e, aberta, flutua sobre o palco; só abre nos casos que usam as miniaturas. */
+async function abrirMesa(abrir, { viewport = { width: 1440, height: 1000 }, aberta = false } = {}) {
   const page = await abrir('slide1', { viewport });
-  await page.locator('#filmstrip-items .mesa-item-wrap').nth(N - 1).waitFor();
+  await page.locator('#filmstrip-items .mesa-item-wrap').nth(N - 1).waitFor({ state: 'attached' });
   const erroDoArquivo = page.locator('.aviso-do-arquivo.erro');
   if (await erroDoArquivo.count()) throw new Error(`o deck de teste não abriu: ${await erroDoArquivo.innerText()}`);
+  if (aberta) await abrirMesaDeSlides(page);
   return page;
 }
 
@@ -54,7 +56,7 @@ const esperarNaMesa = (page, total, mensagem) =>
   aguardarCondicao(page, (n) => document.querySelectorAll('#filmstrip-items .mesa-item-wrap').length === n, total, { mensagem });
 
 caso('A2 · duplicar pelo menu de contexto não deixa a mesa em modo de seleção', async ({ abrir, semErros }) => {
-  const page = await abrirMesa(abrir);
+  const page = await abrirMesa(abrir, { aberta: true });
   await page.locator('#filmstrip-items .mesa-thumb-button').nth(1).click({ button: 'right' });
   await page.getByRole('menuitem', { name: /Duplicar slide/ }).click();
   await esperarSlides(page, N + 1, 'o slide não foi duplicado pelo menu');
@@ -65,7 +67,7 @@ caso('A2 · duplicar pelo menu de contexto não deixa a mesa em modo de seleçã
 });
 
 caso('A2 · Ctrl+D não deixa a mesa em modo de seleção', async ({ abrir, semErros }) => {
-  const page = await abrirMesa(abrir);
+  const page = await abrirMesa(abrir, { aberta: true });
   await page.keyboard.press('Control+d');
   await esperarSlides(page, N + 1, 'o Ctrl+D não duplicou o slide');
   assert.equal(await page.locator('.mesa-selection-tools').count(), 0, 'o Ctrl+D não pode deixar a mesa em modo de seleção');
@@ -73,7 +75,7 @@ caso('A2 · Ctrl+D não deixa a mesa em modo de seleção', async ({ abrir, semE
 });
 
 caso('B1 · Novo slide nasce em branco e com o layout atual', async ({ abrir, semErros }) => {
-  const page = await abrirMesa(abrir);
+  const page = await abrirMesa(abrir, { aberta: true });
   const antes = await deck(page);
   await page.locator('.mesa-add-slide').click();
   await esperarSlides(page, N + 1, 'o botão Novo slide não criou um slide');
@@ -149,18 +151,13 @@ caso('B9 · duplicar em 1 clique', async ({ abrir, semErros }) => {
   semErros();
 });
 
-caso('B9 · filtro com chip e limpeza em 1 clique', async ({ abrir, semErros }) => {
-  const page = await abrirMesa(abrir);
-  await page.locator('.mesa-tools-toggle').click();
-  await page.locator('#mesa-tools-panel').waitFor({ state: 'visible' });
-  await page.locator('#mesa-tools-panel select').selectOption('hidden');
+caso('B9 · filtro e limpeza em 1 clique', async ({ abrir, semErros }) => {
+  const page = await abrirMesa(abrir, { aberta: true });
+  await page.locator('#mesa-tools-panel').getByRole('button', { name: 'Ocultos', exact: true }).click();
   await esperarNaMesa(page, 1, 'o filtro Ocultos não reduziu a mesa a 1 slide');
-  await page.locator('.mesa-tools-toggle').click();
-  const chip = page.locator('.mesa-filter-chip');
-  assert.equal(await chip.count(), 1, 'com filtro ativo e Ferramentas fechadas o rodapé deve mostrar o filtro');
-  assert.match(await chip.innerText(), new RegExp(`(?<!\\d)1\\s*/\\s*${N}(?!\\d)`), 'o chip deve dizer quantos slides estão visíveis de quantos existem');
-  await chip.getByRole('button', { name: /Limpar/ }).click();
-  await esperarNaMesa(page, N, 'o botão Limpar do chip não devolveu todos os slides');
+  assert.match(await page.locator('.mesa-search-status').innerText(), /^1\s+resultados/, 'a mesa diz quantos slides o filtro achou');
+  await page.locator('#mesa-tools-panel').getByRole('button', { name: 'Limpar', exact: true }).click();
+  await esperarNaMesa(page, N, 'o botão Limpar não devolveu todos os slides');
   semErros();
 });
 
@@ -177,13 +174,17 @@ caso('B9 · Estrutura não fecha ao clicar na mesa', async ({ abrir, semErros })
   semErros();
 });
 
-async function selecionarBloco(page, id) {
-  // Com a Estrutura aberta o clique no palco leva o foco para a árvore e o atalho é ignorado.
-  const fecharEstrutura = page.getByRole('button', { name: 'Fechar a estrutura' });
-  if (await fecharEstrutura.isVisible()) {
-    await fecharEstrutura.click();
+async function fecharEstrutura(page) {
+  const fechar = page.getByRole('button', { name: 'Fechar a estrutura' });
+  if (await fechar.isVisible()) {
+    await fechar.click();
     await page.locator('.estrutura-flutuante').waitFor({ state: 'hidden' });
   }
+}
+
+async function selecionarBloco(page, id) {
+  // Com a Estrutura aberta o clique no palco leva o foco para a árvore e o atalho é ignorado.
+  await fecharEstrutura(page);
   await page.locator(`#main-preview [data-block="${id}"]`).dispatchEvent('click');
   await aguardarCondicao(
     page,
@@ -226,6 +227,8 @@ caso('B11 · Ctrl+D com bloco selecionado age no bloco, não no slide', async ({
 caso('menu Inserir bloco rola em tela menor e permite acessar Fundo dinâmico', async ({ abrir, semErros }) => {
   const page = await abrirMesa(abrir);
   await page.setViewportSize({ width: 1024, height: 580 });
+  // Nesta largura a janela Estrutura, aberta por padrão, fica sobre o botão Inserir.
+  await fecharEstrutura(page);
   await page.locator('#slide-inserir-trigger').click();
   const paleta = page.locator('.block-catalog-palette');
   await paleta.waitFor({ state: 'visible' });
@@ -252,7 +255,7 @@ caso('menu Inserir bloco rola em tela menor e permite acessar Fundo dinâmico', 
 });
 
 caso('painel Markdown rola para o slide atual ao abrir e ao trocar de slide no filmstrip', async ({ abrir }) => {
-  const page = await abrirMesa(abrir, { width: 1280, height: 720 });
+  const page = await abrirMesa(abrir, { viewport: { width: 1280, height: 720 }, aberta: true });
   const miniaturas = page.locator('.mesa-thumb-button');
   await aguardarCondicao(page, (n) => document.querySelectorAll('.mesa-thumb-button').length === n, N, { mensagem: '12 slides no filmstrip' });
   const rolado = async (numero, condicao, mensagem) =>
@@ -296,7 +299,7 @@ caso('painel Markdown rola para o slide atual ao abrir e ao trocar de slide no f
 });
 
 caso('duplo clique no handler da mesa segue a regra dos 50%', async ({ abrir }) => {
-  const page = await abrirMesa(abrir);
+  const page = await abrirMesa(abrir, { aberta: true });
   await page.locator('.mesa-resize').waitFor();
   const estado = () =>
     page.evaluate(() => {
@@ -304,7 +307,8 @@ caso('duplo clique no handler da mesa segue a regra dos 50%', async ({ abrir }) 
         h = document.querySelector('.mesa-resize');
       return {
         colapsada: mesa.classList.contains('is-collapsed'),
-        altura: Math.round(mesa.getBoundingClientRect().height),
+        altura: Math.round(document.querySelector('#mesa-body').getBoundingClientRect().height),
+        minimo: 280,
         chevron: h.dataset.acao,
         max: Number(h.getAttribute('aria-valuemax')),
         valor: Number(h.getAttribute('aria-valuenow')),
@@ -319,52 +323,37 @@ caso('duplo clique no handler da mesa segue a regra dos 50%', async ({ abrir }) 
     await page.mouse.down();
     await page.mouse.move(x, y - (alvo - atual), { steps: 6 });
     await page.mouse.up();
-    await aguardarAssentar(page, { alvo: '.mesa-slides' });
+    await aguardarAssentar(page, { alvo: '#mesa-body' });
   };
-  // Registra a altura a cada quadro durante o duplo clique: a animação aparece como valores intermediários.
   const duplo = async () => {
-    await page.evaluate(() => {
-      window.__h = [];
-      const mesa = document.querySelector('.mesa-slides');
-      const laco = () => {
-        window.__h.push(Math.round(mesa.getBoundingClientRect().height));
-        if (window.__lendo) requestAnimationFrame(laco);
-      };
-      window.__lendo = true;
-      requestAnimationFrame(laco);
-    });
     await page.locator('.mesa-resize').dblclick({ position: { x: 20, y: 6 } });
-    await aguardarAssentar(page, { alvo: '.mesa-slides' });
-    const alturas = await page.evaluate(() => {
-      window.__lendo = false;
-      return window.__h;
-    });
-    const intermediarios = new Set(alturas.filter((v) => v > Math.min(...alturas) && v < Math.max(...alturas)));
-    assert.ok(intermediarios.size >= 3, `a mesa deveria animar a altura (valores intermediários: ${intermediarios.size})`);
+    await aguardarAssentar(page, { alvo: '#mesa-body' });
   };
   const max = (await estado()).max;
-  await arrastarPara(Math.round(max * 0.3));
+  await arrastarPara(200);
   let e = await estado();
-  assert.ok(Math.abs(e.altura - 112) <= 2, `o arrasto deve seguir o ponteiro sem animação de atraso (altura ${e.altura})`);
+  assert.ok(Math.abs(e.altura - e.minimo) <= 2, `o arrasto para baixo para na altura mínima (altura ${e.altura})`);
   assert.equal(e.chevron, 'recolher', 'abaixo de 50%: a seta aponta para baixo (recolher)');
   await duplo();
   e = await estado();
   assert.ok(e.colapsada, 'abaixo de 50%: duplo clique recolhe');
   assert.equal(e.chevron, 'expandir', 'recolhida: a seta aponta para cima (expandir)');
-  await duplo();
-  e = await estado();
-  assert.ok(!e.colapsada && e.valor >= max - 1, 'recolhida: duplo clique expande a 100%');
-  assert.equal(e.chevron, 'recolher', '100%: a seta aponta para baixo (recolher)');
+  await page.locator('#mesa-body').waitFor({ state: 'hidden' });
+  // Recolhida, a alça some junto com a mesa: quem reabre é o botão do dock.
+  await abrirMesaDeSlides(page);
   await arrastarPara(Math.round(max * 0.7));
   e = await estado();
   assert.equal(e.chevron, 'expandir', 'a partir de 50%: a seta aponta para cima (expandir)');
   await duplo();
   e = await estado();
   assert.ok(!e.colapsada && e.valor >= max - 1, 'a partir de 50%: duplo clique expande a 100%');
+  assert.equal(e.chevron, 'recolher', '100%: a seta aponta para baixo (recolher)');
+  await duplo();
+  assert.ok((await estado()).colapsada, 'em 100%: duplo clique recolhe');
 });
 
 caso('mesa de slides: arrastar reordena o deck e a mesa mostra a mesma ordem; soltar Reveal importa', async ({ abrir, semErros }) => {
-  const page = await abrirMesa(abrir, { width: 1440, height: 960 });
+  const page = await abrirMesa(abrir, { viewport: { width: 1440, height: 960 }, aberta: true });
   const naMesa = () => page.$$eval('#filmstrip-items .mesa-item-wrap', (els) => els.map((e) => Number(e.dataset.slideId)));
   const noDeck = () => page.evaluate(async () => (await import('/src/lib/state/editor.svelte.ts')).editor.slides.map((s) => s.id));
   const avancarQuadros = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -453,7 +442,7 @@ caso('mesa de slides: arrastar reordena o deck e a mesa mostra a mesma ordem; so
 });
 
 caso('anotação pendente entra no desfazer da remoção do slide', async ({ abrir, semErros }) => {
-  const page = await abrirMesa(abrir, { width: 1440, height: 960 });
+  const page = await abrirMesa(abrir, { viewport: { width: 1440, height: 960 } });
   await aguardarCondicao(
     page,
     async () => (await import('/src/lib/projetos/autossave.svelte.ts')).autossave.pronto,
@@ -485,5 +474,40 @@ caso('anotação pendente entra no desfazer da remoção do slide', async ({ abr
   }, antes.id);
   assert.equal(depois.n, N);
   assert.equal(depois.notes, 'lembrete importante');
+  semErros();
+});
+
+caso('dock: quadriculado do palco por baixo, mesa acima da Estrutura e número do slide editável', async ({ abrir, semErros }) => {
+  const page = await abrirMesa(abrir);
+  const fundo = await page.evaluate(() => {
+    const barra = document.querySelector('.mesa-bar').getBoundingClientRect();
+    // Ao lado do dock, na mesma altura: o primeiro elemento pintado tem de ser o do quadriculado.
+    let el = document.elementFromPoint(barra.left - 20, barra.top + barra.height / 2);
+    while (el && getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(el).backgroundImage === 'none') el = el.parentElement;
+    const area = el.getBoundingClientRect();
+    return { imagem: getComputedStyle(el).backgroundImage, cobreOPalco: area.top <= document.querySelector('.composition-stage').getBoundingClientRect().top, base: area.bottom - innerHeight };
+  });
+  assert.match(fundo.imagem, /linear-gradient/, 'o quadriculado precisa continuar atrás do dock');
+  assert.ok(fundo.cobreOPalco && Math.abs(fundo.base) <= 1, 'palco e dock dividem um fundo só, até a base da tela');
+
+  const estrutura = page.locator('.estrutura-flutuante');
+  if (!(await estrutura.isVisible())) await page.locator('#slide-estrutura-trigger').click();
+  await estrutura.waitFor({ state: 'visible' });
+  await page.locator('#file-menu-trigger').click();
+  await page.locator('#export-pdf-trigger').hover({ timeout: 3000 }); // o menu Arquivo passa à frente da Estrutura
+  await page.keyboard.press('Escape');
+  await abrirMesaDeSlides(page);
+  const busca = page.locator('.mesa-search input');
+  await busca.click({ timeout: 3000 });
+  await page.keyboard.press('Escape');
+  await page.locator('#mesa-body').waitFor({ state: 'hidden' });
+
+  const numero = page.locator('.mesa-page-number input');
+  await numero.fill('7');
+  await numero.press('Enter');
+  await aguardarCondicao(page, async () => (await import('/src/lib/state/editor.svelte.ts')).editor.active === 6, undefined, { mensagem: 'o número do dock não levou ao slide 7' });
+  await numero.fill('99');
+  await numero.press('Enter');
+  await aguardarCondicao(page, (n) => document.querySelector('.mesa-page-number input').value === String(n) || document.querySelector('.mesa-page-number input').value === '7', N, { mensagem: 'número fora do deck não foi corrigido' });
   semErros();
 });

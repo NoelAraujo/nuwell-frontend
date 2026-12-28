@@ -450,6 +450,9 @@ caso('a grade experimental é aplicada no palco e conserva os conteúdos unifica
   assert.equal(await divisorias.count(), 0);
   await painel.getByRole('button', { name: 'Ajustar divisórias' }).click();
   await painel.waitFor({ state: 'hidden' });
+  // A janela Estrutura, aberta por padrão, cobre as alças do lado esquerdo.
+  const fecharEstrutura = pagina.getByRole('button', { name: 'Fechar a estrutura' });
+  if (await fecharEstrutura.isVisible()) await fecharEstrutura.click();
   const linha = camada.locator('[role="separator"][aria-orientation="horizontal"]').first();
   await linha.waitFor();
   assert.equal(await palco.getAttribute('data-ajustando-divisorias'), 'true');
@@ -468,11 +471,12 @@ caso('a grade experimental é aplicada no palco e conserva os conteúdos unifica
   const alcas = await camada.locator('.deck-divisoria-alca').evaluateAll((els) =>
     els.map((el) => {
       const c = el.getBoundingClientRect();
-      return document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2) === el.parentElement;
+      const topo = document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2);
+      return topo === el.parentElement ? '' : `coberta por ${topo?.closest('[class]')?.className ?? 'nada (fora da tela)'}`;
     }),
   );
   assert.equal(alcas.length, 6);
-  assert.ok(alcas.every(Boolean));
+  assert.deepEqual(alcas.filter(Boolean), [], 'toda alça precisa receber o ponteiro');
   const pesos = () => palco.evaluate((el) => el.style.gridTemplateRows);
   const antesDoArrasto = await pesos();
   const alca = await linha.boundingBox();

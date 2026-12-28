@@ -112,7 +112,7 @@ for (const { nome, selecionar, real } of casos) {
         });
         await page.locator('.main-preview .deck-slide').first().waitFor();
         if (indiceSlide) {
-          await page.locator('.mesa-thumb-button').nth(indiceSlide).click();
+          await page.locator('.mesa-thumb-button').nth(indiceSlide).dispatchEvent('click');
           await page.waitForFunction(
             (indice) =>
               document.querySelectorAll('.mesa-thumb-button')[indice]?.getAttribute('aria-current') === 'page',

@@ -51,7 +51,7 @@ async function importar(page, dialog, arquivos) {
       .catch(() => '<sem alerta>');
     throw new Error(`Importação não abriu o editor. Diálogo: ${mensagem}\n${erro.message}`, { cause: erro });
   }
-  await page.locator('.filmstrip-slide').first().waitFor({ state: 'visible', timeout: 30000 });
+  await page.locator('.filmstrip-slide').first().waitFor({ state: 'attached', timeout: 30000 });
 }
 
 async function importarComFalha(page, dialog, arquivos) {
@@ -82,7 +82,7 @@ const contar = (page, seletor) => page.locator(seletor).count();
 
 async function abrirSlide(page, indice) {
   await page.locator('.mesa-thumb-button').nth(indice).dispatchEvent('click');
-  await page.locator(`.filmstrip-slide.is-current[data-index="${indice}"]`).waitFor();
+  await page.locator(`.filmstrip-slide.is-current[data-index="${indice}"]`).waitFor({ state: 'attached' });
   await page.evaluate(() => new Promise((resolver) => requestAnimationFrame(() => requestAnimationFrame(resolver))));
 }
 

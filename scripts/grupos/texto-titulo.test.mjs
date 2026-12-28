@@ -421,7 +421,7 @@ test('bloco de código não invade o rodapé no editor e na apresentação', { t
     ),
     'o tour não abriu',
   );
-  await page.locator('.mesa-thumb-button').nth(SLIDE_CODIGO).waitFor();
+  await page.locator('.mesa-thumb-button').nth(SLIDE_CODIGO).waitFor({ state: 'attached' });
   try {
     // Rótulos (cabeçalho e rodapé) vêm ocultos por padrão: liga para haver rodapé a invadir.
     await page.evaluate(async () => {

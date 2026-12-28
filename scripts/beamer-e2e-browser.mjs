@@ -98,7 +98,7 @@ Conteúdo original para editar.
     },
     { slide: module, id: textBlock.id },
   );
-  await page.waitForFunction(() => document.querySelector('.save-state')?.textContent?.includes('Salvo'));
+  await page.waitForFunction(() => document.querySelector('.editor-header') && !document.querySelector('.save-state'));
   await new Promise((resolve) => setTimeout(resolve, 1100));
   const saved = abrir(await readFile(path, 'utf8'));
   assert.equal(saved.ok, true);
@@ -183,7 +183,7 @@ Conteúdo original para editar.
   );
   await page.getByText('Rascunho local em conflito', { exact: true }).first().waitFor();
   await page.getByRole('button', { name: 'Salvar minha versão', exact: true }).click();
-  await page.waitForFunction(() => document.querySelector('.save-state')?.textContent?.includes('Salvo'));
+  await page.waitForFunction(() => document.querySelector('.editor-header') && !document.querySelector('.save-state'));
   assert.equal(
     abrir(await readFile(path, 'utf8')).deck.slides[0].blocks.find((b) => b.id === textBlock.id).data.texto,
     'Rascunho local em conflito',
@@ -222,7 +222,7 @@ Conteúdo original para editar.
   );
   await new Promise((resolve) => setTimeout(resolve, 1100));
   await page.context().setOffline(false);
-  await page.waitForFunction(() => document.querySelector('.save-state')?.textContent?.includes('Salvo'));
+  await page.waitForFunction(() => document.querySelector('.editor-header') && !document.querySelector('.save-state'));
   let persisted = false;
   for (let i = 0; i < 50; i++) {
     const current = abrir(await readFile(path, 'utf8'));

@@ -158,7 +158,7 @@ test('soluções da lista: caixa ao lado e um passo por solução', { timeout: 1
     ]);
 
     // Curta e longa começam junto do texto, sem espaço elástico antes da caixa.
-    await page.locator('.mesa-thumb-button').nth(indice('alinhamento')).click();
+    await page.locator('.mesa-thumb-button').nth(indice('alinhamento')).dispatchEvent('click');
     await page.locator('#main-preview [data-block="alinhamento"]').waitFor();
     await aguardarLayout(page, '#main-preview [data-block="alinhamento"]');
     await page.waitForFunction(() =>
@@ -272,7 +272,7 @@ test('soluções da lista: caixa ao lado e um passo por solução', { timeout: 1
       await semPainel.evaluate((el) => el.remove());
     }
 
-    await page.locator('.mesa-thumb-button').nth(indice('cada')).click();
+    await page.locator('.mesa-thumb-button').nth(indice('cada')).dispatchEvent('click');
     await page.locator('#main-preview [data-block="cada"]').waitFor();
     await aguardarLayout(page, '#main-preview [data-block="cada"]');
 

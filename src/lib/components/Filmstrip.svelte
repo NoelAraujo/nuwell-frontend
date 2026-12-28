@@ -38,7 +38,7 @@
   const api = editor;
 
   /** Altura mínima (px) da mesa ao redimensionar. */
-  const RESIZE_MIN_HEIGHT = 112;
+  const RESIZE_MIN_HEIGHT = 280;
   /** Deslocamento (px) do ponteiro a partir do qual o gesto vira arrasto, não clique. */
   const DRAG_THRESHOLD = 4;
   const KEYBOARD_STEP = 16;
@@ -52,6 +52,14 @@
     notes: (slide) => Boolean(slide.notes?.trim()),
   };
 
+  /** Pílulas do cabeçalho da mesa, na ordem em que aparecem: [pt-BR, en]. */
+  const opcoesDeFiltro: ReadonlyArray<{ id: Filtro; rotulo: [string, string] }> = [
+    { id: 'all', rotulo: ['Todos', 'All'] },
+    { id: 'marked', rotulo: ['Marcados', 'Marked'] },
+    { id: 'hidden', rotulo: ['Ocultos', 'Hidden'] },
+    { id: 'notes', rotulo: ['Com anotações', 'With notes'] },
+  ];
+
   /** Texto de busca sem acentos e em minúsculas: "secao" acha "Seção". */
   function normalizarBusca(texto: string): string {
     return texto
@@ -62,10 +70,8 @@
 
   let items = $state<HTMLDivElement>();
   let section = $state<HTMLElement>();
-  let body = $state<HTMLDivElement>();
   let resizeHandle = $state<HTMLDivElement>();
   let dragging = $state(false);
-  let toolsOpen = $state(false);
   let selecting = $state(false);
   let query = $state('');
   let filter = $state<Filtro>('all');
@@ -116,9 +122,9 @@
   ]);
   const mapa2d = $derived(construirMapa2D(editor.slides));
   const activeSlide = $derived(editor.slides[context.index]);
-  const maxHeight = $derived(Math.max(1, Math.floor(viewportHeight / 3) - 22));
+  const maxHeight = $derived(Math.max(180, Math.min(640, viewportHeight - 160)));
   const resizeMin = $derived(Math.min(RESIZE_MIN_HEIGHT, maxHeight));
-  const effectiveHeight = $derived(prefs.maximized ? maxHeight : Math.min(height, maxHeight));
+  const effectiveHeight = $derived(prefs.maximized ? maxHeight : Math.max(resizeMin, Math.min(height, maxHeight)));
   // Para onde o duplo clique (ou Enter) leva a mesa: de 50% da altura máxima para cima expande a 100%; abaixo disso recolhe.
   // Recolhida expande; já em 100% não há para onde expandir, então recolhe. A seta da aba mostra esse destino.
   const proximaAcao = $derived<'expandir' | 'recolher'>(
@@ -439,7 +445,7 @@
 
   $effect(() => {
     if (restored) return;
-    editor.filmstripCollapsed = filmstripCollapsedInitially ?? editor.filmstripCollapsed;
+    editor.filmstripCollapsed = filmstripCollapsedInitially ?? true;
     restored = true;
   });
   $effect(() => {
@@ -564,14 +570,8 @@
   }
 
   function toggleCollapsed() {
-    if (editor.filmstripCollapsed) {
-      editor.filmstripCollapsed = false;
-      height = maxHeight;
-      prefs.maximized = true;
-    } else {
-      editor.filmstripCollapsed = true;
-      prefs.maximized = false;
-    }
+    if (!editor.filmstripCollapsed) return collapse();
+    editor.filmstripCollapsed = false;
     persist();
   }
   function resizeKeyboard(event: KeyboardEvent) {
@@ -586,7 +586,7 @@
       followHandleAction();
       return;
     }
-    let next = height;
+    let next = effectiveHeight;
     if (event.key === 'ArrowUp' || event.key === 'ArrowRight')
       next += event.shiftKey ? KEYBOARD_STEP_SHIFT : KEYBOARD_STEP;
     else if (event.key === 'ArrowDown' || event.key === 'ArrowLeft')
@@ -652,6 +652,7 @@
     persist();
   }
   function collapse() {
+    if (selecting) toggleSelectionMode();
     editor.filmstripCollapsed = true;
     prefs.maximized = false;
     persist();
@@ -664,16 +665,6 @@
     event.preventDefault();
     if (suppressHandleClick) return;
     followHandleAction();
-  }
-  function toggleTools() {
-    toolsOpen = !toolsOpen;
-    if (toolsOpen) {
-      editor.filmstripCollapsed = false;
-      void tick().then(() => {
-        if (body) body.scrollTop = 0;
-      });
-    }
-    persist();
   }
   /**
    * Duplica e deixa a mesa pronta para continuar trabalhando. A seleção só é
@@ -801,26 +792,15 @@
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     context = { open: true, x: rect.left + Math.min(rect.width / 2, 100), y: rect.bottom, index };
   }
-  function jump() {
-    const index = Math.max(1, Math.min(editor.slides.length, Number(jumpValue) || 1)) - 1;
-    onselectslide(index);
-    const alvo = editor.slides[index];
-    if (alvo) focusThumbnail(alvo.id);
-  }
   function clearFilters() {
     query = '';
     filter = 'all';
   }
-  const filtroAtivo = $derived(Boolean(query.trim() || filter !== 'all'));
-  const rotuloDoFiltro = $derived(
-    filter === 'all'
-      ? label('Busca', 'Search')
-      : filter === 'marked'
-        ? label('Marcados', 'Marked')
-        : filter === 'hidden'
-          ? label('Ocultos', 'Hidden')
-          : label('Com anotações', 'With notes'),
-  );
+  function commitJump() {
+    const number = Math.min(Number(jumpValue), editor.slides.length);
+    jumpValue = String(number || editor.active + 1);
+    if (number && number !== editor.active + 1) onselectslide(number - 1);
+  }
   function normalizeTarget(target: EventTarget | null) {
     return target instanceof Element
       ? target.closest(
@@ -833,7 +813,17 @@
   /** O bloco só entra no caminho de atalho quando pertence ao slide aberto no palco. */
   const blocoSelecionado = () =>
     editor.selectedBlock?.slideId === editor.slide.id ? editor.selectedBlock.blockId : null;
+  /** Esc nas ferramentas da mesa também a recolhe; com texto na busca, o primeiro Esc só limpa o campo. */
+  function escNasFerramentas(event: KeyboardEvent): boolean {
+    if (event.key !== 'Escape' || event.defaultPrevented || !(event.target instanceof HTMLInputElement)) return false;
+    if (!event.target.closest('.mesa-tools-panel') || (event.target.type === 'search' && query)) return false;
+    event.preventDefault();
+    collapse();
+    section?.querySelector<HTMLButtonElement>('.mesa-title')?.focus();
+    return true;
+  }
   function globalKeys(event: KeyboardEvent) {
+    if (escNasFerramentas(event)) return;
     if (event.defaultPrevented || normalizeTarget(event.target) || document.querySelector('dialog[open]')) return;
     const bloco = somenteLeitura ? null : blocoSelecionado();
     if (!somenteLeitura && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'd') {
@@ -869,6 +859,11 @@
         toggleSelectionMode();
         return;
       }
+      if (!editor.filmstripCollapsed && section?.contains(document.activeElement)) {
+        event.preventDefault();
+        collapse();
+        section.querySelector<HTMLButtonElement>('.mesa-title')?.focus();
+      }
     }
   }
 </script>
@@ -890,155 +885,128 @@
   ondragleave={sairDoArrasto}
   ondrop={soltarArquivos}
 >
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (WAI window splitter: separador ajustável por teclado e ponteiro com aria-valuenow.) -->
-  <div
-    bind:this={resizeHandle}
-    class="mesa-resize"
-    data-acao={proximaAcao}
-    role="separator"
-    tabindex="0"
-    aria-orientation="horizontal"
-    aria-label={label('Redimensionar mesa de slides', 'Resize slide desk')}
-    aria-controls="filmstrip-items"
-    aria-valuemin="0"
-    aria-valuemax={maxHeight}
-    aria-valuenow={editor.filmstripCollapsed ? 0 : effectiveHeight}
-    aria-valuetext={editor.filmstripCollapsed
-      ? label('Mesa recolhida', 'Slide desk collapsed')
-      : `${Math.round(effectiveHeight)} px`}
-    title={proximaAcao === 'expandir'
-      ? label(
-          'Arraste para ajustar · duplo clique expande a mesa · Enter expande',
-          'Drag to resize · double click expands the desk · Enter expands',
-        )
-      : label(
-          'Arraste para ajustar · duplo clique recolhe a mesa · Enter recolhe',
-          'Drag to resize · double click collapses the desk · Enter collapses',
-        )}
-    onpointerdown={beginResize}
-    onpointermove={resizePointer}
-    onpointerup={finishResize}
-    onpointercancel={cancelResize}
-    onlostpointercapture={finishResize}
-    ondblclick={handleDoubleClick}
-    onkeydown={resizeKeyboard}
-  >
-    <svg class="mesa-resize-tab" viewBox="0 0 64 22" aria-hidden="true">
-      <path
-        class="mesa-tab-surface"
-        d="M0 22C8 22 8 16 8 12V8C8 3.6 11.6 0 16 0H48C52.4 0 56 3.6 56 8V12C56 16 56 22 64 22Z"
-      /><path class="mesa-tab-chevron" d="m28 13 4-4 4 4" />
-    </svg>
-  </div>
-  {#if arquivosArrastando}
-    <div class="mesa-code-drop" role="status">
-      <Icon name="upload" />
-      <strong>{label('Solte os arquivos na mesa', 'Drop the files on the desk')}</strong>
-      <span>
-        {label(
-          'Código abre a inserção em lote · imagens, Markdown, PowerPoint, Reveal.js e Jupyter viram slides na posição',
-          'Code opens batch insert · images, Markdown, PowerPoint, Reveal.js and Jupyter become slides at the position',
-        )}
-      </span>
+  <div class="filmstrip-body" id="mesa-body" inert={editor.filmstripCollapsed}>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (WAI window splitter: separador ajustável por teclado e ponteiro com aria-valuenow.) -->
+    <div
+      bind:this={resizeHandle}
+      class="mesa-resize"
+      data-acao={proximaAcao}
+      role="separator"
+      tabindex="0"
+      aria-orientation="horizontal"
+      aria-label={label('Redimensionar mesa de slides', 'Resize slide desk')}
+      aria-controls="filmstrip-items"
+      aria-valuemin="0"
+      aria-valuemax={maxHeight}
+      aria-valuenow={editor.filmstripCollapsed ? 0 : effectiveHeight}
+      aria-valuetext={editor.filmstripCollapsed
+        ? label('Mesa recolhida', 'Slide desk collapsed')
+        : `${Math.round(effectiveHeight)} px`}
+      title={label('Arraste para ajustar a altura da mesa', 'Drag to resize the slide desk')}
+      onpointerdown={beginResize}
+      onpointermove={resizePointer}
+      onpointerup={finishResize}
+      onpointercancel={cancelResize}
+      onlostpointercapture={finishResize}
+      ondblclick={handleDoubleClick}
+      onkeydown={resizeKeyboard}
+    >
+      <span class="mesa-resize-grip" aria-hidden="true"></span>
     </div>
-  {/if}
-  <div class="filmstrip-body" id="mesa-body" data-lazy-root bind:this={body}>
-    {#if toolsOpen}
-      <div
-        class="mesa-tools-panel"
-        id="mesa-tools-panel"
-        role="region"
-        aria-label={label('Ferramentas da mesa', 'Slide desk tools')}
-      >
-        <div class="mesa-tools-find">
-          <strong>{label('Encontrar slides', 'Find slides')}</strong>
-          <div class="mesa-tool-row">
-            <label class="mesa-search">
-              <Icon name="search" /><input
-                type="search"
-                bind:value={query}
-                placeholder={label('Buscar slides', 'Search slides')}
-                aria-label={label('Buscar slide por título ou anotações', 'Search slides by title or notes')}
-              />
-            </label>
-            <select bind:value={filter} aria-label={label('Filtrar slides', 'Filter slides')}>
-              <option value="all">{label('Todos os slides', 'All slides')}</option><option value="marked">
-                {label('Marcados', 'Marked')}
-              </option><option value="hidden">{label('Ocultos', 'Hidden')}</option><option value="notes">
-                {label('Com anotações', 'With notes')}
-              </option>
-            </select>
-            {#if query || filter !== 'all'}<button type="button" class="mesa-quiet-button" onclick={clearFilters}>
-                {label('Limpar', 'Clear')}
-              </button>{/if}
-          </div>
-          <span class="mesa-search-status" role="status">
-            {visibleSlides.length}
-            {label('resultados', 'results')} · {editor.slides.filter((slide) => !slide.hidden).length}
-            {label('visíveis', 'visible')} · {editor.slides.filter((slide) => slide.hidden).length}
-            {label('ocultos', 'hidden')}
-          </span>
-        </div>
-        <div class="mesa-tools-group">
-          <strong>{label('Visualização', 'View')}</strong>
-          <div class="mesa-tool-row">
-            <label class="mesa-size">
-              <span>{label('Miniaturas', 'Thumbnails')}</span><input
-                type="range"
-                min="100"
-                max="220"
-                step="4"
-                bind:value={prefs.thumbnailSize}
-                aria-label={label('Tamanho das miniaturas', 'Thumbnail size')}
-              /><output>{prefs.thumbnailSize} px</output>
-            </label>
-            <label class="mesa-check">
-              <span>{label('Mostrar títulos', 'Show titles')}</span><input
-                type="checkbox"
-                role="switch"
-                bind:checked={prefs.showTitles}
-              />
-            </label>
-          </div>
-        </div>
-        <div class="mesa-tools-group">
-          <strong>{label('Navegação e atalhos', 'Navigation & shortcuts')}</strong>
-          <div class="mesa-tool-row">
-            <form
-              class="mesa-jump"
-              onsubmit={(event) => {
-                event.preventDefault();
-                jump();
-              }}
-            >
-              <label for="mesa-jump">{label('Ir para slide', 'Go to slide')}</label><input
-                id="mesa-jump"
-                type="number"
-                min="1"
-                max={editor.slides.length}
-                value={jumpValue}
-                oninput={(event) => (jumpValue = event.currentTarget.value)}
-              /><button type="submit">{label('Ir', 'Go')}</button>
-            </form>
-            <details class="mesa-shortcuts">
-              <summary>{label('Atalhos', 'Shortcuts')}</summary>
-              <div>
-                <kbd>Ctrl/Cmd + Z</kbd><span>{label('Desfazer', 'Undo')}</span><kbd>Ctrl/Cmd + Shift + Z</kbd><span>
-                  {label('Refazer', 'Redo')}
-                </span><kbd>Ctrl/Cmd + D</kbd><span>{label('Duplicar seleção', 'Duplicate selection')}</span><kbd>
-                  Delete
-                </kbd><span>{label('Excluir seleção', 'Delete selection')}</span><kbd>Alt + ← / →</kbd><span>
-                  {label('Mover seleção', 'Move selection')}
-                </span>
-              </div>
-            </details>
-          </div>
-        </div>
+    {#if arquivosArrastando}
+      <div class="mesa-code-drop" role="status">
+        <Icon name="upload" />
+        <strong>{label('Solte os arquivos na mesa', 'Drop the files on the desk')}</strong>
+        <span>
+          {label(
+            'Código abre a inserção em lote · imagens, Markdown, PowerPoint, Reveal.js e Jupyter viram slides na posição',
+            'Code opens batch insert · images, Markdown, PowerPoint, Reveal.js and Jupyter become slides at the position',
+          )}
+        </span>
       </div>
     {/if}
+    <div
+      class="mesa-tools-panel"
+      id="mesa-tools-panel"
+      role="region"
+      aria-label={label('Ferramentas da mesa', 'Slide desk tools')}
+    >
+      <div class="mesa-tools-find">
+        <label class="mesa-search">
+          <Icon name="search" /><input
+            type="search"
+            bind:value={query}
+            placeholder={label('Buscar por título ou anotação', 'Search by title or notes')}
+            aria-label={label('Buscar slide por título ou anotações', 'Search slides by title or notes')}
+          />
+        </label>
+        <span class="mesa-search-status" role="status">
+          {visibleSlides.length}
+          {label('resultados', 'results')} · {editor.slides.filter((slide) => !slide.hidden).length}
+          {label('visíveis', 'visible')} · {editor.slides.filter((slide) => slide.hidden).length}
+          {label('ocultos', 'hidden')}
+        </span>
+      </div>
+      <div class="mesa-tools-group">
+        <div class="mesa-filters" role="group" aria-label={label('Filtrar slides', 'Filter slides')}>
+          {#each opcoesDeFiltro as opcao (opcao.id)}
+            <button
+              type="button"
+              class="mesa-pill"
+              aria-pressed={filter === opcao.id}
+              onclick={() => (filter = opcao.id)}
+            >
+              {label(...opcao.rotulo)}
+            </button>
+          {/each}
+          {#if query || filter !== 'all'}<button type="button" class="mesa-quiet-button" onclick={clearFilters}>
+              {label('Limpar', 'Clear')}
+            </button>{/if}
+        </div>
+        <div class="mesa-view-controls">
+          {#if !somenteLeitura}<button
+              type="button"
+              class="mesa-select-mode"
+              aria-pressed={selecting}
+              onclick={toggleSelectionMode}
+            >
+              <Icon name="select" /><span>{selecting ? label('Concluir', 'Done') : label('Selecionar', 'Select')}</span>
+            </button>{/if}
+          <label class="mesa-size">
+            <span>{label('Miniaturas', 'Thumbnails')}</span><input
+              type="range"
+              min="100"
+              max="220"
+              step="4"
+              bind:value={prefs.thumbnailSize}
+              aria-label={label('Tamanho das miniaturas', 'Thumbnail size')}
+            /><output>{prefs.thumbnailSize} px</output>
+          </label>
+          <label class="mesa-check">
+            <span>{label('Mostrar títulos', 'Show titles')}</span><input
+              type="checkbox"
+              role="switch"
+              bind:checked={prefs.showTitles}
+            />
+          </label>
+        </div>
+      </div>
+    </div>
     {#if selecting || selected.length > 0}
       <div class="mesa-selection-tools" role="toolbar" aria-label={label('Ações da seleção', 'Selection actions')}>
-        <span>{selected.length} {label('selecionados', 'selected')}</span><button
+        <div class="mesa-selection-summary">
+          <span>{selected.length} {label('selecionados', 'selected')}</span><button
+            type="button"
+            disabled={!selected.length}
+            onclick={() => {
+              selected = [];
+              anchorId = null;
+            }}
+          >
+            {label('Limpar', 'Clear')}
+          </button>
+        </div>
+        <button
           type="button"
           disabled={!visibleSlides.length || visibleSlides.every(({ slide }) => selected.includes(slide.id))}
           onclick={() => {
@@ -1062,8 +1030,11 @@
           }}
         >
           {label('Ocultar / exibir', 'Hide / show')}
+        </button><button type="button" disabled={!selected.length} onclick={() => duplicateSelection(selected, true)}>
+          <Icon name="copy" /><span>{label('Duplicar', 'Duplicate')}</span>
         </button><button
           type="button"
+          class="mesa-delete-selection"
           disabled={!selected.length}
           onclick={() => {
             if (api.removeSlides(selected)) {
@@ -1072,271 +1043,282 @@
             }
           }}
         >
-          {label('Excluir', 'Delete')}
-        </button><button
-          type="button"
-          disabled={!selected.length}
-          onclick={() => {
-            duplicateSelection(selected, true);
-          }}
-        >
-          {label('Duplicar', 'Duplicate')}
-        </button><button type="button" disabled={!selected.length} onclick={() => api.moveSlidesBy(selected, -1)}>
-          {label('Mover para trás', 'Move backward')}
-        </button><button type="button" disabled={!selected.length} onclick={() => api.moveSlidesBy(selected, 1)}>
-          {label('Mover para frente', 'Move forward')}
-        </button><label class="mesa-batch-section">
-          <span>{label('Seção', 'Section')}</span><select
-            disabled={!selected.length || !sections.length}
-            onchange={(event) => {
-              const secao = event.currentTarget.value;
-              if (secao) api.moveSlidesToSection(selected, secao);
-              event.currentTarget.value = '';
-            }}
-          >
-            <option value="">
-              {label('Mover para seção…', 'Move to section…')}
-            </option>{#each sections as sectionName (sectionName)}<option value={sectionName}>
-                {sectionName}
-              </option>{/each}
-          </select>
-        </label><button
-          type="button"
-          disabled={!selected.length}
-          onclick={() => {
-            selected = [];
-            anchorId = null;
-          }}
-        >
-          {label('Desmarcar todos', 'Clear selection')}
+          <Icon name="trash" /><span>{label('Excluir', 'Delete')}</span>
         </button>
-      </div>
-    {/if}
-    {#if visibleSlides.length === 0}
-      <div class="mesa-empty">
-        <strong>{label('Nenhum slide encontrado', 'No slides found')}</strong><span>
-          {label('Tente outra busca ou limpe os filtros', 'Try another search or clear the filters')}
-        </span><button type="button" onclick={clearFilters}>
-          {label('Limpar busca e filtros', 'Clear search and filters')}
-        </button>
-      </div>
-    {:else}
-      <div class="filmstrip-items mesa-items" id="filmstrip-items" bind:this={items} use:reorderSlides>
-        <span class="visually-hidden" id="filmstrip-reorder-help">{t('filmstrip.reorderHelp')}</span>
-        {#each visibleSlides as entry, visibleIndex (entry.slide.id)}
-          {@const slide = entry.slide}
-          {@const index = entry.index}
-          {@const current = index === editor.active}
-          {@const nivelEntropia = entropiaPorSlide.get(slide.id)}
-          {@const pos2d = posicao2D(mapa2d, index)}
-          {@const titulo = titleText(slide)}
-          {@const ehSubslide = Boolean(slide.subslide) && index > 0}
-          <div class="mesa-item-wrap" class:is-subslide-wrap={ehSubslide} data-slide-id={slide.id}>
-            {#if !somenteLeitura && filter === 'all' && !query}
-              {#if visibleIndex === 0}<button
-                  type="button"
-                  class="mesa-insert-between mesa-insert-before"
-                  aria-label={label(
-                    'Novo slide antes do primeiro (Shift: em branco)',
-                    'New slide before the first (Shift: blank)',
-                  )}
-                  title={label('Novo slide aqui (Shift: em branco)', 'New slide here (Shift: blank)')}
-                  onclick={(event) => inserirSlideEm(0, event)}
-                >
-                  <Icon name="plus" />
-                </button>{/if}
-              {#if index < editor.slides.length - 1}<button
-                  type="button"
-                  class="mesa-insert-between"
-                  aria-label={label(
-                    `Novo slide na posição ${index + 2} (Shift: em branco)`,
-                    `New slide at position ${index + 2} (Shift: blank)`,
-                  )}
-                  title={label('Novo slide aqui (Shift: em branco)', 'New slide here (Shift: blank)')}
-                  onclick={(event) => inserirSlideEm(index + 1, event)}
-                >
-                  <Icon name="plus" />
-                </button>{/if}
-            {/if}
-            <div
-              class="filmstrip-slide mesa-slide"
-              class:is-current={current}
-              class:is-marked={slide.marked}
-              class:is-hidden={slide.hidden}
-              class:is-subslide={ehSubslide}
-              class:is-selected={selected.includes(slide.id)}
-              data-index={index}
-              data-visible-index={visibleIndex}
-            >
-              <button
-                type="button"
-                class="mesa-thumb-button"
-                aria-describedby={somenteLeitura ? undefined : 'filmstrip-reorder-help'}
-                aria-keyshortcuts={somenteLeitura ? undefined : 'Alt+ArrowLeft Alt+ArrowRight Shift+F10'}
-                aria-current={current ? 'page' : 'false'}
-                aria-label={`${label('Slide', 'Slide')} ${mapa2d.temSubslides ? pos2d.rotulo : index + 1}: ${titulo}${ehSubslide ? label(' (sub-slide vertical)', ' (vertical sub-slide)') : ''}${slide.hidden ? label(' (oculto)', ' (hidden)') : ''}${slide.marked ? label(' (marcado)', ' (marked)') : ''}`}
-                data-slide-id={slide.id}
-                onclick={(event) => (somenteLeitura ? onselectslide(index) : setSelected(index, event))}
-                onkeydown={(event) => {
-                  if (somenteLeitura) return;
-                  openKeyboardMenu(event, index);
-                  if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    const alvos = selected.includes(slide.id) ? selected : [slide.id];
-                    api.moveSlidesBy(alvos, event.key === 'ArrowLeft' ? -1 : 1);
-                  }
-                }}
-                oncontextmenu={(event) => {
-                  if (!somenteLeitura) openContext(event, index);
+        <details class="mesa-selection-more">
+          <summary>{label('Mais ações', 'More actions')}</summary>
+          <div class="mesa-selection-more-actions">
+            <button type="button" disabled={!selected.length} onclick={() => api.moveSlidesBy(selected, -1)}>
+              {label('Mover para trás', 'Move backward')}
+            </button><button type="button" disabled={!selected.length} onclick={() => api.moveSlidesBy(selected, 1)}>
+              {label('Mover para frente', 'Move forward')}
+            </button><label class="mesa-batch-section">
+              <span>{label('Seção', 'Section')}</span><select
+                disabled={!selected.length || !sections.length}
+                onchange={(event) => {
+                  const secao = event.currentTarget.value;
+                  if (secao) api.moveSlidesToSection(selected, secao);
+                  event.currentTarget.value = '';
                 }}
               >
-                <span class="filmstrip-number">{mapa2d.temSubslides ? pos2d.rotulo : String(index + 1)}</span>
-                <span class="thumb-preview" style:--deck-content-scale={String(escalaMesa)}>
-                  <LazySlide
-                    projeto={autossave.nome || ''}
-                    {slide}
-                    ariaHidden
-                    showLabels={editor.showSlideLabels}
-                    alturaAcompanha={contentScale.alturaAcompanha}
-                    escalaConteudo={escalaMesa}
-                  />
-                </span>
-                {#if nivelEntropia}<span
-                    class="mesa-entropy-dot"
-                    data-nivel={nivelEntropia}
-                    role="img"
-                    aria-label={nivelEntropia === 'red-flag'
-                      ? label('Alerta · slide sobrecarregado', 'Red flag · overloaded slide')
-                      : label('Atenção · densidade alta', 'Watch · high density')}
-                    title={nivelEntropia === 'red-flag'
-                      ? label('Alerta · slide sobrecarregado', 'Red flag · overloaded slide')
-                      : label('Atenção · densidade alta', 'Watch · high density')}
-                  ></span>{/if}
-                {#if slide.hidden}<span
-                    class="mesa-badge hidden-badge"
-                    role="img"
-                    aria-label={label('Slide oculto', 'Hidden slide')}
-                    title={label('Oculto na apresentação', 'Hidden in presentation')}
-                  >
-                    <Icon name="eye-off" />
-                  </span>{/if}
-                {#if slide.marked}<span
-                    class="mesa-badge marked-badge"
-                    role="img"
-                    aria-label={label('Slide marcado', 'Marked slide')}
-                    title={label('Slide marcado', 'Marked slide')}
-                  >
-                    <Icon name="bookmark" />
-                  </span>{/if}
-              </button>
-              {#if !somenteLeitura && !selecting}
-                <div
-                  class="mesa-thumb-actions"
-                  role="group"
-                  aria-label={label(`Ações do slide ${index + 1}`, `Slide ${index + 1} actions`)}
-                >
-                  <button
-                    type="button"
-                    class="mesa-thumb-action"
-                    aria-label={label(`Duplicar slide ${index + 1}`, `Duplicate slide ${index + 1}`)}
-                    title={label('Duplicar slide', 'Duplicate slide')}
-                    onclick={(event) => {
-                      event.stopPropagation();
-                      duplicateSelection([slide.id]);
-                    }}
-                  >
-                    <Icon name="copy" />
-                  </button>
-                  <button
-                    type="button"
-                    class="mesa-thumb-action"
-                    aria-label={slide.hidden
-                      ? label(`Exibir slide ${index + 1}`, `Show slide ${index + 1}`)
-                      : label(`Ocultar slide ${index + 1}`, `Hide slide ${index + 1}`)}
-                    title={slide.hidden
-                      ? label('Exibir no deck', 'Show in deck')
-                      : label('Ocultar do deck', 'Hide from deck')}
-                    onclick={(event) => {
-                      event.stopPropagation();
-                      api.setSlidesHidden([slide.id], !slide.hidden);
-                    }}
-                  >
-                    <Icon name={slide.hidden ? 'eye' : 'eye-off'} />
-                  </button>
-                  <button
-                    type="button"
-                    class="mesa-thumb-action"
-                    aria-label={label(`Mais ações do slide ${index + 1}`, `More actions for slide ${index + 1}`)}
-                    title={label('Mais ações', 'More actions')}
-                    aria-haspopup="menu"
-                    onclick={(event) => abrirMenuDoThumb(event, index)}
-                  >
-                    <span aria-hidden="true">⋯</span>
-                  </button>
-                </div>
-              {/if}
-              {#if !somenteLeitura && selecting}<button
-                  type="button"
-                  class="mesa-select-toggle"
-                  aria-pressed={selected.includes(slide.id)}
-                  aria-label={selected.includes(slide.id)
-                    ? label(`Desmarcar slide ${index + 1}`, `Deselect slide ${index + 1}`)
-                    : label(`Selecionar slide ${index + 1}`, `Select slide ${index + 1}`)}
-                  onclick={(event) => {
-                    event.stopPropagation();
-                    setSelected(index, event);
-                  }}
-                >
-                  <Icon name="check" />
-                </button>{/if}
-              {#if prefs.showTitles}<span class="mesa-caption" title={titulo}>{titulo}</span>{/if}
-            </div>
+                <option value="">
+                  {label('Mover para seção…', 'Move to section…')}
+                </option>{#each sections as sectionName (sectionName)}<option value={sectionName}>
+                    {sectionName}
+                  </option>{/each}
+              </select>
+            </label>
           </div>
-        {/each}
-        {#if !somenteLeitura && filter === 'all' && !query}<button
-            type="button"
-            class="add-slide mesa-add-slide"
-            title={label('Novo slide (Shift: em branco)', 'New slide (Shift: blank)')}
-            onclick={(event) => inserirSlideEm(editor.slides.length, event)}
-          >
-            <Icon name="plus" /><span>{label('Novo slide', 'New slide')}</span>
-          </button>{/if}
+        </details>
       </div>
     {/if}
-  </div>
-  <footer class="filmstrip-bar mesa-bar">
-    <button
-      type="button"
-      class="filmstrip-toggle mesa-title"
-      aria-expanded={!editor.filmstripCollapsed}
-      aria-controls="filmstrip-items"
-      onclick={toggleCollapsed}
-    >
-      <Icon name="down" /><span>{label('Mesa de slides', 'Slide desk')}</span><span
-        class="mesa-count-separator"
-        aria-hidden="true"
-      >
-        —
-      </span><span class="mesa-count">{editor.active + 1} / {editor.slides.length}</span>
-    </button>
-    <ContentScaleDock />
-    <div class="mesa-actions">
-      {#if filtroAtivo}
-        <div class="mesa-filter-chip" role="status">
-          <span>
-            {label('Filtro', 'Filter')}: {rotuloDoFiltro} ({visibleSlides.length}/{editor.slides.length})
-          </span>
-          <button
-            type="button"
-            aria-label={label('Limpar filtro da mesa', 'Clear slide desk filter')}
-            title={label('Limpar filtro', 'Clear filter')}
-            onclick={clearFilters}
-          >
-            {label('Limpar', 'Clear')}
+    <div class="mesa-scroll" data-lazy-root>
+      {#if visibleSlides.length === 0}
+        <div class="mesa-empty">
+          <strong>{label('Nenhum slide encontrado', 'No slides found')}</strong><span>
+            {label('Tente outra busca ou limpe os filtros', 'Try another search or clear the filters')}
+          </span><button type="button" onclick={clearFilters}>
+            {label('Limpar busca e filtros', 'Clear search and filters')}
           </button>
         </div>
+      {:else}
+        <h3 class="mesa-section-title">
+          {query
+            ? label('Resultados da busca', 'Search results')
+            : filter === 'all'
+              ? label('Todos os slides', 'All slides')
+              : label(...opcoesDeFiltro.find((opcao) => opcao.id === filter)!.rotulo)}
+        </h3>
+        <div class="filmstrip-items mesa-items" id="filmstrip-items" bind:this={items} use:reorderSlides>
+          <span class="visually-hidden" id="filmstrip-reorder-help">{t('filmstrip.reorderHelp')}</span>
+          {#each visibleSlides as entry, visibleIndex (entry.slide.id)}
+            {@const slide = entry.slide}
+            {@const index = entry.index}
+            {@const current = index === editor.active}
+            {@const nivelEntropia = entropiaPorSlide.get(slide.id)}
+            {@const pos2d = posicao2D(mapa2d, index)}
+            {@const titulo = titleText(slide)}
+            {@const ehSubslide = Boolean(slide.subslide) && index > 0}
+            <div class="mesa-item-wrap" class:is-subslide-wrap={ehSubslide} data-slide-id={slide.id}>
+              {#if !somenteLeitura && filter === 'all' && !query}
+                {#if visibleIndex === 0}<button
+                    type="button"
+                    class="mesa-insert-between mesa-insert-before"
+                    aria-label={label(
+                      'Novo slide antes do primeiro (Shift: em branco)',
+                      'New slide before the first (Shift: blank)',
+                    )}
+                    title={label('Novo slide aqui (Shift: em branco)', 'New slide here (Shift: blank)')}
+                    onclick={(event) => inserirSlideEm(0, event)}
+                  >
+                    <Icon name="plus" />
+                  </button>{/if}
+                {#if index < editor.slides.length - 1}<button
+                    type="button"
+                    class="mesa-insert-between"
+                    aria-label={label(
+                      `Novo slide na posição ${index + 2} (Shift: em branco)`,
+                      `New slide at position ${index + 2} (Shift: blank)`,
+                    )}
+                    title={label('Novo slide aqui (Shift: em branco)', 'New slide here (Shift: blank)')}
+                    onclick={(event) => inserirSlideEm(index + 1, event)}
+                  >
+                    <Icon name="plus" />
+                  </button>{/if}
+              {/if}
+              <div
+                class="filmstrip-slide mesa-slide"
+                class:is-current={current}
+                class:is-marked={slide.marked}
+                class:is-hidden={slide.hidden}
+                class:is-subslide={ehSubslide}
+                class:is-selected={selected.includes(slide.id)}
+                data-index={index}
+                data-visible-index={visibleIndex}
+              >
+                <div class="mesa-thumb-frame">
+                  <button
+                    type="button"
+                    class="mesa-thumb-button"
+                    aria-describedby={somenteLeitura ? undefined : 'filmstrip-reorder-help'}
+                    aria-keyshortcuts={somenteLeitura ? undefined : 'Alt+ArrowLeft Alt+ArrowRight Shift+F10'}
+                    aria-current={current ? 'page' : 'false'}
+                    aria-label={`${label('Slide', 'Slide')} ${mapa2d.temSubslides ? pos2d.rotulo : index + 1}: ${titulo}${ehSubslide ? label(' (sub-slide vertical)', ' (vertical sub-slide)') : ''}${slide.hidden ? label(' (oculto)', ' (hidden)') : ''}${slide.marked ? label(' (marcado)', ' (marked)') : ''}`}
+                    data-slide-id={slide.id}
+                    onclick={(event) => (somenteLeitura ? onselectslide(index) : setSelected(index, event))}
+                    onkeydown={(event) => {
+                      if (somenteLeitura) return;
+                      openKeyboardMenu(event, index);
+                      if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const alvos = selected.includes(slide.id) ? selected : [slide.id];
+                        api.moveSlidesBy(alvos, event.key === 'ArrowLeft' ? -1 : 1);
+                      }
+                    }}
+                    oncontextmenu={(event) => {
+                      if (!somenteLeitura) openContext(event, index);
+                    }}
+                  >
+                    <span class="filmstrip-number">{mapa2d.temSubslides ? pos2d.rotulo : String(index + 1)}</span>
+                    <span class="thumb-preview" style:--deck-content-scale={String(escalaMesa)}>
+                      <LazySlide
+                        projeto={autossave.nome || ''}
+                        {slide}
+                        ariaHidden
+                        showLabels={editor.showSlideLabels}
+                        alturaAcompanha={contentScale.alturaAcompanha}
+                        escalaConteudo={escalaMesa}
+                      />
+                    </span>
+                    {#if nivelEntropia}<span
+                        class="mesa-entropy-dot"
+                        data-nivel={nivelEntropia}
+                        role="img"
+                        aria-label={nivelEntropia === 'red-flag'
+                          ? label('Alerta · slide sobrecarregado', 'Red flag · overloaded slide')
+                          : label('Atenção · densidade alta', 'Watch · high density')}
+                        title={nivelEntropia === 'red-flag'
+                          ? label('Alerta · slide sobrecarregado', 'Red flag · overloaded slide')
+                          : label('Atenção · densidade alta', 'Watch · high density')}
+                      ></span>{/if}
+                    {#if slide.hidden}<span
+                        class="mesa-badge hidden-badge"
+                        role="img"
+                        aria-label={label('Slide oculto', 'Hidden slide')}
+                        title={label('Oculto na apresentação', 'Hidden in presentation')}
+                      >
+                        <Icon name="eye-off" />
+                      </span>{/if}
+                    {#if slide.marked}<span
+                        class="mesa-badge marked-badge"
+                        role="img"
+                        aria-label={label('Slide marcado', 'Marked slide')}
+                        title={label('Slide marcado', 'Marked slide')}
+                      >
+                        <Icon name="bookmark" />
+                      </span>{/if}
+                  </button>
+                  {#if !somenteLeitura && !selecting}
+                    <div
+                      class="mesa-thumb-actions"
+                      role="group"
+                      aria-label={label(`Ações do slide ${index + 1}`, `Slide ${index + 1} actions`)}
+                    >
+                      <button
+                        type="button"
+                        class="mesa-thumb-action"
+                        aria-label={label(`Duplicar slide ${index + 1}`, `Duplicate slide ${index + 1}`)}
+                        title={label('Duplicar slide', 'Duplicate slide')}
+                        onclick={(event) => {
+                          event.stopPropagation();
+                          duplicateSelection([slide.id]);
+                        }}
+                      >
+                        <Icon name="copy" />
+                      </button>
+                      <button
+                        type="button"
+                        class="mesa-thumb-action"
+                        aria-label={slide.hidden
+                          ? label(`Exibir slide ${index + 1}`, `Show slide ${index + 1}`)
+                          : label(`Ocultar slide ${index + 1}`, `Hide slide ${index + 1}`)}
+                        title={slide.hidden
+                          ? label('Exibir no deck', 'Show in deck')
+                          : label('Ocultar do deck', 'Hide from deck')}
+                        onclick={(event) => {
+                          event.stopPropagation();
+                          api.setSlidesHidden([slide.id], !slide.hidden);
+                        }}
+                      >
+                        <Icon name={slide.hidden ? 'eye' : 'eye-off'} />
+                      </button>
+                      <button
+                        type="button"
+                        class="mesa-thumb-action"
+                        aria-label={label(`Mais ações do slide ${index + 1}`, `More actions for slide ${index + 1}`)}
+                        title={label('Mais ações', 'More actions')}
+                        aria-haspopup="menu"
+                        onclick={(event) => abrirMenuDoThumb(event, index)}
+                      >
+                        <span aria-hidden="true">⋯</span>
+                      </button>
+                    </div>
+                  {/if}
+                  {#if !somenteLeitura && selecting}<button
+                      type="button"
+                      class="mesa-select-toggle"
+                      aria-pressed={selected.includes(slide.id)}
+                      aria-label={selected.includes(slide.id)
+                        ? label(`Desmarcar slide ${index + 1}`, `Deselect slide ${index + 1}`)
+                        : label(`Selecionar slide ${index + 1}`, `Select slide ${index + 1}`)}
+                      onclick={(event) => {
+                        event.stopPropagation();
+                        setSelected(index, event);
+                      }}
+                    >
+                      <Icon name="check" />
+                    </button>{/if}
+                </div>
+                {#if prefs.showTitles}<span class="mesa-caption" title={titulo}>{titulo}</span>{/if}
+              </div>
+            </div>
+          {/each}
+          {#if !somenteLeitura && filter === 'all' && !query}<button
+              type="button"
+              class="add-slide mesa-add-slide"
+              title={label('Novo slide (Shift: em branco)', 'New slide (Shift: blank)')}
+              onclick={(event) => inserirSlideEm(editor.slides.length, event)}
+            >
+              <Icon name="plus" /><span>{label('Novo slide', 'New slide')}</span>
+            </button>{/if}
+        </div>
       {/if}
+    </div>
+  </div>
+  <footer class="filmstrip-bar mesa-bar">
+    <div class="mesa-dock-start">
+      <button
+        type="button"
+        class="filmstrip-toggle mesa-title"
+        aria-expanded={!editor.filmstripCollapsed}
+        aria-controls="mesa-body"
+        onclick={toggleCollapsed}
+      >
+        <Icon name="down" /><span>{label('Mesa de slides', 'Slide desk')}</span>
+      </button>
+
+      <form
+        class="mesa-page-number"
+        onsubmit={(event) => {
+          event.preventDefault();
+          event.currentTarget.querySelector('input')?.blur();
+        }}
+      >
+        <input
+          type="text"
+          inputmode="numeric"
+          pattern="[0-9]*"
+          aria-label={label('Número do slide atual', 'Current slide number')}
+          value={jumpValue}
+          onfocus={(event) => event.currentTarget.select()}
+          onkeydown={(event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation();
+              jumpValue = String(editor.active + 1);
+              event.currentTarget.blur();
+            }
+          }}
+          oninput={(event) => {
+            event.currentTarget.value = event.currentTarget.value.replace(/[^0-9]/g, '');
+            jumpValue = event.currentTarget.value;
+          }}
+          onblur={commitJump}
+        /><span aria-hidden="true">/ {editor.slides.length}</span>
+      </form>
+    </div>
+    <ContentScaleDock />
+    <div class="mesa-actions">
       {#if !somenteLeitura}
         <button
           type="button"
@@ -1350,32 +1332,7 @@
         </button>
         <button
           type="button"
-          class="mesa-action"
-          aria-label={selecting
-            ? label('Desativar seleção múltipla', 'Turn off multiple selection')
-            : label('Ativar seleção múltipla', 'Turn on multiple selection')}
-          aria-pressed={selecting}
-          title={label('Selecionar vários slides', 'Select multiple slides')}
-          onclick={toggleSelectionMode}
-        >
-          <Icon name="select" />
-        </button>
-      {/if}
-      <button
-        type="button"
-        class="mesa-tools-toggle"
-        aria-expanded={toolsOpen}
-        aria-controls="mesa-tools-panel"
-        aria-label={label('Ferramentas da mesa', 'Slide desk tools')}
-        title={label('Ferramentas da mesa', 'Slide desk tools')}
-        onclick={toggleTools}
-      >
-        <Icon name="sliders" /><span>{label('Ferramentas', 'Tools')}</span>
-      </button>
-      {#if !somenteLeitura}
-        <button
-          type="button"
-          class="mesa-action"
+          class="mesa-action mesa-add-action"
           aria-label={label(
             'Novo slide com título e texto depois do atual',
             'New slide with title and text after current',
@@ -1383,7 +1340,7 @@
           title={label('Novo slide (Shift: em branco)', 'New slide (Shift: blank)')}
           onclick={(event) => inserirSlideEm(editor.active + 1, event)}
         >
-          <Icon name="plus" />
+          <Icon name="plus" /><span>{label('Novo slide', 'New slide')}</span>
         </button>
       {/if}
     </div>
@@ -1446,7 +1403,7 @@
   .mesa-entropy-dot {
     position: absolute;
     inset-block-start: 6px;
-    inset-inline-end: 6px;
+    inset-inline-start: 50%;
     z-index: var(--layer-slide-detail);
     width: 8px;
     height: 8px;
@@ -1466,7 +1423,7 @@
   .mesa-thumb-actions {
     position: absolute;
     inset-block-start: 4px;
-    inset-inline-start: 4px;
+    inset-inline-end: 4px;
     z-index: var(--layer-slide-detail);
     display: inline-flex;
     align-items: center;

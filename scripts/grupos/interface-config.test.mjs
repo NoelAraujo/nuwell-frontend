@@ -214,13 +214,16 @@ caso('configurações globais: controles reais e palco', async ({ t, abrir, semE
   });
   await t.test('switch da Mesa recolhe, abre e não deixa controles para fora do viewport', async () => {
     await nav('workspace');
-    await page.locator('#global-filmstrip').click();
-    await settle();
-    assert.equal((await state()).collapsed, true);
+    assert.equal((await state()).collapsed, true, 'a mesa começa recolhida no dock');
     assert.equal(await page.locator('.filmstrip-body').isVisible(), false);
     await page.locator('#global-filmstrip').click();
     await settle();
     assert.equal((await state()).collapsed, false);
+    assert.equal(await page.locator('.filmstrip-body').isVisible(), true);
+    await page.locator('#global-filmstrip').click();
+    await settle();
+    assert.equal((await state()).collapsed, true);
+    await page.locator('.filmstrip-body').waitFor({ state: 'hidden' });
     const bounds = await page.locator('.mesa-bar').boundingBox();
     assert.ok(bounds.y + bounds.height <= 900.5);
   });

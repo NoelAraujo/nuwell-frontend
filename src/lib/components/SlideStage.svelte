@@ -1567,41 +1567,6 @@
   ondrop={soltarArquivosNoPalco}
 >
   <div class="slide-frame" class:has-entropy={editor.entropyEnabled} class:has-timer={editor.timerEnabled}>
-    {#if editor.entropyEnabled && !ajustandoDivisorias}
-      <EntropyBadge
-        slide={editor.slide}
-        projeto={autossave.nome || ''}
-        {somenteLeitura}
-        ondividir={() => editor.splitSlide(editor.slide.id)}
-        onquebrarblocos={quebrarBlocoAnimadoSlide}
-        onotimizardeck={otimizarDeckSlide}
-        onativarfragmentacao={ativarFragmentacaoSlide}
-        onativarrolagem={ativarRolagemSlide}
-        onconvertertabela={converterTabelaEmGrafico}
-        oncorrigircontraste={corrigirContrasteBloco}
-        onreequilibrargrade={reequilibrarGradeSlide}
-        larguraPalco={larguraPrevia}
-        onredistribuir={somenteLeitura ||
-        deveRolarConteudo ||
-        previaExperimental ||
-        selecaoExperimental ||
-        editMode ||
-        inlineEditBlock ||
-        emSangria
-          ? undefined
-          : redistribuirTabela}
-        onabrirnotas={() => {
-          if (!slideNotes.isOpen) toggleNotes();
-        }}
-        oninserirbloco={() => {
-          const btn = document.getElementById('slide-inserir-trigger');
-          if (btn) oninserir(btn);
-        }}
-        onhoverbloco={(id) => {
-          entropyHighlight = id;
-        }}
-      />
-    {/if}
     {#if editMode && !somenteLeitura}
       <div class="stage-edit-banner" role="status">
         <Icon name="edit" />
@@ -1898,6 +1863,43 @@
           <Icon name="settings" />
           <span class="stage-pill-label">{idioma.atual === 'pt-BR' ? 'Slide' : 'Slide'}</span>
         </button>
+        {#if editor.entropyEnabled && !ajustandoDivisorias}
+          <span class="stage-pill-sep" aria-hidden="true"></span>
+          <EntropyBadge
+            inline
+            slide={editor.slide}
+            projeto={autossave.nome || ''}
+            {somenteLeitura}
+            ondividir={() => editor.splitSlide(editor.slide.id)}
+            onquebrarblocos={quebrarBlocoAnimadoSlide}
+            onotimizardeck={otimizarDeckSlide}
+            onativarfragmentacao={ativarFragmentacaoSlide}
+            onativarrolagem={ativarRolagemSlide}
+            onconvertertabela={converterTabelaEmGrafico}
+            oncorrigircontraste={corrigirContrasteBloco}
+            onreequilibrargrade={reequilibrarGradeSlide}
+            larguraPalco={larguraPrevia}
+            onredistribuir={somenteLeitura ||
+            deveRolarConteudo ||
+            previaExperimental ||
+            selecaoExperimental ||
+            editMode ||
+            inlineEditBlock ||
+            emSangria
+              ? undefined
+              : redistribuirTabela}
+            onabrirnotas={() => {
+              if (!slideNotes.isOpen) toggleNotes();
+            }}
+            oninserirbloco={() => {
+              const btn = document.getElementById('slide-inserir-trigger');
+              if (btn) oninserir(btn);
+            }}
+            onhoverbloco={(id) => {
+              entropyHighlight = id;
+            }}
+          />
+        {/if}
       </div>
     {/if}
   </div>

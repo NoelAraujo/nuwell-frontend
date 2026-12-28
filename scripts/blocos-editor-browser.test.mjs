@@ -223,7 +223,7 @@ test('lista e texto: a mesma letra na mesma célula', { timeout: 120000 }, async
       .map((linha) => JSON.stringify(linha))
       .join('\n') + '\n';
   await abrir(DECK, { width: 1440, height: 1000 });
-  await page.locator('.filmstrip .deck-slide').nth(2).waitFor();
+  await page.locator('.filmstrip .deck-slide').nth(2).waitFor({ state: 'attached' });
   await aguardarFontes(page);
   // Espera as fontes e o zoom da tira estabilizarem em medições sucessivas (a tira
   // tem animação infinita de skeleton, então `aguardarAssentar` não se aplica).

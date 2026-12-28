@@ -169,7 +169,7 @@ async function telaCheia({ montar }) {
     viewport: { width: 1600, height: 900 },
     tempo: 15_000,
   });
-  await page.locator('.mesa-thumb-button').nth(5).waitFor();
+  await page.locator('.mesa-thumb-button').nth(5).waitFor({ state: 'attached' });
   await page.evaluate(async () => {
     const { presentationMotion } = await import('/src/lib/slides/presentationMotion.svelte.ts');
     const { contentScale } = await import('/src/lib/zoom/contentScale.svelte.ts');

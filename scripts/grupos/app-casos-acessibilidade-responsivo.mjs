@@ -212,7 +212,7 @@ test('acessibilidade e responsivo das telas principais', { timeout: 240000 }, as
 
     // ---------- Editor ----------
     await page.goto(`${base}/?projeto=demo`, { waitUntil: 'networkidle' });
-    await page.locator('#filmstrip-items .mesa-item-wrap').nth(1).waitFor();
+    await page.locator('#filmstrip-items .mesa-item-wrap').nth(1).waitFor({ state: 'attached' });
     await aguardarCondicao(
       page,
       async () => {

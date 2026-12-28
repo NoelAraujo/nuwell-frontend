@@ -86,7 +86,7 @@ export function registrar(caso, grupo) {
   caso('estúdio lembra duração e máximo de alunos da última atividade, sem gravar no deck', async ({ carregar }) => {
     const { page, slide, irParaOSlide } = await carregar('preferencias', { viewport: { width: 1440, height: 1000 } });
     const erros = grupo.erros;
-    await page.locator('.filmstrip .deck-slide').first().waitFor();
+    await page.locator('.filmstrip .deck-slide').first().waitFor({ state: 'attached' });
 
     // Quiz: muda a duração e o limite; os valores ficam na preferência local.
     await abrirFerramenta(page, slide, 'qa', 'activityLive');
@@ -116,7 +116,7 @@ export function registrar(caso, grupo) {
     // Recarregar o editor mantém a preferência.
     await page.reload({ waitUntil: 'networkidle' });
     await irParaOSlide();
-    await page.locator('.filmstrip .deck-slide').first().waitFor();
+    await page.locator('.filmstrip .deck-slide').first().waitFor({ state: 'attached' });
     await abrirFerramenta(page, slide, 'qb', 'activityLive');
     assert.equal(await page.locator('#atv-duracao').inputValue(), '180', 'a preferência sobrevive à recarga');
     assert.equal(await page.locator('#atv-alunos').inputValue(), '60');

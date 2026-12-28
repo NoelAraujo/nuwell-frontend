@@ -39,7 +39,7 @@ async function importar(page, dialog, arquivos) {
   await dialog.locator('input[type="file"]').setInputFiles(arquivos);
   await dialog.locator('button[type="submit"]').click();
   await page.waitForURL((url) => url.searchParams.has('projeto'), { timeout: 60000 });
-  await page.locator('.filmstrip-slide').first().waitFor({ state: 'visible', timeout: 30000 });
+  await page.locator('.filmstrip-slide').first().waitFor({ state: 'attached', timeout: 30000 });
 }
 
 test(

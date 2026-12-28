@@ -29,7 +29,7 @@ try {
   const prof = await ctxProf.newPage();
   registro('prof', prof);
   await prof.goto(`${base}/editor`, { waitUntil: 'load', timeout: 60000 });
-  await prof.locator('.mesa-thumb-button').first().waitFor({ timeout: 60000 });
+  await prof.locator('.mesa-thumb-button').first().waitFor({ state: 'attached', timeout: 60000 });
   const total = await prof.locator('.mesa-thumb-button').count();
   await prof.locator('.mesa-thumb-button').nth(9).dispatchEvent('click');
   const botao = prof.getByRole('button', { name: 'Iniciar atividade' }).first();

@@ -170,7 +170,7 @@ grupo.caso(
       viewport: { width: 1440, height: 1000 },
       tempo: 15_000,
     });
-    await page.locator('.mesa-thumb-button').first().waitFor();
+    await page.locator('.mesa-thumb-button').first().waitFor({ state: 'attached' });
 
     const preparar = () =>
       page.evaluate(async () => {
@@ -218,7 +218,7 @@ grupo.caso(
 
     // Persistência: F5 lê o valor gravado pelo adaptador.
     await page.reload({ waitUntil: 'networkidle' });
-    await page.locator('.mesa-thumb-button').first().waitFor();
+    await page.locator('.mesa-thumb-button').first().waitFor({ state: 'attached' });
     assert.equal(
       await page.evaluate(
         async () => (await import('/src/lib/state/presentationProportion.svelte.ts')).presentationProportion.mode,

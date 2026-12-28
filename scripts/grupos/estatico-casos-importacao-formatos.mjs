@@ -52,7 +52,7 @@ async function importar(page, dialog, nome) {
       cause: erro,
     });
   }
-  await page.locator('.filmstrip-slide').first().waitFor({ state: 'visible', timeout: 30000 });
+  await page.locator('.filmstrip-slide').first().waitFor({ state: 'attached', timeout: 30000 });
 }
 
 const CASOS = [

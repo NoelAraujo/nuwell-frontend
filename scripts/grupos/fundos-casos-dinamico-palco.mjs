@@ -12,7 +12,7 @@ export async function poseSangriaEApresentacao(grupo, cenarios) {
   const { page, url } = await preparar(grupo, cenarios, 'malha', { viewport: { width: 1440, height: 1000 } });
   const estrutura = page.locator('#slide-estrutura-trigger');
   const estruturaAntes = await estrutura.getAttribute('aria-pressed');
-  await page.locator('.mesa-thumb-button').nth(2).waitFor();
+  await page.locator('.mesa-thumb-button').nth(2).waitFor({ state: 'attached' });
   if ((await page.locator('#slide-estrutura-trigger').getAttribute('aria-pressed')) === 'true')
     await page.locator('#slide-estrutura-trigger').click();
   const dir = EVIDENCIAS + '/dinamico';
@@ -91,11 +91,11 @@ export async function poseSangriaEApresentacao(grupo, cenarios) {
   });
   for (let i = 1; i < 3; i++) {
     // malha, aurora e cônico são os três primeiros slides
-    await page.locator('.mesa-thumb-button').nth(i).click();
+    await page.locator('.mesa-thumb-button').nth(i).dispatchEvent('click');
     await page.locator(`.main-preview .fundo-dinamico[data-estilo="${['malha', 'aurora', 'conico'][i]}"]`).waitFor();
     await stage.screenshot({ path: join(dir, `dinamico-${['malha', 'aurora', 'conico'][i]}.png`) });
   }
-  await page.locator('.mesa-thumb-button').first().click();
+  await page.locator('.mesa-thumb-button').first().dispatchEvent('click');
   await page.locator('#present-trigger').click();
   const dialog = page.locator('#presentation-dialog');
   await dialog.waitFor({ state: 'visible' });

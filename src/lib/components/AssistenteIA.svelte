@@ -100,7 +100,7 @@
       display: inline;
     }
   }
-  @media (max-width: 800px) {
+  @media (max-width: 1180px) {
     .nome-curto {
       display: none;
     }

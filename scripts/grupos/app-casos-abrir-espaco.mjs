@@ -117,7 +117,7 @@ test(
         await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?projeto=${nome}`, {
           waitUntil: 'networkidle',
         });
-        await page.locator('.mesa-thumb-button').first().waitFor();
+        await page.locator('.mesa-thumb-button').first().waitFor({ state: 'attached' });
         await escolher(page);
         const apresentar = async () => {
           await page

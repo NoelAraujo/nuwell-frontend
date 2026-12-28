@@ -164,7 +164,7 @@ test('importação grande roda no Worker sem congelar a UI e o cancelamento func
     });
     await dialogFallback.locator('button[type="submit"]').click();
     await pageFallback.waitForURL((url) => url.searchParams.has('projeto'), { timeout: 60000 });
-    await pageFallback.locator('.filmstrip-slide').first().waitFor({ state: 'visible', timeout: 30000 });
+    await pageFallback.locator('.filmstrip-slide').first().waitFor({ state: 'attached', timeout: 30000 });
     assert.ok((await pageFallback.locator('.filmstrip-slide').count()) > 0, 'fallback sem Worker precisa abrir o deck');
     assert.deepEqual(errosFallback, [], 'fallback sem Worker não pode gerar erros');
     await contextoFallback.close();

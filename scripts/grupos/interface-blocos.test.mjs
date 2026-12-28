@@ -331,7 +331,7 @@ caso('árvore da Estrutura traduz timeline, vídeo e cronômetro em pt e en', as
   const definirIdioma = (lang) =>
     page.evaluate(async (lang) => (await import('/src/lib/state/idioma.svelte.ts')).idioma.definir(lang), lang);
   await definirIdioma('en-US');
-  await page.locator('.filmstrip .deck-slide').first().waitFor();
+  await page.locator('.filmstrip .deck-slide').first().waitFor({ state: 'attached' });
   if (await page.locator('aside.estrutura').isHidden()) await page.locator('#slide-estrutura-trigger').click();
   await page.locator('aside.estrutura').waitFor({ state: 'visible' });
 

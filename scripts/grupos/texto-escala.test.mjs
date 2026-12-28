@@ -137,7 +137,7 @@ test('escala por papel é estável entre blocos, células e composições', { ti
         undefined,
         { mensagem: 'a prévia tipográfica não assentou' },
       );
-    await page.locator('.filmstrip .deck-slide').nth(9).waitFor();
+    await page.locator('.filmstrip .deck-slide').nth(9).waitFor({ state: 'attached' });
     // Os rótulos (cabeçalho e rodapé) também têm papel tipográfico; o padrão da apresentação é desligado.
     await page.evaluate(async () => {
       (await import('/src/lib/state/editor.svelte.ts')).editor.showSlideLabels = true;
@@ -165,7 +165,7 @@ test('escala por papel é estável entre blocos, células e composições', { ti
       '.deck-footer',
     ];
     for (let i = 0; i < 10; i++) {
-      await page.locator('.mesa-thumb-button').nth(i).click();
+      await page.locator('.mesa-thumb-button').nth(i).dispatchEvent('click');
       await page.evaluate(() => document.fonts.ready);
       await assentarPreview();
       // Retira o painel flutuante das fotos sem mudar o slide.
@@ -259,7 +259,7 @@ test('escala por papel é estável entre blocos, células e composições', { ti
     }));
     assert.ok(caixa.fim <= caixa.slide + 1, `altura fixa: o bloco longo cabe no slide (${caixa.fim} > ${caixa.slide})`);
     const normal = await page.locator('.mesa-thumb-button').nth(8);
-    await normal.click();
+    await normal.dispatchEvent('click');
     await assentarPreview();
     assert.equal(
       await page

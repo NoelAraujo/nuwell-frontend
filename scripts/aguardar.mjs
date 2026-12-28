@@ -99,3 +99,14 @@ export async function aguardarSalvo(page, { timeout = 10000 } = {}) {
 export async function aguardarFontes(page) {
   await page.evaluate(() => document.fonts.ready);
 }
+
+/**
+ * Abre a mesa de slides, que começa recolhida no dock. Use quando o teste olha ou arrasta as miniaturas;
+ * só para trocar de slide, `dispatchEvent('click')` na miniatura basta e não cobre o palco.
+ */
+export async function abrirMesaDeSlides(page) {
+  await page.locator('.mesa-slides').waitFor();
+  if (await page.locator('.mesa-slides.is-collapsed').count()) await page.locator('.mesa-title').click();
+  await page.locator('#mesa-body').waitFor({ state: 'visible' });
+  await aguardarAssentar(page, { alvo: '#mesa-body' });
+}

@@ -112,7 +112,7 @@ grupo.caso('comparação no player: automático ativo, pausa manual, teclado e r
     tempo: 30_000,
   });
   const errors = erros;
-  await page.locator('.mesa-thumb-button').nth(2).waitFor();
+  await page.locator('.mesa-thumb-button').nth(2).waitFor({ state: 'attached' });
   const original = await page.evaluate(async () => {
     const { editor } = await import('/src/lib/state/editor.svelte.ts');
     return editor.paraNDJSON();
@@ -288,7 +288,7 @@ grupo.caso(
       tempo: 30_000,
     });
     const reduced = page;
-    await reduced.locator('.mesa-thumb-button').nth(2).waitFor();
+    await reduced.locator('.mesa-thumb-button').nth(2).waitFor({ state: 'attached' });
     await reduced.locator('#present-trigger').click();
     const reducedLive = reduced.locator('#presentation-dialog .present-flow-live .comparacao').first();
     await reducedLive.waitFor();
@@ -360,7 +360,7 @@ grupo.caso(
       },
     });
     const photos = process.env.COMPARACAO_FOTOS;
-    await page.locator('.mesa-thumb-button').nth(3).waitFor();
+    await page.locator('.mesa-thumb-button').nth(3).waitFor({ state: 'attached' });
     await page.addStyleTag({ content: '.estrutura-flutuante{display:none!important}' });
     const current = page.locator('.main-preview .deck-slide').first();
     if (photos) await mkdir(photos, { recursive: true });
@@ -546,7 +546,7 @@ grupo.caso(
     });
     assert.equal(aligned, true);
     await current.evaluate((el) => el.style.removeProperty('zoom'));
-    await page.locator('.mesa-thumb-button').nth(1).click();
+    await page.locator('.mesa-thumb-button').nth(1).dispatchEvent('click');
     await current.locator('.comparacao-camada[data-estado=pronta]').nth(5).waitFor();
     await aguardarAssentar(page, { alvo: '.main-preview' });
     const cells = await current.locator('.comparacao').evaluateAll((nodes) =>
@@ -583,7 +583,7 @@ grupo.caso(
         }
     assert.ok(cells.every((c) => Math.abs(c.font - cells[0].font) < 0.1));
     if (photos) await current.screenshot({ path: join(photos, 'depois-celulas.png') });
-    await page.locator('.mesa-thumb-button').nth(2).click();
+    await page.locator('.mesa-thumb-button').nth(2).dispatchEvent('click');
     await current.locator('.comparacao-camada[data-estado=pronta]').nth(1).waitFor();
     assert.deepEqual(await names(), ['baixo', 'topo']);
     if (photos) await current.screenshot({ path: join(photos, 'depois-horizontal.png') });
@@ -594,7 +594,7 @@ grupo.caso(
         await current.screenshot({ path: join(photos, `horizontal-${value}.png`) });
       }
     }
-    await page.locator('.mesa-thumb-button').nth(3).click();
+    await page.locator('.mesa-thumb-button').nth(3).dispatchEvent('click');
     await current
       .locator('[data-block=erro] .comparacao-camada[data-camada=inicial][data-estado=indisponivel]')
       .waitFor();
@@ -610,9 +610,9 @@ grupo.caso(
       'ausente',
     );
     if (photos) await current.screenshot({ path: join(photos, 'depois-estados.png') });
-    await page.locator('.mesa-thumb-button').nth(0).click();
+    await page.locator('.mesa-thumb-button').nth(0).dispatchEvent('click');
     const thumb = page.locator('.filmstrip .comparacao').first();
-    await thumb.waitFor();
+    await thumb.waitFor({ state: 'attached' });
     assert.equal(await thumb.locator('input,button,[role=slider]').count(), 0);
     assert.equal(await thumb.getAttribute('data-comparacao-posicao'), '50');
     await thumb.locator('circle').first().waitFor({ state: 'attached' });

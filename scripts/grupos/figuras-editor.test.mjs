@@ -258,7 +258,7 @@ grupo.caso('estúdios: prévia de gráfico, Aplicar sem fechar, editar pergunta,
         const { editor } = await import('/src/lib/state/editor.svelte.ts');
         return editor.slide.blocks.find((bloco) => bloco.id === id)?.data;
       }, blockId);
-    await page.locator('.filmstrip .deck-slide').first().waitFor();
+    await page.locator('.filmstrip .deck-slide').first().waitFor({ state: 'attached' });
     const estilo = await page.addStyleTag({ content: '.estrutura-flutuante { display: none !important; }' });
     try {
       // A3: o estúdio de equação mostra o gráfico ativo, com o Aplicar liberado.

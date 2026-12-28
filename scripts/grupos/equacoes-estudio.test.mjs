@@ -464,7 +464,7 @@ caso(
       }
       assert.ok(gravado.includes('x^2+y^2=1'), 'o autosave não gravou a equação editada no deck');
       await grupo.recarregar();
-      await page.locator('.filmstrip .deck-slide').first().waitFor();
+      await page.locator('.filmstrip .deck-slide').first().waitFor({ state: 'attached' });
       const latex = await page.evaluate(async (idBloco) => {
         const { editor } = await import('/src/lib/state/editor.svelte.ts');
         return editor.slides.flatMap((slide) => slide.blocks).find((bloco) => bloco.id === idBloco)?.data.latex;

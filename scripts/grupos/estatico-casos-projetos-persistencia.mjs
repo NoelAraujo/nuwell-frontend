@@ -79,15 +79,29 @@ function servidorEstatico(dist) {
 
 const TEXTO_SALVO = (page) => page.evaluate(() => document.querySelector('.save-state')?.textContent?.trim() ?? '');
 
+// O cabeçalho só mostra o estado do autosave quando há algo a dizer; tudo salvo é a ausência do aviso.
 async function aguardarRotuloSalvo(page, timeout = 15000) {
   return aguardarCondicao(
     page,
-    () => document.querySelector('.save-state')?.textContent?.includes('Salvo') ?? false,
+    () => Boolean(document.querySelector('.editor-header')) && !document.querySelector('.save-state'),
     undefined,
     {
       timeout,
-      mensagem: 'o indicador de autosave não chegou a "Salvo"',
+      mensagem: 'o aviso de autosave não saiu do cabeçalho',
     },
+  );
+}
+
+/** Slide atual e total, lidos no dock. */
+async function aguardarPosicao(page, atual, total) {
+  await aguardarCondicao(
+    page,
+    ([a, n]) => {
+      const pagina = document.querySelector('.mesa-page-number');
+      return pagina?.querySelector('input')?.value === String(a) && pagina.textContent?.trim() === `/ ${n}`;
+    },
+    [atual, total],
+    { timeout: 30000, mensagem: `o dock não mostrou ${atual} / ${total}` },
   );
 }
 
@@ -205,20 +219,20 @@ test('projetos e persistência no navegador (IndexedDB)', { timeout: 300000 }, a
         await criarApresentacao(page, 'Aula de Termodinâmica', 'Física de Teste');
         await aguardarRotuloSalvo(page);
 
-        await page.locator('button.add-slide').click();
-        await page.locator('.mesa-count').filter({ hasText: '2 / 2' }).waitFor();
+        await page.locator('.mesa-add-action').click();
+        await aguardarPosicao(page, 2, 2);
         await aguardarDeckGravado(page, 'Aula de Termodinâmica', 2);
         await aguardarRotuloSalvo(page);
-        assert.equal(await TEXTO_SALVO(page), 'Salvo');
+        assert.equal(await TEXTO_SALVO(page), '', 'tudo salvo não deixa aviso no cabeçalho');
 
         // Recarregar no meio da edição: o deck e a contagem de slides vêm do IndexedDB.
         await page.reload({ waitUntil: 'networkidle' });
         await page.locator('#document-title').filter({ hasText: 'Aula de Termodinâmica' }).waitFor();
-        await page.locator('.mesa-count').filter({ hasText: '2 / 2' }).waitFor();
+        await aguardarPosicao(page, 2, 2);
         await aguardarRotuloSalvo(page);
 
         // Volta ao dashboard e renomeia o projeto; a apresentação continua dentro dele.
-        await page.locator('.save-state').click();
+        await page.locator('.editor-header').getByRole('button', { name: 'Projetos', exact: true }).click();
         await page.locator('.dash-page-title').waitFor();
         await page.getByRole('button', { name: 'Ações de Física de Teste', exact: true }).click();
         await page.getByRole('menuitem', { name: /Renomear projeto/ }).click();
@@ -255,15 +269,15 @@ test('projetos e persistência no navegador (IndexedDB)', { timeout: 300000 }, a
         await page.locator('.dash-sidebar').waitFor();
         await page.locator('.dash-nav-label', { hasText: 'Geral' }).first().waitFor();
         await criarApresentacao(page, 'Deck Exportado');
-        await page.locator('button.add-slide').click();
-        await page.locator('.mesa-count').filter({ hasText: '2 / 2' }).waitFor();
+        await page.locator('.mesa-add-action').click();
+        await aguardarPosicao(page, 2, 2);
         await aguardarDeckGravado(page, 'Deck Exportado', 2);
         await aguardarRotuloSalvo(page);
 
         const original = (await decksNoNavegador(page)).find((d) => d.titulo === 'Deck Exportado');
         assert.ok(original, 'o deck criado precisa estar no IndexedDB');
 
-        await page.locator('.save-state').click();
+        await page.locator('.editor-header').getByRole('button', { name: 'Projetos', exact: true }).click();
         await page.locator('.dash-page-title').waitFor();
         await page.getByRole('button', { name: 'Ações de Deck Exportado', exact: true }).click();
         const [download] = await Promise.all([
@@ -285,7 +299,7 @@ test('projetos e persistência no navegador (IndexedDB)', { timeout: 300000 }, a
         await page.locator('.dash-modal input[type="file"]').setInputFiles(caminhoBaixado);
         await page.getByRole('button', { name: 'Importar', exact: true }).click();
         await page.locator('#document-title').filter({ hasText: 'Deck Exportado' }).waitFor();
-        await page.locator('.filmstrip .deck-slide').nth(1).waitFor();
+        await page.locator('.filmstrip .deck-slide').nth(1).waitFor({ state: 'attached' });
         assert.equal(
           await page.locator('.filmstrip .deck-slide').count(),
           2,
@@ -317,17 +331,17 @@ test('projetos e persistência no navegador (IndexedDB)', { timeout: 300000 }, a
         await aguardarRotuloSalvo(b);
 
         // Aba A acrescenta um slide e grava (espera o IndexedDB, não o rótulo antigo).
-        await a.locator('button.add-slide').click();
-        await a.locator('.mesa-count').filter({ hasText: '2 / 2' }).waitFor();
+        await a.locator('.mesa-add-action').click();
+        await aguardarPosicao(a, 2, 2);
         await aguardarDeckGravado(a, 'Deck em Duas Abas', 2);
         await aguardarRotuloSalvo(a);
 
         // Aba B (revisão antiga) faz uma edição DIFERENTE (dois slides): o autosave tem de parar
         // em conflito, não sobrescrever. (Um slide em branco igual ao da aba A seria o mesmo texto
         // e o autosave adota a revisão do disco, o que é o comportamento correto.)
-        await b.locator('button.add-slide').click();
-        await b.locator('button.add-slide').click();
-        await b.locator('.mesa-count').filter({ hasText: '3 / 3' }).waitFor();
+        await b.locator('.mesa-add-action').click();
+        await b.locator('.mesa-add-action').click();
+        await aguardarPosicao(b, 3, 3);
         let conflitoDetectado = true;
         try {
           await aguardarCondicao(
@@ -356,7 +370,7 @@ test('projetos e persistência no navegador (IndexedDB)', { timeout: 300000 }, a
 
         // Resolver pelo disco: a aba B passa a mostrar os 2 slides gravados pela aba A.
         await b.getByRole('button', { name: 'Carregar versão do disco', exact: true }).click();
-        await b.locator('.filmstrip .deck-slide').nth(1).waitFor();
+        await b.locator('.filmstrip .deck-slide').nth(1).waitFor({ state: 'attached' });
         assert.equal(await b.locator('.filmstrip .deck-slide').count(), 2, 'a aba B deve adotar os 2 slides do disco');
         await aguardarRotuloSalvo(b);
         const decks = await decksNoNavegador(b);
@@ -381,13 +395,13 @@ test('projetos e persistência no navegador (IndexedDB)', { timeout: 300000 }, a
         await page.getByRole('button', { name: 'Importar apresentação', exact: true }).click();
         await page.locator('.dash-modal input[type="file"]').setInputFiles(arquivo);
         await page.getByRole('button', { name: 'Importar', exact: true }).click();
-        await page.locator('.mesa-count').filter({ hasText: '1 / 100' }).waitFor();
+        await aguardarPosicao(page, 1, 100);
         const msImportacao = Date.now() - inicioImportacao;
         await aguardarRotuloSalvo(page, 30000);
 
         const inicioRecarga = Date.now();
         await page.reload({ waitUntil: 'networkidle' });
-        await page.locator('.mesa-count').filter({ hasText: '1 / 100' }).waitFor();
+        await aguardarPosicao(page, 1, 100);
         const msRecarga = Date.now() - inicioRecarga;
         assert.ok(msRecarga < 10000, `recarregar 100 slides levou ${msRecarga} ms (limite 10000 ms)`);
         assert.equal(

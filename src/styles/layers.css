@@ -32,6 +32,9 @@
   --layer-preview-transition-under: 0;
   --layer-preview-transition-effect: 3;
   --layer-connector: 40;
+  /* A mesa aberta cobre a janela Estrutura; os menus cobrem as duas. */
+  --layer-estrutura: 50;
+  --layer-mesa-aberta: 55;
   --layer-menu-inline: 12;
   --layer-menu: 60;
   --layer-notification: 12000;

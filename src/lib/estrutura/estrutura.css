@@ -7,7 +7,7 @@
    de dentro (linhas, arrasto, ações, piscada) não mudou. */
 .estrutura.estrutura-flutuante {
   position: fixed;
-  z-index: var(--layer-menu);
+  z-index: var(--layer-estrutura);
   width: 306px;
   max-height: min(560px, calc(100dvh - 120px));
   min-height: 0;

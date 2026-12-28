@@ -466,11 +466,11 @@ async function verificarComponentes(page) {
 
 async function percorrerEditor(page) {
   await page.locator('#main-preview').waitFor();
-  await page.locator('#filmstrip-items .mesa-item-wrap').first().waitFor();
+  await page.locator('#filmstrip-items .mesa-item-wrap').first().waitFor({ state: 'attached' });
   const total = await page.locator('#filmstrip-items .mesa-item-wrap').count();
   assert.ok(total >= 1, 'o deck adversarial deveria ter slides');
   for (let i = 0; i < total; i += 1) {
-    await page.locator('#filmstrip-items .mesa-item-wrap').nth(i).click();
+    await page.locator('#filmstrip-items .mesa-thumb-button').nth(i).dispatchEvent('click');
     await page.waitForFunction((indice) => {
       const botao = document.querySelectorAll('#filmstrip-items .mesa-thumb-button')[indice];
       return botao?.getAttribute('aria-current') === 'page';
@@ -534,7 +534,7 @@ test('deck, importação e componentes não executam JavaScript de terceiro', { 
 
     const base = `http://127.0.0.1:${server.httpServer.address().port}`;
     await page.goto(`${base}/?projeto=demo`, { waitUntil: 'networkidle' });
-    await page.locator('#filmstrip-items .mesa-item-wrap').first().waitFor();
+    await page.locator('#filmstrip-items .mesa-item-wrap').first().waitFor({ state: 'attached' });
     await page.waitForFunction(() => document.querySelectorAll('#filmstrip-items .mesa-item-wrap').length === 4, null, {
       timeout: 15000,
     });
@@ -573,7 +573,7 @@ test('deck, importação e componentes não executam JavaScript de terceiro', { 
     await page.goto(`${base}/?projeto=demo`, { waitUntil: 'networkidle' });
     await percorrerEditor(page);
     await percorrerApresentacao(page, totalEditor);
-    await page.locator('#filmstrip-items .mesa-item-wrap').nth(3).click();
+    await page.locator('#filmstrip-items .mesa-thumb-button').nth(3).dispatchEvent('click');
     await page
       .locator('.tikz-svg-2d, .tikz-tex-svg svg, .tikz-figure__error')
       .first()
@@ -587,7 +587,7 @@ test('deck, importação e componentes não executam JavaScript de terceiro', { 
     }));
     assert.ok(tikz.proprio > 0, 'TikZ do motor próprio deixou de renderizar');
 
-    await page.locator('#filmstrip-items .mesa-item-wrap').nth(1).click();
+    await page.locator('#filmstrip-items .mesa-thumb-button').nth(1).dispatchEvent('click');
     await page.waitForFunction(
       () =>
         document.querySelectorAll('.latex-math').length > 0 &&
