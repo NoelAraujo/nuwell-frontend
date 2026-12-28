@@ -48,6 +48,7 @@
   import VideoBloco from '../blocos/video/VideoBloco.svelte';
   import RelogioBloco from '../blocos/relogio/RelogioBloco.svelte';
   import { accent } from '../state/accent.svelte';
+  import { tema } from '../state/tema.svelte';
   import {
     compositeOver,
     contrastRatio,
@@ -659,6 +660,7 @@
   function resolverCor(valor?: string): string | undefined {
     if (!valor) return undefined;
     void accent.value;
+    void tema.value;
     const vinculo = lerCorHarmonica(valor);
     if (vinculo) return palette(vinculo.tipo)[vinculo.indice]?.color ?? valor;
     return valor;
@@ -733,10 +735,12 @@
   function appearanceStyle(block: Block): string {
     const aparencia = block.aparencia;
     if (!aparencia) return '';
-    const corTexto = resolverCor(aparencia.corTexto);
-    const corSecundaria = resolverCor(aparencia.corSecundaria);
+    // O vínculo com o destaque fica como variável: o CSS escolhe o tom pelo fundo do bloco.
+    const vinculada = (valor?: string) => (valor && lerCorHarmonica(valor) ? valor : resolverCor(valor));
+    const corTexto = vinculada(aparencia.corTexto);
+    const corSecundaria = vinculada(aparencia.corSecundaria);
     const corFundo = resolverCor(aparencia.corFundo);
-    const borda = resolverCor(aparencia.borda);
+    const borda = vinculada(aparencia.borda);
     return [
       corTexto !== undefined && `--blk-cor: ${corTexto}`,
       corSecundaria !== undefined && `--blk-secundaria: ${corSecundaria}`,
@@ -2308,19 +2312,22 @@
   /* Caixa (destaque do Beamer): a cor vem da variação; o visual (moldura, sublinhado, sombra) vem de `data-box-visual`. */
   .d-box {
     --caixa-cor: var(--accent);
+    --caixa-tinta: var(--harmonia-text-0, var(--accent));
     --caixa-papel: var(--blk-fundo, var(--slide-bg-papel, var(--panel)));
   }
   .d-box[data-box-style='alerta'] {
     --caixa-cor: var(--danger);
+    --caixa-tinta: var(--texto-alerta, var(--danger));
   }
   .d-box[data-box-style='exemplo'] {
     --caixa-cor: var(--success);
+    --caixa-tinta: var(--texto-exemplo, var(--success));
   }
   .d-box h2 {
     margin: 0;
     line-height: 1.25;
     font-weight: 600;
-    color: var(--caixa-cor);
+    color: var(--caixa-tinta);
   }
   .d-box h2 > .caixa-titulo-texto {
     display: inline-block;

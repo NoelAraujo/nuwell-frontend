@@ -44,7 +44,7 @@ test('resolverCorInline e resolverCorMarcador validam cores seguras e rejeitam C
   assert.equal(resolverCorInline('#dc2626'), '#dc2626');
   assert.equal(resolverCorInline('vermelho'), '#dc2626');
   assert.equal(resolverCorInline('blue'), '#2563eb');
-  assert.equal(resolverCorInline('accent'), 'var(--accent, #256779)');
+  assert.equal(resolverCorInline('accent'), 'var(--harmonia-text-0, var(--accent, #256779))');
   assert.equal(resolverCorInline('red; background:url(x)'), undefined);
 
   assert.equal(resolverCorMarcador('#fde04788'), '#fde04788');

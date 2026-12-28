@@ -32,6 +32,41 @@
   color: var(--deck-ink);
 }
 
+/* As cores de destaque do texto seguem o fundo real: do tema, do slide ou do próprio bloco. */
+.deck-slide {
+  --texto-alerta: var(--danger);
+  --texto-exemplo: var(--success);
+}
+html[data-theme='dark'] .deck-slide:not([data-slide-bg-tone='light']) {
+  --texto-exemplo: color-mix(in srgb, var(--success) 65%, #ffffff);
+}
+.deck-slide[data-slide-bg-tone='dark'],
+.deck-slide [data-aparencia].blk-bg-dark {
+  --harmonia-text-0: var(--harmonia-text-0-escuro);
+  --harmonia-text-1: var(--harmonia-text-1-escuro);
+  --harmonia-text-2: var(--harmonia-text-2-escuro);
+  --harmonia-text-3: var(--harmonia-text-3-escuro);
+  --harmonia-annotation-0: var(--harmonia-annotation-0-escuro);
+  --harmonia-annotation-1: var(--harmonia-annotation-1-escuro);
+  --harmonia-annotation-2: var(--harmonia-annotation-2-escuro);
+  --harmonia-annotation-3: var(--harmonia-annotation-3-escuro);
+  --texto-alerta: #f27c7c;
+  --texto-exemplo: color-mix(in srgb, var(--success) 65%, #ffffff);
+}
+.deck-slide[data-slide-bg-tone='light'],
+.deck-slide [data-aparencia].blk-bg-light {
+  --harmonia-text-0: var(--harmonia-text-0-claro);
+  --harmonia-text-1: var(--harmonia-text-1-claro);
+  --harmonia-text-2: var(--harmonia-text-2-claro);
+  --harmonia-text-3: var(--harmonia-text-3-claro);
+  --harmonia-annotation-0: var(--harmonia-annotation-0-claro);
+  --harmonia-annotation-1: var(--harmonia-annotation-1-claro);
+  --harmonia-annotation-2: var(--harmonia-annotation-2-claro);
+  --harmonia-annotation-3: var(--harmonia-annotation-3-claro);
+  --texto-alerta: #b42318;
+  --texto-exemplo: var(--success);
+}
+
 .deck-slide [data-aparencia].blk-has-cor {
   --deck-ink: var(--blk-cor);
   --deck-text: var(--blk-cor);
@@ -281,6 +316,7 @@
 }
 .deck-slide .d-box.blk-has-borda {
   --caixa-cor: var(--blk-borda);
+  --caixa-tinta: var(--blk-borda);
   box-shadow: none;
 }
 .deck-slide .d-box.blk-has-borda.blk-borda-baixo-contraste > h2 {

@@ -48,6 +48,8 @@ export const CORES_MARCADOR_INLINE: readonly SwatchCorInline[] = [
   { id: 'roxo', valor: '#d8b4fe80', preview: '#d8b4fe', rotuloPt: 'Roxo', rotuloEn: 'Purple' },
 ];
 
+const NOMES_DO_DESTAQUE = new Set(['accent', 'acento', 'primary']);
+
 const NOMES_CORES_TEXTO: Record<string, string> = {
   accent: 'var(--accent, #256779)',
   acento: 'var(--accent, #256779)',
@@ -142,7 +144,9 @@ function lerSlotMarcador(cor: string): string | null {
 
 /** Resolve o argumento de `\textcolor{cor}{...}` para uma cor CSS segura. */
 export function resolverCorInline(cor: string, destaque?: string): string | undefined {
-  return resolverBase(cor, NOMES_CORES_TEXTO, destaque);
+  const resolvida = resolverBase(cor, NOMES_CORES_TEXTO, destaque);
+  // O destaque usado como texto é a variante legível no fundo atual, claro ou escuro.
+  return NOMES_DO_DESTAQUE.has(cor.trim().toLowerCase()) ? `var(--harmonia-text-0, ${resolvida})` : resolvida;
 }
 
 /** Resolve o argumento de `\colorbox{cor}{...}` para uma cor de fundo CSS segura. */

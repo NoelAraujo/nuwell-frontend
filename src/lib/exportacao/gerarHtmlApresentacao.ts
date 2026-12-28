@@ -8,6 +8,7 @@ import type { RecursosHtmlDeck } from './htmlRecursos.ts';
 import type { SlideTransition } from '../slides/presentationMotionConfig.ts';
 import { cssCascaPlayer, cssTransicoesSelecionadas } from './htmlCss.ts';
 import { ZOOM_MAX, ZOOM_MIN } from '../zoom/zoomLimits.ts';
+import { declaracoesHarmonicas } from '../block-studio/cores.ts';
 
 export interface ScriptsPlayerHtml {
   nucleo: string;
@@ -259,8 +260,12 @@ function montarDocumentoHtml(
     .filter(Boolean)
     .join('\n');
 
+  const tonsDoDestaque = Object.entries(declaracoesHarmonicas(opcoes.accent, opcoes.tema === 'dark'))
+    .map(([nome, cor]) => `${nome}:${cor}`)
+    .join(';');
+
   const html = `<!DOCTYPE html>
-<html lang="${escaparHtml(opcoes.idioma)}" data-theme="${escaparHtml(opcoes.tema)}" style="--accent:${escaparHtml(opcoes.accent)};--deck-accent:${escaparHtml(opcoes.accent)}">
+<html lang="${escaparHtml(opcoes.idioma)}" data-theme="${escaparHtml(opcoes.tema)}" style="--accent:${escaparHtml(opcoes.accent)};--deck-accent:${escaparHtml(opcoes.accent)};${escaparHtml(tonsDoDestaque)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

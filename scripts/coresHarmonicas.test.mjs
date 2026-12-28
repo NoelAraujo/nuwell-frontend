@@ -4,6 +4,8 @@ import './exigir-limite-memoria.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lerCorHarmonica, referenciaCorHarmonica } from '../src/lib/coresHarmonicas.ts';
+import { contrastRatio, declaracoesHarmonicas } from '../src/lib/block-studio/cores.ts';
+import { ACENTO_OPCOES } from '../src/lib/state/editorViewPreferences.ts';
 import { validarAparencia, abrir, paraNDJSON } from '../src/lib/deck/ndjson.ts';
 import { validarOpcoesLista } from '../src/lib/blocos/lista/opcoes.ts';
 
@@ -53,5 +55,23 @@ test('variáveis arbitrárias, índices inválidos e injeções continuam recusa
     assert.equal(lerCorHarmonica(value), null);
     assert.ok(validarAparencia({ corTexto: value }));
     assert.ok(validarOpcoesLista({ corMarcador: value }).length);
+  }
+});
+
+test('toda cor de destaque do menu é legível como texto em fundo claro e escuro', () => {
+  for (const { value, amostra } of ACENTO_OPCOES) {
+    for (const [fundo, papel, tema] of [
+      ['claro', '#ffffff', false],
+      ['escuro', '#171b20', true],
+    ]) {
+      const tons = declaracoesHarmonicas(amostra, tema);
+      const cores = [0, 1, 2, 3].map((i) => tons[`--harmonia-text-${i}-${fundo}`]);
+      assert.equal(new Set(cores).size, 4, `${value}: tons repetidos no fundo ${fundo}`);
+      cores.forEach((cor, i) => {
+        assert.ok(contrastRatio(cor, papel) >= 4.5, `${value} ${i} no ${fundo}: ${contrastRatio(cor, papel).toFixed(2)}`);
+        assert.equal(tons[`--harmonia-text-${i}`], cor);
+      });
+      for (let i = 0; i < 4; i++) assert.ok(tons[`--harmonia-annotation-${i}-${fundo}`]);
+    }
   }
 });

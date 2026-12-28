@@ -223,11 +223,37 @@ export function superficiesHarmonicas(base = accent()): SuperficieHarmonica[] {
 
 export type PaletteKind = 'text' | 'background' | 'annotation';
 
-export function palette(kind: PaletteKind, base = accent()): { label: string; color: string }[] {
+/** Papel escuro do editor (`--panel` no tema escuro): a referência de contraste dos tons claros. */
+const PAPEL_ESCURO = '#171b20';
+
+export function temaEscuroAtivo(): boolean {
+  return typeof document !== 'undefined' && document.documentElement?.dataset?.theme === 'dark';
+}
+
+/** Mistura com branco a partir de `quanto`, clareando mais até o texto ficar legível no papel escuro. */
+function clarear(cor: string, quanto: number): string {
+  let tom = mix(cor, '#ffffff', quanto);
+  for (let q = quanto; contrastRatio(tom, PAPEL_ESCURO) < 4.5 && q < 1; q += 0.04) tom = mix(cor, '#ffffff', q);
+  return tom;
+}
+
+/** `escuro` é o fundo onde a cor vai aparecer: nele os tons clareiam em vez de escurecer. */
+export function palette(
+  kind: PaletteKind,
+  base = accent(),
+  escuro = temaEscuroAtivo(),
+): { label: string; color: string }[] {
   const white = '#ffffff';
   const black = '#000000';
   switch (kind) {
     case 'text':
+      if (escuro)
+        return [
+          { label: 'Destaque', color: clarear(base, 0.28) },
+          { label: 'Destaque claro', color: clarear(base, 0.5) },
+          { label: 'Destaque suave', color: clarear(base, 0.68) },
+          { label: 'Tinta', color: clarear(base, 0.86) },
+        ];
       return [
         { label: 'Destaque', color: base },
         { label: 'Destaque escuro', color: mix(base, black, 0.28) },
@@ -244,7 +270,9 @@ export function palette(kind: PaletteKind, base = accent()): { label: string; co
     case 'annotation':
       return [
         { label: 'Destaque', color: base },
-        { label: 'Destaque escuro', color: mix(base, black, 0.3) },
+        escuro
+          ? { label: 'Destaque médio', color: clarear(base, 0.24) }
+          : { label: 'Destaque escuro', color: mix(base, black, 0.3) },
         { label: 'Destaque claro', color: mix(white, base, 0.45) },
         { label: 'Contraste', color: mix(base, contrastText(base), 0.18) },
       ];
@@ -352,9 +380,21 @@ export function colorLine(options: ColorLineOptions = {}): string {
 
 /** Recalcula os tokens vinculados depois de aplicar o destaque no documento. */
 export function atualizarCoresHarmonicas(): void {
+  for (const [nome, cor] of Object.entries(declaracoesHarmonicas(accent(), temaEscuroAtivo())))
+    document.documentElement.style.setProperty(nome, cor);
+}
+
+/**
+ * Todos os tokens harmônicos. O nome puro segue o tema; `-claro` e `-escuro` dizem o fundo e são
+ * usados por `block-appearance.css` no slide ou bloco com fundo próprio, de tom contrário ao do tema.
+ */
+export function declaracoesHarmonicas(base: string, escuro: boolean): Record<string, string> {
+  const saida: Record<string, string> = {};
   for (const tipo of ['text', 'background', 'annotation'] as const) {
-    for (const [indice, item] of palette(tipo).entries()) {
-      document.documentElement.style.setProperty(`--harmonia-${tipo}-${indice}`, item.color);
-    }
+    for (const [i, item] of palette(tipo, base, escuro).entries()) saida[`--harmonia-${tipo}-${i}`] = item.color;
+    if (tipo === 'background') continue;
+    for (const [i, item] of palette(tipo, base, false).entries()) saida[`--harmonia-${tipo}-${i}-claro`] = item.color;
+    for (const [i, item] of palette(tipo, base, true).entries()) saida[`--harmonia-${tipo}-${i}-escuro`] = item.color;
   }
+  return saida;
 }
