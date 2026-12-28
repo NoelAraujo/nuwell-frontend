@@ -105,11 +105,15 @@ test('Sem destino, a busca percorre tudo o que alcança e termina na árvore', (
   const trilha = dfs.map((q) => q.percorridas.length);
   assert.deepEqual(trilha, [...trilha].sort((a, b) => a - b));
   assert.equal(trilha.at(-1), 3);
-  const volta = dfs.findIndex((q) => q.msg.startsWith('Retroceda'));
+  const volta = dfs.findIndex((q) => q.msg.startsWith('Volte'));
   const svg = renderizarGrafoSvg({ ...d, algoritmo: 'DFS' }, { etapa: volta + 1 });
   assert.equal(dfs[volta].active.length, 0);
   assert.equal(svg.match(/<line[^>]*stroke-width="6.5"/g).length, trilha[volta]);
-  assert.equal(dfs[volta].atual, dfs[volta].visited.at(-1));
+  // A volta mostra onde a busca foi parar: na frase, no anel e na seta.
+  assert.equal(dfs[volta].msg, 'Volte de D para A');
+  assert.deepEqual([dfs[volta].atual, dfs[volta].volta], [0, { de: 3, para: 0 }]);
+  assert.match(svg, /class="grafo-volta"/);
+  assert.equal(dfs.at(-2).msg, 'Busca encerrada em A');
   // Visitado e não visitado precisam se distinguir de longe, no claro e no escuro.
   for (const fundo of ['#ffffff', '#171b20']) {
     const tema = temaGrafo(fundo, '#2f8f5b', fundo === '#ffffff' ? '#243c30' : '#eef2ef');
@@ -147,7 +151,7 @@ test('Restrições dos algoritmos e componentes desconectados', () => {
   }
   assert.equal(resultado({ algoritmo: 'Propagação', saltos: 0 }).visited.length, 1);
   assert.ok(
-    quadrosGrafo({ ...d, algoritmo: 'DFS', arestas: d.arestas.slice(1, 3) }).some((q) => q.msg.includes('Retroceda')),
+    quadrosGrafo({ ...d, algoritmo: 'DFS', arestas: d.arestas.slice(1, 3) }).some((q) => q.msg.startsWith('Volte de')),
   );
 });
 

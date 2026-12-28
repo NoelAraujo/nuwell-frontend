@@ -90,6 +90,8 @@ export interface QuadroGrafo {
   visited: number[];
   /** Vértice em que a busca está neste passo. */
   atual?: number;
+  /** Ao retroceder: a aresta percorrida ao contrário, de `de` até `para`. */
+  volta?: { de: number; para: number };
   pending: string;
   dist: Record<number, number>;
   pred: Record<number, number>;

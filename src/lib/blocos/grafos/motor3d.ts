@@ -190,6 +190,36 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
     }
   });
 
+  // Seta de volta, ao lado do caminho por onde a busca tinha ido
+  const volta = opcoes.quadro?.volta;
+  const saida = volta && pontos[volta.de];
+  const chegada = volta && pontos[volta.para];
+  if (volta && saida && chegada && !hidden.has(volta.de) && !hidden.has(volta.para)) {
+    const dir = chegada.clone().sub(saida);
+    const dist = dir.length();
+    dir.normalize();
+    const lado = new THREE.Vector3(dir.y, -dir.x, 0);
+    if (lado.lengthSq() < 1e-6) lado.set(1, 0, 0);
+    lado.normalize().multiplyScalar(0.42);
+    const bico = 0.5;
+    const inicio = 0.5 * (dados.vertices[volta.de]!.tamanho ?? 1);
+    const fim = dist - 0.62 * (dados.vertices[volta.para]!.tamanho ?? 1);
+    if (fim - inicio > bico) {
+      const mat = new THREE.MeshBasicMaterial({ color: corDestaque });
+      const peca = (geo: THREE.BufferGeometry, onde: number) => {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(saida).addScaledVector(dir, onde).add(lado);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        group.add(mesh);
+        recursos.push(geo);
+      };
+      const haste = fim - inicio - bico;
+      peca(new THREE.CylinderGeometry(0.07, 0.07, haste, 8), inicio + haste / 2);
+      peca(new THREE.ConeGeometry(0.27, bico, 20), fim - bico / 2);
+      recursos.push(mat);
+    }
+  }
+
   // Vértices
   dados.vertices.forEach((n, i) => {
     if (hidden.has(i)) return;

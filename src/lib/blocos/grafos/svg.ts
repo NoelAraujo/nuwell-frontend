@@ -192,6 +192,21 @@ export function renderizarGrafoSvg(
     partes.push('</g>');
   });
 
+  const [saida, chegada] = quadro?.volta
+    ? [quadro.volta.de, quadro.volta.para].map((i) => pontos.get(dados.vertices[i]?.id ?? ''))
+    : [];
+  if (saida && chegada) {
+    // Seta de volta, ao lado do caminho por onde a busca tinha ido.
+    const len = Math.hypot(chegada.x - saida.x, chegada.y - saida.y);
+    const fim = len - chegada.r - 8;
+    if (fim > saida.r + 14) {
+      const ang = (Math.atan2(chegada.y - saida.y, chegada.x - saida.x) * 180) / Math.PI;
+      partes.push(
+        `<g class="grafo-volta" transform="translate(${saida.x.toFixed(1)} ${saida.y.toFixed(1)}) rotate(${ang.toFixed(1)}) translate(0 15)"><path d="M${(saida.r + 4).toFixed(1)} 0H${(fim - 12).toFixed(1)}" fill="none" stroke="${tema.ativo}" stroke-width="4"/><path d="M${fim.toFixed(1)} 0l-14 -8v16Z" fill="${tema.ativo}"/></g>`,
+      );
+    }
+  }
+
   if (quadro) {
     partes.push(
       `<text x="360" y="386" font-size="20" font-weight="600" text-anchor="middle" fill="${tema.texto}"><title>${esc(quadro.msg)}</title>${esc(dados.algoritmo)} · ${esc(resumir(quadro.msg, 54))}</text>`,

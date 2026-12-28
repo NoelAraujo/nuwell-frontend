@@ -126,7 +126,7 @@ export function quadrosGrafo(d: Pick<DadosGrafos, 'algoritmo' | 'vertices' | 'ar
 
   const nome = (i: number) => vertices[i]?.rotulo || vertices[i]?.id || String(i);
 
-  function registrar(msg: string, line = 0, active: number[] = [], extra?: { rota?: number[]; custo?: number; atual?: number }) {
+  function registrar(msg: string, line = 0, active: number[] = [], extra?: { rota?: number[]; custo?: number; atual?: number; volta?: QuadroGrafo['volta'] }) {
     quadros.push({
       msg,
       line,
@@ -255,7 +255,10 @@ export function quadrosGrafo(d: Pick<DadosGrafos, 'algoritmo' | 'vertices' | 'ar
     }
     fronteira.pop();
     atualizarFronteira();
-    registrar('Retroceda de ' + nome(v), 3, [], { atual: v });
+    const anterior = pai.get(v)?.vertice;
+    // O passo mostra onde a busca foi parar, não só de onde ela saiu.
+    if (anterior === undefined) registrar(`Busca encerrada em ${nome(v)}`, 3, [], { atual: v });
+    else registrar(`Volte de ${nome(v)} para ${nome(anterior)}`, 3, [], { atual: anterior, volta: { de: v, para: anterior } });
     return false;
   }
 
