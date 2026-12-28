@@ -86,6 +86,7 @@ export const PESO_INTRINSECO_BLOCO: Readonly<Record<BlockType, number>> = {
   cena3d: 1.8,
   artigo: 1.8,
   formas: 1.8,
+  movimento: 1.8,
   equacao: 1.5,
   comparacao: 1.4,
   dinamico: 1.3,

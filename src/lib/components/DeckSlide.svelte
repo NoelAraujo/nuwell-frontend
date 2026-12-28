@@ -42,7 +42,8 @@
   import Comparacao from '../blocos/comparacao/Comparacao.svelte';
   import Timeline from '../blocos/timeline/Timeline.svelte';
   import Formas from '../blocos/formas/Formas.svelte';
-  import { compilarMovimento } from '../blocos/movimento/modelo';
+  import Movimento from '../blocos/movimento/Movimento.svelte';
+  import { compilarMovimento3d } from '../blocos/movimento/modelo';
   import Grafos from '../blocos/grafos/Grafos.svelte';
   import Cena3d from '../blocos/cena3d/Cena3d.svelte';
   import Artigo from '../blocos/artigo/Artigo.svelte';
@@ -1331,13 +1332,28 @@
         {:else if block.type === 'movimento'}
           <section {...blockAttributes(block)}>
             {#if temArea(block)}
-              <Formas
-                dados={compilarMovimento(block.data)}
-                etapa={Math.max(0, Math.min(block.data.passos - 1, passosRevelados(block.id)))}
-                animar={Boolean(
-                  presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
-                )}
-              />
+              {#if block.data.motor === 'formas3d'}
+                <Cena3d
+                  dados={compilarMovimento3d(block.data)}
+                  {projeto}
+                  etapa={Math.max(0, Math.min(block.data.passos - 1, passosRevelados(block.id)))}
+                  estatico={ariaHidden ||
+                    Boolean(swap) ||
+                    Boolean(presentation && (presentation.mode === 'static' || presentation.active === false))}
+                  apresentacao={Boolean(
+                    presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
+                  )}
+                />
+              {:else}
+                <Movimento
+                  dados={block.data}
+                  controles={!ariaHidden && !swap && presentation?.mode !== 'static'}
+                  etapa={Math.max(0, Math.min(block.data.passos - 1, passosRevelados(block.id)))}
+                  animar={Boolean(
+                    presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
+                  )}
+                />
+              {/if}
             {/if}
           </section>
         {:else if block.type === 'grafos'}

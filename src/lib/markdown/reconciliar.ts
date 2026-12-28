@@ -82,6 +82,7 @@ function assinaturaTextoBloco(type: BlockType, data: Record<string, unknown>): s
     case 'artigo':
     case 'grafos':
     case 'cena3d':
+    case 'movimento':
       return String(data.titulo ?? '');
     case 'formas':
       return Array.isArray(data.formas)
@@ -369,6 +370,7 @@ function mesclarDadosBlocoLimpo(anterior: Block, novoData: Record<string, unknow
     case 'grafos':
     case 'cena3d':
     case 'formas':
+    case 'movimento':
       return { ...prev, ...novoData };
 
     case 'relogio':

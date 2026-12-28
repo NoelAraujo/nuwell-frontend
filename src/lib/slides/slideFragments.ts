@@ -52,6 +52,14 @@ function blockParts(block: Block, granularity: FragmentGranularity, _equationMor
         (_, i) => `passo:${i + 1}`,
       ),
     ];
+  if (block.type === 'movimento') {
+    // Tocando sozinho não gasta cliques.
+    if (block.data.reproducao !== 'passos') return ['$block'];
+    return [
+      '$block',
+      ...Array.from({ length: Math.max(0, block.data.passos - 1) }, (_, i) => `passo:${i + 1}`),
+    ];
+  }
   if (block.type === 'formas')
     return ['$block', ...Array.from({ length: block.data.passos - 1 }, (_, i) => `passo:${i + 1}`)];
   if (block.type === 'video') return [];

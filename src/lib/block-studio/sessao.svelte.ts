@@ -1,3 +1,4 @@
+import { ajustesAoTrocarCena, ehCenaMovimento } from '../blocos/movimento/modelo.ts';
 import { validarDadosCena3d } from '../blocos/cena3d/modelo';
 import { validarDadosObjeto3d } from '../blocos/objeto3d/modelo';
 import { validarDadosGrafos } from '../blocos/grafos/modelo';
@@ -87,6 +88,8 @@ class SessaoEstudio {
     // Editar a cena por fora do editor de formas 3D descarta a cópia dele, que passaria por cima.
     if (this.rascunho.type === 'cena3d' && ('montagem' in patch || 'cena' in patch) && !('estudio' in patch))
       delete data.estudio;
+    if (this.rascunho.type === 'movimento' && ehCenaMovimento(patch.cena) && patch.cena !== this.rascunho.data.cena)
+      Object.assign(data, ajustesAoTrocarCena(patch.cena));
     const antes = this.rascunho;
     if (
       antes.type === 'equacao' &&

@@ -223,6 +223,7 @@ export const CAMPOS_DO_BLOCO: Readonly<Record<BlockType, Readonly<Record<string,
   cena3d: {}, // Contrato próprio (blocos/cena3d/modelo.ts).
   artigo: {}, // Contrato próprio (blocos/artigo/modelo.ts).
   formas: {}, // Contrato próprio (blocos/formas/modelo.ts).
+  movimento: {}, // Contrato próprio (blocos/movimento/modelo.ts).
   vazado: {}, // Contrato próprio: padrões omitidos.
   objeto3d: {}, // Contrato composto próprio; escolhas persistentes explícitas.
   dispositivo: {}, // Contrato composto próprio: defaults omitidos no arquivo.
@@ -355,9 +356,7 @@ const VALIDADORES_DE_DADOS: Partial<Record<BlockType, ValidadorDeDados>> = {
   cena3d: validarDadosCena3d,
   artigo: validarDadosArtigo,
   formas: validarDadosFormas,
-  movimento: (d, onde, erros) => {
-    if (!ehCenaMovimento(d.cena)) erros.push(`${onde}: cena de movimento inválida.`);
-  },
+  movimento: (d) => (ehCenaMovimento(d.cena) ? null : 'cena de movimento inválida.'),
   video: validarDadosVideo,
   relogio: validarDadosRelogio,
   vazado: validarDadosVazado,

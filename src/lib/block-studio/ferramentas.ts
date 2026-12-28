@@ -349,6 +349,10 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
       );
     case 'movimento:movimentoCena':
       return pilha(
+        escolhas('Renderização', 'motor', String(d.motor ?? 'formas'), [
+          ['formas', '2D · Formas'],
+          ['formas3d', '3D · Formas 3D'],
+        ]),
         escolhas(t('movimento.cena'), 'cena', String(d.cena ?? 'obliquo'), [
           ['mru', 'MRU'],
           ['mruv', 'MRUV'],
@@ -357,18 +361,46 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
           ['pendulo', 'Pêndulo simples'],
           ['plano-inclinado', 'Plano inclinado'],
         ]),
-        texto(t('movimento.titulo'), 'titulo', String(d.titulo ?? '')),
-        numero(t('movimento.passos'), 'passos', Number(d.passos ?? 6), { min: 2, max: 12, step: 1 }),
-        numero(t('movimento.angulo'), 'angulo', Number(d.angulo ?? 42), { min: 5, max: 85, step: 1 }),
-        numero(t('movimento.raio'), 'raio', Number(d.raio ?? 145), { min: 60, max: 200, step: 5 }),
-        numero(t('movimento.aceleracao'), 'aceleracao', Number(d.aceleracao ?? 3), { min: -40, max: 40, step: 1 }),
+        escolhas(t('movimento.corpo'), 'corpo', String(d.corpo ?? 'esfera'), [
+          ['esfera', t('movimento.corpo.esfera')],
+          ['bola', t('movimento.corpo.bola')],
+          ['carrinho', t('movimento.corpo.carrinho')],
+          ['barata', t('movimento.corpo.barata')],
+          ['foguete', t('movimento.corpo.foguete')],
+          ['caixa', t('movimento.corpo.caixa')],
+          ['satelite', t('movimento.corpo.satelite')],
+          ['disco', t('movimento.corpo.disco')],
+        ]),
+        escolhas(t('movimento.estilo'), 'estilo', String(d.estilo ?? 'classico'), [
+          ['classico', t('movimento.estilo.classico')],
+          ['estroboscopico', t('movimento.estilo.estroboscopico')],
+          ['quadro-negro', t('movimento.estilo.quadro')],
+          ['tecnico', t('movimento.estilo.tecnico')],
+        ]),
+        campoTexto(t('movimento.titulo'), 'titulo', String(d.titulo ?? '')),
+        d.cena === 'pendulo' ? '' : campoNumero(t('movimento.v0'), 'v0', Number(d.v0 ?? 18), 0, 40, 0.5),
+        d.cena === 'mruv' ? campoNumero(t('movimento.aceleracao'), 'aceleracao', Number(d.aceleracao ?? 3), -10, 10, 0.5) : '',
+        ['obliquo', 'pendulo', 'plano-inclinado'].includes(String(d.cena ?? 'obliquo'))
+          ? campoNumero(t('movimento.angulo'), 'angulo', Number(d.angulo ?? 42), 5, 85, 1) +
+              campoNumero(t('movimento.gravidade'), 'gravidade', Number(d.gravidade ?? 9.8), 1, 25, 0.1)
+          : '',
+        ['circular', 'pendulo'].includes(String(d.cena))
+          ? campoNumero(t('movimento.raio'), 'raio', Number(d.raio ?? 145), 60, 200, 5)
+          : '',
+        escolhas(t('movimento.reproducao'), 'reproducao', String(d.reproducao ?? 'continuo'), [
+          ['continuo', t('movimento.reproducao.continuo')],
+          ['passos', t('movimento.reproducao.passos')],
+        ]),
+        campoNumero(t('movimento.passos'), 'passos', Number(d.passos ?? 7), 2, 12, 1),
       );
     case 'movimento:movimentoExibir':
       return pilha(
-        alternador(t('movimento.trajetoria'), 'mostrarTrajetoria', d.mostrarTrajetoria !== false),
-        alternador(t('movimento.vetores'), 'mostrarVetores', d.mostrarVetores !== false),
-        alternador(t('movimento.grade'), 'mostrarGrade', d.mostrarGrade !== false),
-        alternador(t('movimento.rotulos'), 'mostrarRotulos', d.mostrarRotulos !== false),
+        campoCheck(t('movimento.trajetoria'), 'mostrarTrajetoria', d.mostrarTrajetoria !== false),
+        campoCheck(t('movimento.vetores'), 'mostrarVetores', d.mostrarVetores !== false),
+        campoCheck(t('movimento.grade'), 'mostrarGrade', d.mostrarGrade !== false),
+        campoCheck(t('movimento.quadriculado'), 'quadriculado', d.quadriculado === true),
+        campoCheck(t('movimento.rotulos'), 'mostrarRotulos', d.mostrarRotulos !== false),
+        campoCheck(t('movimento.girarCamera'), 'girarCamera', d.girarCamera === true),
       );
     case 'caixa:textColors':
       return pilha(

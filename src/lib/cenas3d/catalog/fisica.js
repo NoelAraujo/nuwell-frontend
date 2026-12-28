@@ -1,4 +1,5 @@
 import { num, palette } from './kit.js';
+import movimento from './movimento.js';
 
 const g = 9.8,
   R = 8.314,
@@ -2011,7 +2012,7 @@ export default {
   icon: 'M4 3h16M12 3L18 16M18 16m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
   groups: [
     { name: 'Forças', parts: [vetor, plano, atwood, alavanca] },
-    { name: 'Movimento e energia', parts: [colisao, looping, projetil] },
+    { name: 'Movimento e energia', parts: [movimento, colisao, looping, projetil] },
     { name: 'Oscilações e ondas', parts: [pendulo, massaMola, onda, estacionaria, interferencia] },
     { name: 'Fluidos', parts: [empuxo, prensa, venturi] },
     { name: 'Termodinâmica', parts: [gas, carnot, conducao] },

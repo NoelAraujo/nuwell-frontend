@@ -3,6 +3,7 @@
  * com os campos, aparências e sub-blocos aceitos por cada tipo.
  */
 import { completarDadosCena3d } from '../blocos/cena3d/modelo.ts';
+import { completarDadosMovimento } from '../blocos/movimento/modelo.ts';
 import { completarDadosArtigo } from '../blocos/artigo/modelo.ts';
 import { completarDadosGrafos } from '../blocos/grafos/modelo.ts';
 import { completarDadosFormas, validarDadosFormas } from '../blocos/formas/modelo.ts';
@@ -657,6 +658,17 @@ export function parsearDiretivaBloco(
     const data = { ...completarDadosCena3d((json?.cena ?? {}) as Record<string, unknown>) };
     return [
       { idExplicito, type: 'cena3d', data, aparencia: apFinal, oculto, modoDiretiva: true, linhaInicio, linhaFim },
+    ];
+  }
+  if (nome === 'movimento' || nome === 'motion') {
+    const {
+      json,
+      aparencia: apFinal,
+      oculto,
+    } = lerCorpoDeDiretiva(corpo, linhaInicio, { json: ['cena', 'aparenciaTitulo'], tipo: [] }, erros);
+    const data = { ...completarDadosMovimento(json?.cena) };
+    return [
+      { idExplicito, type: 'movimento', data, aparencia: apFinal, oculto, modoDiretiva: true, linhaInicio, linhaFim },
     ];
   }
   // formas: a cena vai inteira num bloco JSON

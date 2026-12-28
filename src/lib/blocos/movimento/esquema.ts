@@ -1,11 +1,21 @@
-import { CENAS_MOVIMENTO } from './modelo.ts';
+import {
+  CENAS_MOVIMENTO,
+  CORPOS_MOVIMENTO,
+  ESTILOS_MOVIMENTO,
+  MOTORES_MOVIMENTO,
+  REPRODUCOES_MOVIMENTO,
+} from './modelo.ts';
 
 export const ESQUEMA_DADOS_MOVIMENTO = {
   type: 'object',
   additionalProperties: false,
   required: ['cena'],
   properties: {
+    reproducao: { enum: [...REPRODUCOES_MOVIMENTO] },
+    motor: { enum: [...MOTORES_MOVIMENTO] },
     cena: { enum: [...CENAS_MOVIMENTO] },
+    corpo: { enum: [...CORPOS_MOVIMENTO] },
+    estilo: { enum: [...ESTILOS_MOVIMENTO] },
     titulo: { type: 'string', maxLength: 120 },
     v0: { type: 'number', minimum: 0, maximum: 100 },
     aceleracao: { type: 'number', minimum: -40, maximum: 40 },
@@ -16,7 +26,9 @@ export const ESQUEMA_DADOS_MOVIMENTO = {
     mostrarTrajetoria: { type: 'boolean' },
     mostrarVetores: { type: 'boolean' },
     mostrarGrade: { type: 'boolean' },
+    quadriculado: { type: 'boolean' },
     mostrarRotulos: { type: 'boolean' },
+    girarCamera: { type: 'boolean' },
     corCorpo: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
     corVelocidade: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
     corAceleracao: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' },
