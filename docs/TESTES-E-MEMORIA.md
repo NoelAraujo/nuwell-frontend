@@ -6,7 +6,7 @@ Uma verificação sem limite já travou o computador de desenvolvimento duas vez
 
 | Objetivo | Comando |
 | --- | --- |
-| Suíte (ver pendência abaixo) | `npm test` |
+| Suíte inteira, em lotes sequenciais | `npm test` |
 | Um ou mais arquivos | `npm test -- scripts/sangria.test.mjs` |
 | Filtro por nome | `npm test -- --test-name-pattern='nome' scripts/arquivo.test.mjs` |
 | Tipos e regras do repositório | `npm run check` |
@@ -41,6 +41,11 @@ Reduza o escopo (rode menos arquivos) ou investigue o consumo. Não aumente o te
 - Em teste com autosave debounceado, desmonte e drene antes de limpar o storage.
 - Fixtures: veja [../test-fixtures/README.md](../test-fixtures/README.md).
 
-## Pendência medida
+## Suíte inteira em lotes
 
-A suíte inteira ainda estoura 4 GiB (OOM). Rode por grupos (um de cada vez) até a etapa 4 definir a divisão no CI. Contexto: [BASELINE-1.1.md](BASELINE-1.1.md).
+Num cgroup só a suíte estoura 4 GiB. Sem argumentos, `npm test` chama `scripts/testes-em-lotes.sh`,
+que roda um lote por vez, um arquivo de cada vez (`TEST_CONCURRENCY=1` por padrão), cada lote no seu cgroup (mesmo lock, teto e timeout de 300 s): unidade de 30
+em 30 arquivos, navegador de 4 em 4, e um por lote para `*-real`, `colaboracao-*` e cada grupo. Um
+lote que falha não interrompe os demais; o resumo final lista os que falharam e sai com 1.
+
+Com argumentos nada muda: tudo vai num cgroup só.

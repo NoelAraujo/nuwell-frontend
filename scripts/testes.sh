@@ -3,8 +3,9 @@
 # O wrapper aplica MemoryMax=4G à árvore inteira, sem swap; nunca há fallback desprotegido.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Sem argumentos: a suíte inteira, em lotes sequenciais (num cgroup só ela estoura o teto).
 if [[ $# -eq 0 ]]; then
-  set -- scripts/*.test.mjs scripts/grupos/*.test.mjs
+  exec bash scripts/testes-em-lotes.sh
 fi
 # Autorizado pelo usuário: paralelismo dentro do MESMO cgroup de 4 GiB.
 # Use TEST_CONCURRENCY=2 para testes leves; navegadores pesados podem exigir 1.
