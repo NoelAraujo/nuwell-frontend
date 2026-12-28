@@ -822,24 +822,30 @@ const cenaAssociacao = {
     const laser = part('opt-laser', { x: -300, params: { raios: 9 }, name: 'Laser' });
     const l1 = part('opt-lente', { x: -100, params: { f: 100, diametro: 35 }, name: 'Lente convergente' });
     const l2 = part('opt-lente', { x: 100, params: { f: 50, diametro: 35 }, name: 'Lente ajustável' });
-    const tela = part('opt-anteparo', { x: 200, name: 'Anteparo' });
+    const tela = part('opt-anteparo', { x: 260, name: 'Anteparo', params: { grade: true } });
     const camMontagem = { turn: -18, tilt: 38, zoom: 90 };
-    const camSaida = { turn: -18, tilt: 28, zoom: 125 };
+    const camAnteparo = { turn: -50, tilt: 55, zoom: 175, pan: [-0.22, 0.17] };
+    const camLente = { turn: -35, tilt: 55, zoom: 230, pan: [-0.2, 0.15] };
     pin('Lente convergente', l1, [0, 0, 90], [-40, -60], '#4053bb', [0]);
     pin('Lente ajustável', l2, [0, 0, 90], [40, -60], '#4053bb', [0]);
-    step('Duas lentes convergentes', camMontagem, [], {
+    step('1. A montagem', camMontagem, [], {
       badge: 'f₁ = 100 mm · f₂ = 50 mm',
-      note: 'A primeira lente focaliza o feixe no meio do caminho; depois desse foco, os raios se abrem até a segunda lente.',
+      note: 'A primeira lente focaliza o feixe entre as peças; a segunda recebe os raios depois desse cruzamento.',
     });
-    step('Duas lentes positivas', camSaida, [], {
-      badge: 'f₁ = 100 mm · f₂ = 50 mm',
-      focus: [laser, l1, l2, tela],
-      note: 'A segunda lente converge os raios no anteparo, que marca o foco real.',
+    step('2. Antes: anteparo', camAnteparo, [[l2, { f: 50 }]], {
+      badge: 'f₂ = 50 mm',
+      focus: [l2, tela],
+      note: 'A segunda lente cruza os raios 100 mm depois dela, antes da tela; no anteparo eles chegam ainda próximos.',
     });
-    step('Segunda lente divergente', camSaida, [[l2, { f: -300 }]], {
-      badge: 'f₂ = −300 mm',
-      focus: [laser, l1, l2, tela],
-      note: 'O foco entre as lentes continua lá, mas a lente divergente abre ainda mais os raios: não há foco no anteparo.',
+    step('3. Ação: trocar a segunda lente', camLente, [[l2, { f: -50 }]], {
+      badge: 'f₂: +50 → −50 mm',
+      focus: [l2],
+      note: 'A primeira lente fica igual. Só a distância focal da segunda muda: agora ela é divergente.',
+    });
+    step('4. Depois: anteparo', camAnteparo, [[l2, { f: -50 }]], {
+      badge: 'f₂ = −50 mm · feixe divergente',
+      focus: [l2, tela],
+      note: 'Na mesma tela, os pontos ficam muito mais afastados: o feixe diverge e não há foco depois da segunda lente.',
     });
   },
 };
@@ -848,25 +854,33 @@ const cenaOlho = {
   id: 'opt-cena-olho',
   name: 'Como corrigir a miopia',
   hint: 'Lente divergente antes do olho',
-  build({ part, step }) {
+  build({ part, pin, step }) {
     bancada(part);
     const laser = part('opt-laser', { x: -260, params: { raios: 9, lambda: '532' }, name: 'Feixe paralelo' });
     const eye = part('opt-olho', { x: 80, params: { condicao: 'normal' }, name: 'Olho humano' });
     const camMontagem = { turn: -24, tilt: 48, zoom: 100 };
-    const camOlho = { turn: -15, tilt: 20, zoom: 280, pan: [-0.45, 0] };
-    step('Luz entra no olho', camMontagem, [], {
+    // Vista de cima: o leque de raios é horizontal, e a retina aparece de perfil.
+    const camOlho = { turn: 0, tilt: 22, zoom: 280, pan: [-0.33, -0.02] };
+    pin('Retina', eye, [30, 14, 60], [70, 40], '#4053bb', [1, 2, 3]);
+    pin('Raios se cruzam antes', eye, [25.1, 0, 60], [-40, -85], '#b42318', [2]);
+    step('1. A montagem', camMontagem, [], {
       badge: 'Foco na retina',
-      note: 'No olho normal, o cristalino converge a luz até a superfície da retina.',
+      note: 'O feixe paralelo entra no olho; o cristalino deve formar a imagem sobre a retina.',
     });
-    step('Foco antes da retina', camOlho, [[eye, { condicao: 'miopia', correcao: 'nenhuma' }]], {
-      badge: '4,91 mm antes da retina',
+    step('2. Antes: olho normal', camOlho, [[eye, { condicao: 'normal', correcao: 'nenhuma' }]], {
+      badge: 'Foco na retina',
       focus: [laser, eye],
-      note: 'Na miopia, os raios convergem antes da retina e chegam desfocados à imagem.',
+      note: 'No olho normal, observe onde os raios se encontram: o foco cai sobre a retina.',
     });
-    step('Lente divergente corrige', camOlho, [[eye, { condicao: 'miopia', correcao: 'ideal' }]], {
+    step('3. Ação: simular miopia', camOlho, [[eye, { condicao: 'miopia', correcao: 'nenhuma' }]], {
+      badge: 'Foco 4,91 mm antes',
+      focus: [laser, eye],
+      note: 'A retina não mudou de posição; na miopia, os raios se cruzam 4,91 mm antes dela.',
+    });
+    step('4. Depois: correção', camOlho, [[eye, { condicao: 'miopia', correcao: 'ideal' }]], {
       badge: '−3,68 di · foco na retina',
       focus: [laser, eye],
-      note: 'A lente divergente abre um pouco os raios antes do olho e compensa o excesso de convergência.',
+      note: 'A lente divergente reduz a convergência antes do olho; agora os raios se encontram sobre a retina.',
     });
   },
 };

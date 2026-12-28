@@ -2755,26 +2755,21 @@ const cenaLed = {
         [noLed, { U: closed ? 9 - (I * R) / 1000 : 0 }],
       ];
     };
-    const view = { turn: -14, tilt: 58, zoom: 165 };
-    const close = { ...view, zoom: 155 };
-    step('Circuito aberto', { ...view, zoom: 175 }, state(470, ['47', '2'], 0, false), {
-      badge: 'I = 0 mA',
-      note: 'A chave aberta interrompe a corrente; o LED permanece apagado.',
-    });
-    step('Chave aberta', close, state(470, ['47', '2'], 0, false), {
-      focus: [chave, resistor, led, noResistor, noLed],
+    const close = { turn: -14, tilt: 58, zoom: 165 };
+    step('1. Antes: chave aberta', close, state(470, ['47', '2'], 0, false), {
+      focus: [chave, led, noResistor, noLed],
       badge: 'I = 0 mA · U = 0 V',
-      note: 'Com a chave aberta, os multímetros marcam 0 V e não há corrente.',
+      note: 'Com a chave aberta, observe os dois multímetros: ambos marcam 0 V e o LED está apagado.',
     });
-    step('Resistor de 470 Ω', close, state(470, ['47', '2'], 15), {
-      focus: [resistor, led, noResistor, noLed],
+    step('2. Depois: chave fechada, 470 Ω', close, state(470, ['47', '2'], 15), {
+      focus: [chave, resistor, led, noResistor, noLed],
       badge: 'I = 15 mA · UR = 7,05 V',
-      note: 'Com 470 Ω, passam 15 mA e o resistor recebe 7,05 V.',
+      note: 'Fechada a chave, as cargas andam, o multímetro do resistor marca 7,05 V e o LED acende.',
     });
-    step('Resistor de 1 kΩ', close, state(1000, ['10', '3'], 7200 / 1010), {
+    step('3. Ação: trocar por 2 kΩ', close, state(2000, ['20', '3'], 7200 / 2010), {
       focus: [resistor, led, noResistor, noLed],
-      badge: 'I = 7,13 mA · UR = 7,13 V · ULED = 1,87 V',
-      note: 'Com 1 kΩ, a corrente cai a 7,13 mA; o LED recebe 1,87 V e perde brilho.',
+      badge: 'I = 3,58 mA · UR = 7,16 V · ULED = 1,84 V',
+      note: 'Com 2 kΩ, a corrente cai para menos de um quarto: o brilho do LED fica bem mais fraco.',
     });
   },
 };
@@ -2785,38 +2780,44 @@ const cenaLampadas = {
   build({ part, pin, step }) {
     const a = part('ele-lampadas', { x: -125, params: { modo: 'serie' }, name: 'Em série' }),
       b = part('ele-lampadas', { x: 125, name: 'Em paralelo' });
-    pin('Série', a, [0, -66, 4], [0, 60]);
-    pin('Paralelo', b, [0, -66, 4], [0, 60]);
-    const detalhe = { turn: -8, tilt: 58, zoom: 150 };
-    step('Lâmpadas iguais', detalhe, [], {
-      badge: 'Série: 6 V · paralelo: 12 V',
+    pin('Série', a, [0, -66, 4], [0, 45], '#4053bb', [0, 1, 2]);
+    pin('Paralelo', b, [0, -66, 4], [0, 45], '#4053bb', [0, 3]);
+    const detalhe = { turn: -8, tilt: 58, zoom: 150, pan: [0, -0.1] };
+    const camSerie = { turn: -8, tilt: 58, zoom: 200, pan: [0.3, -0.08] };
+    const camParalelo = { turn: -8, tilt: 58, zoom: 200, pan: [-0.3, -0.08] };
+    step('1. Montagem: série e paralelo', detalhe, [[a, { R2: 10, queimada: false }], [b, { R2: 10, queimada: false }]], {
+      badge: 'Mesmas lâmpadas · ligações diferentes',
       focus: [a, b],
-      note: 'Na série, os 12 V da bateria se dividem entre as lâmpadas; em paralelo, cada uma recebe 12 V e brilha mais.',
+      note: 'Compare os dois circuitos: à esquerda as lâmpadas estão em série; à direita, em paralelo.',
     });
     step(
-      'Resistências diferentes',
-      detalhe,
-      [
-        [a, { R2: 30 }],
-        [b, { R2: 30 }],
-      ],
+      '2. Antes: lâmpadas em série',
+      camSerie,
+      [[a, { R2: 10, queimada: false }], [b, { R2: 10, queimada: false }]],
       {
-        focus: [a, b],
-        badge: 'Série: 9 V / 3 V · paralelo: 12 V / 12 V',
-        note: 'A resistência desigual reparte a tensão na série; em paralelo, cada lâmpada recebe 12 V.',
+        focus: [a],
+        badge: 'Duas lâmpadas no mesmo caminho',
+        note: 'Na montagem à esquerda, siga o único caminho: a corrente atravessa as duas lâmpadas em sequência.',
       },
     );
     step(
-      'Uma lâmpada queima',
-      detalhe,
-      [
-        [a, { queimada: true }],
-        [b, { queimada: true }],
-      ],
+      '3. Ação: queimar uma lâmpada em série',
+      camSerie,
+      [[a, { R2: 10, queimada: true }], [b, { R2: 10, queimada: false }]],
       {
-        focus: [a, b],
-        badge: 'Série: 12 V / 0 V · paralelo: 12 V / 12 V',
-        note: 'Na série, uma lâmpada queimada interrompe o circuito; no paralelo, o outro ramo segue ligado.',
+        focus: [a],
+        badge: 'O caminho em série é interrompido',
+        note: 'A lâmpada queimada abre o único caminho; observe que a outra lâmpada em série também apaga.',
+      },
+    );
+    step(
+      '4. Depois: lâmpadas em paralelo',
+      camParalelo,
+      [[a, { R2: 10, queimada: true }], [b, { R2: 10, queimada: true }]],
+      {
+        focus: [b],
+        badge: 'Ramos independentes',
+        note: 'À direita, a lâmpada 2 queimada interrompe seu ramo; a lâmpada 1 continua acesa no ramo independente.',
       },
     );
   },
@@ -2828,17 +2829,17 @@ const cenaRetificador = {
   build({ part, step }) {
     const a = part('ele-retificador', { size: 100, params: { tipo: 'meia', C: 0 } });
     const detalhe = { turn: -14, tilt: 60, zoom: 145, pan: [0, 0] };
-    step('Meia onda', detalhe, [], {
-      badge: 'C = 0 µF',
-      note: 'A meia onda converte a entrada: só uma alternância alimenta a saída no gráfico.',
+    step('1. Antes: meia onda', detalhe, [], {
+      badge: 'Uma alternância aproveitada',
+      note: 'No gráfico de saída, acompanhe os pulsos acima do eixo: há um pulso para cada ciclo da entrada.',
     });
-    step('Onda completa', detalhe, [[a, { tipo: 'ponte', C: 0 }]], {
-      badge: 'Ponte · C = 0 µF',
-      note: 'A ponte aproveita as duas alternâncias e reduz os intervalos sem saída.',
+    step('2. Ação: ponte de diodos', detalhe, [[a, { tipo: 'ponte', C: 0 }]], {
+      badge: 'Duas alternâncias aproveitadas',
+      note: 'Com a ponte, os pulsos aparecem duas vezes por ciclo: a alternância negativa também é aproveitada.',
     });
-    step('Alisar com capacitor', detalhe, [[a, { tipo: 'ponte', C: 1000 }]], {
-      badge: 'C = 1000 µF',
-      note: 'O capacitor armazena carga e reduz a ondulação da tensão de saída.',
+    step('3. Ação: capacitor na saída', detalhe, [[a, { tipo: 'ponte', C: 1000 }]], {
+      badge: 'Menor ondulação',
+      note: 'O capacitor carrega nos picos e sustenta a saída: no gráfico, a tensão quase não cai entre eles.',
     });
   },
 };
@@ -2849,17 +2850,17 @@ const cenaRessonancia = {
   build({ part, step }) {
     const a = part('ele-rlc', { size: 92, params: { f: 150 } });
     const detalhe = { turn: -12, tilt: 64, zoom: 145, pan: [0, 0] };
-    step('Abaixo da ressonância', detalhe, [], {
+    step('1. Antes: abaixo da ressonância', detalhe, [], {
       badge: 'f = 150 Hz · f₀ ≈ 318 Hz',
-      note: 'O gráfico e o circuito mostram 150 Hz, abaixo de f₀ ≈ 318 Hz; predomina o efeito capacitivo.',
+      note: 'Olhe o valor de frequência no gráfico: 150 Hz fica abaixo do pico de ressonância, perto de 318 Hz.',
     });
-    step('Na ressonância', detalhe, [[a, { f: 318 }]], {
+    step('2. Ação: ajustar para 318 Hz', detalhe, [[a, { f: 318 }]], {
       badge: 'f₀ ≈ 318 Hz · I ≈ 0,50 A',
-      note: 'Na ressonância, as reatâncias se compensam e a corrente é máxima.',
+      note: 'No pico do gráfico, a corrente é máxima; as reatâncias indutiva e capacitiva se compensam.',
     });
-    step('Acima da ressonância', detalhe, [[a, { f: 600 }]], {
+    step('3. Ação: subir para 600 Hz', detalhe, [[a, { f: 600 }]], {
       badge: 'f = 600 Hz > f₀',
-      note: 'Acima da ressonância, a reatância indutiva predomina.',
+      note: 'À direita do pico, 600 Hz está acima da ressonância e predomina a reatância indutiva.',
     });
   },
 };
@@ -2870,17 +2871,17 @@ const cenaMotor = {
   build({ part, step }) {
     const a = part('ele-motor-cc', { size: 110, params: { I: 1 } });
     const detalhe = { turn: -30, tilt: 64, zoom: 150, pan: [0, 0] };
-    step('Corrente de 1 A', detalhe, [], {
+    step('1. Antes: corrente de 1 A', detalhe, [], {
       badge: 'I = 1 A · F = 0,36 N',
-      note: 'A corrente de 1 A produz força de 0,36 N em cada lado da bobina e gera torque.',
+      note: 'Observe as setas de força nos dois lados da bobina: a corrente de 1 A produz torque no eixo.',
     });
-    step('Corrente de 3 A', detalhe, [[a, { I: 3 }]], {
+    step('2. Ação: corrente de 3 A', detalhe, [[a, { I: 3 }]], {
       badge: 'I = 3 A · F = 1,08 N',
-      note: 'Corrente maior aumenta a força magnética e o torque do motor.',
+      note: 'As setas de força ficam maiores; a força em cada lado da bobina passa a 1,08 N.',
     });
-    step('Inverter a corrente', detalhe, [[a, { I: -3 }]], {
+    step('3. Ação: inverter a corrente', detalhe, [[a, { I: -3 }]], {
       badge: 'I = −3 A · F = 1,08 N',
-      note: 'Ao inverter a corrente, inverte-se o sentido do torque e da rotação.',
+      note: 'As forças apontam no sentido oposto: o torque e o sentido de rotação se invertem.',
     });
   },
 };
@@ -2891,17 +2892,17 @@ const cenaFourier = {
   build({ part, step }) {
     const a = part('ele-fourier', { size: 105, params: { N: 1 } });
     const detalhe = { turn: -22, tilt: 64, zoom: 150, pan: [0, 0] };
-    step('Uma harmônica', detalhe, [], {
+    step('1. Antes: uma harmônica', detalhe, [], {
       badge: '1 harmônica',
-      note: 'Com uma harmônica, a soma ainda é senoidal e não reproduz os trechos retos da onda quadrada.',
+      note: 'No gráfico, uma senoide ainda não forma os trechos planos nem as bordas da onda quadrada.',
     });
-    step('Somar harmônicas', detalhe, [[a, { N: 12 }]], {
+    step('2. Ação: somar 12 harmônicas', detalhe, [[a, { N: 12 }]], {
       badge: '12 harmônicas',
-      note: 'Mais harmônicas aproximam melhor os trechos planos e as transições abruptas.',
+      note: 'A curva fica mais próxima de uma onda quadrada, com trechos planos e transições mais íngremes.',
     });
-    step('Dente de serra', detalhe, [[a, { N: 12, onda: 'serra' }]], {
-      badge: '12 harmônicas',
-      note: 'A mesma soma constrói outra forma quando muda a relação entre as harmônicas.',
+    step('3. Ação: mudar para dente de serra', detalhe, [[a, { N: 12, onda: 'serra' }]], {
+      badge: '12 harmônicas · dente de serra',
+      note: 'Agora a soma forma uma rampa que retorna bruscamente ao início do ciclo.',
     });
   },
 };

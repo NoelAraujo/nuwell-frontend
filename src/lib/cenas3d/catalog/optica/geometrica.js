@@ -1025,27 +1025,27 @@ const cenaReflexao = {
       telas.push(part('opt-anteparo', { x, y, turn: -alfa, name: `Anteparo ${theta}°` }));
     }
     const camMontagem = { turn: -25, tilt: 42, zoom: 92, pan: [0.14, 0] };
-    const camComparacao = { turn: -25, tilt: 38, zoom: 105, pan: [0.14, 0] };
-    const camEspelho = { turn: -25, tilt: 42, zoom: 145, pan: [0.14, 0] };
+    const camAntes = { turn: -25, tilt: 38, zoom: 150, pan: [0.14, 0] };
+    const camEspelho = { turn: -25, tilt: 42, zoom: 190, pan: [0.14, 0] };
     pin('Espelho: giro θ, desvio 2θ', m, [0, 0, 90], [60, -60], '#4053bb', [0]);
     step('Montagem refletora', camMontagem, [], {
       badge: 'θᵢ = θᵣ',
       note: 'O raio incidente e o refletido ficam em lados opostos da normal ao espelho.',
     });
-    step('Incidência a 20°', camComparacao, [], {
-      badge: 'Desvio = 140°',
+    step('Antes: feixe refletido', camAntes, [], {
+      badge: 'θᵢ = θᵣ = 20°',
       focus: [laser, m, ...telas],
-      note: 'Observe o feixe no anteparo mais próximo: a incidência de 20° produz desvio de 140°.',
+      note: 'O feixe chega ao anteparo de 20°; o anteparo de 50° ainda não recebe luz.',
     });
-    step('Espelho gira 30°', camEspelho, [[m, { giro: 50 }]], {
+    step('Ação: espelho gira 30°', camEspelho, [[m, { giro: 50 }]], {
       badge: 'Giro: 20° → 50°',
       focus: [m],
       note: 'Ao girar o espelho, a normal também gira; o raio refletido muda o dobro do ângulo.',
     });
-    step('Incidência a 50°', camComparacao, [[m, { giro: 50 }]], {
-      badge: 'Desvio = 80°',
+    step('Depois: feixe refletido', camAntes, [[m, { giro: 50 }]], {
+      badge: 'Δθᵣ = 60°',
       focus: [laser, m, ...telas],
-      note: 'Na mesma vista, o raio refletido mudou 60°: o dobro do giro de 30° no espelho.',
+      note: 'Na mesma vista, a mancha passa ao outro anteparo: o raio refletido gira 60°, o dobro do espelho.',
     });
   },
 };
@@ -1064,16 +1064,16 @@ const cenaSnell = {
       telas.push(part('opt-anteparo', { x, y, turn: -d, name: `Anteparo ${num(d, 3)}°` }));
     }
     const camMontagem = { turn: -15, tilt: 40, zoom: 92 };
-    const camComparacao = { turn: -15, tilt: 42, zoom: 118 };
-    const camBloco = { turn: -15, tilt: 42, zoom: 155 };
+    const camComparacao = { turn: -15, tilt: 42, zoom: 145 };
+    const camBloco = { turn: -15, tilt: 42, zoom: 190 };
     step('Luz no acrílico', camMontagem, [], {
       badge: 'n = 1,491',
-      note: 'A luz entra pela face curva e encontra a face plana por dentro do semicilindro.',
+      note: 'A luz entra pela face curva e chega à face plana por dentro do acrílico; acompanhe o raio até o anteparo.',
     });
     step('Abaixo do ângulo crítico', camComparacao, [], {
       badge: 'θc = 42,1°',
       focus: [laser, b, ...telas],
-      note: 'A 20°, abaixo do ângulo crítico, parte da luz atravessa a face plana.',
+      note: 'A 20°, abaixo de θc, o raio atravessa a face plana e chega ao anteparo próximo.',
     });
     step('Incidência aumenta', camBloco, [[b, { giro: 45 }]], {
       badge: '20° → 45°',
@@ -1083,7 +1083,7 @@ const cenaSnell = {
     step('Reflexão total interna', camComparacao, [[b, { giro: 45 }]], {
       badge: '45° > 42,1°',
       focus: [laser, b, ...telas],
-      note: 'Na mesma vista, o feixe deixa de sair pela face plana e sofre reflexão total interna.',
+      note: 'A 45° supera θc: o feixe é refletido na face plana e segue até o anteparo de 90°.',
     });
   },
 };
@@ -1099,18 +1099,18 @@ const cenaImagem = {
     const tela = part('opt-anteparo', {
       x: 200,
       name: 'Anteparo',
-      params: { ampliacao: 1, grade: true },
+      params: { ampliacao: 2, grade: true },
     });
     const camMontagem = { turn: -25, tilt: 42, zoom: 92 };
-    const camAula = { turn: -42, tilt: 60, zoom: 118, pan: [0, 0.02] };
+    const camAula = { turn: -62, tilt: 62, zoom: 165, pan: [0.02, -0.04] };
     step('Objeto, lente e tela', camMontagem, [], {
       badge: 'f = 100 mm',
-      note: 'A lente forma uma imagem real na tela; a posição do objeto determina seu tamanho.',
+      note: 'A lente convergente projeta uma imagem real no anteparo; a posição do objeto muda onde ela se forma.',
     });
     step('Objeto em 2f', camAula, [], {
       badge: 'p = 200 mm · m ≈ −1',
       focus: [o, l, tela],
-      note: 'Com o objeto perto de 2f, veja na tela uma imagem invertida de tamanho semelhante.',
+      note: 'Em p = 2f, a imagem se forma a 2f depois da lente: veja na tela a seta invertida, do mesmo tamanho.',
     });
     step(
       'Objeto entre f e 2f',
@@ -1122,7 +1122,7 @@ const cenaImagem = {
       {
         badge: 'p = 150 mm · m ≈ −2',
         focus: [o, l, tela],
-        note: 'Com p = 150 mm, a imagem se forma a 300 mm da lente e fica duas vezes maior.',
+        note: 'Lente e objeto recuam no trilho: q = 300 mm, e a imagem cai de novo na tela, invertida e com o dobro do tamanho.',
       },
     );
     step(
@@ -1135,7 +1135,7 @@ const cenaImagem = {
       {
         badge: 'p = 300 mm · m ≈ −0,5',
         focus: [o, l, tela],
-        note: 'Afastando o objeto, a imagem real diminui para cerca de metade do tamanho.',
+        note: 'Agora a lente avança até 150 mm da tela: a imagem segue nítida e invertida, com metade do tamanho.',
       },
     );
   },
@@ -1149,24 +1149,25 @@ const cenaPrisma = {
     bancada(part);
     part('opt-luz-branca', { x: -340, y: 130, params: { raios: 3, largura: 3 }, name: 'Luz branca' });
     const p = part('opt-prisma', { x: -250, y: 130, params: { giro: 24 }, name: 'Prisma' });
-    const [x, y] = polar(-250, 130, 400, -44);
-    const tela = part('opt-anteparo', { x, y, turn: 44, name: 'Anteparo', params: { ampliacao: 5 } });
+    const [x, y] = polar(-250, 130, 400, -45.5);
+    // Tela 1,5× maior (o lift negativo mantém o centro no eixo óptico) para comparar os espectros inteiros.
+    const tela = part('opt-anteparo', { x, y, turn: 45.5, size: 120, lift: -30, name: 'Anteparo', params: { ampliacao: 3 } });
     const camMontagem = { turn: -10, tilt: 42, zoom: 90 };
-    const camComparacao = { turn: -60, tilt: 50, zoom: 115, pan: [0, -0.12] };
+    const camComparacao = { turn: -112, tilt: 66, zoom: 240, pan: [-0.34, 0.17] };
     pin('Prisma', p, [0, 0, 90], [-50, -60], '#4053bb', [0]);
     step('Luz branca no prisma', camMontagem, [], {
       badge: '7 cores',
       note: 'O prisma refrata cada comprimento de onda por um ângulo diferente e forma um espectro.',
     });
-    step('Espectro no vidro BK7', camComparacao, [], {
+    step('Antes: espectro no BK7', camComparacao, [], {
       badge: 'n = 1,517',
       focus: [p, tela],
-      note: 'Observe a faixa colorida na tela: o vidro dispersa as cores da luz branca.',
+      note: 'Na tela, observe as manchas coloridas separadas: o BK7 desvia cada cor por um ângulo diferente.',
     });
-    step('Maior dispersão no flint', camComparacao, [[p, { material: 'flint', giro: 24 }]], {
+    step('Depois: espectro no flint', camComparacao, [[p, { material: 'flint', giro: 24 }]], {
       badge: 'n = 1,62',
       focus: [p, tela],
-      note: 'O vidro flint desvia mais a luz e separa mais as cores: a faixa na tela fica mais larga.',
+      note: 'Na mesma tela, o flint espalha mais as cores: compare a distância entre as manchas com o BK7.',
     });
   },
 };
@@ -1180,24 +1181,24 @@ const cenaTelescopio = {
     part('opt-laser', { x: -320, params: { raios: 9 }, name: 'Feixe paralelo' });
     const l1 = part('opt-lente', { x: -100, params: { f: 50, diametro: 30 }, name: 'Objetiva' });
     const l2 = part('opt-lente', { x: -25, params: { f: 25, diametro: 30 }, name: 'Ocular' });
-    const tela = part('opt-anteparo', { x: 300, name: 'Anteparo' });
+    const tela = part('opt-anteparo', { x: 100, name: 'Anteparo', params: { ampliacao: 3, grade: true } });
     const camMontagem = { turn: -15, tilt: 40, zoom: 90 };
-    const camSaida = { turn: -15, tilt: 30, zoom: 110 };
+    const camSaida = { turn: -48, tilt: 55, zoom: 220, pan: [0, 0.05] };
     pin('Objetiva', l1, [0, 0, 90], [-30, -55], '#4053bb', [0]);
     pin('Ocular', l2, [0, 0, 90], [30, -55], '#4053bb', [0]);
     step('Duas lentes de Kepler', camMontagem, [], {
       badge: 'L = f₁ + f₂ = 75 mm',
       note: 'A objetiva e a ocular ficam separadas pela soma das distâncias focais.',
     });
-    step('Saída paralela', camSaida, [], {
+    step('Antes: saída paralela', camSaida, [], {
       badge: 'Aumento angular = 2×',
       focus: [l1, l2, tela],
-      note: 'Com as lentes focadas uma na outra, raios paralelos voltam a sair paralelos.',
+      note: 'Com 75 mm entre as lentes, o feixe sai paralelo e com metade da largura: veja os pontos juntos na tela.',
     });
-    step('Ocular mais próxima', camSaida, [[l2, { deslocamento: -15 }]], {
+    step('Ação: ocular 15 mm mais perto', camSaida, [[l2, { deslocamento: -15 }]], {
       badge: 'L = 60 mm < 75 mm',
       focus: [l1, l2, tela],
-      note: 'Com a ocular 15 mm mais perto da objetiva, os raios saem divergindo.',
+      note: 'Com 60 mm, o feixe sai divergente (fora da condição afocal): os pontos se espalham na tela.',
     });
   },
 };

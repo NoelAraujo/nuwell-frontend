@@ -43,11 +43,14 @@ const stepValues = ({ turn = -28, tilt = 64, zoom = 100, pan } = {}, layers = 1)
 /** Toda etapa define os parâmetros que alguma outra altera. Assim, voltar também desfaz a mudança. */
 function fillStepParams(frames, objects) {
   const touched = new Set(frames.flatMap((f) => Object.keys(f.params || {})));
-  for (const f of frames)
-    for (const id of touched) {
-      const o = objects.find((o) => o.id === id);
-      if (o) (f.params ??= {})[id] ??= { ...o.params };
-    }
+  if (!touched.size) return;
+  for (const f of frames) {
+    // Na ordem das peças, que é a da montagem personalizada.
+    const params = {};
+    for (const o of objects) if (touched.has(o.id)) params[o.id] = f.params?.[o.id] ?? { ...o.params };
+    const resto = Object.entries(f.params || {}).filter(([id]) => !(id in params));
+    f.params = { ...params, ...Object.fromEntries(resto) };
+  }
 }
 /** Cena pronta no formato salvo: { layers, index, steps }. Veja src/catalog/LEIA.md. */
 function sceneData(scene) {

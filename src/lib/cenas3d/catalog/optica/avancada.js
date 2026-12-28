@@ -715,23 +715,30 @@ const cenaBrewster = {
     part('opt-anteparo', { x: 220, name: 'Feixe transmitido', params: { ampliacao: 1, grade: false } });
     const overview = { turn: -20, tilt: 58, zoom: 125 };
     const cam = { turn: -20, tilt: 48, zoom: 215, pan: [-0.08, 0.2] };
-    step('Montagem: reflexão p', overview, [[b, { giro: 40 }]], {
-      note: 'A rotação da placa muda a reflexão p, medida nos detectores ao redor.',
+    const camPlaca = { turn: -20, tilt: 54, zoom: 220, pan: [-0.02, 0.12] };
+    step('1. Montagem: placa e sensores', overview, [[b, { giro: 40 }]], {
+      badge: 'p · 594 nm',
+      note: 'A placa divide a luz entre reflexão e transmissão; os três medidores acompanham a reflexão p.',
     });
-    step('Reflexão a 40°', cam, [[b, { giro: 40 }]], {
+    step('2. Antes: detector a 40°', cam, [[b, { giro: 40 }]], {
       badge: '40° · 0,142 mW',
       focus: [b, detectors[0]],
-      note: 'A 40°, o detector correspondente recebe 0,142 mW do feixe refletido.',
+      note: 'Olhe o visor do detector Refletido 40°: ele recebe 0,142 mW.',
     });
-    step('Mínimo de Brewster', cam, [[b, { giro: 56.6 }]], {
-      badge: 'θB ≈ 56,6° · ≈ 0 mW',
+    step('3. Ação: girar a placa até Brewster', camPlaca, [[b, { giro: 56.6 }]], {
+      badge: 'θB ≈ 56,6°',
+      focus: [b],
+      note: 'Giramos a placa para o ângulo de Brewster; agora confira o detector correspondente na próxima etapa.',
+    });
+    step('4. Depois: detector em Brewster', cam, [[b, { giro: 56.6 }]], {
+      badge: '56,6° · sem luz',
       focus: [b, detectors[1]],
-      note: 'No ângulo de Brewster, a reflexão p cai praticamente a zero.',
+      note: 'No visor Refletido 56,6°, a reflexão p fica abaixo da leitura detectável.',
     });
-    step('Reflexão a 70°', cam, [[b, { giro: 70 }]], {
+    step('5. Reflexão a 70°', cam, [[b, { giro: 70 }]], {
       badge: '70° · 0,331 mW',
       focus: [b, detectors[2]],
-      note: 'A 70°, o detector recebe 0,331 mW; a reflexão p voltou a crescer.',
+      note: 'Ao girar além de Brewster, o detector Refletido 70° volta a receber luz: 0,331 mW.',
     });
   },
 };
@@ -919,23 +926,30 @@ const cenaDesvioMinimo = {
     const [x, y] = polar(0, 0, 220, -40);
     part('opt-anteparo', { x, y, turn: 40, name: 'Anteparo', params: { ampliacao: 1, grade: true } });
     const cam = { turn: -10, tilt: 28, zoom: 195, pan: [0, 0] };
-    step('Prisma e feixe', { turn: -15, tilt: 35, zoom: 145, pan: [0, 0] }, [[p, { material: 'vidro', giro: 19 }]], {
-      note: 'O prisma desvia o feixe; o ângulo depende do índice de refração do material.',
+    const camPrisma = { turn: -10, tilt: 36, zoom: 225, pan: [0, 0.08] };
+    step('1. Montagem: prisma e anteparo', { turn: -15, tilt: 35, zoom: 145, pan: [0, 0] }, [[p, { material: 'vidro', giro: 19 }]], {
+      badge: 'A = 60° · λ = 594 nm',
+      note: 'O feixe atravessa o prisma e chega ao anteparo; o material define o desvio mínimo.',
     });
-    step('Desvio no BK7', cam, [[p, { material: 'vidro', giro: 19 }]], {
-      badge: 'δ ≈ 38,7°',
+    step('2. BK7: desvio mínimo', cam, [[p, { material: 'vidro', giro: 19 }]], {
+      badge: 'n = 1,517 · δmín = 38,7°',
       focus: [p],
-      note: 'No BK7, o desvio mínimo calculado é cerca de 38,7°.',
+      note: 'No BK7, a CLI calcula desvio mínimo de 38,7° para este prisma de 60°.',
     });
-    step('Desvio no acrílico', cam, [[p, { material: 'acrilico', giro: 18 }]], {
+    step('3. Ação: trocar para acrílico', camPrisma, [[p, { material: 'acrilico', giro: 18 }]], {
+      badge: 'n: 1,517 → 1,491',
+      focus: [p],
+      note: 'Mantemos o prisma de 60° e trocamos apenas o material; compare o desvio calculado a seguir.',
+    });
+    step('4. Acrílico: desvio mínimo', cam, [[p, { material: 'acrilico', giro: 18 }]], {
       badge: 'δmín = 36,4°',
       focus: [p],
-      note: 'O índice 1,491 do acrílico reduz o desvio mínimo para 36,4°.',
+      note: 'No acrílico, o desvio mínimo calculado cai para 36,4°; o anteparo também mostra a posição do feixe.',
     });
-    step('Desvio no flint', cam, [[p, { material: 'flint', giro: 24 }]], {
-      badge: 'δmín = 48,2°',
+    step('5. Flint: desvio mínimo', cam, [[p, { material: 'flint', giro: 24 }]], {
+      badge: 'n = 1,62 · δmín = 48,2°',
       focus: [p],
-      note: 'O índice 1,62 do flint aumenta o desvio mínimo para 48,2°.',
+      note: 'No flint, o desvio mínimo calculado sobe para 48,2°; confira a posição do feixe no anteparo.',
     });
   },
 };
@@ -954,24 +968,30 @@ const cenaEspectro = {
     part('opt-espectroscopio', { x: -60, name: 'Espectroscópio', params: { linhas: 300 } });
     const screen = part('opt-anteparo', { x: 100, name: 'Anteparo', params: { ampliacao: 1, grade: true } });
     const cam = { turn: -75, tilt: 50, zoom: 260, pan: [0, 0.1] };
-    step('Lâmpada e espectro', { turn: -35, tilt: 62, zoom: 120 }, [[lamp, { gas: 'hidrogenio' }]], {
-      badge: 'Rede: 300 linhas/mm',
-      note: 'O espectroscópio separa os comprimentos de onda emitidos pela lâmpada.',
+    const camLamp = { turn: -35, tilt: 58, zoom: 215, pan: [-0.12, 0.08] };
+    step('1. Montagem: fonte, rede e tela', { turn: -35, tilt: 62, zoom: 120 }, [[lamp, { gas: 'hidrogenio' }]], {
+      badge: '300 linhas/mm',
+      note: 'A rede separa a luz da lâmpada; na tela, cada cor produz linhas em posições distintas.',
     });
-    step('Balmer: hidrogênio', cam, [[lamp, { gas: 'hidrogenio' }]], {
+    step('2. Hidrogênio: linhas de Balmer', cam, [[lamp, { gas: 'hidrogenio' }]], {
       badge: '410 · 434 · 486 · 656 nm',
       focus: [screen],
-      note: 'As quatro linhas do hidrogênio aparecem no anteparo, entre 410 e 656 nm.',
+      note: 'No anteparo, procure as linhas de Balmer do hidrogênio, distribuídas entre 410 e 656 nm.',
     });
-    step('Linhas do mercúrio', cam, [[lamp, { gas: 'mercurio' }]], {
+    step('3. Ação: trocar o gás da lâmpada', camLamp, [[lamp, { gas: 'mercurio' }]], {
+      badge: 'H → Hg',
+      focus: [lamp],
+      note: 'Trocamos somente o gás; a rede e o anteparo permanecem fixos para comparar as linhas.',
+    });
+    step('4. Mercúrio: linhas detectadas', cam, [[lamp, { gas: 'mercurio' }]], {
       badge: '405 · 436 · 546 · 577 · 579 nm',
       focus: [screen],
-      note: 'As cinco linhas do mercúrio aparecem no anteparo, entre 405 e 579 nm.',
+      note: 'No anteparo, as cinco linhas próprias do mercúrio vão de 405 a 579 nm.',
     });
-    step('Linhas do neônio', cam, [[lamp, { gas: 'neonio' }]], {
+    step('5. Neônio: linhas detectadas', cam, [[lamp, { gas: 'neonio' }]], {
       badge: '585 · 610 · 614 · 640 · 651 · 703 nm',
       focus: [screen],
-      note: 'As seis linhas do neônio aparecem no anteparo, entre 585 e 703 nm.',
+      note: 'No anteparo, as seis linhas do neônio se estendem de 585 a 703 nm.',
     });
   },
 };
@@ -994,25 +1014,25 @@ const cenaFibra = {
     });
     const diode = part('opt-fotodiodo', { x: 170, name: 'Fotodiodo de silício', params: { carga: 1 } });
     const camFibra = { turn: -20, tilt: 60, zoom: 200, pan: [0, 0] };
-    const camDiode = { turn: 0, tilt: 68, zoom: 210, pan: [-0.4, 0.04] };
-    step('Fibra e fotodiodo', { turn: -20, tilt: 60, zoom: 125 }, [[f, { giro: 0, comprimento: 500 }]], {
-      badge: '500 m → 1 dB',
-      note: 'O cabo desenhado é só um trecho; 500 m de fibra acumulam 1 dB de perda.',
+    const camDiode = { turn: 0, tilt: 68, zoom: 230, pan: [-0.4, 0.04] };
+    step('1. Montagem: fibra e fotodiodo', { turn: -20, tilt: 60, zoom: 125 }, [[f, { giro: 0, comprimento: 500 }]], {
+      badge: '500 m · 2 dB/km',
+      note: 'A fibra guia a luz até o fotodiodo; o trecho desenhado representa 500 m de cabo.',
     });
-    step('Saída após 500 m', camDiode, [[f, { giro: 0, comprimento: 500 }]], {
+    step('2. Antes: leitura após 500 m', camDiode, [[f, { giro: 0, comprimento: 500 }]], {
       badge: '4,77 mW · 2,1 mA',
       focus: [diode],
-      note: 'Após 500 m e 1 dB de perda, o fotodiodo lê 4,77 mW e 2,1 mA.',
+      note: 'Olhe o visor do fotodiodo: após 500 m, ele recebe 4,77 mW e gera 2,1 mA.',
     });
-    step('Fibra de 3 km', camFibra, [[f, { giro: 0, comprimento: 3000 }]], {
-      badge: '3 km → 6 dB',
+    step('3. Ação: aumentar o percurso', camFibra, [[f, { giro: 0, comprimento: 3000 }]], {
+      badge: '500 m → 3 km',
       focus: [f],
-      note: 'Em 3 km, a atenuação de 2 dB/km acumula 6 dB; o cabo é desenhado em trecho.',
+      note: 'Aumentamos o comprimento representado para 3 km; a atenuação total passa de 1 dB a 6 dB.',
     });
-    step('Saída após 3 km', camDiode, [[f, { giro: 0, comprimento: 3000 }]], {
+    step('4. Depois: leitura após 3 km', camDiode, [[f, { giro: 0, comprimento: 3000 }]], {
       badge: '1,51 mW · 663 µA',
       focus: [diode],
-      note: 'Após 3 km e 6 dB de perda, a leitura cai para 1,51 mW e 663 µA.',
+      note: 'Na mesma vista do fotodiodo, a potência cai para 1,51 mW e a corrente para 663 µA.',
     });
   },
 };
@@ -1036,6 +1056,7 @@ const cenaAiry = {
     const screen = part('opt-anteparo', { x: 280, name: 'Anteparo', params: { ampliacao: 28, grade: true } });
     const overview = { turn: -45, tilt: 62, zoom: 125 };
     const cam = { turn: -62, tilt: 68, zoom: 270, pan: [-0.5, 0.35] };
+    const camAbertura = { turn: -35, tilt: 62, zoom: 220, pan: [0.19, -0.02] };
     step(
       'Abertura e anteparo',
       overview,
@@ -1046,29 +1067,42 @@ const cenaAiry = {
       { note: 'O diâmetro da abertura controla o tamanho do disco central de Airy.' },
     );
     step(
-      'Abertura de 150 µm',
+      '2. Antes: abertura de 150 µm',
       cam,
       [
         [fenda, { tipo: 'circular', largura: 150 }],
         [screen, { ampliacao: 6 }],
       ],
       {
-        badge: 'D = 150 µm · disco ≈ 3,7 mm',
+        badge: 'D = 150 µm · raio ≈ 1,85 mm',
         focus: [screen],
-        note: 'Com 150 µm, o disco central calculado mede cerca de 3,7 mm.',
+        note: 'No anteparo, o primeiro mínimo fica a 1,85 mm do centro: esse é o raio do disco de Airy.',
       },
     );
     step(
-      'Abertura de 50 µm',
+      '3. Ação: reduzir a abertura',
+      camAbertura,
+      [
+        [fenda, { tipo: 'circular', largura: 50 }],
+        [screen, { ampliacao: 6 }],
+      ],
+      {
+        badge: '150 µm → 50 µm',
+        focus: [fenda],
+        note: 'Reduzimos o diâmetro da abertura a um terço; o primeiro mínimo deve se afastar do centro.',
+      },
+    );
+    step(
+      '4. Depois: abertura de 50 µm',
       cam,
       [
         [fenda, { tipo: 'circular', largura: 50 }],
         [screen, { ampliacao: 6 }],
       ],
       {
-        badge: 'D = 50 µm · disco ≈ 11,1 mm',
+        badge: 'D = 50 µm · raio ≈ 5,56 mm',
         focus: [screen],
-        note: 'Com um terço da abertura, o disco central fica três vezes maior: cerca de 11,1 mm.',
+        note: 'Na mesma vista do anteparo, o raio até o primeiro mínimo triplica: 5,56 mm.',
       },
     );
   },

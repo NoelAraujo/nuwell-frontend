@@ -4,11 +4,51 @@ description: >-
   Guia de criação e refinamento de cenas e animações didáticas no estúdio 3D
   (mockups/formas-3d). Use ao criar, revisar ou melhorar cenas prontas, etapas,
   zoom/enquadramento, destaques visuais e anotações explicativas para apresentação em aula.
+  Vale para óptica, eletrônica e as demais disciplinas, inclusive revisões em lote por vários agentes.
 ---
 
 # Animações e cenas didáticas no Estúdio 3D
 
 Esta skill define o padrão visual, narrativo e técnico para criar cenas 3D legíveis para sala de aula e projetor em `mockups/formas-3d`. Use `cenaMachZehnder` em `src/lib/cenas3d/catalog/optica/avancada.js` como implementação de referência.
+
+## 0. O que a cena do interferômetro ensina (vale para qualquer disciplina)
+
+Leia `cenaMachZehnder` inteira antes de criar ou revisar. O roteiro dela:
+
+| Etapa | Papel | Câmera | Foco | Cartão |
+| --- | --- | --- | --- | --- |
+| 1. A montagem | orientar | geral | tudo | o caminho em uma frase |
+| 2. Antes: saída 1 | fixar o estado inicial | `camAnteparo` | o anteparo | o que olhar e onde |
+| 3. Antes: saída 2 | idem | `camMedidor` | o medidor | valor inicial |
+| 4. A ação | uma única mudança | close na peça | a peça | grandeza e consequência |
+| 5. Depois: saída 1 | comparar | `camAnteparo` | o anteparo | o que mudou |
+| 6. Depois: saída 2 | fechar | `camMedidor` | o medidor | `0,03 mW → 4,87 mW` |
+
+Princípios que daí saem:
+
+1. **Todo efeito tem um instrumento que o mostra** (anteparo, visor, osciloscópio, LED). Se a grandeza não aparece na cena, acrescente o instrumento.
+2. **O texto diz onde olhar** ("a linha no centro da grade"), não só o que aconteceu.
+3. **Contraste máximo:** escolha valores que invertam o resultado (claro ↔ escuro, apagado ↔ aceso), não 10% a mais.
+4. **Só uma coisa muda entre o Antes e o Depois.** A câmera e o resto ficam iguais.
+5. **Rótulos poucos e por etapa** (1 a 3 `pin`).
+6. **Sem prever o que o aluno não vê:** nada de afirmar um efeito que o desenho não mostra.
+
+## Eletrônica
+
+- Cenas em `src/lib/cenas3d/catalog/eletronica/cenas.js`; motor e geometria da protoboard em `src/lib/cenas3d/circuits/CONTRATO.md`.
+- O aluno monta em **protoboard**: prefira cenas nela, com jumpers curtos e planos, vermelho no +, preto no terra, uma cor por sinal, sem fio passando sobre componente ou sobre o furo que a etapa explica.
+- Siga o caminho da corrente da esquerda (alimentação) para a direita (saída).
+- O efeito precisa ser visível em tempo de aula: piscar entre 0,5 e 2 Hz, carga de capacitor de 1 a 5 s; sinais rápidos, no osciloscópio com a base de tempo que mostre 2 a 4 períodos.
+- Visor, tela e cor de resistor precisam ser legíveis no close-up; o cartão e a barra da simulação não podem cobrir o circuito.
+- Confira os números: `node mockups/formas-3d/formas3d.mjs circuito <pasta> --etapa N --tempo S`.
+
+## Revisão em lote (vários agentes)
+
+- Cada agente recebe uma lista **fechada** de ids de cena e não edita as cenas dos outros. Cenas do mesmo arquivo são editadas só com trocas pontuais, relendo o trecho antes.
+- Não altere motor, peças nem estilos; defeito fora das cenas vai para o relato.
+- Antes de mudar, fotografe todas as etapas; aplique a lista da seção 0; fotografe de novo e compare.
+- Testes e navegador só pelo limitador (`AGENTS.md`); saída 75 significa ocupado: espere.
+- Não faça commit. Relate por cena: problema visto, o que mudou, como foi conferido e o que continua ruim.
 
 ## 1. Regra de ouro: mostre, não diga apenas
 
@@ -24,7 +64,7 @@ Esta skill define o padrão visual, narrativo e técnico para criar cenas 3D leg
 ## 2. Câmera, zoom e orientação espacial
 
 - **Mesa fixa (`lockHorizon`)**: cenas com `opt-mesa` ativam automaticamente o modo turntable (eixo Z vertical, `roll = 0`, `tilt` entre `5°` e `88°`), mantendo a noção espacial estável ao girar a cena.
-- **Zoom generoso + `pan` por etapa**: `stepValues` em `src/lib/cenas3d/catalog/data.js` aceita `{ turn, tilt, zoom, pan: [px, py] }` (zoom até `280`).
+- **Zoom generoso + `pan` por etapa**: `stepValues` em `src/lib/cenas3d/catalog/data.js` aceita `{ turn, tilt, zoom, pan: [x, y] }` (zoom até `280`; `pan` em fração da tela, ex.: `[-0.12, 0.14]`, nunca em pixels).
 - **Sentido do `pan`**: `py` positivo desce a cena (contra o cartão) e negativo sobe. Centralize o assunto entre o cabeçalho e o cartão.
   - Use `zoom: 200–250` nos close-ups, ajustando `pan` para centralizar a peça longe do cabeçalho (topo) e do cartão explicativo (base).
   - Para anteparos e telas, posicione a câmera **de frente para a face ativa** (não de raspão) e use `ampliacao` alta + `grade: true` para tornar deslocamentos óbvios.

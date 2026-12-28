@@ -2608,19 +2608,19 @@ export default {
       hint: 'Posição da carga e momento',
       build({ part, step }) {
         const a = part('mec-viga', { params: { L: 6, P: 60, amp: 60 } });
-        const geral = { turn: -14, tilt: 74, zoom: 170 },
-          detalhe = { turn: -14, tilt: 74, zoom: 170, pan: [0, 0] };
+        const geral = { turn: -14, tilt: 74, zoom: 185, pan: [0, 0.03] },
+          detalhe = { turn: -14, tilt: 74, zoom: 185, pan: [0, 0.03] };
         step('Carga no meio', geral, [], {
           badge: 'Mmáx = 90 kN·m · RA = RB = 30 kN',
-          note: 'A carga central de 60 kN gera Mmáx de 90 kN·m e reações de 30 kN; veja o diagrama.',
+          note: 'Na viga, localize a carga no meio do vão e acompanhe o pico do diagrama M: 90 kN·m.',
         });
         step('Carga a 65% do vão', detalhe, [[a, { pos: 65 }]], {
           badge: 'Mmáx = 81,9 kN·m · RA/RB = 21/39 kN',
-          note: 'A 65% do vão, a carga de 60 kN dá 81,9 kN·m e reações de 21 e 39 kN.',
+          note: 'A carga foi para 65% do vão: o pico de M cai para 81,9 kN·m; as reações passam a 21 e 39 kN.',
         });
         step('Carga junto ao apoio', detalhe, [[a, { pos: 85 }]], {
           badge: 'Mmáx = 45,9 kN·m · RA/RB = 9/51 kN',
-          note: 'A mesma carga de 60 kN, movida a 85% do vão, reduz Mmáx a 45,9 kN·m.',
+          note: 'Com a carga a 85% do vão, compare o novo pico do diagrama M: 45,9 kN·m.',
         });
       },
     },
@@ -2631,38 +2631,25 @@ export default {
       build({ part, pin, step }) {
         const a = part('mec-trelica', { x: -125, params: { tipo: 'pratt', P: 30 }, name: 'Pratt' }),
           b = part('mec-trelica', { x: 125, params: { tipo: 'howe', P: 30 }, name: 'Howe' });
-        const geral = { turn: -10, tilt: 74, zoom: 130 },
-          detalhe = { turn: -10, tilt: 74, zoom: 130, pan: [0, 0] };
-        pin('Pratt', a, [0, 0, 85], [0, -38], '#4053bb', [0, 1, 2]);
-        pin('Howe', b, [0, 0, 85], [0, -38], '#4053bb', [0, 1, 2]);
+        const geral = { turn: -10, tilt: 74, zoom: 125 },
+          detalhe = { turn: -10, tilt: 62, zoom: 125 };
+        pin('Pratt', a, [0, 0, 85], [0, -38], '#4053bb', [0, 1]);
+        pin('Howe', b, [0, 0, 85], [0, -38], '#4053bb', [0, 1]);
         step('Pratt e Howe', geral, [], {
-          badge: 'P = 30 kN/nó · diagonal = 96,1 kN',
-          note: 'Pratt e Howe recebem 30 kN por nó; azul indica tração e vermelho, compressão.',
+          badge: 'Tração/compressão máx.: Pratt 96/108 kN · Howe 108/96 kN',
+          note: 'Com 30 kN por nó, azul marca tração e vermelho marca compressão; compare as diagonais das duas treliças.',
         });
-        step(
-          'Carga distribuída',
-          detalhe,
-          [
-            [a, { P: 60 }],
-            [b, { P: 60 }],
-          ],
-          {
-            focus: [a, b],
-            badge: 'P = 60 kN/nó · |diagonal| = 192 kN',
-            note: 'Com 60 kN em cada nó interno, Pratt e Howe têm 192 kN na diagonal extrema.',
-          },
-        );
         step(
           'Carga concentrada no nó',
           detalhe,
           [
-            [a, { onde: 'um', no: 2, P: 120 }],
-            [b, { onde: 'um', no: 2, P: 120 }],
+            [a, { onde: 'um', no: 2, P: 60 }],
+            [b, { onde: 'um', no: 2, P: 60 }],
           ],
           {
             focus: [a, b],
-            badge: 'P = 120 kN · diagonais = 102,4/51,2 kN',
-            note: 'A carga no nó 2 gera 102,4 kN na diagonal esquerda e 51,2 kN na direita.',
+            badge: 'P = 60 kN no nó 2 · tração máx. 64 kN · compressão máx. 64 kN',
+            note: 'Agora só o nó 2 recebe carga: compare as cores com a etapa anterior; algumas barras deixam de trabalhar.',
           },
         );
       },
@@ -2675,25 +2662,25 @@ export default {
         const tipos = ['livre', 'rotulas', 'misto', 'engastes'],
           p = tipos.map((apoio, i) => part('mec-pilar', { x: (i - 1.5) * 118, params: { apoio, P: 20 }, name: FLAMBAGEM[apoio].nome })), // prettier-ignore
           carga = (P) => p.map((o) => [o, { P }]);
-        const geral = { turn: -8, tilt: 76, zoom: 120 },
-          detalhe = { turn: -8, tilt: 76, zoom: 120, pan: [0, 0] };
+        const geral = { turn: -8, tilt: 76, zoom: 125 },
+          detalhe = { turn: -8, tilt: 76, zoom: 125, pan: [0, 0] };
         pin('K = 2', p[0], [0, -20, 2], [0, 42], '#4053bb', [0, 1, 2, 3]);
         pin('K = 1', p[1], [0, -20, 2], [0, 42], '#4053bb', [0, 1, 2, 3]);
         pin('K = 0,7', p[2], [0, -20, 2], [0, 42], '#4053bb', [0, 1, 2, 3]);
         pin('K = 0,5', p[3], [0, -20, 2], [0, 42], '#4053bb', [0, 1, 2, 3]);
         step('Quatro tipos de apoio', geral, carga(20), {
           badge: 'P = 20 kN · Pcr = 34,9/140/285/558 kN',
-          note: 'Compare os pilares lado a lado; o tipo de apoio altera o comprimento efetivo de flambagem.',
+          note: 'Compare os quatro pilares e seus apoios; o comprimento efetivo menor eleva a carga crítica.',
         });
         step('Compressão de 200 kN', detalhe, carga(200), {
           focus: p,
           badge: 'P = 200 kN · Pcr = 34,9/140/285/558 kN',
-          note: 'Ao elevar a carga, os pilares menos restringidos perdem estabilidade primeiro.',
+          note: 'A 200 kN, observe a curvatura: os pilares com menor restrição já ultrapassam sua carga crítica.',
         });
         step('Compressão de 300 kN', detalhe, carga(300), {
           focus: p,
           badge: 'P = 300 kN · Pcr = 34,9/140/285/558 kN',
-          note: 'A 300 kN, só o pilar biengastado permanece estável, pois Pcr = 558 kN.',
+          note: 'A 300 kN, acompanhe os quatro pilares: só o biengastado fica abaixo de sua carga crítica de 558 kN.',
         });
       },
     },
@@ -2704,8 +2691,9 @@ export default {
       build({ part, step }) {
         const a = part('mec-tracao', { x: -135, params: { mat: 'aco', avanco: 15 }, name: 'Aço doce' }),
           b = part('mec-tracao', { x: 135, params: { mat: 'fofo', avanco: 50 }, name: 'Ferro fundido' });
-        const geral = { turn: -10, tilt: 76, zoom: 125 },
-          detalhe = { turn: -10, tilt: 76, zoom: 125, pan: [0, 0] };
+        const geral = { turn: -10, tilt: 76, zoom: 130 },
+          fragil = { turn: -10, tilt: 76, zoom: 175, pan: [-0.29, 0] },
+          ductil = { turn: -10, tilt: 76, zoom: 175, pan: [0.27, 0] };
         step('Regime elástico', geral, [], {
           focus: [a, b],
           badge: 'Aço doce · ferro fundido',
@@ -2713,20 +2701,20 @@ export default {
         });
         step(
           'Ruptura frágil',
-          detalhe,
+          fragil,
           [
-            [a, { avanco: 45 }],
+            [a, { avanco: 15 }],
             [b, { avanco: 100 }],
           ],
           {
             focus: [b],
             badge: 'Ferro fundido · σrupt = 200 MPa',
-            note: 'O ferro fundido rompe com pouca deformação plástica e sem formar um pescoço pronunciado.',
+            note: 'No corpo de prova de ferro fundido, veja a separação sem pescoço; a ruptura ocorre a 200 MPa.',
           },
         );
         step(
           'Estricção do aço',
-          detalhe,
+          ductil,
           [
             [a, { avanco: 96 }],
             [b, { avanco: 100 }],
@@ -2734,7 +2722,7 @@ export default {
           {
             focus: [a],
             badge: 'Aço · σ = 359 MPa · estricção',
-            note: 'Com 359 MPa, o aço já estreita localmente antes da ruptura e dá um aviso visual.',
+            note: 'No corpo de prova de aço, observe o estreitamento local: perto da ruptura, a tensão já caiu a 359 MPa.',
           },
         );
       },
@@ -2746,8 +2734,8 @@ export default {
       build({ part, pin, step }) {
         const a = part('mec-engrenagens', { x: -115, params: { z1: 18, z2: 54, rpm: 20 } }),
           b = part('mec-planetaria', { x: 115, params: { zs: 24, zp: 24, rpm: 20 } });
-        const geral = { turn: -16, tilt: 74, zoom: 125 },
-          detalhe = { turn: -16, tilt: 74, zoom: 135, pan: [0, 0] };
+        const geral = { turn: -16, tilt: 74, zoom: 110 },
+          detalhe = { turn: -16, tilt: 74, zoom: 120, pan: [0, 0] };
         pin('Eixos paralelos', a, [20, 0, 140], [0, -44], '#4053bb', [0]);
         pin('Entrada e saída coaxiais', b, [0, 0, 98], [30, 150], '#4053bb', [0]);
         step('Dois redutores', geral, [], {
@@ -2756,13 +2744,13 @@ export default {
         });
         step('Coroa como saída', detalhe, [[b, { fixo: 'braco' }]], {
           focus: [b],
-          badge: 'Relação = 3:1',
-          note: 'Com o porta-planetas fixo, acompanhe a rotação oposta entre sol e coroa.',
+          badge: 'Sol → coroa · 20 → 6,67 rpm · sentido oposto',
+          note: 'Com o porta-planetas travado, siga o sol de entrada e a coroa de saída: ela gira ao contrário.',
         });
-        step('Porta-planetas de saída', { turn: -16, tilt: 55, zoom: 135, pan: [0, 0] }, [[b, { fixo: 'sol' }]], {
+        step('Porta-planetas de saída', detalhe, [[b, { fixo: 'sol' }]], {
           focus: [b],
-          badge: 'Relação = 1,33:1',
-          note: 'Com o sol fixo, o porta-planetas gira no mesmo sentido da coroa de entrada.',
+          badge: 'Coroa → porta-planetas · 20 → 15 rpm · mesmo sentido',
+          note: 'Com o sol travado, acompanhe a coroa de entrada e o porta-planetas de saída, que giram juntos.',
         });
       },
     },
@@ -2774,21 +2762,21 @@ export default {
         const a = part('mec-edificio', { x: -135, params: { N: 3, f: 0.6 }, name: 'Prédio baixo' }),
           b = part('mec-edificio', { x: 135, params: { N: 9, f: 0.6 }, name: 'Prédio alto' }),
           base = (f) => [a, b].map((o) => [o, { f }]),
-          geral = { turn: -12, tilt: 74, zoom: 145 },
-          detalhe = { turn: -12, tilt: 74, zoom: 135, pan: [0, 0] };
+          geral = { turn: -12, tilt: 74, zoom: 110 },
+          detalhe = { turn: -12, tilt: 74, zoom: 115, pan: [0, 0] };
         step('Excitação lenta', geral, base(0.6), {
-          badge: 'f = 0,6 Hz · f₀ = 3,17/1,18 Hz',
-          note: 'Compare os dois prédios: a base oscila a 0,6 Hz, longe das frequências naturais 3,17 e 1,18 Hz.',
+          badge: 'f = 0,6 Hz · f₀ baixo/alto = 3,17/1,18 Hz',
+          note: 'Compare o balanço dos dois topos: a base oscila a 0,6 Hz, abaixo das frequências naturais.',
         });
         step('Prédio alto ressoa', detalhe, base(1.18), {
           focus: [b],
-          badge: 'f = f₀ = 1,18 Hz',
-          note: 'Quando a excitação se aproxima da frequência natural, o prédio alto oscila mais.',
+          badge: 'Prédio alto · f = f₀ = 1,18 Hz · topo/base = 12,6×',
+          note: 'No prédio alto à direita, a base chega a 1,18 Hz; observe o deslocamento maior no topo.',
         });
         step('Prédio baixo ressoa', detalhe, base(3.17), {
           focus: [a],
-          badge: 'f = f₀ = 3,17 Hz',
-          note: 'Na mesma câmera, outra frequência destaca a resposta maior do prédio baixo.',
+          badge: 'Prédio baixo · f = f₀ = 3,17 Hz · topo/base = 12,2×',
+          note: 'Agora a base oscila a 3,17 Hz: no prédio baixo à esquerda, compare o balanço do topo.',
         });
       },
     },

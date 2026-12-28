@@ -2873,15 +2873,15 @@ const fluxograma = {
       detalhe = { turn: -14, tilt: 70, zoom: 120, pan: [0.1, 0] };
     pin('Carga', tank, [0, 0, 140], [-30, -55], '#4053bb', [0]);
     pin('Aquecedor', heater, [0, 0, 190], [0, -45], '#ee7d2b', [0, 1]);
-    pin('Reator', reactor, [0, 0, 175], [0, -40], '#4053bb', [0, 3]);
+    pin('Reator', reactor, [0, 0, 175], [0, -40], '#4053bb', [0]);
     step('Fluxo do processo', geral, [], {
       badge: 'Carga → aquecimento → reação',
-      note: 'A solução sai do tanque, recebe calor no trocador e segue para o reator.',
+      note: 'Siga a linha azul do tanque ao aquecedor; a linha laranja leva a saída ao reator.',
     });
     step('Saída do aquecedor', detalhe, [], {
       focus: [heater],
       badge: `UA = 3 kW/K · ${displayTemp({})} °C`,
-      note: `A água entra a 25 °C e sai a ${displayTemp({})} °C, aquecida pela corrente quente de 90 °C.`,
+      note: `Olhe a saída fria do aquecedor: entra a 25 °C e sai a ${displayTemp({})} °C.`,
     });
     step(
       'Mais troca térmica',
@@ -2893,20 +2893,7 @@ const fluxograma = {
       {
         focus: [heater],
         badge: `UA = 12 kW/K · ${displayTemp({ UA: 12 })} °C`,
-        note: `Com mais área de troca, a saída sobe de ${displayTemp({})} para ${displayTemp({ UA: 12 })} °C.`,
-      },
-    );
-    step(
-      'Maior tempo no reator',
-      { turn: -14, tilt: 70, zoom: 110, pan: [-0.25, 0] },
-      [
-        [heater, { UA: 12 }],
-        [reactor, { T: heated({ UA: 12 }), V: 2000 }],
-      ],
-      {
-        focus: [reactor],
-        badge: `${displayTemp({ UA: 12 })} °C · τ = 40 min`,
-        note: `O reator de 2.000 L recebe a corrente a ${displayTemp({ UA: 12 })} °C; V/Q dá 40 min.`,
+        note: `No aquecedor, a saída fria sobe de ${displayTemp({})} para ${displayTemp({ UA: 12 })} °C.`,
       },
     );
   },
@@ -2950,7 +2937,7 @@ const bombeamento = {
     });
     const geral = { turn: -8, tilt: 76, zoom: 85 },
       detalhe = { turn: -8, tilt: 76, zoom: 115, pan: [0, 0.08] };
-    pin('Válvula', valve, [0, 0, 112], [0, -42], '#ee7d2b', [0, 1]);
+    pin('Válvula', valve, [0, 0, 112], [95, -8], '#ee7d2b', [0, 1]);
     const at = (p) => [
       [pump, p],
       [valve, valveState(p)],
@@ -2959,22 +2946,22 @@ const bombeamento = {
     ];
     step('Bomba e circuito', geral, at(open), {
       badge: 'Q = 19,1 L/s · H = 21 m',
-      note: 'Com a válvula aberta, a curva da bomba e a do sistema se cruzam em 19,1 L/s e 21 m.',
+      note: 'Acompanhe o circuito da bomba até a válvula aberta; o ponto de operação é 19,1 L/s e 21 m.',
     });
     step('Válvula aberta', detalhe, at(open), {
       focus: [pump, valve],
       badge: 'Q = 19,1 L/s · H = 21 m',
-      note: 'Com a válvula aberta, o ponto de operação fica em 19,1 L/s e 21 m.',
+      note: 'Na válvula aberta, a vazão é 19,1 L/s e a altura manométrica é 21 m.',
     });
     step('Válvula restringida', detalhe, at(shut), {
       focus: [pump, valve],
       badge: 'Q = 8,16 L/s · H = 30 m',
-      note: 'Fechar parcialmente a válvula reduz a vazão para 8,16 L/s e eleva a altura para 30 m.',
+      note: 'A abertura menor da válvula reduz a vazão para 8,16 L/s e eleva a altura para 30 m.',
     });
     step('Rotação maior', detalhe, at(fast), {
       focus: [pump, valve],
-      badge: 'Q = 11,7 L/s · H = 51,2 m',
-      note: 'A 2.300 rpm e com a mesma válvula, a operação muda para 11,7 L/s e 51,2 m.',
+      badge: '2.300 rpm · Q = 11,7 L/s · H = 51,2 m',
+      note: 'Mesma válvula, bomba a 2.300 rpm: 11,7 L/s e 51,2 m. No gráfico, repare que o eixo H agora vai até 70 m.',
     });
   },
 };
@@ -2989,12 +2976,12 @@ const reatores = {
       b = part('pro-pfr', { x: 180, params: { ...same, ver: 'levenspiel' } });
     const geral = { turn: -6, tilt: 74, zoom: 115 },
       detalhe = { turn: -6, tilt: 74, zoom: 115 };
-    pin('Saída do CSTR', a, [60, 0, 72], [30, 55], '#4053bb', [0]);
+    pin('Saída do CSTR', a, [60, 0, 72], [-40, 135], '#4053bb', [0]);
     pin('PFR: perfil no caminho', b, [-60, 0, 68], [-30, 110], '#4053bb', [0]);
     step('Mistura e perfil', geral, [], {
       focus: [a, b],
       badge: 'X: CSTR 65,6 % · PFR 85,1 %',
-      note: 'Com 1.000 L e 50 L/min, o tanque mistura a carga; X = 65,6% no CSTR e 85,1% no PFR.',
+      note: 'Compare as saídas: com 1.000 L e 50 L/min, X é 65,6% no CSTR e 85,1% no PFR.',
     });
     step(
       'Vazão maior',
@@ -3006,7 +2993,7 @@ const reatores = {
       {
         focus: [a, b],
         badge: 'X: CSTR 38,8 % · PFR 47 %',
-        note: 'A 150 L/min, o tempo cai para 6,67 min e X cai nos dois reatores.',
+        note: 'Nos dois reatores, 150 L/min reduz V/Q a 6,67 min e diminui a conversão.',
       },
     );
     step(
@@ -3019,7 +3006,7 @@ const reatores = {
       {
         focus: [a, b],
         badge: 'n = 2 · X: CSTR 49,2 % · PFR 65,6 %',
-        note: 'Com n = 2 e 50 L/min, a conversão é 49,2% no CSTR e 65,6% no PFR.',
+        note: 'Compare as saídas com n = 2: a conversão é 49,2% no CSTR e 65,6% no PFR.',
       },
     );
   },
@@ -3037,24 +3024,21 @@ const reynolds = {
       detalhe = { turn: -10, tilt: 70, zoom: 150, pan: [0, 0] };
     pin('Óleo', oil, [-60, 0, 74], [-20, -60], '#4053bb', [0, 1, 2]);
     pin('Água', water, [-60, 0, 28], [-30, 60], '#4053bb', [0, 1, 2]);
-    const both = (v) => [
-      [oil, { v }],
-      [water, { v }],
-    ];
-    step('Regime laminar', geral, both(0.05), {
+    const at = (v) => [[water, { v }]];
+    step('Regime laminar', geral, at(0.05), {
       focus: [oil, water],
       badge: 'Água: Re = 1.500 · óleo: Re ≈ 26',
-      note: 'Nos tubos iguais, a água tem Re = 1.500 e o óleo ≈ 26; ambos mantêm filete laminar.',
+      note: 'Compare os filetes: água (Re = 1.500) e óleo (Re ≈ 26) seguem retos, em regime laminar.',
     });
-    step('Água em transição', detalhe, both(0.1), {
+    step('Água em transição', detalhe, at(0.1), {
       focus: [water],
       badge: 'Água: Re = 2.990 · transição',
-      note: 'Ao acelerar a água, Re chega a 2.990 e o filete começa a se espalhar.',
+      note: 'No tubo da água, o filete começa a se espalhar quando Re chega a 2.990.',
     });
-    step('Água turbulenta', detalhe, both(1), {
+    step('Água turbulenta', detalhe, at(1), {
       focus: [water],
       badge: 'Água: Re = 29.900',
-      note: 'Com Re = 29.900, a água mistura o corante e deixa o regime laminar.',
+      note: 'No tubo da água, Re = 29.900: o corante se mistura e o regime é turbulento.',
     });
   },
 };
@@ -3072,15 +3056,15 @@ const destilacao = {
     pin('Produto de fundo', c, [50, 0, 50], [35, 65], '#4053bb', [0]);
     step('Coluna e produtos', geral, [], {
       badge: 'R/Rmín = 1,5 · 11,7 estágios',
-      note: 'A coluna separa a carga em um produto de topo e outro de fundo.',
+      note: 'Siga a carga até a coluna; observe o destilado no topo e o produto de fundo.',
     });
     step('Perto do refluxo mínimo', detalhe, [[c, { fator: 1.05 }]], {
       badge: 'R/Rmín = 1,05 · 19,8 estágios',
-      note: 'Ao baixar o refluxo para 1,05·Rmín, a coluna precisa de 19,8 estágios teóricos.',
+      note: 'Na coluna, R/Rmín = 1,05 exige 19,8 estágios teóricos para a mesma separação.',
     });
     step('Refluxo alto', detalhe, [[c, { fator: 5 }]], {
       badge: 'R/Rmín = 5 · 7,68 estágios',
-      note: 'Com refluxo cinco vezes o mínimo, o cálculo mostra 7,68 estágios teóricos.',
+      note: 'Na coluna, R/Rmín = 5 reduz a exigência para 7,68 estágios teóricos.',
     });
   },
 };
@@ -3092,25 +3076,25 @@ const controle = {
   build({ part, pin, step }) {
     const c = part('pro-pid', { x: -20, params: { acao: 'P', Kc: 5, Ti: 60, Td: 10, sp: 55, carga: 40 } });
     const geral = { turn: -10, tilt: 76, zoom: 130 },
-      detalhe = { turn: -10, tilt: 76, zoom: 190, pan: [-0.16, 0.02] };
+      detalhe = { turn: -10, tilt: 76, zoom: 170, pan: [-0.04, 0.02] };
     pin('Controlador', c, [-115, 0, 76], [-65, 70], '#4053bb', [0]);
     pin('Válvula', c, [-115, 0, 189], [-30, -45], '#4053bb', [0]);
     pin('Sensor', c, [-66, 0, 82], [30, 115], '#4053bb', [0]);
     step('Proporcional, ganho baixo', geral, [], {
       badge: 'P · Kc = 5 · erro final = 4,3 %',
-      note: 'O sensor mede o nível e a ação P abre a válvula na medida do erro; o nível para abaixo do desejado.',
+      note: 'Observe sensor e nível: com P e Kc = 5, o nível termina 4,3% abaixo do desejado.',
     });
     step('Proporcional, ganho alto', detalhe, [[c, { acao: 'P', Kc: 20 }]], {
       badge: 'P · Kc = 20 · erro final = 1,2 %',
-      note: 'Aumentar o ganho reduz o erro, mas não o elimina, e o nível sobe demais antes de acomodar (sobressinal de 17 %).',
+      note: 'Com P e Kc = 20, o erro final cai a 1,2%, mas o nível passa 17% do alvo antes de baixar.',
     });
     step('Ação integral', detalhe, [[c, { acao: 'PI', Kc: 20 }]], {
       badge: 'PI · erro final = 0 % · acomoda em 175 s',
-      note: 'A integral acumula o erro até zerá-lo, mas o nível ainda ultrapassa e oscila.',
+      note: 'Com PI, o nível elimina o erro final, mas ultrapassa o alvo e oscila antes de estabilizar.',
     });
     step('Ação derivativa', detalhe, [[c, { acao: 'PID', Kc: 20 }]], {
       badge: 'PID · sobressinal 18 % → 5,5 % · 86 s',
-      note: 'A derivativa freia a subida: o nível quase não ultrapassa e acomoda na metade do tempo.',
+      note: 'Com PID, a derivativa reduz o sobressinal a 5,5% e a acomodação cai para 86 s.',
     });
   },
 };

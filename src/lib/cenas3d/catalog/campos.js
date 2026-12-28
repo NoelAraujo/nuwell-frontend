@@ -2555,18 +2555,21 @@ export default {
       hint: 'De uma carga ao dipolo',
       build({ part, step }) {
         const a = part('cam-cargas', { size: 140, params: { q1: 2, q2: 0 } });
+        const geral = { turn: -18, tilt: 58, zoom: 108, pan: [0, 0] };
         const detalhe = { turn: -18, tilt: 72, zoom: 150, pan: [0, 0.15] };
-        step('Carga positiva', detalhe, [], {
+        step('1. Uma carga', geral, [], {
           badge: 'q₁ = +2 nC',
-          note: 'As linhas saem da carga positiva e se afastam dela.',
+          note: 'A esfera vermelha é a carga positiva; as linhas de campo partem dela e se espalham pelo espaço.',
         });
-        step('Dipolo elétrico', detalhe, [[a, { q2: -2 }]], {
+        step('2. Dipolo elétrico', detalhe, [[a, { q2: -2 }]], {
           badge: 'F = 5,62 µN · atração',
-          note: 'Uma carga negativa cria um dipolo; as linhas passam de uma carga à outra.',
+          focus: [a],
+          note: 'Na região entre as esferas, as linhas ligam a carga positiva à negativa; as forças apontam uma para a outra.',
         });
-        step('Cargas de mesmo sinal', detalhe, [[a, { q2: 2, forcas: true }]], {
+        step('3. Mesmo sinal', detalhe, [[a, { q2: 2, forcas: true }]], {
           badge: 'F = 5,62 µN · repulsão',
-          note: 'Com sinais iguais, as linhas não conectam as cargas e a repulsão aparece.',
+          focus: [a],
+          note: 'Entre as duas cargas positivas, as linhas se afastam; as setas de força apontam para fora.',
         });
       },
     },
@@ -2577,22 +2580,26 @@ export default {
       build({ part, pin, step }) {
         const a = part('cam-inducao', { size: 104, params: { mov: 'parado', N: 100 } });
         pin('Galvanômetro', a, [110, -17, 60], [20, -50], '#4053bb', [0, 1, 2, 3]);
-        const detalhe = { turn: -14, tilt: 70, zoom: 140, pan: [0, 0] };
-        step('Fluxo constante', detalhe, [], {
+        const geral = { turn: -14, tilt: 58, zoom: 108, pan: [0, 0] };
+        const detalhe = { turn: -14, tilt: 70, zoom: 155, pan: [0, 0.08] };
+        step('1. Ímã parado', geral, [], {
           badge: 'εmáx = 0 mV',
-          note: 'Ímã e bobina estão parados; o galvanômetro fica em zero porque o fluxo não varia.',
+          note: 'O ímã e a bobina estão parados; observe o ponteiro do galvanômetro em zero.',
         });
-        step('Mover o ímã', detalhe, [[a, { mov: 'move' }]], {
+        step('2. Mover o ímã', detalhe, [[a, { mov: 'move' }]], {
           badge: 'εmáx = 68,8 mV',
-          note: 'Com 100 espiras, o movimento varia o fluxo e gera fem de pico de 68,8 mV.',
+          focus: [a],
+          note: 'A agulha do galvanômetro oscila quando o ímã vai e volta: a variação do fluxo gera fem de pico de 68,8 mV.',
         });
-        step('Aumentar espiras', detalhe, [[a, { mov: 'move', N: 300 }]], {
+        step('3. Mais espiras', detalhe, [[a, { mov: 'move', N: 300 }]], {
           badge: 'εmáx = 206 mV',
-          note: 'Com 300 espiras, a mesma variação de fluxo eleva a fem de pico para 206 mV.',
+          focus: [a],
+          note: 'A bobina passa de 100 para 300 espiras; a mesma oscilação do ponteiro corresponde agora a 206 mV de pico.',
         });
-        step('Inverter o polo', detalhe, [[a, { mov: 'move', N: 300, polo: 'sul' }]], {
+        step('4. Inverter o polo', detalhe, [[a, { mov: 'move', N: 300, polo: 'sul' }]], {
           badge: 'εmáx = 206 mV · sinal invertido',
-          note: 'A fem mantém pico de 206 mV, mas trocar o polo inverte seu sinal e o ponteiro.',
+          focus: [a],
+          note: 'Com o polo sul voltado para a bobina, a fem mantém 206 mV de pico e a agulha inverte o sentido.',
         });
       },
     },
@@ -2602,18 +2609,21 @@ export default {
       hint: 'O ângulo limite do vidro',
       build({ part, step }) {
         const a = part('cam-refracao', { size: 118, params: { n1: 'vidro', n2: 'ar', ang: 30 } });
-        const detalhe = { turn: -10, tilt: 82, zoom: 125, pan: [0, 0.18] };
-        step('Raio refratado', detalhe, [], {
+        const geral = { turn: -10, tilt: 58, zoom: 105, pan: [0, 0] };
+        const detalhe = { turn: -10, tilt: 78, zoom: 145, pan: [0, 0.16] };
+        step('1. Atravessa a interface', geral, [], {
           badge: 'θ = 30° < θc = 41,1°',
-          note: 'Do vidro para o ar, abaixo do ângulo limite, parte da luz atravessa a interface.',
+          note: 'No encontro dos meios, parte do raio sai do vidro para o ar; o ângulo incidente é menor que o limite.',
         });
-        step('Ângulo limite', detalhe, [[a, { n1: 'vidro', n2: 'ar', ang: 41 }]], {
-          badge: 'θc = 41,1° · θr = 85,7°',
-          note: 'Ao se aproximar do limite, o raio refratado segue junto à interface.',
+        step('2. Perto do ângulo limite', detalhe, [[a, { n1: 'vidro', n2: 'ar', ang: 41 }]], {
+          badge: 'θinc = 41° · θrefr = 85,7°',
+          focus: [a],
+          note: 'Observe o raio no ar, quase paralelo à interface: θinc = 41° e θrefr = 85,7°.',
         });
-        step('Reflexão total', detalhe, [[a, { n1: 'vidro', n2: 'ar', ang: 60 }]], {
-          badge: '60° > θc = 41,1°',
-          note: 'Acima do ângulo limite, a luz retorna ao vidro por reflexão total.',
+        step('3. Reflexão total', detalhe, [[a, { n1: 'vidro', n2: 'ar', ang: 60 }]], {
+          badge: 'θinc = 60° > θc = 41,1°',
+          focus: [a],
+          note: 'Acima do ângulo limite, não há raio transmitido no ar; o raio refletido retorna pelo vidro.',
         });
       },
     },
@@ -2623,18 +2633,21 @@ export default {
       hint: 'Aproxime o objeto da lente',
       build({ part, step }) {
         const a = part('cam-imagem', { size: 118, params: { f: 10, p: 15, h: 8 } });
-        const detalhe = { turn: -8, tilt: 80, zoom: 150, pan: [0, 0] };
-        step('Imagem real ampliada', detalhe, [], {
+        const geral = { turn: -8, tilt: 58, zoom: 108, pan: [0, 0] };
+        const detalhe = { turn: -8, tilt: 76, zoom: 150, pan: [0, 0.05] };
+        step('1. Projetor', geral, [], {
           badge: 'p = 15 cm · q = 30 cm · A = −2',
-          note: 'Com p = 15 cm e f = 10 cm, a imagem real fica invertida e duas vezes maior, a 30 cm.',
+          note: 'A seta invertida à direita da lente é a imagem real: fica a 30 cm e tem o dobro da altura do objeto.',
         });
-        step('Objeto no foco', detalhe, [[a, { p: 10 }]], {
+        step('2. Objeto no foco', detalhe, [[a, { p: 10 }]], {
           badge: 'p = f = 10 cm · q → ∞',
-          note: 'No foco, os raios emergem paralelos e a imagem se forma muito distante.',
+          focus: [a],
+          note: 'Com o objeto sobre o foco, os raios saem paralelos da lente; a imagem fica no infinito.',
         });
-        step('Imagem de lupa', detalhe, [[a, { p: 5 }]], {
+        step('3. Lupa', detalhe, [[a, { p: 5 }]], {
           badge: 'p = 5 cm · q = −10 cm · A = +2',
-          note: 'Dentro da distância focal, a imagem é virtual, direita e ampliada.',
+          focus: [a],
+          note: 'Com o objeto entre a lente e o foco, veja o prolongamento tracejado: a imagem virtual fica direita e ampliada.',
         });
       },
     },
@@ -2644,18 +2657,21 @@ export default {
       hint: 'Fótons energéticos liberam elétrons',
       build({ part, step }) {
         const a = part('cam-fotoeletrico', { size: 110, params: { lambda: 650, I: 100, V: 0 } });
-        const detalhe = { turn: -14, tilt: 74, zoom: 125, pan: [0, 0] };
-        step('Luz vermelha', detalhe, [], {
+        const geral = { turn: -14, tilt: 58, zoom: 105, pan: [0, 0] };
+        const detalhe = { turn: -14, tilt: 72, zoom: 145, pan: [0, 0.06] };
+        step('1. Fótons vermelhos', geral, [], {
           badge: 'Eγ = 1,91 eV < φ = 2,3 eV',
-          note: 'A luz vermelha de 650 nm fornece 1,91 eV por fóton, abaixo da função trabalho de 2,3 eV.',
+          note: 'Na placa de potássio, os fótons de 650 nm não liberam elétrons: 1,91 eV fica abaixo de φ = 2,3 eV.',
         });
-        step('Luz violeta', detalhe, [[a, { lambda: 400, I: 20 }]], {
+        step('2. Fótons violetas', detalhe, [[a, { lambda: 400, I: 20 }]], {
           badge: 'Eγ = 3,10 eV > φ = 2,3 eV',
-          note: 'A luz violeta tem fótons mais energéticos e libera elétrons.',
+          focus: [a],
+          note: 'A luz de 400 nm supera a função trabalho; observe elétrons saindo da placa e a corrente em 20%.',
         });
-        step('Mais intensidade', detalhe, [[a, { lambda: 400, I: 100 }]], {
+        step('3. Mais fótons', detalhe, [[a, { lambda: 400, I: 100 }]], {
           badge: '20% → 100%',
-          note: 'A intensidade passa a 100%; aumenta a corrente, mas não a energia do fóton (3,10 eV).',
+          focus: [a],
+          note: 'Com mais fótons por segundo, a corrente indicada sobe de 20% para 100%; cada fóton continua com 3,10 eV.',
         });
       },
     },
@@ -2665,17 +2681,20 @@ export default {
       hint: 'O eixo mantém a inclinação',
       build({ part, step }) {
         const a = part('cam-estacoes', { size: 124, params: { dia: 355 } });
-        const detalhe = { turn: -22, tilt: 68, zoom: 145, pan: [0, 0] };
-        step('Verão austral', detalhe, [], {
+        const geral = { turn: -22, tilt: 58, zoom: 105, pan: [0, 0] };
+        const detalhe = { turn: -22, tilt: 68, zoom: 140, pan: [0, 0] };
+        step('1. Verão no sul', geral, [], {
           badge: '21 de dezembro',
-          note: 'No verão austral, o hemisfério sul recebe luz mais direta e tem dias mais longos.',
+          note: 'Em 21 de dezembro, observe o eixo inclinado para o Sol: o hemisfério sul recebe luz mais direta.',
         });
-        step('Inverno austral', detalhe, [[a, { dia: 172 }]], {
+        step('2. Inverno no sul', detalhe, [[a, { dia: 172 }]], {
           badge: '21 de junho',
-          note: 'Do outro lado da órbita, com o eixo na mesma direção, é o hemisfério norte que recebe mais luz.',
+          focus: [a],
+          note: 'Em 21 de junho, o eixo mantém a direção; o hemisfério sul fica inclinado para longe do Sol e tem inverno.',
         });
-        step('Sem inclinação axial', detalhe, [[a, { dia: 172, eixo: 0 }]], {
-          note: 'Sem inclinação axial, a incidência fica igual ao longo do ano e não há estações.',
+        step('3. Eixo sem inclinação', detalhe, [[a, { dia: 172, eixo: 0 }]], {
+          focus: [a],
+          note: 'Com o eixo vertical, os dois hemisférios recebem iluminação equivalente; a duração do dia é 12 h e não há estações.',
         });
       },
     },

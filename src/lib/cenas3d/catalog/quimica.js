@@ -3021,38 +3021,38 @@ const cenas = [
         a = part('qui-vsepr', { ...base, x: -175, params: { forma: 'ax4' }, name: 'Metano' }),
         b = part('qui-vsepr', { ...base, x: 0, params: { forma: 'ax3e', pares: false }, name: 'Amônia' }),
         c = part('qui-vsepr', { ...base, x: 175, params: { forma: 'ax2e2', pares: false }, name: 'Água' });
-      const geral = { turn: -14, tilt: 74, zoom: 150 };
+      const geral = { turn: -14, tilt: 74, zoom: 110 };
       pin('CH₄ · 0 pares', a, [0, 0, 27], [-30, -90], '#4053bb', [0]);
       pin('NH₃ · 1 par', b, [0, 0, 29], [0, -90], '#4053bb', [0]);
       pin('H₂O · 2 pares', c, [0, 0, 42], [30, -90], '#4053bb', [0]);
       step('Três moléculas', geral, [], {
-        badge: '0, 1 e 2 pares isolados',
-        note: 'Só com as ligações desenhadas, não dá para ver por que o ângulo diminui de CH₄ para H₂O.',
+        badge: 'CH₄ · NH₃ · H₂O',
+        note: 'Compare as três moléculas inteiras: cada átomo central tem quatro regiões eletrônicas.',
       });
       step(
         'Pares isolados visíveis',
-        { turn: -14, tilt: 74, zoom: 150 },
+        { turn: -14, tilt: 74, zoom: 110 },
         [
           [b, { pares: true }],
           [c, { pares: true }],
         ],
         {
           focus: [a, b, c],
-          badge: 'Pares isolados → maior repulsão',
-          note: 'Os pares isolados ocupam mais espaço e empurram as ligações umas contra as outras.',
+          badge: 'NH₃: 1 par · H₂O: 2 pares',
+          note: 'Nos modelos de amônia e água, os pares isolados aparecem ao redor do átomo central.',
         },
       );
       step(
         'Ângulos menores',
-        { turn: -20, tilt: 65, zoom: 125, pan: [0, -0.08] },
+        { turn: -20, tilt: 65, zoom: 150, pan: [0, -0.08] },
         [
           [b, { pares: true }],
           [c, { pares: true }],
         ],
         {
           focus: [a, b, c],
-          badge: '109,5° > 106,7° > 104,5°',
-          note: 'Do metano à água, mais pares isolados acompanham ângulos de ligação menores.',
+          badge: 'AX₄ · AX₃E · AX₂E₂',
+          note: 'Observe as formas: tetraédrica, piramidal e angular. O modelo não mede ângulos.',
         },
       );
     },
@@ -3071,7 +3071,7 @@ const cenas = [
           params: { mol: 'acetileno', fixa: true },
           name: 'Acetileno',
         });
-      const geral = { turn: -18, tilt: 70, zoom: 130 };
+      const geral = { turn: -18, tilt: 70, zoom: 105 };
       pin('Ligação simples', a, [0, 0, 45], [0, -70], '#4053bb', [0]);
       pin('Ligação dupla', b, [0, 0, 48], [0, -70], '#4053bb', [0]);
       pin('Ligação tripla', c, [0, 0, 14], [0, -80], '#4053bb', [0]);
@@ -3082,7 +3082,7 @@ const cenas = [
       });
       step(
         'Ligações em palitos',
-        { turn: -18, tilt: 70, zoom: 125 },
+        { turn: -18, tilt: 70, zoom: 105 },
         [
           [a, { modelo: 'palito' }],
           [b, { modelo: 'palito' }],
@@ -3091,12 +3091,12 @@ const cenas = [
         {
           focus: [a, b, c],
           badge: '1,54 Å · 1,34 Å · 1,20 Å',
-          note: 'O modelo de palitos separa visualmente as ligações simples, duplas e triplas.',
+          note: 'Acompanhe a ligação entre os dois carbonos: um, dois e três bastões.',
         },
       );
       step(
         'Volume dos átomos',
-        { turn: -18, tilt: 70, zoom: 125 },
+        { turn: -18, tilt: 70, zoom: 105 },
         [
           [a, { modelo: 'cheio' }],
           [b, { modelo: 'cheio' }],
@@ -3105,7 +3105,7 @@ const cenas = [
         {
           focus: [a, b, c],
           badge: 'Modelo de espaço preenchido',
-          note: 'As nuvens mostram o volume ocupado pelos átomos, mas escondem parte das ligações.',
+          note: 'As esferas mostram o volume relativo dos átomos e deixam as ligações menos visíveis.',
         },
       );
     },
@@ -3119,22 +3119,22 @@ const cenas = [
         a = part('qui-celula', { ...base, x: -165, params: { rede: 'cs' }, name: 'Cúbica simples' }),
         b = part('qui-celula', { ...base, x: 0, params: { rede: 'ccc' }, name: 'CCC' }),
         c = part('qui-celula', { ...base, x: 165, params: { rede: 'cfc' }, name: 'CFC' });
-      const geral = { turn: -28, tilt: 68, zoom: 145 };
+      const geral = { turn: -28, tilt: 68, zoom: 105 };
       const todos = (p) => [a, b, c].map((o) => [o, p]);
       step('Átomos na célula', geral, todos({ modo: 'bola' }), {
         focus: [a, b, c],
         badge: '1 · 2 · 4 átomos/célula',
         note: 'CS tem 1 átomo; CCC, 2; CFC, 4. No modo bola, localize os átomos nos vértices e no interior.',
       });
-      step('Frações ocupadas', { turn: -28, tilt: 68, zoom: 135 }, todos({ modo: 'corte' }), {
+      step('Frações ocupadas', { turn: -28, tilt: 68, zoom: 105 }, todos({ modo: 'corte' }), {
         focus: [a, b, c],
         badge: '52,4% · 68% · 74%',
-        note: 'O corte mostra a fração ocupada: CS 52,4%, CCC 68% e CFC 74%.',
+        note: 'Compare o volume das esferas dentro das três células; os valores estão no cartão.',
       });
-      step('Repetição no cristal', { turn: -28, tilt: 68, zoom: 125 }, todos({ n: 2 }), {
+      step('Repetição no cristal', { turn: -28, tilt: 68, zoom: 105 }, todos({ n: 2 }), {
         focus: [a, b, c],
         badge: 'Repetição 2 × 2 × 2',
-        note: 'A repetição da célula mostra como o arranjo local se prolonga no cristal.',
+        note: 'Veja como as células se repetem em todas as direções para formar o cristal.',
       });
     },
   },
@@ -3144,25 +3144,25 @@ const cenas = [
     hint: 'Ponto final com fenolftaleína',
     build({ part, pin, step }) {
       const a = part('qui-titulacao', { size: 115, params: { V: 0 } });
-      const geral = { turn: -12, tilt: 76, zoom: 115, pan: [0, 0.09] },
-        detalhe = { turn: -12, tilt: 76, zoom: 115, pan: [0, 0.09] };
+      const geral = { turn: -12, tilt: 76, zoom: 100, pan: [0, 0.09] },
+        detalhe = { turn: -12, tilt: 76, zoom: 100, pan: [0, 0.09] };
       pin('NaOH', a, [-72, 0, 205], [-70, -30], '#4053bb', [0]);
       pin('HCl + indicador', a, [-72, -10, 24], [-60, 70], '#4053bb', [0]);
       step('Solução e titulante', geral, [], {
         badge: '0 mL · pH 1',
-        note: 'A base entra no ácido até o indicador revelar a mudança de pH.',
+        note: 'Observe o frasco e a escala: a amostra começa ácida, antes da adição de NaOH.',
       });
       step('Antes do ponto final', detalhe, [[a, { V: 24 }]], {
         badge: '24 mL · pH 2,69',
-        note: 'Com 24 mL de base, a solução ainda está ácida e o indicador permanece incolor.',
+        note: 'No frasco, 24 mL de NaOH ainda deixam a solução ácida e incolor.',
       });
       step('Viragem do indicador', detalhe, [[a, { V: 25.1 }]], {
         badge: '25,1 mL · pH 10,3',
-        note: 'Após a viragem, 25,1 mL de base deixam o indicador rosa e o pH básico.',
+        note: 'Compare com a etapa anterior: 25,1 mL deixam a amostra rosa e básica.',
       });
       step('Base em excesso', detalhe, [[a, { V: 40 }]], {
         badge: '40 mL · pH 12,4',
-        note: 'Com 40 mL, o excesso de base mantém a solução rosa e o pH fortemente básico.',
+        note: 'A escala e a amostra mostram o efeito do excesso: 40 mL, pH 12,4 e cor rosa.',
       });
     },
   },
@@ -3172,19 +3172,19 @@ const cenas = [
     hint: 'Elétrons e ponte salina',
     build({ part, step }) {
       const a = part('qui-pilha', { size: 125, lift: -125, params: { ponte: false } });
-      const geral = { turn: -10, tilt: 74, zoom: 135 },
-        detalhe = { turn: -10, tilt: 74, zoom: 130 };
+      const geral = { turn: -10, tilt: 74, zoom: 105 },
+        detalhe = { turn: -10, tilt: 74, zoom: 105 };
       step('Duas semicélulas', geral, [], {
         badge: 'Ponte ausente · 0 V',
-        note: 'A pilha separa a oxidação do zinco da redução dos íons cobre.',
+        note: 'Localize os dois eletrodos e as soluções: zinco à esquerda, cobre à direita.',
       });
       step('Ponte salina conecta', detalhe, [[a, { ponte: true }]], {
         badge: 'E = 1,10 V · Zn → Zn²⁺ + 2 e⁻',
-        note: 'A ponte conduz íons entre as semicélulas; observe o caminho e a tensão de 1,10 V.',
+        note: 'A ponte agora liga as soluções. A leitura da pilha passa de circuito aberto a 1,10 V.',
       });
       step('Concentração dos íons', detalhe, [[a, { ponte: true, cDir: 0.01 }]], {
         badge: '0,01 mol/L · E = 1,04 V',
-        note: 'Reduzir Cu²⁺ de 1 para 0,01 mol/L baixa o potencial da pilha para 1,04 V.',
+        note: 'A solução de cobre fica mais diluída; confira a concentração e a tensão no visor.',
       });
     },
   },
@@ -3197,29 +3197,29 @@ const cenas = [
         a = part('qui-estados', { ...base, x: -150, params: { T: -20 }, name: 'Gelo' }),
         b = part('qui-estados', { ...base, x: 0, params: { T: 25 }, name: 'Água líquida' }),
         c = part('qui-estados', { ...base, x: 150, params: { T: 120 }, name: 'Vapor' });
-      const geral = { turn: -16, tilt: 74, zoom: 145 },
-        detalhe = { turn: -16, tilt: 74, zoom: 145 };
+      const geral = { turn: -16, tilt: 74, zoom: 105 },
+        detalhe = { turn: -16, tilt: 74, zoom: 150 };
       pin('Sólido', a, [0, 0, 112], [0, -50], '#4053bb', [0]);
       pin('Líquido', b, [0, 0, 112], [0, -50], '#4053bb', [0]);
       pin('Gasoso', c, [0, 0, 112], [0, -50], '#4053bb', [0]);
       step('Três temperaturas', geral, [], {
         badge: 'Sólido · líquido · gasoso',
-        note: 'Compare a organização e o movimento das moléculas nos três estados da água.',
+        note: 'Compare os três recipientes: partículas ordenadas, próximas e bem afastadas.',
       });
       step('Gelo a −20 °C', detalhe, [], {
         focus: [a],
         badge: '−20 °C · sólido',
-        note: 'A −20 °C, as moléculas da amostra vibram em posições próximas e ordenadas.',
+        note: 'No recipiente à esquerda, as moléculas ficam próximas e ordenadas: é gelo.',
       });
       step('Água a 25 °C', detalhe, [], {
         focus: [b],
         badge: '25 °C · líquido',
-        note: 'A 25 °C, as moléculas ficam próximas, mas podem se deslocar umas em relação às outras.',
+        note: 'No recipiente central, as moléculas próximas mudam de posição: é água líquida.',
       });
       step('Vapor a 120 °C', detalhe, [], {
         focus: [c],
         badge: '120 °C · vapor',
-        note: 'A 120 °C, as moléculas da amostra ficam mais afastadas e ocupam todo o recipiente.',
+        note: 'No recipiente à direita, as moléculas estão afastadas: é vapor de água.',
       });
     },
   },

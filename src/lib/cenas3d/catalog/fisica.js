@@ -1811,20 +1811,23 @@ const scenes = [
     build({ part, pin, step }) {
       const a = part('fis-pendulo', { x: -90, params: { L: 0.5 } }),
         b = part('fis-pendulo', { x: 90, params: { L: 2 } });
-      const detalhe = { turn: -20, tilt: 72, zoom: 180, pan: [0, 0.06] };
+      const detalhe = { turn: -20, tilt: 72, zoom: 125, pan: [0, 0.06] };
       pin('Curto', a, [0, 0, 160], [-45, -45], '#4053bb', [0]);
       pin('Longo', b, [0, 0, 160], [45, -45], '#4053bb', [0]);
       step('Períodos diferentes', detalhe, [], {
         badge: 'T₀,₅ = 1,43 s · T₂ = 2,86 s',
-        note: 'A montagem compara 0,5 m e 2 m: quadruplicar L dobra T, de 1,43 s para 2,86 s.',
+        focus: [a, b],
+        note: 'Compare os dois pêndulos e suas leituras: L = 0,5 m dá T = 1,43 s; L = 2 m dá T = 2,86 s.',
       });
       step('Igualar comprimentos', detalhe, [[a, { L: 2 }]], {
         badge: 'T₁ = T₂ = 2,86 s',
-        note: 'Como T ∝ √L, quadruplicar L dobra o período; ambos agora marcam 2,86 s.',
+        focus: [a, b],
+        note: 'Aumentar L de 0,5 m para 2 m dobra T; agora as duas leituras coincidem em 2,86 s.',
       });
       step('Comprimento intermediário', detalhe, [[a, { L: 1 }]], {
         badge: 'T₁ = 2,02 s · T₂ = 2,86 s',
-        note: 'Com L₁ = 1 m, seu período é 2,02 s; o pêndulo de 2 m mantém 2,86 s.',
+        focus: [a, b],
+        note: 'Compare as leituras: o pêndulo ajustado para 1 m marca 2,02 s; o de 2 m segue em 2,86 s.',
       });
     },
   },
@@ -1836,12 +1839,13 @@ const scenes = [
       const a = part('fis-plano-inclinado', { x: -110, params: { ang: 15, muE: 0.5, muC: 0.3 } }),
         b = part('fis-plano-inclinado', { x: 110, params: { ang: 15, muE: 0, muC: 0 } });
       const geral = { turn: -14, tilt: 76, zoom: 130 },
-        detalhe = { turn: -14, tilt: 76, zoom: 190 };
+        detalhe = { turn: -14, tilt: 76, zoom: 125 };
       pin('Com atrito', a, [0, 0, 0], [-45, 55], '#4053bb', [0, 1, 2]);
       pin('Sem atrito', b, [0, 0, 0], [45, 55], '#4053bb', [0, 1, 2]);
-      step('Atrito e inclinação', { ...geral, zoom: 150 }, [], {
+      step('Atrito e inclinação', { ...geral, zoom: 125 }, [], {
         badge: 'θc = arctan(0,5) = 26,6°',
-        note: 'Com μe = 0,5, o bloco na rampa rugosa começa a deslizar acima de 26,6°.',
+        focus: [a, b],
+        note: 'Compare os blocos nas duas rampas: o rugoso fica parado até passar de θc = 26,6°; o liso desliza.',
       });
       step(
         'Ângulo quase crítico',
@@ -1850,7 +1854,11 @@ const scenes = [
           [a, { ang: 26 }],
           [b, { ang: 26 }],
         ],
-        { badge: '26° < θc = 26,6°', note: 'A rampa mostra 26°; o bloco rugoso ainda não atingiu θc = 26,6°.' },
+        {
+          badge: '26° < θc = 26,6°',
+          focus: [a, b],
+          note: 'Na rampa rugosa, 26° ainda fica abaixo de θc = 26,6° e o bloco permanece parado; o liso desliza.',
+        },
       );
       step(
         'Acima do limite',
@@ -1859,7 +1867,11 @@ const scenes = [
           [a, { ang: 40 }],
           [b, { ang: 40 }],
         ],
-        { badge: '40° > 26,6°', note: 'A 40°, ambos deslizam; a inclinação supera o limite da rampa rugosa.' },
+        {
+          badge: '40° > 26,6°',
+          focus: [a, b],
+          note: 'A 40°, ambos os blocos deslizam: o ângulo passou do limite da rampa rugosa.',
+        },
       );
     },
   },
@@ -1873,11 +1885,11 @@ const scenes = [
         b = part('fis-colisao', { y: -115, params: { ...start, tipo: 'inelastica' } });
       pin('Elástica', a, [-126, 0, 20], [-60, -30], '#4053bb', [0]);
       pin('Inelástica', b, [-126, 0, 20], [-40, -30], '#4053bb', [0]);
-      const detalhe = { turn: -12, tilt: 60, zoom: 180 };
+      const detalhe = { turn: -12, tilt: 60, zoom: 130 };
       step('Massas iguais', detalhe, [], {
-        badge: 'p = 3 kg·m/s · Ec: 2,25 → 2,25 / 1,125 J',
+        badge: 'p = 3 kg·m/s · Ec elástica: 2,25 → 2,25 J · inelástica: 2,25 → 1,13 J',
         focus: [a, b],
-        note: 'A montagem compara os choques: no elástico saem a 0 e 1,5 m/s; no inelástico, 0,75 m/s juntos.',
+        note: 'Compare as velocidades finais nos dois trilhos: 0 e 1,5 m/s no elástico; 0,75 m/s para ambos no inelástico.',
       });
       step(
         'Alvo mais pesado',
@@ -1887,8 +1899,9 @@ const scenes = [
           [b, { m2: 5, m1: 1 }],
         ],
         {
-          badge: 'p = 1,5 kg·m/s · Ec: 1,125 / 0,188 J',
-          note: 'Com massas de 1 e 5 kg, saem a −1 e 0,5 m/s no elástico; no inelástico, juntos a 0,25 m/s.',
+          badge: 'p = 1,5 kg·m/s · Ec elástica: 1,13 → 1,13 J · inelástica: 1,13 → 0,188 J',
+          focus: [a, b],
+          note: 'Com massas de 1 e 5 kg, compare as velocidades finais: −1 e 0,5 m/s no elástico; 0,25 m/s juntos no inelástico.',
         },
       );
       step(
@@ -1899,8 +1912,9 @@ const scenes = [
           [b, { v2: -1.5 }],
         ],
         {
-          badge: 'p = 0 · Ec: 4,5 → 4,5 / 0 J',
-          note: 'Com velocidades opostas, o elástico rebate a 1,5 m/s e mantém 4,5 J; no inelástico, param e perdem tudo.',
+          badge: 'p = 0 · Ec elástica: 4,5 → 4,5 J · inelástica: 4,5 → 0 J',
+          focus: [a, b],
+          note: 'Com velocidades opostas, veja os carrinhos: no elástico, cada um rebate a 1,5 m/s; no inelástico, ambos param.',
         },
       );
     },
@@ -1920,21 +1934,21 @@ const scenes = [
         return o;
       });
       const pour = (liquido) => all.map((o) => [o, { liquido }]);
-      const detalhe = { turn: -10, tilt: 76, zoom: 145, pan: [0, 0] };
+      const detalhe = { turn: -10, tilt: 76, zoom: 125, pan: [0, 0] };
       step('Flutuação na água', { ...detalhe, pan: [0, 0] }, [], {
         focus: all,
         badge: 'Água: ρ = 1000 kg/m³',
-        note: 'A montagem compara cortiça, gelo e ferro na água; só os corpos menos densos que 1 000 kg/m³ flutuam.',
+        note: 'Compare os três corpos na água: cortiça e gelo flutuam; o ferro, mais denso que 1 000 kg/m³, afunda.',
       });
       step('Gelo afunda no óleo', { ...detalhe, pan: [0, 0] }, pour('oleo'), {
         focus: all,
         badge: 'ρgelo = 917 > ρóleo = 900 kg/m³',
-        note: 'Como ρgelo = 917 kg/m³ supera ρóleo = 900 kg/m³, o gelo afunda.',
+        note: 'Observe o gelo no óleo: ρgelo = 917 kg/m³ supera ρóleo = 900 kg/m³, então ele afunda.',
       });
       step('Ferro flutua', { ...detalhe, pan: [0, 0] }, pour('mercurio'), {
         focus: all,
         badge: 'ρHg = 13 600 kg/m³',
-        note: 'No mercúrio, até o ferro flutua porque o líquido é mais denso.',
+        note: 'Observe o ferro no mercúrio: ρferro ≈ 7 870 kg/m³ < ρHg = 13 600 kg/m³, então flutua.',
       });
     },
   },
@@ -1945,21 +1959,21 @@ const scenes = [
     build({ part, pin, step }) {
       const a = part('fis-interferencia', { size: 110 });
       pin('Eixo central', a, [0, 70, 28], [0, -80]);
-      const detalhe = { turn: -18, tilt: 52, zoom: 190 };
+      const detalhe = { turn: -18, tilt: 52, zoom: 150 };
       step('Fontes em fase', { ...detalhe, pan: [0, 0] }, [], {
         phase: 'in',
         badge: 'Δφ = 0',
-        note: 'As duas fontes estão em fase; observe o reforço no eixo e as linhas vermelhas de cancelamento.',
+        note: 'Na superfície, procure o reforço sobre o eixo entre as fontes e as linhas nodais vermelhas ao redor.',
       });
       step('Oposição de fase', { ...detalhe, pan: [0, 0] }, [[a, { fase: 180 }]], {
         phase: 'out',
         badge: 'Δφ = π',
-        note: 'A oposição de fase transforma reforço em cancelamento no eixo.',
+        note: 'Com Δφ = π, observe o eixo entre as fontes: o reforço da etapa anterior vira cancelamento.',
       });
       step('Encurtar a onda', { ...detalhe, pan: [0, 0] }, [[a, { lambda: 3, fase: 180 }]], {
         phase: 'out',
         badge: 'λ = 3 cm · Δφ = π',
-        note: 'Com menor comprimento de onda, as linhas de interferência ficam mais próximas.',
+        note: 'Com λ = 3 cm, as linhas nodais vermelhas ficam mais próximas; compare o espaçamento com a etapa anterior.',
       });
     },
   },
@@ -1970,18 +1984,22 @@ const scenes = [
     build({ part, step }) {
       const a = part('fis-gas', { size: 100 }),
         view = { turn: -10, tilt: 78, zoom: 160 };
-      const detalhe = { ...view, zoom: 185, pan: [0, 0.06] };
+      const detalhe = { ...view, zoom: 145, pan: [0, 0.06] };
       step('Estado inicial', detalhe, [], {
         badge: 'P₀ = 99,8 kPa',
-        note: 'O cilindro e o gráfico mostram o estado inicial: V = 25 L, T = 300 K e P = 99,8 kPa.',
+        note: 'Leia o estado inicial no cilindro e no gráfico: V = 25 L, T = 300 K e P = 99,8 kPa.',
       });
       step('Metade do volume', detalhe, [[a, { V: 12.5 }]], {
         badge: 'P = 200 kPa',
-        note: 'Reduzir o volume à metade eleva a pressão de 99,8 para 200 kPa.',
+        note: 'A temperatura fica em 300 K; reduzir V de 25 L para 12,5 L eleva P de 99,8 para 200 kPa.',
+      });
+      step('Restaurar o volume', detalhe, [[a, { V: 25 }]], {
+        badge: 'V = 25 L · T = 300 K · P = 99,8 kPa',
+        note: 'Mantendo T = 300 K, o volume volta a 25 L e a pressão retorna a 99,8 kPa.',
       });
       step('Dobrar a temperatura', detalhe, [[a, { T: 600 }]], {
         badge: 'V = 25 L · T = 600 K · P = 200 kPa',
-        note: 'O volume retorna a 25 L enquanto T dobra de 300 para 600 K; P sobe de 99,8 para 200 kPa.',
+        note: 'Com V fixo em 25 L, dobrar T de 300 K para 600 K dobra P de 99,8 para 200 kPa.',
       });
     },
   },

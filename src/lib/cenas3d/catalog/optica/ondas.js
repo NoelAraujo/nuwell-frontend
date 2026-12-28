@@ -959,25 +959,36 @@ const cenaMalus = {
     const pol = part('opt-polarizador', { x: -50, y: 0, lift: 0, params: { eixo: 0 } });
     const meter = part('opt-medidor', { x: 70, y: 0, lift: 0, params: { ref: 5 } });
     const overview = { turn: 0, tilt: 62, zoom: 135 };
-    const close = { turn: -35, tilt: 58, zoom: 330, pan: [-0.05, 0] };
-    step('Montagem: polarização', overview, [[pol, { eixo: 0 }]], {
+    const camMedidor = { turn: -35, tilt: 58, zoom: 330, pan: [-0.05, 0] };
+    const camPolarizador = { turn: -28, tilt: 58, zoom: 285, pan: [-0.12, 0.02] };
+    step('1. Montagem: polarização', overview, [[pol, { eixo: 0 }]], {
       badge: 'P₀ = 5 mW',
-      note: 'O analisador controla quanta potência chega ao medidor.',
+      note: 'A luz atravessa o polarizador e chega ao medidor. Vamos acompanhar a potência no visor.',
     });
-    step('Eixos paralelos', close, [[pol, { eixo: 0 }]], {
+    step('2. Antes: eixos paralelos', camMedidor, [[pol, { eixo: 0 }]], {
       badge: '0° · 5 mW',
-      focus: [pol, meter],
-      note: 'A 0°, os eixos paralelos transmitem 5 mW ao visor.',
+      focus: [meter],
+      note: 'No visor do medidor, os eixos paralelos deixam passar os 5 mW do laser.',
     });
-    step('Eixo analisador: 60°', close, [[pol, { eixo: 60 }]], {
+    step('3. Gire o analisador', camPolarizador, [[pol, { eixo: 60 }]], {
       badge: '1,25 mW · cos² 60° = 0,25',
-      focus: [pol, meter],
-      note: 'A 60°, Malus prevê um quarto da potência de entrada no medidor.',
+      focus: [pol],
+      note: 'Gire o eixo do polarizador até 60°: a componente transmitida cai para um quarto.',
     });
-    step('Eixos cruzados', close, [[pol, { eixo: 90 }]], {
-      badge: '90° · ≈ 0 mW',
-      focus: [pol, meter],
-      note: 'A 90°, os eixos cruzados extinguem a luz; o medidor fica sem leitura.',
+    step('4. Depois: potência transmitida', camMedidor, [[pol, { eixo: 60 }]], {
+      badge: '5 → 1,25 mW',
+      focus: [meter],
+      note: 'Na mesma vista do visor, a leitura cai de 5 mW para 1,25 mW.',
+    });
+    step('5. Cruze os eixos', camPolarizador, [[pol, { eixo: 90 }]], {
+      badge: '60° → 90°',
+      focus: [pol],
+      note: 'Gire o analisador até 90°: os eixos ficam perpendiculares e quase toda a luz é bloqueada.',
+    });
+    step('6. Depois: eixos cruzados', camMedidor, [[pol, { eixo: 90 }]], {
+      badge: '90° · sem luz no sensor',
+      focus: [meter],
+      note: 'No mesmo medidor, não chega luz suficiente para formar uma leitura quando os eixos ficam cruzados.',
     });
   },
 };
@@ -997,20 +1008,21 @@ const cenaYoung = {
     const slit = part('opt-fenda', { x: -120, y: 0, lift: 0, params: { tipo: 'dupla', largura: 80, distancia: 250 } });
     const screen = part('opt-anteparo', { x: 280, y: 0, lift: 0, params: { ampliacao: 28, grade: true } });
     const overview = { turn: -50, tilt: 62, zoom: 125 };
-    const cam = { turn: -90, tilt: 82, zoom: 145, pan: [0.12, 0.02] };
+    const camAnteparo = { turn: -90, tilt: 82, zoom: 210, pan: [0.12, 0.02] };
+    const camLaser = { turn: -35, tilt: 62, zoom: 190, pan: [0.68, -0.2] };
     step(
-      'Montagem: dupla fenda',
+      '1. Montagem: dupla fenda',
       overview,
       [
         [laser, { lambda: '633' }],
         [slit, { distancia: 250 }],
-        [screen, { ampliacao: 12 }],
+        [screen, { ampliacao: 28 }],
       ],
-      { badge: 'd = 250 µm', note: 'A dupla fenda cria franjas no anteparo; a ampliação torna o padrão visível.' },
+      { badge: 'd = 250 µm · λ = 633 nm', note: 'A luz vermelha atravessa as duas fendas e forma franjas no anteparo.' },
     );
     step(
-      'Franjas vermelhas',
-      cam,
+      '2. Antes: franjas vermelhas',
+      camAnteparo,
       [
         [laser, { lambda: '633' }],
         [slit, { distancia: 250 }],
@@ -1019,31 +1031,31 @@ const cenaYoung = {
       {
         badge: 'Δy = 1,01 mm',
         focus: [screen],
-        note: 'Com 633 nm, as franjas ficam separadas por 1,01 mm no anteparo.',
+        note: 'Na grade do anteparo, a distância entre franjas vermelhas é 1,01 mm.',
       },
     );
     step(
-      'Troca para verde',
-      overview,
+      '3. Troque o comprimento de onda',
+      camLaser,
       [
         [laser, { lambda: '532' }],
         [slit, { distancia: 250 }],
         [screen, { ampliacao: 28 }],
       ],
-      { badge: 'λ: 633 → 532 nm', note: 'O comprimento de onda cai; por isso o espaçamento das franjas diminui.' },
+      { badge: 'λ: 633 → 532 nm', focus: [laser], note: 'Mude apenas o laser: a luz passa de vermelha (633 nm) para verde (532 nm).' },
     );
     step(
-      'Franjas verdes',
-      cam,
+      '4. Depois: franjas verdes',
+      camAnteparo,
       [
         [laser, { lambda: '532' }],
         [slit, { distancia: 250 }],
         [screen, { ampliacao: 28 }],
       ],
       {
-        badge: 'Δy = 0,85 mm',
+        badge: 'Δy = 0,851 mm',
         focus: [screen],
-        note: 'Na mesma tela, 532 nm reduz o espaçamento para 0,85 mm.',
+        note: 'Na mesma grade, o espaçamento agora é 0,851 mm: as franjas verdes ficam mais próximas.',
       },
     );
   },
@@ -1057,56 +1069,57 @@ const cenaRede = {
     bancada(part);
     part('opt-luz-branca', { x: -320, y: 0, lift: 0, params: { ligado: true, raios: 1, largura: 2 } });
     const grating = part('opt-rede', { x: -80, y: 0, lift: 0, params: { linhas: 300 } });
-    const screen = part('opt-anteparo', { x: 170, y: 0, lift: 0, params: { ampliacao: 1, grade: true } });
-    const cam = { turn: -75, tilt: 50, zoom: 260, pan: [0, 0.2] };
+    const screen = part('opt-anteparo', { x: 170, y: 0, lift: -30, size: 120, params: { ampliacao: 2, grade: true } });
+    const camAnteparo = { turn: -64, tilt: 68, zoom: 280, pan: [-0.23, 0.24] };
+    const camRede = { turn: -50, tilt: 58, zoom: 285, pan: [-0.08, 0.02] };
     step(
-      'Montagem: luz e rede',
+      '1. Montagem: luz e rede',
       view(-50, 125),
       [
         [grating, { linhas: 100 }],
-        [screen, { ampliacao: 1 }],
+        [screen, { ampliacao: 2 }],
       ],
       {
         badge: '100 linhas/mm',
-        note: 'A rede separa a luz branca: o centro continua branco e as cores se abrem dos dois lados.',
+        note: 'A luz branca incide na rede; observe no anteparo a faixa central e as ordens coloridas.',
       },
     );
     step(
-      'Ordem em 100 linhas',
-      cam,
+      '2. Antes: espectro na tela',
+      camAnteparo,
       [
         [grating, { linhas: 100 }],
-        [screen, { ampliacao: 1 }],
+        [screen, { ampliacao: 2 }],
       ],
       {
-        badge: 'd = 10 µm',
+        badge: 'd = 10 µm · ordem 1: 2,35°–3,73°',
         focus: [screen],
-        note: 'Com 100 linhas/mm, a primeira ordem colorida cabe inteira na tela.',
+        note: 'Na tela, cada ordem abre do violeta ao vermelho; a rede tem passo de 10 µm.',
       },
     );
     step(
-      'Mais linhas na rede',
-      view(-50, 125),
+      '3. Aumente as linhas por milímetro',
+      camRede,
       [
         [grating, { linhas: 150 }],
-        [screen, { ampliacao: 1 }],
+        [screen, { ampliacao: 2 }],
       ],
       {
         badge: '100 → 150 linhas/mm',
-        note: 'Mais linhas por milímetro aumentam a separação angular das cores.',
+        note: 'Aumente a densidade da rede de 100 para 150 linhas/mm; as cores desviam mais.',
       },
     );
     step(
-      'Ordem em 150 linhas',
-      cam,
+      '4. Depois: espectro na tela',
+      camAnteparo,
       [
         [grating, { linhas: 150 }],
-        [screen, { ampliacao: 1 }],
+        [screen, { ampliacao: 2 }],
       ],
       {
-        badge: 'd = 6,67 µm',
+        badge: 'd = 6,67 µm · ordem 1: 3,53°–5,6°',
         focus: [screen],
-        note: 'Com 150 linhas/mm, a primeira ordem se afasta e continua inteira na tela.',
+        note: 'Na mesma tela, a primeira ordem abre mais: seus extremos passam de 2,35°–3,73° para 3,53°–5,60°.',
       },
     );
   },
@@ -1129,16 +1142,17 @@ const cenaMichelson = {
       params: { giro: -90, inclinacao: 0.04 },
     });
     const screen = part('opt-anteparo', { x: 0, y: -150, lift: 0, turn: 90, params: { ampliacao: 28, grade: true } });
-    const overview = { turn: 150, tilt: 62, zoom: 100 };
-    const cam = { turn: 160, tilt: 65, zoom: 250, pan: [0, 0.05] };
+    const overview = { turn: 150, tilt: 62, zoom: 110 };
+    const camAnteparo = { turn: 160, tilt: 65, zoom: 250, pan: [0, 0.05] };
+    const camEspelho = { turn: 68, tilt: 58, zoom: 245, pan: [0.02, 0.05] };
     pin('Espelho móvel', mobile, [0, 0, 84], [-50, -30], '#ee7d2b', [0, 2]);
-    step('Dois braços', overview, [[mobile, { deslocamento: 0 }]], {
+    step('1. Montagem: dois braços', overview, [[mobile, { deslocamento: 0 }], [screen, { ampliacao: 28 }]], {
       badge: 'λ = 633 nm',
-      note: 'O divisor reúne os feixes refletidos; o anteparo mostra a interferência.',
+      note: 'O divisor envia luz pelos dois braços e os reúne; acompanhe o padrão no anteparo.',
     });
     step(
-      'Faixa clara no centro',
-      cam,
+      '2. Antes: faixa clara no centro',
+      camAnteparo,
       [
         [mobile, { deslocamento: 0 }],
         [screen, { ampliacao: 28 }],
@@ -1147,17 +1161,17 @@ const cenaMichelson = {
         badge: 'Recuo = 0 nm',
         phase: 'in',
         focus: [screen],
-        note: 'Com braços iguais, as ondas somam no centro: a cruz da grade cai sobre uma faixa clara.',
+        note: 'No centro da grade do anteparo, as ondas chegam em fase e formam uma faixa clara.',
       },
     );
-    step('Recuo do espelho', overview, [[mobile, { deslocamento: 158.25 }]], {
-      badge: 'Δd = 158 nm · ΔOPL = 316,5 nm',
+    step('3. Recuo do espelho móvel', camEspelho, [[mobile, { deslocamento: 158.25 }]], {
+      badge: 'Δd = 158,25 nm → ΔOPL = 316,5 nm',
       focus: [mobile],
-      note: 'O caminho de ida e volta aumenta duas vezes o recuo do espelho.',
+      note: 'Recuar o espelho 158,25 nm aumenta o caminho de ida e volta em 316,5 nm (λ/2).',
     });
     step(
-      'Faixa escura no centro',
-      cam,
+      '4. Depois: faixa escura no centro',
+      camAnteparo,
       [
         [mobile, { deslocamento: 158.25 }],
         [screen, { ampliacao: 28 }],
@@ -1166,7 +1180,7 @@ const cenaMichelson = {
         badge: 'ΔOPL ≈ λ/2',
         phase: 'out',
         focus: [screen],
-        note: 'Meia onda de diferença desloca o padrão meia franja: no mesmo ponto agora há uma faixa escura.',
+        note: 'Na mesma posição da grade, o centro passou de claro a escuro após o recuo de λ/2 no caminho óptico.',
       },
     );
   },
