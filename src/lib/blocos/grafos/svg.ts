@@ -1,5 +1,5 @@
 import { nomeVertice, textoAresta } from './nomes.ts';
-import { temaClaro, corVertice, contrastText, type TemaGrafo } from './tema.ts';
+import { apagar, temaClaro, corVertice, contrastText, type TemaGrafo } from './tema.ts';
 import { type DadosGrafos, type QuadroGrafo, type VisualGrafo } from '../../grafos/tipos.ts';
 import { quadrosGrafo } from '../../grafos/algoritmos.ts';
 
@@ -115,7 +115,7 @@ export function renderizarGrafoSvg(
     const dy = v.y - u.y;
     const len = Math.hypot(dx, dy);
     if (len < 1) return;
-    const cor = opcoes.visual?.edges?.[i] || (ativos.has(i) ? tema.ativo : percorridas.has(i) ? tema.visitado : a.cor || tema.aresta);
+    const cor = opcoes.visual?.edges?.[i] || (ativos.has(i) ? tema.ativo : percorridas.has(i) ? tema.visitado : quadro ? apagar(a.cor || tema.aresta, tema, 0.3) : a.cor || tema.aresta);
     const opacidade = dim.has(idxDe) || dim.has(idxPara) ? 0.2 : 1;
     const offset = dados.dirigido && pares.has(JSON.stringify([a.para, a.de])) ? 8 : 0;
     const end = len - v.r - 3;
@@ -125,7 +125,7 @@ export function renderizarGrafoSvg(
         `<g opacity="${opacidade}" transform="translate(${u.x.toFixed(1)} ${u.y.toFixed(1)}) rotate(${ang.toFixed(1)}) translate(0 ${offset})">`,
       );
       partes.push(
-        `<line x1="${(u.r - 2).toFixed(1)}" x2="${end.toFixed(1)}" stroke="${esc(cor)}" stroke-width="${ativos.has(i) || percorridas.has(i) ? 5 : 2.8}" stroke-linecap="round"/>`,
+        `<line x1="${(u.r - 2).toFixed(1)}" x2="${end.toFixed(1)}" stroke="${esc(cor)}" stroke-width="${ativos.has(i) || percorridas.has(i) ? 6.5 : quadro ? 2 : 2.8}" stroke-linecap="round"/>`,
       );
       if (dados.dirigido) {
         partes.push(`<path d="M${end.toFixed(1)} 0l-13 -6.5v13Z" fill="${esc(cor)}"/>`);
@@ -148,7 +148,7 @@ export function renderizarGrafoSvg(
     const p = pontos.get(v.id);
     if (!p) return;
     const nome = opcoes.visual?.labels?.[i] || nomeVertice(dados, v, i);
-    const cor = opcoes.visual?.nodes?.[i] || (visitados.has(i) ? tema.visitado : corVertice(v, tema));
+    const cor = opcoes.visual?.nodes?.[i] || (visitados.has(i) ? tema.visitado : quadro ? apagar(corVertice(v, tema), tema) : corVertice(v, tema));
     const opacidade = dim.has(i) ? 0.25 : 1;
     const ehOrigem = v.id === dados.origem;
     const ehDestino = v.id === dados.destino && dados.destino !== dados.origem;
@@ -172,7 +172,7 @@ export function renderizarGrafoSvg(
         partes.push(`<circle r="${(p.r + 5).toFixed(1)}" fill="none" stroke="${tema.ativo}" stroke-width="2.5"/>`);
       }
       partes.push(
-        `<rect x="${(-p.r).toFixed(1)}" y="${(-p.r).toFixed(1)}" width="${(2 * p.r).toFixed(1)}" height="${(2 * p.r).toFixed(1)}" rx="${rx.toFixed(1)}" fill="${esc(cor)}" stroke="${visitados.has(i) ? tema.ativo : tema.fundo}" stroke-width="${visitados.has(i) ? 4.5 : 2}"/>`,
+        `<rect x="${(-p.r).toFixed(1)}" y="${(-p.r).toFixed(1)}" width="${(2 * p.r).toFixed(1)}" height="${(2 * p.r).toFixed(1)}" rx="${rx.toFixed(1)}" fill="${esc(cor)}" stroke="${quadro?.atual === i ? tema.ativo : quadro && !visitados.has(i) ? tema.aresta : tema.fundo}" stroke-width="${quadro?.atual === i ? 6 : 2}"/>`,
       );
       partes.push(`<title>${esc(nome)}</title>`);
       if (v.modelo) {

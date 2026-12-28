@@ -20,10 +20,14 @@ export function temaGrafo(fundo = '#ffffff', acento = '#2463c5', tinta = '#243c3
     letra: contrastText(vertice),
     aresta: ajustar(mix(texto, fundo, 0.38), 3),
     ativo: ajustar(escuro ? '#ffbd6a' : '#b84c06', 3),
-    visitado: ajustar(mix(vertice, texto, 0.6), 4.5),
+    // Na busca o contraste vem de apagar o resto: o visitado fica no destaque cheio.
+    visitado: vertice,
     grupos: PALETA_GRUPOS.map((c) => ajustar(c, 3)),
   };
 }
+
+/** Durante a busca, o que ainda não foi visitado recua para perto do fundo. */
+export const apagar = (cor: string, tema: { fundo: string }, quanto = 0.78) => mix(cor, tema.fundo, quanto);
 
 export type TemaGrafo = ReturnType<typeof temaGrafo>;
 export const temaClaro = temaGrafo();

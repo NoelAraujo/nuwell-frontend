@@ -88,6 +88,8 @@ export interface QuadroGrafo {
   /** Arestas por onde a busca já passou (a árvore até aqui); continuam destacadas nos passos seguintes. */
   percorridas?: number[];
   visited: number[];
+  /** Vértice em que a busca está neste passo. */
+  atual?: number;
   pending: string;
   dist: Record<number, number>;
   pred: Record<number, number>;

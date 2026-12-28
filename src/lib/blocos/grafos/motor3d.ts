@@ -6,7 +6,7 @@ import { criarGestos2d } from './gestos2d';
  * para um canvas 2D local, evitando contextos WebGL extras em slides ocultos ou múltiplos blocos.
  * Também exporta `construirGrupoGrafo` para composição futura com Formas 3D (Etapa 10).
  */
-import { corVertice, contrastText, temaClaro, temaGrafo, type TemaGrafo } from './tema';
+import { apagar, corVertice, contrastText, temaClaro, temaGrafo, type TemaGrafo } from './tema';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { obterRenderizadorTikz } from '../../tikz/proprio/renderizador';
@@ -133,7 +133,10 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
         ? corDestaque
         : percorridas.has(i)
           ? corVisitado
-          : e.cor || corArestaPadrao);
+          : opcoes.quadro
+            ? apagar(e.cor || corArestaPadrao, tema, 0.3)
+            : e.cor || corArestaPadrao);
+    const forte = ehAtiva || percorridas.has(i);
     const opacidade = dim.has(aIdx) || dim.has(bIdx) ? 0.18 : 1;
 
     const geoLinha = new THREE.BufferGeometry().setFromPoints([a, b]);
@@ -148,8 +151,9 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
     lines.push(linha);
     recursos.push(geoLinha, matLinha);
 
-    if (ehAtiva || percorridas.has(i)) {
-      const geoTubo = new THREE.CylinderGeometry(0.06, 0.06, a.distanceTo(b), 8);
+    if (forte) {
+      const grossura = opcoes.quadro ? 0.11 : 0.06;
+      const geoTubo = new THREE.CylinderGeometry(grossura, grossura, a.distanceTo(b), 8);
       const matTubo = new THREE.MeshBasicMaterial({ color: cor, transparent: opacidade < 1, opacity: opacidade });
       const tubo = new THREE.Mesh(geoTubo, matTubo);
       tubo.position.copy(a).lerp(b, 0.5);
@@ -162,7 +166,8 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
       const tamAlvo = dados.vertices[bIdx].tamanho ?? 1;
       const ponta = b.clone().addScaledVector(dir, -0.58 * tamAlvo);
       const seta = new THREE.ArrowHelper(dir, ponta, 0.08, cor, 0.44, 0.3);
-      seta.setLength(0.08, 0.44, 0.3);
+      // O bico cresce para o lado: para a frente entraria no vértice.
+      seta.setLength(0.08, 0.44, forte && opcoes.quadro ? 0.74 : 0.3);
       (seta.cone.material as THREE.Material).transparent = true;
       (seta.cone.material as THREE.Material).opacity = opacidade;
       group.add(seta);
@@ -191,7 +196,7 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
     const p = pontos[i];
     const cor =
       opcoes.visual?.nodes?.[i] ||
-      (visitados.has(i) ? corVisitado : corVertice(n, tema));
+      (visitados.has(i) ? corVisitado : opcoes.quadro ? apagar(corVertice(n, tema), tema) : corVertice(n, tema));
     const forma = n.forma || 'sphere';
     const tam = n.tamanho ?? 1;
 
@@ -275,11 +280,20 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
     const ehOrigem = n.id === dados.origem;
     const ehDestino = n.id === dados.destino && dados.destino !== dados.origem;
     const semBolha = Boolean(modeloBase || n.icone);
-    if (!semBolha && (selecionados.has(i) || ehOrigem || ehDestino)) {
-      const corAnel = selecionados.has(i) ? tema.vertice : ehOrigem ? tema.vertice : tema.ativo;
-      const raio = (selecionados.has(i) ? 0.56 : 0.52) * tam;
+    const ehAtual = opcoes.quadro?.atual === i;
+    const recuado = Boolean(opcoes.quadro) && !visitados.has(i);
+    if (!semBolha && (selecionados.has(i) || ehOrigem || ehDestino || ehAtual || recuado)) {
+      const corAnel = ehAtual
+        ? tema.ativo
+        : selecionados.has(i) || ehOrigem
+          ? tema.vertice
+          : ehDestino
+            ? tema.ativo
+            : corArestaPadrao;
+      // O contorno do não visitado encosta no vértice; os demais anéis ficam em volta.
+      const raio = (ehAtual ? 0.55 : selecionados.has(i) ? 0.56 : ehOrigem || ehDestino ? 0.52 : 0.44) * tam;
       const geoAnel = flat
-        ? new THREE.RingGeometry(raio - 0.06, raio + 0.02, 40)
+        ? new THREE.RingGeometry(raio - (ehAtual ? 0.1 : 0.06), raio + (ehAtual ? 0.06 : 0.02), 40)
         : new THREE.TorusGeometry(raio, 0.045, 12, 36);
       const matAnel = new THREE.MeshBasicMaterial({
         color: corAnel,

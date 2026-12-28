@@ -7,6 +7,8 @@ import { parsear, paraNDJSON } from '../src/lib/deck/ndjson.ts';
 import { criarDadosGrafos, renomearVerticeGrafo } from '../src/lib/blocos/grafos/modelo.ts';
 import { quadrosGrafo, compararAlgoritmos, PSEUDOCODIGO, histogramaGraus } from '../src/lib/blocos/grafos/quadros.ts';
 import { renderizarGrafoSvg } from '../src/lib/blocos/grafos/svg.ts';
+import { apagar, temaGrafo } from '../src/lib/blocos/grafos/tema.ts';
+import { contrastRatio } from '../src/lib/block-studio/cores.ts';
 import { gerarGrafo, NOMES_GERADORES } from '../src/lib/grafos/geradores.ts';
 import { calcularLayout, separarComunidades } from '../src/lib/grafos/layouts.ts';
 import {
@@ -106,7 +108,13 @@ test('Sem destino, a busca percorre tudo o que alcança e termina na árvore', (
   const volta = dfs.findIndex((q) => q.msg.startsWith('Retroceda'));
   const svg = renderizarGrafoSvg({ ...d, algoritmo: 'DFS' }, { etapa: volta + 1 });
   assert.equal(dfs[volta].active.length, 0);
-  assert.equal(svg.match(/stroke-width="5"/g).length, trilha[volta]);
+  assert.equal(svg.match(/<line[^>]*stroke-width="6.5"/g).length, trilha[volta]);
+  assert.equal(dfs[volta].atual, dfs[volta].visited.at(-1));
+  // Visitado e não visitado precisam se distinguir de longe, no claro e no escuro.
+  for (const fundo of ['#ffffff', '#171b20']) {
+    const tema = temaGrafo(fundo, '#2f8f5b', fundo === '#ffffff' ? '#243c30' : '#eef2ef');
+    assert.ok(contrastRatio(tema.visitado, apagar(tema.vertice, tema)) >= 3, fundo);
+  }
   // No Dijkstra, um caminho melhor troca a seta que chega ao vértice (A → D sai, C → D entra).
   const melhor = quadrosGrafo({ ...d, algoritmo: 'Dijkstra' });
   assert.ok(melhor.some((q) => q.percorridas.includes(0)));

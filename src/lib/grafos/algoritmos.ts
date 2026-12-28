@@ -126,7 +126,7 @@ export function quadrosGrafo(d: Pick<DadosGrafos, 'algoritmo' | 'vertices' | 'ar
 
   const nome = (i: number) => vertices[i]?.rotulo || vertices[i]?.id || String(i);
 
-  function registrar(msg: string, line = 0, active: number[] = [], extra?: { rota?: number[]; custo?: number }) {
+  function registrar(msg: string, line = 0, active: number[] = [], extra?: { rota?: number[]; custo?: number; atual?: number }) {
     quadros.push({
       msg,
       line,
@@ -240,7 +240,7 @@ export function quadrosGrafo(d: Pick<DadosGrafos, 'algoritmo' | 'vertices' | 'ar
     if (via) pred[v] = via.vertice;
     dist[v] = distancia[v];
     atualizarFronteira();
-    registrar('Visite ' + nome(v), line, via ? [via.aresta] : []);
+    registrar('Visite ' + nome(v), line, via ? [via.aresta] : [], { atual: v });
   }
 
   function profundidade(v: number): boolean {
@@ -255,7 +255,7 @@ export function quadrosGrafo(d: Pick<DadosGrafos, 'algoritmo' | 'vertices' | 'ar
     }
     fronteira.pop();
     atualizarFronteira();
-    registrar('Retroceda de ' + nome(v), 3);
+    registrar('Retroceda de ' + nome(v), 3, [], { atual: v });
     return false;
   }
 
@@ -279,7 +279,7 @@ export function quadrosGrafo(d: Pick<DadosGrafos, 'algoritmo' | 'vertices' | 'ar
         pred[indice] = v;
         if (!fronteira.includes(indice)) fronteira.push(indice);
         atualizarFronteira();
-        registrar(`${nome(indice)} · distância ${nova}`, propagacao ? 2 : 4, [aresta]);
+        registrar(`${nome(indice)} · distância ${nova}`, propagacao ? 2 : 4, [aresta], { atual: v });
       }
     }
   }
