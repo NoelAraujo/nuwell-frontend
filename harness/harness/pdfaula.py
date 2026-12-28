@@ -1,5 +1,5 @@
-"""PDF da aula -> slides. O programa lê o PDF (poppler e OCR) e grava os slides; o modelo só
-devolve, em JSON, o que vai em cada um. Sem laço de ferramentas, um modelo pequeno dá conta."""
+"""PDF de uma aula em slides -> slides do site. Texto, posição e desenhos vêm do próprio PDF
+(poppler); o modelo só entra nas páginas escaneadas."""
 
 import base64
 import contextlib
@@ -11,15 +11,14 @@ import subprocess
 import tempfile
 import unicodedata
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from . import pdfdesenho
 from .ollama import Cancelado, ErroOllama
 
 MAX_PDF = 24 * 1024 * 1024
 MAX_PAGINAS = 200
 MAX_FIGURAS = 16 * 1024 * 1024  # em data URL, somadas
-PARALELAS = 4                   # só no provedor externo
 LARGURA = 1000                  # largura em que as páginas são desenhadas
 
 
@@ -60,31 +59,256 @@ def _posicoes(pdf, pasta):
             if w >= .12 and h >= .1:
                 caixas.append((max(x, 0), max(y, 0), min(x + w, 1), min(y + h, 1)))
         saida[int(topo['number'])] = caixas
-        for f in re.finditer(r'<fontspec id="(\d+)"[^>]*family="([^"]*)"', trecho):
-            fontes[f[1]] = f[2]
+        for f in re.finditer(r'<fontspec id="(\d+)"[^>]*family="([^"]*)" color="([^"]*)"', trecho):
+            fontes[f[1]] = f[2], f[3]
         textos = linhas[int(topo['number'])] = []
         for t in re.finditer(r'<text ([^>]*)>(.*?)</text>', trecho):
             a = dict(re.findall(r'(\w+)="([\d.-]+)"', t[1]))
             dito = html.unescape(re.sub(r'<[^>]+>', '', t[2])).strip()
             if dito:
                 x, y = float(a['left']) / largura, float(a['top']) / altura
-                textos.append({'x0': x, 'y0': y, 'x1': x + float(a['width']) / largura,
-                               'y1': y + float(a['height']) / altura, 'texto': dito,
-                               'mono': bool(re.search(r'mono|courier|consol|cmtt|typewriter',
-                                                      fontes.get(a.get('font'), ''), re.I))})
+                familia, cor = fontes.get(a.get('font'), ('', '#000000'))
+                mono = bool(re.search(r'mono|courier|consol|cmtt|typewriter', familia, re.I))
+                textos.append({'corpo': float(a['height']) / altura, 'x0': x, 'y0': y,
+                               'x1': x + float(a['width']) / largura, 'y1': y + float(a['height']) / altura,
+                               'texto': dito, 'mono': mono,
+                               'trechos': [(dito, cor.lower(), '<b>' in t[2], '<i>' in t[2], mono)]})
     return saida, linhas
+
+
+_EXPOENTES = str.maketrans('0123456789+-n', '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ')
+
+
+def juntar(fragmentos):
+    """Os pedaços de cada linha (muda a cor, muda o pedaço) em um só; coluna afastada fica à parte."""
+    fileiras = []
+    for f in sorted(fragmentos, key=lambda f: (f['y0'] + f['y1']) / 2):
+        meio = (f['y0'] + f['y1']) / 2
+        ultima = fileiras[-1] if fileiras else None
+        if ultima and abs(meio - ultima[0]) < .6 * max(f['corpo'], ultima[1][0]['corpo']):
+            ultima[1].append(f)
+        else:
+            fileiras.append((meio, [f]))
+    saida = []
+    for _, fileira in fileiras:
+        atual = None
+        for f in sorted(fileira, key=lambda f: f['x0']):
+            if atual and f['x0'] - atual['x1'] < .04:
+                folga = f['x0'] - atual['x1']
+                expoente = f['corpo'] < .8 * atual['corpo'] and f['y0'] <= atual['y0'] + .005
+                dito = f['texto'].translate(_EXPOENTES) if expoente else f['texto']
+                atual.update(texto=atual['texto'] + (' ' if folga > .006 else '') + dito,
+                             trechos=atual['trechos'] + [((' ' if folga > .006 else '') + dito, *f['trechos'][0][1:])], x1=max(atual['x1'], f['x1']),
+                             y1=max(atual['y1'], f['y1']), mono=atual['mono'] and f['mono'],
+                             corpo=max(atual['corpo'], f['corpo']))
+            else:
+                atual = dict(f)
+                saida.append(atual)
+    return saida
+
+
+def palavras(fragmentos):
+    """Cada palavra e o seu centro."""
+    saida = []
+    for f in fragmentos:
+        largura = (f['x1'] - f['x0']) / max(len(f['texto']), 1)
+        for m in re.finditer(r'\S+', f['texto']):
+            saida.append({'texto': m[0], 'x': f['x0'] + largura * (m.start() + m.end()) / 2,
+                          'y': (f['y0'] + f['y1']) / 2})
+    return saida
+
+
+def rico(trechos, base=None):
+    """Os trechos com o papel de cor e a ênfase, na marcação do site. `base` é a cor comum do trecho."""
+    juntos = []
+    for dito, *estilo in trechos:
+        if juntos and juntos[-1][1] == estilo:
+            juntos[-1][0] += dito
+        else:
+            juntos.append([dito, estilo])
+    saida = ''
+    for dito, (cor, negrito, italico, mono) in juntos:
+        miolo = dito.strip()
+        if not miolo:
+            saida += dito
+            continue
+        feito = miolo
+        for ligado, comando in ((mono, 'texttt'), (italico, 'textit'), (negrito, 'textbf')):
+            if ligado and '{' not in miolo and '}' not in miolo:
+                feito = '\\%s{%s}' % (comando, feito)
+        if cor and cor != base and '{' not in miolo and '}' not in miolo:
+            feito = '\\textcolor{%s}{%s}' % (cor, feito)
+        saida += dito[:len(dito) - len(dito.lstrip())] + feito + dito[len(dito.rstrip()):]
+    return saida
+
+
+def _pgm(arquivo):
+    dados = arquivo.read_bytes()
+    cabecalho = re.match(rb'P5\s+(\d+)\s+(\d+)\s+\d+\s', dados)
+    return int(cabecalho[1]), int(cabecalho[2]), dados[cabecalho.end():]
+
+
+def _tintas(pdf, pasta):
+    """{página: (largura, altura, pontos escuros)} de uma versão pequena de cada página."""
+    _rodar('pdftoppm', '-gray', '-scale-to-x', '240', '-scale-to-y', '-1', str(pdf), str(pasta / 't'))
+    saida = {}
+    for arquivo in pasta.glob('t-*.pgm'):
+        w, h, pixels = _pgm(arquivo)
+        saida[int(arquivo.stem.split('-')[1])] = (w, h, {i for i, v in enumerate(pixels) if v < 215})
+    return saida
+
+
+def _manchas(pontos, largura):
+    """Grupos de pontos vizinhos."""
+    restam = set(pontos)
+    while restam:
+        fila = [restam.pop()]
+        mancha = []
+        while fila:
+            i = fila.pop()
+            mancha.append(i)
+            for v in (i - 1, i + 1, i - largura, i + largura, i - largura - 1, i - largura + 1,
+                      i + largura - 1, i + largura + 1):
+                if v in restam:
+                    restam.remove(v)
+                    fila.append(v)
+        yield mancha
+
+
+def desenho(tinta, linhas, fixos=frozenset()):
+    """Caixa do que há de desenhado fora do texto, ou None."""
+    w, h, pontos = tinta
+    ocupados = [(l['x0'] - .012, l['y0'] - .015, l['x1'] + .012, l['y1'] + .015) for l in linhas]
+    livres = {i for i in pontos - fixos if (i // w) / h < .955 and not any(
+        a <= (i % w) / w <= c and b <= (i // w) / h <= d for a, b, c, d in ocupados)}
+    # Resto de letra é mancha pequena; traço de desenho, não.
+    xs, ys = [], []
+    for mancha in _manchas(livres, w):
+        mx, my = [i % w for i in mancha], [i // w for i in mancha]
+        if max(max(mx) - min(mx), max(my) - min(my)) >= .03 * w:
+            xs += mx
+            ys += my
+    if len(xs) < 40:
+        return None
+    tracos = (min(xs) / w, min(ys) / h, (max(xs) + 1) / w, (max(ys) + 1) / h)
+    if tracos[2] - tracos[0] < .12 or tracos[3] - tracos[1] < .1:
+        return None
+    # Rótulos curtos colados nos traços (cabeçalho de matriz, nome de vértice) fazem parte do desenho.
+    caixa = tracos
+    for l in linhas:
+        if _rotulo(l) and l['x1'] > tracos[0] - .04 and l['x0'] < tracos[2] + .04 \
+                and l['y1'] > tracos[1] - .04 and l['y0'] < tracos[3] + .04:
+            caixa = _unir(caixa, (l['x0'], l['y0'], l['x1'], l['y1']))
+    return caixa
+
+
+def _rotulo(l):
+    return len(l['texto'].replace(' ', '')) <= 4
+
+
+def _unir(a, b):
+    return (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+
+
+def aparar(caixa, linhas):
+    """Uma folga em volta do desenho, sem encostar nas frases acima e abaixo."""
+    x0, y0, x1, y1 = caixa
+    topo, base = max(y0 - .012, 0), min(y1 + .012, 1)
+    for l in linhas:
+        if _rotulo(l) or l['x1'] < x0 or l['x0'] > x1:
+            continue
+        meio = (l['y0'] + l['y1']) / 2
+        if meio < y0 + .03:
+            topo = max(topo, l['y1'] + .004)
+        elif meio > y1 - .03:
+            base = min(base, l['y0'] - .004)
+    return (max(x0 - .012, 0), topo, min(x1 + .012, 1), base)
 
 
 def _sem_repetidas(paginas):
     """Animação do Beamer vira uma página por passo: fica só a última, a completa."""
+    # Compara as linhas já sem cabeçalho e rodapé, que trazem o número da página.
+    dizeres = [Counter(m for l in p['linhas'] for m in _palavras(l['texto'])) for p in paginas]
     saida = []
     for i, p in enumerate(paginas):
         seguinte = paginas[i + 1] if i + 1 < len(paginas) else None
-        if seguinte and p['titulo'] == seguinte['titulo'] and p['titulo']:
-            if not Counter(_palavras(p['texto'])) - Counter(_palavras(seguinte['texto'])):
-                continue
+        if seguinte and p['linhas'] and seguinte['linhas'] and not dizeres[i] - dizeres[i + 1] \
+                and any(l['texto'] == seguinte['linhas'][0]['texto'] for l in p['linhas']) \
+                and not (p['figura'] and not seguinte['figura']) and len(p['nativos']) <= len(seguinte['nativos']):
+            continue
         saida.append(p)
     return saida
+
+
+# Fonte antiga do LaTeX guarda "fi" num caractere de controle, que o pdftohtml joga fora ("final" vira "nal").
+_LIGADURAS = {'\x1b': 'ff', '\x1c': 'fi', '\x1d': 'fl', '\x1e': 'ffi', '\x1f': 'ffl'}
+
+
+def _com_ligaduras(texto):
+    return re.sub('[\x1b-\x1f]', lambda m: _LIGADURAS[m[0]], texto)
+
+
+def _repor_ligaduras(bruto, fragmentos):
+    """Devolve às linhas as letras perdidas, achando a palavra no texto bruto da mesma página."""
+    trocas = {}
+    for palavra in re.findall(r'[\w\x1b-\x1f]+', bruto):
+        if re.search('[\x1b-\x1f]', palavra):
+            trocas[re.sub('[\x1b-\x1f]', '', palavra)] = _com_ligaduras(palavra)
+    trocas.pop('', None)
+    inteiras = set(re.findall(r'\w+', re.sub(r'\S*[\x1b-\x1f]\S*', ' ', bruto)))
+    trocas = {a: b for a, b in trocas.items() if a not in inteiras}  # palavra que também existe sozinha é ambígua
+    if trocas:
+        repor = lambda t: re.sub(r'\w+', lambda m: trocas.get(m[0], m[0]), t)
+        for f in fragmentos:
+            f['texto'] = repor(f['texto'])
+            f['trechos'] = [(repor(t[0]), *t[1:]) for t in f['trechos']]
+
+
+def _nativos(pdf, pasta, n, fragmentos):
+    """Desenhos que viram blocos do site."""
+    svg = pasta / ('v%d.svg' % n)
+    _rodar('pdftocairo', '-svg', '-f', str(n), '-l', str(n), str(pdf), str(svg))
+    return pdfdesenho.reconhecer(svg.read_text('utf-8', 'replace'), palavras(fragmentos))
+
+
+def _marcador_I(paginas):
+    """O triângulo do Beamer às vezes sai como a letra I no começo de cada tópico."""
+    todas = [l for p in paginas for l in p['linhas']]
+    if sum(l['texto'].startswith('I ') for l in todas) < 3 or any(' I ' in l['texto'] for l in todas):
+        return
+    for l in todas:
+        if l['texto'].startswith('I '):
+            l['texto'] = '• ' + l['texto'][2:]
+            primeiro, *resto = l['trechos']
+            l['trechos'] = [('• ' + primeiro[0][1:].lstrip(), *primeiro[1:])] + resto
+
+
+def _sem_numero(l):
+    return re.sub(r'\d+', '#', l['texto'])  # "Aula - p. 3/7" é o mesmo rodapé em toda página
+
+
+# As cores do PDF viram papéis do tema: mudar a cor de destaque nas configurações muda a aula toda.
+_PAPEIS = ('accent', 'var(--harmonia-text-1)', 'var(--harmonia-text-2)')
+
+
+def _viva(cor):
+    canais = [int(cor[i:i + 2], 16) for i in (1, 3, 5)]
+    return max(canais) - min(canais) > 60
+
+
+def _papeis_das_cores(paginas):
+    """A cor mais usada para enfatizar é o destaque; as seguintes, harmônicas dele. Igual na aula inteira."""
+    uso = Counter()
+    for p in paginas:
+        base = cor_comum(p['linhas'])
+        for l in p['linhas']:
+            for dito, cor, negrito, _, mono in l['trechos']:
+                if cor != base and _viva(cor) and not mono and l['y0'] > .15:
+                    uso[cor] += len(dito) * (3 if negrito else 1)
+    papeis = {cor: _PAPEIS[min(i, len(_PAPEIS) - 1)] for i, (cor, _) in enumerate(uso.most_common())}
+    for p in paginas:
+        for l in p['linhas']:  # código já tem o visual próprio; cinza é texto comum
+            l['trechos'] = [(d, papeis.get(cor) if not mono else None, b, i, mono) for d, cor, b, i, mono in l['trechos']]
 
 
 def ler(pdf, pasta):
@@ -101,19 +325,50 @@ def ler(pdf, pasta):
                       'só converto PDF de slides.')
     textos = _rodar('pdftotext', '-layout', str(pdf), '-').split('\f')
     imagens, linhas_de = _posicoes(pdf, pasta)
+    tintas = _tintas(pdf, pasta)
+    # Moldura do tema: o que se repete nas margens da maioria das páginas não é desenho.
+    pontos = Counter(i for _, _, escuros in tintas.values() for i in escuros)
+    tw, th, _ = next(iter(tintas.values()), (1, 1, ()))
+    na_margem = lambda i: not (.12 < (i // tw) / th < .9 and .04 < (i % tw) / tw < .96)
+    fixos = frozenset(i for i, v in pontos.items()
+                      if total >= 5 and v > total * (.6 if na_margem(i) else .85))
     # Logotipo e fundo se repetem na mesma posição em quase todas as páginas.
     vezes = Counter(tuple(round(v, 2) for v in c) for caixas in imagens.values() for c in caixas)
     fixas = {c for c, v in vezes.items() if v > max(3, total * .4)}
     paginas = []
     for n in range(1, total + 1):
         texto = textos[n - 1] if n <= len(textos) else ''
+        _repor_ligaduras(texto, linhas_de.get(n, []))
+        texto = _com_ligaduras(texto)
         caixas = [c for c in imagens.get(n, []) if tuple(round(v, 2) for v in c) not in fixas]
         inteira = any((c[2] - c[0]) * (c[3] - c[1]) > .6 for c in caixas)
         escaneada = len(_palavras(texto)) < 8 and inteira
         linhas = [l.strip() for l in texto.splitlines() if l.strip()]
-        paginas.append({'linhas': linhas_de.get(n, []), 'n': n, 'texto': re.sub(r'[ \t]{3,}', '  ', texto).strip(),
+        juntas = [] if escaneada else juntar(linhas_de.get(n, []))
+        nativos, molduras = ([], []) if escaneada else _nativos(pdf, pasta, n, linhas_de.get(n, []))
+        tapados = juntas + [{'x0': g['caixa'][0], 'y0': g['caixa'][1], 'x1': g['caixa'][2], 'y1': g['caixa'][3],
+                             'texto': 'desenho'} for g in nativos]
+        tapados += [{'x0': m[0], 'y0': m[1], 'x1': m[2], 'y1': m[3], 'texto': 'moldura'} for m in molduras]
+        figura = desenho(tintas[n], tapados, fixos) if n in tintas and not escaneada else None
+        for c in [] if escaneada else caixas:  # fotografia clara quase não deixa tinta
+            figura = _unir(figura, c) if figura else c
+        if figura:
+            figura = aparar(figura, tapados)
+        if figura and nativos and min(figura[2] - figura[0], figura[3] - figura[1]) < .15:
+            figura = None  # risco ou rótulo solto ao lado do desenho já reconhecido: o texto dele segue no slide
+        paginas.append({'linhas': juntas, 'figura': figura, 'nativos': nativos, 'molduras': molduras, 'n': n,
+                        'texto': re.sub(r'[ \t]{3,}', '  ', texto).strip(),
                         'titulo': linhas[0] if linhas else '',
-                        'caixas': [] if escaneada else caixas, 'escaneada': escaneada})
+                        'escaneada': escaneada})
+    _marcador_I(paginas)
+    _papeis_das_cores(paginas)
+    # Rodapé do tema: número da página ou o mesmo texto na maioria delas, só nas margens.
+    nas_margens = lambda l: l['y0'] > .88 or l['y1'] < .15
+    iguais = Counter(_sem_numero(l) for p in paginas for l in p['linhas'] if nas_margens(l))
+    for p in paginas:
+        p['linhas'] = [l for l in p['linhas'] if not (nas_margens(l) and (
+            re.fullmatch(r'[\d\s/|-]+', l['texto'])
+            or (total >= 5 and iguais[_sem_numero(l)] > total * .5)))]
     return _sem_repetidas(paginas)
 
 
@@ -157,16 +412,10 @@ ESQUEMA = {'type': 'object', 'required': ['slides'], 'properties': {'slides': {'
             'caixa': {'type': 'array', 'items': {'type': 'integer'}}}},
     }}}}}
 
-REGRAS = """Você passa os slides de um PDF para outro formato. Responda só o JSON pedido.
-- Faça exatamente um slide por página, com o mesmo conteúdo: copie o texto como está. Não resuma, não reescreva, não invente, não traduza. Corrija só acentos e palavras quebradas pela extração.
-- titulo: o título da página.
-- topicos: cada item ou frase da página, na ordem. paragrafo: só se a página tiver um texto corrido ou uma definição.
-- codigo: copie o código ou pseudocódigo linha por linha, com os recuos; informe linguagem. formulas: cada equação separada, em LaTeX, sem cifrões. tabela: só se a página tiver uma.
-- O que está escrito dentro de um desenho fica no desenho: não repita em topicos.
-- Ignore rodapé, numeração e nome da instituição repetido."""
-COM_FIGURA = ('- Se a imagem da página mostrar um desenho, diagrama ou gráfico importante, informe figura.caixa = '
-              '[esquerda, topo, direita, base] em milésimos da largura e da altura da página, envolvendo só o '
-              'desenho. Sem desenho, omita figura.')
+REGRAS = """Você passa para um slide o texto lido por OCR de cada página. Responda só o JSON pedido.
+- Um slide por página, com o mesmo conteúdo: copie o texto como está. Não resuma, não reescreva, não invente.
+- titulo: o título da página. topicos: cada item ou frase, na ordem. paragrafo: só se houver texto corrido.
+- codigo: linha por linha, com os recuos. formulas: em LaTeX, sem cifrões. tabela: só se a página tiver uma."""
 OCR = ('Transcreva todo o texto desta página, na ordem de leitura, sem comentar. Preserve títulos, listas, '
        'fórmulas e código. Responda só a transcrição.')
 
@@ -210,10 +459,6 @@ def _ocr(modelo, pdf, pasta, pagina):
     return ''
 
 
-def _lotes(paginas, por_vez):
-    return [paginas[i:i + por_vez] for i in range(0, len(paginas), por_vez)]
-
-
 def _fiel(slide, texto):
     """O slide fala do que está na página? Barra resposta inventada."""
     dito = _palavras(' '.join([str(slide.get('titulo', '')), str(slide.get('paragrafo', ''))]
@@ -231,45 +476,22 @@ def _cru(pagina):
             'topicos': linhas[1:13]}
 
 
-def _converter_lote(modelo, pdf, pasta, lote):
-    """Devolve [(slide, pagina)] e se o modelo falhou."""
-    # Desenho vetorial não aparece na leitura do PDF: quem enxerga recebe a página para achá-lo.
-    olhar = [p for p in lote if modelo.ve and not p['caixas']]
-    regras = '\n'.join([REGRAS] + ([COM_FIGURA] if olhar else []))
+def _converter_lote(modelo, lote):
+    """Páginas lidas por OCR. Devolve [(slide, pagina)] e se o modelo falhou."""
     texto = '\n\n'.join('=== PÁGINA %d ===\n%s' % (p['n'], p['texto'][:6000]) for p in lote)
-    if olhar:
-        texto += '\n\nSeguem as imagens das páginas %s, nesta ordem. Use-as para as fórmulas e os desenhos.' \
-            % ', '.join(str(p['n']) for p in olhar)
-    imagens = [desenhar(pdf, pasta, p['n'], largura=800) for p in olhar]
     for _ in range(2):
-        resposta = modelo.pedir(regras, texto, imagens, ESQUEMA)
         try:
-            slides = [s for s in json.loads(resposta)['slides'] if isinstance(s, dict)]
+            slides = [s for s in json.loads(modelo.pedir(REGRAS, texto, esquema=ESQUEMA))['slides']
+                      if isinstance(s, dict)]
         except (ValueError, KeyError, TypeError):
             continue
         saida, falhou = [], False
         for p in lote:
-            meus = [s for s in slides if s.get('pagina') == p['n'] or len(lote) == 1]
-            for i, s in enumerate(meus):  # um desenho por página
-                if p not in olhar or any('figura' in a and _caixa_do_modelo(a['figura']) for a in meus[:i]):
-                    s.pop('figura', None)
-            # Com a imagem e pouco texto, a fonte é o desenho: não há com que comparar.
-            pelo_desenho = p in olhar and len(_palavras(p['texto'])) < 60
-            bons = [s for s in meus if pelo_desenho or _fiel(s, p['texto'])]
-            if bons:
-                saida += [(s, p) for s in bons]
-            elif len(lote) > 1:  # modelo pequeno se perde em grupo: a página vai de novo, sozinha
-                refeito, ruim = _converter_lote(modelo, pdf, pasta, [p])
-                saida += refeito
-                falhou = falhou or ruim
-            else:
-                saida.append((_cru(p), p))
-                falhou = True
+            bons = [s for s in slides if (s.get('pagina') == p['n'] or len(lote) == 1) and _fiel(s, p['texto'])]
+            saida += [(s, p) for s in bons] or [(_cru(p), p)]
+            falhou = falhou or not bons
         return saida, falhou
-    if len(lote) > 1:
-        refeitos = [_converter_lote(modelo, pdf, pasta, [p]) for p in lote]
-        return [par for pares, _ in refeitos for par in pares], any(ruim for _, ruim in refeitos)
-    return [(_cru(lote[0]), lote[0])], True
+    return [(_cru(p), p) for p in lote], True
 
 
 # --- gravação ----------------------------------------------------------------
@@ -285,21 +507,13 @@ def _textos_crus(valor, limite):
         if isinstance(valor, list) else []
 
 
-def _caixa_do_modelo(figura):
-    caixa = figura.get('caixa') if isinstance(figura, dict) else None
-    if not (isinstance(caixa, list) and len(caixa) == 4 and all(isinstance(v, (int, float)) for v in caixa)):
-        return None
-    x0, y0, x1, y1 = (min(max(v / 1000, 0), 1) for v in caixa)
-    if x1 - x0 < .1 or y1 - y0 < .08:
-        return None
-    return (max(x0 - .02, 0), max(y0 - .02, 0), min(x1 + .02, 1), min(y1 + .02, 1))
-
-
 def _peso(bloco):
     """Altura relativa do bloco no slide, pelo que ele tem dentro."""
     d = bloco['d']
-    if bloco['T'] == 'figura':
+    if bloco['T'] in ('figura', 'grafos'):
         return 5
+    if bloco['T'] == 'caixa':
+        return 1.6 + len(str(d.get('texto', ''))) // 160 * .6
     if bloco['T'] == 'lista':
         return max(1, round(sum(1 + len(i if isinstance(i, str) else str(i)) // 80 for i in d.get('itens', [])) * .5, 1))
     if bloco['T'] == 'codigo':
@@ -307,54 +521,6 @@ def _peso(bloco):
     if bloco['T'] == 'tabela':
         return max(2, round(len(d.get('linhas', [])) * .5, 1))
     return 1 if bloco['T'] != 'texto' else 1 + len(str(d.get('texto', ''))) // 160
-
-
-def coluna_ao_lado(linhas, caixa):
-    """Texto em coluna ao lado da figura: 3+ linhas alinhadas pela esquerda. None se não houver.
-
-    Rótulos de um desenho (a, b, c) são curtos e não se alinham em três; uma lista ao lado, sim."""
-    meio = (caixa[0] + caixa[2]) / 2
-    grupos = []
-    for l in sorted(linhas, key=lambda l: l['x0']):
-        if grupos and l['x0'] - grupos[-1][0]['x0'] < .015:
-            grupos[-1].append(l)
-        else:
-            grupos.append([l])
-    for grupo in sorted(grupos, key=len, reverse=True):
-        grupo = sorted((l for l in grupo if l['y1'] > caixa[1] and l['y0'] < caixa[3]), key=lambda l: l['y0'])
-        if len(grupo) < 3 or sum(len(l['texto']) for l in grupo) < 3 * len(grupo):
-            continue
-        x0, x1 = min(l['x0'] for l in grupo), max(l['x1'] for l in grupo)
-        direita = x0 > meio and x0 > .5
-        if not direita and not (x1 < meio and x1 < .5):
-            continue
-        ajustada = (caixa[0], caixa[1], min(caixa[2], x0 - .02), caixa[3]) if direita \
-            else (max(caixa[0], x1 + .02), caixa[1], caixa[2], caixa[3])
-        # Frase que fica acima do desenho não entra no recorte.
-        ids = {id(l) for l in grupo}
-        topo = [l['y1'] for l in linhas if id(l) not in ids and len(l['texto']) >= 5
-                and l['y1'] < (caixa[1] + caixa[3]) / 2 and l['y1'] > ajustada[1]]
-        ajustada = (ajustada[0], max([ajustada[1]] + [y + .01 for y in topo]), ajustada[2], ajustada[3])
-        if ajustada[2] - ajustada[0] >= .15 and ajustada[3] - ajustada[1] >= .1:
-            largura = x0 if direita else x1  # onde a página se divide
-            return {'linhas': grupo, 'direita': direita, 'caixa': ajustada, 'corte': largura}
-    return None
-
-
-def _colado(texto):
-    return re.sub(r'\W', '', str(texto).lower())
-
-
-def _sem_a_coluna(s, linhas):
-    """Tira do que o modelo devolveu o que já vai na coluna ao lado; devolve os tópicos retirados."""
-    tudo = _colado(''.join(l['texto'] for l in linhas))
-    da_coluna = lambda t: bool(_colado(t)) and _colado(t) in tudo
-    saem = [t for t in _textos(s.get('topicos'), 40) if da_coluna(t)]
-    s['topicos'] = [t for t in _textos(s.get('topicos'), 40) if not da_coluna(t)]
-    for campo in ('codigo', 'paragrafo'):
-        if da_coluna(s.get(campo)):
-            s.pop(campo)
-    return saem
 
 
 FONTE = re.compile(r'^\s*(?:fonte|source)\s*:\s*(\S.*)', re.I | re.S)
@@ -374,31 +540,273 @@ def creditar(figura, fonte):
     figura['d'].update(fonte=fonte[:300], legenda='', estiloLegenda='simples')
 
 
-def empilhar(slide, lado=None):
-    """Layout sem rolagem: os blocos dividem a altura da tela conforme o conteúdo. `lado` = (figura, texto,
-    texto_na_direita, fração da largura onde a página se divide) põe os dois últimos blocos lado a lado."""
-    blocos = slide['blocos']
-    if not blocos:
-        return
-    if not lado:
-        slide['g'] = {'base': 'stack', 'areas': [[b['i']] for b in blocos], 'linhas': [_peso(b) for b in blocos],
-                      'colunas': [1]}
-        return
-    figura, texto, direita, corte = lado
-    acima = [b for b in blocos if b['i'] not in (figura['i'], texto['i'])]
-    par = [figura['i'], texto['i']] if direita else [texto['i'], figura['i']]
-    parte = min(max(corte if direita else 1 - corte, .5), .72)  # a da figura
-    colunas = [round(parte * 100), round((1 - parte) * 100)]
-    slide['g'] = {'base': 'split', 'areas': [[b['i'], b['i']] for b in acima] + [par],
-                  'linhas': [_peso(b) for b in acima] + [max(_peso(figura), _peso(texto))],
-                  'colunas': colunas if direita else colunas[::-1]}
+def _no_desenho(l, graficos):
+    cx, cy = (l['x0'] + l['x1']) / 2, (l['y0'] + l['y1']) / 2
+    for g in graficos:
+        if g['tipo'] == 'imagem':  # frase inteira nunca fica só na imagem
+            c = g['caixa']
+            if c[0] <= cx <= c[2] and c[1] <= cy <= c[3] and len(l['texto'].split()) < 3:
+                return True
+            continue
+        usadas = [p for p in g['palavras'] if l['x0'] - .02 <= p['x'] <= l['x1'] + .02 and abs(p['y'] - cy) < .02]
+        if usadas and len(usadas) >= len(l['texto'].split()):
+            return True
+    return False
+
+
+def partes(pagina):
+    """O que há na página e onde: título, desenhos e o texto acima, ao lado e abaixo deles."""
+    graficos = list(pagina['nativos'])
+    if pagina['figura']:
+        graficos.append({'tipo': 'imagem', 'caixa': pagina['figura']})
+    graficos.sort(key=lambda g: g['caixa'][0])
+    fonte, credito, corpo = '', None, []
+    for l in sorted(pagina['linhas'], key=lambda l: l['y0']):
+        achado = FONTE.match(l['texto'])
+        if achado and graficos:
+            fonte, credito = ' '.join(achado[1].split()), l
+        elif credito and l['y0'] - credito['y1'] < .8 * l['corpo'] and l['x0'] > .2 \
+                and abs(l['x0'] + l['x1'] - credito['x0'] - credito['x1']) < .06:
+            fonte, credito = fonte + ' ' + l['texto'], l  # crédito em duas linhas, centralizado
+        else:
+            corpo.append(l)
+    titulo = ''
+    if corpo:
+        alto = corpo[0]
+        if len(corpo) == 1 or (alto['y0'] < .27 and alto['corpo'] >= max(l['corpo'] for l in corpo) - .002) \
+                or alto['corpo'] > max(l['corpo'] for l in corpo[1:]) + .003:
+            titulo = alto['texto']
+            corpo.remove(alto)
+    saida = {'titulo': titulo, 'graficos': graficos, 'fonte': fonte, 'acima': corpo, 'lado': [], 'abaixo': [],
+             'direita': True}
+    if not graficos:
+        return saida
+    saida['acima'] = []
+    todos = (min(g['caixa'][0] for g in graficos), min(g['caixa'][1] for g in graficos),
+             max(g['caixa'][2] for g in graficos), max(g['caixa'][3] for g in graficos))
+    for l in corpo:
+        cx, cy = (l['x0'] + l['x1']) / 2, (l['y0'] + l['y1']) / 2
+        if _no_desenho(l, graficos):
+            continue
+        if todos[1] < cy < todos[3] and (l['x0'] >= todos[2] - .02 or l['x1'] <= todos[0] + .02):
+            saida['lado'].append(l)
+            saida['direita'] = l['x0'] >= todos[2] - .02
+        else:
+            saida['acima' if cy < (todos[1] + todos[3]) / 2 else 'abaixo'].append(l)
+    return saida
+
+
+EXEMPLO = re.compile(r'^(Exemplos?|Examples?)\s*:\s*', re.I)
+_NUMERADO = re.compile(r'^(\d{1,2})[.)]\s+')
+_INICIO = re.compile(r'^([•▶▪‣●]|(Exemplos?|Examples?)\s*:|\d{1,2}[.)]\s)', re.I)  # começa outro parágrafo
+
+
+def paragrafos(linhas, cheia=.72):
+    """Junta a frase que o PDF quebrou em várias linhas. Devolve os trechos de cada parágrafo."""
+    saida, anterior = [], None
+    for l in sorted(linhas, key=lambda l: (l['y0'], l['x0'])):
+        continua = anterior and anterior['x1'] > cheia \
+            and (abs(l['x0'] - anterior['x0']) < .04 or l['texto'][:1].islower()) \
+            and l['y0'] - anterior['y1'] < .5 * l['corpo'] and not anterior['texto'].endswith(('.', ':', ';')) \
+            and not _INICIO.match(l['texto'])
+        if continua:
+            primeiro, *resto = l['trechos']
+            saida[-1] += [(' ' + primeiro[0], *primeiro[1:])] + resto
+        else:
+            saida.append(list(l['trechos']))
+        anterior = l
+    for p in saida:
+        p[0] = (re.sub(r'^[•▶▪‣● ]+', '', p[0][0]), *p[0][1:])
+    return [p for p in saida if _cru_de(p)]
+
+
+def _cru_de(trechos):
+    return ''.join(t[0] for t in trechos).strip()
+
+
+def cor_comum(linhas):
+    contagem = Counter()
+    for l in linhas:
+        for dito, cor, *_ in l['trechos']:
+            contagem[cor] += len(dito)
+    return contagem.most_common(1)[0][0] if contagem else None
+
+
+_DEFINE = re.compile(r'\b(é|são|consiste|chama-se|denomina-se|tem)\b', re.I)
+
+
+def _sem_inicio(trechos, n):
+    """Os trechos sem os n primeiros caracteres."""
+    saida = []
+    for dito, *estilo in trechos:
+        saida.append((dito[n:], *estilo))
+        n = max(n - len(dito), 0)
+    return [t for t in saida if t[0]]
+
+
+def com_molduras(linhas, molduras, base):
+    """`componentes`, com cada moldura do PDF numa caixa."""
+    saida, soltas = [], []
+    dentro = lambda l, m: m[1] < (l['y0'] + l['y1']) / 2 < m[3] and m[0] < (l['x0'] + l['x1']) / 2 < m[2]
+    feitas = set()
+    for l in sorted(linhas, key=lambda l: l['y0']):
+        qual = next((i for i, m in enumerate(molduras) if dentro(l, m)), None)
+        if qual is None:
+            soltas.append(l)
+        elif qual not in feitas:
+            feitas.add(qual)
+            saida += componentes(soltas, base)
+            soltas = []
+            miolo = [k for k in linhas if dentro(k, molduras[qual])]
+            proprio = cor_comum(miolo)
+            texto = '\n'.join(rico(p, proprio).strip() for p in paragrafos(miolo, .6))
+            saida.append(('caixa', {'titulo': '', 'texto': texto, 'estilo': 'normal'}))
+    return saida + componentes(soltas, base)
+
+
+_CODIGO = re.compile(r'^(?!•).*[()=\]].*;\s*$|[{}]\s*$|^\s*[{}]|^\s*(int|char|float|link)\b.*;\s*$|←|^\s*(while|for|if|else|return|void|int|public|private|static)\b.*[()]'
+                     r'|^\s*\d{1,2}\s+(para|enquanto|se|senão|então|devolva)\b')
+
+
+def _fileiras(linhas):
+    """Linhas de código com o número da linha, que o PDF põe afastado, de volta no lugar."""
+    saida = []
+    for l in sorted(linhas, key=lambda l: (round((l['y0'] + l['y1']) / 2 / .012), l['x0'])):
+        a = saida[-1] if saida else None
+        if a and re.fullmatch(r'\d{1,2}', a['texto']) and abs(a['y1'] - l['y1']) < .02 and l['x0'] > a['x1']:
+            saida[-1] = {**l, 'x0': a['x0'], 'texto': a['texto'] + ' ' * 2 + l['texto'], 'trechos': a['trechos'] + l['trechos']}
+        else:
+            saida.append(l)
+    return saida
+
+
+def _trechos_de_codigo(linhas):
+    """[(é código?, linhas)]: separa o programa da prosa em volta, mesmo sem fonte monoespaçada."""
+    linhas = _fileiras(linhas)
+    marcas = [bool(_CODIGO.search(l['texto'])) for l in linhas]
+    grupos, i = [], 0
+    while i < len(linhas):
+        fim, j = i, i
+        while marcas[i] and j < len(linhas) and j - fim <= 2:  # comentário ou chamada solta no meio do programa
+            fim = j if marcas[j] else fim
+            j += 1
+        if marcas[i] and sum(marcas[i:fim + 1]) >= 4:
+            grupos.append((True, linhas[i:fim + 1]))
+            i = fim + 1
+            continue
+        if grupos and not grupos[-1][0]:
+            grupos[-1][1].append(linhas[i])
+        else:
+            grupos.append((False, [linhas[i]]))
+        i += 1
+    # O cabeçalho da função, logo antes, é parte do programa.
+    for k in range(1, len(grupos)):
+        antes = grupos[k - 1][1]
+        if grupos[k][0] and not grupos[k - 1][0] and antes and re.search(r'\w\s*\(.*\)\s*$', antes[-1]['texto']) \
+                and len(antes[-1]['texto'].split()) <= 8:
+            grupos[k][1].insert(0, antes.pop())
+    return [g for g in grupos if g[1]]
+
+
+def _bloco_de_codigo(linhas):
+    dito = codigo(linhas)
+    linguagem = 'java' if re.search(r'\b(public|private|static)\b', dito) else \
+        'c' if re.search(r'\bvoid\b|->|\bint \w+;', dito) else 'text'
+    return 'codigo', {'linguagem': linguagem, 'codigo': dito}
+
+
+def componentes(linhas, base):
+    """[(tipo, dados)]: que bloco cada trecho de texto merece."""
+    if not linhas:
+        return []
+    if _monoespacado(linhas):
+        if re.search(r'[(){};=]|\breturn\b', codigo(linhas)):
+            return [_bloco_de_codigo(linhas)]
+        return [('lista', {'itens': [rico(l['trechos'], base) for l in linhas], 'marcador': 'nenhum'})]
+    grupos = _trechos_de_codigo(linhas)
+    if any(programa for programa, _ in grupos):
+        return [b for programa, parte in grupos
+                for b in ([_bloco_de_codigo(parte)] if programa else _prosa(parte, base))]
+    return _prosa(linhas, base)
+
+
+def _prosa(linhas, base):
+    saida, itens, numerada = [], [], False
+
+    def despejar():
+        if numerada or len(itens) > 1:
+            saida.append(('lista', {'itens': list(itens), **({'ordenada': True} if numerada else {})}))
+        elif itens:
+            saida.append(('texto', {'texto': itens[0]}))
+        itens.clear()
+    for p in paragrafos(linhas):
+        cru = _cru_de(p)
+        exemplo = EXEMPLO.match(cru)
+        numero = _NUMERADO.match(cru)
+        # Só é lista numerada se a conta segue desde o 1; senão o número fica no texto.
+        segue = bool(numero) and int(numero[1]) == (len(itens) + 1 if numerada else 1)
+        if segue != numerada:
+            despejar()
+            numerada = segue
+        forte = next((t[0].strip() for t in p if t[2] and len(t[0].strip()) > 2), '')
+        if exemplo:
+            despejar()
+            saida.append(('caixa', {'titulo': exemplo[1], 'texto': rico(_sem_inicio(p, exemplo.end()), base).strip(),
+                                    'estilo': 'exemplo'}))
+        elif segue:
+            itens.append(rico(_sem_inicio(p, numero.end()), base).strip())
+        elif forte and not saida and not itens and _DEFINE.search(cru) and '=' not in cru:
+            saida.append(('caixa', {'titulo': forte[:1].upper() + forte[1:], 'texto': rico(p, base).strip(),
+                                    'estilo': 'normal'}))
+        else:
+            itens.append(rico(p, base).strip())
+    despejar()
+    return saida
+
+
+def codigo(linhas):
+    """As linhas em fonte monoespaçada, com os recuos refeitos pela posição."""
+    linhas = sorted(linhas, key=lambda l: l['y0'])
+    margem = min(l['x0'] for l in linhas)
+    passo = max(sum((l['x1'] - l['x0']) / max(len(l['texto']), 1) for l in linhas) / len(linhas), .005)
+    return '\n'.join(' ' * round((l['x0'] - margem) / passo) + l['texto'] for l in linhas)
+
+
+def _monoespacado(linhas):
+    return len(linhas) >= 3 and sum(l['mono'] for l in linhas) >= .7 * len(linhas)
+
+
+def _grade(slide, linhas, colunas):
+    """`linhas`: [(peso, [ids])]; uma linha com um só bloco ocupa a largura toda."""
+    slide['g'] = {'base': 'stack' if len(colunas) == 1 else 'split', 'linhas': [p for p, _ in linhas],
+                  'areas': [ids * len(colunas) if len(ids) == 1 else ids for _, ids in linhas], 'colunas': colunas}
+
+
+def arranjar(slide, titulo, acima, graficos, lado, abaixo, direita=True, corte=.6):
+    """Escolhe o layout pelo que o slide tem. Sem rolagem: as linhas dividem a altura da tela."""
+    inteira = lambda blocos: [(_peso(b), [b['i']]) for b in blocos]
+    if graficos and lado:  # texto que já ficava ao lado do desenho
+        parte = min(max(corte if direita else 1 - corte, .5), .72)
+        colunas = [round(parte * 100), round((1 - parte) * 100)]
+        esquerda, dir_ = (graficos[0], lado[0]) if direita else (lado[0], graficos[0])
+        _grade(slide, inteira(titulo + acima) + [(5, [esquerda['i'], dir_['i']])] + inteira(abaixo),
+               colunas if direita else colunas[::-1])
+    elif len(graficos) == 2:
+        _grade(slide, inteira(titulo + acima) + [(5, [g['i'] for g in graficos])] + inteira(abaixo), [55, 45])
+    elif len(graficos) == 1 and graficos[0]['T'] != 'figura' and acima + abaixo:
+        # A tela é mais larga que o PDF: o texto fica à esquerda e o desenho ocupa a altura toda.
+        g = graficos[0]['i']
+        _grade(slide, inteira(titulo) + [(_peso(b), [b['i'], g]) for b in acima + abaixo], [44, 56])
+    else:
+        _grade(slide, inteira(titulo + acima + graficos + lado + abaixo), [1])
+        if not (acima or graficos or lado or abaixo) and len(titulo) == 1:
+            slide['g']['base'] = 'center'  # abertura de seção: só o título
 
 
 class Escritor:
     def __init__(self, projeto, pdf, pasta):
         self.projeto, self.pdf, self.pasta = projeto, pdf, pasta
         self.figuras = 0
-        self.usadas = set()
         self.feitos = 0
 
     def _bloco(self, tipo, dados):
@@ -409,39 +817,66 @@ class Escritor:
             return False
         return True
 
-    def _figura(self, pagina, caixa):
-        chave = (pagina['n'], caixa)
-        if chave in self.usadas or self.figuras > MAX_FIGURAS:
-            return
+    def _figura(self, slide, pagina, caixa):
+        """Só fotografia ou desenho que nenhum bloco do site representa."""
+        if self.figuras > MAX_FIGURAS:
+            return []
         url = 'data:image/jpeg;base64,' + _b64(desenhar(self.pdf, self.pasta, pagina['n'], caixa, 1400))
-        self.usadas.add(chave)
         self.figuras += len(url)
         self.projeto.arquivos.add(url)
-        # Sem legenda: a faixa sobre a imagem tapava o desenho, e o slide original não a tinha.
-        self._bloco('figura', {'tipo': 'imagem', 'imagem': url, 'legenda': '', 'estiloLegenda': 'nenhuma'})
+        return self._por(slide, 'figura', {'tipo': 'imagem', 'imagem': url, 'legenda': '', 'estiloLegenda': 'nenhuma'})
 
-    def slide(self, s, pagina):
-        titulo = str(s.get('titulo') or '').strip()[:120] or 'Página %d' % pagina['n']
-        recorte = _caixa_do_modelo(s.get('figura'))
-        figuras = pagina['caixas'][:3] + ([recorte] if recorte else [])
-        coluna = coluna_ao_lado(pagina.get('linhas', []), figuras[0]) if len(figuras) == 1 else None
-        da_coluna = []
-        if coluna:
-            figuras = [coluna['caixa']]
-            da_coluna = _sem_a_coluna(s, coluna['linhas'])
-        fonte, topicos = tirar_fonte(_textos(s.get('topicos'), 20))
-        if not fonte:
-            fonte = tirar_fonte([l['texto'] for l in pagina.get('linhas', [])])[0]
-        if figuras and fonte:
-            s['topicos'] = topicos
-            if FONTE.match(str(s.get('paragrafo') or '')):
-                s.pop('paragrafo')
-            # O crédito impresso não entra no recorte: ele vai na legenda.
-            topo = min((l['y0'] for l in pagina.get('linhas', []) if FONTE.match(l['texto'])), default=1)
-            figuras = [(c[0], c[1], c[2], topo - .005) if c[1] + .1 < topo < c[3] else c for c in figuras]
+    def _novo(self, titulo, pagina):
+        titulo = titulo.strip()[:120] or 'Página %d' % pagina['n']
         self.projeto.executar('novo_slide', {'categoria': titulo[:80]})
         self.feitos += 1
         self._bloco('titulo', {'titulo': titulo})
+        return self.projeto.slides[-1]
+
+    def _notas(self, pagina):
+        if pagina['texto']:
+            self.projeto.executar('configurar_slide', {'notes': 'Página %d do PDF:\n%s'
+                                                       % (pagina['n'], pagina['texto'][:3000])})
+
+    def _por(self, slide, tipo, dados):
+        antes = len(slide['blocos'])
+        return slide['blocos'][antes:] if self._bloco(tipo, dados) else []
+
+    def pagina(self, pagina):
+        """Slide montado só com o que o PDF diz, cada parte no bloco que lhe cabe."""
+        p = partes(pagina)
+        base = cor_comum(p['acima'] + p['lado'] + p['abaixo'])
+        slide = self._novo(p['titulo'], pagina)
+        titulo = list(slide['blocos'])
+        acima = com_molduras(p['acima'], pagina['molduras'], base)
+        nome = ''
+        # "Exemplo:" sozinho anuncia o desenho: vira o título dele.
+        if acima and acima[-1][0] == 'caixa' and not acima[-1][1]['texto']:
+            nome = acima.pop()[1]['titulo']
+        acima = [b for tipo, dados in acima for b in self._por(slide, tipo, dados)]
+        graficos = []
+        for g in p['graficos']:
+            if g['tipo'] == 'imagem':
+                feitos = self._figura(slide, pagina, g['caixa'])
+                if feitos and p['fonte']:
+                    creditar(feitos[0], p['fonte'])
+            else:
+                dados = {**g['dados'], **({'titulo': nome} if nome and g['tipo'] == 'grafos' else {})}
+                feitos = self._por(slide, g['tipo'], dados)
+            graficos += feitos
+        lado = [b for tipo, dados in componentes(p['lado'], base) for b in self._por(slide, tipo, dados)]
+        abaixo = [b for tipo, dados in com_molduras(p['abaixo'], pagina['molduras'], base) for b in self._por(slide, tipo, dados)]
+        corte = .6
+        if p['lado']:
+            corte = min(l['x0'] for l in p['lado']) if p['direita'] else max(l['x1'] for l in p['lado'])
+        if len(lado) > 1:
+            abaixo, lado = lado[1:] + abaixo, lado[:1]
+        arranjar(slide, titulo, acima, graficos, lado, abaixo, p['direita'], corte)
+        self._notas(pagina)
+
+    def slide(self, s, pagina):
+        """Slide de uma página escaneada, pelo que o modelo devolveu."""
+        slide = self._novo(str(s.get('titulo') or ''), pagina)
         paragrafo = str(s.get('paragrafo') or '').strip()
         if paragrafo:
             self._bloco('texto', {'texto': paragrafo})
@@ -456,24 +891,8 @@ class Escritor:
         tabela = s.get('tabela')
         if isinstance(tabela, dict) and tabela.get('cabecalhos') and tabela.get('linhas'):
             self._bloco('tabela', {'cabecalhos': tabela['cabecalhos'], 'linhas': tabela['linhas']})
-        for caixa in figuras:
-            self._figura(pagina, caixa)
-        atual = self.projeto.slides[-1]
-        desenhos = [b for b in atual['blocos'] if b['T'] == 'figura']
-        if fonte and desenhos:
-            creditar(desenhos[-1], fonte)
-        lado = None
-        if coluna and atual['blocos'][-1]['T'] == 'figura':
-            figura = atual['blocos'][-1]
-            linhas = [l['texto'] for l in coluna['linhas']]
-            posto = self._bloco('codigo', {'linguagem': 'text', 'codigo': '\n'.join(linhas)}) \
-                if all(l['mono'] for l in coluna['linhas']) else self._bloco('lista', {'itens': da_coluna or linhas})
-            if posto:
-                lado = (figura, atual['blocos'][-1], coluna['direita'], coluna['corte'])
-        empilhar(atual, lado)
-        if pagina['texto']:
-            self.projeto.executar('configurar_slide', {'notes': 'Página %d do PDF:\n%s'
-                                                       % (pagina['n'], pagina['texto'][:3000])})
+        arranjar(slide, slide['blocos'], [], [], [], [])
+        self._notas(pagina)
 
 
 def _faixa(lote):
@@ -488,7 +907,7 @@ def _converter(projeto, pdf, pasta, modelo, emitir):
         p['texto'] = _ocr(modelo, pdf, pasta, p)
     sem_texto = [p for p in escaneadas if not p['texto']]
     # Sem texto nem figura não há o que pôr no slide (capa em branco, separador).
-    uteis = [p for p in paginas if p['texto'] or p['caixas']]
+    uteis = [p for p in paginas if p['texto'] or p['figura'] or p['nativos']]
     if not uteis:
         raise ErroPdf('O PDF é só imagem e não há como ler o texto. Instale o tesseract ou escolha um '
                       'modelo que enxergue imagens.')
@@ -502,27 +921,38 @@ def _converter(projeto, pdf, pasta, modelo, emitir):
     # Cada página do PDF é uma tela: a altura não acompanha o conteúdo.
     projeto.executar('configurar_aula', {'config': {'cfg': {'alturaAcompanha': False}}})
     vazios = [s for s in interno.slides if not s['blocos']] if len(interno.slides) == 1 else []
-    lotes = _lotes(uteis, 4 if modelo.externo else 2)
+    escritos = [p for p in uteis if not p['escaneada']]
     falhas = []
-    executor = ThreadPoolExecutor(PARALELAS if modelo.externo else 1)
-    try:
-        futuros = [executor.submit(_converter_lote, modelo, pdf, pasta, lote) for lote in lotes]
-        for lote, futuro in zip(lotes, futuros):
-            emitir('ferramenta', nome='converter_paginas', args={'paginas': _faixa(lote)})
-            slides, falhou = futuro.result()
-            modelo.cancelamento.conferir()
-            with trava:
-                for slide, pagina in slides:
-                    escritor.slide(slide, pagina)
-                for vazio in vazios:
-                    interno.slides.remove(vazio)
-                vazios = []
+
+    def gravar(slides):
+        nonlocal vazios
+        modelo.cancelamento.conferir()
+        with trava:
+            for fazer in slides:
+                fazer()
+            for vazio in vazios:
+                interno.slides.remove(vazio)
+            vazios = []
+
+    # Na ordem das páginas: seguidas com texto de uma vez; escaneadas passam pelo modelo.
+    grupos = []
+    for p in uteis:
+        if grupos and grupos[-1][0]['escaneada'] == p['escaneada'] and len(grupos[-1]) < (4 if p['escaneada'] else 10):
+            grupos[-1].append(p)
+        else:
+            grupos.append([p])
+    for grupo in grupos:
+        emitir('ferramenta', nome='converter_paginas', args={'paginas': _faixa(grupo)})
+        antes = escritor.feitos
+        if grupo[0]['escaneada']:
+            slides, falhou = _converter_lote(modelo, grupo)
+            gravar([lambda s=s, p=p: escritor.slide(s, p) for s, p in slides])
             if falhou:
-                falhas.append(_faixa(lote))
-            emitir('resultado', nome='converter_paginas', ok=True, texto='%d slide(s).' % len(slides))
-            emitir('aula', resumo=projeto.resumo())
-    finally:
-        executor.shutdown(wait=False, cancel_futures=True)
+                falhas.append(_faixa(grupo))
+        else:
+            gravar([lambda p=p: escritor.pagina(p) for p in grupo])
+        emitir('resultado', nome='converter_paginas', ok=True, texto='%d slide(s).' % (escritor.feitos - antes))
+        emitir('aula', resumo=projeto.resumo())
 
     avisos = []
     if falhas:

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from harness import pdfaula
+from harness import pdfaula, pdfdesenho
 from harness.blocos import Projeto
 from harness.ollama import Cancelamento
 
@@ -55,6 +55,47 @@ def converter(resposta, dados=AULA):
     return estado, projeto, eventos
 
 
+def linha(x, y, texto, x1=None, cores=None):
+    return {'x0': x, 'y0': y, 'x1': x1 or x + .06, 'y1': y + .04, 'corpo': .045, 'texto': texto, 'mono': False,
+            'trechos': [(t, c, False, False, False) for t, c in cores or [(texto, None)]]}
+
+
+def svg(*tracos):
+    return '<svg viewBox="0 0 400 300">%s</svg>' % ''.join(
+        '<path fill="none" stroke="rgb(0%%, 0%%, 0%%)" d="%s"/>' % t for t in tracos)
+
+
+def bola(x, y, r=10):
+    return 'M %d %d C 0 0 0 0 %d %d C 0 0 0 0 %d %d C 0 0 0 0 %d %d C 0 0 0 0 %d %d Z' % (
+        x + r, y, x, y + r, x - r, y, x, y - r, x + r, y)
+
+
+class Desenho(unittest.TestCase):
+    palavra = staticmethod(lambda t, x, y: {'texto': t, 'x': x / 400, 'y': y / 300})
+
+    def test_circulos_e_setas_viram_grafo_com_pesos_e_sem_cor_fixa(self):
+        desenho = svg(bola(100, 100), bola(200, 100), bola(200, 200), 'M 110 100 L 190 100', 'M 186 97 L 190 100 L 186 103',
+                      'M 200 110 L 200 190', 'M 197 186 L 200 190 L 203 186')
+        palavras = [self.palavra(*p) for p in (('a', 100, 100), ('b', 200, 100), ('c', 200, 200), ('4', 150, 92), ('7', 208, 150))]
+        (g,), _ = pdfdesenho.reconhecer(desenho, palavras)
+        d = g['dados']
+        self.assertEqual((d['dirigido'], d['pesos'], [(a['de'], a['para'], a['peso']) for a in d['arestas']]),
+                         (True, True, [('a', 'b', 4), ('b', 'c', 7)]))
+        self.assertFalse(any('cor' in v for v in d['vertices'] + d['arestas']))
+        self.assertGreater(d['vertices'][0]['y'], d['vertices'][2]['y'])
+        projeto = Projeto()
+        projeto.executar('novo_slide', {'categoria': 'x'})
+        projeto.executar('adicionar_bloco', {'tipo': 'grafos', 'dados': d})
+
+    def test_grade_vira_tabela_com_os_rotulos_de_fora(self):
+        riscos = ['M %d 100 L %d 160' % (x, x) for x in (100, 130, 160)] + ['M 100 %d L 160 %d' % (y, y) for y in (100, 130, 160)]
+        palavras = [self.palavra(*p) for p in (('a', 115, 90), ('b', 145, 90), ('a', 90, 115), ('b', 90, 145),
+                                               ('0', 115, 115), ('1', 145, 115), ('1', 115, 145), ('0', 145, 145))]
+        (g,), _ = pdfdesenho.reconhecer(svg(*riscos), palavras)
+        self.assertEqual((g['dados']['cabecalhos'], g['dados']['linhas']),
+                         (['', 'a', 'b'], [['a', '0', '1'], ['b', '1', '0']]))
+
+
 @unittest.skipUnless(shutil.which('pdftotext') and shutil.which('pdftohtml'), 'precisa do poppler')
 class Conversao(unittest.TestCase):
     def test_passos_de_animacao_viram_uma_pagina(self):
@@ -63,42 +104,69 @@ class Conversao(unittest.TestCase):
             arquivo.write_bytes(AULA)
             self.assertEqual([p['n'] for p in pdfaula.ler(arquivo, Path(t))], [2, 3])
 
-    def test_grava_slides_com_notas(self):
-        resposta = json.dumps({'slides': [
-            {'pagina': 2, 'titulo': 'Grafos', 'topicos': ['A busca usa uma fila'], 'formulas': ['O(V+A)']},
-            {'pagina': 3, 'titulo': 'Pilha', 'paragrafo': 'A busca em profundidade usa uma pilha'}]})
-        estado, projeto, eventos = converter(resposta)
+    def test_slides_saem_do_pdf_sem_perder_texto_e_sem_modelo(self):
+        estado, projeto, eventos = converter('não deve ser chamado')
         self.assertEqual(estado, 'concluido')
-        self.assertEqual([[b['T'] for b in s['blocos']] for s in projeto.slides],
-                         [['titulo', 'lista', 'equacao'], ['titulo', 'texto']])
+        self.assertEqual([[(b['T'], b['d'].get('titulo') or b['d'].get('texto') or b['d'].get('itens')) for b in s['blocos']]
+                          for s in projeto.slides],
+                         [[('titulo', 'Grafos'), ('lista', ['Um grafo tem vertices e arestas', 'A busca usa uma fila'])],
+                          [('titulo', 'Pilha'), ('texto', 'A busca em profundidade usa uma pilha')]])
         self.assertIn('Página 2 do PDF', projeto.slides[0]['d']['notes'])
         self.assertEqual(eventos[-1][0], 'fim')
-
-    def test_resposta_inutil_usa_o_texto_da_pagina(self):
-        inventado = json.dumps({'slides': [{'pagina': 2, 'titulo': 'Culinaria',
-                                            'topicos': ['Receita de bolo com cenoura e chocolate amargo']}]})
-        for resposta in ('não sei', inventado):
-            estado, projeto, eventos = converter(resposta)
-            self.assertEqual(estado, 'concluido')
-            self.assertEqual(projeto.slides[0]['blocos'][0]['d']['titulo'], 'Grafos')
-            self.assertIn('usei o texto', eventos[-1][1]['mensagem'])
 
     def test_texto_em_pagina_em_pe_e_recusado(self):
         estado, projeto, eventos = converter('{}', pdf([['Roteiro']], '0 0 600 800'))
         self.assertEqual((estado, projeto.slides), ('erro', []))
         self.assertIn('slides', eventos[-1][1]['mensagem'])
 
-    def test_texto_ao_lado_da_figura_vira_coluna(self):
-        linha = lambda x, y, t: {'x0': x, 'y0': y, 'x1': x + .06, 'y1': y + .04, 'texto': t, 'mono': True}
-        rotulos = [linha(x, y, 'a') for x, y in ((.1, .7), (.23, .5), (.23, .85), (.42, .5))]
-        lista = [linha(.76, .5 + i * .06, t) for i, t in enumerate(('f-d', 'b-d', 'c-a'))]
-        frase = dict(linha(.08, .31, 'Exemplo:'), x1=.23)
-        coluna = pdfaula.coluna_ao_lado(rotulos + lista + [frase], (.05, .3, .9, .95))
-        self.assertEqual([l['texto'] for l in coluna['linhas']], ['f-d', 'b-d', 'c-a'])
-        self.assertTrue(coluna['direita'])
-        self.assertLess(coluna['caixa'][2], .76)
-        self.assertGreater(coluna['caixa'][1], .35)
-        self.assertIsNone(pdfaula.coluna_ao_lado(rotulos, (.05, .3, .9, .95)))
+    def test_texto_ao_lado_do_desenho_vira_coluna(self):
+        pagina = {'n': 1, 'nativos': [], 'molduras': [], 'figura': (.1, .5, .66, .9), 'linhas': [
+            linha(.4, .06, 'Especificação', .6), linha(.08, .31, 'Exemplo:', .23), linha(.23, .5, 'a'),
+            *[linha(.76, .5 + i * .06, t) for i, t in enumerate(('f-d', 'b-d', 'c-a'))]]}
+        p = pdfaula.partes(pagina)
+        self.assertEqual((p['titulo'], [l['texto'] for l in p['acima']], [l['texto'] for l in p['lado']], p['direita']),
+                         ('Especificação', ['Exemplo:'], ['f-d', 'b-d', 'c-a'], True))
+
+    def test_frase_sobre_a_imagem_nao_se_perde(self):
+        pagina = {'n': 1, 'nativos': [], 'molduras': [], 'figura': (.1, .3, .9, .9), 'linhas': [
+            linha(.4, .06, 'Título', .6), linha(.2, .6, 'O consumo de tempo é linear', .7)]}
+        p = pdfaula.partes(pagina)
+        self.assertEqual([l['texto'] for l in p['acima'] + p['abaixo']], ['O consumo de tempo é linear'])
+
+    def test_cor_do_pdf_vira_papel_do_tema(self):
+        azul, vermelho = '#0000ff', '#ff0000'
+        paginas = [{'linhas': [linha(.1, .3, 'texto comum bem comprido', cores=[
+            ('texto comum bem comprido ', '#000000'), ('digrafo', vermelho), (' e ', '#000000'), ('arco', azul)])]}]
+        pdfaula._papeis_das_cores(paginas)
+        texto = pdfaula.rico(paginas[0]['linhas'][0]['trechos'])
+        self.assertIn('\\textcolor{accent}{digrafo}', texto)
+        self.assertIn('\\textcolor{var(--harmonia-text-1)}{arco}', texto)
+        self.assertNotRegex(texto, '#[0-9a-f]{6}')
+
+    def test_cada_trecho_no_bloco_que_lhe_cabe(self):
+        linhas = lambda *ts: [linha(.1, .2 + i * .06, t, .6) for i, t in enumerate(ts)]
+        tipos = lambda *ts: [(t, d.get('itens') or d.get('codigo') or d.get('texto'))
+                             for t, d in pdfaula.componentes(linhas(*ts), None)]
+        self.assertEqual(tipos('1. Busca em profundidade', '2. Busca em largura', 'Diferença: a fila'),
+                         [('lista', ['Busca em profundidade', 'Busca em largura']), ('texto', 'Diferença: a fila')])
+        self.assertEqual(tipos('Exemplo: v tem grau 3'), [('caixa', 'v tem grau 3')])
+        self.assertEqual(tipos(*['• item %s de grafos;' % i for i in 'abcde'])[0][0], 'lista')
+        tipo, texto = tipos('Veja o programa', 'void bfs(Graph G)', '{ int v;', 'QUEUEput(e);', 'while (!vazia())', '}')[1]
+        self.assertEqual((tipo, texto.splitlines()[0]), ('codigo', 'void bfs(Graph G)'))
+
+    def test_letras_que_o_pdf_perde_voltam(self):
+        l = linha(.1, .3, 'ponta nal da la', .6)
+        pdfaula._repor_ligaduras('ponta \x1cnal da \x1cla', [l])
+        self.assertEqual((l['texto'], l['trechos'][0][0]), ('ponta final da fila', 'ponta final da fila'))
+
+    def test_pedacos_de_uma_linha_se_juntam_e_o_desenho_e_achado(self):
+        pedaco = lambda x, x1, texto: linha(x, .2, texto, x1)
+        juntas = pdfaula.juntar([pedaco(.2, .3, 'digrafo'), pedaco(.08, .19, 'Um'), pedaco(.8, .9, 'ao lado')])
+        self.assertEqual([l['texto'] for l in juntas], ['Um digrafo', 'ao lado'])
+        quadrado = {y * 100 + x for x in range(20, 60) for y in range(50, 80) if x in (20, 59) or y in (50, 79)}
+        caixa = pdfaula.desenho((100, 100, quadrado), [])
+        for valor, certo in zip(caixa, (.2, .5, .6, .8)):
+            self.assertAlmostEqual(valor, certo, 1)
 
     def test_fonte_vira_legenda_da_figura(self):
         self.assertEqual(pdfaula.tirar_fonte(['Fonte: Force  Directed Graph', 'Referências: SW']),
