@@ -39,6 +39,8 @@ export interface ArestaGrafo {
   para: string;
   peso: number;
   cor?: string;
+  /** Realce com as cores do tema: 1 é a cor de destaque; 2, a segunda. */
+  destaque?: number;
   rotulo?: string;
 }
 
@@ -79,6 +81,8 @@ export interface DadosGrafos extends CameraGrafo {
   profundidade: number;
   ocultarExterior: boolean;
   mostrarDistancias: boolean;
+  /** Nomes dos conjuntos de vértices (por `grupo`), desenhados com um contorno em volta. */
+  conjuntos?: string[];
 }
 
 export interface QuadroGrafo {

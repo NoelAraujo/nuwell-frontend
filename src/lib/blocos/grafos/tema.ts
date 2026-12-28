@@ -1,5 +1,5 @@
 import { contrastRatio, contrastText, mix, parseColor, toHex, compositeOver } from '../../block-studio/cores.ts';
-import { PALETA_GRUPOS, type VerticeGrafo } from '../../grafos/tipos.ts';
+import { PALETA_GRUPOS, type ArestaGrafo, type VerticeGrafo } from '../../grafos/tipos.ts';
 
 export function temaGrafo(fundo = '#ffffff', acento = '#2463c5', tinta = '#243c30') {
   const escuro = contrastText(fundo) === '#ffffff';
@@ -35,6 +35,11 @@ export { contrastText };
 
 export function corVertice(v: VerticeGrafo, tema: TemaGrafo) {
   return v.cor || (v.grupo ? tema.grupos[(v.grupo - 1) % tema.grupos.length]! : tema.vertice);
+}
+
+/** Cor própria da aresta, ou undefined para a comum. */
+export function corAresta(a: ArestaGrafo, tema: TemaGrafo) {
+  return a.cor || (a.destaque === 1 ? tema.vertice : a.destaque === 2 ? tema.ativo : undefined);
 }
 
 // O fundo do bloco prevalece sobre o do slide. Nunca persistir as cores calculadas no deck.

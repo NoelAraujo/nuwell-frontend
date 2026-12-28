@@ -6,7 +6,8 @@ import { criarGestos2d } from './gestos2d';
  * para um canvas 2D local, evitando contextos WebGL extras em slides ocultos ou múltiplos blocos.
  * Também exporta `construirGrupoGrafo` para composição futura com Formas 3D (Etapa 10).
  */
-import { apagar, corVertice, contrastText, temaClaro, temaGrafo, type TemaGrafo } from './tema';
+import { contornos } from './contornos';
+import { apagar, corAresta, corVertice, contrastText, temaClaro, temaGrafo, type TemaGrafo } from './tema';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { obterRenderizadorTikz } from '../../tikz/proprio/renderizador';
@@ -134,9 +135,9 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
         : percorridas.has(i)
           ? corVisitado
           : opcoes.quadro
-            ? apagar(e.cor || corArestaPadrao, tema, 0.3)
-            : e.cor || corArestaPadrao);
-    const forte = ehAtiva || percorridas.has(i);
+            ? apagar(corAresta(e, tema) || corArestaPadrao, tema, 0.3)
+            : corAresta(e, tema) || corArestaPadrao);
+    const forte = ehAtiva || percorridas.has(i) || Boolean(e.destaque && !opcoes.quadro);
     const opacidade = dim.has(aIdx) || dim.has(bIdx) ? 0.18 : 1;
 
     const geoLinha = new THREE.BufferGeometry().setFromPoints([a, b]);
@@ -350,6 +351,25 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
       destaque: selecionados.has(i) || visitados.has(i),
     });
   });
+
+  if (flat) {
+    const circulos = dados.vertices.map((v, i) => ({ x: pontos[i]!.x, y: pontos[i]!.y, r: 0.44 * (v.tamanho ?? 1) + 0.3 }));
+    for (const c of contornos(dados, circulos, hidden)) {
+      const geo = new THREE.BufferGeometry().setFromPoints(c.pontos.map(([x, y]) => new THREE.Vector3(x, y, -0.1)));
+      const mat = new THREE.LineBasicMaterial({ color: corVertice(dados.vertices[c.primeiro]!, tema) });
+      group.add(new THREE.LineLoop(geo, mat));
+      recursos.push(geo, mat);
+      rotulos.push({
+        chave: `c:${c.nome}`,
+        texto: c.nome,
+        tipo: 'peso',
+        p: new THREE.Vector3(c.ancora[0] + 0.45 * c.lado, c.ancora[1], 0),
+        offset: 0,
+        opacidade: 1,
+        destaque: false,
+      });
+    }
+  }
 
   return {
     group,

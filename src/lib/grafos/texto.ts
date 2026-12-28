@@ -177,6 +177,7 @@ export function parsearAvulsoV1(ndjson: string): { dados: Partial<DadosGrafos>; 
       };
       if (row.cor !== undefined) a.cor = String(row.cor);
       if (row.rotulo !== undefined) a.rotulo = String(row.rotulo);
+      if (row.destaque === 1 || row.destaque === 2) a.destaque = row.destaque;
       arestas.push(a);
     } else {
       throw new Error(`Linha ${i + 1}: tipo de registro inválido.`);
@@ -211,6 +212,7 @@ export function parsearAvulsoV1(ndjson: string): { dados: Partial<DadosGrafos>; 
   if (typeof header.profundidade === 'number') dados.profundidade = header.profundidade;
   if (typeof header.ocultar === 'boolean') dados.ocultarExterior = header.ocultar;
   if (typeof header.distancias === 'boolean') dados.mostrarDistancias = header.distancias;
+  if (Array.isArray(header.conjuntos)) dados.conjuntos = header.conjuntos.map(String).slice(0, 6);
 
   for (const ignorado of ['painel', 'apresentar', 'selecao', 'reproduzir']) {
     if (header[ignorado] !== undefined) {
@@ -245,6 +247,7 @@ export function formatarAvulsoV1(d: DadosGrafos): string {
     ocultar: d.ocultarExterior,
     distancias: d.mostrarDistancias,
   };
+  if (d.conjuntos?.length) header.conjuntos = d.conjuntos;
   if (d.origem) header.origem = d.origem;
   if (d.destino || d.vertices.length) header.destino = d.destino;
   if (d.passo > 0) header.passo = d.passo;
@@ -264,6 +267,7 @@ export function formatarAvulsoV1(d: DadosGrafos): string {
     const item: Record<string, unknown> = { tipo: 'aresta', de: a.de, para: a.para, peso: a.peso };
     if (a.cor !== undefined) item.cor = a.cor;
     if (a.rotulo !== undefined) item.rotulo = a.rotulo;
+    if (a.destaque !== undefined) item.destaque = a.destaque;
     linhas.push(item);
   }
   return linhas.map((l) => JSON.stringify(l)).join('\n') + '\n';

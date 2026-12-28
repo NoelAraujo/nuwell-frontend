@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { parsear, paraNDJSON } from '../src/lib/deck/ndjson.ts';
 import { criarDadosGrafos, renomearVerticeGrafo } from '../src/lib/blocos/grafos/modelo.ts';
 import { quadrosGrafo, compararAlgoritmos, PSEUDOCODIGO, histogramaGraus } from '../src/lib/blocos/grafos/quadros.ts';
-import { renderizarGrafoSvg } from '../src/lib/blocos/grafos/svg.ts';
+import { projetarPontosSvg, renderizarGrafoSvg } from '../src/lib/blocos/grafos/svg.ts';
 import { apagar, temaGrafo } from '../src/lib/blocos/grafos/tema.ts';
 import { contrastRatio } from '../src/lib/block-studio/cores.ts';
 import { gerarGrafo, NOMES_GERADORES } from '../src/lib/grafos/geradores.ts';
@@ -311,4 +311,21 @@ test('nuwell.py grafo: gerar, editar vértices/arestas, renomear, layout, export
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('grafo estático (PDF, miniatura): ocupa o bloco e nenhum vértice sai do quadro com zoom', () => {
+  const v = (id, x, y) => ({ id, x, y, z: 0, tamanho: 1.6 });
+  const dados = Object.assign(criarDadosGrafos(), {
+    titulo: 'Exemplo',
+    plano: '2d',
+    zoom: 1.5,
+    vertices: [v('0', -5.8, 0), v('1', 5.8, 4), v('2', -2.1, 4), v('3', -2.1, -4)],
+    arestas: [],
+  });
+  for (const p of projetarPontosSvg(dados).values()) {
+    assert.ok(p.x - p.r >= 0 && p.x + p.r <= 720, `vértice ${p.id} cortado na largura`);
+    assert.ok(p.y - p.r >= 36 && p.y + p.r <= 400, `vértice ${p.id} cortado na altura ou sob o título`);
+  }
+  // Sem isto, o `svg { flex: 0 0 16px }` dos ícones encolhe o desenho a 16 px dentro do bloco.
+  assert.match(renderizarGrafoSvg(dados), /^<svg[^>]*style="[^"]*flex:1 1 100%/);
 });

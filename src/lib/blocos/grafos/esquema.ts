@@ -29,7 +29,7 @@ const aresta = {
   type: 'object',
   additionalProperties: false,
   required: ['de', 'para', 'peso'],
-  properties: { de: id, para: id, peso: { type: 'number' }, cor, rotulo: texto },
+  properties: { de: id, para: id, peso: { type: 'number' }, cor, destaque: inteiro(1, 2), rotulo: texto },
 };
 
 export const ESQUEMA_DADOS_GRAFOS = {
@@ -49,6 +49,7 @@ export const ESQUEMA_DADOS_GRAFOS = {
       },
     },
     porEtapas: logico,
+    conjuntos: { type: 'array', maxItems: 6, items: texto },
     nomes: { enum: ['nenhum', 'letras', 'numeros'] },
     titulo: texto,
     dirigido: logico,
