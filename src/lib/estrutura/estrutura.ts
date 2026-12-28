@@ -49,6 +49,8 @@ export function resumoDoBloco(bloco: Block): string {
       return umaLinha(bloco.data.modelo.nome || t('structure.summary.object3d'));
     case 'dispositivo':
       return t('structure.summary.device');
+    case 'artigo':
+      return umaLinha(bloco.data.titulo || t('structure.summary.article'));
     case 'dinamico':
       return umaLinha(bloco.data.titulo || bloco.data.subtitulo || t('structure.summary.dynamic'));
     case 'comparacao':

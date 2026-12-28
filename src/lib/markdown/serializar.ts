@@ -4,6 +4,7 @@
  * Gera o texto Markdown + `MapaMarkdown` com faixas de linhas exatas (1-based)
  * por slide e por bloco. Sem Svelte e sem DOM.
  */
+import { tirarPadroesArtigo } from '../blocos/artigo/modelo.ts';
 import { tirarPadroesCena3d } from '../blocos/cena3d/modelo.ts';
 import { tirarPadroesFormas } from '../blocos/formas/modelo.ts';
 import {
@@ -686,6 +687,13 @@ function serializarBloco(bloco: Block, modo: ModoMarkdown, oculto: boolean): str
     case 'grafos': {
       const linhas = [completo ? `:::grafos #${bloco.id}` : ':::grafos'];
       const extras: Record<string, unknown> = { cena: bloco.data };
+      if (completo) anexarCabecalhoComum(linhas, extras);
+      return [...linhas, '', ...blocoJsonExtras(extras), ':::'];
+    }
+    case 'artigo': {
+      // Páginas e destaques vão inteiros em JSON: não há forma textual para eles.
+      const linhas = [completo ? `:::artigo #${bloco.id}` : ':::artigo'];
+      const extras: Record<string, unknown> = { dados: tirarPadroesArtigo({ ...bloco.data }) };
       if (completo) anexarCabecalhoComum(linhas, extras);
       return [...linhas, '', ...blocoJsonExtras(extras), ':::'];
     }

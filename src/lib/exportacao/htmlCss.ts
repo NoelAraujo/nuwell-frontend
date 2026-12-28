@@ -33,10 +33,15 @@ export function regraCssNecessaria(textoRegra: string, recursos: RecursosHtmlDec
   ) {
     return false;
   }
+  const entornoArtigo = /\.artigo-palco\[data-entorno=['"]?([a-z0-9-]+)['"]?\]/i.exec(seletor)?.[1];
+  if (entornoArtigo && entornoArtigo !== 'transparente' && !recursos.entornosArtigo?.includes(entornoArtigo)) {
+    return false;
+  }
   return true;
 }
 
 const RE_URL_WOFF2 = /url\(["']?([^"')]+?\.woff2(?:\?[^"')]+)?)["']?\)/gi;
+const RE_URL_ENTORNO_ARTIGO = /url\(["']?([^"')]*\/artigos\/entornos\/[^"')]+?\.webp(?:\?[^"')]+)?)["']?\)/gi;
 
 /**
  * Coleta regras de `document.styleSheets` filtrando fora o editor e recursos não usados.
@@ -47,10 +52,17 @@ const RE_URL_WOFF2 = /url\(["']?([^"')]+?\.woff2(?:\?[^"')]+)?)["']?\)/gi;
 export function coletarCssDoDocumento(
   doc: Document,
   recursos: RecursosHtmlDeck,
-): { css: string; urlsFontesKatex: string[]; urlsFontesDoSlide: string[]; enderecos: Map<string, string> } {
+): {
+  css: string;
+  urlsFontesKatex: string[];
+  urlsFontesDoSlide: string[];
+  urlsEntornosArtigo: string[];
+  enderecos: Map<string, string>;
+} {
   const blocos: string[] = [];
   const urlsFontesKatex = new Set<string>();
   const urlsFontesDoSlide = new Set<string>();
+  const urlsEntornosArtigo = new Set<string>();
   const enderecos = new Map<string, string>();
 
   for (const sheet of Array.from(doc.styleSheets)) {
@@ -81,6 +93,15 @@ export function coletarCssDoDocumento(
         continue;
       }
       if (!regraCssNecessaria(txt, recursos)) continue;
+      for (const m of txt.matchAll(RE_URL_ENTORNO_ARTIGO)) {
+        if (!m[1]) continue;
+        urlsEntornosArtigo.add(m[1]);
+        try {
+          enderecos.set(m[1], new URL(m[1], sheet.href ?? doc.baseURI).href);
+        } catch {
+          /* fica o texto original */
+        }
+      }
       blocos.push(txt);
     }
   }
@@ -89,6 +110,7 @@ export function coletarCssDoDocumento(
     css: minificarCss(blocos.join('\n')),
     urlsFontesKatex: [...urlsFontesKatex],
     urlsFontesDoSlide: [...urlsFontesDoSlide],
+    urlsEntornosArtigo: [...urlsEntornosArtigo],
     enderecos,
   };
 }
@@ -111,7 +133,7 @@ export async function embutirFontesNoCss(
         for (let i = 0; i < buf.length; i += 0x8000) {
           bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
         }
-        const dataUrl = `data:font/woff2;base64,${btoa(bin)}`;
+        const dataUrl = `data:${/\.webp(?:[?#]|$)/i.test(urlOriginal) ? 'image/webp' : 'font/woff2'};base64,${btoa(bin)}`;
         saida = saida.split(urlOriginal).join(dataUrl);
       } catch {
         // Fonte opcional indisponível — mantém referência original sem quebrar o export.

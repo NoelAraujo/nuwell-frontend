@@ -44,6 +44,7 @@
   import { moverEntreSlides, reordenar } from '../deck/mover';
   import { editor } from '../state/editor.svelte';
   import { estadoEstudio } from '../state/editorStudio.svelte';
+  import { preaquecerEstudioDeBloco } from '../block-studio/carregamento';
   import { abrirEstudioTitulo } from '../state/editorTitulo.svelte';
   import { slideNotes } from '../state/slideNotes.svelte';
   import { idioma, t } from '../state/idioma.svelte';
@@ -282,6 +283,7 @@
     if (indice !== editor.active) editor.selectSlide(indice);
     const depois = destino.depois && slide.blocks.some((bloco) => bloco.id === destino.depois) ? destino.depois : null;
     const id = editor.addBlock('figura', depois, opcoes, destino.vaga, destino.direcao);
+    preaquecerEstudioDeBloco();
     fixados.add(slide.id);
     if (destino.origem === 'paleta') aberta = true;
     destacarBlocoNovo(slide.id, id);
@@ -897,6 +899,7 @@
     paleta = null;
     registrarRecente(tipo);
     const id = editor.addBlock(tipo, depois, {}, vaga, direcao);
+    preaquecerEstudioDeBloco();
     if (!aberta) {
       editor.selectedBlock = { slideId, blockId: id };
       editor.highlight = id;
@@ -985,6 +988,7 @@
     fixados.add(slide.id);
     registrarRecente(tipo);
     const id = editor.addBlock(tipo, depois);
+    preaquecerEstudioDeBloco();
     destacarBlocoNovo(slide.id, id);
   }
 

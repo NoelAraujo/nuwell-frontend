@@ -84,7 +84,7 @@
     {
       id: 'midia',
       rotulo: 'Mídia',
-      tipos: ['figura', 'video', 'dinamico', 'vazado', 'comparacao', 'dispositivo'],
+      tipos: ['figura', 'video', 'artigo', 'dinamico', 'vazado', 'comparacao', 'dispositivo'],
     },
     {
       id: '3d',

@@ -271,6 +271,8 @@ const mensagens: Catálogo = {
   'type.objeto3d': ['Objeto 3D', '3D object'],
   'type.cena3d': ['Cena 3D', '3D scene'],
   'tool.cena3dApresentacao': ['Apresentação', 'Presentation'],
+  'type.artigo': ['Artigo', 'Article'],
+  'tool.artigoApresentacao': ['Apresentação', 'Presentation'],
   'type.dispositivo': ['Dispositivo', 'Device'],
   'type.dinamico': ['Fundo dinâmico', 'Dynamic background'],
   'tool.dynamicStyle': ['Estilo e cores', 'Style and colours'],

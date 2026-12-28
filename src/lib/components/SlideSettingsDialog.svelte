@@ -1,6 +1,7 @@
 <script lang="ts">
-  import type { LayoutKey, Measurement, Slide } from '../types';
+  import type { LayoutKey, Measurement, Slide, Spacing } from '../types';
   import { DEFAULT_SLIDE_CREDIT } from '../types';
+  import { ESPACO_MAXIMO_DOS_BLOCOS, MARGEM_MAXIMA_DO_SLIDE } from '../deck/ndjson';
   import { editor } from '../state/editor.svelte';
   import {
     presentationMotion,
@@ -41,8 +42,16 @@
   import Icon from './Icon.svelte';
   import { idioma, t } from '../state/idioma.svelte';
 
-  type Section = 'composition' | 'background' | 'labels' | 'transition' | 'animation' | 'experimental';
-  const SECOES: readonly Section[] = ['composition', 'background', 'labels', 'transition', 'animation', 'experimental'];
+  type Section = 'composition' | 'blocks' | 'background' | 'labels' | 'transition' | 'animation' | 'experimental';
+  const SECOES: readonly Section[] = [
+    'composition',
+    'blocks',
+    'background',
+    'labels',
+    'transition',
+    'animation',
+    'experimental',
+  ];
   function resolverSecaoSlide(valor: unknown): Section {
     if (valor === 'motion') return 'transition';
     return typeof valor === 'string' && (SECOES as readonly string[]).includes(valor)
@@ -78,6 +87,16 @@
   let footerDraft = $state('');
   let creditDraft = $state('');
   const pt = $derived(idioma.atual === 'pt-BR');
+  const espacamentoPersonalizado = $derived(
+    slide.aparencia?.espaco !== undefined || slide.spacing !== undefined,
+  );
+  const margemPersonalizada = $derived(slide.aparencia?.margem !== undefined);
+  const espacamentoEfetivo = $derived.by(() => {
+    if (slide.aparencia?.espaco !== undefined) return slide.aparencia.espaco;
+    const antigo: Record<Spacing, number> = { compact: 0.6, normal: 0.7, airy: 1.6 };
+    return slide.spacing ? antigo[slide.spacing] : editor.espacoBlocos;
+  });
+  const margemEfetiva = $derived(slide.aparencia?.margem ?? editor.margemSlide);
   const transicaoResolvida = $derived(resolveSlideTransition(slide, presentationMotion));
   const animacaoResolvida = $derived(resolveSlideAnimation(slide, presentationMotion.animation));
   const optionLabel = (item: { id: string; label: string; labelEn?: string }) =>
@@ -177,6 +196,16 @@
         </button>
         <button
           class="settings-nav-item"
+          class:is-active={section === 'blocks'}
+          type="button"
+          data-slide-section="blocks"
+          aria-pressed={section === 'blocks'}
+          onclick={() => chooseSection('blocks')}
+        >
+          <span class="settings-nav-label"><Icon name="sliders" />{t('settings.tabBlocks')}</span>
+        </button>
+        <button
+          class="settings-nav-item"
           class:is-active={section === 'labels'}
           type="button"
           data-slide-section="labels"
@@ -232,6 +261,8 @@
           <h3 id="section-title" tabindex="-1">
             {section === 'composition'
               ? t('slideSettings.composition')
+              : section === 'blocks'
+                ? t('settings.tabBlocks')
               : section === 'background'
                 ? pt
                   ? 'Fundo do slide'
@@ -248,6 +279,8 @@
             <p>
               {section === 'composition'
                 ? t('slideSettings.compositionHelp')
+                : section === 'blocks'
+                  ? t('slideSettings.blocksHelp')
                 : section === 'background'
                   ? pt
                     ? 'Defina uma cor harmônica ou imagem de fundo com véu de legibilidade para este slide ou para toda a apresentação.'
@@ -287,6 +320,47 @@
               <span></span>
             </button>
           </div>
+        {:else if section === 'blocks'}
+          <section class="slide-motion-card slide-blocks-card">
+            <header class="slide-motion-head">
+              <div>
+                <h4>{t('settings.tabBlocks')}</h4>
+                <small>
+                  {espacamentoPersonalizado || margemPersonalizada
+                    ? t('slideSettings.custom')
+                    : t('slideSettings.followingGlobal')}
+                </small>
+              </div>
+            </header>
+            <SettingsSlider
+              id="slide-block-spacing"
+              label={t('settings.blockSpacing')}
+              help={espacamentoPersonalizado
+                ? t('slideSettings.spacingLocalHelp')
+                : t('slideSettings.spacingGlobalHelp')}
+              min={0}
+              max={ESPACO_MAXIMO_DOS_BLOCOS}
+              step={0.1}
+              value={espacamentoEfetivo}
+              format={(value) => `${value.toFixed(1)}%`}
+              oninput={(value) => editor.setSlideBlockSpacing(slide.id, value)}
+              onreset={espacamentoPersonalizado ? () => editor.clearSlideBlockSpacing(slide.id) : undefined}
+              resetLabel={t('slideSettings.useGlobal')}
+            />
+            <SettingsSlider
+              id="slide-margin"
+              label={t('settings.slideMargin')}
+              help={margemPersonalizada ? t('slideSettings.marginLocalHelp') : t('slideSettings.marginGlobalHelp')}
+              min={0}
+              max={MARGEM_MAXIMA_DO_SLIDE}
+              step={0.1}
+              value={margemEfetiva}
+              format={(value) => `${value.toFixed(1)}%`}
+              oninput={(value) => editor.setSlideMargin(slide.id, value)}
+              onreset={margemPersonalizada ? () => editor.clearSlideMargin(slide.id) : undefined}
+              resetLabel={t('slideSettings.useGlobal')}
+            />
+          </section>
         {:else if section === 'experimental'}
           {#if memoria.aberta}
             {#key slide.id}

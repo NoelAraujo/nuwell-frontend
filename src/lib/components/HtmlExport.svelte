@@ -243,9 +243,13 @@
         });
       }
 
-      const { css: cssBase, urlsFontesKatex, urlsFontesDoSlide, enderecos } = coletarCssDoDocumento(document, recursos);
+      const { css: cssBase, urlsFontesKatex, urlsFontesDoSlide, urlsEntornosArtigo, enderecos } = coletarCssDoDocumento(document, recursos);
       // A fonte do texto vai sempre: sem ela o HTML quebra as linhas em outros pontos que o editor.
-      const fontes = [...urlsFontesDoSlide, ...(embutirFontesOffline && recursos.temMatematica ? urlsFontesKatex : [])];
+      const fontes = [
+        ...urlsFontesDoSlide,
+        ...urlsEntornosArtigo,
+        ...(embutirFontesOffline && recursos.temMatematica ? urlsFontesKatex : []),
+      ];
       const cssConteudo = await embutirFontesNoCss(cssBase, fontes, (url) => enderecos.get(url) ?? url);
 
       const { SCRIPTS_PLAYER_HTML, SCRIPT_MIDIA_HTML, carregarPlayer3d } = await import('../exportacao/carregarPlayerHtml');

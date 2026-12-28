@@ -46,6 +46,7 @@
   import { editarCampo } from '$lib/components/editarCampo';
   import { temBackend } from '$lib/backend/configuracao';
   import { SobDemanda } from '$lib/windows/sobDemanda.svelte';
+  import { blockStudioDialogLoader } from '$lib/block-studio/carregamento';
   import { monitorFonte } from '$lib/projetos/monitorFonte.svelte';
   import { navegacao } from '$lib/workspace/navegacao.svelte';
   import DashboardSkeleton from '$lib/workspace/DashboardSkeleton.svelte';
@@ -116,7 +117,7 @@
     () => import('$lib/components/BlockTitleStudio.svelte'),
     'block-title-studio',
   );
-  const BlockStudioDialog = new SobDemanda(() => import('$lib/block-studio/BlockStudioDialog.svelte'));
+  const BlockStudioDialog = blockStudioDialogLoader;
   const DashboardProjetos = new SobDemanda<typeof DashboardProjetosComponent>(
     () => import('$lib/workspace/DashboardProjetos.svelte'),
   );

@@ -139,6 +139,113 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **URL:** https://github.com/mermaid-js/mermaid/tree/develop/packages/mermaid/parser/#readme
 - **Texto da licença:** [MIT](#licenca-mit)
 
+### @napi-rs/canvas@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** Copyright (c) 2020 lynweklm@gmail.com; Copyright 2015 The Chromium Authors
+- **URL:** https://github.com/Brooooooklyn/canvas
+- **Texto da licença:** [MIT-5](#licenca-mit-5)
+
+### @napi-rs/canvas-android-arm64@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://www.npmjs.com/package/@napi-rs/canvas-android-arm64/v/1.2.1
+- **Texto da licença:** [LicenseRef--napi-rs-canvas-android-arm64](#licenca-licenseref-napi-rs-canvas-android-arm64)
+- **Observação:** Pacote não instalado neste ambiente; entrada lida apenas do lockfile.
+
+### @napi-rs/canvas-darwin-arm64@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://www.npmjs.com/package/@napi-rs/canvas-darwin-arm64/v/1.2.1
+- **Texto da licença:** [LicenseRef--napi-rs-canvas-android-arm64](#licenca-licenseref-napi-rs-canvas-android-arm64)
+- **Observação:** Pacote não instalado neste ambiente; entrada lida apenas do lockfile.
+
+### @napi-rs/canvas-darwin-x64@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://www.npmjs.com/package/@napi-rs/canvas-darwin-x64/v/1.2.1
+- **Texto da licença:** [LicenseRef--napi-rs-canvas-android-arm64](#licenca-licenseref-napi-rs-canvas-android-arm64)
+- **Observação:** Pacote não instalado neste ambiente; entrada lida apenas do lockfile.
+
+### @napi-rs/canvas-linux-arm-gnueabihf@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://www.npmjs.com/package/@napi-rs/canvas-linux-arm-gnueabihf/v/1.2.1
+- **Texto da licença:** [LicenseRef--napi-rs-canvas-android-arm64](#licenca-licenseref-napi-rs-canvas-android-arm64)
+- **Observação:** Pacote não instalado neste ambiente; entrada lida apenas do lockfile.
+
+### @napi-rs/canvas-linux-arm64-gnu@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://www.npmjs.com/package/@napi-rs/canvas-linux-arm64-gnu/v/1.2.1
+- **Texto da licença:** [LicenseRef--napi-rs-canvas-android-arm64](#licenca-licenseref-napi-rs-canvas-android-arm64)
+- **Observação:** Pacote não instalado neste ambiente; entrada lida apenas do lockfile.
+
+### @napi-rs/canvas-linux-arm64-musl@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://www.npmjs.com/package/@napi-rs/canvas-linux-arm64-musl/v/1.2.1
+- **Texto da licença:** [LicenseRef--napi-rs-canvas-android-arm64](#licenca-licenseref-napi-rs-canvas-android-arm64)
+- **Observação:** Pacote não instalado neste ambiente; entrada lida apenas do lockfile.
+
+### @napi-rs/canvas-linux-riscv64-gnu@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://www.npmjs.com/package/@napi-rs/canvas-linux-riscv64-gnu/v/1.2.1
+- **Texto da licença:** [LicenseRef--napi-rs-canvas-android-arm64](#licenca-licenseref-napi-rs-canvas-android-arm64)
+- **Observação:** Pacote não instalado neste ambiente; entrada lida apenas do lockfile.
+
+### @napi-rs/canvas-linux-x64-gnu@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://github.com/Brooooooklyn/canvas
+- **Texto da licença:** [MIT-6](#licenca-mit-6)
+- **Observação:** Licença declarada no pacote: MIT. O pacote não inclui arquivo de licença; o texto integral não está disponível localmente.
+
+### @napi-rs/canvas-linux-x64-musl@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://www.npmjs.com/package/@napi-rs/canvas-linux-x64-musl/v/1.2.1
+- **Texto da licença:** [LicenseRef--napi-rs-canvas-android-arm64](#licenca-licenseref-napi-rs-canvas-android-arm64)
+- **Observação:** Pacote não instalado neste ambiente; entrada lida apenas do lockfile.
+
+### @napi-rs/canvas-win32-arm64-msvc@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://www.npmjs.com/package/@napi-rs/canvas-win32-arm64-msvc/v/1.2.1
+- **Texto da licença:** [LicenseRef--napi-rs-canvas-android-arm64](#licenca-licenseref-napi-rs-canvas-android-arm64)
+- **Observação:** Pacote não instalado neste ambiente; entrada lida apenas do lockfile.
+
+### @napi-rs/canvas-win32-x64-msvc@1.2.1
+
+- **Licença:** MIT
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://www.npmjs.com/package/@napi-rs/canvas-win32-x64-msvc/v/1.2.1
+- **Texto da licença:** [LicenseRef--napi-rs-canvas-android-arm64](#licenca-licenseref-napi-rs-canvas-android-arm64)
+- **Observação:** Pacote não instalado neste ambiente; entrada lida apenas do lockfile.
+
 ### @socket.io/component-emitter@3.1.2
 
 - **Licença:** MIT
@@ -153,7 +260,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-array@3.2.2
 
@@ -161,7 +268,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-array
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-axis@3.0.6
 
@@ -169,7 +276,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-axis
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-brush@3.0.6
 
@@ -177,7 +284,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-brush
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-chord@3.0.6
 
@@ -185,7 +292,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-chord
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-color@3.1.3
 
@@ -193,7 +300,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-color
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-contour@3.0.6
 
@@ -201,7 +308,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-contour
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-delaunay@6.0.4
 
@@ -209,7 +316,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-delaunay
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-dispatch@3.0.7
 
@@ -217,7 +324,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-dispatch
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-drag@3.0.7
 
@@ -225,7 +332,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-drag
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-dsv@3.0.7
 
@@ -233,7 +340,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-dsv
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-ease@3.0.2
 
@@ -241,7 +348,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-ease
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-fetch@3.0.7
 
@@ -249,7 +356,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-fetch
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-force@3.0.10
 
@@ -257,7 +364,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-force
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-format@3.0.4
 
@@ -265,7 +372,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-format
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-geo@3.1.1
 
@@ -273,7 +380,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-geo
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-hierarchy@3.1.7
 
@@ -281,7 +388,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-hierarchy
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-interpolate@3.0.4
 
@@ -289,7 +396,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-interpolate
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-path@3.1.1
 
@@ -297,7 +404,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-path
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-polygon@3.0.2
 
@@ -305,7 +412,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-polygon
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-quadtree@3.0.6
 
@@ -313,7 +420,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-quadtree
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-random@3.0.4
 
@@ -321,7 +428,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-random
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-scale@4.0.9
 
@@ -329,7 +436,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-scale
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-scale-chromatic@3.1.0
 
@@ -337,7 +444,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-scale-chromatic
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-selection@3.0.13
 
@@ -345,7 +452,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-selection
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-shape@3.2.0
 
@@ -353,7 +460,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-shape
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-time@3.0.4
 
@@ -361,7 +468,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-time
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-time-format@4.0.3
 
@@ -369,7 +476,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-time-format
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-timer@3.0.2
 
@@ -377,7 +484,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-timer
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-transition@3.0.9
 
@@ -385,7 +492,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-transition
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/d3-zoom@3.0.9
 
@@ -393,7 +500,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-zoom
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/geojson@7946.0.16
 
@@ -401,7 +508,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/geojson
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @types/trusted-types@2.0.7
 
@@ -409,7 +516,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) Microsoft Corporation.
 - **URL:** https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/trusted-types
-- **Texto da licença:** [MIT-5](#licenca-mit-5)
+- **Texto da licença:** [MIT-7](#licenca-mit-7)
 
 ### @upsetjs/venn.js@2.0.0
 
@@ -489,7 +596,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) 2016-2026, The Cytoscape Consortium.; const license = `Copyright (c) 2016-${year}, The Cytoscape Consortium.
 - **URL:** http://js.cytoscape.org
-- **Texto da licença:** [MIT-6](#licenca-mit-6), [MIT-7](#licenca-mit-7)
+- **Texto da licença:** [MIT-8](#licenca-mit-8), [MIT-9](#licenca-mit-9)
 
 ### cytoscape-cose-bilkent@4.1.0
 
@@ -497,7 +604,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** não declarado no package.json
 - **Copyright:** Copyright (c) 2016-2018, The Cytoscape Consortium.
 - **URL:** https://github.com/cytoscape/cytoscape.js-cose-bilkent
-- **Texto da licença:** [MIT-6](#licenca-mit-6)
+- **Texto da licença:** [MIT-8](#licenca-mit-8)
 
 ### cytoscape-fcose@2.2.0
 
@@ -505,7 +612,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** iVis-at-Bilkent
 - **Copyright:** Copyright (c) 2018 - present, iVis-at-Bilkent.
 - **URL:** https://github.com/iVis-at-Bilkent/cytoscape.js-fcose
-- **Texto da licença:** [MIT-6](#licenca-mit-6)
+- **Texto da licença:** [MIT-8](#licenca-mit-8)
 
 ### d3@7.9.2
 
@@ -641,7 +748,7 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Autor:** Mike Bostock
 - **Copyright:** Copyright 2010-2026 Mike Bostock; Copyright 2008-2012 Charles Karney
 - **URL:** https://d3js.org/d3-geo/
-- **Texto da licença:** [MIT-8](#licenca-mit-8)
+- **Texto da licença:** [MIT-10](#licenca-mit-10)
 
 ### d3-hierarchy@3.1.3
 
@@ -1007,7 +1114,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 - **Autor:** Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)
 - **Copyright:** Copyright (c) Titus Wormer <mailto:tituswormer@gmail.com>; Copyright Node.js contributors. All rights reserved.; Copyright Joyent, Inc. and other Node contributors. All rights reserved.
 - **URL:** https://github.com/wooorm/import-meta-resolve
-- **Texto da licença:** [MIT-9](#licenca-mit-9)
+- **Texto da licença:** [MIT-11](#licenca-mit-11)
 
 ### internmap@1.0.1
 
@@ -1096,7 +1203,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 - **Autor:** John-David Dalton <john.david.dalton@gmail.com>
 - **Copyright:** Copyright OpenJS Foundation and other contributors <https://openjsf.org/>
 - **URL:** https://lodash.com/custom-builds
-- **Texto da licença:** [MIT-10](#licenca-mit-10)
+- **Texto da licença:** [MIT-12](#licenca-mit-12)
 
 ### marked@16.4.2
 
@@ -1104,7 +1211,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 - **Autor:** Christopher Jeffrey
 - **Copyright:** Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/); Copyright (c) 2011-2018, Christopher Jeffrey (https://github.com/chjj/); Copyright © 2004, John Gruber
 - **URL:** https://marked.js.org
-- **Texto da licença:** [MIT-11](#licenca-mit-11)
+- **Texto da licença:** [MIT-13](#licenca-mit-13)
 
 ### mathjax-full@3.2.2
 
@@ -1207,6 +1314,14 @@ limitations under the License.
 - **Copyright:** Copyright (c) 2020 Preet Shihn
 - **URL:** https://github.com/pshihn/path-data-parser#readme
 - **Texto da licença:** [MIT](#licenca-mit)
+
+### pdfjs-dist@6.5.438
+
+- **Licença:** Apache-2.0
+- **Autor:** não declarado no package.json
+- **Copyright:** não declarado no pacote
+- **URL:** https://mozilla.github.io/pdf.js/
+- **Texto da licença:** [Apache-2.0-6](#licenca-apache-2-0-6)
 
 ### plotly.js-dist-min@3.5.0
 
@@ -1407,7 +1522,7 @@ limitations under the License.
 - **Autor:** Kevin Jahns
 - **Copyright:** Copyright (c) 2023
 - **URL:** https://docs.yjs.dev
-- **Texto da licença:** [MIT-12](#licenca-mit-12)
+- **Texto da licença:** [MIT-14](#licenca-mit-14)
 
 ### zod@4.6.7
 
@@ -6236,6 +6351,15 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
+<a id="licenca-licenseref-napi-rs-canvas-android-arm64"></a>
+### LicenseRef--napi-rs-canvas-android-arm64
+
+```text
+Licença declarada no lockfile: MIT
+
+O pacote não está instalado em node_modules/; o texto integral não foi lido localmente.
+```
+
 <a id="licenca-licenseref-hyph-en-us"></a>
 ### LicenseRef-hyph-en-us
 
@@ -6984,6 +7108,71 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+src/svg_doc/broken_image.png is Chromium's broken-image icon
+(third_party/blink/public/default_100_percent/blink/broken_image.png),
+used under the Chromium license:
+
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+<a id="licenca-mit-6"></a>
+### MIT-6
+
+```text
+Licença declarada no pacote: MIT
+O pacote não inclui arquivo de licença no tarball. O texto integral não está disponível localmente.
+Consulte: https://github.com/Brooooooklyn/canvas
+```
+
+<a id="licenca-mit-7"></a>
+### MIT-7
+
+```text
+Permission is hereby granted, free of charge, to any person obtaining a copy
     of this software and associated documentation files (the "Software"), to deal
     in the Software without restriction, including without limitation the rights
     to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
@@ -7002,8 +7191,8 @@ Permission is hereby granted, free of charge, to any person obtaining a copy
     SOFTWARE
 ```
 
-<a id="licenca-mit-6"></a>
-### MIT-6
+<a id="licenca-mit-8"></a>
+### MIT-8
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy of
@@ -7025,8 +7214,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-<a id="licenca-mit-7"></a>
-### MIT-7
+<a id="licenca-mit-9"></a>
+### MIT-9
 
 ```text
 import fs from 'fs';
@@ -7062,8 +7251,8 @@ SOFTWARE.`;
 fs.writeFileSync(path.join(__dirname, 'LICENSE'), license);
 ```
 
-<a id="licenca-mit-8"></a>
-### MIT-8
+<a id="licenca-mit-10"></a>
+### MIT-10
 
 ```text
 Permission to use, copy, modify, and/or distribute this software for any purpose
@@ -7099,8 +7288,8 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-<a id="licenca-mit-9"></a>
-### MIT-9
+<a id="licenca-mit-11"></a>
+### MIT-11
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining
@@ -7173,8 +7362,8 @@ IN THE SOFTWARE.
 """
 ```
 
-<a id="licenca-mit-10"></a>
-### MIT-10
+<a id="licenca-mit-12"></a>
+### MIT-12
 
 ```text
 Based on Underscore.js, copyright Jeremy Ashkenas,
@@ -7224,8 +7413,8 @@ licenses; we recommend you read them, as their terms may differ from the
 terms above.
 ```
 
-<a id="licenca-mit-11"></a>
-### MIT-11
+<a id="licenca-mit-13"></a>
+### MIT-13
 
 ```text
 # License information
@@ -7271,8 +7460,8 @@ Redistribution and use in source and binary forms, with or without modification,
 This software is provided by the copyright holders and contributors “as is” and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the copyright owner or contributors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
 ```
 
-<a id="licenca-mit-12"></a>
-### MIT-12
+<a id="licenca-mit-14"></a>
+### MIT-14
 
 ```text
 - Kevin Jahns <kevin.jahns@protonmail.com>.

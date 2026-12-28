@@ -29,14 +29,13 @@ export function proximoIdLivreDeSlide(slides: readonly Slide[]): number | null {
   return id > ID_MAXIMO_DE_SLIDE ? null : id;
 }
 
-/** Slide sem blocos que herda da `base` o que é do deck (rótulos, espaçamento, formato). */
+/** Slide sem blocos que herda metadados do deck, mas usa gap e margem globais. */
 export function montarSlideEmBranco(id: number, base: Slide): Slide {
   return {
     id,
     ...(base.secao !== undefined && { secao: base.secao }),
     layout: 'stack',
     square: base.square,
-    ...(base.spacing && { spacing: base.spacing }),
     category: base.category,
     number: '',
     footer: base.footer,

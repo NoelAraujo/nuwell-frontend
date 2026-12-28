@@ -41,4 +41,9 @@
   /* Locais à tela do aluno (contexto isolado): fundo decorativo atrás do conteúdo. */
   --layer-student-background: -1;
   --layer-student-content: 1;
+  /* Locais ao bloco Artigo: página, destaque, legenda e controles. */
+  --layer-artigo-2: 2;
+  --layer-artigo-3: 3;
+  --layer-artigo-4: 4;
+  --layer-artigo-5: 5;
 }

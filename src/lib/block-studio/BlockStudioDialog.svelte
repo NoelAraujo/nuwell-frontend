@@ -69,6 +69,10 @@
   import Vazado from '../blocos/vazado/Vazado.svelte';
   import { validarDadosVazado } from '../blocos/vazado/modelo';
   import type { ResultadoContrasteVazado } from '../blocos/vazado/contraste';
+  import ArtigoEstudio from './artigo/ArtigoEstudio.svelte';
+  import ArtigoPalco from './artigo/ArtigoPalco.svelte';
+  import { uiArtigo } from './artigo/ui.svelte';
+  import { validarDadosArtigo } from '../blocos/artigo/modelo';
   import type EquacaoPreviaComponent from './equacao/EquacaoPrevia.svelte';
   import type EquacaoControlesComponent from './equacao/EquacaoControles.svelte';
   import type Formas3dJanelaComponent from './cena3d/Formas3dJanela.svelte';
@@ -145,7 +149,9 @@
   const tipo = $derived(bloco?.type);
   const projetoAtual = $derived(autossave.nome || slugDoTitulo(editor.title));
   /** Prévia/upload em curso: Aplicar, Cancelar e Restaurar esperam terminar. */
-  const ocupado = $derived(uiDispositivo.ocupado || vazadoOcupado || uiObjeto3d.ocupado || uiObjeto3d.aplicando);
+  const ocupado = $derived(
+    uiDispositivo.ocupado || vazadoOcupado || uiObjeto3d.ocupado || uiObjeto3d.aplicando || uiArtigo.ocupado,
+  );
   const graficoAtivo = $derived(bloco?.type === 'equacao' && graficoEquacaoAtivo());
   const heatmapAtivo = $derived(bloco?.type === 'equacao' && heatmapEquacaoAtivo());
   const visualizacaoAtiva = $derived(graficoAtivo || heatmapAtivo);
@@ -545,6 +551,13 @@
         return;
       }
     }
+    if (bloco?.type === 'artigo') {
+      const erro = validarDadosArtigo(bloco.data);
+      if (erro) {
+        estadoEstudio.mensagem = erro;
+        return;
+      }
+    }
     if (bloco?.type === 'equacao') acoesGrafico.atual?.guardarCamera();
     const resultado = sessaoEstudio.aplicar();
     if (!resultado.ok) {
@@ -746,6 +759,7 @@
     'codigo',
     'tabela',
     'vazado',
+    'artigo',
   ]);
 
   const htmlControles = $derived.by(() => {
@@ -923,7 +937,8 @@
             onpointercancel={janela.encerrarGesto}
             inert={uiObjeto3d.aplicando ||
               (bloco.type === 'dispositivo' && uiDispositivo.ocupado) ||
-              (bloco.type === 'vazado' && vazadoOcupado)}
+              (bloco.type === 'vazado' && vazadoOcupado) ||
+              (bloco.type === 'artigo' && uiArtigo.ocupado)}
           >
             <div class="identity">
               <span class="type-symbol" aria-hidden="true">
@@ -968,7 +983,8 @@
             class="studio-body"
             inert={uiObjeto3d.aplicando ||
               (bloco.type === 'dispositivo' && uiDispositivo.ocupado) ||
-              (bloco.type === 'vazado' && vazadoOcupado)}
+              (bloco.type === 'vazado' && vazadoOcupado) ||
+              (bloco.type === 'artigo' && uiArtigo.ocupado)}
           >
             <section class="preview" aria-label={t('studio.view')}>
               <header class="preview-toolbar">
@@ -1089,6 +1105,12 @@
                           skeleton={false}
                           previewBlockId={bloco.id}
                           blockPreview={vazadoNoSlide}
+                        />
+                      {:else if estadoEstudio.vista === 'bloco' && bloco.type === 'artigo'}
+                        <ArtigoPalco
+                          dados={bloco.data}
+                          projeto={projetoAtual}
+                          atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
                         />
                       {:else if estadoEstudio.vista === 'bloco' && bloco.type === 'tabela'}
                         <TabelaEstudio modo={estadoEstudio.ferramentaAtiva || 'editTable'} />
@@ -1407,6 +1429,12 @@
                             erroContraste={erroContrasteVazado}
                             atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
                             onocupado={(emCurso) => (vazadoOcupado = emCurso)}
+                          />
+                        {:else if bloco.type === 'artigo'}
+                          <ArtigoEstudio
+                            dados={bloco.data}
+                            projeto={projetoAtual}
+                            atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
                           />
                         {:else}
                           <div class="studio-html-controls" bind:this={htmlHostEl}></div>

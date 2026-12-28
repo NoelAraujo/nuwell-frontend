@@ -31,11 +31,24 @@
   let canvasSnapshots: HTMLImageElement[] = [];
 
   const visibleSlides = $derived(editor.slides.filter((slide) => !slide.hidden));
-  // Slide com linha do tempo vira uma página por evento.
+  // Etapas de timeline e de artigo viram páginas adicionais do mesmo slide.
   const paginas = $derived(
     visibleSlides.flatMap((slide) => {
-      const estados = estadosDeExportacaoTimeline(slide);
-      return Array.from({ length: estados }, (_, i) => ({ slide, evento: estados > 1 ? i : undefined }));
+      const eventosTimeline = estadosDeExportacaoTimeline(slide);
+      const etapasArtigo = Math.max(
+        1,
+        ...slide.blocks.map((bloco) =>
+          bloco.type === 'artigo' && bloco.data.porEtapas
+            ? 1 + Math.max(0, bloco.data.destaques.length - bloco.data.passoInicial)
+            : 1,
+        ),
+      );
+      const estados = Math.max(eventosTimeline, etapasArtigo);
+      return Array.from({ length: estados }, (_, i) => ({
+        slide,
+        evento: eventosTimeline > 1 ? i : undefined,
+        etapaArtigo: etapasArtigo > 1 ? i : undefined,
+      }));
     }),
   );
   const equationNumbers = $derived(numerarEquacoes(editor.slides));
@@ -189,12 +202,13 @@
     style:--pdf-page-width={`${editor.slideWidthPx}px`}
     style:--pdf-page-height={`${editor.slideHeightPx}px`}
   >
-    {#each paginas as { slide, evento } (`${slide.id}:${evento ?? 0}`)}
+    {#each paginas as { slide, evento, etapaArtigo } (`${slide.id}:${evento ?? 0}:${etapaArtigo ?? 0}`)}
       <div class="pdf-export-page" data-pdf-page={slide.id}>
         <DeckSlide
           projeto={autossave.nome || ''}
           {slide}
           eventoTimeline={evento}
+          {etapaArtigo}
           {equationNumbers}
           class="pdf-export-slide"
           ariaHidden

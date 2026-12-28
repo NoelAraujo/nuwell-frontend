@@ -235,6 +235,22 @@ const catalogos: Record<BlockType, StudioCatalogEntry> = {
       ),
     ],
   },
+  artigo: {
+    type: 'artigo',
+    label: 'type.artigo',
+    subtitle: 'tool.artigoApresentacao',
+    quickTools: ['artigoApresentacao'],
+    tools: [
+      tool(
+        'artigoApresentacao',
+        'tool.artigoApresentacao',
+        'apresentacao',
+        true,
+        'style',
+        'artigo páginas destaques lente marcador recortado dossiê entorno zoom desfoque article pages highlights backdrop',
+      ),
+    ],
+  },
   objeto3d: {
     type: 'objeto3d',
     label: 'type.objeto3d',

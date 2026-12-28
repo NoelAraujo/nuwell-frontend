@@ -79,6 +79,7 @@ function assinaturaTextoBloco(type: BlockType, data: Record<string, unknown>): s
         : '';
     case 'video':
       return `${String(data.url ?? '')} ${String(data.legenda ?? '')}`.trim();
+    case 'artigo':
     case 'grafos':
     case 'cena3d':
       return String(data.titulo ?? '');
@@ -364,6 +365,7 @@ function mesclarDadosBlocoLimpo(anterior: Block, novoData: Record<string, unknow
       };
     }
 
+    case 'artigo':
     case 'grafos':
     case 'cena3d':
     case 'formas':
