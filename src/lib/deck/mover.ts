@@ -49,7 +49,12 @@ export function moverEntreSlides(
       ...destino,
       blocks: [
         ...destino.blocks,
-        semReferenciasDeOutroSlide({ ...(JSON.parse(JSON.stringify(bloco)) as typeof bloco), id: novoId }),
+        // O grupo de revelação é do slide de origem: lá na frente o número seria de outro grupo.
+        semReferenciasDeOutroSlide({
+          ...(JSON.parse(JSON.stringify(bloco)) as typeof bloco),
+          id: novoId,
+          grupo: undefined,
+        }),
       ],
       grid: inserirJunto(destino.grid, novoId, vizinho, depois),
     },

@@ -36,6 +36,7 @@
   import type { Grade } from '../deck/grade';
   import type { SelecaoDeComposicao } from '../deck/composicaoExperimental';
   import SlideExperimentalPanel from './SlideExperimentalPanel.svelte';
+  import SlideGruposRevelacao from './SlideGruposRevelacao.svelte';
   import LayoutPicker from './LayoutPicker.svelte';
   import SlideBackgroundPanel from './SlideBackgroundPanel.svelte';
   import SettingsSlider from './SettingsSlider.svelte';
@@ -660,6 +661,9 @@
                 {/if}
               {/if}
             </section>
+            {#if animacaoResolvida.animation.mode !== 'static'}
+              <SlideGruposRevelacao {slide} animation={animacaoResolvida.animation} />
+            {/if}
           </div>
         {:else}
           <div class="slide-label-fields">

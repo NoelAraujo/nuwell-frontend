@@ -159,6 +159,11 @@ class Conversao(unittest.TestCase):
         self.assertEqual(pdfaula.componentes(linhas, None, 'fiel'),
                          [('texto', {'texto': 'Um arco é um par\nExemplo: v-w é um arco'})])
         self.assertEqual([t for t, _ in pdfaula.componentes(linhas, None)], ['texto', 'caixa'])
+        self.assertEqual(pdfaula.componentes([linha(.1, .2, 'Um arco é um par', .6)], None)[0][0], 'texto')
+        forte = {**linhas[0], 'trechos': [('Um ', None, False, False, False), ('arco', None, True, False, False),
+                                          (' é um par', None, False, False, False)]}
+        self.assertEqual([(t, d['titulo']) for t, d in pdfaula.componentes([forte, linhas[1]], None)],
+                         [('caixa', 'Arco'), ('caixa', 'Exemplo')])
         marcadas = [linha(.1, .2, '• um', .6), linha(.1, .3, '• dois', .6), linha(.1, .4, 'fim', .6)]
         self.assertEqual(pdfaula.componentes(marcadas, None, 'fiel'),
                          [('lista', {'itens': ['um', 'dois']}), ('texto', {'texto': 'fim'})])

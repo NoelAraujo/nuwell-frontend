@@ -11,6 +11,8 @@ export { splitText } from './textFragments.ts';
 export interface SlideFragment {
   blockId: string;
   part: string;
+  /** Blocos do mesmo grupo aparecem no mesmo clique (ver `scheduleFragments`). */
+  grupo?: number;
 }
 
 function textParts(text: string, granularity: FragmentGranularity['text']): number {
@@ -223,6 +225,11 @@ export function collectSlideFragments(
   return ordemDaRevelacao(slide).flatMap((id) => {
     const block = blocks.get(id);
     if (!block) return [];
+    const fragmento = (part: string): SlideFragment => ({
+      blockId: id,
+      part,
+      ...(block.grupo !== undefined && { grupo: block.grupo }),
+    });
     // Sem revelação automática o slide aparece inteiro, menos as soluções:
     // resposta de exercício nunca aparece antes do clique. A lista é o passo da
     // chegada (o primeiro passo já vem mostrado); as soluções, os seguintes.
@@ -231,11 +238,11 @@ export function collectSlideFragments(
         (block.type === 'formas' && block.data.passos > 1) ||
         ((block.type === 'grafos' || block.type === 'cena3d' || block.type === 'artigo') && block.data.porEtapas)
       )
-        return blockParts(block, granularity, equationMorph).map((part) => ({ blockId: id, part }));
+        return blockParts(block, granularity, equationMorph).map(fragmento);
       const solucoes =
         block.type === 'lista' ? solutionParts(block.data.estrutura ?? [], block.data.solucoes ?? 'cada') : [];
-      return solucoes.length ? ['$block', ...solucoes].map((part) => ({ blockId: id, part })) : [];
+      return solucoes.length ? ['$block', ...solucoes].map(fragmento) : [];
     }
-    return blockParts(block, granularity, equationMorph).map((part) => ({ blockId: id, part }));
+    return blockParts(block, granularity, equationMorph).map(fragmento);
   });
 }

@@ -178,7 +178,7 @@ def raiz_de(alvo):
     juntos = {}
     for regra, _ in _variantes(props['d'], b.ESQUEMA):
         juntos.update(regra.get('properties', {}))
-    juntos.update({k: props[k] for k in ('aparencia', 'pos', 'pinned') if k in props})
+    juntos.update({k: props[k] for k in ('aparencia', 'pos', 'pinned', 'grupo') if k in props})
     return [({'type': 'object', 'properties': juntos}, b.ESQUEMA)]
 
 
@@ -422,9 +422,9 @@ def _definir_no_bloco(projeto, bloco, partes, valor):
     if not partes:
         _erro('Informe o campo do bloco.')
     raiz = raiz_de(bloco['T'])
-    if partes[0] in ('aparencia', 'pos', 'pinned'):
-        novo = _gravar({k: bloco[k] for k in ('aparencia', 'pos', 'pinned') if k in bloco}, partes, valor, raiz)
-        for chave in ('aparencia', 'pos', 'pinned'):
+    if partes[0] in ('aparencia', 'pos', 'pinned', 'grupo'):
+        novo = _gravar({k: bloco[k] for k in ('aparencia', 'pos', 'pinned', 'grupo') if k in bloco}, partes, valor, raiz)
+        for chave in ('aparencia', 'pos', 'pinned', 'grupo'):
             if novo.get(chave) in (None, {}):
                 bloco.pop(chave, None)
             else:

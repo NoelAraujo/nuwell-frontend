@@ -637,6 +637,9 @@ def cor_comum(linhas):
 
 
 
+_DEFINE = re.compile(r'\b(é|são|consiste|chama-se|denomina-se|tem)\b', re.I)
+
+
 def _sem_inicio(trechos, n):
     """Os trechos sem os n primeiros caracteres."""
     saida = []
@@ -776,10 +779,15 @@ def _prosa(linhas, base):
         if segue != numerada:
             despejar()
             numerada = segue
+        forte = next((t[0].strip() for t in p if t[2] and len(t[0].strip()) > 2), '')
         if exemplo:
             despejar()
             saida.append(('caixa', {'titulo': exemplo[1], 'texto': rico(_sem_inicio(p, exemplo.end()), base).strip(),
                                     'estilo': 'exemplo'}))
+        elif forte and not saida and not itens and _DEFINE.search(cru) and '=' not in cru:
+            # Sem caixa na definição, a do exemplo chamaria mais atenção que ela.
+            saida.append(('caixa', {'titulo': forte[:1].upper() + forte[1:], 'texto': rico(p, base).strip(),
+                                    'estilo': 'normal'}))
         elif segue:
             itens.append(rico(_sem_inicio(p, numero.end()), base).strip())
         else:
@@ -905,6 +913,10 @@ class Escritor:
             corte = min(l['x0'] for l in p['lado']) if p['direita'] else max(l['x1'] for l in p['lado'])
         if len(lado) > 1:
             abaixo, lado = lado[1:] + abaixo, lado[:1]
+        exemplo = [b for b in acima + abaixo if b['T'] == 'caixa' and b['d'].get('estilo') == 'exemplo']
+        if self.modo != 'fiel' and exemplo and graficos:
+            for b in exemplo + graficos:  # o desenho é o do exemplo: aparecem no mesmo clique
+                b['grupo'] = 1
         arranjar(slide, titulo, acima, graficos, lado, abaixo, p['direita'], corte, self.modo)
         self._notas(pagina)
 

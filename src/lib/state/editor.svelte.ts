@@ -719,8 +719,7 @@ class Editor {
         const { primeiro, segundo } = dividirTextoInteligente(original.data.itens.join('\n'));
         const itensPrimeiro =
           original.data.itens.length <= 1 ? [...original.data.itens] : primeiro ? primeiro.split('\n') : [];
-        const itensSegundo =
-          original.data.itens.length <= 1 ? [] : segundo ? segundo.split('\n') : [];
+        const itensSegundo = original.data.itens.length <= 1 ? [] : segundo ? segundo.split('\n') : [];
 
         const estOriginal = original.data.estrutura;
         const corteEst = estOriginal ? Math.ceil(estOriginal.length / 2) : 0;
@@ -730,8 +729,7 @@ class Editor {
               ? clonarJson(estOriginal)
               : clonarJson(estOriginal.slice(0, corteEst))
             : undefined;
-        const estSegundo =
-          estOriginal && estOriginal.length > 1 ? clonarJson(estOriginal.slice(corteEst)) : undefined;
+        const estSegundo = estOriginal && estOriginal.length > 1 ? clonarJson(estOriginal.slice(corteEst)) : undefined;
 
         const dadosOrig = { ...clonarJson(original.data), itens: itensPrimeiro };
         if (estPrimeiro?.length) dadosOrig.estrutura = estPrimeiro;
@@ -765,9 +763,7 @@ class Editor {
         const linhasPrimeiro = primeiro.split('\n').length;
         const destaquesOrig = original.data.linhasDestacadas?.filter((l) => l >= 1 && l <= linhasPrimeiro);
         const destaquesNovo = segundo
-          ? original.data.linhasDestacadas
-              ?.filter((l) => l > linhasPrimeiro)
-              .map((l) => l - linhasPrimeiro)
+          ? original.data.linhasDestacadas?.filter((l) => l > linhasPrimeiro).map((l) => l - linhasPrimeiro)
           : undefined;
 
         const dadosOrig = { ...clonarJson(original.data), codigo: primeiro };
@@ -993,6 +989,7 @@ class Editor {
       }
     }
     if (bloco.pinned) novo.pinned = true;
+    if (bloco.grupo !== undefined) novo.grupo = bloco.grupo;
     if (bloco.aparencia) novo.aparencia = clonarJson(bloco.aparencia);
 
     this.#registrar();
@@ -1045,6 +1042,28 @@ class Editor {
         : bloco.pinned
           ? 'Block pinned.'
           : 'Block unpinned.';
+  }
+
+  /** O bloco passa a aparecer no mesmo clique que `alvoId`; `null` o deixa sozinho. */
+  juntarNaRevelacao(slideId: number, blockId: BlockId, alvoId: BlockId | null): void {
+    const slide = this.slides.find((item) => item.id === slideId);
+    const bloco = slide?.blocks.find((item) => item.id === blockId);
+    const alvo = alvoId === null ? undefined : slide?.blocks.find((item) => item.id === alvoId);
+    if (!slide || !bloco || bloco === alvo || (alvoId !== null && !alvo)) return;
+    if (alvo ? alvo.grupo !== undefined && alvo.grupo === bloco.grupo : bloco.grupo === undefined) return;
+    this.#registrar();
+    if (alvo) {
+      if (alvo.grupo === undefined) {
+        const usados = new Set(slide.blocks.map((item) => item.grupo));
+        let livre = 1;
+        while (usados.has(livre)) livre++;
+        alvo.grupo = livre;
+      }
+      bloco.grupo = alvo.grupo;
+    } else delete bloco.grupo;
+    // Grupo de um bloco só não quer dizer nada.
+    for (const item of slide.blocks)
+      if (item.grupo !== undefined && slide.blocks.filter((b) => b.grupo === item.grupo).length < 2) delete item.grupo;
   }
 
   /** Remove múltiplos blocos do slide e da grade em um único passo de histórico. */
@@ -1811,9 +1830,7 @@ class Editor {
     }
     slide.grid = grade;
     this.announcement =
-      idioma.atual === 'pt-BR'
-        ? 'Rascunho livre compilado em grade.'
-        : 'Freeform draft compiled into grid.';
+      idioma.atual === 'pt-BR' ? 'Rascunho livre compilado em grade.' : 'Freeform draft compiled into grid.';
     return grade;
   }
 
@@ -1841,23 +1858,38 @@ class Editor {
       bloco.id = id;
       if (entrada.original) {
         if (bloco.type === 'timeline') desvincularCopiaTimeline(bloco);
-      }
-      else Object.assign(bloco.data, clonarJson(entrada.data));
+      } else Object.assign(bloco.data, clonarJson(entrada.data));
       if (entrada.pos) bloco.pos = [...entrada.pos];
       return bloco;
     });
     if (opcao.slides) {
       const paginas: Slide[] = [];
       const porPagina = Math.min(4, Math.ceil(novos.length / 2));
-      const explicacoes = new Set(paresDeLeitura(novos, novos.map((b) => b.id)).map(([id]) => id));
+      const explicacoes = new Set(
+        paresDeLeitura(
+          novos,
+          novos.map((b) => b.id),
+        ).map(([id]) => id),
+      );
       for (let i = 0; i < novos.length;) {
         let fim = Math.min(i + porPagina, novos.length);
         if (explicacoes.has(novos[fim - 1]!.id)) fim += fim === i + 1 ? 1 : -1;
         const blocks = novos.slice(i, fim);
         i = fim;
-        paginas.push({ id: 1, layout: 'stack', square: base.square, category: base.category, number: '', footer: base.footer,
-          blocks, grid: { colunas: [1], linhas: blocks.map((b) => b.type === 'titulo' ? 0.5 : 1),
-            areas: blocks.map((b) => [b.id]) } });
+        paginas.push({
+          id: 1,
+          layout: 'stack',
+          square: base.square,
+          category: base.category,
+          number: '',
+          footer: base.footer,
+          blocks,
+          grid: {
+            colunas: [1],
+            linhas: blocks.map((b) => (b.type === 'titulo' ? 0.5 : 1)),
+            areas: blocks.map((b) => [b.id]),
+          },
+        });
       }
       const indice = this.active;
       if (!this.insertSlidesAt(indice + 1, paginas).length) return [];
@@ -1871,8 +1903,8 @@ class Editor {
       // As sequências precisam de linhas de altura natural: a altura livre em %
       // é apenas um mínimo e não prevê as quebras do texto nem as frações.
       const nativos = opcao.blocos.some((entrada) => entrada.original);
-      const emFluxo = novos.length > 1 ||
-        (slide.grid.rolagem && !slide.blocks.some((b) => b.pos) && slide.blocks.length > 0);
+      const emFluxo =
+        novos.length > 1 || (slide.grid.rolagem && !slide.blocks.some((b) => b.pos) && slide.blocks.length > 0);
       if (!nativos && emFluxo) {
         const grade = slide.grid;
         const naGrade = retangulos(grade);
@@ -1903,7 +1935,9 @@ class Editor {
     if (opcao.blocos.some((b) => b.original)) {
       try {
         if (!validarColagem({ titulo: this.title, slides: [slide] }).ok) return [];
-      } catch { return []; }
+      } catch {
+        return [];
+      }
     }
     this.#registrar();
     this.slides[this.active] = slide;
@@ -1961,8 +1995,7 @@ class Editor {
         bloco.pos = [novaPos[0], novaPos[1], novaPos[2], novaPos[3]];
       }
     }
-    this.announcement =
-      idioma.atual === 'pt-BR' ? 'Blocos selecionados alinhados.' : 'Selected blocks aligned.';
+    this.announcement = idioma.atual === 'pt-BR' ? 'Blocos selecionados alinhados.' : 'Selected blocks aligned.';
     return true;
   }
 

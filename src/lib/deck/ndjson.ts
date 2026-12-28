@@ -199,6 +199,7 @@ export interface ItemDeBloco {
   aparencia?: BlockAppearance;
   pos?: [number, number, number, number];
   pinned?: boolean;
+  grupo?: number;
 }
 
 export type ItemDoDeck = Cabecalho | ItemDeSlide | ItemDeBloco;
@@ -474,6 +475,7 @@ export function serializar(deck: Deck): ItemDoDeck[] {
         ...(aparencia && { aparencia }),
         ...(pos !== undefined && { pos }),
         ...(bloco.pinned === true && { pinned: true }),
+        ...(bloco.grupo !== undefined && { grupo: bloco.grupo }),
       });
     }
   }
@@ -656,7 +658,10 @@ const posDoArquivo = (pos?: [number, number, number, number]): [number, number, 
 
 const CAMPOS_DO_CABECALHO_V3 = ['f', 'v', 't', 'm', 'sw', 'sh', 'ap', 'cfg'];
 const CAMPOS_DO_SLIDE_V3 = ['i', 'T', 'd', 'g'];
-const CAMPOS_DO_BLOCO_V3 = ['i', 'T', 'd', 'aparencia', 'pos', 'pinned'];
+const ERRO_GRUPO = 'grupo precisa ser um inteiro de 1 a 99.';
+const grupoValido = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 99;
+
+const CAMPOS_DO_BLOCO_V3 = ['i', 'T', 'd', 'aparencia', 'pos', 'pinned', 'grupo'];
 const CAMPOS_DO_FUNDO_SLIDE = [
   'tipo',
   'cor',
@@ -974,6 +979,9 @@ function parsearItens(itens: unknown[]): Resultado {
     if (item.pinned !== undefined && typeof item.pinned !== 'boolean') {
       return { ok: false, erro: `Linha ${numero}: pinned precisa ser booleano.` };
     }
+    if (item.grupo !== undefined && !grupoValido(item.grupo)) {
+      return { ok: false, erro: `Linha ${numero}: ${ERRO_GRUPO}` };
+    }
     // O `d` inteiro vira `data`: campo que o editor ainda não conhece não se perde.
     // `animacao` era um override de revelação por bloco; hoje a revelação é global.
     // O dado CRU é validado antes dos padrões: completar não pode encobrir um valor inválido.
@@ -1037,6 +1045,7 @@ function parsearItens(itens: unknown[]): Resultado {
       ...(item.aparencia !== undefined && { aparencia: structuredClone(item.aparencia) as BlockAppearance }),
       ...(item.pos !== undefined && { pos: [...(item.pos as [number, number, number, number])] }),
       ...(item.pinned === true && { pinned: true }),
+      ...(item.grupo !== undefined && { grupo: item.grupo }),
     } as unknown as Block);
   }
 
@@ -1157,6 +1166,9 @@ export function validar(deck: Deck): { ok: boolean; erros: string[] } {
       }
       if (bloco.pinned !== undefined && typeof bloco.pinned !== 'boolean') {
         erros.push(`${onde}, bloco "${bloco.id}": pinned precisa ser booleano.`);
+      }
+      if (bloco.grupo !== undefined && !grupoValido(bloco.grupo)) {
+        erros.push(`${onde}, bloco "${bloco.id}": ${ERRO_GRUPO}`);
       }
       if (ids.has(bloco.id)) erros.push(`${onde}: o id de bloco "${bloco.id}" está repetido.`);
       ids.add(bloco.id);

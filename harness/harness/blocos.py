@@ -666,6 +666,7 @@ class Projeto:
                 return _campos(*_descer(base, detalhe.split('.')))
             return ('Argumento aparencia de adicionar_bloco e alterar_bloco (cores em #rrggbb):\n%s\n'
                     '- pos: [x,y,largura,altura] em %% (posição livre)\n- pinned: sim/não\n'
+                    '- grupo: 1 a 99; blocos com o mesmo número aparecem no mesmo clique\n'
                     'Detalhe: descrever_bloco("aparencia.titulo").' % _campos(base))
         if tipo == 'slide':
             base = RAMOS['slide']['properties']['d']
@@ -1154,7 +1155,7 @@ class Projeto:
         aparencia = _talvez_json(aparencia)
         if not isinstance(aparencia, dict):
             _erro('aparencia precisa ser um objeto, como {"corTexto": "#112233"}.')
-        for chave in ('pos', 'pinned'):
+        for chave in ('pos', 'pinned', 'grupo'):
             if chave in aparencia:
                 valor = aparencia.pop(chave)
                 if valor in (None, ''):

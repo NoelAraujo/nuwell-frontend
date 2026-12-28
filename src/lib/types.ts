@@ -224,6 +224,8 @@ export type Block = {
     pos?: [number, number, number, number];
     /** Fixado na camada livre (ignorado pelo `Alt+L`). */
     pinned?: boolean;
+    /** Blocos do slide com o mesmo número aparecem no mesmo clique da apresentação. */
+    grupo?: number;
   };
 }[BlockType];
 

@@ -879,6 +879,7 @@ export const ESQUEMA_REGISTROS = {
           aparencia,
           pos,
           pinned: { type: 'boolean' },
+          grupo: { type: 'integer', minimum: 1, maximum: 99 },
         },
         additionalProperties: false,
       };
