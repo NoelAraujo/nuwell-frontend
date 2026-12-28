@@ -30,9 +30,8 @@ function producaoDoLock(lock) {
     });
 }
 
-test('o gerador roda sem erro e --check passa logo depois de gerar', () => {
-  const geracao = rodarGerador();
-  assert.equal(geracao.status, 0, geracao.stderr || geracao.stdout);
+// Só `--check`: gerar antes regravaria o arquivo versionado e nunca acusaria que ele envelheceu.
+test('o arquivo versionado está em dia com o que o gerador produz', () => {
   const check = rodarGerador(['--check']);
   assert.equal(check.status, 0, check.stderr || check.stdout);
 });
