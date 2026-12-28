@@ -1,0 +1,126 @@
+{
+  "atualizado_em": "2026-12-28",
+  "descricao": "Catálogo de apresentações localizadas para ampliar o corpus de teste do importador e do parser de estruturas químicas. O catálogo guarda metadados e links de origem, não redistribui arquivos de terceiros.",
+  "fontes": [
+    {
+      "idioma": "pt-BR",
+      "titulo": "Química Orgânica: Revisão para o vestibular",
+      "autores": ["Ana Bedin", "Maria Rosângela Silveira Ramos"],
+      "instituicao": "Instituto Federal Farroupilha / eduCAPES",
+      "assuntos": ["química orgânica", "representações", "revisão"],
+      "formato": "pptx",
+      "licenca": "CC BY-NC-SA 3.0 Brasil",
+      "estado": "download listado no repositório; arquivo elegível para teste local",
+      "pagina": "https://educapes.capes.gov.br/handle/capes/560976?mode=full",
+      "arquivo": "https://educapes.capes.gov.br/bitstream/capes/560976/2/Qu%C3%ADmica%20Org%C3%A2nica%20OA%20Ana%20Bedin.pptx"
+    },
+    {
+      "idioma": "pt-BR",
+      "titulo": "Aulas de Química PVCP — coleção de apresentações",
+      "autores": ["equipe do curso pré-vestibular"],
+      "assuntos": ["conceitos básicos", "modelos atômicos", "tabela periódica", "ligações", "estequiometria", "gases", "soluções", "química orgânica"],
+      "formato": "pptx",
+      "estado": "links de Google Drive listados; acesso a alguns arquivos pede login ou pode ter expirado",
+      "pagina": "https://quimicapvcp.blogspot.com/p/blog-page.html?m=0",
+      "arquivos": [
+        {"titulo": "Conceitos Básicos — parte 1", "url": "https://drive.google.com/open?id=0B49GHVcWTqEfZkNCM0t0TVdPX0k"},
+        {"titulo": "Conceitos Básicos — parte 2", "url": "https://drive.google.com/open?id=0B49GHVcWTqEfNmlPTF9pWHRab1E"},
+        {"titulo": "Modelos Atômicos", "url": "https://drive.google.com/file/d/0B49GHVcWTqEfYmZsV1lvQnp2anc/view?usp=sharing"},
+        {"titulo": "Tabela Periódica", "url": "https://drive.google.com/file/d/0B49GHVcWTqEfX0x2MTdleHQyTGc/view?usp=sharing"}
+      ]
+    },
+    {
+      "idioma": "pt-BR",
+      "titulo": "Isomeria plana e geométrica",
+      "autores": ["Aqui Tem Química"],
+      "assuntos": ["isomeria", "química orgânica", "exercícios"],
+      "formato": "pptx",
+      "estado": "download PowerPoint anunciado na página; validar arquivo no navegador antes de importar",
+      "pagina": "https://aquitemquimica.com.br/penvand/"
+    },
+    {
+      "idioma": "fr",
+      "titulo": "Chimie organique 01 — Présentation",
+      "autores": ["Dominique Blondeau"],
+      "instituicao": "IUTenligne",
+      "assuntos": ["introdução à química orgânica", "estrutura molecular"],
+      "formato": "ppt",
+      "estado": "PowerPoint identificado; origem informa acesso não autorizado e exige contato com o webmaster",
+      "pagina": "https://www.enseignementsup-recherche.gouv.fr/ressources-pedagogiques/notice/view/oai%253Aiutengligne.net%253A257"
+    },
+    {
+      "idioma": "fr",
+      "titulo": "Cours de chimie organique — Partie I",
+      "autores": ["Professeur N. Fdil; upload por Ilyas Youssef"],
+      "assuntos": ["representações", "isomeria", "estereoquímica", "mecanismos"],
+      "formato": "pptx",
+      "estado": "apresentação de 42 slides visível no SlideShare; download depende das condições da plataforma",
+      "pagina": "https://fr.slideshare.net/slideshow/cours-de-chimie-organique-partie-ipptx/254384026"
+    },
+    {
+      "idioma": "fr",
+      "titulo": "Leçons de chimie — fichiers de cours et d’analyse",
+      "autores": ["Léo Corne"],
+      "instituicao": "École normale supérieure de Lyon",
+      "assuntos": ["chimie organique", "réactivité", "spectroscopie", "chimie moléculaire"],
+      "formato": "pptx",
+      "estado": "PPTX listados no site institucional; verificar licença e disponibilidade por arquivo",
+      "pagina": "https://perso.ens-lyon.fr/leo.corne/leoc/LC.php",
+      "arquivos": [
+        {"titulo": "Complexes organométalliques en chimie organique", "url": "https://perso.ens-lyon.fr/leo.corne/leoc/LC.php"},
+        {"titulo": "Détermination de structure organique par spectroscopie", "url": "https://perso.ens-lyon.fr/leo.corne/leoc/LC.php"}
+      ]
+    },
+    {
+      "idioma": "it",
+      "titulo": "Fondamenti di Chimica Ambientale — materiali didattici",
+      "autores": ["Rita Petrucci"],
+      "instituicao": "Sapienza Università di Roma",
+      "assuntos": ["chimica generale", "legame chimico", "VSEPR", "chimica organica", "biomolecole"],
+      "formato": "pptx",
+      "stato": "nove PPTX di chimica elencati in una pagina universitaria; download da verificare per ogni file",
+      "pagina": "https://www.sbai.uniroma1.it/petrucci-rita/fondamenti-di-chimica-ambientale/2019-2020",
+      "arquivos": [
+        {"titulo": "Chimica organica 1 A", "url": "https://www.sbai.uniroma1.it/sites/default/files/Chimica%20organica_1_A.pptx"},
+        {"titulo": "Chimica organica 1 B", "url": "https://www.sbai.uniroma1.it/sites/default/files/Chimica%20organica_1_B.pptx"},
+        {"titulo": "Chimica organica 2", "url": "https://www.sbai.uniroma1.it/sites/default/files/Chimica%20organica_2.pptx"},
+        {"titulo": "Chimica organica 3 A", "url": "https://www.sbai.uniroma1.it/sites/default/files/Chimica%20organica%20_3_A.pptx"},
+        {"titulo": "Chimica organica 3 B", "url": "https://www.sbai.uniroma1.it/sites/default/files/Chimica%20organica%20_3_B.pptx"},
+        {"titulo": "Chimica organica 4 A", "url": "https://www.sbai.uniroma1.it/sites/default/files/Chimica%20organica_4_A.pptx"},
+        {"titulo": "Chimica organica 4 B", "url": "https://www.sbai.uniroma1.it/sites/default/files/Chimica%20organica_4_B.pptx"},
+        {"titulo": "Chimica organica 5", "url": "https://www.sbai.uniroma1.it/sites/default/files/Chimica%20organica_5.pptx"},
+        {"titulo": "Biomolecole", "url": "https://www.sbai.uniroma1.it/sites/default/files/biomolecole.pptx"}
+      ]
+    },
+    {
+      "idioma": "it",
+      "titulo": "Chimica organica con laboratorio — slide di lezione",
+      "autores": ["docenti del corso"],
+      "instituicao": "Università di Trieste, Moodle Units",
+      "assuntos": ["gruppi funzionali", "stereochimica", "reazioni", "alcani", "alcheni", "alcoli"],
+      "formato": "pptx",
+      "estado": "sezione di Moodle consultabile come guest; lezione elenca 14 file PPTX",
+      "pagina": "https://moodle2.units.it/course/section.php?id=179572"
+    },
+    {
+      "idioma": "zh",
+      "titulo": "有机化学实验 PPT",
+      "autores": ["基础化学实验教学中心"],
+      "instituicao": "东莞理工学院 / Dongguan University of Technology",
+      "assuntos": ["实验基础", "蒸馏", "重结晶", "环己烯", "乙酸丁酯", "咖啡因", "阿司匹林"],
+      "formato": "pptx",
+      "estado": "página institucional lista nove anexos PPTX; o host recusou acesso automatizado nesta coleta",
+      "pagina": "https://syzx.dgut.edu.cn/info/1021/1161.htm"
+    },
+    {
+      "idioma": "zh",
+      "titulo": "有机化学 — 教学 PPT",
+      "autores": ["东华大学化学实验教学中心"],
+      "instituicao": "Donghua University",
+      "assuntos": ["有机合成", "咖啡因提取", "乙酸丁酯", "重结晶", "实验安全"],
+      "formato": "ppt / pptx",
+      "estado": "página universitária lista vários materiais; mistura PPT e PPTX, links precisam ser checados um a um",
+      "pagina": "https://chemlab.dhu.edu.cn/15152/list.htm"
+    }
+  ]
+}
