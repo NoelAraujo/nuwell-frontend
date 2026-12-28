@@ -181,7 +181,7 @@ CHAVES_DO_ESQUEMA = {
     "$schema", "$id", "$defs", "$ref", "$comment", "title", "description", "type", "required",
     "properties", "additionalProperties", "dependentRequired", "enum", "const", "pattern",
     "minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "items", "prefixItems",
-    "minItems", "maxItems", "uniqueItems", "oneOf", "allOf", "if", "then",
+    "minItems", "maxItems", "uniqueItems", "oneOf", "anyOf", "allOf", "if", "then",
 }
 
 
@@ -305,6 +305,10 @@ def erro_do_esquema(valor, regra, raiz, caminho):
             # A mensagem mais comprida costuma ser a da alternativa que foi mais fundo.
             detalhes = [e for e in erros if e]
             return max(detalhes, key=len) if None not in erros else "%s combina com mais de uma forma aceita." % caminho
+    if "anyOf" in regra:
+        erros = [erro_do_esquema(valor, sub, raiz, caminho) for sub in regra["anyOf"]]
+        if None not in erros:
+            return max(erros, key=len)
     for sub in regra.get("allOf", []):
         erro = erro_do_esquema(valor, sub, raiz, caminho)
         if erro:
