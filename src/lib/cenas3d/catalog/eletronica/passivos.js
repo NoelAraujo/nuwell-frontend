@@ -4,7 +4,7 @@
 // Terminais de dois pontos: a em x = −50 e b em x = +50 (no eletrolítico, a é o +).
 import * as L from '../../circuits/look.js';
 import { comLeiturasCA } from '../../circuits/leituras.js';
-import { RoundedBoxGeometry } from '../../three.js';
+import { roundedBox } from '../../three.js';
 
 const PI = Math.PI;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -926,7 +926,7 @@ const ntc = {
 
 /* ================= Auxiliares de desenho ================= */
 
-const roundBox = (k, w, d, h, r) => new RoundedBoxGeometry(w, d, h, 3, Math.min(r, w / 2.05, d / 2.05, h / 2.05));
+const roundBox = (k, w, d, h, r) => roundedBox(w, d, h, 3, Math.min(r, w / 2.05, d / 2.05, h / 2.05));
 function cilindro(k, r, h, axis = 'z') {
   const g = new k.T.CylinderGeometry(r, r, h, 40);
   return axis === 'x' ? g.rotateZ(-PI / 2) : g.rotateX(PI / 2);

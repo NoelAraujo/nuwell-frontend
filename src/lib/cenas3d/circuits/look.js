@@ -1,6 +1,6 @@
 // Materiais, texturas e componentes realistas do laboratório de eletrônica. Assinaturas em LOOK.md.
 // Só importa o Three.js: nada de DOM no carregamento (a CLI em Node lê o catálogo).
-import { RoundedBoxGeometry, T } from '../three.js';
+import { roundedBox, T } from '../three.js';
 
 export const COLORS = {
   lead: '#b8c0c8',
@@ -136,7 +136,7 @@ function makeGroup(k, at, to = k.root) {
   to.add(g);
   return g;
 }
-const rbox = (w, d, h, r = 1.5) => new RoundedBoxGeometry(w, d, h, 3, Math.min(r, w / 2.05, d / 2.05, h / 2.05));
+const rbox = (w, d, h, r = 1.5) => roundedBox(w, d, h, 3, Math.min(r, w / 2.05, d / 2.05, h / 2.05));
 function cyl(r, h, { axis = 'z', top = r, sides = 40, open = false } = {}) {
   const g = new T.CylinderGeometry(top, r, h, sides, 1, open);
   if (axis === 'z') g.rotateX(PI / 2);

@@ -13,7 +13,7 @@ import {
   put,
   sevenSegment,
 } from '../../circuits/look.js';
-import { RoundedBoxGeometry, T } from '../../three.js';
+import { roundedBox, T } from '../../three.js';
 
 /* ================= Aquisição e medidas (puras) ================= */
 
@@ -295,7 +295,7 @@ function throttled(draw, gap = 66) {
 }
 
 const box = (k, w, d, h, r, mat, at, to) =>
-  put(k, new RoundedBoxGeometry(w, d, h, 3, Math.min(r, w / 2.1, d / 2.1, h / 2.1)), mat, { at, to });
+  put(k, roundedBox(w, d, h, 3, Math.min(r, w / 2.1, d / 2.1, h / 2.1)), mat, { at, to });
 
 /** Avental com os bornes na frente: os furos ficam em z = 4, onde os fios se ligam. */
 function jacks(k, list, { y = -50, back = -25, pad = 22, ink = '#eef1f5' } = {}) {

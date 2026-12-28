@@ -1,4 +1,4 @@
-import { RoundedBoxGeometry, T, vec } from '../three.js';
+import { roundedBox, T, vec } from '../three.js';
 
 /**
  * Ferramentas para montar as peças do catálogo. Um kit pertence a uma peça.
@@ -190,7 +190,7 @@ function makeKit(root) {
 
   /** Caixa centrada em `at`. Largura em X, profundidade em Y, altura em Z. */
   const box = (w, d, h, color, opts = {}) =>
-    mesh(new RoundedBoxGeometry(w, d, h, 2, opts.round ?? Math.min(1.6, w / 6, d / 6, h / 6)), color, opts);
+    mesh(roundedBox(w, d, h, 2, opts.round ?? Math.min(1.6, w / 6, d / 6, h / 6)), color, opts);
   const sphere = (r, color, opts) => mesh(new T.SphereGeometry(r, 40, 24), color, opts);
   /** Cilindro ou cone truncado centrado em `at`. Opções: axis 'x'|'y'|'z', top (raio final), open, sides. */
   const cylinder = (r, h, color, opts = {}) =>

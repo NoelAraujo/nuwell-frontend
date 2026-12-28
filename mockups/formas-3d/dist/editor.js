@@ -211,6 +211,21 @@ var Formas3D = (() => {
   var T = __toESM(require_three(), 1);
   var import_RoundedBoxGeometry = __toESM(require_RoundedBoxGeometry(), 1);
   var vec = (...args) => new T.Vector3(...args);
+  var boxes = /* @__PURE__ */ new Map();
+  var BOX_LIMIT = 400;
+  function roundedBox(width, height, depth2, segments2, radius) {
+    const key3 = `${width},${height},${depth2},${segments2},${radius}`;
+    let mold = boxes.get(key3);
+    if (!mold) {
+      mold = new import_RoundedBoxGeometry.RoundedBoxGeometry(width, height, depth2, segments2, radius);
+      if (boxes.size >= BOX_LIMIT) boxes.delete(boxes.keys().next().value);
+      boxes.set(key3, mold);
+    }
+    const copy = new T.BufferGeometry().copy(mold);
+    copy.type = mold.type;
+    copy.parameters = { ...mold.parameters };
+    return copy;
+  }
 
   // ../../src/lib/cenas3d/catalog/kit.js
   var palette = {
@@ -379,7 +394,7 @@ var Formas3D = (() => {
       if (axis === "x") geometry.rotateZ(-Math.PI / 2);
       return geometry;
     }
-    const box3 = (w, d, h, color, opts = {}) => mesh(new import_RoundedBoxGeometry.RoundedBoxGeometry(w, d, h, 2, opts.round ?? Math.min(1.6, w / 6, d / 6, h / 6)), color, opts);
+    const box3 = (w, d, h, color, opts = {}) => mesh(roundedBox(w, d, h, 2, opts.round ?? Math.min(1.6, w / 6, d / 6, h / 6)), color, opts);
     const sphere2 = (r, color, opts) => mesh(new T.SphereGeometry(r, 40, 24), color, opts);
     const cylinder = (r, h, color, opts = {}) => mesh(
       turned(new T.CylinderGeometry(opts.top ?? r, r, h, opts.sides ?? 40, 1, !!opts.open), opts.axis),
@@ -19484,7 +19499,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     to.add(g4);
     return g4;
   }
-  var rbox = (w, d, h, r = 1.5) => new import_RoundedBoxGeometry.RoundedBoxGeometry(w, d, h, 3, Math.min(r, w / 2.05, d / 2.05, h / 2.05));
+  var rbox = (w, d, h, r = 1.5) => roundedBox(w, d, h, 3, Math.min(r, w / 2.05, d / 2.05, h / 2.05));
   function cyl(r, h, { axis = "z", top = r, sides: sides2 = 40, open: open3 = false } = {}) {
     const g4 = new T.CylinderGeometry(top, r, h, sides2, 1, open3);
     if (axis === "z") g4.rotateX(PI3 / 2);
@@ -21797,7 +21812,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       k.onCircuit(dano(k, g4, { at: [0, 0, 36], radius: 16 }, ["r"]));
     }
   };
-  var roundBox = (k, w, d, h, r) => new import_RoundedBoxGeometry.RoundedBoxGeometry(w, d, h, 3, Math.min(r, w / 2.05, d / 2.05, h / 2.05));
+  var roundBox = (k, w, d, h, r) => roundedBox(w, d, h, 3, Math.min(r, w / 2.05, d / 2.05, h / 2.05));
   function cilindro(k, r, h, axis = "z") {
     const g4 = new k.T.CylinderGeometry(r, r, h, 40);
     return axis === "x" ? g4.rotateZ(-PI4 / 2) : g4.rotateX(PI4 / 2);
@@ -23502,7 +23517,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       draw2(...args);
     };
   }
-  var box = (k, w, d, h, r, mat, at, to) => put2(k, new import_RoundedBoxGeometry.RoundedBoxGeometry(w, d, h, 3, Math.min(r, w / 2.1, d / 2.1, h / 2.1)), mat, { at, to });
+  var box = (k, w, d, h, r, mat, at, to) => put2(k, roundedBox(w, d, h, 3, Math.min(r, w / 2.1, d / 2.1, h / 2.1)), mat, { at, to });
   function jacks(k, list, { y = -50, back = -25, pad: pad2 = 22, ink: ink3 = "#eef1f5" } = {}) {
     const xs = list.map(([x]) => x);
     const left = Math.min(...xs) - pad2, right = Math.max(...xs) + pad2, w = right - left, center = (left + right) / 2;
@@ -34948,8 +34963,8 @@ void loop() {
         if (existe[a] && existe[b] && existe[c]) indices.push(a, c, b);
         if (existe[b] && existe[c] && existe[d]) indices.push(b, c, d);
       }
-    const { BufferGeometry, Float32BufferAttribute } = k.T;
-    const geometria = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(posicoes, 3)).setAttribute("color", new Float32BufferAttribute(cores, 3));
+    const { BufferGeometry: BufferGeometry2, Float32BufferAttribute } = k.T;
+    const geometria = new BufferGeometry2().setAttribute("position", new Float32BufferAttribute(posicoes, 3)).setAttribute("color", new Float32BufferAttribute(cores, 3));
     geometria.setIndex(indices);
     geometria.computeVertexNormals();
     const no = k.mesh(geometria, "#ffffff", { double: true, ...opcoes });
