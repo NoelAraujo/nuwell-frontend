@@ -88,6 +88,18 @@ class Conversao(unittest.TestCase):
         self.assertEqual((estado, projeto.slides), ('erro', []))
         self.assertIn('slides', eventos[-1][1]['mensagem'])
 
+    def test_texto_ao_lado_da_figura_vira_coluna(self):
+        linha = lambda x, y, t: {'x0': x, 'y0': y, 'x1': x + .06, 'y1': y + .04, 'texto': t, 'mono': True}
+        rotulos = [linha(x, y, 'a') for x, y in ((.1, .7), (.23, .5), (.23, .85), (.42, .5))]
+        lista = [linha(.76, .5 + i * .06, t) for i, t in enumerate(('f-d', 'b-d', 'c-a'))]
+        frase = dict(linha(.08, .31, 'Exemplo:'), x1=.23)
+        coluna = pdfaula.coluna_ao_lado(rotulos + lista + [frase], (.05, .3, .9, .95))
+        self.assertEqual([l['texto'] for l in coluna['linhas']], ['f-d', 'b-d', 'c-a'])
+        self.assertTrue(coluna['direita'])
+        self.assertLess(coluna['caixa'][2], .76)
+        self.assertGreater(coluna['caixa'][1], .35)
+        self.assertIsNone(pdfaula.coluna_ao_lado(rotulos, (.05, .3, .9, .95)))
+
     def test_arquivo_ilegivel(self):
         estado, projeto, eventos = converter('{}', b'%PDF-1.4 quebrado')
         self.assertEqual((estado, projeto.slides), ('erro', []))

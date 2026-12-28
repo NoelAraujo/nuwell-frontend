@@ -3,6 +3,7 @@ devolve, em JSON, o que vai em cada um. Sem laço de ferramentas, um modelo pequ
 
 import base64
 import contextlib
+import html
 import json
 import re
 import shutil
@@ -43,10 +44,10 @@ def _palavras(texto):
 
 # --- leitura ----------------------------------------------------------------
 
-def _imagens(pdf, pasta):
-    """Imagens de cada página e onde estão, em frações da página."""
+def _posicoes(pdf, pasta):
+    """Imagens e linhas de texto de cada página e onde estão, em frações da página."""
     _rodar('pdftohtml', '-xml', '-nodrm', '-q', str(pdf), str(pasta / 'x'))
-    saida = {}
+    saida, linhas, fontes = {}, {}, {}
     xml = (pasta / 'x.xml').read_text('utf-8', 'replace')
     for trecho in xml.split('<page ')[1:]:
         topo = dict(re.findall(r'(\w+)="([\d.-]+)"', trecho[:trecho.find('>')]))
@@ -59,7 +60,19 @@ def _imagens(pdf, pasta):
             if w >= .12 and h >= .1:
                 caixas.append((max(x, 0), max(y, 0), min(x + w, 1), min(y + h, 1)))
         saida[int(topo['number'])] = caixas
-    return saida
+        for f in re.finditer(r'<fontspec id="(\d+)"[^>]*family="([^"]*)"', trecho):
+            fontes[f[1]] = f[2]
+        textos = linhas[int(topo['number'])] = []
+        for t in re.finditer(r'<text ([^>]*)>(.*?)</text>', trecho):
+            a = dict(re.findall(r'(\w+)="([\d.-]+)"', t[1]))
+            dito = html.unescape(re.sub(r'<[^>]+>', '', t[2])).strip()
+            if dito:
+                x, y = float(a['left']) / largura, float(a['top']) / altura
+                textos.append({'x0': x, 'y0': y, 'x1': x + float(a['width']) / largura,
+                               'y1': y + float(a['height']) / altura, 'texto': dito,
+                               'mono': bool(re.search(r'mono|courier|consol|cmtt|typewriter',
+                                                      fontes.get(a.get('font'), ''), re.I))})
+    return saida, linhas
 
 
 def _sem_repetidas(paginas):
@@ -87,7 +100,7 @@ def ler(pdf, pasta):
         raise ErroPdf('Este PDF tem páginas em pé: parece um texto (apostila, lista ou roteiro). Por enquanto '
                       'só converto PDF de slides.')
     textos = _rodar('pdftotext', '-layout', str(pdf), '-').split('\f')
-    imagens = _imagens(pdf, pasta)
+    imagens, linhas_de = _posicoes(pdf, pasta)
     # Logotipo e fundo se repetem na mesma posição em quase todas as páginas.
     vezes = Counter(tuple(round(v, 2) for v in c) for caixas in imagens.values() for c in caixas)
     fixas = {c for c, v in vezes.items() if v > max(3, total * .4)}
@@ -98,7 +111,7 @@ def ler(pdf, pasta):
         inteira = any((c[2] - c[0]) * (c[3] - c[1]) > .6 for c in caixas)
         escaneada = len(_palavras(texto)) < 8 and inteira
         linhas = [l.strip() for l in texto.splitlines() if l.strip()]
-        paginas.append({'n': n, 'texto': re.sub(r'[ \t]{3,}', '  ', texto).strip(),
+        paginas.append({'linhas': linhas_de.get(n, []), 'n': n, 'texto': re.sub(r'[ \t]{3,}', '  ', texto).strip(),
                         'titulo': linhas[0] if linhas else '',
                         'caixas': [] if escaneada else caixas, 'escaneada': escaneada})
     return _sem_repetidas(paginas)
@@ -296,12 +309,72 @@ def _peso(bloco):
     return 1 if bloco['T'] != 'texto' else 1 + len(str(d.get('texto', ''))) // 160
 
 
-def empilhar(slide):
-    """Layout Empilhado sem rolagem: os blocos dividem a altura da tela conforme o conteúdo."""
+def coluna_ao_lado(linhas, caixa):
+    """Texto em coluna ao lado da figura: 3+ linhas alinhadas pela esquerda. None se não houver.
+
+    Rótulos de um desenho (a, b, c) são curtos e não se alinham em três; uma lista ao lado, sim."""
+    meio = (caixa[0] + caixa[2]) / 2
+    grupos = []
+    for l in sorted(linhas, key=lambda l: l['x0']):
+        if grupos and l['x0'] - grupos[-1][0]['x0'] < .015:
+            grupos[-1].append(l)
+        else:
+            grupos.append([l])
+    for grupo in sorted(grupos, key=len, reverse=True):
+        grupo = sorted((l for l in grupo if l['y1'] > caixa[1] and l['y0'] < caixa[3]), key=lambda l: l['y0'])
+        if len(grupo) < 3 or sum(len(l['texto']) for l in grupo) < 3 * len(grupo):
+            continue
+        x0, x1 = min(l['x0'] for l in grupo), max(l['x1'] for l in grupo)
+        direita = x0 > meio and x0 > .5
+        if not direita and not (x1 < meio and x1 < .5):
+            continue
+        ajustada = (caixa[0], caixa[1], min(caixa[2], x0 - .02), caixa[3]) if direita \
+            else (max(caixa[0], x1 + .02), caixa[1], caixa[2], caixa[3])
+        # Frase que fica acima do desenho não entra no recorte.
+        ids = {id(l) for l in grupo}
+        topo = [l['y1'] for l in linhas if id(l) not in ids and len(l['texto']) >= 5
+                and l['y1'] < (caixa[1] + caixa[3]) / 2 and l['y1'] > ajustada[1]]
+        ajustada = (ajustada[0], max([ajustada[1]] + [y + .01 for y in topo]), ajustada[2], ajustada[3])
+        if ajustada[2] - ajustada[0] >= .15 and ajustada[3] - ajustada[1] >= .1:
+            largura = x0 if direita else x1  # onde a página se divide
+            return {'linhas': grupo, 'direita': direita, 'caixa': ajustada, 'corte': largura}
+    return None
+
+
+def _colado(texto):
+    return re.sub(r'\W', '', str(texto).lower())
+
+
+def _sem_a_coluna(s, linhas):
+    """Tira do que o modelo devolveu o que já vai na coluna ao lado; devolve os tópicos retirados."""
+    tudo = _colado(''.join(l['texto'] for l in linhas))
+    da_coluna = lambda t: bool(_colado(t)) and _colado(t) in tudo
+    saem = [t for t in _textos(s.get('topicos'), 40) if da_coluna(t)]
+    s['topicos'] = [t for t in _textos(s.get('topicos'), 40) if not da_coluna(t)]
+    for campo in ('codigo', 'paragrafo'):
+        if da_coluna(s.get(campo)):
+            s.pop(campo)
+    return saem
+
+
+def empilhar(slide, lado=None):
+    """Layout sem rolagem: os blocos dividem a altura da tela conforme o conteúdo. `lado` = (figura, texto,
+    texto_na_direita, fração da largura onde a página se divide) põe os dois últimos blocos lado a lado."""
     blocos = slide['blocos']
-    if blocos:
+    if not blocos:
+        return
+    if not lado:
         slide['g'] = {'base': 'stack', 'areas': [[b['i']] for b in blocos], 'linhas': [_peso(b) for b in blocos],
                       'colunas': [1]}
+        return
+    figura, texto, direita, corte = lado
+    acima = [b for b in blocos if b['i'] not in (figura['i'], texto['i'])]
+    par = [figura['i'], texto['i']] if direita else [texto['i'], figura['i']]
+    parte = min(max(corte if direita else 1 - corte, .5), .72)  # a da figura
+    colunas = [round(parte * 100), round((1 - parte) * 100)]
+    slide['g'] = {'base': 'split', 'areas': [[b['i'], b['i']] for b in acima] + [par],
+                  'linhas': [_peso(b) for b in acima] + [max(_peso(figura), _peso(texto))],
+                  'colunas': colunas if direita else colunas[::-1]}
 
 
 class Escritor:
@@ -332,6 +405,13 @@ class Escritor:
 
     def slide(self, s, pagina):
         titulo = str(s.get('titulo') or '').strip()[:120] or 'Página %d' % pagina['n']
+        recorte = _caixa_do_modelo(s.get('figura'))
+        figuras = pagina['caixas'][:3] + ([recorte] if recorte else [])
+        coluna = coluna_ao_lado(pagina.get('linhas', []), figuras[0]) if len(figuras) == 1 else None
+        da_coluna = []
+        if coluna:
+            figuras = [coluna['caixa']]
+            da_coluna = _sem_a_coluna(s, coluna['linhas'])
         self.projeto.executar('novo_slide', {'categoria': titulo[:80]})
         self.feitos += 1
         self._bloco('titulo', {'titulo': titulo})
@@ -349,12 +429,18 @@ class Escritor:
         tabela = s.get('tabela')
         if isinstance(tabela, dict) and tabela.get('cabecalhos') and tabela.get('linhas'):
             self._bloco('tabela', {'cabecalhos': tabela['cabecalhos'], 'linhas': tabela['linhas']})
-        for caixa in pagina['caixas'][:3]:
+        for caixa in figuras:
             self._figura(pagina, caixa)
-        recorte = _caixa_do_modelo(s.get('figura'))
-        if recorte:
-            self._figura(pagina, recorte)
-        empilhar(self.projeto.slides[-1])
+        atual = self.projeto.slides[-1]
+        lado = None
+        if coluna and atual['blocos'][-1]['T'] == 'figura':
+            figura = atual['blocos'][-1]
+            linhas = [l['texto'] for l in coluna['linhas']]
+            posto = self._bloco('codigo', {'linguagem': 'text', 'codigo': '\n'.join(linhas)}) \
+                if all(l['mono'] for l in coluna['linhas']) else self._bloco('lista', {'itens': da_coluna or linhas})
+            if posto:
+                lado = (figura, atual['blocos'][-1], coluna['direita'], coluna['corte'])
+        empilhar(atual, lado)
         if pagina['texto']:
             self.projeto.executar('configurar_slide', {'notes': 'Página %d do PDF:\n%s'
                                                        % (pagina['n'], pagina['texto'][:3000])})
