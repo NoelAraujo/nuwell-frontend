@@ -10,6 +10,7 @@
   import { exportarApresentacaoNdjson, exportarBackupWorkspace, importarArquivoNoCliente } from './backupNavegador';
   import DashboardCardThumb from './DashboardCardThumb.svelte';
   import DashboardDialogs from './DashboardDialogs.svelte';
+  import SaudeSite from './saude/SaudeSite.svelte';
   import DashboardSelect, { type SelectOption } from './DashboardSelect.svelte';
   import { workspaceState } from './estado.svelte';
   import { formatarDataModificacao, type OrdenacaoDashboard } from './filtros';
@@ -80,6 +81,7 @@
 
   const tituloPagina = $derived.by(() => {
     if (workspaceState.visao === 'storage') return txt('Pastas no disco', 'Storage folders');
+    if (workspaceState.visao === 'saude') return txt('Saúde do site', 'Site health');
     if (workspaceState.visao === 'all') return txt('Todas as apresentações', 'All presentations');
     if (workspaceState.visao === 'recent') return txt('Recentes', 'Recent');
     if (workspaceState.visao.startsWith('project:')) {
@@ -95,6 +97,9 @@
         'Locais onde seus projetos e apresentações são gravados pelo servidor local',
         'Folders where your projects and presentations are saved locally',
       );
+    }
+    if (workspaceState.visao === 'saude') {
+      return txt('Veja o que está funcionando e conserte o que travou', 'See what is working and fix what got stuck');
     }
     if (workspaceState.visao === 'all') {
       return txt(
@@ -126,7 +131,7 @@
       if (!inlineNewProjFolder) inlineNewProjFolder = workspaceState.dados.pastaPadrao || pastas[0]?.id || '';
       const acao = navegacao.consumirAcaoInicial();
       await tick();
-      if (acao === 'storage') workspaceState.definirVisao('storage');
+      if (acao === 'storage' || acao === 'saude') workspaceState.definirVisao(acao);
       else if (acao === 'new') {
         retornarAoEditorAoCancelar = true;
         dialogs?.abrirNova();
@@ -624,6 +629,18 @@
           <span class="dash-nav-label">{txt('Pastas no disco', 'Storage folders')}</span>
           <span class="dash-nav-count">{pastas.length}</span>
         </button>
+        <button
+          type="button"
+          class="dash-nav-item standalone"
+          class:active={workspaceState.visao === 'saude'}
+          onclick={() => {
+            workspaceState.definirVisao('saude');
+            mobileMenuOpen = false;
+          }}
+        >
+          <svg class="dash-ico" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.500-6h4" /></svg>
+          <span class="dash-nav-label">{txt('Saúde do site', 'Site health')}</span>
+        </button>
       </div>
 
       <div class="dash-sidebar-footer">
@@ -798,7 +815,7 @@
         </button>
       {/if}
 
-      {#if workspaceState.visao !== 'storage'}
+      {#if workspaceState.visao !== 'storage' && workspaceState.visao !== 'saude'}
         <div class="dash-toolbar">
           <div class="dash-search-box">
             <svg class="dash-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -947,6 +964,8 @@
               </div>
             {/each}
           </div>
+        {:else if workspaceState.visao === 'saude'}
+          <SaudeSite />
         {:else if workspaceState.visao === 'storage'}
           <div class="dash-storage-grid">
             <div class="dash-storage-list">

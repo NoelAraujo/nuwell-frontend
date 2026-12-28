@@ -1,9 +1,9 @@
 import { autossave } from '../projetos/autossave.svelte';
 
 export type TelaAtiva = 'editor' | 'dashboard';
-export type AcaoInicialDashboard = 'default' | 'new' | 'copy' | 'import' | 'replace' | 'storage';
+export type AcaoInicialDashboard = 'default' | 'new' | 'copy' | 'import' | 'replace' | 'storage' | 'saude';
 
-const ACOES_DASHBOARD = new Set<AcaoInicialDashboard>(['default', 'new', 'copy', 'import', 'replace', 'storage']);
+const ACOES_DASHBOARD = new Set<AcaoInicialDashboard>(['default', 'new', 'copy', 'import', 'replace', 'storage', 'saude']);
 
 function ehRotaDashboard(loc: Location): boolean {
   if (loc.pathname === '/projetos' || loc.pathname === '/projetos/') return true;

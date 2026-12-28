@@ -7,6 +7,7 @@ import { formas3d } from './vite/formas3d.ts';
 import { harness } from './vite/harness.ts';
 import { player3d } from './vite/player3d.ts';
 import { projetos } from './vite/projetos.ts';
+import { saude } from './vite/saude.ts';
 
 const PORTA = Number(process.env.PORT ?? 5190);
 const VERSAO = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string })
@@ -120,7 +121,7 @@ export default defineConfig(({ mode }) => {
   return {
     // `projetos()`: a pasta `projetos/<nome>/deck.ndjson` e a API dela (só no dev).
     // `brotli()`: o build sai com `.br` ao lado de cada arquivo de texto, e o preview os serve.
-    plugins: [rotasIniciais(), svelte(), player3d(), formas3d(), projetos(), harness(HARNESS), brotli(), cacheDoServidor()],
+    plugins: [rotasIniciais(), saude(), svelte(), player3d(), formas3d(), projetos(), harness(HARNESS), brotli(), cacheDoServidor()],
     define: { __APP_VERSION__: JSON.stringify(VERSAO) },
     // O worker TikZ carrega o núcleo por import() em um chunk separado.
     worker: { format: 'es' },

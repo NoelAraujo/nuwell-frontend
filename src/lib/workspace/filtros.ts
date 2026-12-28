@@ -3,7 +3,7 @@ import type { WorkspacePresentation, WorkspaceProject, WorkspaceStorage } from '
 
 export type OrdenacaoDashboard = 'recent' | 'name' | 'slides';
 export type ModoBuscaDashboard = 'fuzzy' | 'exact';
-export type VisaoDashboard = 'recent' | 'all' | 'storage' | `project:${string}`;
+export type VisaoDashboard = 'recent' | 'all' | 'storage' | 'saude' | `project:${string}`;
 
 export interface CriteriosFiltroDashboard {
   visao: VisaoDashboard;
