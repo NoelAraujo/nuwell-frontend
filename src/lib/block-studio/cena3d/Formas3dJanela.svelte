@@ -52,11 +52,16 @@
     return { disciplinas, ...montagem, ...estudio };
   }
 
+  // Começa junto com o iframe: esperar o 'pronto' dele somaria as duas cargas.
+  const carga = carregar();
+  // A falha é tratada em abrir(); sem isto, ela apareceria como rejeição sem dono antes do 'pronto'.
+  carga.catch(() => {});
+
   const enviar = (mensagem: Record<string, unknown>) =>
     quadro?.contentWindow?.postMessage({ fonte: 'nuwell', ...mensagem }, location.origin);
 
   async function abrir() {
-    conversor = await carregar();
+    conversor = await carga;
     const pronta = conversor.disciplinas.flatMap((d) => d.scenes).find((c) => c.id === dados.cena);
     const cena = dados.montagem
       ? conversor.motorDeMontagem(dados.montagem)

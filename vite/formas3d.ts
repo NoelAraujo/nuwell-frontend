@@ -1,4 +1,5 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 // @ts-expect-error o módulo do mockup é .mjs, sem tipos
@@ -31,10 +32,36 @@ async function arquivos(): Promise<string[]> {
   ];
 }
 
+const empacotar = (minify: boolean) =>
+  empacotarEditor({ outfile: 'dist/editor.js', write: false, minify, metafile: true, logLevel: 'silent' });
+
+/** Data e tamanho de cada fonte: enquanto não mudam, o `editor.js` empacotado continua valendo. */
+const marcaDe = async (fontes: string[]) =>
+  (await Promise.all(fontes.map((fonte) => stat(fonte))))
+    .map(({ mtimeMs, size }) => `${mtimeMs}:${size}`)
+    .join();
+
+let guardado: { texto: string; fontes: string[]; marca: string } | undefined;
+
+async function editorEmDesenvolvimento(): Promise<string> {
+  // Fonte apagada ou renomeada faz o stat falhar: empacota de novo.
+  if (guardado && (await marcaDe(guardado.fontes).catch(() => '')) === guardado.marca) return guardado.texto;
+  const inicio = Date.now();
+  const { outputFiles, metafile } = await empacotar(false);
+  const texto = outputFiles![0]!.text;
+  // Nomes com "namespace:" são módulos virtuais do build, sem arquivo.
+  const fontes = Object.keys(metafile!.inputs)
+    .filter((nome) => !nome.includes(':'))
+    .map((nome) => fileURLToPath(new URL(nome, PASTA)));
+  const datas = await Promise.all(fontes.map(async (fonte) => (await stat(fonte)).mtimeMs));
+  // Arquivo salvo durante o empacotamento: o resultado pode estar velho, então não é guardado.
+  guardado = datas.every((data) => data < inicio) ? { texto, fontes, marca: await marcaDe(fontes) } : undefined;
+  return texto;
+}
+
 async function conteudo(nome: string, minify: boolean): Promise<string> {
   if (nome === 'dist/editor.js') {
-    const { outputFiles } = await empacotarEditor({ outfile: nome, write: false, minify, logLevel: 'silent' });
-    return outputFiles![0]!.text;
+    return minify ? (await empacotar(true)).outputFiles![0]!.text : editorEmDesenvolvimento();
   }
   if (nome === 'seletor.css') return readFile(SELETOR, 'utf8');
   const texto = await readFile(fileURLToPath(new URL(nome, PASTA)), 'utf8');
@@ -55,8 +82,15 @@ export function formas3d(): Plugin {
             // Só o que está na lista: nada de sair da pasta pelo endereço.
             if (!lista.includes(nome)) return next();
             const corpo = await conteudo(nome, false);
+            const etag = `"${createHash('sha1').update(corpo).digest('base64url')}"`;
             res.setHeader('content-type', TIPOS[nome.split('.').pop()!] ?? 'application/octet-stream');
+            // `no-cache`: o navegador sempre pergunta, mas reabrir o editor não baixa de novo o que não mudou.
             res.setHeader('cache-control', 'no-cache');
+            res.setHeader('etag', etag);
+            if (req.headers['if-none-match'] === etag) {
+              res.statusCode = 304;
+              return res.end();
+            }
             res.end(corpo);
           })
           .catch(next);
