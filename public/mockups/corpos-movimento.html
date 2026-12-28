@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mockup — Catálogo Realista por Contexto Físico</title>
+    <style>
+      :root {
+        --bg: #f4f6f9;
+        --panel: #ffffff;
+        --ink: #0f172a;
+        --muted: #64748b;
+        --line: #e2e8f0;
+        --accent: #16a34a;
+        --v: #16a34a;
+        --a: #dc2626;
+        --n: #d97706;
+        --c: #0284c7;
+      }
+      body.dark {
+        --bg: #0f172a;
+        --panel: #183026;
+        --ink: #f8fafc;
+        --muted: #cbd5e1;
+        --line: #2a473a;
+        --v: #4ade80;
+        --a: #fb7185;
+        --n: #fbbf24;
+        --c: #38bdf8;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        padding: 28px 32px 64px;
+      }
+      header {
+        max-width: 1400px;
+        margin: 0 auto 24px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .sub {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      button {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        padding: 8px 14px;
+        border-radius: 10px;
+        font: 600 13px/1.2 inherit;
+        cursor: pointer;
+      }
+      button.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      .section-title {
+        max-width: 1400px;
+        margin: 30px auto 14px;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .section-title::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--line);
+      }
+      .grid {
+        max-width: 1400px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+        gap: 18px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 16px 18px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+      }
+      .card-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .card-title {
+        font-size: 15px;
+        font-weight: 700;
+      }
+      .badge {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: rgba(22, 163, 74, 0.12);
+        color: var(--v);
+        white-space: nowrap;
+      }
+      .card-ctx {
+        margin: -4px 0 2px;
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      svg.demo {
+        width: 100%;
+        height: 215px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background-color: rgba(148, 163, 184, 0.04);
+      }
+      body.quadriculado svg.demo {
+        background-image:
+          linear-gradient(to right, rgba(100, 116, 139, 0.16) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(100, 116, 139, 0.16) 1px, transparent 1px),
+          linear-gradient(to right, rgba(100, 116, 139, 0.08) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(100, 116, 139, 0.08) 1px, transparent 1px);
+        background-size: 48px 48px, 48px 48px, 24px 24px, 24px 24px;
+      }
+      body.dark.quadriculado svg.demo {
+        background-image:
+          linear-gradient(to right, rgba(148, 163, 184, 0.22) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(148, 163, 184, 0.22) 1px, transparent 1px),
+          linear-gradient(to right, rgba(148, 163, 184, 0.1) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(148, 163, 184, 0.1) 1px, transparent 1px);
+      }
+      .lbl-sm {
+        font: 700 10px/1 Inter, system-ui, sans-serif;
+      }
+      body.sem-vetores .camada-vetores {
+        display: none;
+      }
+    </style>
+  </head>
+  <body class="quadriculado">
+    <header>
+      <div>
+        <h1>Catálogo Realista por Contexto Físico (24 Modelos)</h1>
+        <p class="sub">
+          Recortes, ilustrações e renders livres (origens e licenças em docs/IMAGENS-MOVIMENTO.md) animados na trajetória certa do seu contexto físico, com vetores <b>7 + 4</b>.
+        </p>
+      </div>
+      <div class="toolbar">
+        <button id="btn-light" class="active" onclick="setTheme(false)">Fundo Claro</button>
+        <button id="btn-dark" onclick="setTheme(true)">Quadro-negro</button>
+        <button id="btn-grid" class="active" onclick="toggleGrid()">Quadriculado</button>
+        <button id="btn-vec" class="active" onclick="toggleVec()">Vetores (7+4)</button>
+        <button id="btn-anim" class="active" onclick="toggleAnim()">Animar</button>
+      </div>
+    </header>
+
+    <div class="section-title">Parábola / Lançamento Oblíquo (4)</div>
+    <main id="grid-parabola" class="grid"></main>
+
+    <div class="section-title">Movimento Circular / Órbita (3)</div>
+    <main id="grid-circular" class="grid"></main>
+
+    <div class="section-title">Plano Inclinado / Rampas (5)</div>
+    <main id="grid-rampa" class="grid"></main>
+
+    <div class="section-title">MRU &amp; MRUV — Pistas, Veículos &amp; Animais (12)</div>
+    <main id="grid-reta" class="grid"></main>
+
+    <script>
+      const SECOES = {
+        parabola: [
+          { arquivo: 'ctx-basquete.png', titulo: 'Bola de Basquete', badge: 'Render próprio', ctx: 'Arremesso parabólico à cesta (vx constante, vy varia com g).', nw: 520, nh: 520, escalaW: 47, modo: 'parabola', giraBola: true },
+          { arquivo: 'ctx-futebol.png', titulo: 'Bola de Futebol', badge: 'Render próprio', ctx: 'Chute em lançamento oblíquo — alcance máximo em θ = 45°.', nw: 520, nh: 520, escalaW: 47, modo: 'parabola', giraBola: true },
+          { arquivo: 'ctx-golfinho.png', titulo: 'Golfinho Saltando', badge: 'Openclipart · CC0', ctx: 'Salto fora d’água seguindo arco parabólico sob gravidade.', nw: 520, nh: 335, escalaW: 110, modo: 'parabola', alinhaTangente: true },
+          { arquivo: 'png-aguia.png', titulo: 'Águia em Voo', badge: 'USFWS · domínio público', ctx: 'Voo ascendente e mergulho em curva suave.', nw: 509, nh: 514, escalaW: 99, modo: 'parabola', alinhaTangente: false },
+        ],
+        circular: [
+          { arquivo: 'ctx-satelite.png', titulo: 'Satélite Espacial', badge: 'NASA Jason-1', ctx: 'Órbita circular — gravidade atua como aceleração centrípeta ac.', nw: 520, nh: 217, escalaW: 127, modo: 'circular' },
+          { arquivo: 'falcon9.png', titulo: 'SpaceX Falcon 9', badge: 'Aeroespacial', ctx: 'Inserção orbital tangencial (v ⊥ ac em toda a órbita).', nw: 520, nh: 40, escalaW: 112, modo: 'circular', alinhaTangente: true },
+          { arquivo: 'ctx-helicoptero.png', titulo: 'Helicóptero (Curva)', badge: 'Openclipart · CC0', ctx: 'Manobra circular com velocidade tangencial constante.', nw: 520, nh: 296, escalaW: 112, modo: 'circular' },
+        ],
+        rampa: [
+          { arquivo: 'ctx-caixa.png', titulo: 'Baú de Carga', badge: 'Poly Haven · CC0', ctx: 'Diagrama clássico de forças na rampa: P, N, Px e atrito.', nw: 520, nh: 408, escalaW: 71, modo: 'rampa' },
+          { arquivo: 'ctx-skate.png', titulo: 'Skate em Ladeira', badge: 'Render próprio', ctx: 'Descida acelerada com baixo atrito de rolamento.', nw: 520, nh: 138, escalaW: 99, modo: 'rampa' },
+          { arquivo: 'png-bicicleta.png', titulo: 'Bicicleta em Subida/Descida', badge: 'Openclipart · CC0', ctx: 'Componente Px do peso ajudando na descida ou resistindo na subida.', nw: 520, nh: 328, escalaW: 95, modo: 'rampa' },
+          { arquivo: 'van.png', titulo: 'Van na Serra', badge: 'Utilitário', ctx: 'Frenagem e tração em plano inclinado.', nw: 520, nh: 232, escalaW: 110, modo: 'rampa' },
+          { arquivo: 'real-tartaruga.png', titulo: 'Tartaruga na Rampa', badge: 'mossi889 · CC BY 3.0', ctx: 'Movimento lento em plano inclinado (atrito estático alto).', nw: 427, nh: 211, escalaW: 92, modo: 'rampa' },
+        ],
+        reta: [
+          { arquivo: 'maria-fumaca.png', titulo: 'Locomotiva Maria Fumaça', badge: 'Trem Antigo', ctx: 'MRU clássico — distância percorrida proporcional ao tempo.', nw: 520, nh: 259, escalaW: 124, modo: 'reta' },
+          { arquivo: 'trem-bala.png', titulo: 'Trem-Bala Shinkansen', badge: 'Trem Moderno', ctx: 'Alta velocidade constante em linha reta (300+ km/h).', nw: 520, nh: 118, escalaW: 146, modo: 'reta' },
+          { arquivo: 'formula1.png', titulo: 'Fórmula 1', badge: 'MRUV · a > 0', ctx: 'Arrancada com aceleração elevada (vetor v cresce a cada instante).', nw: 520, nh: 116, escalaW: 138, modo: 'mruv' },
+          { arquivo: 'esportivo.png', titulo: 'Carro Esportivo', badge: 'MRUV', ctx: 'Aceleração e frenagem em pista reta.', nw: 520, nh: 154, escalaW: 128, modo: 'mruv' },
+          { arquivo: 'png-moto.png', titulo: 'Motocicleta Clássica', badge: 'Openclipart · CC0', ctx: 'Ultrapassagem e variação de velocidade no tempo.', nw: 520, nh: 298, escalaW: 105, modo: 'mruv' },
+          { arquivo: 'png-aviao.png', titulo: 'Avião Comercial', badge: 'Openclipart · CC0', ctx: 'Corrida de aceleração na pista até a velocidade de decolagem.', nw: 520, nh: 166, escalaW: 142, modo: 'mruv' },
+          { arquivo: 'ctx-navio.png', titulo: 'Navio em Cruzeiro', badge: 'Openclipart · CC0', ctx: 'MRU na água — resistência compensada pelo empuxo.', nw: 520, nh: 166, escalaW: 142, modo: 'reta' },
+          { arquivo: 'guepardo.png', titulo: 'Guepardo em Arrancada', badge: 'Alta aceleração', ctx: '0 a 100 km/h em ~3 s — exemplo natural de MRUV.', nw: 520, nh: 197, escalaW: 126, modo: 'mruv' },
+          { arquivo: 'real-zebra-dir.png', titulo: 'Zebra Galopando', badge: 'mossi889 · CC BY 3.0', ctx: 'Corrida constante em savana (MRU).', nw: 508, nh: 366, escalaW: 100, modo: 'reta' },
+          { arquivo: 'png-cavalo.png', titulo: 'Cavalo em Trote', badge: 'USDA · domínio público', ctx: 'Deslocamento e velocidade média em pista.', nw: 517, nh: 364, escalaW: 103, modo: 'reta' },
+          { arquivo: 'png-capivara.png', titulo: 'Capivara Caminhando', badge: 'iNaturalist · CC0', ctx: 'Velocidade constante tranquila — ótimo contraste com o guepardo.', nw: 518, nh: 294, escalaW: 90, modo: 'reta' },
+          { arquivo: 'real-barata.png', titulo: 'Barata Gigante', badge: 'Didier Descouens · CC BY-SA 3.0', ctx: 'Corpo lúdico para cinemática em sala (alta velocidade relativa!).', nw: 265, nh: 519, escalaW: 50, rotBase: 90, modo: 'mruv' },
+        ],
+      };
+
+      const animadores = [];
+      let rodando = true;
+
+      function setaHtml(svgId, x1, y1, x2, y2, cor, lbl, tracejada = false) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const L = Math.hypot(dx, dy);
+        if (L < 8) return '';
+        const ux = dx / L;
+        const uy = dy / L;
+        const px = -uy;
+        const py = ux;
+        const cab = 10;
+        const larg = 4;
+        const ex = x2 - ux * (cab * 0.72);
+        const ey = y2 - uy * (cab * 0.72);
+        const bx = x2 - ux * cab;
+        const by = y2 - uy * cab;
+        const lx = x2 + ux * 13;
+        const ly = y2 + uy * 13;
+        const dash = tracejada ? 'stroke-dasharray="5 3.5"' : '';
+        const cap = tracejada ? 'butt' : 'round';
+        return `
+          <defs>
+            <linearGradient id="${svgId}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">
+              <stop offset="0%" stop-color="${cor}" stop-opacity="${tracejada ? '0.24' : '0.15'}" />
+              <stop offset="55%" stop-color="${cor}" stop-opacity="0.72" />
+              <stop offset="100%" stop-color="${cor}" stop-opacity="1" />
+            </linearGradient>
+          </defs>
+          <line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="url(#${svgId})" stroke-width="${tracejada ? 2.2 : 3}" stroke-linecap="${cap}" ${dash} />
+          <polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${(bx + px * larg).toFixed(1)},${(by + py * larg).toFixed(1)} ${(bx - px * larg).toFixed(1)},${(by - py * larg).toFixed(1)}" fill="${cor}" />
+          <circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="8.5" fill="${cor}" />
+          <text x="${lx.toFixed(1)}" y="${(ly + 3.2).toFixed(1)}" text-anchor="middle" fill="#fff" class="lbl-sm">${lbl}</text>`;
+      }
+
+      let uid = 0;
+      function montarSecao(gridId, itens) {
+        const el = document.getElementById(gridId);
+        el.innerHTML = '';
+        for (const item of itens) {
+          const id = ++uid;
+          const w = item.escalaW;
+          const h = (w * item.nh) / item.nw;
+          const visH = item.rotBase === 90 ? w : h;
+
+          let fundoSvg = '';
+          if (item.modo === 'parabola') {
+            fundoSvg = `
+              <line x1="24" y1="184" x2="366" y2="184" stroke="currentColor" stroke-opacity="0.35" stroke-width="2.5" />
+              <path d="M 48 174 Q 195 -46 342 174" fill="none" stroke="var(--c)" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="5 4" />`;
+          } else if (item.modo === 'circular') {
+            fundoSvg = `
+              <circle cx="195" cy="108" r="68" fill="none" stroke="var(--c)" stroke-opacity="0.4" stroke-width="2" stroke-dasharray="5 4" />
+              <circle cx="195" cy="108" r="5" fill="currentColor" fill-opacity="0.65" />`;
+          } else if (item.modo === 'rampa') {
+            fundoSvg = `
+              <line x1="20" y1="188" x2="370" y2="188" stroke="currentColor" stroke-opacity="0.35" stroke-width="2.5" />
+              <polygon points="48,188 336,188 336,58" fill="currentColor" fill-opacity="0.06" />
+              <line x1="48" y1="188" x2="336" y2="58" stroke="currentColor" stroke-opacity="0.72" stroke-width="3" />
+              <line x1="336" y1="58" x2="336" y2="188" stroke="currentColor" stroke-opacity="0.4" stroke-width="2" />`;
+          } else {
+            fundoSvg = `
+              <line x1="22" y1="176" x2="368" y2="176" stroke="currentColor" stroke-opacity="0.42" stroke-width="2.5" />
+              ${[50, 120, 190, 260, 330].map((tx) => `<line x1="${tx}" y1="171" x2="${tx}" y2="181" stroke="currentColor" stroke-opacity="0.4" stroke-width="2" />`).join('')}`;
+          }
+
+          const card = document.createElement('section');
+          card.className = 'card';
+          card.innerHTML = `
+            <div class="card-head">
+              <span class="card-title">${item.titulo}</span>
+              <span class="badge">${item.badge}</span>
+            </div>
+            <p class="card-ctx">${item.ctx}</p>
+            <svg class="demo" viewBox="0 0 390 215">
+              ${fundoSvg}
+              <g id="obj-${id}">
+                <image href="/mockups/assets/${item.arquivo}" x="${(-w / 2).toFixed(1)}" y="${(-h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" />
+              </g>
+              <g id="vec-${id}" class="camada-vetores"></g>
+            </svg>`;
+          el.appendChild(card);
+
+          const objEl = card.querySelector(`#obj-${id}`);
+          const vecEl = card.querySelector(`#vec-${id}`);
+          animadores.push((t) => {
+            const u = (t % 3.6) / 3.6;
+            const rotBase = item.rotBase || 0;
+            if (item.modo === 'parabola') {
+              const x = 48 + 294 * u;
+              const y = 174 - 4 * 110 * u * (1 - u);
+              const vx = 52;
+              const vy = -76 * (1 - 2 * u);
+              const ang = item.giraBola ? u * 540 : item.alinhaTangente ? (Math.atan2(vy, vx) * 180) / Math.PI : 0;
+              objEl.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${(rotBase + ang).toFixed(1)})`);
+              vecEl.innerHTML =
+                setaHtml(`gv-${id}`, x, y, x + vx, y + vy, 'var(--v)', 'v') +
+                setaHtml(`gg-${id}`, x, y, x, y + 40, 'var(--a)', 'g') +
+                setaHtml(`gvx-${id}`, x, y, x + vx, y, 'var(--c)', 'vx', true);
+            } else if (item.modo === 'circular') {
+              const th = -Math.PI / 2 + u * Math.PI * 2;
+              const cx = 195, cy = 108, r = 68;
+              const x = cx + r * Math.cos(th);
+              const y = cy + r * Math.sin(th);
+              const vx = -Math.sin(th) * 48;
+              const vy = Math.cos(th) * 48;
+              const ax = -Math.cos(th) * 42;
+              const ay = -Math.sin(th) * 42;
+              const ang = item.alinhaTangente ? (Math.atan2(vy, vx) * 180) / Math.PI : 0;
+              objEl.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${(rotBase + ang).toFixed(1)})`);
+              vecEl.innerHTML =
+                `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.5" />` +
+                setaHtml(`gv-${id}`, x, y, x + vx, y + vy, 'var(--v)', 'v') +
+                setaHtml(`ga-${id}`, x, y, x + ax, y + ay, 'var(--a)', 'ac');
+            } else if (item.modo === 'rampa') {
+              // Descendo a rampa (48,188) <- (336,58)
+              const x1 = 336, y1 = 58, x2 = 48, y2 = 188;
+              const angRad = Math.atan2(y1 - y2, x1 - x2); // negativo (-24.3°)
+              const angDeg = (angRad * 180) / Math.PI;
+              const s = 0.16 + 0.66 * (u * u); // acelera descendo
+              const bx = x1 + (x2 - x1) * s;
+              const by = y1 + (y2 - y1) * s;
+              const nx = Math.sin(angRad);
+              const ny = -Math.cos(angRad);
+              const x = bx + nx * (visH / 2 + 2);
+              const y = by + ny * (visH / 2 + 2);
+              objEl.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${(rotBase + angDeg).toFixed(1)})`);
+              // Regra colinear: v deslocado acima do CM; P e N no CM
+              const vMag = 24 + 42 * u;
+              const vx0 = x + nx * (visH * 0.42 + 6);
+              const vy0 = y + ny * (visH * 0.42 + 6);
+              const vx1 = vx0 - Math.cos(angRad) * vMag;
+              const vy1 = vy0 - Math.sin(angRad) * vMag;
+              vecEl.innerHTML =
+                setaHtml(`gv-${id}`, vx0, vy0, vx1, vy1, 'var(--v)', 'v') +
+                setaHtml(`gn-${id}`, x, y, x + nx * 42, y + ny * 42, 'var(--n)', 'N') +
+                setaHtml(`gp-${id}`, x, y, x, y + 46, 'var(--a)', 'P');
+            } else {
+              const frac = item.modo === 'mruv' ? 0.15 * u + 0.85 * u * u : u;
+              const x = 66 + 252 * frac;
+              const y = 174 - visH / 2;
+              const vMag = item.modo === 'mruv' ? 24 + 54 * u : 48;
+              objEl.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${rotBase})`);
+              let vs = setaHtml(`gv-${id}`, x, y - visH * 0.42 - 6, x + vMag, y - visH * 0.42 - 6, 'var(--v)', 'v');
+              if (item.modo === 'mruv') {
+                vs += setaHtml(`ga-${id}`, x, y - visH * 0.42 - 30, x + 40, y - visH * 0.42 - 30, 'var(--a)', 'a');
+              }
+              vecEl.innerHTML = vs;
+            }
+          });
+        }
+      }
+
+      montarSecao('grid-parabola', SECOES.parabola);
+      montarSecao('grid-circular', SECOES.circular);
+      montarSecao('grid-rampa', SECOES.rampa);
+      montarSecao('grid-reta', SECOES.reta);
+
+      let tAtual = 1.4;
+      let ultimoTs = null;
+      function loop(ts) {
+        if (ultimoTs !== null && rodando) {
+          tAtual += (ts - ultimoTs) / 1000;
+        }
+        ultimoTs = ts;
+        for (const fn of animadores) fn(tAtual);
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+
+      function setTheme(dark) {
+        document.body.classList.toggle('dark', dark);
+        document.getElementById('btn-light').classList.toggle('active', !dark);
+        document.getElementById('btn-dark').classList.toggle('active', dark);
+      }
+      function toggleGrid() {
+        const ativo = document.body.classList.toggle('quadriculado');
+        document.getElementById('btn-grid').classList.toggle('active', ativo);
+      }
+      function toggleVec() {
+        const sem = document.body.classList.toggle('sem-vetores');
+        document.getElementById('btn-vec').classList.toggle('active', !sem);
+      }
+      function toggleAnim() {
+        rodando = !rodando;
+        document.getElementById('btn-anim').classList.toggle('active', rodando);
+      }
+    </script>
+  </body>
+</html>
