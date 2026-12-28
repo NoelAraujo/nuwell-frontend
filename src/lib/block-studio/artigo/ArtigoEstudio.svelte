@@ -124,6 +124,7 @@
     uiArtigo.ocupado = true;
     uiArtigo.erro = '';
     uiArtigo.progresso = '';
+    uiArtigo.progressoPercentual = null;
 
     try {
       const pdf = arquivos.find(ehArquivoPdf);
@@ -133,8 +134,9 @@
           maxPaginas: LIMITES_ARTIGO.paginasMax,
           onProgresso: (atual, total) => {
             uiArtigo.progresso = en
-              ? `Rasterizing page ${atual} of ${total}…`
-              : `Rasterizando página ${atual} de ${total}…`;
+              ? `Rasterized page ${atual} of ${total}`
+              : `Página ${atual} de ${total} rasterizada`;
+            uiArtigo.progressoPercentual = Math.round((atual / total) * 50);
           },
         });
         if (!aindaAtivo()) return;
@@ -146,6 +148,7 @@
             ? `Uploading page ${indice + 1} of ${paginasRaster.length}…`
             : `Enviando página ${indice + 1} de ${paginasRaster.length}…`;
           const salva = await persistirPaginaArtigo(destino, item.blob);
+          uiArtigo.progressoPercentual = 50 + Math.round(((indice + 1) / paginasRaster.length) * 50);
           novasPaginas.push({
             id: novoIdArtigo('pag'),
             imagem: salva.imagem,
@@ -179,10 +182,12 @@
       const adicionadas: PaginaArtigo[] = [];
       for (const [indice, arquivo] of selecionados.entries()) {
         if (!aindaAtivo()) return;
+        uiArtigo.progressoPercentual = Math.round((indice / selecionados.length) * 100);
         uiArtigo.progresso = en
           ? `Uploading image ${indice + 1} of ${selecionados.length}…`
           : `Enviando imagem ${indice + 1} de ${selecionados.length}…`;
         const salva = await persistirPaginaArtigo(destino, arquivo);
+        uiArtigo.progressoPercentual = Math.round(((indice + 1) / selecionados.length) * 100);
         adicionadas.push({
           id: novoIdArtigo('pag'),
           imagem: salva.imagem,
@@ -205,6 +210,7 @@
     } finally {
       uiArtigo.ocupado = false;
       uiArtigo.progresso = '';
+      uiArtigo.progressoPercentual = null;
     }
   }
 
@@ -294,7 +300,15 @@
         />
       </div>
       {#if uiArtigo.progresso}
-        <p class="studio-control-note" role="status">{uiArtigo.progresso}</p>
+        <div class="artigo-progresso" role="group" aria-label={en ? 'Import progress' : 'Progresso da importação'}>
+          <p class="studio-control-note" role="status" aria-live="polite">{uiArtigo.progresso}</p>
+          <progress
+            class="artigo-progresso-barra"
+            max="100"
+            value={uiArtigo.progressoPercentual ?? undefined}
+            aria-label={en ? 'Page import progress' : 'Progresso das páginas importadas'}
+          ></progress>
+        </div>
       {/if}
       {#if uiArtigo.erro}
         <p class="artigo-erro" role="alert">{uiArtigo.erro}</p>
@@ -550,6 +564,42 @@
     margin: 0;
     font-size: 12px;
     color: var(--danger, #c62828);
+  }
+
+  .artigo-progresso {
+    display: grid;
+    gap: 6px;
+  }
+
+  .artigo-progresso p {
+    margin: 0;
+  }
+
+  .artigo-progresso-barra {
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 999px;
+    background: var(--line-soft, var(--line));
+  }
+
+  .artigo-progresso-barra::-webkit-progress-bar {
+    border-radius: 999px;
+    background: var(--line-soft, var(--line));
+  }
+
+  .artigo-progresso-barra::-webkit-progress-value {
+    border-radius: 999px;
+    background: var(--accent);
+    transition: width 160ms ease-out;
+  }
+
+  .artigo-progresso-barra::-moz-progress-bar {
+    border-radius: 999px;
+    background: var(--accent);
+    transition: width 160ms ease-out;
   }
 
   .artigo-miniaturas {

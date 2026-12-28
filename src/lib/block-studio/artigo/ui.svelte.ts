@@ -4,6 +4,7 @@ class UiArtigo {
   editandoDestaqueId = $state<string | null>(null);
   ocupado = $state(false);
   progresso = $state('');
+  progressoPercentual = $state<number | null>(null);
   erro = $state('');
 
   reiniciar() {
@@ -12,6 +13,7 @@ class UiArtigo {
     this.editandoDestaqueId = null;
     this.ocupado = false;
     this.progresso = '';
+    this.progressoPercentual = null;
     this.erro = '';
   }
 }

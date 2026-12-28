@@ -44,10 +44,10 @@ export function novoIdArtigo(prefixo: string): string {
 }
 
 async function canvasParaBlob(canvas: HTMLCanvasElement): Promise<Blob> {
-  const webp = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.92));
-  if (webp && webp.size > 0) return webp;
   const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (png && png.size > 0) return png;
+  const webp = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.98));
+  if (webp && webp.size > 0) return webp;
   throw new Error('Não foi possível codificar a página rasterizada.');
 }
 
@@ -75,13 +75,13 @@ export async function rasterizarPdfParaBlobs(
 
   const documento = await pdfjs.getDocument({ data: dados }).promise;
   const maxPaginas = Math.min(documento.numPages, opcoes.maxPaginas ?? LIMITES_ARTIGO.paginasMax);
-  const larguraAlvo = opcoes.larguraAlvo ?? 1400;
+  // 2480 px dá cerca de 300 dpi numa página A4; preserva texto pequeno e traços finos.
+  const larguraAlvo = opcoes.larguraAlvo ?? 2480;
   const paginas: PaginaRasterizada[] = [];
 
   try {
     for (let numero = 1; numero <= maxPaginas; numero++) {
       opcoes.signal?.throwIfAborted();
-      opcoes.onProgresso?.(numero, maxPaginas);
       const pdfPagina = await documento.getPage(numero);
       const base = pdfPagina.getViewport({ scale: 1 });
       const escalaMax = Math.min(
@@ -104,6 +104,7 @@ export async function rasterizarPdfParaBlobs(
         altura: canvas.height,
         rotulo: `Página ${numero}`,
       });
+      opcoes.onProgresso?.(numero, maxPaginas);
     }
   } finally {
     await documento.destroy?.();

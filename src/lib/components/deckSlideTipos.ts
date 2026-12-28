@@ -36,6 +36,8 @@ export interface Props {
   unlabelled?: boolean;
   /** Exportação: fixa a linha do tempo neste evento (uma página ou etapa por evento). */
   eventoTimeline?: number;
+  /** Exportação: avança junto com as etapas de destaque dos blocos Artigo. */
+  etapaArtigo?: number;
   swap?: SwapView | null;
   /**
    * Clique numa área reservada da composição (fantasma). Só o palco do editor

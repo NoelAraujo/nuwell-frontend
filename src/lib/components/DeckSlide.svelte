@@ -118,6 +118,7 @@
     ariaHidden = false,
     unlabelled = false,
     eventoTimeline,
+    etapaArtigo,
     swap = null,
     onvaga,
     highlight = null,
@@ -1361,7 +1362,10 @@
                 dados={block.data}
                 {projeto}
                 {imageLoading}
-                etapa={block.data.passoInicial + (block.data.porEtapas ? passosRevelados(block.id) : 0)}
+                etapa={
+                  block.data.passoInicial +
+                  (block.data.porEtapas ? (etapaArtigo ?? passosRevelados(block.id)) : 0)
+                }
                 estatico={ariaHidden ||
                   Boolean(swap) ||
                   Boolean(presentation && (presentation.mode === 'static' || presentation.active === false))}
