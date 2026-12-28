@@ -496,7 +496,8 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
         return 'concluido', texto
     if getattr(cliente, 'formato_fixo', False) and projeto.resumo().get('slides') and hasattr(projeto, 'aplicar_fino'):
         frase = precisao.frase_do_professor(pedido)
-        feito = None if conversa else _global(projeto, frase, emitir)
+        detalhado = any(getattr(m, 'detalhado', lambda _: False)(frase) for m in extensoes.MODULOS)
+        feito = None if conversa or detalhado else _global(projeto, frase, emitir)
         if feito:
             return feito
         if historico and precisao.depende_do_anterior(frase):
@@ -505,12 +506,13 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
             emitir('entendido', pedido=completa)
         existente = not conversa and any(getattr(m, 'EXISTENTE', None) and m.EXISTENTE.search(frase)
                                          for m in extensoes.MODULOS)
-        feito = None if existente else _tarefa(projeto, pedido, modelo, emitir, cancelamento, cliente,
+        mudanca = detalhado and not precisao.pede_coisa_nova(pedido)  # "mostre o gráfico" não é conversa
+        feito = None if existente or mudanca else _tarefa(projeto, pedido, modelo, emitir, cancelamento, cliente,
                                                temperatura, contexto, conversa, historico, termometro)
         if feito:
             return feito
         # Pedido sobre uma parte interna (vértice, aresta, forma) não é ajuste do bloco inteiro.
-        direto = existente or any(getattr(m, 'DIRETO', None) and m.DIRETO.search(frase) for m in extensoes.MODULOS)
+        direto = existente or detalhado or any(getattr(m, 'DIRETO', None) and m.DIRETO.search(frase) for m in extensoes.MODULOS)
         comando, alvo = (None, None) if direto else precisao.classificar(
             cliente, cancelamento, modelo, pedido, itens=_itens(projeto))
         cancelamento.conferir()

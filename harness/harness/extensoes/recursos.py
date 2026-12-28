@@ -6,6 +6,7 @@ Os layouts prontos vêm de `src/lib/deck/presets.ts`, o mesmo arquivo que o edit
 
 import copy
 import json
+import re
 import subprocess
 
 from .. import estilos
@@ -16,7 +17,24 @@ PALAVRAS = (r'gr[aá]fico|mapa de calor|heatmap|anota|coment|marca|legenda|sangr
             r'|transi|etapa|layout|grade|notas|rodap|cr[eé]dito|se[cç][aã]o|refer[eê]ncia|c[aâ]mera|r[oó]tulo'
             r'|moldura|paleta|execut|digit|configur|propriedade|recurso|op[cç][aã]o|tabela|equa[cç]|c[oó]digo'
             r'|figura|v[ií]deo|timeline|linha do tempo|compara|dispositivo|din[aâ]mico|vazado|objeto 3d'
-            r'|cron[oô]metro|rel[oó]gio')
+            r'|cron[oô]metro|rel[oó]gio|apare[cç]|desliz|surg|sombra|aparelho|estilo|subt[ií]tulo')
+
+# Coisas diferentes que um pedido pode mudar. Duas delas na mesma frase já não são um ajuste só.
+_ASSUNTOS = [re.compile(p, re.I) for p in (
+    r'gr[aá]fico', r'mapa de calor|heatmap', r'zebra', r'\bt[ií]tulo\b|chamad[ao]', r'subt[ií]tulo', r'margem',
+    r'rodap', r'\bfundo\b', r'opacidade', r'desfoque', r'cron[oô]metro|rel[oó]gio', r'\bautor\b', r'aparelho',
+    r'\bcor\b', r'sombra', r'\bestilo\b', r'paleta', r'legenda', r'numera', r'linhas? \d', r'-?\d+\s*(at[eé]|a)\s*-?\d+',
+    r'orienta[cç]', r'\bcanto\b|posi[cç][aã]o')]
+# Subrecursos que os ajustes de um passo só não alcançam.
+_SO_AQUI = re.compile(r'linha de refer|anota[cç]|coment[aá]rio|\blayout\b|v[eé]u', re.I)
+
+
+def detalhado(frase):
+    """O pedido precisa do caminho completo: os atalhos sem modelo e o ajuste fino fariam só uma parte."""
+    fora = re.sub(r'["“][^"”]*["”]', ' ', frase or '')
+    if fora.strip().endswith('?'):  # pergunta é conversa
+        return False
+    return bool(_SO_AQUI.search(fora)) or sum(1 for p in _ASSUNTOS if p.search(fora)) > 1
 
 _ALVO = {'type': 'string', 'description': 'id do bloco, "slide", "todos" (os slides) ou "aula"'}
 FERRAMENTAS = [
@@ -114,6 +132,31 @@ def filhos(variantes):
     return campos
 
 
+_SIM = {'type': 'boolean'}
+_PORCENTO = {'type': 'number', 'minimum': 0, 'maximum': 100}
+
+
+def _objeto(**campos):
+    return {'type': 'object', 'properties': campos}
+
+
+def _cfg_fora_do_esquema():
+    """Ajustes que o editor salva em `cfg` e o esquema aceita sem descrever (deck/configuracoesDeck.ts)."""
+    slide = _blocos().RAMOS['slide']['properties']['d']['properties']
+    return {
+        **{nome: _SIM for nome in ('alturaAcompanha', 'conteudoPodePassar', 'rolarAntesDeAvancar', 'mostrarContador',
+                                   'mostrarRotulos', 'entropia', 'autoEmbed', 'pdfNormalizarZoom')},
+        'cronometro': _objeto(ativo=_SIM, avancarAuto=_SIM, segundos={'type': 'integer', 'minimum': 1, 'maximum': 7200},
+                              modo={'enum': ['duration', 'end-time']},
+                              horarioFim={'type': 'string', 'pattern': r'^\d{2}:\d{2}$'}),
+        'execucaoCodigo': _objeto(remota=_SIM, unkernel=_SIM),
+        'animacao': slide['animacao'],
+        'entorno': _objeto(intensidade=_PORCENTO, imagem={'type': 'string'}, tamanhoImagem=_PORCENTO,
+                           opacidadeImagem=_PORCENTO,
+                           posicaoImagem={'enum': ['top-left', 'top-right', 'bottom-left', 'bottom-right']}),
+    }
+
+
 def raiz_de(alvo):
     """As variantes de 'aula', 'slide' ou de um tipo de bloco, já com os nomes que o modelo usa."""
     b = _blocos()
@@ -123,6 +166,7 @@ def raiz_de(alvo):
         for grupo in ('cfg', 'ap', 'm'):
             for regra, _ in _variantes(props[grupo], b.ESQUEMA):
                 juntos.update(regra.get('properties', {}))
+        juntos.update(_cfg_fora_do_esquema())
         return [({'type': 'object', 'properties': juntos}, b.ESQUEMA)]
     if alvo == 'slide':
         props = b.RAMOS['slide']['properties']
@@ -138,6 +182,12 @@ def raiz_de(alvo):
     return [({'type': 'object', 'properties': juntos}, b.ESQUEMA)]
 
 
+def _chaves(regra):
+    """"{quando, titulo, texto}": os nomes já à vista poupam uma consulta e um erro."""
+    nomes = list(regra.get('properties', {}))
+    return '{%s%s}' % (', '.join(nomes[:6]), ', ...' if len(nomes) > 6 else '') if nomes else '{...}'
+
+
 def _nome_do_tipo(variantes):
     valores, tipos = [], []
     for regra, raiz in variantes:
@@ -151,7 +201,7 @@ def _nome_do_tipo(variantes):
             itens = _itens([(regra, raiz)])
             tipos.append('lista de %s' % (_nome_do_tipo(itens) if itens else 'valores'))
         elif tipo == 'object' or 'properties' in regra:
-            tipos.append('{...}')
+            tipos.append(_chaves(regra))
         else:
             nome = {'string': 'texto', 'number': 'número', 'integer': 'inteiro', 'boolean': 'sim/não'}.get(tipo, 'valor')
             if 'minimum' in regra and 'maximum' in regra and regra['maximum'] < 100000:
@@ -328,7 +378,8 @@ def _definir_na_aula(projeto, partes, valor):
         grupo, atual = None, projeto.cabecalho
     else:
         props = _blocos().RAMOS[None]['properties']
-        grupo = next((g for g in ('cfg', 'ap', 'm') if nome in filhos(_variantes(props[g], _blocos().ESQUEMA))), None)
+        grupo = 'cfg' if nome in _cfg_fora_do_esquema() else \
+            next((g for g in ('cfg', 'ap', 'm') if nome in filhos(_variantes(props[g], _blocos().ESQUEMA))), None)
         if not grupo:
             _erro('Não existe o campo "%s" na aula. Campos: %s.' % (nome, ', '.join(filhos(raiz_de('aula')))))
         atual = projeto.cabecalho.get(grupo) or {}
@@ -384,11 +435,46 @@ def _definir_no_bloco(projeto, bloco, partes, valor):
         _completar_alvos(bloco['d'])
 
 
+def _sem_prefixo(partes, alvo):
+    """"slide.fundo" e "tabela.grafico" valem "fundo" e "grafico"; titulo.titulo continua sendo o campo."""
+    return partes[1:] if partes[:1] == [alvo] and alvo not in filhos(raiz_de(alvo)) else partes
+
+
+def _completar_documento(valor, latex):
+    """Ids e posições das anotações que o modelo não precisa calcular."""
+    if not isinstance(valor, dict):
+        return valor
+    valor.setdefault('estilo', 'chamadas')
+    valor.setdefault('comentarios', [])
+    for grupo, letra in (('alvos', 'a'), ('comentarios', 'c'), ('marcas', 'm')):
+        itens = valor.get(grupo)
+        for n, item in enumerate(itens if isinstance(itens, list) else [], 1):
+            if isinstance(item, dict):
+                item.setdefault('id', '%s%d' % (letra, n))
+                if grupo != 'alvos' and valor.get('alvos'):
+                    item.setdefault('alvo', valor['alvos'][0].get('id', 'a1'))
+    for alvo in valor.get('alvos') or []:
+        sel = alvo.get('seletor') if isinstance(alvo, dict) else None
+        if isinstance(sel, dict) and sel.get('latex'):
+            sel.setdefault('tipo', 'trecho')
+            inicio = latex.find(sel['latex'])
+            if inicio >= 0 and sel['tipo'] in ('trecho', 'matriz'):
+                sel.update(inicio=inicio, fim=inicio + len(sel['latex']))
+    return valor
+
+
 def executar(projeto, nome, args):
     b = _blocos()
     alvo = str(args['alvo']).strip()
     apelido = b.APELIDOS.get(alvo.lower(), alvo.lower())
     partes = [p for p in str(args.get('campo') or '').replace('[', '.').replace(']', '').split('.') if p]
+
+    numero = re.fullmatch(r'slide\s*(\d+)', apelido)
+    if numero or any(s['i'] == alvo for s in projeto.slides):  # o slide pelo id ou número
+        args = {**args, 'slide': numero[1] if numero else alvo}
+        apelido = 'slide'
+    if apelido in ('slide', 'aula', *b.TIPOS):
+        partes = _sem_prefixo(partes, apelido)
 
     if nome == 'ver_campos':
         if apelido not in ('aula', 'slide') and apelido not in b.TIPOS:
@@ -429,5 +515,8 @@ def executar(projeto, nome, args):
         return '%s: %s definido.' % ('Todos os slides' if apelido == 'todos' else 'Slide %s' % slides[0]['i'],
                                     '.'.join(partes))
     bloco = projeto._bloco(alvo, args.get('slide'))[1]
+    partes = _sem_prefixo(partes, bloco['T'])
+    if bloco['T'] == 'equacao' and partes == ['anotacoesEquacao']:
+        valor = _completar_documento(b._talvez_json(valor), bloco['d'].get('latex', ''))
     _definir_no_bloco(projeto, bloco, partes, valor)
     return 'Bloco %s: %s definido.' % (bloco['i'], '.'.join(partes))

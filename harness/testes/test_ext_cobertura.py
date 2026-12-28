@@ -19,6 +19,7 @@ EXCECOES = {
     'i': 'identificador do registro, gerado pelo harness',
     'T': 'tipo do registro: escolhido ao criar o bloco',
 }
+SO_NO_EDITOR = {'distroUrl': 'endereço do executor remoto: para onde o código dos alunos é enviado fica com o professor'}
 # Tipos com módulo próprio em extensoes/: a gravação é testada lá. A descoberta é conferida aqui também.
 DE_OUTROS_MODULOS = {'cena3d', 'artigo', 'grafos', 'atividade', 'formas'}
 
@@ -43,13 +44,54 @@ class Cobertura(unittest.TestCase):
                 for nome, tipo in re.findall(r'^- ([\w*]+?)\*?: (.*)$', texto, re.M):
                     filho = caminho + (nome,)
                     vistos.add(filho)
-                    if ('{...}' in tipo or tipo.endswith('…')) and nome not in caminho:  # 'filhos' se repete
+                    if '{' in tipo and nome not in caminho:  # 'filhos' se repete
                         self.assertLess(len(filho), 9)
                         fila.append(filho)
             faltam = sorted('.'.join(c) for c in folhas(recursos.raiz_de(alvo))
                             if c not in vistos and c[-1] not in EXCECOES)
             with self.subTest(alvo):
                 self.assertEqual(faltam, [])
+
+    def test_pedido_com_varios_assuntos_vai_pelo_caminho_completo(self):
+        for frase in ('Na tabela, ligue o mapa de calor e deixe as linhas zebradas.',
+                      'Mostre o gráfico dessa equação, com x de -5 até 5.',
+                      'Configure a aula: cronômetro de 10 minutos ligado e autor Prof. Silva.',
+                      'No gráfico, coloque uma linha de referência no valor 6.'):
+            self.assertTrue(recursos.detalhado(frase), frase)
+        for frase in ('Numere a lista.', 'Ligue o cronômetro.', 'Mude o título para "Gráfico e margem".',
+                      'Deixe o tema escuro.', 'Quantos slides têm gráfico e margem?'):
+            self.assertFalse(recursos.detalhado(frase), frase)
+
+    def test_o_que_o_modelo_costuma_mandar(self):
+        projeto = Projeto()
+        projeto.executar('novo_slide', {'categoria': 'x'})
+        projeto.executar('adicionar_bloco', {'tipo': 'equacao', 'dados': {'latex': 'b^2-4ac'}})
+        projeto.executar('definir_campo', {'alvo': 's0000001', 'campo': 'slide.aparencia.margem', 'valor': '3'})
+        projeto.executar('definir_campo', {'alvo': 'b1', 'campo': 'equacao.anotacoesEquacao', 'valor': {
+            'alvos': [{'seletor': {'latex': '4ac'}}], 'comentarios': [{'titulo': 'Produto'}]}})
+        nuwell.validar_offline(projeto.ndjson())
+        self.assertEqual(projeto.slides[0]['d']['aparencia'], {'margem': 3})
+
+    def test_configuracoes_do_editor_fora_do_esquema(self):
+        fonte = (blocos.PROJETO / 'src' / 'lib' / 'deck' / 'configuracoesDeck.ts').read_text()
+        aula = recursos.filhos(recursos.raiz_de('aula'))
+        for interface, grupo in (('ConfiguracoesDoDeck', None), ('EntornoDoDeck', 'entorno'),
+                                 ('CronometroDoDeck', 'cronometro'), ('ExecucaoCodigoDoDeck', 'execucaoCodigo')):
+            corpo = re.search(r'interface %s \{(.*?)\n\}' % interface, fonte, re.S)[1]
+            nomes = set(re.findall(r'^  (\w+)\??:', corpo, re.M))
+            campos = set(recursos.filhos(aula[grupo])) if grupo else set(aula)
+            with self.subTest(interface):
+                self.assertEqual(nomes - campos - set(SO_NO_EDITOR), set())
+
+    def test_nenhum_objeto_sem_campos_descritos(self):
+        def opacos(variantes, caminho=()):
+            campos = recursos.filhos(variantes)
+            if not campos:
+                return ['.'.join(caminho)] if any(r.get('type') == 'object' for r, _ in variantes) else []
+            return [o for n, sub in campos.items() if n not in caminho for o in opacos(sub, caminho + (n,))]
+        for alvo in ['aula', 'slide'] + [t for t in TIPOS if t not in DE_OUTROS_MODULOS]:
+            with self.subTest(alvo):
+                self.assertEqual(opacos(recursos.raiz_de(alvo)), [])
 
     def test_o_alvo_cobre_todas_as_chaves_dos_registros(self):
         self.assertEqual(set(blocos.RAMOS['texto']['properties']) - {'d', 'i', 'T'}, {'aparencia', 'pos', 'pinned'})
@@ -236,6 +278,7 @@ AJUSTES = {
     ('figura', 'figuraModelo'): camera,
     ('tabela', 'cabecalhos'): lambda v: ['a', 'b'],
     ('tabela', 'linhas'): lambda v: [['1', '2']],
+    ('aula', 'cronometro.horarioFim'): lambda v: {**v, 'horarioFim': '17:00'},
     ('slide', 'linhas'): lambda v: [1, 2],
     ('slide', 'areas'): lambda v: [['b1'], ['b2']],
     ('slide', 'unificacoes'): lambda v: [['b1', 'b2']],
