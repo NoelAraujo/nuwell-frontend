@@ -6,13 +6,13 @@
 // sobreposições (cards e legendas sobrepostas), títulos, listas, tabelas (`a:tbl`),
 // imagens (`p:pic` / `a:blipFill` → `ppt/media/*`) e notas do apresentador.
 
+import { imagemOffice } from './previaOffice.ts';
 import { strFromU8, unzipSync } from 'fflate';
 import type { Block, BlockAppearance, FundoSlide, Slide } from '../types.ts';
 import type { DiagnosticoImportacao } from './pacote.ts';
 import {
   criarBlocoFigura,
   decodificarEntidades,
-  ehExtensaoImagemSuportada,
   extensaoDoCaminho,
   extrairPrimeiroTitulo,
   montarResultadoImportacao,
@@ -229,8 +229,9 @@ function extrairAssetDeBlip(
   const mediaBytes = arquivos[mediaPath];
   if (!mediaBytes?.byteLength) return null;
 
-  const ext = extensaoDoCaminho(mediaPath);
-  if (!ehExtensaoImagemSuportada(ext)) {
+  const imagem = imagemOffice(mediaPath, mediaBytes);
+  if (!imagem) {
+    const ext = extensaoDoCaminho(mediaPath);
     ctx.diagnosticos.push({
       nivel: 'aviso',
       mensagem: `Imagem em formato "${ext || 'desconhecido'}" ignorada no slide ${indiceSlide}.`,
@@ -240,8 +241,8 @@ function extrairAssetDeBlip(
   }
 
   ctx.contadorImagens += 1;
-  const nomeAsset = `pptx-img-${ctx.contadorImagens}.${ext}`;
-  ctx.assetsExtraidos[nomeAsset] = mediaBytes;
+  const nomeAsset = `pptx-img-${ctx.contadorImagens}.${imagem.ext}`;
+  ctx.assetsExtraidos[nomeAsset] = imagem.bytes;
   ctx.assetsPorMedia.set(mediaPath, nomeAsset);
   return { nomeAsset, mediaPath };
 }
@@ -604,7 +605,9 @@ function extrairElementosSlidePptx(params: {
         continue;
       }
 
-      if (no.tag === 'p:graphicframe' || no.tag === 'a:tbl') {
+      // OLE pode trazer uma prévia p:pic no mc:Fallback. Nunca executar o objeto.
+      const previaOle = no.tag === 'p:graphicframe' && /<p:oleObj\b/i.test(no.corpo);
+      if ((no.tag === 'p:graphicframe' && !previaOle) || no.tag === 'a:tbl') {
         const blocosTabela: Block[] = [];
         if (no.tag === 'a:tbl') {
           const tab = extrairTabelaPptx(no.corpo);
@@ -626,8 +629,8 @@ function extrairElementosSlidePptx(params: {
         continue;
       }
 
-      if (no.tag === 'p:pic') {
-        if (ehDecoracaoDescartavel(bounds)) continue;
+      if (no.tag === 'p:pic' || previaOle) {
+        if (!previaOle && ehDecoracaoDescartavel(bounds)) continue;
         const rId = /<a:blip\b[^>]*\br:embed="([^"]+)"/i.exec(no.corpo)?.[1];
         const rel = rId ? rels.get(rId) : undefined;
         if (

@@ -7,13 +7,13 @@
 // (`presentation:notes`), e entrega o layout 2D ao motor compartilhado
 // `./geometriaSlide.ts` (o mesmo usado pelo importador `.pptx`).
 
+import { imagemOffice } from './previaOffice.ts';
 import { strFromU8, unzipSync } from 'fflate';
 import type { Block, BlockAppearance, FundoSlide, Slide } from '../types.ts';
 import type { DiagnosticoImportacao } from './pacote.ts';
 import {
   criarBlocoFigura,
   decodificarEntidades,
-  ehExtensaoImagemSuportada,
   extensaoDoCaminho,
   extrairPrimeiroTitulo,
   montarResultadoImportacao,
@@ -276,8 +276,9 @@ function extrairAssetImagemOdp(
   const imgBytes = arquivos[href];
   if (!imgBytes?.byteLength) return null;
 
-  const ext = extensaoDoCaminho(href);
-  if (!ehExtensaoImagemSuportada(ext)) {
+  const imagem = imagemOffice(href, imgBytes);
+  if (!imagem) {
+    const ext = extensaoDoCaminho(href);
     ctx.diagnosticos.push({
       nivel: 'aviso',
       mensagem: `Imagem em formato "${ext || 'desconhecido'}" ignorada no slide ${indiceSlide}.`,
@@ -287,8 +288,8 @@ function extrairAssetImagemOdp(
   }
 
   ctx.contadorImagens += 1;
-  const nomeAsset = `odp-img-${ctx.contadorImagens}.${ext}`;
-  ctx.assetsExtraidos[nomeAsset] = imgBytes;
+  const nomeAsset = `odp-img-${ctx.contadorImagens}.${imagem.ext}`;
+  ctx.assetsExtraidos[nomeAsset] = imagem.bytes;
   ctx.assetsPorHref.set(href, nomeAsset);
   return { nomeAsset, href };
 }
@@ -415,7 +416,7 @@ function extrairElementosPaginaOdp(params: {
     if (imgMatch) {
       const hrefLimpo = imgMatch[1]!.replace(/^\.\//, '');
       if (ehOcorrenciaLogoPeriferico(hrefLimpo, bounds, logosPerifericos)) continue;
-      if (ehMicroIconeDecorativo(bounds)) continue;
+      if (!/<draw:object-ole\b/i.test(corpo) && ehMicroIconeDecorativo(bounds)) continue;
       const asset = extrairAssetImagemOdp(hrefLimpo, arquivos, indiceSlide, ctx);
       if (asset) {
         const alt = /<svg:title>([\s\S]*?)<\/svg:title>/i.exec(corpo)?.[1];

@@ -433,3 +433,39 @@ test('Heurística 2D: detecta pseudo-tabela desenhada como caixas alinhadas e re
   );
   validarDeckEstrito(res.deck);
 });
+
+test('PowerPoint e Impress preservam a prévia EMF de um objeto OLE como SVG', () => {
+  // EMR_HEADER, MOVETOEX, LINETO, EOF. O arquivo contém apenas uma diagonal.
+  const emf = new Uint8Array(140);
+  const view = new DataView(emf.buffer);
+  const gravar = (offset, ...valores) => valores.forEach((v, i) => view.setUint32(offset + i * 4, v, true));
+  gravar(0, 1, 88, 0, 0, 100, 100, 0, 0, 2600, 2600, 0x464d4520, 0x10000, 140, 4, 1);
+  gravar(72, 1000, 1000, 260, 260);
+  gravar(88, 27, 16, 10, 10, 54, 16, 90, 90, 14, 20, 0, 0, 20);
+  const pptx = converterPptx(zipSync({
+    ...PRES_BASE(1),
+    'ppt/slides/slide1.xml': strToU8(`<p:sld><p:spTree><p:graphicFrame>
+      <p:xfrm><a:off x="1000000" y="1000000"/><a:ext cx="3000000" cy="3000000"/></p:xfrm>
+      <mc:Fallback><p:oleObj><p:pic><a:blip r:embed="rId2"/></p:pic></p:oleObj></mc:Fallback>
+      </p:graphicFrame></p:spTree></p:sld>`),
+    'ppt/slides/_rels/slide1.xml.rels': strToU8(
+      '<Relationships><Relationship Id="rId2" Type="image" Target="../media/fig.emf"/></Relationships>',
+    ),
+    'ppt/media/fig.emf': emf,
+  }));
+  const odp = converterOdp(zipSync({
+    'content.xml': strToU8(`<office:document-content><office:body><office:presentation><draw:page draw:name="A">
+      <draw:frame svg:x="1cm" svg:y="2cm" svg:width="8cm" svg:height="8cm">
+      <draw:object-ole xlink:href="./Obj1"/><draw:image xlink:href="./ObjectReplacements/Obj1"/>
+      </draw:frame></draw:page></office:presentation></office:body></office:document-content>`),
+    'ObjectReplacements/Obj1': emf,
+  }));
+  for (const res of [pptx, odp]) {
+    const figuras = res.deck.slides[0].blocks.filter(b => b.type === 'figura');
+    assert.equal(figuras.length, 1);
+    const nome = figuras[0].data.imagem;
+    assert.match(nome, /\.svg$/);
+    assert.match(new TextDecoder().decode(res.assetsExtraidos[nome]), /<(path|line)\b/);
+    validarDeckEstrito(res.deck);
+  }
+});
