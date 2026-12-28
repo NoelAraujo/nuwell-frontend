@@ -154,6 +154,7 @@
             largura: salva.largura,
             altura: salva.altura,
             rotulo: item.rotulo,
+            ...(item.linhas.length ? { linhas: item.linhas } : {}),
           });
         }
         if (!aindaAtivo()) return;
@@ -239,6 +240,16 @@
     atualizar({
       destaques: restantes,
       passoInicial: Math.min(dados.passoInicial, restantes.length),
+    });
+  }
+
+  function legendar(destaqueId: string, legenda: string) {
+    atualizar({
+      destaques: dados.destaques.map((d) => {
+        if (d.id !== destaqueId) return d;
+        const { legenda: _antiga, ...resto } = d;
+        return legenda ? { ...resto, legenda } : resto;
+      }),
     });
   }
 
@@ -425,6 +436,15 @@
                 ×
               </button>
             </div>
+            <input
+              type="text"
+              class="artigo-destaque-legenda"
+              maxlength={LIMITES_ARTIGO.legenda}
+              value={dest.legenda ?? ''}
+              aria-label={en ? `Caption of highlight ${idx + 1}` : `Legenda do destaque ${idx + 1}`}
+              placeholder={en ? 'Caption (optional)' : 'Legenda (opcional)'}
+              oninput={(e) => legendar(dest.id, e.currentTarget.value)}
+            />
           </div>
         {/each}
       </div>
@@ -688,8 +708,15 @@
     gap: 6px;
   }
 
+  .artigo-destaque-legenda {
+    flex: 1 0 100%;
+    min-width: 0;
+    font-size: 12px;
+  }
+
   .artigo-destaque-item {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     padding: 4px 6px;

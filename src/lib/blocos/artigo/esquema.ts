@@ -27,6 +27,22 @@ export const ESQUEMA_DADOS_ARTIGO = {
           largura: numero(L.dimensaoMin, L.dimensaoMax),
           altura: numero(L.dimensaoMin, L.dimensaoMax),
           rotulo: { type: 'string', maxLength: L.rotuloPagina },
+          linhas: {
+            type: 'array',
+            maxItems: L.linhasPorPagina,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['t', 'x', 'y', 'l', 'a'],
+              properties: {
+                t: { type: 'string', maxLength: L.textoLinha },
+                x: numero(0, 1),
+                y: numero(0, 1),
+                l: numero(0, 1),
+                a: numero(0, 1),
+              },
+            },
+          },
         },
       },
     },
@@ -41,6 +57,7 @@ export const ESQUEMA_DADOS_ARTIGO = {
           id: { type: 'string', pattern: PADRAO_ID_ARTIGO },
           pagina: { type: 'string', pattern: PADRAO_ID_ARTIGO },
           ordem: inteiro(1, L.destaquesMax),
+          legenda: { type: 'string', maxLength: L.legenda },
           area: {
             type: 'object',
             additionalProperties: false,

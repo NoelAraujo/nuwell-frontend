@@ -564,6 +564,10 @@
       </div>
     {/if}
 
+    {#if alvo?.legenda && focadoEfetivo}
+      <p class="artigo-legenda">{alvo.legenda}</p>
+    {/if}
+
     {#if dados.paginas.length > 1}
       <div class="artigo-paginacao" aria-hidden="true">
         Pág. {indicePaginaAtiva + 1} / {dados.paginas.length}
@@ -852,6 +856,24 @@
     background: #ffffffcc;
     color: #334155;
   }
+  .artigo-legenda {
+    position: absolute;
+    z-index: var(--layer-artigo-5);
+    bottom: 5%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: 80%;
+    margin: 0;
+    padding: 0.5em 1em;
+    border-radius: 999px;
+    background: rgb(15 17 21 / 0.86);
+    color: #fff;
+    font-size: clamp(12px, 2.2cqh, 22px);
+    line-height: 1.35;
+    text-align: center;
+  }
+
   .artigo-vazio-titulo {
     font-size: 14px;
     font-weight: 700;

@@ -119,7 +119,8 @@ NOTAS = {
     'codigo': 'atividades={"typing":true} pede para os alunos digitarem o código.',
     'dinamico': 'cores só com paleta="custom".',
     'vazado': 'texto com até 3 linhas curtas.',
-    'artigo': 'As páginas são imagens que o professor importa no editor; não invente caminhos, páginas nem destaques.',
+    'artigo': 'As páginas são imagens que o professor importa no editor; não invente caminhos, páginas nem destaques. '
+              'Para destacar e montar seminário use ver_artigo, destacar_no_artigo e seminario_do_artigo.',
 }
 
 CAMPOS_DE_ARQUIVO = ('imagem', 'url', 'arquivo', 'poster')
@@ -636,6 +637,10 @@ class Projeto:
     def _cmd_ver_aula(self, args):
         if 'bloco' in args:
             slide, bloco = self._bloco(args['bloco'], args.get('slide'))
+            if bloco['T'] == 'artigo':  # o texto das páginas não cabe aqui: use ver_artigo
+                bloco = copy.deepcopy(bloco)
+                for pagina in bloco['d'].get('paginas', []):
+                    pagina.pop('linhas', None)
             return json.dumps({'slide': slide['i'], **{k: v for k, v in bloco.items() if k != 'i'}}, ensure_ascii=False)[:2500]
         if 'slide' in args:
             slide = self._slide(args['slide'])
@@ -1177,6 +1182,8 @@ class Projeto:
         if estranhos:
             _erro('Campo desconhecido em dados de %s: %s. Campos aceitos: %s. Veja descrever_bloco("%s").'
                   % (tipo, ', '.join(estranhos), ', '.join(campos), tipo))
+        if tipo == 'artigo' and ('paginas' in dados or 'destaques' in dados):
+            _erro('Páginas vêm do editor e destaques saem do texto: use destacar_no_artigo ou arrumar_destaques.')
         dados = converter(dados, RAMOS[tipo]['properties']['d'])
         self._conferir_arquivos(dados)
         d = nuwell.mesclar(antes, dados, 'dados') if not novo else dados

@@ -481,6 +481,19 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
             pass
     if hasattr(projeto, 'definir_trava'):
         projeto.definir_trava(_so_o_slide_atual(pedido))
+    achado = None if conversa else extensoes.atalho(
+        precisao.frase_do_professor(pedido),
+        {b.get('tipo') for s in projeto.resumo().get('slides') or [] for b in s.get('blocos') or []})
+    if achado:
+        nome, args = achado
+        emitir('etapa', nome='aplicando')
+        emitir('ferramenta', nome=nome, args=args)
+        try:
+            texto = str(projeto.executar(nome, json.loads(json.dumps(args))))
+        except ValueError as problema:
+            return 'erro', str(problema)
+        _feito(projeto, emitir, nome, texto)
+        return 'concluido', texto
     if getattr(cliente, 'formato_fixo', False) and projeto.resumo().get('slides') and hasattr(projeto, 'aplicar_fino'):
         frase = precisao.frase_do_professor(pedido)
         feito = None if conversa else _global(projeto, frase, emitir)

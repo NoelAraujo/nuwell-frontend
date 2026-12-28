@@ -37,6 +37,17 @@ export interface PaginaArtigo {
   largura?: number;
   altura?: number;
   rotulo?: string;
+  /** Texto do PDF linha a linha, na ordem de leitura; ausente em páginas vindas de imagem. */
+  linhas?: LinhaArtigo[];
+}
+
+/** Uma linha de texto e o retângulo dela, normalizado (0 a 1) como `AreaArtigo`. */
+export interface LinhaArtigo {
+  t: string;
+  x: number;
+  y: number;
+  l: number;
+  a: number;
 }
 
 /** Retângulo normalizado (0 a 1) relativo às dimensões da página. */
@@ -54,6 +65,8 @@ export interface DestaqueArtigo {
   /** Ordem de apresentação (1-indexed); quando omitido, usa a posição na lista. */
   ordem?: number;
   area: AreaArtigo;
+  /** Frase curta mostrada enquanto o destaque está em foco. */
+  legenda?: string;
 }
 
 export interface DadosArtigo {

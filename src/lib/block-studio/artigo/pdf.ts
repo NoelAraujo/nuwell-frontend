@@ -1,4 +1,5 @@
-import { LIMITES_ARTIGO } from '../../blocos/artigo/modelo';
+import { LIMITES_ARTIGO, type LinhaArtigo } from '../../blocos/artigo/modelo';
+import { linhasDoTexto, type ItemTextoPdf } from '../../blocos/artigo/texto';
 import * as pdfjsDist from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -9,9 +10,11 @@ export const MAX_DESTAQUES_ESTUDIO = 3;
 interface PdfJsViewport {
   width: number;
   height: number;
+  transform: number[];
 }
 
 interface PdfJsPage {
+  getTextContent(): Promise<{ items: ItemTextoPdf[] }>;
   getViewport(params: { scale: number }): PdfJsViewport;
   render(params: { canvasContext: CanvasRenderingContext2D; viewport: PdfJsViewport }): { promise: Promise<void> };
 }
@@ -56,6 +59,7 @@ export interface PaginaRasterizada {
   largura: number;
   altura: number;
   rotulo: string;
+  linhas: LinhaArtigo[];
 }
 
 export async function rasterizarPdfParaBlobs(
@@ -98,7 +102,13 @@ export async function rasterizarPdfParaBlobs(
 
       await pdfPagina.render({ canvasContext: ctx, viewport }).promise;
       const blob = await canvasParaBlob(canvas);
+      // Sem texto legível a página continua valendo como imagem.
+      const linhas = await pdfPagina
+        .getTextContent()
+        .then((texto) => linhasDoTexto(texto.items, base))
+        .catch(() => []);
       paginas.push({
+        linhas,
         blob,
         largura: canvas.width,
         altura: canvas.height,
