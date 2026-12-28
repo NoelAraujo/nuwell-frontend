@@ -1,4 +1,5 @@
 // O CSS é carregado pelo index.html (no <head>), não por aqui: assim a página pinta antes do JS.
+import './lib/ui/seletor.js';
 import { mount } from 'svelte';
 import App from './App.svelte';
 import { installSkeletonDevHook } from './lib/actions/skeleton';

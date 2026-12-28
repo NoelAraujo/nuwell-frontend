@@ -1,0 +1,58 @@
+/*
+ * Dropdowns (lib/ui/seletor.js). Cores sempre declaradas aqui, a partir do tema da página
+ * (--panel, --ink, --line), nunca as do sistema.
+ */
+select {
+  color: var(--ink, #222939);
+  background-color: var(--panel, #ffffff);
+}
+select option,
+select optgroup {
+  color: var(--ink, #222939);
+  background-color: var(--panel, #ffffff);
+}
+.seletor-lista {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  padding: 4px;
+  color: var(--ink, #222939);
+  background: var(--panel, #ffffff);
+  border: 1px solid var(--line, #dfe3eb);
+  border-radius: 10px;
+  box-shadow: 0 14px 34px rgba(10, 18, 30, 0.22);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+.seletor-item {
+  padding: 7px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  user-select: none;
+}
+.seletor-item.foco {
+  background: color-mix(in srgb, var(--ink, #222939) 10%, var(--panel, #ffffff));
+}
+.seletor-item[aria-selected='true'] {
+  font-weight: 700;
+  background: color-mix(in srgb, var(--accent-500, var(--accent, #5845d9)) 16%, var(--panel, #ffffff));
+}
+.seletor-item[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.seletor-grupo {
+  padding: 8px 10px 3px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
