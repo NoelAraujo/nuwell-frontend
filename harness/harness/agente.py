@@ -2,7 +2,7 @@
 import json
 import re
 
-from . import consultas, globais, precisao, tarefas
+from . import consultas, extensoes, globais, precisao, tarefas
 from .ollama import Cancelado, ErroOllama, sem_ferramentas
 
 MAX_VOLTAS = 20
@@ -61,7 +61,7 @@ def _escolher_ferramentas(todas, pedido):
     do_professor = pedido.split('Pedido do professor:')[-1].split('\n')[0]
     so_design = _PEDE_DESIGN.search(do_professor) and not _PEDE_TEXTO.search(do_professor)
     nome = lambda f: f['function']['name']
-    escolhidas = [f for f in todas if (nome(f) in DE_DESIGN or nome(f).startswith('estilo_') if so_design
+    escolhidas = [f for f in todas if nome(f) in extensoes.DONO or (nome(f) in DE_DESIGN or nome(f).startswith('estilo_') if so_design
                   else nome(f) not in SO_DESIGN and not nome(f).startswith('estilo_'))]
     return escolhidas or todas
 
@@ -490,11 +490,16 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
             completa = precisao.completar(cliente, cancelamento, modelo, historico, frase)
             pedido = pedido.replace(frase, completa)
             emitir('entendido', pedido=completa)
-        feito = _tarefa(projeto, pedido, modelo, emitir, cancelamento, cliente, temperatura, contexto,
-                        conversa, historico, termometro)
+        existente = not conversa and any(getattr(m, 'EXISTENTE', None) and m.EXISTENTE.search(frase)
+                                         for m in extensoes.MODULOS)
+        feito = None if existente else _tarefa(projeto, pedido, modelo, emitir, cancelamento, cliente,
+                                               temperatura, contexto, conversa, historico, termometro)
         if feito:
             return feito
-        comando, alvo = precisao.classificar(cliente, cancelamento, modelo, pedido, itens=_itens(projeto))
+        # Pedido sobre uma parte interna (vértice, aresta, forma) não é ajuste do bloco inteiro.
+        direto = existente or any(getattr(m, 'DIRETO', None) and m.DIRETO.search(frase) for m in extensoes.MODULOS)
+        comando, alvo = (None, None) if direto else precisao.classificar(
+            cliente, cancelamento, modelo, pedido, itens=_itens(projeto))
         cancelamento.conferir()
         if comando:
             return _ajuste_fino(projeto, pedido, modelo, emitir, cancelamento, cliente, comando, alvo)
