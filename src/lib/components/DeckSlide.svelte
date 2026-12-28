@@ -1025,15 +1025,15 @@
   data-sangria={sangria ? sangria.id : undefined}
   data-has-references={Boolean(slide.referencias?.length) || undefined}
   data-layout={slide.layout}
-  data-spacing={slide.spacing}
+  data-spacing={slide.aparencia?.espaco === undefined ? slide.spacing : undefined}
   data-labels-hidden={!labelsVisible || undefined}
   data-slide-bg-tone={fundoSlide?.tone}
   style:background-color={fundoSlide?.cor}
   style:--slide-bg-papel={fundoSlide?.cor}
   style:--deck-slide-content-scale={slide.contentScale ?? 1}
   style:--deck-radius-base={`${editor.raioBlocos}cqw`}
-  style:--deck-gap-base={`${editor.espacoBlocos}cqw`}
-  style:--deck-margin-base={`${editor.margemSlide}cqw`}
+  style:--deck-gap-base={`${slide.aparencia?.espaco ?? (slide.spacing === 'normal' ? 0.7 : editor.espacoBlocos)}cqw`}
+  style:--deck-margin-base={`${slide.aparencia?.margem ?? editor.margemSlide}cqw`}
   data-presentation-mode={presentation?.mode === 'grow' ? 'reveal' : presentation?.mode}
   data-appear-style={presentation?.appearStyle}
   data-spotlight-style={presentation?.spotlightStyle}

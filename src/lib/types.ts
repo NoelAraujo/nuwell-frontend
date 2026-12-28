@@ -258,6 +258,8 @@ export interface Slide {
   layout: LayoutKey;
   /** Ausente até o usuário escolher: o slide sai sem `data-spacing`. */
   spacing?: Spacing;
+  /** Sobrescritas visuais locais; ausente significa herdar o padrão global atual. */
+  aparencia?: { espaco?: number; margem?: number };
   /** Multiplicador tipográfico local; combina com a escala global e acompanha o slide salvo. */
   contentScale?: number;
   /** Disable automatic reveal fragmentation for this slide. */

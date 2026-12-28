@@ -953,8 +953,8 @@
               step={0.1}
               value={editor.espacoBlocos}
               format={(value) => `${value.toFixed(1)}%`}
-              oninput={(value) => (editor.espacoBlocos = value)}
-              onreset={() => (editor.espacoBlocos = ESPACO_PADRAO_DOS_BLOCOS)}
+              oninput={(value) => editor.setGlobalBlockSpacing(value)}
+              onreset={() => editor.setGlobalBlockSpacing(ESPACO_PADRAO_DOS_BLOCOS)}
             />
             <SettingsSlider
               id="global-slide-margin"
@@ -965,8 +965,8 @@
               step={0.1}
               value={editor.margemSlide}
               format={(value) => `${value.toFixed(1)}%`}
-              oninput={(value) => (editor.margemSlide = value)}
-              onreset={() => (editor.margemSlide = MARGEM_PADRAO_DO_SLIDE)}
+              oninput={(value) => editor.setGlobalSlideMargin(value)}
+              onreset={() => editor.setGlobalSlideMargin(MARGEM_PADRAO_DO_SLIDE)}
             />
           </fieldset>
         </section>

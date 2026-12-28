@@ -167,6 +167,7 @@ export interface DadosDoSlide {
   referencias?: Slide['referencias'];
   credito?: string;
   espacamento?: Spacing;
+  aparencia?: { espaco?: number; margem?: number };
   escalaTexto?: number;
   fragmentacaoAutomatica?: boolean;
   semRotulos?: boolean;
@@ -401,6 +402,12 @@ const dadosDoSlide = (slide: Slide): DadosDoSlide => ({
   ...(slide.referencias !== undefined && { referencias: slide.referencias.map((referencia) => ({ ...referencia })) }),
   ...(slide.credit !== undefined && { credito: slide.credit }),
   ...(slide.spacing && { espacamento: slide.spacing }),
+  ...(slide.aparencia && {
+    aparencia: {
+      ...(slide.aparencia.espaco !== undefined && { espaco: slide.aparencia.espaco }),
+      ...(slide.aparencia.margem !== undefined && { margem: slide.aparencia.margem }),
+    },
+  }),
   ...(slide.contentScale !== undefined && { escalaTexto: slide.contentScale }),
   ...(slide.autoFragment !== undefined && { fragmentacaoAutomatica: slide.autoFragment }),
   ...(slide.semRotulos && { semRotulos: true }),
@@ -730,6 +737,7 @@ const CAMPOS_DOS_DADOS_DO_SLIDE_V3 = [
   'rodape',
   'credito',
   'espacamento',
+  'aparencia',
   'escalaTexto',
   'fragmentacaoAutomatica',
   'semRotulos',
@@ -746,6 +754,17 @@ const CAMPOS_DOS_DADOS_DO_SLIDE_V3 = [
   'animacao',
   'fundo',
 ];
+
+function erroDaAparenciaSlide(ap: unknown): string | null {
+  if (!objeto(ap)) return 'aparencia precisa ser um objeto.';
+  const extra = primeiraChaveExtra(ap, ['espaco', 'margem']);
+  if (extra) return `campo de aparência do slide não previsto: "${extra}".`;
+  if (ap.espaco !== undefined && !numeroEntre(ap.espaco, ESPACO_MAXIMO_DOS_BLOCOS))
+    return `o espaço entre blocos deve estar entre 0 e ${ESPACO_MAXIMO_DOS_BLOCOS}.`;
+  if (ap.margem !== undefined && !numeroEntre(ap.margem, MARGEM_MAXIMA_DO_SLIDE))
+    return `a margem do slide deve estar entre 0 e ${MARGEM_MAXIMA_DO_SLIDE}.`;
+  return null;
+}
 const CAMPOS_DA_GRADE_V3 = ['base', 'colunas', 'linhas', 'areas', 'rolagem', 'vagas', 'unificacoes'];
 const CAMPOS_DA_ORIGEM_V3 = ['arquivo', 'linha'];
 const ESPACAMENTOS = ['normal', 'compact', 'airy'];
@@ -795,6 +814,10 @@ function erroDoSlideV3(d: Record<string, unknown>, g: Record<string, unknown>, n
     if (d[campo] !== undefined && typeof d[campo] !== 'string') return `Linha ${numero}: ${campo} precisa ser texto.`;
   if (d.espacamento !== undefined && !ESPACAMENTOS.includes(String(d.espacamento)))
     return `Linha ${numero}: espacamento inválido.`;
+  if (d.aparencia !== undefined) {
+    const erro = erroDaAparenciaSlide(d.aparencia);
+    if (erro) return `Linha ${numero}: ${erro}`;
+  }
   if (d.semRotulos !== undefined && typeof d.semRotulos !== 'boolean')
     return `Linha ${numero}: semRotulos precisa ser booleano.`;
   if (d.notes !== undefined && typeof d.notes !== 'string') return `Linha ${numero}: notes precisa ser texto.`;
@@ -845,6 +868,7 @@ function slideDoItem(id: number, d: Record<string, unknown>, bruto: GradeDoArqui
     ...(d.espacamento === 'normal' || d.espacamento === 'compact' || d.espacamento === 'airy'
       ? { spacing: d.espacamento }
       : {}),
+    ...(d.aparencia !== undefined && { aparencia: structuredClone(d.aparencia) as Slide['aparencia'] }),
     category: typeof d.categoria === 'string' ? d.categoria : '',
     number: '',
     footer: typeof d.rodape === 'string' ? d.rodape : '',
@@ -1113,6 +1137,10 @@ export function validar(deck: Deck): { ok: boolean; erros: string[] } {
       erros.push(`${onde}: autoFragment precisa ser booleano.`);
     if (slide.spacing !== undefined && !ESPACAMENTOS.includes(slide.spacing))
       erros.push(`${onde}: espaçamento inválido.`);
+    if (slide.aparencia !== undefined) {
+      const erroAparencia = erroDaAparenciaSlide(slide.aparencia);
+      if (erroAparencia) erros.push(`${onde}: ${erroAparencia}`);
+    }
     if (slide.fundo !== undefined) {
       const erroFundo = validarFundoSlide(slide.fundo);
       if (erroFundo) erros.push(`${onde}: ${erroFundo}`);

@@ -15,6 +15,7 @@
     maxLabel,
     oninput,
     onreset,
+    resetLabel = t('settings.fit'),
   }: {
     id: string;
     label: string;
@@ -28,6 +29,7 @@
     maxLabel?: string;
     oninput: (value: number) => void;
     onreset?: () => void;
+    resetLabel?: string;
   } = $props();
 
   function ajustarPeloPonteiro(evento: PointerEvent) {
@@ -64,8 +66,8 @@
     {#if onreset}<button
         type="button"
         class="icon-control"
-        aria-label={t('settings.fit')}
-        title={t('settings.fit')}
+        aria-label={resetLabel}
+        title={resetLabel}
         onclick={onreset}
       >
         <Icon name="fit" />

@@ -537,6 +537,14 @@ export const ESQUEMA_REGISTROS = {
             },
             credito: texto,
             cantosRetos: { type: 'boolean' },
+            aparencia: {
+              type: 'object',
+              properties: {
+                espaco: { type: 'number', minimum: 0, maximum: 4 },
+                margem: { type: 'number', minimum: 0, maximum: 6 },
+              },
+              additionalProperties: false,
+            },
             semRotulos: { type: 'boolean' },
             notes: texto,
             hidden: { type: 'boolean' },

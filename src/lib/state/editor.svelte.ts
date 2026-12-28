@@ -42,6 +42,8 @@ import {
   idDeSlide,
   CONFIG_DECK_PADRAO,
   ESPACO_PADRAO_DOS_BLOCOS,
+  ESPACO_MAXIMO_DOS_BLOCOS,
+  MARGEM_MAXIMA_DO_SLIDE,
   MARGEM_PADRAO_DO_SLIDE,
   RAIO_PADRAO_DOS_BLOCOS,
   type ConfiguracoesDoDeck,
@@ -2102,6 +2104,80 @@ class Editor {
   setSpacing(spacing: Spacing) {
     this.#registrar();
     this.slide.spacing = spacing;
+  }
+
+  setSlideBlockSpacing(slideId: number, espaco: number) {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return;
+    const valor = Math.max(0, Math.min(ESPACO_MAXIMO_DOS_BLOCOS, espaco));
+    if (slide.aparencia?.espaco === valor && slide.spacing === undefined) return;
+    this.#registrar();
+    slide.aparencia = { ...slide.aparencia, espaco: valor };
+    delete slide.spacing;
+  }
+
+  setSlideMargin(slideId: number, margem: number) {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return;
+    const valor = Math.max(0, Math.min(MARGEM_MAXIMA_DO_SLIDE, margem));
+    if (slide.aparencia?.margem === valor) return;
+    this.#registrar();
+    slide.aparencia = { ...slide.aparencia, margem: valor };
+  }
+
+  clearSlideBlockSpacing(slideId: number) {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide || (slide.aparencia?.espaco === undefined && slide.spacing === undefined)) return;
+    this.#registrar();
+    const aparencia = { ...slide.aparencia };
+    delete aparencia.espaco;
+    delete slide.spacing;
+    if (Object.keys(aparencia).length) slide.aparencia = aparencia;
+    else delete slide.aparencia;
+  }
+
+  clearSlideMargin(slideId: number) {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide || slide.aparencia?.margem === undefined) return;
+    this.#registrar();
+    const aparencia = { ...slide.aparencia };
+    delete aparencia.margem;
+    if (Object.keys(aparencia).length) slide.aparencia = aparencia;
+    else delete slide.aparencia;
+  }
+
+  setGlobalBlockSpacing(espaco: number) {
+    const valor = Math.max(0, Math.min(ESPACO_MAXIMO_DOS_BLOCOS, espaco));
+    const temSobrescritas = this.slides.some(
+      (slide) => slide.aparencia?.espaco !== undefined || slide.spacing !== undefined,
+    );
+    if (this.espacoBlocos === valor && !temSobrescritas) return;
+    if (temSobrescritas) this.#registrar();
+    for (const slide of this.slides) {
+      if (slide.aparencia?.espaco !== undefined || slide.spacing !== undefined) {
+        const aparencia = { ...slide.aparencia };
+        delete aparencia.espaco;
+        delete slide.spacing;
+        if (Object.keys(aparencia).length) slide.aparencia = aparencia;
+        else delete slide.aparencia;
+      }
+    }
+    this.espacoBlocos = valor;
+  }
+
+  setGlobalSlideMargin(margem: number) {
+    const valor = Math.max(0, Math.min(MARGEM_MAXIMA_DO_SLIDE, margem));
+    const temSobrescritas = this.slides.some((slide) => slide.aparencia?.margem !== undefined);
+    if (this.margemSlide === valor && !temSobrescritas) return;
+    if (temSobrescritas) this.#registrar();
+    for (const slide of this.slides) {
+      if (slide.aparencia?.margem === undefined) continue;
+      const aparencia = { ...slide.aparencia };
+      delete aparencia.margem;
+      if (Object.keys(aparencia).length) slide.aparencia = aparencia;
+      else delete slide.aparencia;
+    }
+    this.margemSlide = valor;
   }
 
   /**
