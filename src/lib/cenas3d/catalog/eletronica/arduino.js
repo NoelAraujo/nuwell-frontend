@@ -10,8 +10,7 @@ import { T } from '../../three.js';
 import * as L from '../../circuits/look.js';
 
 const PI = Math.PI;
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const si = (x, unit) => L.si(Math.abs(x) < 1e-7 ? 0 : x, unit);
+const { clamp, group, siZero: si } = L;
 const br = (x, casas = 0) => x.toLocaleString('pt-BR', { maximumFractionDigits: casas });
 /** Tensão do terminal `a` em relação a `b`. */
 const volts = (s, a, b = 'gnd') => (s ? s.v[a] - s.v[b] : 0);
@@ -29,35 +28,9 @@ const box = (k, w, d, h, color, at, kind = 'plastic', opts = {}) =>
   L.put(k, new T.BoxGeometry(w, d, h), L.material(color, kind), { at, ...opts });
 const cylZ = (r, h, sides = 32) => new T.CylinderGeometry(r, r, h, sides).rotateX(PI / 2);
 const cylY = (r, h, sides = 40) => new T.CylinderGeometry(r, r, h, sides);
-const group = (k, at, to = k.root) => {
-  const g = new T.Group();
-  g.position.set(...at);
-  to.add(g);
-  return g;
-};
 
-/** Texto impresso. `face: 'front'` fica em pé olhando para −Y; `turn` gira o texto deitado. */
-function ink(k, text, w, h, at, { color = '#f2f6f8', face = 'top', turn = 0, to } = {}) {
-  const node = L.decal(
-    k,
-    `aluno:${text}:${w}x${h}:${color}`,
-    w,
-    h,
-    (ctx, W, H) => {
-      ctx.fillStyle = color;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      let size = H * 0.82;
-      ctx.font = `700 ${size}px system-ui, sans-serif`;
-      const wide = ctx.measureText(text).width;
-      if (wide > W * 0.95) ctx.font = `700 ${(size *= (W * 0.95) / wide)}px system-ui, sans-serif`;
-      ctx.fillText(text, W / 2, H / 2);
-    },
-    { at, to, face },
-  );
-  if (turn) node.rotation.z = turn;
-  return node;
-}
+/** Texto impresso (ver L.inkWith). */
+const ink = L.inkWith('aluno', 0.82, '#f2f6f8');
 
 /** Barra de pinos de módulo: espaçador preto e um pino metálico em cada terminal. */
 function pinHeader(k, points) {

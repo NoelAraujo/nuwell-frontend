@@ -14,8 +14,7 @@ import { comLeiturasCA } from '../../circuits/leituras.js';
 
 const PI = Math.PI;
 const TAU = PI * 2;
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const si = (x, unit) => L.si(Math.abs(x) < 1e-7 ? 0 : x, unit);
+const { clamp, group, siZero: si } = L;
 const drop = (s, a, b) => (s ? s.v[a] - s.v[b] : 0);
 const pair = () => ({ a: [-50, 0, 4], b: [50, 0, 4] });
 
@@ -62,33 +61,9 @@ function rounded(w, d, h, r = 3) {
 const cylZ = (r, h, top = r, sides = 40) => new T.CylinderGeometry(top, r, h, sides).rotateX(PI / 2);
 const cylY = (r, h, top = r, sides = 40) => new T.CylinderGeometry(top, r, h, sides);
 const cylX = (r, h, sides = 32) => new T.CylinderGeometry(r, r, h, sides).rotateZ(-PI / 2);
-const group = (k, at, to = k.root) => {
-  const g = new T.Group();
-  if (at) g.position.set(...at);
-  to.add(g);
-  return g;
-};
 
-/** Texto impresso. `face: 'front'` fica em pé olhando para −Y. */
-function ink(k, text, w, h, at, { color = '#e8ecf2', face = 'top', to } = {}) {
-  return L.decal(
-    k,
-    `saidas:${text}:${w}x${h}:${color}`,
-    w,
-    h,
-    (ctx, W, H) => {
-      ctx.fillStyle = color;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      let size = H * 0.8;
-      ctx.font = `700 ${size}px system-ui, sans-serif`;
-      const wide = ctx.measureText(text).width;
-      if (wide > W * 0.95) ctx.font = `700 ${(size *= (W * 0.95) / wide)}px system-ui, sans-serif`;
-      ctx.fillText(text, W / 2, H / 2);
-    },
-    { at, to, face },
-  );
-}
+/** Texto impresso (ver L.inkWith). */
+const ink = L.inkWith('saidas', 0.8, '#e8ecf2');
 
 /* ================= Som (só quando a peça pede) ================= */
 

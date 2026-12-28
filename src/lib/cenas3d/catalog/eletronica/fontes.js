@@ -4,12 +4,15 @@
 import { num } from '../kit.js';
 import * as L from '../../circuits/look.js';
 
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const { clamp } = L;
 /** Número com casas fixas e vírgula, para os visores (sem "-0,00"). */
 const fix = (x, d = 2) => (Math.abs(x) < 0.5 / 10 ** d ? 0 : x).toFixed(d).replace('.', ',');
 const volts = (x) => fix(x) + ' V';
-const amps = (x) => (Math.abs(x) < 1 ? num(Math.abs(x) < 5e-7 ? 0 : x * 1000, 3) + ' mA' : num(x, 3) + ' A');
-const watts = (x) => (Math.abs(x) < 1 ? num(Math.abs(x) < 5e-7 ? 0 : x * 1000, 3) + ' mW' : num(x, 3) + ' W');
+/** Abaixo de 1 passa a mili. */
+const mili = (unit) => (x) =>
+  Math.abs(x) < 1 ? `${num(Math.abs(x) < 5e-7 ? 0 : x * 1000, 3)} m${unit}` : `${num(x, 3)} ${unit}`;
+const amps = mili('A');
+const watts = mili('W');
 const vab = (s, a = 'pos', b = 'neg') => (s?.v?.[a] ?? 0) - (s?.v?.[b] ?? 0);
 
 /* ---------- Gabinete com bornes frontais ---------- */

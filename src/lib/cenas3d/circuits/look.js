@@ -13,7 +13,7 @@ export const COLORS = {
 const PI = Math.PI;
 const TAU = PI * 2;
 const UP = () => new T.Vector3(0, 0, 1);
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const v3 = (p) => new T.Vector3(p[0], p[1], p[2]);
 const noRaycast = () => {};
 
@@ -130,7 +130,7 @@ export function put(k, geometry, mat, { at, to = k.root, rot, shadow = true } = 
   to.add(node);
   return node;
 }
-function makeGroup(k, at, to = k.root) {
+export function group(k, at, to = k.root) {
   const g = new T.Group();
   if (at) g.position.set(...at);
   to.add(g);
@@ -305,6 +305,36 @@ export function si(x, unit = '') {
   const n = Number((x / 1000 ** e).toPrecision(3)).toLocaleString('pt-BR');
   return `${n} ${['p', 'n', 'µ', 'm', '', 'k', 'M', 'G'][e + 4]}${unit}`;
 }
+/** Como `si`, mas o resíduo numérico do solver (abaixo de 0,1 µ) aparece como zero. */
+export const siZero = (x, unit) => si(Math.abs(x) < 1e-7 ? 0 : x, unit);
+
+/**
+ * Escritor de texto impresso de um arquivo do catálogo. `face: 'front'` fica em pé olhando para −Y; `turn` gira o
+ * texto deitado. `prefix` separa o cache de texturas; `ratio` é a altura da letra em relação à do rótulo.
+ */
+export const inkWith =
+  (prefix, ratio, ink) =>
+  (k, text, w, h, at, { color = ink, face = 'top', turn = 0, to } = {}) => {
+    const node = decal(
+      k,
+      `${prefix}:${text}:${w}x${h}:${color}`,
+      w,
+      h,
+      (ctx, W, H) => {
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        let size = H * ratio;
+        ctx.font = `700 ${size}px system-ui, sans-serif`;
+        const wide = ctx.measureText(text).width;
+        if (wide > W * 0.95) ctx.font = `700 ${(size *= (W * 0.95) / wide)}px system-ui, sans-serif`;
+        ctx.fillText(text, W / 2, H / 2);
+      },
+      { at, to, face },
+    );
+    if (turn) node.rotation.z = turn;
+    return node;
+  };
 
 /* ================= Resistor ================= */
 
@@ -354,7 +384,7 @@ export function resistorBands(ohms, tol = 5) {
  * Opções: ohms, tol (%), span, scale (1 = 1/4 W; 1,35 ≈ 1 W), at, to, shadow.
  */
 export function resistor(k, { ohms = 1000, tol = 5, span = 100, scale = 1, at, to, shadow = true } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const L = 48 * scale,
     R = 9.6 * scale,
     z = 4 + R + 3,
@@ -426,7 +456,7 @@ export function electrolytic(
   k,
   { farads = 470e-6, volts = 25, span = 100, plusLeft = true, color = '#1b2f63', at, to, shadow = true } = {},
 ) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const R = clamp(12 + 3.2 * Math.log10(farads / 1e-6), 11, 23),
     H = R * 2.25,
     z0 = 8;
@@ -530,7 +560,7 @@ export function capCode(farads) {
 
 /** Cerâmico de disco, em pé, com o código impresso na frente. Terminais em x = ±span/2. */
 export function ceramicCap(k, { farads = 100e-9, volts = 50, span = 100, at, to, shadow = true } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const R = 16,
     half = 4.5,
     z = 30;
@@ -569,7 +599,7 @@ export function filmCap(
   k,
   { farads = 220e-9, volts = 250, span = 100, color = '#a8281f', at, to, shadow = true } = {},
 ) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const W = 38,
     D = 17,
     H = 28,
@@ -599,7 +629,7 @@ export function filmCap(
 
 /** Indutor toroidal: núcleo pintado e enrolamento de cobre esmaltado. Terminais em x = ±span/2. */
 export function toroid(k, { turns = 24, span = 100, core = '#d9c53a', at, to, shadow = true } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const R = 24,
     r = 8,
     wire = 1.6,
@@ -646,7 +676,7 @@ export function toroid(k, { turns = 24, span = 100, core = '#d9c53a', at, to, sh
  * kind: 'rectifier' (epóxi preto) | 'signal' (vidro, 1N4148) | 'zener'.
  */
 export function diode(k, { kind = 'rectifier', label, span = 100, at, to, shadow = true } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const glass = kind !== 'rectifier';
   const L = glass ? 30 : 42,
     R = glass ? 7.5 : 10.5,
@@ -713,7 +743,7 @@ export const LED_COLORS = {
  * `.set(amperes)` acende conforme a corrente (imax = brilho total).
  */
 export function led(k, { color = 'red', current = 0, imax = 0.02, span = 100, at, to, shadow = true } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const hue = LED_COLORS[color] ?? color;
   const R = 13,
     z0 = 11,
@@ -832,7 +862,7 @@ export function to92(
     shadow = true,
   } = {},
 ) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const R = 15,
     flat = -5,
     z0 = 19,
@@ -885,7 +915,7 @@ export function to220(
     shadow = true,
   } = {},
 ) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const W = 42,
     D = 17,
     H = 38,
@@ -955,7 +985,7 @@ export function dip(
   k,
   { pins = 8, label = ['NE555P', 'NW 2652'], names, pitch = 12.5, row = 18.75, at, to, shadow = true } = {},
 ) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const points = dipPins(pins, { pitch, row });
   const first = points[0][0],
     last = points[pins / 2 - 1][0],
@@ -1040,7 +1070,7 @@ export const WIRE_COLORS = {
 
 /** Borne banana fêmea voltado para a frente (−Y); o furo fica no ponto do terminal `at`. */
 export function bananaJack(k, { at = [0, 0, 4], color = 'red', to } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const plastic = material(WIRE_COLORS[color] ?? color, 'gloss');
   put(k, cyl(10, 3, { axis: 'y', sides: 6 }), material('#c9ced5', 'chrome'), { at: [0, 5.5, 0], to: g });
   put(k, cyl(8.4, 6, { axis: 'y' }), plastic, { at: [0, 2, 0], to: g });
@@ -1074,11 +1104,11 @@ export function wire(
     bow = 0.07,
   } = {},
 ) {
-  const g = makeGroup(k, undefined, parent);
+  const g = group(k, undefined, parent);
   const pvc = material(WIRE_COLORS[color] ?? color, 'gloss', { roughness: 0.38, clearcoat: 0.55 });
   const cable = put(k, new T.BufferGeometry(), pvc, { to: g });
   const terminals = [0, 1].map(() => {
-    const t = makeGroup(k, undefined, g);
+    const t = group(k, undefined, g);
     if (ends === 'pin') {
       // Jumper: pino que entra no furo e capa preta que encaixa nele.
       put(k, cyl(1.2, 9), material('#c5ccd4', 'metal'), { at: [0, 0, 1], to: t });
@@ -1131,7 +1161,7 @@ export function wire(
 
 /** Orienta um grupo montado com o eixo em +Z para a face frontal (−Y). */
 function facing(k, at, to, axis) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   if (axis === 'y') g.rotation.x = PI / 2;
   return g;
 }
@@ -1176,7 +1206,7 @@ export function knob(
       { at: [0, 0, 0.3], to: g },
     );
   }
-  const turn = makeGroup(k, undefined, g);
+  const turn = group(k, undefined, g);
   put(k, cyl(r * 1.05, r * 0.16), material(color, 'plastic'), { at: [0, 0, r * 0.08], to: turn });
   const body = cyl(r * 0.9, r * 0.8, { sides: 144, top: r * 0.84 });
   const p = body.attributes.position;
@@ -1211,7 +1241,7 @@ export function toggleSwitch(k, { at, to, on = false, axis = 'z' } = {}) {
   put(k, cyl(12, 2), chrome(), { at: [0, 0, 1], to: g });
   put(k, cyl(9.5, 5, { sides: 6 }), chrome(), { at: [0, 0, 4], to: g });
   put(k, cyl(6, 8), material('#aab2bc', 'metal', { roughness: 0.45 }), { at: [0, 0, 8], to: g });
-  const lever = makeGroup(k, [0, 0, 9], g);
+  const lever = group(k, [0, 0, 9], g);
   put(k, cyl(2.8, 22, { top: 3.8 }), chrome(), { at: [0, 0, 12], to: lever });
   put(k, sphere(4.2), chrome(), { at: [0, 0, 23], to: lever });
   g.set = (state) => {
@@ -1226,7 +1256,7 @@ export function pushButton(k, { at, to, pressed = false, color = 'red', axis = '
   const g = facing(k, at, to, axis);
   put(k, cyl(r * 1.4, 5), material('#2a2e36', 'plastic'), { at: [0, 0, 2.5], to: g });
   put(k, new T.TorusGeometry(r * 1.12, 1.6, 10, 40), material('#d5dae0', 'chrome'), { at: [0, 0, 5], to: g });
-  const cap = makeGroup(k, undefined, g);
+  const cap = group(k, undefined, g);
   const paint = material(WIRE_COLORS[color] ?? color, 'gloss');
   put(
     k,
@@ -1251,7 +1281,7 @@ export function pushButton(k, { at, to, pressed = false, color = 'red', axis = '
 
 /** Chave faca didática em base de porcelana. Terminais em x = ±span/2, z = 4. `.set(fechada)`. */
 export function knifeSwitch(k, { at, to, closed = false, span = 100, shadow = true } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const brass = () => material('#d6a93f', 'metal', { roughness: 0.3 });
   put(k, rbox(span + 30, 44, 8, 3), material('#cbc8bd', 'ceramic'), { at: [0, 0, 4], to: g });
   const hinge = 30;
@@ -1266,7 +1296,7 @@ export function knifeSwitch(k, { at, to, closed = false, span = 100, shadow = tr
     for (const y of [-3.6, 3.6]) put(k, rbox(10, 2.4, 14, 0.8), brass(), { at: [s * hinge, y, 15], to: g });
   }
   put(k, cyl(2.6, 14, { axis: 'y' }), material('#d5dae0', 'chrome'), { at: [-hinge, 0, 18], to: g });
-  const blade = makeGroup(k, [-hinge, 0, 18], g);
+  const blade = group(k, [-hinge, 0, 18], g);
   put(k, rbox(hinge * 2 + 9, 4, 7, 1), material('#c8763f', 'metal'), { at: [hinge + 2, 0, 0], to: blade });
   put(k, cyl(3, 6), material('#2a2e36', 'plastic'), { at: [hinge * 2 + 3, 0, 5], to: blade });
   put(
@@ -1408,7 +1438,7 @@ const LCD_STYLES = {
  * lines: texto(s); em 'led' só dígitos, ponto, '-'. `.write(lines)` atualiza (só redesenha se mudar).
  */
 export function lcd(k, { w = 100, h = 40, at, to, lines = [''], style = 'green', frame = 5 } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const screen = screenPlane(k, w, h, Math.min(8, 640 / w), { to: g, at: [0, -1.6, 0] });
   const { ctx, map, W, H } = screen;
   if (frame) bezel(k, g, w, h, frame);
@@ -1466,7 +1496,7 @@ export const TRACE_COLORS = ['#f7e948', '#4fe3ff', '#ff6bd0', '#8dff6a'];
  * info: textos nos cantos ['CH1 1 V', 'M 1 ms', …]. Atualize no máximo ~15 vezes por segundo.
  */
 export function crt(k, { w = 150, h = 120, at, to, frame = 7, traces = [], info = [], back = '#07140f' } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const { ctx, map, W, H } = screenPlane(k, w, h, Math.min(6, 720 / w), { to: g, at: [0, -1.6, 0] });
   if (frame) bezel(k, g, w, h, frame);
   // Retículo pronto em um canvas próprio: redesenhar o quadro fica barato.
@@ -1620,7 +1650,7 @@ export function faceplate(
   const map = key ? texture(`plate:${key}:${w}x${h}:${color}:${ink}`, W, H, draw) : canvasMap(W, H, draw);
   const geometry = new T.PlaneGeometry(w, h);
   if (!flat) geometry.rotateX(PI / 2);
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const mat = new T.MeshStandardMaterial({
     map,
     roughness: 0.48,
@@ -1636,7 +1666,7 @@ export function faceplate(
       for (const sy of [-1, 1]) {
         const x = sx * (w / 2 - 6),
           v = sy * (h / 2 - 6);
-        const head = makeGroup(k, flat ? [x, v, 0.6] : [x, -0.6, v], g);
+        const head = group(k, flat ? [x, v, 0.6] : [x, -0.6, v], g);
         if (!flat) head.rotation.x = PI / 2;
         put(k, cyl(3, 1.4, { top: 2.4 }), material('#aeb5be', 'chrome'), { to: head });
         put(k, rbox(4.2, 0.8, 0.5, 0.1), material('#3b414b', 'metal'), {
@@ -1653,7 +1683,7 @@ export function faceplate(
  * A face frontal fica em y = −d/2: ponha faceplate em [0, −d/2 − 0,4, h/2 + 6].
  */
 export function instrumentCase(k, { w = 220, d = 130, h = 110, at, to, color = '#3d4553', shadow = true } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const z = 6 + h / 2;
   put(k, rbox(w, d, h, 7), material(color, 'paint'), { at: [0, 0, z], to: g });
   put(k, rbox(w + 4, 9, h + 4, 4), material('#1f232b', 'plastic'), { at: [0, -d / 2 + 5, z], to: g });
@@ -1680,7 +1710,7 @@ export function analogMeter(
   k,
   { at, to, w = 130, h = 100, d = 45, value = 0, min = 0, max = 10, unit = 'V', color = '#252a33', shadow = true } = {},
 ) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   put(k, rbox(w, d, h, 9), material(color, 'gloss', { clearcoat: 0.4 }), { at: [0, 0, h / 2], to: g });
   const fw = w - 16,
     fh = h - 26,
@@ -1718,7 +1748,7 @@ export function analogMeter(
       p.text('CLASSE 1,5  ⌓', 0, pivot + R * 0.26, { size: 4.5, bold: false });
     },
   });
-  const needle = makeGroup(k, [0, front - 2, cz + pivot], g);
+  const needle = group(k, [0, front - 2, cz + pivot], g);
   put(k, rbox(1.1, 0.8, R + 3, 0.3), material('#c0211b', 'plastic'), { at: [0, 0, (R + 3) / 2], to: needle });
   put(k, cyl(7, 3, { axis: 'y' }), material('#17191e', 'plastic'), { at: [0, front - 2.5, cz + pivot], to: g });
   const glassMat = material('#dbeeff', 'gloss', {
@@ -1729,7 +1759,7 @@ export function analogMeter(
     roughness: 0.02,
   });
   put(k, rbox(fw, 1, fh, 0.4), glassMat, { at: [0, front - 6, cz], to: g });
-  bezel(k, makeGroup(k, [0, front - 4, cz], g), fw, fh, 5);
+  bezel(k, group(k, [0, front - 4, cz], g), fw, fh, 5);
   g.set = (x) => (needle.rotation.y = (clamp((x - min) / (max - min || 1), -0.04, 1.06) * 2 - 1) * sweep);
   g.set(value);
   if (shadow) contactShadow(k, w, d, { to: g });
@@ -1781,7 +1811,7 @@ export function boardLayout(size = 'media') {
 
 /** Protoboard: furos nas coordenadas de `boardLayout`, numeração, letras, canal e trilhas. Topo em z = h. */
 export function breadboard(k, { size = 'media', h = 4, at, to, shadow = true } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   const { w, d, cx, holes, numbers } = boardLayout(size);
   put(k, rbox(w, d, h, 1.5), material(COLORS.board, 'plastic', { roughness: 0.7, envMapIntensity: 0.25 }), {
     at: [cx, 0, h / 2],
@@ -1834,7 +1864,7 @@ export function breadboard(k, { size = 'media', h = 4, at, to, shadow = true } =
  * coordenadas em mm com origem no centro. Topo em z = h.
  */
 export function pcb(k, { w = 200, d = 140, h = 4, tracks = [], pads = [], silk = [], at, to, shadow = true } = {}) {
-  const g = makeGroup(k, at, to);
+  const g = group(k, at, to);
   put(k, rbox(w, d, h, 0.8), material('#0f4a31', 'gloss'), { at: [0, 0, h / 2], to: g });
   const density = Math.min(5, 1400 / Math.max(w, d));
   const W = Math.round(w * density),
@@ -1900,7 +1930,7 @@ export function pcb(k, { w = 200, d = 140, h = 4, tracks = [], pads = [], silk =
  * Devolve { set(queimado), tick(t) }. Chame tick na animação da peça.
  */
 export function burnEffect(k, target, { at = [0, 0, 24], radius = 18, to = k.root } = {}) {
-  const g = makeGroup(k, undefined, to);
+  const g = group(k, undefined, to);
   g.visible = false;
   const scorch = new T.Mesh(
     new T.PlaneGeometry(radius * 3.4, radius * 2.6),

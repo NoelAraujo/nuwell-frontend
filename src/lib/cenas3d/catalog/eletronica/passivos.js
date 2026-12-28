@@ -6,8 +6,8 @@ import * as L from '../../circuits/look.js';
 import { comLeiturasCA } from '../../circuits/leituras.js';
 import { roundedBox } from '../../three.js';
 
+const { clamp } = L;
 const PI = Math.PI;
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // Arredonda antes de escolher o prefixo: 0,000999999 A é "1 mA", e resíduos do solver são zero.
 const si = (x, unidade) => L.si(Math.abs(x) < 1e-12 ? 0 : Number(x.toPrecision(3)), unidade);
 const n3 = (x) => Number(x.toPrecision(3)).toLocaleString('pt-BR');

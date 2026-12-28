@@ -388,7 +388,7 @@ var Formas3D = (() => {
       node.receiveShadow = opts.receiveShadow ?? (opts.look !== "glow" && opts.look !== "flat");
       return node;
     };
-    const group3 = (at, to = root) => add5(new T.Group(), { at, to });
+    const group4 = (at, to = root) => add5(new T.Group(), { at, to });
     function turned(geometry, axis = "z") {
       if (axis === "z") geometry.rotateX(Math.PI / 2);
       if (axis === "x") geometry.rotateZ(-Math.PI / 2);
@@ -441,7 +441,7 @@ var Formas3D = (() => {
       return node;
     }
     function arrow2(a, b, color, opts = {}) {
-      const r = opts.r ?? 1.6, node = group3(void 0, opts.to), look = { look: "glow", ...opts, at: void 0, to: node };
+      const r = opts.r ?? 1.6, node = group4(void 0, opts.to), look = { look: "glow", ...opts, at: void 0, to: node };
       const shaft = mesh(turned(new T.CylinderGeometry(r, r, 1, 16).translate(0, 0.5, 0)), color, look), head = mesh(turned(new T.ConeGeometry(r * 2.6, r * 6, 24).translate(0, r * 3, 0)), color, look);
       node.place = (from, to) => {
         const length2 = align2(node, from, to), tip = Math.min(r * 6, length2 * 0.6);
@@ -728,7 +728,7 @@ var Formas3D = (() => {
       root,
       material: material2,
       mesh,
-      group: group3,
+      group: group4,
       box: box3,
       sphere: sphere2,
       cylinder,
@@ -19386,6 +19386,56 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   };
 
   // ../../src/lib/cenas3d/circuits/look.js
+  var look_exports = {};
+  __export(look_exports, {
+    COLORS: () => COLORS,
+    LED_COLORS: () => LED_COLORS,
+    TRACE_COLORS: () => TRACE_COLORS,
+    WIRE_COLORS: () => WIRE_COLORS,
+    analogMeter: () => analogMeter,
+    bananaJack: () => bananaJack,
+    boardLayout: () => boardLayout,
+    breadboard: () => breadboard,
+    burnEffect: () => burnEffect,
+    capCode: () => capCode,
+    ceramicCap: () => ceramicCap,
+    clamp: () => clamp11,
+    contactShadow: () => contactShadow,
+    crt: () => crt,
+    decal: () => decal4,
+    diode: () => diode,
+    dip: () => dip,
+    dipPins: () => dipPins,
+    electrolytic: () => electrolytic,
+    faceplate: () => faceplate,
+    filmCap: () => filmCap,
+    glow: () => glow2,
+    group: () => group,
+    inkWith: () => inkWith,
+    instrumentCase: () => instrumentCase,
+    knifeSwitch: () => knifeSwitch,
+    knob: () => knob,
+    lcd: () => lcd,
+    lead: () => lead,
+    led: () => led2,
+    leg: () => leg,
+    material: () => material,
+    pad: () => pad,
+    pcb: () => pcb,
+    pushButton: () => pushButton,
+    put: () => put2,
+    resistor: () => resistor2,
+    resistorBands: () => resistorBands,
+    sevenSegment: () => sevenSegment,
+    si: () => si2,
+    siZero: () => siZero,
+    texture: () => texture,
+    to220: () => to220,
+    to92: () => to92,
+    toggleSwitch: () => toggleSwitch,
+    toroid: () => toroid,
+    wire: () => wire2
+  });
   var COLORS = {
     lead: "#b8c0c8",
     copper: "#c9773f",
@@ -19493,7 +19543,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     to.add(node);
     return node;
   }
-  function makeGroup(k, at, to = k.root) {
+  function group(k, at, to = k.root) {
     const g4 = new T.Group();
     if (at) g4.position.set(...at);
     to.add(g4);
@@ -19635,6 +19685,28 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     const n = Number((x / 1e3 ** e).toPrecision(3)).toLocaleString("pt-BR");
     return `${n} ${["p", "n", "\xB5", "m", "", "k", "M", "G"][e + 4]}${unit3}`;
   }
+  var siZero = (x, unit3) => si2(Math.abs(x) < 1e-7 ? 0 : x, unit3);
+  var inkWith = (prefix, ratio, ink3) => (k, text2, w, h, at, { color = ink3, face = "top", turn = 0, to } = {}) => {
+    const node = decal4(
+      k,
+      `${prefix}:${text2}:${w}x${h}:${color}`,
+      w,
+      h,
+      (ctx, W, H) => {
+        ctx.fillStyle = color;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        let size = H * ratio;
+        ctx.font = `700 ${size}px system-ui, sans-serif`;
+        const wide = ctx.measureText(text2).width;
+        if (wide > W * 0.95) ctx.font = `700 ${size *= W * 0.95 / wide}px system-ui, sans-serif`;
+        ctx.fillText(text2, W / 2, H / 2);
+      },
+      { at, to, face }
+    );
+    if (turn) node.rotation.z = turn;
+    return node;
+  };
   var CODE = ["preto", "marrom", "vermelho", "laranja", "amarelo", "verde", "azul", "violeta", "cinza", "branco"];
   var BAND_RGB = {
     preto: "#16161a",
@@ -19674,7 +19746,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return [...value, mult, TOLERANCE2[tol] ?? "ouro"];
   }
   function resistor2(k, { ohms = 1e3, tol = 5, span = 100, scale: scale2 = 1, at, to, shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const L = 48 * scale2, R3 = 9.6 * scale2, z = 4 + R3 + 3, N3 = 96;
     const half = span / 2;
     for (const s of [-1, 1])
@@ -19730,7 +19802,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return g4;
   }
   function electrolytic(k, { farads = 47e-5, volts: volts4 = 25, span = 100, plusLeft = true, color = "#1b2f63", at, to, shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const R3 = clamp11(12 + 3.2 * Math.log10(farads / 1e-6), 11, 23), H = R3 * 2.25, z0 = 8;
     const minus = plusLeft ? 1 : -1;
     for (const s of [-1, 1])
@@ -19823,7 +19895,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return `${d}${e}`;
   }
   function ceramicCap(k, { farads = 1e-7, volts: volts4 = 50, span = 100, at, to, shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const R3 = 16, half = 4.5, z = 30;
     for (const s of [-1, 1])
       leg(
@@ -19855,7 +19927,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return g4;
   }
   function filmCap(k, { farads = 22e-8, volts: volts4 = 250, span = 100, color = "#a8281f", at, to, shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const W = 38, D = 17, H = 28, z0 = 9;
     for (const s of [-1, 1])
       leg(
@@ -19878,7 +19950,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return g4;
   }
   function toroid(k, { turns = 24, span = 100, core = "#d9c53a", at, to, shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const R3 = 24, r = 8, wire3 = 1.6, w = r + wire3 * 0.8, z = w + wire3 + 2;
     const ring = new T.TorusGeometry(R3, r, 20, 72);
     put2(k, ring, material(core, "paint", { roughness: 0.5 }), { at: [0, 0, z], to: g4 });
@@ -19908,7 +19980,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return g4;
   }
   function diode(k, { kind = "rectifier", label, span = 100, at, to, shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const glass = kind !== "rectifier";
     const L = glass ? 30 : 42, R3 = glass ? 7.5 : 10.5, z = R3 + 6;
     const text2 = label ?? (kind === "signal" ? "4148" : kind === "zener" ? "5V1" : "1N4007");
@@ -19961,7 +20033,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     white: "#eef4ff"
   };
   function led2(k, { color = "red", current: current2 = 0, imax = 0.02, span = 100, at, to, shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const hue = LED_COLORS[color] ?? color;
     const R3 = 13, z0 = 11, H = 20;
     for (const s of [-1, 1])
@@ -20064,7 +20136,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     to,
     shadow = true
   } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const R3 = 15, flat = -5, z0 = 19, H = 27;
     terminals.forEach((p, i) => {
       const x = (i - 1) * 7.5;
@@ -20107,7 +20179,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     to,
     shadow = true
   } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const W = 42, D = 17, H = 38, z0 = 19;
     terminals.forEach((p, i) => {
       const x = (i - 1) * 12;
@@ -20160,7 +20232,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     );
   }
   function dip(k, { pins = 8, label = ["NE555P", "NW 2652"], names, pitch = 12.5, row: row3 = 18.75, at, to, shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const points = dipPins(pins, { pitch, row: row3 });
     const first2 = points[0][0], last2 = points[pins / 2 - 1][0], cx = (first2 + last2) / 2, W = last2 - first2 + pitch * 0.92, D = row3 * 1.5, z0 = 8, H = 14;
     const tin = () => material("#c5ccd4", "metal", { roughness: 0.3 });
@@ -20230,7 +20302,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     orange: "#e86a14"
   };
   function bananaJack(k, { at = [0, 0, 4], color = "red", to } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const plastic = material(WIRE_COLORS[color] ?? color, "gloss");
     put2(k, cyl(10, 3, { axis: "y", sides: 6 }), material("#c9ced5", "chrome"), { at: [0, 5.5, 0], to: g4 });
     put2(k, cyl(8.4, 6, { axis: "y" }), plastic, { at: [0, 2, 0], to: g4 });
@@ -20256,11 +20328,11 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     parent: parent2,
     bow = 0.07
   } = {}) {
-    const g4 = makeGroup(k, void 0, parent2);
+    const g4 = group(k, void 0, parent2);
     const pvc = material(WIRE_COLORS[color] ?? color, "gloss", { roughness: 0.38, clearcoat: 0.55 });
     const cable = put2(k, new T.BufferGeometry(), pvc, { to: g4 });
     const terminals = [0, 1].map(() => {
-      const t = makeGroup(k, void 0, g4);
+      const t = group(k, void 0, g4);
       if (ends === "pin") {
         put2(k, cyl(1.2, 9), material("#c5ccd4", "metal"), { at: [0, 0, 1], to: t });
         put2(k, rbox(6, 6, 9, 0.8), material("#17181d", "plastic"), { at: [0, 0, 9.5], to: t });
@@ -20294,7 +20366,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return g4;
   }
   function facing(k, at, to, axis) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     if (axis === "y") g4.rotation.x = PI3 / 2;
     return g4;
   }
@@ -20329,7 +20401,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         { at: [0, 0, 0.3], to: g4 }
       );
     }
-    const turn = makeGroup(k, void 0, g4);
+    const turn = group(k, void 0, g4);
     put2(k, cyl(r * 1.05, r * 0.16), material(color, "plastic"), { at: [0, 0, r * 0.08], to: turn });
     const body = cyl(r * 0.9, r * 0.8, { sides: 144, top: r * 0.84 });
     const p = body.attributes.position;
@@ -20360,7 +20432,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     put2(k, cyl(12, 2), chrome(), { at: [0, 0, 1], to: g4 });
     put2(k, cyl(9.5, 5, { sides: 6 }), chrome(), { at: [0, 0, 4], to: g4 });
     put2(k, cyl(6, 8), material("#aab2bc", "metal", { roughness: 0.45 }), { at: [0, 0, 8], to: g4 });
-    const lever = makeGroup(k, [0, 0, 9], g4);
+    const lever = group(k, [0, 0, 9], g4);
     put2(k, cyl(2.8, 22, { top: 3.8 }), chrome(), { at: [0, 0, 12], to: lever });
     put2(k, sphere(4.2), chrome(), { at: [0, 0, 23], to: lever });
     g4.set = (state2) => {
@@ -20373,7 +20445,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     const g4 = facing(k, at, to, axis);
     put2(k, cyl(r * 1.4, 5), material("#2a2e36", "plastic"), { at: [0, 0, 2.5], to: g4 });
     put2(k, new T.TorusGeometry(r * 1.12, 1.6, 10, 40), material("#d5dae0", "chrome"), { at: [0, 0, 5], to: g4 });
-    const cap = makeGroup(k, void 0, g4);
+    const cap = group(k, void 0, g4);
     const paint = material(WIRE_COLORS[color] ?? color, "gloss");
     put2(
       k,
@@ -20396,7 +20468,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return g4;
   }
   function knifeSwitch(k, { at, to, closed = false, span = 100, shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const brass = () => material("#d6a93f", "metal", { roughness: 0.3 });
     put2(k, rbox(span + 30, 44, 8, 3), material("#cbc8bd", "ceramic"), { at: [0, 0, 4], to: g4 });
     const hinge = 30;
@@ -20411,7 +20483,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       for (const y of [-3.6, 3.6]) put2(k, rbox(10, 2.4, 14, 0.8), brass(), { at: [s * hinge, y, 15], to: g4 });
     }
     put2(k, cyl(2.6, 14, { axis: "y" }), material("#d5dae0", "chrome"), { at: [-hinge, 0, 18], to: g4 });
-    const blade = makeGroup(k, [-hinge, 0, 18], g4);
+    const blade = group(k, [-hinge, 0, 18], g4);
     put2(k, rbox(hinge * 2 + 9, 4, 7, 1), material("#c8763f", "metal"), { at: [hinge + 2, 0, 0], to: blade });
     put2(k, cyl(3, 6), material("#2a2e36", "plastic"), { at: [hinge * 2 + 3, 0, 5], to: blade });
     put2(
@@ -20538,7 +20610,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     grey: { back: ["#c3ccc0", "#aab5a8"], ink: "#1b211c", ghost: "#0000000b" }
   };
   function lcd(k, { w = 100, h = 40, at, to, lines = [""], style = "green", frame: frame3 = 5 } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const screen = screenPlane(k, w, h, Math.min(8, 640 / w), { to: g4, at: [0, -1.6, 0] });
     const { ctx, map, W, H } = screen;
     if (frame3) bezel(k, g4, w, h, frame3);
@@ -20582,6 +20654,62 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       map.needsUpdate = true;
     };
     g4.write(lines);
+    return g4;
+  }
+  var TRACE_COLORS = ["#f7e948", "#4fe3ff", "#ff6bd0", "#8dff6a"];
+  function crt(k, { w = 150, h = 120, at, to, frame: frame3 = 7, traces = [], info = [], back = "#07140f" } = {}) {
+    const g4 = group(k, at, to);
+    const { ctx, map, W, H } = screenPlane(k, w, h, Math.min(6, 720 / w), { to: g4, at: [0, -1.6, 0] });
+    if (frame3) bezel(k, g4, w, h, frame3);
+    const grid = texture(`crt-grid:${W}x${H}:${back}`, W, H, (c) => {
+      const glowing = c.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, W * 0.7);
+      glowing.addColorStop(0, "#12301f");
+      glowing.addColorStop(1, back);
+      c.fillStyle = glowing;
+      c.fillRect(0, 0, W, H);
+      c.strokeStyle = "#8fc7a640";
+      c.lineWidth = 1.2;
+      for (let i = 0; i <= 10; i++) c.strokeRect(i * W / 10, -2, 0, H + 4);
+      for (let i = 0; i <= 8; i++) c.strokeRect(-2, i * H / 8, W + 4, 0);
+      c.strokeStyle = "#b5e5c88a";
+      for (let i = 0; i <= 50; i++) c.strokeRect(i * W / 50, H / 2 - 4, 0, 8);
+      for (let i = 0; i <= 40; i++) c.strokeRect(W / 2 - 4, i * H / 40, 8, 0);
+      inner(c, W, H, "#000000d0");
+    }).image;
+    g4.plot = (list = [], text2 = []) => {
+      ctx.globalCompositeOperation = "source-over";
+      ctx.drawImage(grid, 0, 0);
+      ctx.lineJoin = ctx.lineCap = "round";
+      ctx.globalCompositeOperation = "lighter";
+      list.forEach(({ points, color = TRACE_COLORS[0], width = 1 }, i) => {
+        if (!points?.length) return;
+        ctx.beginPath();
+        for (const [x, y] of points) ctx.lineTo(x * W / 10, H / 2 - y * H / 8);
+        for (const [wide, alpha] of [
+          [9, 0.1],
+          [4.5, 0.25],
+          [2, 1]
+        ]) {
+          ctx.strokeStyle = color ?? TRACE_COLORS[i];
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = wide * width * (H / 480);
+          ctx.stroke();
+        }
+      });
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.font = `600 ${H * 0.052}px ui-monospace, monospace`;
+      ctx.fillStyle = "#d5f5e3";
+      ctx.textBaseline = "middle";
+      text2.forEach((line, i) => {
+        ctx.textAlign = i % 2 ? "right" : "left";
+        ctx.fillText(line, i % 2 ? W - 14 : 14, i < 2 ? H * 0.055 : H * 0.945);
+      });
+      ctx.textAlign = "left";
+      reflection(ctx, W, H, 0.07);
+      map.needsUpdate = true;
+    };
+    g4.plot(traces, info);
     return g4;
   }
   function silkTools(ctx, W, H, w, h, ink3) {
@@ -20668,7 +20796,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     const map = key3 ? texture(`plate:${key3}:${w}x${h}:${color}:${ink3}`, W, H, draw2) : canvasMap(W, H, draw2);
     const geometry = new T.PlaneGeometry(w, h);
     if (!flat) geometry.rotateX(PI3 / 2);
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const mat = new T.MeshStandardMaterial({
       map,
       roughness: 0.48,
@@ -20683,7 +20811,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       for (const sx of [-1, 1])
         for (const sy of [-1, 1]) {
           const x = sx * (w / 2 - 6), v = sy * (h / 2 - 6);
-          const head = makeGroup(k, flat ? [x, v, 0.6] : [x, -0.6, v], g4);
+          const head = group(k, flat ? [x, v, 0.6] : [x, -0.6, v], g4);
           if (!flat) head.rotation.x = PI3 / 2;
           put2(k, cyl(3, 1.4, { top: 2.4 }), material("#aeb5be", "chrome"), { to: head });
           put2(k, rbox(4.2, 0.8, 0.5, 0.1), material("#3b414b", "metal"), {
@@ -20695,7 +20823,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return g4;
   }
   function instrumentCase(k, { w = 220, d = 130, h = 110, at, to, color = "#3d4553", shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const z = 6 + h / 2;
     put2(k, rbox(w, d, h, 7), material(color, "paint"), { at: [0, 0, z], to: g4 });
     put2(k, rbox(w + 4, 9, h + 4, 4), material("#1f232b", "plastic"), { at: [0, -d / 2 + 5, z], to: g4 });
@@ -20715,7 +20843,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return g4;
   }
   function analogMeter(k, { at, to, w = 130, h = 100, d = 45, value = 0, min: min4 = 0, max: max4 = 10, unit: unit3 = "V", color = "#252a33", shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     put2(k, rbox(w, d, h, 9), material(color, "gloss", { clearcoat: 0.4 }), { at: [0, 0, h / 2], to: g4 });
     const fw = w - 16, fh = h - 26, cz = h / 2 + 7, front = -d / 2 - 0.4;
     const pivot = -fh * 0.36, R3 = fh * 0.66, sweep = PI3 * 0.29;
@@ -20746,7 +20874,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         p.text("CLASSE 1,5  \u2313", 0, pivot + R3 * 0.26, { size: 4.5, bold: false });
       }
     });
-    const needle = makeGroup(k, [0, front - 2, cz + pivot], g4);
+    const needle = group(k, [0, front - 2, cz + pivot], g4);
     put2(k, rbox(1.1, 0.8, R3 + 3, 0.3), material("#c0211b", "plastic"), { at: [0, 0, (R3 + 3) / 2], to: needle });
     put2(k, cyl(7, 3, { axis: "y" }), material("#17191e", "plastic"), { at: [0, front - 2.5, cz + pivot], to: g4 });
     const glassMat = material("#dbeeff", "gloss", {
@@ -20757,7 +20885,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       roughness: 0.02
     });
     put2(k, rbox(fw, 1, fh, 0.4), glassMat, { at: [0, front - 6, cz], to: g4 });
-    bezel(k, makeGroup(k, [0, front - 4, cz], g4), fw, fh, 5);
+    bezel(k, group(k, [0, front - 4, cz], g4), fw, fh, 5);
     g4.set = (x) => needle.rotation.y = (clamp11((x - min4) / (max4 - min4 || 1), -0.04, 1.06) * 2 - 1) * sweep;
     g4.set(value);
     if (shadow) contactShadow(k, w, d, { to: g4 });
@@ -20792,7 +20920,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return { size, columns, w: (columns - 1) * 12.5 + 50, d: 240, cx: (first2 + (columns - 1) / 2) * 12.5, holes, links, numbers };
   }
   function breadboard(k, { size = "media", h = 4, at, to, shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     const { w, d, cx, holes, numbers } = boardLayout(size);
     put2(k, rbox(w, d, h, 1.5), material(COLORS.board, "plastic", { roughness: 0.7, envMapIntensity: 0.25 }), {
       at: [cx, 0, h / 2],
@@ -20837,7 +20965,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return g4;
   }
   function pcb(k, { w = 200, d = 140, h = 4, tracks = [], pads: pads2 = [], silk = [], at, to, shadow = true } = {}) {
-    const g4 = makeGroup(k, at, to);
+    const g4 = group(k, at, to);
     put2(k, rbox(w, d, h, 0.8), material("#0f4a31", "gloss"), { at: [0, 0, h / 2], to: g4 });
     const density = Math.min(5, 1400 / Math.max(w, d));
     const W = Math.round(w * density), H = Math.round(d * density), key3 = `pcb:${w}x${d}:${JSON.stringify([tracks, pads2, silk])}`;
@@ -20891,7 +21019,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     return g4;
   }
   function burnEffect(k, target2, { at = [0, 0, 24], radius = 18, to = k.root } = {}) {
-    const g4 = makeGroup(k, void 0, to);
+    const g4 = group(k, void 0, to);
     g4.visible = false;
     const scorch = new T.Mesh(
       new T.PlaneGeometry(radius * 3.4, radius * 2.6),
@@ -20986,8 +21114,8 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   }
 
   // ../../src/lib/cenas3d/catalog/eletronica/passivos.js
+  var { clamp: clamp12 } = look_exports;
   var PI4 = Math.PI;
-  var clamp12 = (x, a, b) => Math.max(a, Math.min(b, x));
   var si3 = (x, unidade) => si2(Math.abs(x) < 1e-12 ? 0 : Number(x.toPrecision(3)), unidade);
   var n3 = (x) => Number(x.toPrecision(3)).toLocaleString("pt-BR");
   var dois = () => ({ a: [-50, 0, 4], b: [50, 0, 4] });
@@ -22583,11 +22711,12 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   });
 
   // ../../src/lib/cenas3d/catalog/eletronica/fontes.js
-  var clamp13 = (x, a, b) => Math.max(a, Math.min(b, x));
+  var { clamp: clamp13 } = look_exports;
   var fix = (x, d = 2) => (Math.abs(x) < 0.5 / 10 ** d ? 0 : x).toFixed(d).replace(".", ",");
   var volts = (x) => fix(x) + " V";
-  var amps = (x) => Math.abs(x) < 1 ? num(Math.abs(x) < 5e-7 ? 0 : x * 1e3, 3) + " mA" : num(x, 3) + " A";
-  var watts = (x) => Math.abs(x) < 1 ? num(Math.abs(x) < 5e-7 ? 0 : x * 1e3, 3) + " mW" : num(x, 3) + " W";
+  var mili = (unit3) => (x) => Math.abs(x) < 1 ? `${num(Math.abs(x) < 5e-7 ? 0 : x * 1e3, 3)} m${unit3}` : `${num(x, 3)} ${unit3}`;
+  var amps = mili("A");
+  var watts = mili("W");
   var vab = (s, a = "pos", b = "neg") => (s?.v?.[a] ?? 0) - (s?.v?.[b] ?? 0);
   var JACK_Y = -75;
   var FRONT = -60;
@@ -25330,8 +25459,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   // ../../src/lib/cenas3d/catalog/eletronica/saidas-controle.js
   var PI5 = Math.PI;
   var TAU3 = PI5 * 2;
-  var clamp15 = (x, a, b) => Math.max(a, Math.min(b, x));
-  var si4 = (x, unit3) => si2(Math.abs(x) < 1e-7 ? 0 : x, unit3);
+  var { clamp: clamp15, group: group2, siZero: si4 } = look_exports;
   var drop = (s, a, b) => s ? s.v[a] - s.v[b] : 0;
   var pair = () => ({ a: [-50, 0, 4], b: [50, 0, 4] });
   function post(k, x, y, to = k.root) {
@@ -25369,31 +25497,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   var cylZ = (r, h, top = r, sides2 = 40) => new T.CylinderGeometry(top, r, h, sides2).rotateX(PI5 / 2);
   var cylY = (r, h, top = r, sides2 = 40) => new T.CylinderGeometry(top, r, h, sides2);
   var cylX = (r, h, sides2 = 32) => new T.CylinderGeometry(r, r, h, sides2).rotateZ(-PI5 / 2);
-  var group = (k, at, to = k.root) => {
-    const g4 = new T.Group();
-    if (at) g4.position.set(...at);
-    to.add(g4);
-    return g4;
-  };
-  function ink(k, text2, w, h, at, { color = "#e8ecf2", face = "top", to } = {}) {
-    return decal4(
-      k,
-      `saidas:${text2}:${w}x${h}:${color}`,
-      w,
-      h,
-      (ctx, W, H) => {
-        ctx.fillStyle = color;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        let size = H * 0.8;
-        ctx.font = `700 ${size}px system-ui, sans-serif`;
-        const wide = ctx.measureText(text2).width;
-        if (wide > W * 0.95) ctx.font = `700 ${size *= W * 0.95 / wide}px system-ui, sans-serif`;
-        ctx.fillText(text2, W / 2, H / 2);
-      },
-      { at, to, face }
-    );
-  }
+  var ink = inkWith("saidas", 0.8, "#e8ecf2");
   var audio = null;
   var voices = /* @__PURE__ */ new WeakMap();
   function tone(key3, freq, level, type = "sine") {
@@ -25647,7 +25751,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         leg(k, [[x, 0, 4], [x, 14, 13]], { lift: 13, radius: 1.8 });
         ink(k, name, 20, 9, [x, -12, 4.3]);
       }
-      const g4 = group(k, [0, 42, 8]);
+      const g4 = group2(k, [0, 42, 8]);
       put2(k, rounded(120, 62, 4, 3), material("#14633f", "gloss"), { at: [0, 0, 2], to: g4 });
       contactShadow(k, 120, 66, { at: [0, 42, 0] });
       put2(k, rounded(66, 56, 5, 3), black, { at: [0, 0, 6.5], to: g4 });
@@ -25661,7 +25765,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         });
       put2(k, cylZ(6, 8), steel, { at: [-12, 0, 48], to: g4 });
       put2(k, new T.BoxGeometry(5, 18, 46), steel, { at: [-32, 0, 32], to: g4 });
-      const arm = group(k, [-32, 0, 56], g4);
+      const arm = group2(k, [-32, 0, 56], g4);
       put2(k, new T.BoxGeometry(46, 17, 3), steel, { at: [22, 0, 0], to: arm });
       put2(k, new T.BoxGeometry(14, 6, 1.6), brass, { at: [49, 0, -1], to: arm });
       put2(k, new T.SphereGeometry(2.8, 16, 10), material("#e8ecf0", "chrome"), { at: [55, 0, -1], to: arm });
@@ -25758,7 +25862,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         return new T.TubeGeometry(new T.CatmullRomCurve3(points), 120, 0.75, 6);
       };
       const whole = put2(k, coil(0, 1), hot, { shadow: false });
-      const broken = group(k);
+      const broken = group2(k);
       const dead = material("#3a332d", "metal");
       put2(k, coil(0, 0.42), dead, { to: broken, shadow: false });
       const hanging = put2(k, coil(0.58, 1), dead, { to: broken, shadow: false });
@@ -25906,7 +26010,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     build(k, v) {
       legs(k, 27, 12);
       contactShadow(k, 62, 62);
-      const body = group(k, [0, 0, 4]);
+      const body = group2(k, [0, 0, 4]);
       const black = material("#15161b", "plastic");
       put2(k, cylZ(29, 32, 28, 56), black, { at: [0, 0, 20], to: body });
       put2(k, new T.TorusGeometry(26, 2, 10, 56), black, { at: [0, 0, 36], to: body });
@@ -25999,7 +26103,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           ends: "none"
         });
       }
-      const zc = 56, body = group(k);
+      const zc = 56, body = group2(k);
       const steel = material("#8d949e", "brushed"), black = material("#16171c", "rubber");
       put2(k, rounded(40, 20, 8, 3), material("#2b303a", "plastic"), { at: [0, 6, 8], to: body });
       put2(k, cylY(22, 16), material("#3a3d44", "metal", { roughness: 0.6 }), { at: [0, 22, zc], to: body });
@@ -26016,7 +26120,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
         );
       }
       put2(k, new T.TorusGeometry(47, 4.5, 12, 64).rotateX(PI5 / 2), steel, { at: [0, -8, zc], to: body });
-      const cone2 = group(k, [0, -6, zc], body);
+      const cone2 = group2(k, [0, -6, zc], body);
       const paper = material("#2c2a28", "rubber", { side: T.DoubleSide });
       put2(
         k,
@@ -26145,7 +26249,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           ends: "none"
         });
       }
-      const zc = 36, body = group(k);
+      const zc = 36, body = group2(k);
       put2(k, rounded(46, 44, 12, 4), material("#2f6b4f", "plastic"), { at: [0, 0, 10], to: body });
       put2(k, cylY(25, 52), material("#b9c0c8", "brushed"), { at: [0, 0, zc], to: body });
       for (const y of [-27, 27]) put2(k, cylY(23.5, 3), material("#8f969f", "metal"), { at: [0, y, zc], to: body });
@@ -26156,10 +26260,10 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
       ink(k, "+", 12, 12, [-50, -20, 4.3]);
       ink(k, "6 V CC", 30, 9, [0, -10, zc + 25.4]);
       put2(k, cylY(3, 20), material("#e2e6ea", "chrome"), { at: [0, -40, zc], to: body });
-      const wheel = group(k, [0, -48, zc], body);
+      const wheel = group2(k, [0, -48, zc], body);
       put2(k, cylY(6, 9), material("#e2e6ea", "chrome"), { to: wheel });
       for (const s of [-1, 1]) {
-        const blade = group(k, void 0, wheel);
+        const blade = group2(k, void 0, wheel);
         blade.rotation.y = s < 0 ? PI5 : 0;
         const mesh = put2(k, new T.SphereGeometry(1, 24, 14), material(s < 0 ? "#e0433f" : "#f0b429", "gloss"), {
           at: [18, 0, 0],
@@ -26184,7 +26288,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
     readings: (v, s) => rotorReadings(FAN, v, s),
     model: `${rotorModel(FAN)} Ventoinhas reais de computador s\xE3o sem escovas e n\xE3o invertem o giro.`,
     build(k, v) {
-      const zc = 68, body = group(k);
+      const zc = 68, body = group2(k);
       const black = material("#1b1d23", "plastic");
       base2(k, 128, 56);
       for (const s of [-1, 1]) {
@@ -26233,7 +26337,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
           { radius: 2.6, to: body, color: "#2a2d35" }
         );
       }
-      const wheel = group(k, [0, -2, zc], body);
+      const wheel = group2(k, [0, -2, zc], body);
       const plastic = material("#3b404b", "gloss", { side: T.DoubleSide });
       put2(k, cylY(19, 18), plastic, { to: wheel });
       const blade = new T.PlaneGeometry(1, 1, 8, 8), p = blade.attributes.position;
@@ -27093,8 +27197,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
 
   // ../../src/lib/cenas3d/catalog/eletronica/arduino.js
   var PI6 = Math.PI;
-  var clamp16 = (x, a, b) => Math.max(a, Math.min(b, x));
-  var si5 = (x, unit3) => si2(Math.abs(x) < 1e-7 ? 0 : x, unit3);
+  var { clamp: clamp16, group: group3, siZero: si5 } = look_exports;
   var br2 = (x, casas = 0) => x.toLocaleString("pt-BR", { maximumFractionDigits: casas });
   var volts3 = (s, a, b = "gnd") => s ? s.v[a] - s.v[b] : 0;
   var PERIODO_ECO = 0.06;
@@ -27106,33 +27209,7 @@ Ni N\xEDquel 58|Cu Cobre 63|Zn Zinco 64|Ga G\xE1lio 69|Ge Germ\xE2nio 74|As Ars\
   var box2 = (k, w, d, h, color, at, kind = "plastic", opts = {}) => put2(k, new T.BoxGeometry(w, d, h), material(color, kind), { at, ...opts });
   var cylZ2 = (r, h, sides2 = 32) => new T.CylinderGeometry(r, r, h, sides2).rotateX(PI6 / 2);
   var cylY2 = (r, h, sides2 = 40) => new T.CylinderGeometry(r, r, h, sides2);
-  var group2 = (k, at, to = k.root) => {
-    const g4 = new T.Group();
-    g4.position.set(...at);
-    to.add(g4);
-    return g4;
-  };
-  function ink2(k, text2, w, h, at, { color = "#f2f6f8", face = "top", turn = 0, to } = {}) {
-    const node = decal4(
-      k,
-      `aluno:${text2}:${w}x${h}:${color}`,
-      w,
-      h,
-      (ctx, W, H) => {
-        ctx.fillStyle = color;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        let size = H * 0.82;
-        ctx.font = `700 ${size}px system-ui, sans-serif`;
-        const wide = ctx.measureText(text2).width;
-        if (wide > W * 0.95) ctx.font = `700 ${size *= W * 0.95 / wide}px system-ui, sans-serif`;
-        ctx.fillText(text2, W / 2, H / 2);
-      },
-      { at, to, face }
-    );
-    if (turn) node.rotation.z = turn;
-    return node;
-  }
+  var ink2 = inkWith("aluno", 0.82, "#f2f6f8");
   function pinHeader(k, points) {
     const xs = points.map((p) => p[0]), y = points[0][1];
     box2(k, Math.max(...xs) - Math.min(...xs) + 12, 11, 7, "#17181c", [(Math.max(...xs) + Math.min(...xs)) / 2, y, 9.5]);
@@ -27907,7 +27984,7 @@ void loop() {
       put2(k, cylZ2(11, 12, 20), material("#e9e7df", "plastic"), { at: [-27, 20, 140] });
       ink2(k, "TowerPro", 76, 18, [0, -10.3, 56], { face: "front" });
       ink2(k, "Micro Servo SG90", 96, 14, [0, -10.3, 34], { face: "front" });
-      const braco = group2(k, [-27, 20, 148]);
+      const braco = group3(k, [-27, 20, 148]);
       box2(k, 96, 14, 6, "#f1efe8", [36, 0, 0], "plastic", { to: braco });
       put2(k, cylZ2(14, 8), material("#f1efe8", "plastic"), { at: [0, 0, 0], to: braco });
       put2(k, cylZ2(4, 3), material("#c9ced5", "chrome"), { at: [0, 0, 5], to: braco });
@@ -37954,7 +38031,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
 
   // src/plots/renderer.js
   var plotLive = /* @__PURE__ */ new WeakMap();
-  function mountPlot(group3, config) {
+  function mountPlot(group4, config) {
     const { series, limits, palette: palette2, names } = parseGraph(config);
     const scale2 = 365 / Math.max(...limits.map(([lo, hi]) => hi - lo));
     const center = limits.map(([lo, hi]) => (lo + hi) / 2);
@@ -37973,9 +38050,9 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       new T2.LineBasicMaterial({ color: 9804722, transparent: true, opacity: 0.53 })
     );
     box3.dispose();
-    group3.add(frame3);
+    group4.add(frame3);
     const labels2 = new T2.Group();
-    group3.add(labels2);
+    group4.add(labels2);
     names.forEach((name, i) => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 96;
@@ -37998,7 +38075,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     live2.axes();
     for (const [i, s] of series.entries()) {
       const set = config.settings[i], layer = new T2.Group();
-      group3.add(layer);
+      group4.add(layer);
       let adjust = () => {
       };
       if (s.kind === "points" || s.kind === "line") {
@@ -39779,8 +39856,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     name.maxLength = kind === "mark" ? 80 : 36;
     const value = item ? item.target[item.field] : title2;
     if (!naming && name.value !== value) name.value = value;
-    const group3 = chosenSolids().length;
-    $("selKind").textContent = editor.editing ? "Em " + l.name : kind === "solid" && group3 > 1 ? group3 + " objetos selecionados" : {
+    const group4 = chosenSolids().length;
+    $("selKind").textContent = editor.editing ? "Em " + l.name : kind === "solid" && group4 > 1 ? group4 + " objetos selecionados" : {
       scene: "Vale para a etapa atual",
       layer: "Camada",
       solid: "Objeto em " + l.name,
@@ -40228,9 +40305,9 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       },
       true
     );
-    const group3 = document.createElement("details");
-    group3.className = "group";
-    group3.innerHTML = "<summary>Pontos</summary><small>Escolha um ponto para mudar sua posi\xE7\xE3o.</small>";
+    const group4 = document.createElement("details");
+    group4.className = "group";
+    group4.innerHTML = "<summary>Pontos</summary><small>Escolha um ponto para mudar sua posi\xE7\xE3o.</small>";
     const points = document.createElement("div");
     points.className = "row points";
     m.anchors.forEach((_, k) => {
@@ -40245,8 +40322,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       m.anchors.pop();
       redrawMarks();
     }).disabled = m.anchors.length < 3;
-    group3.append(points, edit);
-    box3.append(group3);
+    group4.append(points, edit);
+    box3.append(group4);
   }
   function setupBench() {
     $("opticsDemo").onclick = () => openScene(subjects.flatMap((s) => s.scenes).find((c) => c.id === "opt-cena-reflexao"));
@@ -40558,10 +40635,10 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     syncTree();
   }
   function buildGroup(l, i) {
-    const group3 = document.createElement("div");
-    group3.className = "layerGroup";
-    group3.dataset.layer = i;
-    group3.dataset.uid = l.uid;
+    const group4 = document.createElement("div");
+    group4.className = "layerGroup";
+    group4.dataset.layer = i;
+    group4.dataset.uid = l.uid;
     const row3 = document.createElement("div");
     row3.className = "layer";
     row3.dataset.layer = i;
@@ -40584,15 +40661,15 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     const star = `<b class="star ${l.star}" aria-hidden="true">${stars[l.star] || ""}</b>`;
     const lock = flagButton("lock", () => toggleLock([editor.layers[i]])), eye = flagButton("eye", () => toggleLayer(i));
     row3.append(toggle, makeNode("layer", i, null, l.star ? star : thumb(l)), lock, eye);
-    group3.append(row3, children);
-    return group3;
+    group4.append(row3, children);
+    return group4;
   }
   function build() {
     const list = $("layers"), roles = new Map([...list.children].map((g4) => [g4.dataset.uid, g4.dataset.role])), focused = list.contains(document.activeElement) && document.activeElement.closest(".node"), key3 = focused && keyOf(focused);
     list.replaceChildren(...editor.layers.map(buildGroup));
-    for (const group3 of list.children) {
-      const role = roles.get(group3.dataset.uid);
-      if (role) group3.dataset.role = role;
+    for (const group4 of list.children) {
+      const role = roles.get(group4.dataset.uid);
+      if (role) group4.dataset.role = role;
     }
     if (key3)
       allNodes().find((n) => keyOf(n) === key3)?.focus({ preventScroll: true });
@@ -40618,10 +40695,10 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       e.preventDefault();
       e.stopPropagation();
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        const group3 = groupOf(node);
-        if (!group3) return;
-        if (node.dataset.kind === "layer") fold(group3.dataset.uid, e.key === "ArrowLeft");
-        else if (e.key === "ArrowLeft") group3.querySelector(".node.layer").focus();
+        const group4 = groupOf(node);
+        if (!group4) return;
+        if (node.dataset.kind === "layer") fold(group4.dataset.uid, e.key === "ArrowLeft");
+        else if (e.key === "ArrowLeft") group4.querySelector(".node.layer").focus();
         return;
       }
       const nodes = visibleNodes(), at = nodes.indexOf(node);
@@ -40669,10 +40746,10 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       } else node.removeAttribute("aria-current");
       node.tabIndex = primary ? 0 : -1;
     }
-    [...$("layers").children].forEach((group3, i) => {
-      const l = editor.layers[i], [row3, children] = group3.children, toggle = row3.firstElementChild, eye = row3.lastElementChild, open3 = !collapsed.has(l.uid);
-      group3.classList.toggle("within", i === layer && kind !== "layer" && kind !== "scene");
-      group3.classList.toggle("off", !l.visible);
+    [...$("layers").children].forEach((group4, i) => {
+      const l = editor.layers[i], [row3, children] = group4.children, toggle = row3.firstElementChild, eye = row3.lastElementChild, open3 = !collapsed.has(l.uid);
+      group4.classList.toggle("within", i === layer && kind !== "layer" && kind !== "scene");
+      group4.classList.toggle("off", !l.visible);
       row3.classList.toggle("selected", kind === "layer" && i === layer);
       children.hidden = !open3 || !children.children.length;
       toggle.setAttribute("aria-expanded", open3);
@@ -42584,8 +42661,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
   var pressed = false;
   function currentPairs() {
     const out = /* @__PURE__ */ new Map();
-    for (const group3 of circuits().links()) {
-      const sorted = [...group3].sort();
+    for (const group4 of circuits().links()) {
+      const sorted = [...group4].sort();
       for (let i = 0; i < sorted.length; i++)
         for (let j = i + 1; j < sorted.length; j++) out.set(sorted[i] + "|" + sorted[j], [sorted[i], sorted[j]]);
     }
@@ -42945,7 +43022,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       const holes = piece.links && !piece.elements?.length;
       for (const [name, at] of Object.entries(piece.terminals ?? {})) {
         const label = `${piece.id}.${name}`;
-        const linked = holes && piece.links.some((group3) => group3.includes(name));
+        const linked = holes && piece.links.some((group4) => group4.includes(name));
         index.set(label, points.length);
         points.push({ label, at, hole: !!linked });
       }
@@ -42967,8 +43044,8 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       }
     }
     for (const piece of pieces2)
-      for (const group3 of piece.links ?? []) {
-        const members = group3.map((name) => index.get(`${piece.id}.${name}`)).filter((i) => i !== void 0);
+      for (const group4 of piece.links ?? []) {
+        const members = group4.map((name) => index.get(`${piece.id}.${name}`)).filter((i) => i !== void 0);
         for (let i = 1; i < members.length; i += 1) parent2[find(members[i])] = find(members[0]);
       }
     let count = 0;
@@ -45220,10 +45297,10 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
   }
 
   // src/motion/renderer.js
-  function mountMotion(group3, l, animations, solids2) {
+  function mountMotion(group4, l, animations, solids2) {
     const m = l.motion, playerState = player(m), s = m.samples;
     const view2 = new T2.Group();
-    group3.add(view2);
+    group4.add(view2);
     const pts = s.map((a) => vec2(...a.slice(1)));
     const box3 = new T2.Box3().expandByPoint(vec2());
     for (const p of pts) box3.expandByPoint(p);
@@ -46331,11 +46408,11 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
   var glow3 = (power2) => Math.max(0.2, Math.min(1, 0.62 + 0.2 * Math.log10(Math.max(power2, 1e-6))));
   var round2 = (n) => Math.round(n * 1e3) / 1e3;
   function makeOptics({ root, solids: solids2, planes, invalidate, layers: currentLayers, sizeOf = () => [1, 1] }) {
-    const group3 = new T.Group();
-    group3.name = "luz";
-    group3.userData.beams = true;
-    group3.visible = false;
-    root.add(group3);
+    const group4 = new T.Group();
+    group4.name = "luz";
+    group4.userData.beams = true;
+    group4.visible = false;
+    root.add(group4);
     const unit3 = new T.CylinderGeometry(1, 1, 1, 8, 1, true), ball = new T.SphereGeometry(1, 12, 8), cone2 = new T.ConeGeometry(1, 2.6, 8);
     const material2 = (opacity) => new T.MeshBasicMaterial({
       color: 16777215,
@@ -46370,7 +46447,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       layer.mesh.frustumCulled = false;
       layer.mesh.renderOrder = 10 + layers.indexOf(layer);
       layer.mesh.count = 0;
-      group3.add(layer.mesh);
+      group4.add(layer.mesh);
     }
     let result = { segments: [], hits: [], paths: {} }, placed = [], signature3 = null, forced = true, traced = false;
     const byObject = /* @__PURE__ */ new Map(), lights = /* @__PURE__ */ new Map(), listeners = /* @__PURE__ */ new Set();
@@ -46492,7 +46569,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         layer.mesh.instanceMatrix.needsUpdate = true;
         if (layer.mesh.instanceColor) layer.mesh.instanceColor.needsUpdate = true;
       }
-      group3.visible = segments2.length > 0;
+      group4.visible = segments2.length > 0;
     }
     function sync() {
       const list = opticalObjects();
@@ -46532,7 +46609,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       unit3.dispose();
       ball.dispose();
       cone2.dispose();
-      group3.removeFromParent();
+      group4.removeFromParent();
       listeners.clear();
     }
     return {
@@ -48253,7 +48330,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       }
       holes.clear();
       for (const p of pieces2)
-        if (p.board) p.links.forEach((group3, i) => group3.forEach((name) => holes.set(`${p.id}.${name}`, `${p.id}:${i}`)));
+        if (p.board) p.links.forEach((group4, i) => group4.forEach((name) => holes.set(`${p.id}.${name}`, `${p.id}:${i}`)));
       groups.clear();
       strips.clear();
       for (const [name, net] of Object.entries(netlist?.nets || {})) {
@@ -48416,9 +48493,9 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
   };
   var reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   function makeCircuits({ root, solids: solids2, invalidate, layers: currentLayers, sim = createSim() }) {
-    const group3 = new T.Group();
-    group3.name = "circuito";
-    root.add(group3);
+    const group4 = new T.Group();
+    group4.name = "circuito";
+    root.add(group4);
     const flat = (color) => new T.MeshBasicMaterial({ color, toneMapped: false });
     const ball = new T.SphereGeometry(1, 10, 8), ring = new T.TorusGeometry(1, 0.22, 8, 24);
     const kinds3 = {
@@ -48442,7 +48519,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         kind.mesh.frustumCulled = false;
         kind.mesh.raycast = () => {
         };
-        group3.add(kind.mesh);
+        group4.add(kind.mesh);
       }
       list.forEach(([p, r], i) => kind.mesh.setMatrixAt(i, matrix.compose(position.set(...p), none, size.set(r, r, r))));
       kind.mesh.count = list.length;
@@ -48701,7 +48778,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         }
         ball.dispose();
         ring.dispose();
-        group3.removeFromParent();
+        group4.removeFromParent();
         listeners.clear();
       }
     };
@@ -48846,15 +48923,15 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
     function nodesOf({ kind, layer, id }) {
       if (kind === "solid") return solids2.has(id) ? [solids2.get(id)] : [];
       if (kind === "mark") return annotations.nodes(id);
-      const group3 = planes[layer];
-      if (!group3) return [];
+      const group4 = planes[layer];
+      if (!group4) return [];
       if (kind === "motion") {
         const core = [];
-        for (const n of group3.children)
+        for (const n of group4.children)
           if (n.userData.entity === kind) n.traverse((child) => child.userData.outlined && core.push(child));
         return core;
       }
-      return kind === "layer" ? group3.children.slice(0, hasThickness(editor.layers[layer]) ? 2 : 1) : [];
+      return kind === "layer" ? group4.children.slice(0, hasThickness(editor.layers[layer]) ? 2 : 1) : [];
     }
     let queued = false;
     function invalidate() {
@@ -48976,9 +49053,9 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       dispose2();
       annotations.reset();
       editor.layers.forEach((l, i) => {
-        const group3 = new T2.Group();
-        root.add(group3);
-        planes.push(group3);
+        const group4 = new T2.Group();
+        root.add(group4);
+        planes.push(group4);
         const face = new T2.Mesh(
           new T2.PlaneGeometry(400, 400),
           new T2.MeshBasicMaterial({
@@ -48991,18 +49068,18 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
         );
         face.userData.surface = i;
         face.renderOrder = -1e3 - i;
-        group3.add(face);
+        group4.add(face);
         if (hasThickness(l)) {
           const edge = new T2.Mesh(
             new T2.BoxGeometry(400, 400, 10),
             new T2.MeshStandardMaterial({ color: l.base ? sides[l.map] : l.paint })
           );
           edge.position.z = -5.25;
-          group3.add(edge);
+          group4.add(edge);
         }
-        for (const o of l.objects || []) addMesh(group3, l, i, o);
-        if (l.plot) mark(group3, "plot", () => mountPlot(group3, l.plot));
-        if (l.motion) mark(group3, "motion", () => mountMotion(group3, l, animations, solids2));
+        for (const o of l.objects || []) addMesh(group4, l, i, o);
+        if (l.plot) mark(group4, "plot", () => mountPlot(group4, l.plot));
+        if (l.motion) mark(group4, "motion", () => mountMotion(group4, l, animations, solids2));
       });
       optics2 = makeOptics({
         root,
@@ -49019,14 +49096,14 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
       circuits3.onFrame(() => frames.forEach((fn) => fn()));
       invalidate();
     }
-    function mark(group3, kind, mount) {
-      const before = group3.children.length;
+    function mark(group4, kind, mount) {
+      const before = group4.children.length;
       mount();
-      for (const node of group3.children.slice(before)) node.userData.entity = kind;
+      for (const node of group4.children.slice(before)) node.userData.entity = kind;
     }
-    function addMesh(group3, l, i, o) {
+    function addMesh(group4, l, i, o) {
       const holder = new T2.Group(), rotor2 = new T2.Group();
-      group3.add(holder);
+      group4.add(holder);
       holder.add(rotor2);
       holder.userData.pick = { i, o };
       solids2.set(o.id, holder);
@@ -49041,7 +49118,7 @@ ax.scatter([0,1,-1], [0,2,2], [1.8,1.5,2], color="orange", s=60)`;
           Uint8Array.from(atob(o.model), (c) => c.charCodeAt(0)).buffer,
           "",
           (g4) => {
-            if (!root.children.includes(group3)) return;
+            if (!root.children.includes(group4)) return;
             const obj = g4.scene;
             obj.rotation.x = Math.PI / 2;
             const bounds = new T2.Box3().setFromObject(obj);
