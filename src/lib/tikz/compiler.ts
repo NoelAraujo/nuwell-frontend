@@ -1,5 +1,6 @@
 import { prepareTikzSource, type PreparedTikzSource } from './source';
 import { CacheLru, chaveCompilacaoTikz } from './cache.ts';
+import { svgsEmDisco } from './disco.ts';
 
 const VERSION = '1.6.0';
 const MAX_CACHE_ENTRIES = 40;
@@ -20,6 +21,16 @@ function assetUrl(path: string): string {
   return `${base.replace(/\/$/, '')}/vendor/tikzjax/${path}`;
 }
 
+/** As fontes do SVG compilado. Uma figura vinda do disco precisa delas sem carregar o compilador. */
+function carregarFontes(): void {
+  const href = assetUrl('fonts.min.css');
+  if (document.querySelector(`link[href="${href}"]`)) return;
+  const stylesheet = document.createElement('link');
+  stylesheet.rel = 'stylesheet';
+  stylesheet.href = href;
+  document.head.append(stylesheet);
+}
+
 function loadRuntime(): Promise<void> {
   if (runtimePromise) return runtimePromise;
   runtimePromise = new Promise<void>((resolve, reject) => {
@@ -36,10 +47,7 @@ function loadRuntime(): Promise<void> {
       return;
     }
 
-    const stylesheet = document.createElement('link');
-    stylesheet.rel = 'stylesheet';
-    stylesheet.href = assetUrl('fonts.min.css');
-    document.head.append(stylesheet);
+    carregarFontes();
 
     window.TikzJaxOptions = {
       ...(window.TikzJaxOptions ?? {}),
@@ -58,7 +66,6 @@ function loadRuntime(): Promise<void> {
     script.onerror = () => {
       // Um <script> que já falhou nunca dispara de novo: sem removê-lo, a próxima tentativa o reaproveitaria e penduraria.
       script.remove();
-      stylesheet.remove();
       reject(new Error('Não foi possível carregar o compilador TikZ local.'));
     };
     document.head.append(script);
@@ -175,6 +182,23 @@ async function compileUncached(key: string, prepared: PreparedTikzSource): Promi
   }
 }
 
+async function lerDoDiscoOuCompilar(key: string, prepared: PreparedTikzSource): Promise<string> {
+  const salvo = await svgsEmDisco.obter(key);
+  if (salvo) {
+    try {
+      const svg = sanitizarSvgTikz(salvo);
+      carregarFontes();
+      cache.guardar(key, svg);
+      return svg;
+    } catch {
+      /* entrada estragada: compila de novo e sobrescreve */
+    }
+  }
+  const svg = await compileUncached(key, prepared);
+  void svgsEmDisco.guardar(key, svg);
+  return svg;
+}
+
 /** Returns the cached SVG synchronously when available, avoiding loading flashes on re-renders. */
 export function getCachedTikz(source: string): string | null {
   try {
@@ -201,11 +225,12 @@ export async function compilePreparedTikz(prepared: PreparedTikzSource): Promise
   if (cached) return cached;
   const pending = inFlight.get(key);
   if (pending) return pending;
-  const promise = compileUncached(key, prepared).finally(() => inFlight.delete(key));
+  const promise = lerDoDiscoOuCompilar(key, prepared).finally(() => inFlight.delete(key));
   inFlight.set(key, promise);
   return promise;
 }
 
 export function clearTikzCache(): void {
   cache.limpar();
+  void svgsEmDisco.limpar();
 }
