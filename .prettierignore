@@ -16,3 +16,4 @@ src/lib/block-studio/equacao/graficos/plotly.min.js
 src/lib/blocos/codigo/execucao/vendor
 vite/templates
 src/lib/backend/contratos/liveActivity.contract.ts
+harness

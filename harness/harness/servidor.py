@@ -19,7 +19,7 @@ from .conexao import Conexao
 from .ollama import Cancelamento, Cliente, ErroOllama
 
 PASTA = Path(__file__).resolve().parent.parent
-PORTA = 8765
+PORTA = 8790
 MAX_CORPO = 64 * 1024
 MAX_APRESENTACAO = 32 * 1024 * 1024  # só para /api/aula/carregar
 MAX_PEDIDO = 6000

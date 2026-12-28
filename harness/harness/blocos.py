@@ -1,12 +1,14 @@
 """Ferramentas de montagem de aula: um modelo local altera um deck Nuwell, uma chamada por vez.
 
 Poucas ferramentas genéricas mais atalhos. Os campos de cada bloco saem do próprio
-`vendor/deck.schema.json`, sob demanda, por `descrever_bloco`. Toda mudança só é
+o esquema do editor (`src/lib/deck/esquema.ts`), sob demanda, por `descrever_bloco`. Toda mudança só é
 guardada se o deck inteiro passar em `validar_offline`.
 """
 
 import copy
 import importlib.util
+import os
+import subprocess
 import json
 import re
 import sys
@@ -15,17 +17,33 @@ from pathlib import Path
 
 from . import estilos, precisao
 
-VENDOR = Path(__file__).resolve().parent.parent / 'vendor'
+PROJETO = Path(__file__).resolve().parents[2]
+ESQUEMA_GERADO = PROJETO / 'harness' / 'deck.schema.json'
+
+
+def _gerar_esquema():
+    """O esquema vem do codec do editor a cada partida, para nunca ficar para trás."""
+    codigo = ("import('./src/lib/deck/esquema.ts')"
+              ".then(m => process.stdout.write(JSON.stringify(m.ESQUEMA_REGISTROS)))")
+    try:
+        saida = subprocess.run(['node', '-e', codigo], cwd=PROJETO, capture_output=True, check=True, timeout=60).stdout
+    except (OSError, subprocess.SubprocessError) as erro:
+        raise RuntimeError('Não foi possível ler o esquema do editor. O harness precisa do Node 22 ou mais novo.') from erro
+    provisorio = ESQUEMA_GERADO.with_suffix('.%d.tmp' % os.getpid())
+    provisorio.write_bytes(saida)
+    os.replace(provisorio, ESQUEMA_GERADO)
 
 
 def _carregar_nuwell():
-    spec = importlib.util.spec_from_file_location('nuwell_vendor', VENDOR / 'nuwell.py')
+    spec = importlib.util.spec_from_file_location('nuwell_do_editor', PROJETO / 'vite' / 'templates' / 'nuwell.py')
     modulo = importlib.util.module_from_spec(spec)
     antes, sys.dont_write_bytecode = sys.dont_write_bytecode, True
     try:
         spec.loader.exec_module(modulo)
     finally:
         sys.dont_write_bytecode = antes
+    _gerar_esquema()
+    modulo.ESQUEMA = ESQUEMA_GERADO
     return modulo
 
 
@@ -50,6 +68,7 @@ RESUMOS = {
     'vazado': 'palavra gigante recortada sobre um fundo', 'dinamico': 'fundo animado com título',
     'comparacao': 'antes e depois', 'dispositivo': 'tela em celular ou notebook', 'objeto3d': 'modelo 3D de arquivo',
     'cena3d': 'simulação 3D pronta (física, química, óptica...)', 'fonte': 'código LaTeX cru',
+    'artigo': 'páginas de um artigo com trechos destacados',
 }
 
 # Exemplo mínimo de `dados` de cada tipo. Os testes conferem que todos são aceitos.
@@ -78,6 +97,7 @@ EXEMPLOS = {
     'dispositivo': {'aparelho': 'celular'},
     'objeto3d': {'modelo': {'arquivo': '', 'nome': 'Coração'}},
     'cena3d': {'cena': 'fis-cena-pendulo'},
+    'artigo': {'titulo': 'Artigo da aula'},
     'fonte': {'formato': 'latex', 'codigo': '\\begin{center}Olá\\end{center}', 'motivo': 'Trecho em LaTeX puro.'},
 }
 
@@ -99,6 +119,7 @@ NOTAS = {
     'codigo': 'atividades={"typing":true} pede para os alunos digitarem o código.',
     'dinamico': 'cores só com paleta="custom".',
     'vazado': 'texto com até 3 linhas curtas.',
+    'artigo': 'As páginas são imagens que o professor importa no editor; não invente caminhos, páginas nem destaques.',
 }
 
 CAMPOS_DE_ARQUIVO = ('imagem', 'url', 'arquivo', 'poster')

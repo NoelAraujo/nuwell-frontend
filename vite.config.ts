@@ -4,6 +4,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite';
 import { brotli } from './vite/brotli.ts';
 import { formas3d } from './vite/formas3d.ts';
+import { harness } from './vite/harness.ts';
 import { player3d } from './vite/player3d.ts';
 import { projetos } from './vite/projetos.ts';
 
@@ -119,7 +120,7 @@ export default defineConfig(({ mode }) => {
   return {
     // `projetos()`: a pasta `projetos/<nome>/deck.ndjson` e a API dela (só no dev).
     // `brotli()`: o build sai com `.br` ao lado de cada arquivo de texto, e o preview os serve.
-    plugins: [rotasIniciais(), svelte(), player3d(), formas3d(), projetos(), brotli(), cacheDoServidor()],
+    plugins: [rotasIniciais(), svelte(), player3d(), formas3d(), projetos(), harness(HARNESS), brotli(), cacheDoServidor()],
     define: { __APP_VERSION__: JSON.stringify(VERSAO) },
     // O worker TikZ carrega o núcleo por import() em um chunk separado.
     worker: { format: 'es' },

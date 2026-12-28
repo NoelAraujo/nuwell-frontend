@@ -9,6 +9,7 @@ limitador compartilhado e não abra grupos independentes em paralelo.**
 - Arquivo(s): `npm test -- scripts/sangria.test.mjs`.
 - Filtro: `npm test -- --test-name-pattern='nome' scripts/arquivo.test.mjs`.
 - Tipos/regras: `npm run check` (já protegido).
+- Harness (assistente de IA, Python): `npm run test:harness` (já protegido).
 - Repro ou comando avulso: `./scripts/teste-memoria-limitada.sh node scripts/exemplo.mjs`.
 
 A entrada unificada é `scripts/testes.sh`; o limitador usa **systemd-run**,

@@ -4,7 +4,8 @@ Objetivo: o professor abre uma página local no navegador, pede uma aula a um mo
 Tudo roda na máquina dele. Só biblioteca padrão do Python (3.11+) e HTML/CSS/JS sem dependências nem CDN.
 Textos da interface e mensagens em português do Brasil, com frases completas.
 
-`vendor/nuwell.py` e `vendor/deck.schema.json` são cópias do Nuwell (não editar). `referencia/` é o protótipo que funcionou.
+Vive em `harness/` dentro do nuwell-frontend. A validação usa o `vite/templates/nuwell.py` do editor, e o esquema é gerado de
+`src/lib/deck/esquema.ts` a cada partida (`harness/deck.schema.json`, fora do Git). `npm run dev` liga o harness sozinho.
 
 ## Donos dos arquivos (ninguém edita o do outro)
 - A (blocos): `harness/blocos.py`, `testes/test_blocos.py`
@@ -38,7 +39,7 @@ Corrigir defeitos já vistos: itens de lista numerada não repetem "1."; grafos 
 - `aula` {resumo}      (depois de cada mudança)
 - `fim` {estado: "concluido"|"cancelado"|"erro"|"limite", mensagem}
 
-## HTTP (servidor.py, só em 127.0.0.1, porta 8765 ou --porta)
+## HTTP (servidor.py, só em 127.0.0.1, porta 8790 ou --porta)
 - `GET /` e arquivos de `web/`
 - `GET /api/estado` -> {"ollama": {"ok","url","versao","erro"}, "modelos": [{"nome","tamanho","ferramentas": bool,"pensa": bool}], "execucao": {"id","estado"} | null, "aula": resumo, "fila": {"simultaneas","rodando","esperando"}}
 - `POST /api/execucoes` {pedido, modelo, pensar, temperatura?, contexto?, max_voltas?} -> 201 {"id"} | 409 se já há uma rodando
@@ -60,7 +61,7 @@ execuções rodam ao mesmo tempo; as demais ficam `na-fila` e emitem `fila` {pos
 
 Um pedido novo continua sobre a aula atual. Segurança: recusar Host que não seja 127.0.0.1/localhost e POST com Origin
 estrangeiro ou Content-Type diferente de application/json. URL do Ollama: env OLLAMA_URL, padrão http://127.0.0.1:11434.
-Rodar: `python3 -m harness.servidor`.
+Rodar sozinho: `npm run harness`. Testes: `npm run test:harness`.
 
 ## Conexão, etapas e todos os slides
 

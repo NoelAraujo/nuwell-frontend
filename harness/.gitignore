@@ -1,2 +1,4 @@
 __pycache__/
 projetos/
+deck.schema.json
+*.tmp

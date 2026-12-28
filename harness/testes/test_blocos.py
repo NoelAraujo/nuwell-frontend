@@ -28,7 +28,7 @@ def grade(p, n=0):
 class Tipos(unittest.TestCase):
     def test_todo_tipo_tem_exemplo_aceito(self):
         self.assertEqual(set(TIPOS), set(EXEMPLOS))
-        self.assertEqual(len(TIPOS), 23)
+        self.assertEqual(len(TIPOS), 24)
         for tipo in TIPOS:
             with self.subTest(tipo):
                 p = novo()

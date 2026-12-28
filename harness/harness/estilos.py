@@ -6,9 +6,10 @@ entram opções fixas, sim/não, números e cores.
 
 # Campos que são conteúdo ou identidade, mesmo tendo opções fixas ou sendo números.
 CONTEUDO = {'atividade': {'modalidade', 'indiceCorreto'}, 'figura': {'tipo'}, 'fonte': {'formato'},
-            'titulo': {'tipoVisual'}}
+            'titulo': {'tipoVisual'},
+            'artigo': {'passoInicial'}}
 # Ajustes que só existem junto de um arquivo ou de um modelo já montado.
-PRECISA_DE_MAIS = {'poster_proporcao', 'figuraModelo_dimensao'}
+PRECISA_DE_MAIS = {'poster_proporcao', 'figuraModelo_dimensao', 'figuraTikz_tikzMotor'}
 # Texto livre que é aparência.
 TEXTO_DE_ESTILO = ('cor', 'paleta', 'palette', 'marcador')
 # Grupos cujos ajustes só aparecem quando ligados.

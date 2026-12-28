@@ -9,7 +9,7 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   {
     ignores: [
-      'dist/', 'node_modules/', 'projetos/', 'examples/**/deck.ndjson', 'public/', 'vendor/',
+      'dist/', 'node_modules/', 'harness/', 'projetos/', 'examples/**/deck.ndjson', 'public/', 'vendor/',
       'experimentos/', 'mockups/', 'assets-originais/', 'homepage/', 'agent/', '.nuwell/',
       'test-fixtures/', 'src/lib/block-studio/equacao/graficos/engine.bundle.js', 'src/lib/block-studio/equacao/graficos/plotly.min.js', 'src/lib/blocos/codigo/execucao/vendor/',
     ],

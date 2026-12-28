@@ -140,7 +140,7 @@
     {#if assistente.conexao !== 'pronto'}
       <p class="alerta" data-conexao={assistente.conexao} role="status">
         {#if assistente.conexao === 'verificando'}{txt('Procurando o assistente neste computador.', 'Looking for the assistant on this computer.')}
-        {:else if assistente.conexao === 'sem-harness'}{txt('O harness não está ligado. O editor continua funcionando normalmente. Para usar o assistente, rode: python3 -m harness.servidor', 'The harness is not running. The editor keeps working. To use the assistant, run: python3 -m harness.servidor')}
+        {:else if assistente.conexao === 'sem-harness'}{txt('O harness não está ligado. O editor continua funcionando normalmente. Ele liga junto com npm run dev; para ligar à parte, rode: npm run harness', 'The harness is not running. The editor keeps working. To use the assistant, run: npm run harness')}
         {:else if assistente.conexao === 'sem-ollama'}{assistente.estado?.ollama.erro}
         {:else}{txt('Não há um modelo com ferramentas disponível.', 'There is no model with tool support available.')}{/if}
       </p>

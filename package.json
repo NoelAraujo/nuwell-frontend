@@ -9,6 +9,8 @@
   "type": "module",
   "description": "Editor de slides (mesa de composição) em Svelte 5 + TypeScript",
   "scripts": {
+    "harness": "cd harness && python3 -B -m harness.servidor --raiz ..",
+    "test:harness": "./scripts/teste-memoria-limitada.sh bash -c 'cd harness && python3 -B -m unittest discover -s testes'",
     "dev": "vite",
     "contracts:sync": "node scripts/sincronizar-contratos-codigo.mjs",
     "contracts:check": "bash scripts/teste-memoria-limitada.sh node scripts/sincronizar-contratos-codigo.mjs --check",
