@@ -1,30 +1,13 @@
-// MEMÓRIA: não remover este import. Execute via npm test -- scripts/imagens-externas-browser.test.mjs.
-// systemd-run limita Node + Vite + Chrome; veja docs/TESTES-E-MEMORIA.md.
-import './exigir-limite-memoria.mjs';
-import test from 'node:test';
+// Caso do grupo palco (veio de scripts/imagens-externas-browser.test.mjs).
 import assert from 'node:assert/strict';
-import { mkdtemp } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createServer } from 'vite';
-import { chromium } from 'playwright';
 
-test('IndexedDB real: o deck guardado é pequeno e a leitura devolve o texto idêntico', { timeout: 90000 }, async () => {
-  const raiz = await mkdtemp(join(tmpdir(), 'nuwell-idb-imagens-'));
-  const anterior = process.env.NUWELL_PROJECT_ROOT;
-  process.env.NUWELL_PROJECT_ROOT = raiz;
-  let server, browser;
-  try {
-    server = await createServer({
-      logLevel: 'error',
-      cacheDir: join(raiz, '.vite'),
-      server: { hmr: false, port: 0, host: '127.0.0.1' },
-    });
-    await server.listen();
-    browser = await chromium.launch({ channel: 'chrome', headless: true });
-    const page = await browser.newPage();
-    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/projetos`, { waitUntil: 'networkidle' });
+export const cenarios = {};
+
+export function registrar(caso, grupo) {
+  caso('IndexedDB real: o deck guardado é pequeno e a leitura devolve o texto idêntico', async ({ carregar }) => {
+    const { page } = await carregar('zoom');
+    await page.goto(new URL('/projetos', page.url()).href, { waitUntil: 'networkidle' });
     const imagem = `data:image/png;base64,${randomBytes(400_000).toString('base64')}`;
     const r = await page.evaluate(async (img) => {
       const { BancoNavegador } = await import('/src/lib/projetos/bancoNavegador.ts');
@@ -72,10 +55,5 @@ test('IndexedDB real: o deck guardado é pequeno e a leitura devolve o texto id�
     const asset = r.bruto.assets.find((a) => a.chave.startsWith('idb-teste/imagens/'));
     assert.ok(asset, 'a imagem foi guardada como asset');
     assert.equal(asset.bytes, 400_000);
-  } finally {
-    await browser?.close();
-    await server?.close();
-    if (anterior === undefined) delete process.env.NUWELL_PROJECT_ROOT;
-    else process.env.NUWELL_PROJECT_ROOT = anterior;
-  }
-});
+  });
+}

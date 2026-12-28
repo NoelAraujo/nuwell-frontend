@@ -45,7 +45,9 @@ export function criarGrupo(nome, cenarios) {
     editor = await editorDeTeste(`nuwell-grupo-${nome}-`);
     await writeFile(join(editor.pasta, 'deck.ndjson'), '{"f":"nuwell/deck/1","v":3,"t":"Base"}\n');
     browser = await chromium.launch({ channel: 'chrome', headless: true });
-    grupo.page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+    // Contexto explícito: um caso pode abrir outra aba (ex.: o HTML exportado) com `page.context()`.
+    const contexto = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+    grupo.page = await contexto.newPage();
     grupo.page.on('pageerror', (e) => grupo.erros.push(e.stack || e.message));
     await grupo.page.goto(editor.url, { waitUntil: 'networkidle' });
   });
@@ -66,16 +68,25 @@ export function criarGrupo(nome, cenarios) {
       [editor.projeto, destino],
     );
 
-  /** Abre uma cópia nova do deck do grupo no slide do cenário. Devolve a página. */
-  grupo.abrir = async (cenario, { viewport = { width: 1440, height: 960 } } = {}) => {
-    const indice = nomes.indexOf(cenario);
-    assert.ok(indice >= 0, `cenário desconhecido: ${cenario}`);
-    const { page } = grupo;
+  /** Grava uma cópia intacta do deck num projeto novo (vira `grupo.arquivo`). Devolve o nome dele. */
+  grupo.novaCopia = async () => {
     const projeto = `${editor.projeto}-${++numero}`;
     const pasta = join(editor.pasta, '..', projeto);
     await mkdir(pasta, { recursive: true });
     grupo.arquivo = join(pasta, 'deck.ndjson');
     await writeFile(grupo.arquivo, deck);
+    return projeto;
+  };
+
+  /** Endereço do editor num projeto do grupo. */
+  grupo.url = (projeto) => `${editor.base}/?projeto=${projeto}`;
+
+  /** Abre uma cópia nova do deck do grupo no slide do cenário. Devolve a página. */
+  grupo.abrir = async (cenario, { viewport = { width: 1440, height: 960 } } = {}) => {
+    const indice = nomes.indexOf(cenario);
+    assert.ok(indice >= 0, `cenário desconhecido: ${cenario}`);
+    const { page } = grupo;
+    const projeto = await grupo.novaCopia();
     page.setDefaultTimeout(10_000);
     await page.setViewportSize(viewport);
     for (let i = 0; i < 3 && (await page.locator('dialog[open]').count()); i++) await page.keyboard.press('Escape');
@@ -104,7 +115,7 @@ export function criarGrupo(nome, cenarios) {
     await page.locator('#main-preview [data-block]').first().waitFor();
   };
 
-  grupo.caso = (titulo, corpo) => test(titulo, { timeout: 90_000 }, () => corpo(grupo));
+  grupo.caso = (titulo, corpo) => test(titulo, { timeout: 120_000 }, () => corpo(grupo));
   return grupo;
 }
 

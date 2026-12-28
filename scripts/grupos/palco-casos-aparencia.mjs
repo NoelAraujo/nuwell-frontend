@@ -1,43 +1,6 @@
-// MEMÓRIA: não remover este import. Use npm test -- scripts/aparencia-browser.test.mjs;
-// systemd-run limita toda a árvore a 4 GiB, sem swap. Ver docs/TESTES-E-MEMORIA.md.
-import './exigir-limite-memoria.mjs';
-import test from 'node:test';
+// Caso do grupo palco (veio de scripts/aparencia-browser.test.mjs).
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { createServer } from 'vite';
-import { chromium } from 'playwright';
-
-const DECK =
-  [
-    { f: 'nuwell/deck/1', v: 3, t: 'Fase 1 — aparência por bloco' },
-    {
-      i: 's0000001',
-      T: 'slide',
-      d: { categoria: 'TESTE', rodape: '', cantosRetos: false },
-      g: { base: 'coluna', colunas: [1], linhas: [1, 1], areas: [['title'], ['intro']], rolagem: true },
-    },
-    { i: 'title', T: 'titulo', d: { titulo: 'Título original', subtitulo: 'Subtítulo de teste' } },
-    { i: 'intro', T: 'texto', d: { texto: 'Parágrafo de teste para a aparência.' } },
-  ]
-    .map((item) => JSON.stringify(item))
-    .join('\n') + '\n';
-
-async function launchBrowser() {
-  try {
-    return await chromium.launch({ channel: 'chrome', headless: true });
-  } catch {
-    for (const executablePath of ['/usr/bin/chromium-browser', '/usr/bin/chromium', '/usr/bin/google-chrome']) {
-      try {
-        return await chromium.launch({ executablePath, headless: true, args: ['--no-sandbox'] });
-      } catch {
-        /* tenta o próximo */
-      }
-    }
-    throw new Error('Chrome/Chromium não encontrado para o teste de navegador.');
-  }
-}
+import { readFile } from 'node:fs/promises';
 
 async function waitFor(fn, label, timeout = 8000) {
   const end = Date.now() + timeout;
@@ -58,34 +21,25 @@ async function waitFor(fn, label, timeout = 8000) {
 // A aparência do bloco se ajusta pelo estúdio ("Configurar bloco"): cores e alinhamento
 // vão para `aparencia` no nível do bloco (nunca dentro de `d`), o palco desenha, o desfazer
 // tira e o refazer devolve, o autossave grava, o F5 mantém e a cópia herda.
-test('aparência por bloco: o estúdio aplica, renderiza, desfaz, persiste e duplica', { timeout: 90000 }, async () => {
-  const root = await mkdtemp(join(tmpdir(), 'nuwell-aparencia-'));
-  const previous = process.env.NUWELL_PROJECT_ROOT;
-  process.env.NUWELL_PROJECT_ROOT = root;
-  let server, browser;
-  try {
-    await mkdir(join(root, 'projetos', 'demo'), { recursive: true });
-    const deckPath = join(root, 'projetos', 'demo', 'deck.ndjson');
-    await writeFile(deckPath, DECK);
-    server = await createServer({
-      logLevel: 'error',
-      cacheDir: join(root, '.vite'),
-      server: { hmr: false, port: 0, host: '127.0.0.1' },
-    });
-    await server.listen();
-    browser = await launchBrowser();
-    const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
-    const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    const abrirPagina = async () => {
-      await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/?projeto=demo`, {
-        waitUntil: 'networkidle',
-      });
-      await page.locator('#main-preview [data-block="intro"]').waitFor();
-      if ((await page.locator('#slide-estrutura-trigger').getAttribute('aria-pressed')) === 'true')
-        await page.locator('#slide-estrutura-trigger').click();
-    };
-    await abrirPagina();
+
+export const cenarios = {
+  aparencia: {
+    d: { categoria: 'TESTE', rodape: '', cantosRetos: false },
+    g: { base: 'coluna', colunas: [1], linhas: [1, 1], areas: [['title'], ['intro']], rolagem: true },
+    blocos: [
+      { i: 'title', T: 'titulo', d: { titulo: 'Título original', subtitulo: 'Subtítulo de teste' } },
+      { i: 'intro', T: 'texto', d: { texto: 'Parágrafo de teste para a aparência.' } },
+    ],
+  },
+};
+
+export function registrar(caso, grupo) {
+  caso('aparência por bloco: o estúdio aplica, renderiza, desfaz, persiste e duplica', async ({ carregar }) => {
+    const { page, irParaOSlide } = await carregar('aparencia', { viewport: { width: 1440, height: 960 } });
+    const deckPath = grupo.arquivo;
+    const errors = grupo.erros;
+    if ((await page.locator('#slide-estrutura-trigger').getAttribute('aria-pressed')) === 'true')
+      await page.locator('#slide-estrutura-trigger').click();
 
     const deck = async () => {
       const texto = await page.evaluate(async () => {
@@ -191,6 +145,7 @@ test('aparência por bloco: o estúdio aplica, renderiza, desfaz, persiste e dup
     );
     assert.ok(salvo.includes('"Parágrafo de teste para a aparência."'));
     await page.reload({ waitUntil: 'networkidle' });
+    await irParaOSlide();
     await page.locator('#main-preview [data-block="intro"]').waitFor();
     assert.deepEqual((await bloco('intro')).aparencia, esperado);
     const depoisDoF5 = await estilo('intro');
@@ -211,11 +166,5 @@ test('aparência por bloco: o estúdio aplica, renderiza, desfaz, persiste e dup
     assert.equal(estiloCopia.fundo, '#00ff00');
 
     assert.deepEqual(errors, []);
-  } finally {
-    await browser?.close();
-    await server?.close();
-    if (previous === undefined) delete process.env.NUWELL_PROJECT_ROOT;
-    else process.env.NUWELL_PROJECT_ROOT = previous;
-    await rm(root, { recursive: true, force: true });
-  }
-});
+  });
+}

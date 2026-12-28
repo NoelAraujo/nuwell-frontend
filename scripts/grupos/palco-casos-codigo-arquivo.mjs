@@ -1,39 +1,25 @@
-// MEMÓRIA: não remover este import. Execute via npm test -- scripts/codigo-arquivo-browser.test.mjs.
-import './exigir-limite-memoria.mjs';
-import test from 'node:test';
+// Caso do grupo palco (veio de scripts/codigo-arquivo-browser.test.mjs).
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { editorDeTeste } from './editor-de-teste.mjs';
-import { chromium } from 'playwright';
 
-test('bloco de código: carregar arquivo pelo botão e arrastando', { timeout: 120000 }, async () => {
-  const editor = await editorDeTeste('nuwell-codigo-arquivo-');
-  const registros = [
-    { f: 'nuwell/deck/1', v: 3, t: 'Código' },
-    {
-      i: 's0000001',
-      T: 'slide',
-      d: { categoria: 'Código', rodape: '' },
-      g: { base: 'coluna', areas: [['c']], linhas: [1], colunas: [1], rolagem: true },
-    },
-    { i: 'c', T: 'codigo', d: { codigo: 'x = 0\n', linguagem: 'javascript' } },
-  ];
-  let browser;
-  try {
-    await writeFile(join(editor.pasta, 'deck.ndjson'), registros.map((r) => JSON.stringify(r)).join('\n') + '\n');
-    browser = await chromium.launch({ channel: 'chrome', headless: true });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
-    const erros = [];
-    page.on('pageerror', (e) => erros.push(e.stack || e.message));
-    await page.goto(editor.url, { waitUntil: 'networkidle' });
-    await page.locator('#main-preview [data-block="c"] .deck-code-frame').waitFor();
-    await page.evaluate(async () => {
+export const cenarios = {
+  codigoArquivo: {
+    d: { categoria: 'Código', rodape: '' },
+    g: { base: 'coluna', areas: [['arq']], linhas: [1], colunas: [1], rolagem: true },
+    blocos: [{ i: 'arq', T: 'codigo', d: { codigo: 'x = 0\n', linguagem: 'javascript' } }],
+  },
+};
+
+export function registrar(caso, grupo) {
+  caso('bloco de código: carregar arquivo pelo botão e arrastando', async ({ carregar }) => {
+    const { page, slide } = await carregar('codigoArquivo', { viewport: { width: 1440, height: 960 } });
+    const erros = grupo.erros;
+    await page.locator('#main-preview [data-block="arq"] .deck-code-frame').waitFor();
+    await page.evaluate(async (slide) => {
       const { estadoEstudio } = await import('/src/lib/state/editorStudio.svelte.ts');
-      estadoEstudio.abrir(1, 'c');
+      estadoEstudio.abrir(slide, 'arq');
       estadoEstudio.modo = 'todas';
       estadoEstudio.ferramentaAtiva = 'editCode';
-    });
+    }, slide);
     const dialog = page.locator('dialog.generic-studio[open]');
     const campo = dialog.locator('textarea[data-k="codigo"]');
     await campo.waitFor();
@@ -76,8 +62,5 @@ test('bloco de código: carregar arquivo pelo botão e arrastando', { timeout: 1
     await page.waitForTimeout(500);
     assert.equal(await campo.inputValue(), 'console.log(1);\n');
     assert.deepEqual(erros, []);
-  } finally {
-    await browser?.close();
-    await editor.fechar();
-  }
-});
+  });
+}

@@ -20,7 +20,7 @@ bloco (vazado, linha do tempo) ou um teto em `cqmin`/`cqh` (cenas 3D, dispositiv
 
 A opção global **"Texto pode passar do tamanho do bloco"** (`contentScale.conteudoPodePassar`, gravada em
 `cfg.conteudoPodePassar`, desligada por padrão) devolve o crescimento, menos onde o teto é em `cqmin`/`cqh`.
-Provas: `scripts/blocos-livres-zoom-browser.test.mjs` e `scripts/blocos-texto-satura-browser.test.mjs`.
+Provas: `scripts/grupos/palco-casos-livres-zoom.mjs` (roda em `scripts/grupos/palco.test.mjs`) e `scripts/blocos-texto-satura-browser.test.mjs`.
 
 Implementação: `src/lib/actions/limitarConteudo.ts` e `src/lib/actions/encaixe/`.
 Prova: `scripts/tipografia-browser.test.mjs` verifica as duas metades da regra (sem encolher com a
