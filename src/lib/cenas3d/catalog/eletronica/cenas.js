@@ -271,26 +271,31 @@ const zener = cena('zener', 'Zener regulando', 'A saída fica perto de 5,1 V', (
 
 const escopo = (part, x, params, y = 150) => part('elx-osciloscopio', { x, y, params });
 
-const rc = cena('rc', 'Carga e descarga RC', 'Capacitor no osciloscópio', ({ part, step }) => {
+const rc = cena('rc', 'Carga e descarga RC', 'Capacitor no osciloscópio', ({ part, pin, step }) => {
   const p = protoboard(part);
   const g = bancada(part, 'gerador', -325, 275, { params: { forma: 'square', freq: 100, faixa: '1', vpp: 5, offset: 2.5 } });
   const o = bancada(part, 'osciloscopio', 125, 275, { params: { tdiv: '0.002', vdiv1: '2', pos1: 0.5, vdiv2: '2', pos2: -3, nivel: 2.5 } });
   const r = p.entre('elx-resistor', 'd7', 'd15', { params: { R: 1000 } });
-  p.entre('elx-capacitor-poliester', 'c15', 'c23', { params: { C: 1000 } });
+  const c = p.entre('elx-capacitor-poliester', 'c15', 'c23', { params: { C: 1000 } });
+  pin('R · 1 kΩ', r, [0, 0, 16], [0, 95], '#087F78', [0]);
+  pin('C · 1 µF', c, [0, 0, 16], [0, -100], '#6346A5', [0]);
   p.fio(VERMELHO, g.pos, 'a7');
   p.fio(PRETO, g.neg, '-T4');
   p.fio(PRETO, 'a23', '-T23');
   p.fio(AMARELO, o.ch1, 'b7');
   p.fio(AZUL, o.ch2, 'a15');
   p.fio(PRETO, o.gnd, '-T27');
-  step('Onda quadrada no RC', vista(95), [], { note: 'O gerador liga e desliga 5 V, 100 vezes por segundo.' });
-  step('Carga e descarga', vista(150, [-0.22, 0.2], 40), [], {
-    note: 'CH1 é a entrada; CH2, o capacitor, sobe e desce em curva.',
-    badge: 'τ = RC = 1 ms',
+  step('Onda quadrada no RC', vista(280, [0.04, 0.03], 18), [], {
+    note: 'Siga os fios. O amarelo leva a entrada ao CH1. Qual tensão o fio azul leva ao CH2?',
   });
-  step('Resistor maior', vista(150, [-0.22, 0.2], 40), [[r, { R: 4700 }]], {
-    note: 'Agora a meia onda acaba antes de o capacitor encher.',
-    badge: 'τ = 4,7 ms',
+  const tela = vista(220, [-0.14, 0.38], 70);
+  step('Carga e descarga', tela, [], {
+    note: 'CH1 mostra a entrada. CH2 mede a tensão no capacitor. Qual curva demora mais para subir?',
+    badge: '$\\tau=RC=1\\,\\mathrm{ms}$',
+  });
+  step('Resistor maior', tela, [[r, { R: 4700 }]], {
+    note: 'Com $4{,}7\\,\\mathrm{k}\\Omega$, leia o mínimo e o máximo de CH2 nos ciclos seguintes.',
+    badge: '$\\tau=4{,}7\\,\\mathrm{ms}$',
   });
 });
 

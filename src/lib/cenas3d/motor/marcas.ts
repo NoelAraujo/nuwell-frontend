@@ -1,3 +1,4 @@
+import { escreverAnotacao, textoParaCaptura } from '../anotacao.ts';
 import type { BufferGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { T, vec } from '../three.js';
 import { EFEITOS_DE_FLUXO, type AncoraCena, type MarcaCena } from '../tipos.ts';
@@ -64,7 +65,7 @@ const ESPESSURAS = [1, 3, 6];
 const OPACIDADES = [1, 0.23, 0.075];
 const VOLTA_DO_PULSO_MS = 2400;
 /** Letra dos pins (px): acompanha a cena, sem ficar ilegível num bloco pequeno nem enorme num grande. */
-const letraDoPin = (ampliacao: number) => Math.max(13, Math.min(28, 14 * ampliacao));
+const letraDoPin = (ampliacao: number) => Math.max(13, Math.min(36, 17 * ampliacao));
 
 function malha(rig: Group, geometria: BufferGeometry, cor: string | number, opacidade = 1) {
   const m = new T.Mesh(
@@ -210,7 +211,7 @@ export function criarMarcas(
         const cartao = document.createElement('div');
         guia.className = 'cena3d-guia';
         cartao.className = 'cena3d-pin';
-        cartao.textContent = marca.text || 'Anotação';
+        escreverAnotacao(cartao, marca.text || 'Anotação');
         guia.hidden = cartao.hidden = true;
         camadaPins.append(guia, cartao);
         pins.push({ indice, marca, cartao, guia, pos: null });
@@ -230,7 +231,7 @@ export function criarMarcas(
       ctx.textBaseline = 'middle';
       for (const { marca, cartao } of pins) {
         const ancora = caminho(marca)[0];
-        const linhas = quebrarLinhas(ctx, cartao.textContent ?? '', fonte * (LARGURA_DO_PIN_EM - 2));
+        const linhas = quebrarLinhas(ctx, textoParaCaptura(cartao), fonte * (LARGURA_DO_PIN_EM - 2));
         const w = Math.max(...linhas.map((l) => ctx.measureText(l).width)) + fonte * 2;
         const h = fonte * (0.8 + 1.3 * linhas.length);
         const pos = ancora && noEtapa(marca, estado.etapa) && posicionar(marca, ancora, estado, [w, h]);

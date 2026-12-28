@@ -3,7 +3,7 @@ import { definirOrientacao, orientacao } from '../vista.js';
 import type { VistaMotor } from './enquadramento.ts';
 
 const ZOOM_MINIMO = 40;
-const ZOOM_MAXIMO = 280;
+const ZOOM_MAXIMO = 400;
 
 export interface OpcoesCamera {
   /** Vista atual: a câmera escreve aqui. */

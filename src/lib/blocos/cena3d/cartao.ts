@@ -1,3 +1,4 @@
+import { escreverAnotacao } from '../../cenas3d/anotacao.ts';
 import './cartao.css';
 
 export interface ConteudoDoCartao {
@@ -26,7 +27,7 @@ const ONDAS = {
 function novo(tag: string, classe: string, texto = ''): HTMLElement {
   const el = document.createElement(tag);
   if (classe) el.className = classe;
-  el.textContent = texto;
+  escreverAnotacao(el, texto);
   return el;
 }
 

@@ -11,7 +11,7 @@
   border: 1px solid #c9d1e4;
   border-radius: var(--radius-control);
   box-shadow: 0 8px 28px #10275433;
-  font-size: calc(clamp(14px, 2.6cqmin, 28px) * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
+  font-size: calc(clamp(14px, 3.2cqmin, 40px) * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
   line-height: 1.45;
   text-align: left;
   pointer-events: none;
@@ -21,7 +21,7 @@
 .cena3d-cartao.satura {
   max-height: 60cqh;
   font-size: min(
-    calc(clamp(14px, 2.6cqmin, 28px) * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)),
+    calc(clamp(14px, 3.2cqmin, 40px) * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1)),
     max(14px, 5cqmin)
   );
 }
