@@ -9,6 +9,8 @@ const modulos = {
   mecanica: () => import('./catalog/mecanica.js'),
   eletrica: () => import('./catalog/eletrica.js'),
   optica: () => import('./catalog/optica.js'),
+  eletronica: () => import('./catalog/eletronica.js'),
+  computacao: () => import('./catalog/computacao.js'),
   matematica: () => import('./catalog/matematica.js'),
   formas: () => import('./catalog/formas.js'),
 };

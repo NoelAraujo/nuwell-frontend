@@ -376,7 +376,9 @@ function makeKit(root) {
     const map = new T.CanvasTexture(canvas);
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = 4;
-    return { ctx: canvas.getContext('2d'), map };
+    // Raster na CPU: subir para a GPU um canvas acelerado redesenhado várias vezes por segundo (tela do
+    // osciloscópio) custava dezenas de ms por vez.
+    return { ctx: canvas.getContext('2d', { willReadFrequently: true }), map };
   }
   /** Texto que sempre encara a câmera e fica visível por cima da peça. `.write(text)` troca o texto. */
   function label(text, at, { size = 11, color = '#172338', plate = true, to } = {}) {
@@ -559,6 +561,10 @@ function makeKit(root) {
   function onLight(fn) {
     root.userData.onLight = fn;
   }
+  /** Recebe tensões, correntes e potência da peça a cada quadro simulado (src/circuits/CONTRATO.md). */
+  function onCircuit(fn) {
+    root.userData.onCircuit = fn;
+  }
   return {
     T,
     vec,
@@ -586,6 +592,7 @@ function makeKit(root) {
     panel,
     chart,
     onLight,
+    onCircuit,
   };
 }
 

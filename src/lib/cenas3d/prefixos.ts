@@ -9,6 +9,8 @@ export const DISCIPLINA_DO_PREFIXO: Readonly<Record<string, IdDisciplina>> = {
   mec: 'mecanica',
   ele: 'eletrica',
   opt: 'optica',
+  elx: 'eletronica',
+  cpt: 'computacao',
   mat: 'matematica',
   for: 'formas',
 };

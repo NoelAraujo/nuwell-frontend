@@ -6,6 +6,8 @@ export const DISCIPLINAS = [
   'mecanica',
   'eletrica',
   'optica',
+  'eletronica',
+  'computacao',
   'matematica',
   'formas',
 ] as const;
@@ -35,7 +37,10 @@ export interface DefinicaoPeca {
   words?: string;
   icon: string;
   params?: ParametroPeca[];
-  readings?: (valores: Valores, luz?: unknown) => [rotulo: string, valor: string][];
+  /** Só na eletrônica: terminais e elementos da peça (circuits/CONTRATO.md). */
+  circuit?: (valores: Valores, objeto?: unknown) => unknown;
+  /** `recebido`: a luz que chegou (óptica) ou o estado elétrico da peça (circuits/CONTRATO.md). */
+  readings?: (valores: Valores, recebido?: unknown) => [rotulo: string, valor: string][];
   model?: string | ((valores: Valores) => string);
   color?: string;
   size?: number;
