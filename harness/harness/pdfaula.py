@@ -13,7 +13,8 @@ import unicodedata
 from collections import Counter
 from pathlib import Path
 
-from . import pdfdesenho, pdfpassos
+from . import pdfdesenho, pdfmat, pdfpassos
+from . import pdfrico
 from .ollama import Cancelado, ErroOllama
 
 MAX_PDF = 24 * 1024 * 1024
@@ -43,6 +44,14 @@ def _palavras(texto):
 
 # --- leitura ----------------------------------------------------------------
 
+# Fontes Symbol e Wingdings chegam como caracteres de uso privado, que na tela viram quadradinhos.
+_SIMBOLOS = str.maketrans({chr(0xf000 + c): v for c, v in {
+    0x44: 'Δ', 0x64: 'δ', 0x61: 'α', 0x62: 'β', 0x67: 'γ', 0x70: 'π', 0x71: 'θ', 0x6c: 'λ', 0x6d: 'μ', 0x72: 'ρ',
+    0x73: 'σ', 0x77: 'ω', 0x57: 'Ω', 0x53: 'Σ', 0xae: '→', 0xe0: '→', 0xde: '⇒', 0xab: '↔', 0x3d: '=', 0x2b: '+',
+    0x2d: '−', 0xb1: '±', 0xb3: '≥', 0xa3: '≤', 0xb9: '≠', 0xbb: '≈', 0xb4: '×', 0xd7: '·', 0xb0: '°', 0xa5: '∞',
+    0xb7: '•', 0xa7: '▪', 0xd8: '▶', 0xfc: '✓'}.items()})
+
+
 def _posicoes(pdf, pasta):
     """Imagens e linhas de texto de cada página e onde estão, em frações da página."""
     _rodar('pdftohtml', '-xml', '-nodrm', '-q', str(pdf), str(pasta / 'x'))
@@ -64,11 +73,11 @@ def _posicoes(pdf, pasta):
         textos = linhas[int(topo['number'])] = []
         for t in re.finditer(r'<text ([^>]*)>(.*?)</text>', trecho):
             a = dict(re.findall(r'(\w+)="([\d.-]+)"', t[1]))
-            dito = html.unescape(re.sub(r'<[^>]+>', '', t[2])).strip()
+            dito = html.unescape(re.sub(r'<[^>]+>', '', t[2])).translate(_SIMBOLOS).strip()
             if dito:
                 x, y = float(a['left']) / largura, float(a['top']) / altura
                 familia, cor = fontes.get(a.get('font'), ('', '#000000'))
-                mono = bool(re.search(r'mono|courier|consol|cmtt|typewriter', familia, re.I))
+                mono = bool(re.search(r'mono|courier|consol|cmtt|typewriter|txtt|xbtt|xtt|sftt|inconsolata', familia, re.I))
                 textos.append({'corpo': float(a['height']) / altura, 'x0': x, 'y0': y,
                                'x1': x + float(a['width']) / largura, 'y1': y + float(a['height']) / altura,
                                'texto': dito, 'mono': mono,
@@ -77,6 +86,17 @@ def _posicoes(pdf, pasta):
 
 
 _EXPOENTES = str.maketrans('0123456789+-n', '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ')
+_INDICES = str.maketrans('0123456789+-', '₀₁₂₃₄₅₆₇₈₉₊₋')
+
+
+def _deslocado(f, atual):
+    """Índice ou expoente: pedaço curto, menor que a linha e acima ou abaixo da base dela."""
+    if atual['mono'] or f['mono'] or len(f['texto']) > 3 or f['corpo'] >= .85 * atual['corpo']:
+        return f['texto']
+    baixo = (f['y0'] + f['corpo']) - (atual['y0'] + atual['corpo'])
+    if baixo > .08 * atual['corpo']:
+        return f['texto'].translate(_INDICES)
+    return f['texto'].translate(_EXPOENTES) if baixo < -.2 * atual['corpo'] else f['texto']
 
 
 def juntar(fragmentos):
@@ -95,8 +115,7 @@ def juntar(fragmentos):
         for f in sorted(fileira, key=lambda f: f['x0']):
             if atual and f['x0'] - atual['x1'] < .04:
                 folga = f['x0'] - atual['x1']
-                expoente = f['corpo'] < .8 * atual['corpo'] and f['y0'] <= atual['y0'] + .005
-                dito = f['texto'].translate(_EXPOENTES) if expoente else f['texto']
+                dito = _deslocado(f, atual)
                 atual.update(texto=atual['texto'] + (' ' if folga > .006 else '') + dito,
                              trechos=atual['trechos'] + [((' ' if folga > .006 else '') + dito, *f['trechos'][0][1:])], x1=max(atual['x1'], f['x1']),
                              y1=max(atual['y1'], f['y1']), mono=atual['mono'] and f['mono'],
@@ -175,6 +194,18 @@ def _manchas(pontos, largura):
         yield mancha
 
 
+def _faixas_de_titulo(tinta):
+    """Pontos das faixas cheias no alto da página: fundo de título é tema, não desenho."""
+    w, h, pontos = tinta
+    fora = set()
+    for mancha in _manchas(pontos, w):
+        xs, ys = [i % w for i in mancha], [i // w for i in mancha]
+        largura, altura = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+        if min(ys) < .2 * h and largura > .3 * w and altura < .3 * h and len(mancha) > .55 * largura * altura:
+            fora.update(mancha)
+    return fora
+
+
 def desenho(tinta, linhas, fixos=frozenset()):
     """Caixa do que há de desenhado fora do texto, ou None."""
     w, h, pontos = tinta
@@ -191,7 +222,8 @@ def desenho(tinta, linhas, fixos=frozenset()):
     if len(xs) < 40:
         return None
     tracos = (min(xs) / w, min(ys) / h, (max(xs) + 1) / w, (max(ys) + 1) / h)
-    if tracos[2] - tracos[0] < .12 or tracos[3] - tracos[1] < .1:
+    largo, alto = tracos[2] - tracos[0], tracos[3] - tracos[1]
+    if largo < .12 or alto < .1 and not (alto >= .045 and largo >= .4):
         return None
     # Rótulos curtos colados nos traços (cabeçalho de matriz, nome de vértice) fazem parte do desenho.
     caixa = tracos
@@ -225,6 +257,17 @@ def aparar(caixa, linhas):
     return (max(x0 - .012, 0), topo, min(x1 + .012, 1), base)
 
 
+def _apagou_desenho(p, q):
+    """O desenho da página não está na seguinte: ela não é um passo de animação dela."""
+    a, b = p.get('tinta'), q.get('tinta')
+    if not (a and b and p['figura']):
+        return False
+    largura, pontos = a[0], b[2]
+    vizinhos = (0, -1, 1, -largura, largura)
+    sumiram = sum(not any(i + v in pontos for v in vizinhos) for i in a[2])
+    return sumiram > max(.12 * len(a[2]), 80)
+
+
 def _sem_repetidas(paginas):
     """Animação do Beamer vira uma página por passo: fica só a última, a completa."""
     # Compara as linhas já sem cabeçalho e rodapé, que trazem o número da página.
@@ -236,7 +279,8 @@ def _sem_repetidas(paginas):
         seguinte = paginas[i + 1] if i + 1 < len(paginas) else None
         if seguinte and p['linhas'] and seguinte['linhas'] and not dizeres[i] - dizeres[i + 1] \
                 and any(l['texto'] == seguinte['linhas'][0]['texto'] for l in p['linhas']) \
-                and not (p['figura'] and not seguinte['figura']) and len(p['nativos']) <= len(seguinte['nativos']):
+                and not (p['figura'] and not seguinte['figura']) and len(p['nativos']) <= len(seguinte['nativos']) \
+                and not _apagou_desenho(p, seguinte):
             continue
         saida.append(p)
     return saida
@@ -271,6 +315,17 @@ def _nativos(pdf, pasta, n, fragmentos):
     svg = pasta / ('v%d.svg' % n)
     _rodar('pdftocairo', '-svg', '-f', str(n), '-l', str(n), str(pdf), str(svg))
     return pdfdesenho.reconhecer(svg.read_text('utf-8', 'replace'), palavras(fragmentos))
+
+
+def _sem_numeracao(fragmentos):
+    """Número de linha à esquerda do programa não faz parte dele."""
+    mono = [f for f in fragmentos if f['mono'] and not f['texto'].isdigit()]
+    if len(mono) < 3:
+        return fragmentos
+    margem = min(f['x0'] for f in mono)
+    topo, base = min(f['y0'] for f in mono), max(f['y1'] for f in mono)
+    return [f for f in fragmentos if not (re.fullmatch(r'\d{1,2}', f['texto']) and f['x1'] <= margem + .005
+                                          and topo - .02 < f['y0'] < base + .02)]  # linha em branco também é numerada
 
 
 def _marcador_I(paginas):
@@ -346,7 +401,10 @@ def ler(pdf, pasta):
     for n in range(1, total + 1):
         texto = textos[n - 1] if n <= len(textos) else ''
         _repor_ligaduras(texto, linhas_de.get(n, []))
-        texto = _com_ligaduras(texto)
+        texto = _com_ligaduras(texto).translate(_SIMBOLOS)
+        # Texto fora da página ou ilegível de tão pequeno é lixo invisível no original.
+        linhas_de[n] = _sem_numeracao([l for l in linhas_de.get(n, [])
+                                       if -.01 < l['y0'] < .99 and l['x0'] < .99 and l['corpo'] >= .015])
         caixas = [c for c in imagens.get(n, []) if tuple(round(v, 2) for v in c) not in fixas]
         inteira = any((c[2] - c[0]) * (c[3] - c[1]) > .6 for c in caixas)
         # Título digitado acima da imagem: é um slide de figura, não uma página escaneada.
@@ -359,17 +417,23 @@ def ler(pdf, pasta):
         tapados = juntas + [{'x0': g['caixa'][0], 'y0': g['caixa'][1], 'x1': g['caixa'][2], 'y1': g['caixa'][3],
                              'texto': 'desenho'} for g in nativos]
         tapados += [{'x0': m[0], 'y0': m[1], 'x1': m[2], 'y1': m[3], 'texto': 'moldura'} for m in molduras]
-        figura = desenho(tintas[n], tapados, fixos) if n in tintas and not escaneada else None
+        faixas = _faixas_de_titulo(tintas[n]) if n in tintas and not escaneada else set()
+        figura = desenho(tintas[n], tapados, fixos | faixas) if n in tintas and not escaneada else None
         for c in [] if escaneada else caixas:  # fotografia clara quase não deixa tinta
             figura = _unir(figura, c) if figura else c
         if figura:
             figura = aparar(figura, tapados)
         if figura and nativos and min(figura[2] - figura[0], figura[3] - figura[1]) < .15:
             figura = None  # risco ou rótulo solto ao lado do desenho já reconhecido: o texto dele segue no slide
+        codigos = [l for l in juntas if l['mono']]
+        if figura and len(codigos) >= 3 and figura[1] >= min(l['y0'] for l in codigos) - .06 \
+                and figura[3] <= max(l['y1'] for l in codigos) + .06:
+            figura = None  # numeração ou fundo do próprio programa, que já vai no bloco de código
         paginas.append({'linhas': juntas, 'figura': figura, 'nativos': nativos, 'molduras': molduras, 'n': n,
                         'texto': re.sub(r'[ \t]{3,}', '  ', texto).strip(),
                         'titulo': linhas[0] if linhas else '',
-                        'escaneada': escaneada})
+                        'escaneada': escaneada, 'tinta': None if n not in tintas else
+                        (tintas[n][0], tintas[n][1], tintas[n][2] - faixas - fixos)})
     _marcador_I(paginas)
     _papeis_das_cores(paginas)
     # Rodapé do tema: número da página ou o mesmo texto na maioria delas, só nas margens.
@@ -380,6 +444,7 @@ def ler(pdf, pasta):
             re.fullmatch(r'[\d\s/|-]+', l['texto'])
             or (total >= 5 and iguais[_sem_numero(l)] > total * .5)))]
     pdfpassos.marcar(paginas)
+    pdfmat.marcar(paginas, lambda n: _rodar('pdffonts', '-f', str(n), '-l', str(n), str(pdf)))
     return _sem_repetidas(paginas)
 
 
@@ -591,6 +656,11 @@ def partes(pagina):
                 or alto['corpo'] > max(l['corpo'] for l in corpo[1:]) + .003:
             titulo = alto['texto']
             corpo.remove(alto)
+            resto = corpo[0] if corpo else None
+            if resto and _PENDENTE.search(titulo) and abs(resto['corpo'] - alto['corpo']) < .006 \
+                    and resto['y0'] - alto['y1'] < .6 * alto['corpo']:
+                titulo += ' ' + resto['texto']
+                corpo.remove(resto)
     saida = {'titulo': titulo, 'graficos': graficos, 'fonte': fonte, 'acima': corpo, 'lado': [], 'abaixo': [],
              'direita': True}
     if not graficos:
@@ -671,7 +741,7 @@ def _sem_inicio(trechos, n):
 
 
 # "fiel" repete a ordem e o empilhamento do professor; "melhorado" pode reorganizar e pôr o exemplo em caixa.
-MODOS = ('fiel', 'melhorado')
+MODOS = ('fiel', 'melhorado', 'aula')
 
 
 def com_molduras(linhas, molduras, base, modo='melhorado'):
@@ -695,7 +765,7 @@ def com_molduras(linhas, molduras, base, modo='melhorado'):
 
 
 _CODIGO = re.compile(r'^(?!•).*[()=\]].*;\s*$|[{}]\s*$|^\s*[{}]|^\s*(int|char|float|link)\b.*;\s*$|←|^\s*(while|for|if|else|return|void|int|public|private|static)\b.*[()]'
-                     r'|^\s*\d{1,2}\s+(para|enquanto|se|senão|então|devolva)\b')
+                     r'|^\s*\d{1,2}\s+(para|enquanto|se|senão|então|devolva)\b|^\s*(def|for|while|if|elif|else)\b.*:\s*$')
 
 
 def _fileiras(linhas):
@@ -740,7 +810,8 @@ def _trechos_de_codigo(linhas):
 
 def _bloco_de_codigo(linhas):
     dito = codigo(linhas)
-    linguagem = 'java' if re.search(r'\b(public|private|static|boolean)\b|\bnew \w+[<(\[]|\b\w+\.\w+\(.*\)', dito) else \
+    linguagem = 'python' if re.search(r'(?m)^\s*(def |elif |for \w+ in |import \w+$)|^\s*(if|else|while)\b.*:\s*$|\bprint\(', dito) \
+        and not re.search(r'[{};]\s*$', dito, re.M) else 'java' if re.search(r'\b(public|private|static|boolean)\b|\bnew \w+[<(\[]|\b\w+\.\w+\(.*\)', dito) else \
         'c' if re.search(r'\bvoid\b|->|\bint \w+;', dito) else 'text'
     return 'codigo', {'linguagem': linguagem, 'codigo': dito}
 
@@ -988,6 +1059,48 @@ class Escritor:
         self.projeto.executar('configurar_slide', {'notes': 'Páginas %d a %d do PDF: %s passo a passo, no bloco de grafos.\n%s'
                                                    % (*s['paginas'], s['dados']['algoritmo'], pagina['texto'][:3000])})
 
+    def matematica(self, s, pagina, manchas):
+        """Slide pelos blocos que o modelo leu da página."""
+        slide = self._novo(s['titulo'], pagina)
+        titulo = list(slide['blocos'])
+        textos, figuras = [], []
+        for tipo, conteudo in s['blocos']:
+            if tipo == 'figura':
+                figuras += self._figura(slide, pagina, pdfmat.ajustar_figura(conteudo, manchas))
+                continue
+            dados = {'linguagem': conteudo[0], 'codigo': conteudo[1]} if tipo == 'codigo' else \
+                {'cabecalhos': conteudo[0], 'linhas': conteudo[1]} if tipo == 'tabela' else \
+                {'texto': conteudo} if tipo == 'texto' else {'itens': conteudo, 'marcador': 'nenhum'
+                     if all(_ROTULADO.match(i) for i in conteudo) else 'ponto'} if tipo == 'lista' \
+                else pdfmat.equacao(conteudo)
+            for b in self._por(slide, tipo, dados):
+                textos.append((pdfmat.pesos(tipo, conteudo), b['i']))
+        cabeca = [(1.2, [b['i']]) for b in titulo]
+        if figuras and textos and not pdfmat.larga(s['blocos']):
+            imagens = [f['i'] for f in figuras]
+            if len(imagens) == 1:
+                _grade(slide, cabeca + [(p, [i, imagens[0]]) for p, i in textos], [58, 42])
+            else:
+                colunas = len(imagens)
+                _grade(slide, [(p, c * colunas) for p, c in cabeca] + [(p, [i] * colunas) for p, i in textos]
+                       + [(5, imagens)], [1] * colunas)
+        else:
+            _grade(slide, cabeca + [(p, [i]) for p, i in textos] + [(5, [f['i']]) for f in figuras], [1])
+        self._notas(pagina)
+
+    def inteira(self, pagina):
+        """Sem modelo que enxergue: título nativo e o corpo da página como uma imagem, sem cortar fórmula."""
+        p = partes({**pagina, 'nativos': [], 'figura': None})
+        w, h, pontos = pagina['tinta']
+        corpo = [i for i in pontos if .14 < (i // w) / h < .93]
+        slide = self._novo(p['titulo'], pagina)
+        titulo = list(slide['blocos'])
+        caixa = (max(min(i % w for i in corpo) / w - .015, 0), max(min(i // w for i in corpo) / h - .015, 0),
+                 min(max(i % w for i in corpo) / w + .015, 1), min(max(i // w for i in corpo) / h + .015, 1)) \
+            if corpo else (0, 0, 1, 1)
+        arranjar(slide, titulo, [], self._figura(slide, pagina, caixa), [], [], modo='fiel')
+        self._notas(pagina)
+
     def slide(self, s, pagina):
         """Slide de uma página escaneada, pelo que o modelo devolveu."""
         slide = self._novo(str(s.get('titulo') or ''), pagina)
@@ -1007,6 +1120,27 @@ class Escritor:
             self._bloco('tabela', {'cabecalhos': tabela['cabecalhos'], 'linhas': tabela['linhas']})
         arranjar(slide, slide['blocos'], [], [], [], [])
         self._notas(pagina)
+
+
+_ROTULADO = re.compile(r'^\(?([a-z]|\d{1,2})\)')
+
+
+def _ler_matematica(modelo, pdf, pasta, pagina):
+    imagem = desenhar(pdf, pasta, pagina['n'], largura=1600)
+    for _ in range(2):
+        resposta = modelo.pedir(pdfmat.REGRAS, 'Página %d. Texto extraído do PDF (incompleto, só para conferir '
+                                'as palavras):\n%s' % (pagina['n'], pagina['texto'][:3000]), [imagem], pdfmat.ESQUEMA)
+        slides = pdfmat.conferir(resposta, pagina['texto'], ' '.join(l['texto'] for l in pagina['linhas']))
+        if slides:
+            return [parte for s in slides for parte in pdfmat.dividir(s)]
+    return None
+
+
+def _manchas_da_pagina(pagina):
+    w, h, pontos = pagina['tinta']
+    for mancha in _manchas(pontos, w):
+        xs, ys = [i % w for i in mancha], [i // w for i in mancha]
+        yield min(xs) / w, min(ys) / h, (max(xs) + 1) / w, (max(ys) + 1) / h
 
 
 def _faixa(lote):
@@ -1047,6 +1181,25 @@ def _converter(projeto, pdf, pasta, modelo, emitir, modo='fiel', so=None):
     vazios = [s for s in interno.slides if not s['blocos']] if len(interno.slides) == 1 else []
     escritos = [p for p in uteis if not p['escaneada']]
     falhas = []
+    sem_leitura = []
+
+    def matematica(p):
+        slides = None
+        if modelo.ve:
+            emitir('ferramenta', nome='ler_formulas', args={'pagina': p['n']})
+            try:
+                slides = _ler_matematica(modelo, pdf, pasta, p)
+            except ErroOllama as erro:
+                emitir('resultado', nome='ler_formulas', ok=False, texto=str(erro)[:200])
+            else:
+                emitir('resultado', nome='ler_formulas', ok=bool(slides), texto='%d slide(s).' % len(slides or []))
+        if slides:
+            manchas = list(_manchas_da_pagina(p))
+            return [lambda s=s: escritor.matematica(s, p, manchas) for s in slides]
+        if p['complexa']:  # sem resposta que sirva, segue a montagem comum
+            return [lambda: escritor.pagina(p)]
+        sem_leitura.append(p['n'])
+        return [lambda: escritor.inteira(p)]
 
     def gravar(slides):
         nonlocal vazios
@@ -1059,6 +1212,23 @@ def _converter(projeto, pdf, pasta, modelo, emitir, modo='fiel', so=None):
             vazios = []
 
     # Na ordem das páginas: seguidas com texto de uma vez; escaneadas passam pelo modelo.
+    if modo == 'aula':
+        def reserva(p):
+            gravar([lambda: escritor.pagina(p)])
+
+        falhas, uso = pdfrico.converter(interno, uteis, modelo, emitir,
+                                        lambda n: desenhar(pdf, pasta, n, largura=1200), reserva)
+        with trava:
+            for vazio in vazios:
+                interno.slides.remove(vazio)
+        emitir('aula', resumo=projeto.resumo())
+        mensagem = 'Criei %d slides a partir do PDF.%s' % (len(interno.slides), ' Páginas sem resposta do modelo, '
+                   'montadas do jeito simples: %s.' % ', '.join(map(str, falhas)) if falhas else '')
+        if uso['completion_tokens']:
+            mensagem += ' Tokens: %d de entrada, %d de saída; custo US$ %.4f.' % (
+                uso['prompt_tokens'], uso['completion_tokens'], uso['cost'])
+        emitir('resposta', texto=mensagem)
+        return mensagem
     grupos = []
     for p in uteis:
         if grupos and grupos[-1][0]['escaneada'] == p['escaneada'] and len(grupos[-1]) < (4 if p['escaneada'] else 10):
@@ -1074,14 +1244,20 @@ def _converter(projeto, pdf, pasta, modelo, emitir, modo='fiel', so=None):
             if falhou:
                 falhas.append(_faixa(grupo))
         else:
-            gravar([lambda p=p: escritor.passos(p) if modo != 'fiel' and p.get('passos') else escritor.pagina(p)
-                    for p in grupo])
+            for p in grupo:
+                if p.get('matematica') and p['tinta'] or p.get('complexa') and modelo.ve and modo != 'fiel':
+                    gravar(matematica(p))
+                else:
+                    gravar([lambda: escritor.passos(p) if modo != 'fiel' and p.get('passos') else escritor.pagina(p)])
         emitir('resultado', nome='converter_paginas', ok=True, texto='%d slide(s).' % (escritor.feitos - antes))
         emitir('aula', resumo=projeto.resumo())
 
     avisos = []
     if falhas:
         avisos.append('Em parte das páginas %s a resposta do modelo não serviu e usei o texto como estava.' % ', '.join(falhas))
+    if sem_leitura:
+        avisos.append('%d página(s) com fórmulas entraram como imagem; para virarem equações editáveis, use um '
+                      'modelo que enxergue imagens.' % len(sem_leitura))
     if sem_texto:
         avisos.append('%d página(s) escaneada(s) entraram como imagem, sem OCR.' % len(sem_texto))
     mensagem = ' '.join(['Criei %d slides a partir do PDF.' % escritor.feitos] + avisos

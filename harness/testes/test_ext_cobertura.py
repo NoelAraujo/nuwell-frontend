@@ -94,7 +94,7 @@ class Cobertura(unittest.TestCase):
                 self.assertEqual(opacos(recursos.raiz_de(alvo)), [])
 
     def test_o_alvo_cobre_todas_as_chaves_dos_registros(self):
-        self.assertEqual(set(blocos.RAMOS['texto']['properties']) - {'d', 'i', 'T'}, {'aparencia', 'pos', 'pinned', 'grupo'})
+        self.assertEqual(set(blocos.RAMOS['texto']['properties']) - {'d', 'i', 'T'}, {'aparencia', 'pos', 'pinned', 'grupo', 'abreEspaco'})
         self.assertEqual(set(blocos.RAMOS['slide']['properties']) - {'i', 'T'}, {'d', 'g'})
         self.assertEqual(set(blocos.RAMOS[None]['properties']) - {'f', 'v'}, {'t', 'sw', 'sh', 'cfg', 'ap', 'm'})
 
@@ -223,7 +223,7 @@ def gravar(alvo, folha):
             registro = {**slide['d'], **slide['g']}
         else:
             bloco = next(b for b in slide['blocos'] if b['i'] == 'b2')
-            registro = {**bloco['d'], **{k: bloco[k] for k in ('aparencia', 'pos', 'pinned', 'grupo') if k in bloco}}
+            registro = {**bloco['d'], **{k: bloco[k] for k in ('aparencia', 'pos', 'pinned', 'grupo', 'abreEspaco') if k in bloco}}
         if not contem(registro, folha):
             return 'não ficou no arquivo: %s' % str(registro)[:150]
         # e o mesmo campo, endereçado pelo caminho completo

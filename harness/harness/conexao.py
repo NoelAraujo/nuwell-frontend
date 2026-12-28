@@ -81,6 +81,11 @@ class Conexao:
             self._gravar()
         return modelos
 
+    def usar(self, provedor):
+        """Só nesta execução, com a chave já guardada; a escolha salva não muda."""
+        porta, chave = self.porta, self.chaves.get(provedor)
+        self.cliente, self.provedor = self._criar(provedor, porta, chave), provedor
+
     def esquecer(self, provedor):
         if not _externo(provedor):
             raise ErroOllama('Destino desconhecido.')

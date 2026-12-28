@@ -177,7 +177,11 @@ OPCOES += [
     _o('caixa', 'visual', 'visual da caixa', 'dados.visual', 'escolha',
        ['visual da caixa', 'aparencia da caixa', 'a caixa com', 'formato da caixa'],
        [('Deixe a caixa com sombra.', 'sombra'), ('Mude o visual da caixa para sublinhado.', 'sublinhado')],
-       _C + 'Visual', valores={'moldura': 'moldura', 'sublinhado': 'sublinhado', 'sombra': 'sombra'}),
+       _C + 'Visual', valores={
+           'moldura': 'moldura', 'sublinhado': 'sublinhado', 'sombra': 'sombra',
+           'faixa': 'faixa', 'cantoneiras': 'cantoneiras', 'tonal': 'tonal',
+           'capsula': 'capsula', 'regua': 'regua',
+       }),
     _cor('caixa', 'fundo', 'cor de fundo da caixa', 'aparencia.corFundo',
          ['fundo da caixa', 'fundo na caixa', 'cor de fundo da caixa', 'cor do fundo da caixa'],
          [('Mude o fundo da caixa para verde claro.', '#dcfce7')], _C + 'Cores › Fundo'),

@@ -2,7 +2,7 @@
 import json
 import re
 
-from . import consultas, extensoes, globais, precisao, tarefas
+from . import consultas, extensoes, globais, precisao, recursos, tarefas
 from .ollama import Cancelado, ErroOllama, sem_ferramentas
 
 MAX_VOLTAS = 20
@@ -529,7 +529,7 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
     if projeto.resumo().get('slides'):
         conteudo = ('Aula atual (continue a partir dela, sem recriar o que já existe):\n%s\n\nPedido: %s'
                     % (descrever_aula(projeto.resumo()), pedido))
-    inicio = [{'role': 'system', 'content': projeto.prompt_sistema()}, {'role': 'user', 'content': conteudo}]
+    inicio = [{'role': 'system', 'content': projeto.prompt_sistema() + '\nData e hora atuais: ' + recursos.data_hora_atual() + '.'}, {'role': 'user', 'content': conteudo}]
 
     reserva = min(contexto // 3, 3000)  # espaço deixado para a resposta
     limite = max((contexto - reserva) * CARACTERES_POR_TOKEN - _tamanho(ferramentas), 3000)

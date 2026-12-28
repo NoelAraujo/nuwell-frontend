@@ -18,6 +18,14 @@ PROVEDORES = {
 MAX_RESPOSTA = 16 * 1024 * 1024
 
 
+def _preco_por_milhao(valor):
+    try:
+        numero = float(valor)
+        return round(numero * 1_000_000, 4) if numero >= 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
 class ClienteExterno:
     formato_fixo = True
 
@@ -93,8 +101,15 @@ class ClienteExterno:
                 for m in self._pedir('/models').get('data') or []:
                     suporta = m.get('supported_parameters')  # o DeepSeek não informa; os dele aceitam ferramentas
                     if suporta is None or 'tools' in suporta:
-                        saida.append({'nome': str(m['id']), 'tamanho': 0, 'ferramentas': True, 'pensa': False,
-                                      've': 'image' in ((m.get('architecture') or {}).get('input_modalities') or [])})
+                        preco = m.get('pricing') or {}
+                        entrada = _preco_por_milhao(preco.get('prompt'))
+                        saida_p = _preco_por_milhao(preco.get('completion'))
+                        item = {'nome': str(m['id']), 'tamanho': 0, 'ferramentas': True, 'pensa': False,
+                                've': 'image' in ((m.get('architecture') or {}).get('input_modalities') or [])}
+                        if entrada is not None and saida_p is not None:
+                            item['preco_entrada'] = entrada
+                            item['preco_saida'] = saida_p
+                        saida.append(item)
             except (AttributeError, KeyError, TypeError):
                 raise self._formato_inesperado()
             self._lista = sorted(saida, key=lambda m: m['nome'])
@@ -116,12 +131,13 @@ class ClienteExterno:
                         for c in mensagem.get('tool_calls') or []]
             texto = mensagem.get('content') or ''
             cortado = escolha.get('finish_reason') == 'length'
+            uso = resposta.get('usage')
         except (AttributeError, KeyError, IndexError, TypeError):
             raise self._formato_inesperado()
         if 'format' in corpo:  # alguns modelos cercam o JSON com ```
             texto = texto.strip().removeprefix('```json').removeprefix('```').removesuffix('```').strip()
         yield {'message': {'content': texto, 'tool_calls': chamadas}, 'done': True,
-               'done_reason': 'length' if cortado else 'stop'}
+               'done_reason': 'length' if cortado else 'stop', **({'uso': uso} if uso else {})}
 
     def _traduzir(self, corpo):
         mensagens, pendentes, n = [], [], 0
@@ -149,6 +165,8 @@ class ClienteExterno:
                  'temperature': opcoes.get('temperature', 0.5), 'max_tokens': opcoes.get('num_predict', 2048)}
         if corpo.get('tools'):
             saida['tools'] = corpo['tools']
+        if corpo.get('esforco') and self.provedor == 'openrouter':
+            saida['reasoning'] = {'effort': corpo['esforco']}
         formato = corpo.get('format')
         if formato:
             if self.provedor == 'openrouter':
