@@ -80,6 +80,12 @@ def ler(pdf, pasta):
     total = int(re.search(r'^Pages:\s+(\d+)', info, re.M)[1])
     if total > MAX_PAGINAS:
         raise ErroPdf('O PDF tem %d páginas; o limite é %d. Divida o arquivo.' % (total, MAX_PAGINAS))
+    largura, altura = map(float, re.search(r'^Page size:\s+([\d.]+) x ([\d.]+)', info, re.M).groups())
+    if re.search(r'^Page rot:\s+(90|270)', info, re.M):
+        largura, altura = altura, largura
+    if altura > largura:
+        raise ErroPdf('Este PDF tem páginas em pé: parece um texto (apostila, lista ou roteiro). Por enquanto '
+                      'só converto PDF de slides.')
     textos = _rodar('pdftotext', '-layout', str(pdf), '-').split('\f')
     imagens = _imagens(pdf, pasta)
     # Logotipo e fundo se repetem na mesma posição em quase todas as páginas.
@@ -135,21 +141,19 @@ ESQUEMA = {'type': 'object', 'required': ['slides'], 'properties': {'slides': {'
         'formulas': _L, 'codigo': _S, 'linguagem': _S,
         'tabela': {'type': 'object', 'properties': {'cabecalhos': _L, 'linhas': {'type': 'array', 'items': _L}}},
         'figura': {'type': 'object', 'properties': {
-            'caixa': {'type': 'array', 'items': {'type': 'integer'}}, 'legenda': _S}},
+            'caixa': {'type': 'array', 'items': {'type': 'integer'}}}},
     }}}}}
 
-REGRAS = """Você transforma páginas do PDF de uma aula em slides. Responda só o JSON pedido.
-- Use apenas o que está nas páginas. Não invente, não complete, não traduza. Corrija só acentos e palavras quebradas pela extração.
-- titulo: o título da página; se não houver, um título curto do assunto.
-- topicos: as ideias em frases curtas, no máximo 6 por slide e 20 palavras cada. paragrafo: só para definição ou texto corrido curto.
+REGRAS = """Você passa os slides de um PDF para outro formato. Responda só o JSON pedido.
+- Faça exatamente um slide por página, com o mesmo conteúdo: copie o texto como está. Não resuma, não reescreva, não invente, não traduza. Corrija só acentos e palavras quebradas pela extração.
+- titulo: o título da página.
+- topicos: cada item ou frase da página, na ordem. paragrafo: só se a página tiver um texto corrido ou uma definição.
 - codigo: copie o código ou pseudocódigo linha por linha, com os recuos; informe linguagem. formulas: cada equação separada, em LaTeX, sem cifrões. tabela: só se a página tiver uma.
-- pagina: o número da página de onde o slide saiu.
-- Ignore rodapé, numeração, nome da instituição repetido e avisos."""
-UMA_POR_PAGINA = '- Faça exatamente um slide por página.'
-DENSA = '- Página com muito texto: faça de 1 a 3 slides, um por assunto, sem perder conceitos.'
+- O que está escrito dentro de um desenho fica no desenho: não repita em topicos.
+- Ignore rodapé, numeração e nome da instituição repetido."""
 COM_FIGURA = ('- Se a imagem da página mostrar um desenho, diagrama ou gráfico importante, informe figura.caixa = '
               '[esquerda, topo, direita, base] em milésimos da largura e da altura da página, envolvendo só o '
-              'desenho, e uma legenda curta. Sem desenho, omita figura.')
+              'desenho. Sem desenho, omita figura.')
 OCR = ('Transcreva todo o texto desta página, na ordem de leitura, sem comentar. Preserve títulos, listas, '
        'fórmulas e código. Responda só a transcrição.')
 
@@ -194,19 +198,7 @@ def _ocr(modelo, pdf, pasta, pagina):
 
 
 def _lotes(paginas, por_vez):
-    """Páginas de slide vão em grupos; página densa (apostila) vai sozinha."""
-    lotes, atual = [], []
-    for p in paginas:
-        if len(_palavras(p['texto'])) > 130:
-            lotes += [atual] if atual else []
-            lotes.append([p])
-            atual = []
-            continue
-        atual.append(p)
-        if len(atual) == por_vez:
-            lotes.append(atual)
-            atual = []
-    return lotes + ([atual] if atual else [])
+    return [paginas[i:i + por_vez] for i in range(0, len(paginas), por_vez)]
 
 
 def _fiel(slide, texto):
@@ -228,10 +220,9 @@ def _cru(pagina):
 
 def _converter_lote(modelo, pdf, pasta, lote):
     """Devolve [(slide, pagina)] e se o modelo falhou."""
-    densa = len(lote) == 1 and len(_palavras(lote[0]['texto'])) > 130
     # Desenho vetorial não aparece na leitura do PDF: quem enxerga recebe a página para achá-lo.
     olhar = [p for p in lote if modelo.ve and not p['caixas']]
-    regras = '\n'.join([REGRAS, DENSA if densa else UMA_POR_PAGINA] + ([COM_FIGURA] if olhar else []))
+    regras = '\n'.join([REGRAS] + ([COM_FIGURA] if olhar else []))
     texto = '\n\n'.join('=== PÁGINA %d ===\n%s' % (p['n'], p['texto'][:6000]) for p in lote)
     if olhar:
         texto += '\n\nSeguem as imagens das páginas %s, nesta ordem. Use-as para as fórmulas e os desenhos.' \
@@ -291,6 +282,28 @@ def _caixa_do_modelo(figura):
     return (max(x0 - .02, 0), max(y0 - .02, 0), min(x1 + .02, 1), min(y1 + .02, 1))
 
 
+def _peso(bloco):
+    """Altura relativa do bloco no slide, pelo que ele tem dentro."""
+    d = bloco['d']
+    if bloco['T'] == 'figura':
+        return 5
+    if bloco['T'] == 'lista':
+        return max(1, round(sum(1 + len(i if isinstance(i, str) else str(i)) // 80 for i in d.get('itens', [])) * .5, 1))
+    if bloco['T'] == 'codigo':
+        return max(2, round(len(str(d.get('codigo', '')).splitlines()) * .35, 1))
+    if bloco['T'] == 'tabela':
+        return max(2, round(len(d.get('linhas', [])) * .5, 1))
+    return 1 if bloco['T'] != 'texto' else 1 + len(str(d.get('texto', ''))) // 160
+
+
+def empilhar(slide):
+    """Layout Empilhado sem rolagem: os blocos dividem a altura da tela conforme o conteúdo."""
+    blocos = slide['blocos']
+    if blocos:
+        slide['g'] = {'base': 'stack', 'areas': [[b['i']] for b in blocos], 'linhas': [_peso(b) for b in blocos],
+                      'colunas': [1]}
+
+
 class Escritor:
     def __init__(self, projeto, pdf, pasta):
         self.projeto, self.pdf, self.pasta = projeto, pdf, pasta
@@ -306,7 +319,7 @@ class Escritor:
             return False
         return True
 
-    def _figura(self, pagina, caixa, legenda):
+    def _figura(self, pagina, caixa):
         chave = (pagina['n'], caixa)
         if chave in self.usadas or self.figuras > MAX_FIGURAS:
             return
@@ -314,7 +327,8 @@ class Escritor:
         self.usadas.add(chave)
         self.figuras += len(url)
         self.projeto.arquivos.add(url)
-        self._bloco('figura', {'tipo': 'imagem', 'imagem': url, **({'legenda': legenda} if legenda else {})})
+        # Sem legenda: a faixa sobre a imagem tapava o desenho, e o slide original não a tinha.
+        self._bloco('figura', {'tipo': 'imagem', 'imagem': url, 'legenda': '', 'estiloLegenda': 'nenhuma'})
 
     def slide(self, s, pagina):
         titulo = str(s.get('titulo') or '').strip()[:120] or 'Página %d' % pagina['n']
@@ -324,7 +338,7 @@ class Escritor:
         paragrafo = str(s.get('paragrafo') or '').strip()
         if paragrafo:
             self._bloco('texto', {'texto': paragrafo})
-        topicos = _textos(s.get('topicos'), 12)
+        topicos = _textos(s.get('topicos'), 20)
         if topicos:
             self._bloco('lista', {'itens': topicos})
         codigo = str(s.get('codigo') or '').strip('\n')
@@ -335,12 +349,12 @@ class Escritor:
         tabela = s.get('tabela')
         if isinstance(tabela, dict) and tabela.get('cabecalhos') and tabela.get('linhas'):
             self._bloco('tabela', {'cabecalhos': tabela['cabecalhos'], 'linhas': tabela['linhas']})
-        legenda = str((s.get('figura') or {}).get('legenda') or '') if isinstance(s.get('figura'), dict) else ''
         for caixa in pagina['caixas'][:3]:
-            self._figura(pagina, caixa, '')
+            self._figura(pagina, caixa)
         recorte = _caixa_do_modelo(s.get('figura'))
         if recorte:
-            self._figura(pagina, recorte, legenda[:160])
+            self._figura(pagina, recorte)
+        empilhar(self.projeto.slides[-1])
         if pagina['texto']:
             self.projeto.executar('configurar_slide', {'notes': 'Página %d do PDF:\n%s'
                                                        % (pagina['n'], pagina['texto'][:3000])})
@@ -369,6 +383,8 @@ def _converter(projeto, pdf, pasta, modelo, emitir):
     interno = projeto.__dict__.get('projeto', projeto)
     trava = projeto.__dict__['trava'] if interno is not projeto else contextlib.nullcontext()
     escritor = Escritor(interno, pdf, pasta)
+    # Cada página do PDF é uma tela: a altura não acompanha o conteúdo.
+    projeto.executar('configurar_aula', {'config': {'cfg': {'alturaAcompanha': False}}})
     vazios = [s for s in interno.slides if not s['blocos']] if len(interno.slides) == 1 else []
     lotes = _lotes(uteis, 4 if modelo.externo else 2)
     falhas = []

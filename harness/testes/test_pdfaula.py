@@ -9,15 +9,15 @@ from harness.blocos import Projeto
 from harness.ollama import Cancelamento
 
 
-def pdf(paginas):
+def pdf(paginas, caixa='0 0 800 600'):
     """PDF mínimo com uma lista de linhas por página."""
     objetos = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
     filhos = []
     for linhas in paginas:
         fluxo = ''.join('BT /F1 14 Tf 40 %d Td (%s) Tj ET\n' % (540 - 24 * i, l) for i, l in enumerate(linhas))
         objetos.append('<< /Length %d >>\nstream\n%s\nendstream' % (len(fluxo), fluxo))
-        objetos.append('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 600] /Contents %d 0 R '
-                       '/Resources << /Font << /F1 3 0 R >> >> >>' % len(objetos))
+        objetos.append('<< /Type /Page /Parent 2 0 R /MediaBox [%s] /Contents %d 0 R '
+                       '/Resources << /Font << /F1 3 0 R >> >> >>' % (caixa, len(objetos)))
         filhos.append('%d 0 R' % len(objetos))
     objetos[1] = '<< /Type /Pages /Count %d /Kids [%s] >>' % (len(filhos), ' '.join(filhos))
     saida, posicoes = b'%PDF-1.4\n', []
@@ -82,6 +82,11 @@ class Conversao(unittest.TestCase):
             self.assertEqual(estado, 'concluido')
             self.assertEqual(projeto.slides[0]['blocos'][0]['d']['titulo'], 'Grafos')
             self.assertIn('usei o texto', eventos[-1][1]['mensagem'])
+
+    def test_texto_em_pagina_em_pe_e_recusado(self):
+        estado, projeto, eventos = converter('{}', pdf([['Roteiro']], '0 0 600 800'))
+        self.assertEqual((estado, projeto.slides), ('erro', []))
+        self.assertIn('slides', eventos[-1][1]['mensagem'])
 
     def test_arquivo_ilegivel(self):
         estado, projeto, eventos = converter('{}', b'%PDF-1.4 quebrado')
