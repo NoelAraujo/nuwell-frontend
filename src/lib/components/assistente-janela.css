@@ -57,15 +57,37 @@
   resize: vertical;
 }
 .assistente-janela details:where(:not(.previa *)) {
-  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+  background: var(--panel);
 }
 .assistente-janela details[open]:where(:not(.previa *)) {
-  padding-bottom: 12px;
+  padding: 0 12px 12px;
 }
 .assistente-janela summary:where(:not(.previa *)) {
-  padding: 10px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
   font-weight: 600;
   cursor: pointer;
+  list-style: none;
+}
+.assistente-janela details[open] > summary:where(:not(.previa *)) {
+  margin-inline: -12px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.assistente-janela summary:where(:not(.previa *))::-webkit-details-marker {
+  display: none;
+}
+.assistente-janela summary:where(:not(.previa *))::after {
+  content: '▾';
+  flex: none;
+  color: var(--muted);
+  transition: transform 120ms ease;
+}
+.assistente-janela details[open] > summary:where(:not(.previa *))::after {
+  transform: rotate(180deg);
 }

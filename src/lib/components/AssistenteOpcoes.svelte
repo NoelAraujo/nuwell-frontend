@@ -13,6 +13,7 @@
 <script lang="ts">
   /** A tela de opções da janela do assistente: onde o modelo roda e o que ele pode criar. */
   import { txt } from '../harness/textos';
+  import { t } from '../state/idioma.svelte';
   import './assistente-janela.css';
 
   const GRUPOS_DE_BLOCOS: readonly (readonly [string, string, readonly string[]])[] = [
@@ -27,8 +28,8 @@
     ['deepseek', 'DeepSeek', 'DeepSeek'],
   ];
   const TIPOS_DE_BLOCO = BLOCOS.map(([v]) => v);
-
   const opcoes = $derived(assistente.opcoes);
+  const totalBlocosAtivos = $derived(TIPOS_DE_BLOCO.length - opcoes.blocosDesligados.length);
   const rodando = $derived(assistente.rodando);
   const provedorAtual = $derived<Provedor>(assistente.destino?.provedor ?? 'local');
 
@@ -148,6 +149,7 @@
 <details>
   <summary>{txt('Criação de slides', 'Creating slides')}</summary>
   <p class="ajuda">{txt('Valem quando você pede para criar slides.', 'Used when you ask for new slides.')}</p>
+  {@render chaveLigada(t('assistant.alwaysEditAuto'), assistente.ajustes.aplicarAutomatico, (v) => ajustar('aplicarAutomatico', v))}
   {@render lista(txt('Quantos slides', 'How many slides'), opcoes.slides, txt('O modelo decide', 'The model decides'), ['1', '3', '5', '8', '12', '15'].map((v) => [v, v] as const), (v) => mudar('slides', v))}
   {@render lista(txt('Duração da aula', 'Lesson length'), opcoes.duracao, txt('Sem duração definida', 'Not set'), ['15', '30', '50', '90'].map((v) => [v, txt(`${v} minutos`, `${v} minutes`)] as const), (v) => mudar('duracao', v))}
   {@render lista(txt('Para quem é a aula', 'Audience'), opcoes.publico, txt('Não informado', 'Not set'), PUBLICOS.map(([v, pt, en]) => [v, txt(pt, en)] as const), (v) => mudar('publico', v))}
@@ -159,7 +161,10 @@
 </details>
 
 <details>
-  <summary>{txt('Tipos de blocos permitidos', 'Allowed block types')}</summary>
+  <summary>
+    <span class="summary-titulo">{txt('Tipos de blocos permitidos', 'Allowed block types')}</span>
+    <span class="sum-badge">{totalBlocosAtivos}/{TIPOS_DE_BLOCO.length}</span>
+  </summary>
   {@render chaveLigada(txt('Todos os tipos de bloco', 'All block types'), marcado(TIPOS_DE_BLOCO), (v) => permitir('blocosDesligados', TIPOS_DE_BLOCO, v))}
   {#each GRUPOS_DE_BLOCOS as [pt, en, itens] (pt)}
     <fieldset>
@@ -194,6 +199,24 @@
   }
   .situacao.bom {
     color: var(--accent);
+  }
+  .summary-titulo {
+    margin-inline-end: auto;
+  }
+  .sum-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    padding: 0 7px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-sunken);
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
   .segmentado {
     display: flex;

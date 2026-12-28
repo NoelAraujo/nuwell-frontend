@@ -4,6 +4,7 @@
   import { descreverEtapa, descreverFim, nomeDaFerramenta, txt } from '../harness/textos';
   import { autossave } from '../projetos/autossave.svelte';
   import { editor } from '../state/editor.svelte';
+  import { t } from '../state/idioma.svelte';
   import './assistente-janela.css';
   import DeckSlide from './DeckSlide.svelte';
 
@@ -22,6 +23,12 @@
   // A prévia é o próprio slide do editor, reduzido: muda quando a mudança entra nele.
   const slideDaPrevia = $derived(editor.slides[Math.min(editor.slides.length, e?.slide || editor.active + 1) - 1]);
   let larguraDaPrevia = $state(0);
+  let copiado = $state(false);
+  function copiarFala(texto: string) {
+    void navigator.clipboard?.writeText(texto).catch(() => {});
+    copiado = true;
+    setTimeout(() => { copiado = false; }, 1400);
+  }
   const comandos = (e: Execucao) => e.passos.flatMap((p) => (p.tipo === 'ferramenta' ? [p] : []));
   const fala = (e: Execucao) => e.passos.flatMap((p) => (p.tipo === 'resposta' ? [p.texto] : [])).join('');
   /** A frase com que ele conta como terminou. As frases genéricas do harness não dizem nada. */
@@ -80,7 +87,16 @@
       {/each}
     </ol>
   {/if}
-  {#if fala(e)}<p class="fala">{fala(e)}</p>{/if}
+  {#if fala(e)}
+    <p class="fala">{fala(e)}</p>
+    {#if e.fim}
+      <div class="acoes-fala">
+        <button type="button" class="botao-copiar" onclick={() => copiarFala(fala(e))}>
+          {copiado ? t('assistant.copied') : t('assistant.copyReply')}
+        </button>
+      </div>
+    {/if}
+  {/if}
   {#if !e.fim && !fala(e)}
     <p class="digitando" role="status">{e.dialogo ? txt('Escrevendo a resposta', 'Writing the answer') : descreverEtapa(e).replace(/\.$/, '')}<span aria-hidden="true"><i></i><i></i><i></i></span></p>
   {/if}
@@ -103,23 +119,57 @@
   .eco {
     align-self: flex-end;
     max-width: 85%;
-    margin-top: 6px;
-    padding: 8px 12px;
-    border-radius: var(--radius-lg);
-    background: var(--selected);
+    margin: 4px 0 0;
+    padding: 9px 13px;
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+    border-radius: 14px 14px 4px 14px;
+    background: var(--accent-soft);
+    color: var(--ink);
+    line-height: 1.45;
     white-space: pre-wrap;
   }
   .feitos {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface-sunken);
     font-size: var(--font-size-sm);
   }
   .desfazer {
     align-self: flex-start;
   }
+  .acoes-fala {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: -6px;
+  }
+  .botao-copiar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+    min-height: 22px;
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+    line-height: 1;
+  }
+  .botao-copiar:hover {
+    border-color: var(--line);
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
   .acoes {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
   }
   .digitando span {
     display: inline-flex;
@@ -147,15 +197,31 @@
   .proposta {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    background: var(--surface-sunken);
   }
   .antes,
   .depois {
+    margin: 2px 0 0;
+    padding: 6px 8px;
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-sm);
+    line-height: 1.45;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   .antes {
-    color: var(--muted);
+    color: var(--danger-ink, var(--muted));
+    background: var(--danger-soft, transparent);
+    border: 1px solid var(--danger-line, transparent);
+  }
+  .depois {
+    color: var(--ink);
+    background: var(--accent-soft);
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
   }
   .slides {
     display: grid;
@@ -169,9 +235,11 @@
     width: 100%;
     padding: 4px 0;
     border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: none;
+    border-radius: var(--radius-md);
+    background: var(--panel);
     color: var(--ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
   }
   .slides [data-situacao='analisando'] button {

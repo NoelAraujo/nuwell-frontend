@@ -114,8 +114,8 @@ export async function chamarHarness<T>(caminho: string, corpo?: unknown): Promis
   return dados as T;
 }
 
-interface Ajustes { modelo: string; pensar: boolean; temperatura: string; contexto: string; voltas: string }
-const PADRAO: Ajustes = { modelo: '', pensar: true, temperatura: '0.5', contexto: '8192', voltas: '' };
+interface Ajustes { modelo: string; pensar: boolean; temperatura: string; contexto: string; voltas: string; aplicarAutomatico: boolean }
+const PADRAO: Ajustes = { modelo: '', pensar: true, temperatura: '0.5', contexto: '8192', voltas: '', aplicarAutomatico: true };
 
 function lerAjustes(): Ajustes {
   const ajustes = { ...PADRAO };
@@ -125,6 +125,7 @@ function lerAjustes(): Ajustes {
     if (typeof valor === 'string') ajustes[chave] = valor;
   }
   if (typeof lido.pensar === 'boolean') ajustes.pensar = lido.pensar;
+  if (typeof lido.aplicarAutomatico === 'boolean') ajustes.aplicarAutomatico = lido.aplicarAutomatico;
   return ajustes;
 }
 
@@ -804,6 +805,9 @@ class Assistente {
     if (sessao.turnos.some((t) => t.execucao === execucao)) this.#guardar(sessao);
     if (!this.algumaRodando) armazenamentoDeSessao().remover(CHAVE_RODANDO);
     this.#aplicar(sessao);
+    if (fim === 'concluido' && this.ajustes.aplicarAutomatico && execucao.propostas.length && sessao.edicao.aberta) {
+      void this.aplicarProposta();
+    }
     void this.consultar();
   }
 }
