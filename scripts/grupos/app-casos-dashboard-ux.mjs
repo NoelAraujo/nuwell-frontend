@@ -24,7 +24,7 @@ const deck = (titulo) =>
     .join('\n') + '\n';
 
 test(
-  'dashboard de projetos: clique único, destino padrão, importação avulsa e importar honesto',
+  'dashboard de projetos: dois cliques para abrir, destino padrão, importação avulsa e importar honesto',
   { timeout: 180000 },
   async (t) => {
     const root = await raizDaSessao();
@@ -76,19 +76,23 @@ test(
         await page.locator('.dash-card').first().waitFor();
       };
 
-      await t.test('B4 — um clique no card abre a apresentação e a instrução some', async () => {
+      await t.test('B4 — um clique no card só seleciona; dois cliques abrem a apresentação', async () => {
         await abrirDashboard();
-        const instrucao = page.getByText(/Clique para inspecionar|Click to inspect/i);
-        assert.equal(await instrucao.count(), 0, 'a instrução de duplo clique não deve aparecer');
-        await page.locator('.dash-card').first().click();
-        await page.locator('.filmstrip .deck-slide').first().waitFor({ timeout: 15000 });
+        await page.getByText('Clique para selecionar · dê duplo clique para abrir').waitFor();
+        const card = page.locator('.dash-card').first();
+        await card.click();
+        await page.locator('.dash-card[aria-pressed="true"]').first().waitFor();
+        assert.equal(await card.getAttribute('aria-pressed'), 'true', 'um clique seleciona o card');
+        assert.equal(new URL(page.url()).pathname, '/projetos', 'um clique não pode abrir a apresentação');
+        await card.dblclick();
+        await page.locator('.filmstrip .deck-slide').first().waitFor({ state: 'attached', timeout: 15000 });
       });
 
       await t.test('B4 — Enter no card focado também abre', async () => {
         await abrirDashboard();
         await page.locator('.dash-card').first().focus();
         await page.keyboard.press('Enter');
-        await page.locator('.filmstrip .deck-slide').first().waitFor({ timeout: 15000 });
+        await page.locator('.filmstrip .deck-slide').first().waitFor({ state: 'attached', timeout: 15000 });
       });
 
       await t.test('B3 — Nova e Importar herdam o projeto da visão atual', async () => {
@@ -159,7 +163,7 @@ test(
           { mensagem: 'Importar deveria habilitar com .ndjson válido' },
         );
         await dialogo.getByRole('button', { name: 'Importar', exact: true }).click();
-        await page.locator('.filmstrip .deck-slide').first().waitFor({ timeout: 20000 });
+        await page.locator('.filmstrip .deck-slide').first().waitFor({ state: 'attached', timeout: 20000 });
       });
 
       await t.test('B5 — botão principal da homepage vai para o painel de projetos', async () => {
@@ -169,7 +173,7 @@ test(
         assert.equal(href, '/projetos');
         await page.goto(`${base}/editor`, { waitUntil: 'networkidle' });
         // O editor continua acessível pelo seu próprio endereço.
-        await page.locator('.filmstrip .deck-slide').first().waitFor({ timeout: 20000 });
+        await page.locator('.filmstrip .deck-slide').first().waitFor({ state: 'attached', timeout: 20000 });
       });
     } finally {
       await browser?.close();

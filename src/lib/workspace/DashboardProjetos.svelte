@@ -45,6 +45,10 @@
   const pastas = $derived(workspaceState.dados.pastas);
   const filtradas = $derived(workspaceState.filtradas);
   const visiveis = $derived(workspaceState.visiveis);
+  const todasVisiveisMarcadas = $derived(
+    visiveis.length > 0 && visiveis.every((deck) => workspaceState.marcadasIds.includes(deck.id)),
+  );
+  const algumaVisivelMarcada = $derived(visiveis.some((deck) => workspaceState.marcadasIds.includes(deck.id)));
 
   const nomeProjetoDe = (projetoId: string) =>
     projetos.find((p) => p.id === projetoId)?.nome ?? txt('Sem projeto', 'No project');
@@ -57,6 +61,11 @@
   const pastaFiltroOpcoes = $derived<SelectOption[]>([
     { value: 'all', label: txt('Todas as pastas', 'All folders') },
     ...pastas.map((f) => ({ value: f.id, label: f.nome, hint: f.caminho })),
+  ]);
+
+  const projetoFiltroOpcoes = $derived<SelectOption[]>([
+    { value: 'all', label: txt('Todos os projetos', 'All projects') },
+    ...projetos.map((projeto) => ({ value: projeto.id, label: projeto.nome })),
   ]);
 
   const ordenacaoOpcoes = $derived<SelectOption[]>([
@@ -154,6 +163,22 @@
     if (!ok) {
       workspaceState.notificar(txt('Não foi possível abrir a apresentação', 'Could not open presentation'));
     }
+  }
+
+  function abrirPorDuploClique(event: MouseEvent, id: string) {
+    const alvo = event.target;
+    if (alvo instanceof Element && alvo.closest('button, a, input, select, textarea')) return;
+    void abrirApresentacao(id);
+  }
+
+  function alternarMarcacaoVisiveis() {
+    const idsVisiveis = new Set(visiveis.map((deck) => deck.id));
+    if (!idsVisiveis.size) return;
+    if (todasVisiveisMarcadas) {
+      workspaceState.marcadasIds = workspaceState.marcadasIds.filter((id) => !idsVisiveis.has(id));
+      return;
+    }
+    workspaceState.marcadasIds = [...new Set([...workspaceState.marcadasIds, ...idsVisiveis])];
   }
 
   async function duplicarIds(ids: string[]) {
@@ -812,6 +837,17 @@
           />
 
           <DashboardSelect
+            prefix={txt('Projeto:', 'Project:')}
+            options={projetoFiltroOpcoes}
+            value={workspaceState.projetoFiltro}
+            onchange={(v) => {
+              workspaceState.projetoFiltro = v;
+              workspaceState.pagina = 1;
+            }}
+            ariaLabel={txt('Filtrar por projeto', 'Filter by project')}
+          />
+
+          <DashboardSelect
             prefix={txt('Ordem:', 'Sort:')}
             options={ordenacaoOpcoes}
             value={workspaceState.ordenacao}
@@ -858,6 +894,18 @@
             {workspaceState.marcadasIds.length}
             {workspaceState.marcadasIds.length === 1 ? txt('selecionada', 'selected') : txt('selecionadas', 'selected')}
           </strong>
+          {#if workspaceState.marcadasIds.length > 0}
+            <button
+              type="button"
+              class="dash-btn sm dash-bulk-clear"
+              onclick={() => workspaceState.limparMarcadas()}
+            >
+              <svg class="dash-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+              {txt('Limpar seleção', 'Clear selection')}
+            </button>
+          {/if}
           <button
             type="button"
             class="dash-btn sm"
@@ -883,14 +931,6 @@
             {txt('Excluir', 'Delete')}
           </button>
           <span class="dash-spacer"></span>
-          <button
-            type="button"
-            class="dash-btn sm"
-            disabled={!workspaceState.marcadasIds.length}
-            onclick={() => workspaceState.limparMarcadas()}
-          >
-            {txt('Limpar seleção', 'Clear selection')}
-          </button>
         </div>
       {/if}
 
@@ -1068,6 +1108,9 @@
               {filtradas.length}
               {filtradas.length === 1 ? txt('apresentação', 'presentation') : txt('apresentações', 'presentations')}
             </span>
+            <span class="dash-results-hint">
+              {txt('Clique para selecionar · dê duplo clique para abrir', 'Click to select · double-click to open')}
+            </span>
           </div>
 
           {#if workspaceState.modoExibicao === 'grid'}
@@ -1082,13 +1125,14 @@
                   class:checked
                   tabindex="0"
                   role="button"
+                  aria-pressed={selected}
                   onclick={() => {
                     workspaceState.selecionadaId = deck.id;
-                    void abrirApresentacao(deck.id);
                   }}
+                  ondblclick={(e) => abrirPorDuploClique(e, deck.id)}
                   onkeydown={(e) => {
                     if (e.target !== e.currentTarget) return;
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
                       void abrirApresentacao(deck.id);
                     }
@@ -1161,7 +1205,37 @@
               <table class="dash-table">
                 <thead>
                   <tr>
-                    <th style="width:36px"></th>
+                    <th style="width:36px">
+                      <button
+                        type="button"
+                        class="dash-check-box"
+                        class:checked={todasVisiveisMarcadas}
+                        class:indeterminate={algumaVisivelMarcada && !todasVisiveisMarcadas}
+                        role="checkbox"
+                        aria-checked={todasVisiveisMarcadas ? 'true' : algumaVisivelMarcada ? 'mixed' : 'false'}
+                        aria-label={todasVisiveisMarcadas
+                          ? txt('Desmarcar todas as apresentações visíveis', 'Deselect all visible presentations')
+                          : txt('Selecionar todas as apresentações visíveis', 'Select all visible presentations')}
+                        title={todasVisiveisMarcadas
+                          ? txt('Desmarcar todas as apresentações visíveis', 'Deselect all visible presentations')
+                          : txt('Selecionar todas as apresentações visíveis', 'Select all visible presentations')}
+                        disabled={!visiveis.length}
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          alternarMarcacaoVisiveis();
+                        }}
+                      >
+                        {#if todasVisiveisMarcadas}
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 13l4 4L19 7" />
+                          </svg>
+                        {:else if algumaVisivelMarcada}
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round">
+                            <path d="M5 12h14" />
+                          </svg>
+                        {/if}
+                      </button>
+                    </th>
                     <th>{txt('Apresentação', 'Presentation')}</th>
                     <th>{txt('Projeto', 'Project')}</th>
                     <th>{txt('Slides', 'Slides')}</th>
@@ -1175,11 +1249,12 @@
                     {@const checked = workspaceState.marcadasIds.includes(deck.id)}
                     <tr
                       class:selected
+                      aria-selected={selected}
                       tabindex="0"
                       onclick={() => {
                         workspaceState.selecionadaId = deck.id;
-                        void abrirApresentacao(deck.id);
                       }}
+                      ondblclick={(e) => abrirPorDuploClique(e, deck.id)}
                       onkeydown={(e) => {
                         if (e.target !== e.currentTarget) return;
                         if (e.key === 'Enter') {

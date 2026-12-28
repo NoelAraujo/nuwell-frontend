@@ -1078,6 +1078,12 @@
   background: var(--dash-accent, #256779);
   border-color: var(--dash-accent, #256779);
 }
+.dash-root .dash-check-box.indeterminate,
+.dash-root .dash-check-box.indeterminate:hover:not(:disabled) {
+  background: var(--dash-accent-soft, #eaf1fb);
+  border-color: var(--dash-accent, #256779);
+  color: var(--dash-accent, #256779);
+}
 .dash-root .dash-check-box svg,
 .dash-modal .dash-check-box svg {
   width: 12px;
@@ -1227,6 +1233,24 @@
   /* Cabe o maior rótulo, para os botões não andarem quando a contagem muda. */
   min-width: 13ch;
 }
+.dash-root .dash-bulk-bar .dash-bulk-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dash-accent);
+  background: var(--dash-panel);
+  border-color: var(--dash-accent-line);
+  font-weight: 600;
+}
+.dash-root .dash-bulk-bar .dash-bulk-clear:hover:not(:disabled) {
+  background: var(--dash-accent-soft);
+  border-color: var(--dash-accent);
+}
+.dash-root .dash-bulk-bar .dash-bulk-clear .dash-ico {
+  width: 14px;
+  height: 14px;
+  flex-basis: 14px;
+}
 .dash-root .dash-bulk-bar .spacer {
   flex: 1;
 }
@@ -1318,10 +1342,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 12px;
   font-size: var(--dash-fs-sm);
   color: var(--dash-muted);
   font-variant-numeric: tabular-nums;
+}
+.dash-root .dash-results-hint {
+  text-align: right;
 }
 
 /* ── Presentation Grid ────────────────────────────────────────────────────── */
@@ -2436,6 +2464,13 @@ dialog.dash-modal::backdrop {
 }
 
 @media (max-width: 780px) {
+  .dash-root .dash-results-meta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .dash-root .dash-results-hint {
+    text-align: left;
+  }
   .dash-root .dash-shell,
   .dash-root .dash-shell.left-hidden {
     grid-template-columns: minmax(0, 1fr);

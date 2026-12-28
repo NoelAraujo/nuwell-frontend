@@ -10,6 +10,7 @@ export interface CriteriosFiltroDashboard {
   busca: string;
   modoBusca: ModoBuscaDashboard;
   pastaId: string;
+  projetoId?: string;
   ordenacao: OrdenacaoDashboard;
 }
 
@@ -26,6 +27,7 @@ export function filtrarApresentacoes(
 ): WorkspacePresentation[] {
   const projetoPorId = new Map(projetos.map((p) => [p.id, p]));
   const projetoFiltro = criterios.visao.startsWith('project:') ? criterios.visao.slice('project:'.length) : null;
+  const projetoSelecionado = criterios.projetoId && criterios.projetoId !== 'all' ? criterios.projetoId : null;
   const termo = criterios.busca.trim();
   const ehRecentes = criterios.visao === 'recent';
 
@@ -38,6 +40,7 @@ export function filtrarApresentacoes(
     })
     .filter(({ apresentacao, score }) => {
       if (projetoFiltro && apresentacao.projetoId !== projetoFiltro) return false;
+      if (projetoSelecionado && apresentacao.projetoId !== projetoSelecionado) return false;
       if (criterios.pastaId !== 'all' && apresentacao.pastaId !== criterios.pastaId) return false;
       return score > 0;
     })

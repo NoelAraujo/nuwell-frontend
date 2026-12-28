@@ -43,6 +43,7 @@ class EstadoWorkspace {
   busca = $state('');
   modoBusca = $state<ModoBuscaDashboard>('fuzzy');
   pastaFiltro = $state('all');
+  projetoFiltro = $state('all');
   ordenacao = $state<OrdenacaoDashboard>('recent');
   pagina = $state(1);
   readonly tamanhoPagina = 18;
@@ -62,6 +63,7 @@ class EstadoWorkspace {
       busca: this.busca,
       modoBusca: this.modoBusca,
       pastaId: this.pastaFiltro,
+      projetoId: this.projetoFiltro,
       ordenacao: this.ordenacao,
     });
   }
