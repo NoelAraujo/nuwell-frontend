@@ -25,7 +25,7 @@ class ProjetoFalso:
     def __init__(self, texto_ndjson=None):
         self.textos = json.loads(texto_ndjson) if texto_ndjson else []
 
-    def ferramentas(self):
+    def ferramentas(self, pedido=""):
         return [{'type': 'function', 'function': {'name': 'adicionar_texto', 'parameters': {}}}]
 
     def executar(self, nome, args):
