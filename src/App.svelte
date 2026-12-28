@@ -804,9 +804,55 @@
     {#key `${alvo.slideId}:${alvo.blockId}`}
       <Janela slideId={alvo.slideId} blockId={alvo.blockId} />
     {/key}
+  {:else if editorTitulo.alvo}
+    {@const rotuloCarregando =
+      idioma.atual === 'pt-BR' ? 'Carregando editor de título…' : 'Loading title editor…'}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div
+      class="studio-loading-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-busy="true"
+      aria-label={rotuloCarregando}
+      tabindex="-1"
+      onclick={(evento) => {
+        if (evento.target === evento.currentTarget) editorTitulo.alvo = null;
+      }}
+      onkeydown={(evento) => {
+        if (evento.key === 'Escape') editorTitulo.alvo = null;
+      }}
+    >
+      <div class="studio-loading-card">
+        <span class="studio-loading-spinner" aria-hidden="true"></span>
+        <span>{rotuloCarregando}</span>
+      </div>
+    </div>
   {/if}
   {#if estadoEstudio.aberto && BlockStudioDialog.componente}{@const Janela = BlockStudioDialog.componente}<Janela
-    />{/if}
+    />{:else if estadoEstudio.aberto}
+    {@const rotuloCarregando =
+      idioma.atual === 'pt-BR' ? 'Carregando estúdio do bloco…' : 'Loading block studio…'}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div
+      class="studio-loading-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-busy="true"
+      aria-label={rotuloCarregando}
+      tabindex="-1"
+      onclick={(evento) => {
+        if (evento.target === evento.currentTarget) estadoEstudio.fechar('cancelado durante o carregamento');
+      }}
+      onkeydown={(evento) => {
+        if (evento.key === 'Escape') estadoEstudio.fechar('cancelado durante o carregamento');
+      }}
+    >
+      <div class="studio-loading-card">
+        <span class="studio-loading-spinner" aria-hidden="true"></span>
+        <span>{rotuloCarregando}</span>
+      </div>
+    </div>
+  {/if}
   <ResolucaoHost />
   <FiguraEquacaoHost />
   {#if PresentationDialog.componente}{@const Janela = PresentationDialog.componente}<Janela
@@ -905,6 +951,52 @@
 
     .editor-split-shell.is-markdown-open .editor-split-divider {
       display: none;
+    }
+  }
+
+  .studio-loading-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--layer-window);
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: var(--overlay);
+  }
+
+  .studio-loading-card {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-window);
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: var(--shadow-dialog);
+    font: 500 14px/1.4 var(--font-ui);
+  }
+
+  .studio-loading-spinner {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    border: 2.5px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: studio-loading-spin 0.8s linear infinite;
+  }
+
+  @keyframes studio-loading-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .studio-loading-spinner {
+      animation: none;
+      border-color: var(--accent);
     }
   }
 </style>
