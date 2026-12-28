@@ -10,27 +10,35 @@ const RAIZ = fileURLToPath(new URL('..', import.meta.url));
  * assim como quem aponta NUWELL_HARNESS para outro lugar ou já tem um harness no ar.
  */
 export function harness(endereco: string): Plugin {
-  let processo: ChildProcess | undefined;
-  const parar = () => {
-    processo?.kill();
-    processo = undefined;
-  };
+  // Quando o Vite reinicia, o servidor novo é montado antes de o antigo fechar: o processo
+  // fica no objeto global para o novo encerrá-lo (e carregar o código atual) em vez de o ver "no ar".
+  const global = globalThis as { nuwellHarness?: ChildProcess };
+  let meu: ChildProcess | undefined;
+  const parar = () => meu?.kill();
   return {
     name: 'nuwell:harness',
     apply: 'serve',
     async configureServer(server) {
       if (process.env.npm_lifecycle_event !== 'dev' || process.env.NUWELL_HARNESS?.trim()) return;
+      const anterior = global.nuwellHarness;
+      if (anterior && anterior.exitCode === null && anterior.signalCode === null) {
+        await new Promise((fim) => {
+          anterior.once('exit', fim);
+          anterior.kill();
+        });
+      }
       const noAr = await fetch(`${endereco}/api/estado`, { signal: AbortSignal.timeout(1500) }).then(
         () => true,
         () => false,
       );
       if (noAr) return;
       const porta = new URL(endereco).port;
-      processo = spawn('python3', ['-B', '-m', 'harness.servidor', '--porta', porta, '--raiz', RAIZ], {
+      meu = spawn('python3', ['-B', '-m', 'harness.servidor', '--porta', porta, '--raiz', RAIZ], {
         cwd: PASTA,
         stdio: ['ignore', 'ignore', 'inherit'],
       });
-      processo.on('error', (erro) => server.config.logger.warn(`Assistente de IA desligado: ${erro.message}`));
+      global.nuwellHarness = meu;
+      meu.on('error', (erro) => server.config.logger.warn(`Assistente de IA desligado: ${erro.message}`));
       server.httpServer?.once('close', parar);
       process.once('exit', parar);
     },
