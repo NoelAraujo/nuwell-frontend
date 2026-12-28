@@ -15,7 +15,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
-from . import estilos, precisao
+from . import estilos, extensoes, precisao
 
 PROJETO = Path(__file__).resolve().parents[2]
 ESQUEMA_GERADO = PROJETO / 'harness' / 'deck.schema.json'
@@ -329,7 +329,8 @@ FERRAMENTAS_DE_ESTILO = estilos.ferramentas(ESTILOS)
 # Atalhos que só dizem o tipo: os argumentos já são os dados do bloco.
 _ATALHOS = {'adicionar_texto': 'texto', 'adicionar_lista': 'lista', 'adicionar_codigo': 'codigo',
             'adicionar_tabela': 'tabela', 'adicionar_linha_do_tempo': 'timeline', 'adicionar_caixa': 'caixa'}
-_NOMES = {f['function']['name']: f['function']['parameters'] for f in FERRAMENTAS + FERRAMENTAS_DE_ESTILO + precisao.FERRAMENTAS}
+_NOMES = {f['function']['name']: f['function']['parameters'] for f in FERRAMENTAS + FERRAMENTAS_DE_ESTILO + precisao.FERRAMENTAS
+           + extensoes.FERRAMENTAS}
 
 PROMPT = """Você monta aulas em slides chamando ferramentas, uma de cada vez.
 - Escreva em português do Brasil, com frases completas.
@@ -492,13 +493,14 @@ class Projeto:
         return [{'tipo': b['T'], **{k: v for k, v in b['d'].items() if k in ('titulo', 'texto', 'itens')}}
                 for b in self._slide(None)['blocos']]
 
-    def ferramentas(self) -> list[dict]:
+    def ferramentas(self, pedido='') -> list[dict]:
         """Os estilos por tipo só entram para os blocos que o slide atual tem, para a lista ficar curta."""
         atual = [s for s in self.slides if s['i'] == self.atual] or self.slides[-1:]
         presentes = {'estilo_' + b['T'] for s in atual for b in s['blocos']}
         return copy.deepcopy(FERRAMENTAS + [f for f in FERRAMENTAS_DE_ESTILO
                                             if not f['function']['name'].startswith('estilo_')
-                                            or f['function']['name'] in presentes | {'estilo_da_caixa'}])
+                                            or f['function']['name'] in presentes | {'estilo_da_caixa'}]
+                             + extensoes.pertinentes(pedido, {b['T'] for s in atual for b in s['blocos']}))
 
     def prompt_sistema(self) -> str:
         return PROMPT
@@ -537,7 +539,9 @@ class Projeto:
         estado = copy.deepcopy((self.cabecalho, self.slides, self.atual))
         try:
             tipo = nome[len('estilo_'):] if nome.startswith('estilo_') else None
-            if tipo in ESTILOS:
+            if nome in extensoes.DONO:
+                resposta = extensoes.DONO[nome].executar(self, nome, copy.deepcopy(args))
+            elif tipo in ESTILOS:
                 resposta = self._estilo(tipo, copy.deepcopy(args))
             elif nome in _ATALHOS:
                 dados = copy.deepcopy(args)

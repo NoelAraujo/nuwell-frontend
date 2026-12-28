@@ -499,7 +499,7 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
         if comando:
             return _ajuste_fino(projeto, pedido, modelo, emitir, cancelamento, cliente, comando, alvo)
     emitir('etapa', nome='lendo')
-    ferramentas = _escolher_ferramentas(projeto.ferramentas(), pedido)
+    ferramentas = _escolher_ferramentas(projeto.ferramentas(pedido), pedido)
     so_altera = (getattr(cliente, 'formato_fixo', False) and bool(projeto.resumo().get('slides'))
                  and not precisao.pede_coisa_nova(pedido))
     if so_altera:  # sem pedir nada novo, o modelo não recebe como criar
