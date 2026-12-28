@@ -3,6 +3,7 @@ import { CENAS, NOMES_DAS_DISCIPLINAS } from '../cenas3d/indice.ts';
 import { ESQUEMA_DADOS_GRAFOS } from '../blocos/grafos/esquema.ts';
 import { ESQUEMA_DADOS_ATIVIDADE } from '../blocos/atividade/esquema.ts';
 import { ESQUEMA_DADOS_FORMAS } from '../blocos/formas/esquema.ts';
+import { ESQUEMA_DADOS_MOVIMENTO } from '../blocos/movimento/esquema.ts';
 import { ESQUEMA_DADOS_TIMELINE } from '../blocos/timeline/esquema.ts';
 import { ESQUEMA_DADOS_VIDEO } from '../blocos/video/modelo.ts';
 import { ESQUEMA_DADOS_RELOGIO } from '../blocos/relogio/modelo.ts';
@@ -834,7 +835,9 @@ export const ESQUEMA_REGISTROS = {
                 ? ESQUEMA_DADOS_GRAFOS
                 : tipo === 'formas'
                   ? ESQUEMA_DADOS_FORMAS
-                  : tipo === 'atividade'
+                  : tipo === 'movimento'
+                    ? ESQUEMA_DADOS_MOVIMENTO
+                    : tipo === 'atividade'
                     ? ESQUEMA_DADOS_ATIVIDADE
                     : tipo === 'timeline'
                       ? ESQUEMA_DADOS_TIMELINE
@@ -880,6 +883,7 @@ export const ESQUEMA_REGISTROS = {
           pos,
           pinned: { type: 'boolean' },
           grupo: { type: 'integer', minimum: 1, maximum: 99 },
+          abreEspaco: { type: 'boolean' },
         },
         additionalProperties: false,
       };

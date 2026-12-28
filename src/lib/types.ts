@@ -10,6 +10,7 @@ import type { DadosVideo } from './blocos/video/modelo';
 import type { DadosGrafos } from './blocos/grafos/modelo';
 import type { DadosCena3d } from './blocos/cena3d/modelo';
 import type { DadosFormas } from './blocos/formas/modelo';
+import type { DadosMovimento } from './blocos/movimento/modelo';
 import type { DadosRelogio } from './blocos/relogio/modelo';
 import type { DadosAtividade } from './blocos/atividade/modelo';
 import type { DadosDinamico } from './blocos/dinamico/modelo';
@@ -58,6 +59,7 @@ export type BlockType =
   | 'grafos'
   | 'cena3d'
   | 'formas'
+  | 'movimento'
   | 'atividade'
   | 'video'
   | 'relogio'
@@ -82,6 +84,7 @@ export interface BlockData {
   grafos: DadosGrafos;
   cena3d: DadosCena3d;
   formas: DadosFormas;
+  movimento: DadosMovimento;
   video: DadosVideo;
   relogio: DadosRelogio;
   artigo: DadosArtigo;
@@ -226,6 +229,8 @@ export type Block = {
     pinned?: boolean;
     /** Blocos do slide com o mesmo número aparecem no mesmo clique da apresentação. */
     grupo?: number;
+    /** Entra ocupando o espaço dos outros blocos marcados, que encolhem para o lugar deles. */
+    abreEspaco?: boolean;
   };
 }[BlockType];
 

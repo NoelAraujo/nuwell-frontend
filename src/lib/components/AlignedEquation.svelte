@@ -58,6 +58,8 @@
   .aligned-equation-row {
     display: grid;
     grid-column: 1 / -1;
+    /* Sem subgrid a linha ainda fica inteira, só perde o alinhamento com as outras. */
+    grid-template-columns: max-content max-content;
     grid-template-columns: subgrid;
     align-items: baseline;
     min-height: 1.5em;
@@ -66,11 +68,14 @@
     grid-template-columns: 1fr;
     justify-items: center;
   }
+  /* Lugar fixo: o lado esquerdo na coluna errada empurraria o direito para a linha de baixo. */
   .aligned-equation-left {
+    grid-area: 1 / 1;
     text-align: end;
     padding-inline-end: 0.25em;
   }
   .aligned-equation-right {
+    grid-area: 1 / 2;
     text-align: start;
     padding-inline-start: 0.25em;
   }

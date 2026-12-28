@@ -40,6 +40,12 @@ import {
 } from '../blocos/tabela/modelo.ts';
 import { completarDadosAtividade, tirarPadroesAtividade, validarDadosAtividade } from '../blocos/atividade/modelo.ts';
 import { completarDadosFormas, tirarPadroesFormas, validarDadosFormas } from '../blocos/formas/modelo.ts';
+import {
+  completarDadosMovimento,
+  ehCenaMovimento,
+  tirarPadroesMovimento,
+  type DadosMovimento,
+} from '../blocos/movimento/modelo.ts';
 import { completarDadosTimeline, tirarPadroesTimeline, validarDadosTimeline } from '../blocos/timeline/modelo.ts';
 import { completarDadosVideo, tirarPadroesVideo, validarDadosVideo } from '../blocos/video/modelo.ts';
 import { completarDadosRelogio, tirarPadroesRelogio, validarDadosRelogio } from '../blocos/relogio/modelo.ts';
@@ -200,6 +206,7 @@ export interface ItemDeBloco {
   pos?: [number, number, number, number];
   pinned?: boolean;
   grupo?: number;
+  abreEspaco?: boolean;
 }
 
 export type ItemDoDeck = Cabecalho | ItemDeSlide | ItemDeBloco;
@@ -281,6 +288,7 @@ export function completarPadroes(tipo: BlockType, dados: Record<string, unknown>
   if (tipo === 'cena3d') return { ...completarDadosCena3d(dados) };
   if (tipo === 'artigo') return { ...completarDadosArtigo(dados) };
   if (tipo === 'formas') return completarDadosFormas(dados) as unknown as Record<string, unknown>;
+  if (tipo === 'movimento') return completarDadosMovimento(dados) as unknown as Record<string, unknown>;
   if (tipo === 'video') return completarDadosVideo(dados) as unknown as Record<string, unknown>;
   if (tipo === 'relogio') return completarDadosRelogio(dados) as unknown as Record<string, unknown>;
   if (tipo === 'atividade') return completarDadosAtividade(dados);
@@ -305,6 +313,7 @@ export function tirarPadroes(tipo: BlockType, dados: Record<string, unknown>): R
   if (tipo === 'cena3d') return tirarPadroesCena3d(dados);
   if (tipo === 'artigo') return tirarPadroesArtigo(dados);
   if (tipo === 'formas') return tirarPadroesFormas(dados);
+  if (tipo === 'movimento') return tirarPadroesMovimento(dados as unknown as DadosMovimento);
   if (tipo === 'video') return tirarPadroesVideo(dados as unknown as import('../blocos/video/modelo.ts').DadosVideo);
   if (tipo === 'relogio')
     return tirarPadroesRelogio(dados as unknown as import('../blocos/relogio/modelo.ts').DadosRelogio);
@@ -346,6 +355,9 @@ const VALIDADORES_DE_DADOS: Partial<Record<BlockType, ValidadorDeDados>> = {
   cena3d: validarDadosCena3d,
   artigo: validarDadosArtigo,
   formas: validarDadosFormas,
+  movimento: (d, onde, erros) => {
+    if (!ehCenaMovimento(d.cena)) erros.push(`${onde}: cena de movimento inválida.`);
+  },
   video: validarDadosVideo,
   relogio: validarDadosRelogio,
   vazado: validarDadosVazado,
@@ -476,6 +488,7 @@ export function serializar(deck: Deck): ItemDoDeck[] {
         ...(pos !== undefined && { pos }),
         ...(bloco.pinned === true && { pinned: true }),
         ...(bloco.grupo !== undefined && { grupo: bloco.grupo }),
+        ...(bloco.abreEspaco === true && { abreEspaco: true }),
       });
     }
   }
@@ -661,7 +674,7 @@ const CAMPOS_DO_SLIDE_V3 = ['i', 'T', 'd', 'g'];
 const ERRO_GRUPO = 'grupo precisa ser um inteiro de 1 a 99.';
 const grupoValido = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 99;
 
-const CAMPOS_DO_BLOCO_V3 = ['i', 'T', 'd', 'aparencia', 'pos', 'pinned', 'grupo'];
+const CAMPOS_DO_BLOCO_V3 = ['i', 'T', 'd', 'aparencia', 'pos', 'pinned', 'grupo', 'abreEspaco'];
 const CAMPOS_DO_FUNDO_SLIDE = [
   'tipo',
   'cor',
@@ -979,6 +992,9 @@ function parsearItens(itens: unknown[]): Resultado {
     if (item.pinned !== undefined && typeof item.pinned !== 'boolean') {
       return { ok: false, erro: `Linha ${numero}: pinned precisa ser booleano.` };
     }
+    if (item.abreEspaco !== undefined && typeof item.abreEspaco !== 'boolean') {
+      return { ok: false, erro: `Linha ${numero}: abreEspaco precisa ser booleano.` };
+    }
     if (item.grupo !== undefined && !grupoValido(item.grupo)) {
       return { ok: false, erro: `Linha ${numero}: ${ERRO_GRUPO}` };
     }
@@ -1046,6 +1062,7 @@ function parsearItens(itens: unknown[]): Resultado {
       ...(item.pos !== undefined && { pos: [...(item.pos as [number, number, number, number])] }),
       ...(item.pinned === true && { pinned: true }),
       ...(item.grupo !== undefined && { grupo: item.grupo }),
+      ...(item.abreEspaco === true && { abreEspaco: true }),
     } as unknown as Block);
   }
 
@@ -1166,6 +1183,9 @@ export function validar(deck: Deck): { ok: boolean; erros: string[] } {
       }
       if (bloco.pinned !== undefined && typeof bloco.pinned !== 'boolean') {
         erros.push(`${onde}, bloco "${bloco.id}": pinned precisa ser booleano.`);
+      }
+      if (bloco.abreEspaco !== undefined && typeof bloco.abreEspaco !== 'boolean') {
+        erros.push(`${onde}, bloco "${bloco.id}": abreEspaco precisa ser booleano.`);
       }
       if (bloco.grupo !== undefined && !grupoValido(bloco.grupo)) {
         erros.push(`${onde}, bloco "${bloco.id}": ${ERRO_GRUPO}`);

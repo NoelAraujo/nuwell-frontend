@@ -14,6 +14,7 @@ import { criarDadosGrafos } from '../blocos/grafos/modelo.ts';
 import type { Block, BlockId, BlockType } from '../types.ts';
 import { criarDadosAtividade } from '../blocos/atividade/modelo.ts';
 import { criarDadosFormas } from '../blocos/formas/modelo.ts';
+import { criarDadosMovimento } from '../blocos/movimento/modelo.ts';
 import { criarDadosTimeline } from '../blocos/timeline/modelo.ts';
 import { criarDadosVideo } from '../blocos/video/modelo.ts';
 import { criarDadosRelogio } from '../blocos/relogio/modelo.ts';
@@ -44,6 +45,7 @@ export const TIPOS: readonly BlockType[] = [
   'objeto3d',
   'timeline',
   'formas',
+  'movimento',
   'grafos',
   'cena3d',
   'atividade',
@@ -72,6 +74,7 @@ export const NOME_DO_TIPO: Readonly<Record<BlockType, string>> = {
   grafos: 'Grafos',
   cena3d: 'Cena 3D',
   formas: 'Formas',
+  movimento: 'Movimento (Física)',
   video: 'Vídeo',
   relogio: 'Cronômetro',
   artigo: 'Artigo',
@@ -100,6 +103,7 @@ export const DESCRICAO_DO_TIPO: Readonly<Record<BlockType, string>> = {
   grafos: 'Redes de vértices e arestas com algoritmos passo a passo',
   cena3d: 'Cena 3D didática de física, química, óptica e engenharia, com etapas',
   formas: 'Diagramas e formas que se transformam passo a passo',
+  movimento: 'Animações de física básica (MRU, MRUV, oblíquo, circular, pêndulo e plano inclinado)',
   video: 'Vídeo local (.mp4/.webm) ou incorporado (YouTube, Vimeo, Dailymotion)',
   relogio: 'Relógio ao vivo ou cronômetro regressivo para intervalos e provas',
   atividade: 'Quiz, votação ou resposta aberta, respondida pelos alunos ao vivo',
@@ -128,6 +132,7 @@ export const CHAVE_I18N_DO_TIPO = {
   grafos: 'graphs',
   cena3d: 'scene3d',
   formas: 'shapes',
+  movimento: 'motion',
   video: 'video',
   relogio: 'clock',
   atividade: 'activity',
@@ -156,6 +161,7 @@ export const DESCRICAO_EN_DO_TIPO: Readonly<Record<BlockType, string>> = {
   grafos: 'Networks of vertices and edges with step-by-step algorithms',
   cena3d: 'Teaching 3D scene for physics, chemistry, optics and engineering, with steps',
   formas: 'Diagrams and shapes that transform step by step',
+  movimento: 'Basic physics motion animations (MRU, MRUV, projectile, circular, pendulum, inclined plane)',
   video: 'Local video (.mp4/.webm) or privacy-preserving embed (YouTube, Vimeo, Dailymotion)',
   relogio: 'Live clock or countdown timer for breaks and exams',
   atividade: 'Quiz, poll or open response answered live by students',
@@ -254,6 +260,8 @@ export function blocoNovo(
       return { id, type: 'cena3d', data: criarDadosCena3d() };
     case 'formas':
       return { id, type: 'formas', data: criarDadosFormas(idioma) };
+    case 'movimento':
+      return { id, type: 'movimento', data: criarDadosMovimento(idioma) };
     case 'timeline':
       return { id, type: 'timeline', data: criarDadosTimeline(idioma) };
     case 'video':

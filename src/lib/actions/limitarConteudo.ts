@@ -44,6 +44,7 @@ export function limitarConteudo(
     fit();
   }
   function scheduleResize(width: number, height: number) {
+    if (root.hasAttribute('data-abrindo-animando') || root.closest('[data-abrindo-animando]')) return;
     if (oscilacao.registrarTamanho(width, height)) agendarMedicao();
   }
 
@@ -52,7 +53,7 @@ export function limitarConteudo(
     if (
       root.classList.contains('piece') ||
       root.querySelector('.piece, [data-flow-lines-host]') ||
-      root.closest('.is-entering, .is-leaving, [data-flow-body="true"]')
+      root.closest('.is-entering, .is-leaving, [data-flow-body="true"], [data-abrindo-animando]')
     ) {
       return;
     }

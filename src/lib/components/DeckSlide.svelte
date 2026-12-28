@@ -42,6 +42,7 @@
   import Comparacao from '../blocos/comparacao/Comparacao.svelte';
   import Timeline from '../blocos/timeline/Timeline.svelte';
   import Formas from '../blocos/formas/Formas.svelte';
+  import { compilarMovimento } from '../blocos/movimento/modelo';
   import Grafos from '../blocos/grafos/Grafos.svelte';
   import Cena3d from '../blocos/cena3d/Cena3d.svelte';
   import Artigo from '../blocos/artigo/Artigo.svelte';
@@ -883,6 +884,7 @@
       inert: ajustandoDivisorias || undefined,
       'data-block': id,
       'data-block-type': block.type,
+      ...(block.abreEspaco && { 'data-abre-espaco': '' }),
       ...(block.type === 'titulo' && block.data.descricao && { 'aria-description': block.data.descricao }),
       ...(block.aparencia && { 'data-aparencia': '' }),
       ...(block.type === 'titulo' && block.data.semSubtitulo && { 'data-sem-subtitulo': '' }),
@@ -1070,7 +1072,8 @@
       class="deck-content"
       bind:this={gradeElement}
       use:abrirEspaco={{
-        ativo: presentation?.mode === 'grow',
+        ativo:
+          presentation?.mode === 'grow' || (presentation?.mode === 'reveal' && slide.blocks.some((b) => b.abreEspaco)),
         duracao: 700 / (presentation?.speed ?? 1),
       }}
       data-ajustando-divisorias={ajustandoDivisorias || undefined}
@@ -1325,6 +1328,18 @@
               />
             {/if}
           </section>
+        {:else if block.type === 'movimento'}
+          <section {...blockAttributes(block)}>
+            {#if temArea(block)}
+              <Formas
+                dados={compilarMovimento(block.data)}
+                etapa={Math.max(0, Math.min(block.data.passos - 1, passosRevelados(block.id)))}
+                animar={Boolean(
+                  presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
+                )}
+              />
+            {/if}
+          </section>
         {:else if block.type === 'grafos'}
           <section {...blockAttributes(block)}>
             {#if temArea(block)}
@@ -1366,10 +1381,8 @@
                 dados={block.data}
                 {projeto}
                 {imageLoading}
-                etapa={
-                  block.data.passoInicial +
-                  (block.data.porEtapas ? (etapaArtigo ?? passosRevelados(block.id)) : 0)
-                }
+                etapa={block.data.passoInicial +
+                  (block.data.porEtapas ? (etapaArtigo ?? passosRevelados(block.id)) : 0)}
                 estatico={ariaHidden ||
                   Boolean(swap) ||
                   Boolean(presentation && (presentation.mode === 'static' || presentation.active === false))}
@@ -1785,13 +1798,18 @@
                 />
               {:else}<div class="equation-slide-visualization eq-plot" use:skeletonAction={skeleton}></div>{/if}
             {:else if temComentariosOuAnotacoes(block)}
-              {#if EquacaoAnotadaLoader.componente}{@const EquacaoAnotadaC =
-                  EquacaoAnotadaLoader.componente}<EquacaoAnotadaC
+              {#if EquacaoAnotadaLoader.componente}{@const EquacaoAnotadaC = EquacaoAnotadaLoader.componente}
+                <EquacaoAnotadaC
+                  atributos={rows.length ? equationFragmentAttributes(block.id, 'equation', rows.length) : {}}
                   latex={latexPalco}
                   documento={block.data.anotacoesEquacao}
                   data={block.data}
                   appearance={block.aparencia}
                   remedirChave={presentation?.active}
+                  visiveis={presentation?.mode === 'reveal' && rows.length
+                    ? equationStepPositions(block.id, 'equation', rows.length).filter((p) => p <= presentation.step)
+                        .length
+                    : undefined}
                 />
               {:else}<span style:font-size={`${formato.escala}em`} style:color={formato.cor}>
                   <LatexMath latex={latexPalco} />
@@ -2407,6 +2425,127 @@
     color: var(--ink-inverse);
     font-size: calc(var(--deck-font-subtitulo) * 0.72);
     letter-spacing: 0;
+  }
+
+  /* Faixa superior cheia (editorial / livro-texto). */
+  .d-box[data-box-visual='faixa'] {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border: max(1px, 0.04em) solid color-mix(in srgb, var(--caixa-cor) 32%, var(--line));
+    border-radius: var(--radius-lg);
+    background: var(--caixa-papel);
+    overflow: hidden;
+  }
+  .d-box[data-box-visual='faixa'] > h2 {
+    flex: none;
+    padding: 0.42em 0.75em;
+    background: var(--caixa-cor);
+    color: var(--ink-inverse);
+    font-size: calc(var(--deck-font-subtitulo) * 0.88);
+  }
+  .d-box[data-box-visual='faixa'] > .caixa-corpo {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0.6em 0.75em;
+  }
+
+  /* Cantoneiras técnicas (blueprint / engenharia). */
+  .d-box[data-box-visual='cantoneiras'] {
+    --canto-comp: clamp(14px, 0.9em, 26px);
+    --canto-esp: max(2px, 0.07em);
+    display: flex;
+    flex-direction: column;
+    padding: 0.55em 0.8em;
+    background:
+      linear-gradient(var(--caixa-cor), var(--caixa-cor)) top left / var(--canto-comp) var(--canto-esp) no-repeat,
+      linear-gradient(var(--caixa-cor), var(--caixa-cor)) top left / var(--canto-esp) var(--canto-comp) no-repeat,
+      linear-gradient(var(--caixa-cor), var(--caixa-cor)) top right / var(--canto-comp) var(--canto-esp) no-repeat,
+      linear-gradient(var(--caixa-cor), var(--caixa-cor)) top right / var(--canto-esp) var(--canto-comp) no-repeat,
+      linear-gradient(var(--caixa-cor), var(--caixa-cor)) bottom left / var(--canto-comp) var(--canto-esp) no-repeat,
+      linear-gradient(var(--caixa-cor), var(--caixa-cor)) bottom left / var(--canto-esp) var(--canto-comp) no-repeat,
+      linear-gradient(var(--caixa-cor), var(--caixa-cor)) bottom right / var(--canto-comp) var(--canto-esp) no-repeat,
+      linear-gradient(var(--caixa-cor), var(--caixa-cor)) bottom right / var(--canto-esp) var(--canto-comp) no-repeat;
+  }
+  .d-box[data-box-visual='cantoneiras'] > h2 {
+    margin-bottom: 0.3em;
+    font-size: var(--deck-font-subtitulo);
+  }
+  .d-box[data-box-visual='cantoneiras'] > .caixa-corpo {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* Fundo tonal sem borda (cartão moderno). */
+  .d-box[data-box-visual='tonal'] {
+    display: flex;
+    flex-direction: column;
+    padding: 0.65em 0.85em;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--caixa-cor) 9%, var(--panel));
+  }
+  .d-box[data-box-visual='tonal'] > h2 {
+    margin-bottom: 0.3em;
+    font-size: var(--deck-font-subtitulo);
+  }
+  .d-box[data-box-visual='tonal'] > .caixa-corpo {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* Cápsula flutuante (pill badge sobre borda arredondada). */
+  .d-box[data-box-visual='capsula'] {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+  .d-box[data-box-visual='capsula'] > h2 {
+    flex: none;
+    position: relative;
+    z-index: var(--layer-slide-detail);
+    display: block;
+    width: fit-content;
+    max-width: calc(100% - 1.6em);
+    margin: 0 0 0 0.8em;
+    padding: 0.22em 0.72em;
+    border-radius: 999px;
+    background: var(--caixa-cor);
+    color: var(--ink-inverse);
+    font-size: calc(var(--deck-font-subtitulo) * 0.72);
+    font-weight: 650;
+    letter-spacing: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .d-box[data-box-visual='capsula'] > .caixa-corpo {
+    flex: 1 1 auto;
+    min-height: 0;
+    border: max(1px, 0.045em) solid color-mix(in srgb, var(--caixa-cor) 35%, var(--line));
+    border-radius: 12px;
+    padding: calc(var(--deck-font-subtitulo) * 0.65 * var(--caixa-razao-titulo, 1) + 0.2em) 0.8em 0.55em;
+    margin-top: calc(var(--deck-font-subtitulo) * -0.56 * var(--caixa-razao-titulo, 1));
+    background: var(--caixa-papel);
+  }
+  .d-box[data-box-visual='capsula'] > .caixa-corpo:first-child {
+    margin-top: 0;
+    padding-top: 0.65em;
+  }
+
+  /* Régua superior pesada (estilo revista / Nature). */
+  .d-box[data-box-visual='regua'] {
+    display: flex;
+    flex-direction: column;
+    padding: 0.45em 0.1em 0.2em;
+    border-top: max(3px, 0.12em) solid var(--caixa-cor);
+  }
+  .d-box[data-box-visual='regua'] > h2 {
+    margin-bottom: 0.3em;
+    font-size: var(--deck-font-subtitulo);
+  }
+  .d-box[data-box-visual='regua'] > .caixa-corpo {
+    flex: 1 1 auto;
+    min-height: 0;
   }
   .d-source pre {
     font-size: var(--deck-font-secundario);

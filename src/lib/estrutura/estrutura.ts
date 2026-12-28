@@ -31,6 +31,8 @@ export function resumoDoBloco(bloco: Block): string {
         .map((f) => f.base.rotulo.replace(/\n/g, ' '))
         .filter(Boolean)
         .join(', ');
+    case 'movimento':
+      return umaLinha(bloco.data.titulo || bloco.data.cena);
     case 'timeline':
       return umaLinha(
         bloco.data.eventos.map((evento) => `${evento.quando} ${evento.titulo}`).join(' · ') ||

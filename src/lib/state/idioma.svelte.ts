@@ -501,6 +501,7 @@ const strings = {
     'structure.type.cutoutText': 'Texto vazado',
     'structure.type.timeline': 'Linha do tempo',
     'structure.type.shapes': 'Formas',
+    'structure.type.motion': 'Movimento (Física)',
     'structure.type.graphs': 'Grafos',
     'structure.type.scene3d': 'Cena 3D',
     'structure.type.article': 'Artigo',
@@ -539,6 +540,8 @@ const strings = {
     'assistant.alwaysEditAuto': 'Sempre editar os slides automaticamente',
     'assistant.copyReply': 'Copiar resposta',
     'assistant.copied': 'Copiado ✓',
+    'assistant.downloadCli': 'Baixar assistente CLI (.zip)',
+    'assistant.downloadCliError': 'Não foi possível gerar o pacote do assistente CLI.',
   },
   'en-US': {
     'app.title': 'nuwell.studio · Slide editor',
@@ -1063,6 +1066,7 @@ const strings = {
     'structure.type.cutoutText': 'Cutout text',
     'structure.type.timeline': 'Timeline',
     'structure.type.shapes': 'Shapes',
+    'structure.type.motion': 'Motion (Physics)',
     'structure.type.graphs': 'Graphs',
     'structure.type.scene3d': '3D scene',
     'structure.type.article': 'Article',
@@ -1217,6 +1221,8 @@ const strings = {
     'assistant.alwaysEditAuto': 'Always edit slides automatically',
     'assistant.copyReply': 'Copy reply',
     'assistant.copied': 'Copied ✓',
+    'assistant.downloadCli': 'Download CLI assistant (.zip)',
+    'assistant.downloadCliError': 'Could not build the CLI assistant package.',
   },
 } as const;
 

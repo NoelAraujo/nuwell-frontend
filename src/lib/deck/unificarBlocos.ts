@@ -40,6 +40,7 @@ const TIPOS_PROIBIDOS: ReadonlySet<BlockType> = new Set([
   'dispositivo',
   'timeline',
   'formas',
+  'movimento',
   'comparacao',
   'vazado',
   'fonte',

@@ -560,6 +560,7 @@ function reconciliarSlideLimpo(anterior: Slide | null, parseado: SlideParseado, 
         ...(match.pos ? { pos: clonar(match.pos) } : {}),
         ...(match.pinned !== undefined ? { pinned: match.pinned } : {}),
         ...(match.grupo !== undefined ? { grupo: match.grupo } : {}),
+        ...(match.abreEspaco ? { abreEspaco: true } : {}),
       } as unknown as Block);
     } else {
       const idNovo = bp.idExplicito && !idsUsados.has(bp.idExplicito) ? bp.idExplicito : idLivre(idsUsados, bp.type);
@@ -699,6 +700,7 @@ function reconciliarSlideCompleto(anterior: Slide | null, parseado: SlideParsead
       ...(antigo?.pos ? { pos: clonar(antigo.pos) } : {}),
       ...(antigo?.pinned !== undefined ? { pinned: antigo.pinned } : {}),
       ...(antigo?.grupo !== undefined ? { grupo: antigo.grupo } : {}),
+      ...(antigo?.abreEspaco ? { abreEspaco: true } : {}),
     } as unknown as Block);
 
     if (!bp.oculto) idsVisiveis.push(id);
@@ -869,7 +871,7 @@ export function reconciliarMarkdownNoDeck(
     if (!slideAntes || slideAntes.blocks.length !== slideFinal.blocks.length) continue;
     const mudouPosOuPinned = slideFinal.blocks.some((b, idx) => {
       const ant = slideAntes.blocks[idx]!;
-      return JSON.stringify(ant.pos) !== JSON.stringify(b.pos) || ant.pinned !== b.pinned || ant.grupo !== b.grupo;
+      return JSON.stringify(ant.pos) !== JSON.stringify(b.pos) || ant.pinned !== b.pinned || ant.grupo !== b.grupo || ant.abreEspaco !== b.abreEspaco;
     });
     if (mudouPosOuPinned) {
       ops = [

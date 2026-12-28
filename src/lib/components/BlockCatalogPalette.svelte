@@ -89,7 +89,7 @@
     {
       id: '3d',
       rotulo: '3D',
-      tipos: ['cena3d', 'objeto3d', 'formas'],
+      tipos: ['cena3d', 'objeto3d', 'formas', 'movimento'],
     },
     {
       id: 'aula',

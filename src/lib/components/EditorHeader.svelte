@@ -6,6 +6,7 @@
   import { deckParaMarkdown, type ModoMarkdown } from '../markdown';
   import { autossave } from '../projetos/autossave.svelte';
   import { embutirUrlsLocais } from '../projetos/imagensExternas';
+  import { baixarPacoteHarness } from '../projetos/pacoteHarness';
   import { exportarPacoteNuwellBlob, importarPacoteNuwellArquivo } from '../projetos/pacoteNuwell';
   import { editor } from '../state/editor.svelte';
   import { idioma, t } from '../state/idioma.svelte';
@@ -32,6 +33,7 @@
 
   let openFileInput = $state<HTMLInputElement>();
   let exportandoPacote = $state(false);
+  let exportandoHarness = $state(false);
 
   let fileMenuOpen = $state(false);
   let editingTitle = $state(false);
@@ -433,6 +435,19 @@
     void autossave.forcarSalvar();
   }
 
+  async function downloadHarnessZip() {
+    if (exportandoHarness) return;
+    exportandoHarness = true;
+    fileMenuOpen = false;
+    try {
+      await baixarPacoteHarness();
+    } catch {
+      editor.notificar(t('assistant.downloadCliError'));
+    } finally {
+      exportandoHarness = false;
+    }
+  }
+
   function resetExampleSlides() {
     fileMenuOpen = false;
     editor.resetToExample();
@@ -581,6 +596,15 @@
             <IconeArquivo nome="pacote" /><span>
               {label('Pacote completo (.nuwell.zip)', 'Full package (.nuwell.zip)')}
             </span><small>ZIP</small>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            id="download-harness-zip-trigger"
+            disabled={exportandoHarness}
+            onclick={() => void downloadHarnessZip()}
+          >
+            <IconeArquivo nome="codigo-fonte" /><span>{t('assistant.downloadCli')}</span><small>ZIP</small>
           </button>
           <button type="button" role="menuitem" id="export-markdown-trigger" onclick={downloadMarkdown}>
             <IconeArquivo nome="markdown" /><span>{t('markdown.export')}</span><small>

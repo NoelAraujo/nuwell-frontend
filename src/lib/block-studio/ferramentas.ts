@@ -340,7 +340,35 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
           ['moldura', t('opt.boxFrame')],
           ['sublinhado', t('opt.boxUnderline')],
           ['sombra', t('opt.boxShadow')],
+          ['faixa', t('opt.boxBand')],
+          ['cantoneiras', t('opt.boxCorners')],
+          ['tonal', t('opt.boxTonal')],
+          ['capsula', t('opt.boxPill')],
+          ['regua', t('opt.boxTopRule')],
         ]),
+      );
+    case 'movimento:movimentoCena':
+      return pilha(
+        escolhas(t('movimento.cena'), 'cena', String(d.cena ?? 'obliquo'), [
+          ['mru', 'MRU'],
+          ['mruv', 'MRUV'],
+          ['obliquo', 'Lançamento oblíquo'],
+          ['circular', 'Movimento circular'],
+          ['pendulo', 'Pêndulo simples'],
+          ['plano-inclinado', 'Plano inclinado'],
+        ]),
+        texto(t('movimento.titulo'), 'titulo', String(d.titulo ?? '')),
+        numero(t('movimento.passos'), 'passos', Number(d.passos ?? 6), { min: 2, max: 12, step: 1 }),
+        numero(t('movimento.angulo'), 'angulo', Number(d.angulo ?? 42), { min: 5, max: 85, step: 1 }),
+        numero(t('movimento.raio'), 'raio', Number(d.raio ?? 145), { min: 60, max: 200, step: 5 }),
+        numero(t('movimento.aceleracao'), 'aceleracao', Number(d.aceleracao ?? 3), { min: -40, max: 40, step: 1 }),
+      );
+    case 'movimento:movimentoExibir':
+      return pilha(
+        alternador(t('movimento.trajetoria'), 'mostrarTrajetoria', d.mostrarTrajetoria !== false),
+        alternador(t('movimento.vetores'), 'mostrarVetores', d.mostrarVetores !== false),
+        alternador(t('movimento.grade'), 'mostrarGrade', d.mostrarGrade !== false),
+        alternador(t('movimento.rotulos'), 'mostrarRotulos', d.mostrarRotulos !== false),
       );
     case 'caixa:textColors':
       return pilha(

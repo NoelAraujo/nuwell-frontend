@@ -1,5 +1,14 @@
 /** Aparência da caixa (o destaque do Beamer), independente da variação normal/alerta/exemplo. */
-export const VISUAIS_CAIXA = ['moldura', 'sublinhado', 'sombra'] as const;
+export const VISUAIS_CAIXA = [
+  'moldura',
+  'sublinhado',
+  'sombra',
+  'faixa',
+  'cantoneiras',
+  'tonal',
+  'capsula',
+  'regua',
+] as const;
 export type VisualCaixa = (typeof VISUAIS_CAIXA)[number];
 
 /** Título cortando a moldura. Ausente no arquivo = este. */

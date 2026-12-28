@@ -3,6 +3,9 @@
  * O primeiro fica com tudo; cada um que chega entra pela borda e os outros encolhem,
  * até o layout que o professor montou.
  *
+ * Com blocos marcados (`data-abre-espaco`), só eles participam e repartem a área que
+ * ocupam juntos; o resto do slide fica onde está.
+ *
  * A grade não muda: cada bloco ganha largura, altura e deslocamento em relação à
  * própria área, medidos a partir do layout final. Vale também para os blocos de
  * posição livre ("Meu Rascunho"); os fixados ficam onde estão.
@@ -103,6 +106,7 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
   let { ativo, duracao } = opcoes;
   let antes = new Set<HTMLElement>();
   let quadro = 0;
+  let timerFim = 0;
   let animarPendente = false;
   let fimDaAnimacao = 0;
   let mexidos = new Set<HTMLElement>();
@@ -128,10 +132,13 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
   };
 
   const limpar = () => {
+    clearTimeout(timerFim);
+    timerFim = 0;
     for (const bloco of mexidos) {
       atualizarOriginais(bloco);
       for (const p of PROPRIEDADES) devolver(bloco, p);
       bloco.removeAttribute('data-abrindo');
+      bloco.removeAttribute('data-abrindo-animando');
       deixados.delete(bloco);
       originais.delete(bloco);
     }
@@ -140,13 +147,17 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
   };
 
   /** A área unificada entra como um bloco só: os membros se repartem dentro dela. */
-  const blocosDaGrade = () =>
-    [...grade.querySelectorAll<HTMLElement>(':scope > [data-block], :scope > .deck-area-unificada')].filter(
+  const marcados = () => grade.querySelector(':scope > [data-abre-espaco]') !== null;
+  const blocosDaGrade = () => {
+    const so = marcados();
+    return [...grade.querySelectorAll<HTMLElement>(':scope > [data-block], :scope > .deck-area-unificada')].filter(
       (b) =>
+        (!so || b.hasAttribute('data-abre-espaco')) &&
         !b.hidden &&
         !b.classList.contains('is-fixado') &&
         (b.classList.contains('is-free-pos') || getComputedStyle(b).position !== 'absolute'),
     );
+  };
 
   const transicao = (...propriedades: string[]) => {
     const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : duracao;
@@ -158,7 +169,7 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
   const por = (bloco: HTMLElement, alvo: Retangulo, base: Retangulo, animar: boolean) => {
     const estilo = bloco.style;
     estilo.transition = animar
-      ? transicao('width', 'height', 'margin', 'translate', 'opacity', 'filter', 'visibility')
+      ? transicao('width', 'height', 'margin-right', 'margin-bottom', 'translate', 'opacity', 'filter', 'visibility')
       : soAparencia();
     devolver(bloco, 'visibility');
     estilo.justifySelf = 'start';
@@ -208,7 +219,7 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
     const margens = getComputedStyle(grade);
     const topo = blocos[0]!.offsetParent === grade ? 0 : grade.offsetTop;
     const fundo = topo + grade.clientHeight - parseFloat(margens.paddingBottom);
-    const area = { ...ocupado, h: Math.max(ocupado.h, fundo - ocupado.y) };
+    const area = marcados() ? ocupado : { ...ocupado, h: Math.max(ocupado.h, fundo - ocupado.y) };
     const alvos: Retangulo[] = [];
     if (visivel.every(Boolean)) alvos.push(...finais);
     else if (visivel.some(Boolean)) dispor(arvore, visivel, area, finais, alvos);
@@ -233,7 +244,21 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
       }
     });
     blocos.forEach((b) => deixados.set(b, lerEstilo(b)));
-    if (animar && antes.size > 0) fimDaAnimacao = performance.now() + duracao;
+    if (animar && antes.size > 0) {
+      const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : duracao;
+      fimDaAnimacao = performance.now() + ms;
+      clearTimeout(timerFim);
+      if (ms > 0) {
+        for (const b of blocos) b.setAttribute('data-abrindo-animando', '');
+        timerFim = window.setTimeout(() => {
+          timerFim = 0;
+          for (const b of blocos) {
+            b.removeAttribute('data-abrindo-animando');
+            b.dispatchEvent(new CustomEvent('contentgeometrychange', { bubbles: true }));
+          }
+        }, ms + 30);
+      }
+    }
     antes = new Set(blocos.filter((_, i) => visivel[i]));
   }
 
@@ -254,7 +279,10 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
     else if (performance.now() >= fimDaAnimacao && mudancas.some((m) => m.type === 'childList')) agendar(false);
   });
   passos.observe(grade, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-fragment-state'] });
-  const tamanho = new ResizeObserver(() => agendar(false));
+  const tamanho = new ResizeObserver(() => {
+    if (performance.now() < fimDaAnimacao) return;
+    agendar(false);
+  });
   tamanho.observe(grade);
   // Já na montagem: a transição entre slides mede os blocos antes do próximo quadro.
   aplicar(false);
@@ -269,6 +297,7 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
     },
     destroy() {
       cancelAnimationFrame(quadro);
+      clearTimeout(timerFim);
       passos.disconnect();
       tamanho.disconnect();
     },

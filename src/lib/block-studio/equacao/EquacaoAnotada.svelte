@@ -14,6 +14,7 @@
     type PreviaNota,
   } from '../../math/annotations/measure';
   import { decorarMarcas } from '../../math/annotations/marks';
+  import { revelacaoAnotada } from '../../math/annotations/etapas';
   import type { DocumentoAnotacoesEquacao } from '../../math/annotations/types';
   import type { BlockAppearance, BlockData } from '../../types';
   import 'katex/dist/katex.min.css';
@@ -25,12 +26,18 @@
     data,
     appearance,
     remedirChave,
+    visiveis,
+    atributos = {},
   }: {
     latex: string;
     documento?: DocumentoAnotacoesEquacao | null;
     data?: BlockData['equacao'];
     appearance?: BlockAppearance;
     remedirChave?: unknown;
+    /** Linhas do `aligned` já reveladas na apresentação; ausente mostra tudo. */
+    visiveis?: number;
+    /** Atributos de fragmento da apresentação, na própria raiz: uma caixa em volta a achataria. */
+    atributos?: Record<string, string | number | boolean | undefined>;
   } = $props();
   const formato = $derived(equationFormatting(data, appearance));
   const fonte = $derived(data?.latex ?? latex);
@@ -65,6 +72,19 @@
   const connectors = $derived(
     rotasAnotacoes(doc.estilo, notes, layoutBoxes, dimensions.width, dimensions.height, formulaBox, contextoRotas),
   );
+  // As posições saem do documento inteiro: revelar uma linha não move o que já está na tela.
+  const revelacao = $derived(visiveis === undefined ? undefined : revelacaoAnotada(fonte, doc, visiveis));
+  const marcas = $derived((doc.marcas ?? []).filter((mark) => !revelacao?.marcasOcultas.has(mark.id)));
+  $effect(() => {
+    const target = area,
+      ocultas = revelacao?.linhasOcultas ?? [];
+    void markup;
+    for (const elemento of target?.querySelectorAll<HTMLElement>('[data-annotation-node]') ?? []) {
+      const tokens = (elemento.getAttribute('data-annotation-node') ?? '').split(/\s+/);
+      if (tokens.some((token) => ocultas.includes(token))) elemento.style.visibility = 'hidden';
+      else if (elemento.style.visibility) elemento.style.visibility = '';
+    }
+  });
   $effect(() => {
     const target = area,
       document = doc,
@@ -86,7 +106,7 @@
   });
 </script>
 
-<div class="eq-annotations-readonly" bind:this={area}>
+<div {...atributos} class="eq-annotations-readonly" bind:this={area}>
   <div
     class="eq-annotations-equation"
     role="math"
@@ -102,7 +122,7 @@
   </div>
   <svg class="eq-leaders eq-readonly-leaders" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
     <defs>
-      {#each doc.marcas ?? [] as mark (mark.id)}
+      {#each marcas as mark (mark.id)}
         {@const box = boxes[mark.alvo]}
         {#if mark.tipo === 'seta' && box}
           {@const seta = projetarSeta(box, dimensions.width, dimensions.height)}
@@ -122,7 +142,7 @@
         {/if}
       {/each}
     </defs>
-    {#each connectors as route (route.id)}
+    {#each connectors.filter((item) => !revelacao?.comentariosOcultos.has(item.id)) as route (route.id)}
       {@const nota = notes.find((item) => item.comentario.id === route.id)}
       {@const alvo = boxes[route.comentario.alvo]}
       {#if doc.estilo === 'chaves' && nota && alvo}
@@ -155,7 +175,7 @@
         />
       {/if}
     {/each}
-    {#each doc.marcas ?? [] as mark (mark.id)}
+    {#each marcas as mark (mark.id)}
       {@const box = boxes[mark.alvo]}
       {#if box}<g stroke={mark.cor} fill="none" stroke-width="2.5">
           <rect
@@ -181,7 +201,7 @@
         </g>{/if}
     {/each}
   </svg>
-  {#each doc.marcas ?? [] as mark (mark.id)}
+  {#each marcas as mark (mark.id)}
     {@const box = boxes[mark.alvo]}
     {#if mark.tipo === 'rotulo' && box}
       <span
@@ -194,7 +214,7 @@
       </span>
     {/if}
   {/each}
-  {#each notes as item (item.comentario.id)}
+  {#each notes.filter((nota) => !revelacao?.comentariosOcultos.has(nota.comentario.id)) as item (item.comentario.id)}
     <div
       class="eq-note"
       role="note"

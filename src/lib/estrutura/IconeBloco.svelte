@@ -116,6 +116,10 @@
     <circle class="m" cx="8.6" cy="15.2" r="5" />
     <path class="f" d="M15.4 3.6l5.4 9.4H10Z" />
     <rect class="s" x="13.8" y="14.6" width="6.6" height="6.6" rx="1.4" />
+  {:else if tipo === 'movimento'}
+    <path class="s" d="M4 18C6.5 8 13.5 8 19 15" stroke-dasharray="2.5 2.5" />
+    <circle class="f" cx="11.5" cy="9.5" r="2.6" />
+    <path class="sc" d="M11.5 9.5h6.5m-2.2-2.2 2.2 2.2-2.2 2.2" />
   {:else if tipo === 'figura-arquivo'}
     <rect class="s" x="2.5" y="4" width="19" height="12.5" rx="2" />
     <path class="s" d="M12 16.5V20M8 20h8" />

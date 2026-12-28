@@ -990,6 +990,7 @@ class Editor {
     }
     if (bloco.pinned) novo.pinned = true;
     if (bloco.grupo !== undefined) novo.grupo = bloco.grupo;
+    if (bloco.abreEspaco) novo.abreEspaco = true;
     if (bloco.aparencia) novo.aparencia = clonarJson(bloco.aparencia);
 
     this.#registrar();
@@ -1064,6 +1065,15 @@ class Editor {
     // Grupo de um bloco só não quer dizer nada.
     for (const item of slide.blocks)
       if (item.grupo !== undefined && slide.blocks.filter((b) => b.grupo === item.grupo).length < 2) delete item.grupo;
+  }
+
+  /** Liga ou desliga o bloco em "abre espaço ao aparecer". */
+  definirAbreEspaco(slideId: number, blockId: BlockId, abre: boolean): void {
+    const bloco = this.slides.find((item) => item.id === slideId)?.blocks.find((item) => item.id === blockId);
+    if (!bloco || Boolean(bloco.abreEspaco) === abre) return;
+    this.#registrar();
+    if (abre) bloco.abreEspaco = true;
+    else delete bloco.abreEspaco;
   }
 
   /** Remove múltiplos blocos do slide e da grade em um único passo de histórico. */

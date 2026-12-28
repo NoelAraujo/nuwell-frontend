@@ -91,6 +91,30 @@ const catalogos: Record<BlockType, StudioCatalogEntry> = {
       ),
     ],
   },
+  movimento: {
+    type: 'movimento',
+    label: 'type.movimento',
+    subtitle: 'type.movimento',
+    quickTools: ['movimentoCena', 'movimentoExibir'],
+    tools: [
+      tool(
+        'movimentoCena',
+        'movimento.tab.cena',
+        'conteudo',
+        true,
+        'content',
+        'mru mruv obliquo circular pendulo plano inclinado fisica movimento angulo raio aceleracao physics motion',
+      ),
+      tool(
+        'movimentoExibir',
+        'movimento.tab.exibir',
+        'aparencia',
+        true,
+        'style',
+        'trajetoria vetores grade eixos rotulos velocidade aceleracao vectors trajectory grid labels',
+      ),
+    ],
+  },
   formas: {
     type: 'formas',
     label: 'type.formas',

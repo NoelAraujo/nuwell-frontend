@@ -272,7 +272,7 @@ export function diferenciarDecks(before: Deck, after: Deck): Operacao[] {
     }
     // Posição livre, fixação e grupo de revelação não têm operação própria: sem reenviar o slide, a
     // mudança não chegaria ao arquivo.
-    const forma = (b: Block) => [b.id, b.type, b.pos ?? null, b.pinned === true, b.grupo ?? null];
+    const forma = (b: Block) => [b.id, b.type, b.pos ?? null, b.pinned === true, b.grupo ?? null, b.abreEspaco === true];
     const structural = !iguais(previous.blocks.map(forma), slide.blocks.map(forma));
     if (structural) {
       ops.push({ op: 'replace-slide', s, slide: clone(slide) });

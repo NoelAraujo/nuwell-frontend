@@ -89,6 +89,15 @@
                   {/if}
                 {/each}
               </select>
+              <label class="abre-espaco">
+                <input
+                  type="checkbox"
+                  data-abre-espaco-bloco={bloco.id}
+                  checked={bloco.abreEspaco ?? false}
+                  onchange={(event) => editor.definirAbreEspaco(slide.id, bloco.id, event.currentTarget.checked)}
+                />
+                {pt ? 'Entra ocupando o espaço dos outros marcados' : 'Takes over the room of the other checked blocks'}
+              </label>
             </div>
           {/each}
         </li>
@@ -152,6 +161,14 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--font-size-md);
+  }
+  .abre-espaco {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
   }
   select {
     width: 100%;
