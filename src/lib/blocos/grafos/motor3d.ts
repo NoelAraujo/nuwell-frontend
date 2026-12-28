@@ -88,6 +88,7 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
   const flat = opcoes.plano === '2d';
   const selecionados = opcoes.selecionados ?? new Set<number>();
   const ativos = new Set(opcoes.quadro?.active ?? []);
+  const percorridas = new Set(opcoes.quadro?.percorridas ?? []);
   const visitados = new Set(opcoes.quadro?.visited ?? []);
   const hidden = new Set(opcoes.visual?.hidden ?? []);
   const dim = new Set(opcoes.visual?.dim ?? []);
@@ -126,7 +127,13 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
     const b = bBase.clone().add(desloc);
 
     const ehAtiva = ativos.has(i) || opcoes.arestaSelecionada === i || Boolean(opcoes.visual?.edges?.[i]);
-    const cor = opcoes.visual?.edges?.[i] || (ativos.has(i) || opcoes.arestaSelecionada === i ? corDestaque : e.cor || corArestaPadrao);
+    const cor =
+      opcoes.visual?.edges?.[i] ||
+      (ativos.has(i) || opcoes.arestaSelecionada === i
+        ? corDestaque
+        : percorridas.has(i)
+          ? corVisitado
+          : e.cor || corArestaPadrao);
     const opacidade = dim.has(aIdx) || dim.has(bIdx) ? 0.18 : 1;
 
     const geoLinha = new THREE.BufferGeometry().setFromPoints([a, b]);
@@ -141,7 +148,7 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
     lines.push(linha);
     recursos.push(geoLinha, matLinha);
 
-    if (ehAtiva) {
+    if (ehAtiva || percorridas.has(i)) {
       const geoTubo = new THREE.CylinderGeometry(0.06, 0.06, a.distanceTo(b), 8);
       const matTubo = new THREE.MeshBasicMaterial({ color: cor, transparent: opacidade < 1, opacity: opacidade });
       const tubo = new THREE.Mesh(geoTubo, matTubo);

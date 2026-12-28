@@ -120,6 +120,8 @@ export function quadrosGrafo(d: Pick<DadosGrafos, 'algoritmo' | 'vertices' | 'ar
   const visitados = new Set<number>();
   const dist: Record<number, number> = {};
   const pred: Record<number, number> = {};
+  /** Por onde a busca chegou a cada vértice: a árvore até o passo atual. */
+  const pai = new Map<number, { vertice: number; aresta: number }>();
   let pending = '';
 
   const nome = (i: number) => vertices[i]?.rotulo || vertices[i]?.id || String(i);
@@ -129,6 +131,7 @@ export function quadrosGrafo(d: Pick<DadosGrafos, 'algoritmo' | 'vertices' | 'ar
       msg,
       line,
       active: [...active],
+      percorridas: [...pai.values()].map((via) => via.aresta),
       visited: [...visitados],
       pending,
       dist: { ...dist },
@@ -220,7 +223,6 @@ export function quadrosGrafo(d: Pick<DadosGrafos, 'algoritmo' | 'vertices' | 'ar
   }
 
   const distancia = vertices.map(() => Infinity);
-  const pai = new Map<number, { vertice: number; aresta: number }>();
   const fronteira: number[] = [];
   distancia[origem] = 0;
   dist[origem] = 0;

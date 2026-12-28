@@ -98,6 +98,19 @@ test('Sem destino, a busca percorre tudo o que alcança e termina na árvore', (
     assert.equal(quadros.at(-1).active.length, 3);
     assert.equal(quadros.at(-1).rota, undefined);
   }
+  // As setas já percorridas ficam marcadas até o fim, também ao retroceder.
+  const dfs = quadrosGrafo({ ...d, algoritmo: 'DFS' });
+  const trilha = dfs.map((q) => q.percorridas.length);
+  assert.deepEqual(trilha, [...trilha].sort((a, b) => a - b));
+  assert.equal(trilha.at(-1), 3);
+  const volta = dfs.findIndex((q) => q.msg.startsWith('Retroceda'));
+  const svg = renderizarGrafoSvg({ ...d, algoritmo: 'DFS' }, { etapa: volta + 1 });
+  assert.equal(dfs[volta].active.length, 0);
+  assert.equal(svg.match(/stroke-width="5"/g).length, trilha[volta]);
+  // No Dijkstra, um caminho melhor troca a seta que chega ao vértice (A → D sai, C → D entra).
+  const melhor = quadrosGrafo({ ...d, algoritmo: 'Dijkstra' });
+  assert.ok(melhor.some((q) => q.percorridas.includes(0)));
+  assert.ok(!melhor.at(-1).percorridas.includes(0));
   const lido = ler(d);
   assert.equal(lido.slides[0].blocks[0].data.destino, '');
   assert.equal(parsear(paraNDJSON(lido)).deck.slides[0].blocks[0].data.destino, '');

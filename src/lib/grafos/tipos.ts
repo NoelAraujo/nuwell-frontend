@@ -85,6 +85,8 @@ export interface QuadroGrafo {
   msg: string;
   line: number;
   active: number[];
+  /** Arestas por onde a busca já passou (a árvore até aqui); continuam destacadas nos passos seguintes. */
+  percorridas?: number[];
   visited: number[];
   pending: string;
   dist: Record<number, number>;
