@@ -26,7 +26,8 @@ def limpo(texto):
 class Tela:
     """Imprime os eventos do agente conforme chegam."""
 
-    def __init__(self, mostrar_pensamento):
+    def __init__(self, mostrar_pensamento, abertura=''):
+        self.abertura = abertura
         self.mostrar_pensamento = mostrar_pensamento
         self.trecho = None  # 'pensando' ou 'resposta' enquanto o texto chega aos pedaços
         self.inicio = time.monotonic()
@@ -39,7 +40,7 @@ class Tela:
 
     def __call__(self, tipo, **campos):
         if tipo == 'inicio':
-            self.linha('Modelo %s. Aperte Ctrl+C para cancelar.' % campos['modelo'])
+            self.linha((self.abertura or 'Modelo %s.' % campos['modelo']) + ' Aperte Ctrl+C para cancelar.')
         elif tipo in ('pensando', 'resposta'):
             if self.trecho != tipo:
                 self.linha(cor('2', 'O modelo está pensando…') if tipo == 'pensando' else '')
@@ -76,8 +77,23 @@ def rodar(projeto, pedido, args, cliente):
     return fim.get('estado', 'erro')
 
 
-def gravar(projeto, destino):
+def faixas(valor):
+    """'3,8-10' -> {3, 8, 9, 10}"""
+    saida = set()
+    for parte in valor.split(','):
+        a, _, b = parte.strip().partition('-')
+        if not a.isdigit() or b and not b.isdigit() or b and int(b) < int(a):
+            raise argparse.ArgumentTypeError('use números e faixas, como 3,8-10')
+        saida |= set(range(int(a), int(b or a) + 1))
+    return saida
+
+
+def gravar(projeto, destino, guardar=False):
     destino.parent.mkdir(parents=True, exist_ok=True)
+    if guardar and destino.exists():
+        anterior = destino.with_name(destino.stem + '.anterior' + destino.suffix)
+        os.replace(destino, anterior)
+        print('\nO arquivo que já existia foi guardado em %s' % anterior)
     temporario = destino.with_name('.' + destino.name + '.tmp')
     temporario.write_text(projeto.ndjson(), encoding='utf-8')
     os.replace(temporario, destino)
@@ -103,6 +119,7 @@ def main(argv=None):
     p.add_argument('--listar-modelos', action='store_true')
     p.add_argument('--pdf', type=Path, help='Converte este PDF de slides em aula.')
     p.add_argument('--modo-pdf', choices=pdfaula.MODOS, default='fiel', help='fiel: como o professor montou; melhorado: reorganiza.')
+    p.add_argument('--paginas', type=faixas, help='Com --pdf, converte só estas páginas. Ex.: 3,8-10')
     args = p.parse_args(argv)
     cliente = Cliente()
     try:
@@ -133,10 +150,11 @@ def main(argv=None):
         except OSError as erro:
             print('Não foi possível abrir %s: %s' % (args.pdf, erro), file=sys.stderr)
             return 1
-        estado = pdfaula.executar(projeto, dados, args.pedido or 'Converta em slides.', args.modelo, Tela(False),
-                                  Cancelamento(), cliente, modo_pdf=args.modo_pdf)
+        estado = pdfaula.executar(projeto, dados, args.pedido or 'Converta em slides.', args.modelo, Tela(False,
+                                  'Convertendo o PDF no modo %s, sem modelo de IA (só página escaneada usa um).' % args.modo_pdf),
+                                  Cancelamento(), cliente, modo_pdf=args.modo_pdf, paginas=args.paginas)
         if projeto.resumo()['slides']:
-            gravar(projeto, destino)
+            gravar(projeto, destino, guardar=destino != args.arquivo)
         return 0 if estado == 'concluido' else 1
     if args.pedido:
         estado = rodar(projeto, args.pedido, args, cliente)

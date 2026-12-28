@@ -13,7 +13,8 @@ _CHAMADA = re.compile(r'^(\w+)\s*\(')
 
 def _grafo(p):
     achados = [g for g in p['nativos'] if g['tipo'] == 'grafos']
-    return achados[0] if len(achados) == 1 and len(p['nativos']) == 1 else None
+    # A tabelinha da fila ou da pilha acompanha a simulação; o bloco animado já mostra esse estado.
+    return achados[0] if len(achados) == 1 and all(g['tipo'] in ('grafos', 'tabela') for g in p['nativos']) else None
 
 
 def _prosa(p):

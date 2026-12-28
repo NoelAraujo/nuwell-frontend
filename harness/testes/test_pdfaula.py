@@ -203,5 +203,66 @@ class Conversao(unittest.TestCase):
         self.assertEqual((estado, projeto.slides), ('erro', []))
 
 
+class Correcoes(unittest.TestCase):
+    """Defeitos achados ao converter uma aula de 160 páginas."""
+    palavra = staticmethod(lambda t, x, y: {'texto': t, 'x': x / 400, 'y': y / 300})
+
+    @staticmethod
+    def codigo(x, y, texto):
+        l = linha(x, y, texto)
+        return {**l, 'mono': True, 'trechos': [(texto, None, False, False, True)]}
+
+    def test_frase_que_apresenta_o_programa_fica_fora_dele(self):
+        programa = [self.codigo(.1, .3, 'public boolean tem(int v) {'), self.codigo(.13, .37, 'return marked[v];'), self.codigo(.1, .44, '}')]
+        blocos = pdfaula.componentes([linha(.1, .2, 'Ha um caminho de s a v?')] + programa, None)
+        self.assertEqual([t for t, _ in blocos], ['texto', 'codigo'])
+        self.assertNotIn('caminho', blocos[1][1]['codigo'])
+
+    def test_pedacos_da_mesma_linha_de_codigo_se_juntam(self):
+        linhas = [self.codigo(.1, .3, 'for (int w :'), self.codigo(.45, .301, 'G.adj(v)) {'), self.codigo(.13, .37, 'dfs(G, w);'), self.codigo(.1, .44, '}')]
+        self.assertEqual(pdfaula.codigo(linhas).splitlines()[0], 'for (int w : G.adj(v)) {')
+
+    def test_exemplos_com_numeros_diferentes_sao_paginas_diferentes(self):
+        pagina = lambda n: {'linhas': [linha(.1, .1, 'Cortes'), linha(.1, .3, 'Exemplo %d: arcos no corte' % n)], 'n': n,
+                            'texto': '', 'figura': None, 'nativos': [], 'molduras': [], 'escaneada': False}
+        self.assertEqual(len(pdfaula._sem_repetidas([pagina(1), pagina(2)])), 2)
+
+    def test_termo_em_negrito_partido_vira_titulo_inteiro(self):
+        p = [('Um', None, False, False, False), (' listas de', None, True, False, False), (' adjacencia', None, True, False, False)]
+        self.assertEqual(pdfaula._destacado(p), 'listas de adjacencia')
+
+    def test_tabela_sem_grade(self):
+        palavras = [self.palavra(t, 150 + 60 * c, 107 + 20 * l) for l, r in enumerate((('v', 'pai'), ('0', '0'), ('1', '2'))) for c, t in enumerate(r)]
+        [t], _ = pdfdesenho.reconhecer(svg('M 120 117 L 240 117', 'M 180 100 L 180 160'), palavras)
+        self.assertEqual((t['dados']['cabecalhos'], t['dados']['linhas']), (['v', 'pai'], [['0', '0'], ['1', '2']]))
+
+    def test_fundo_da_pagina_nao_impede_a_grade(self):
+        grade = ['M 100 %d L 160 %d' % (y, y) for y in (100, 120, 140)] + ['M %d 100 L %d 140' % (x, x) for x in (100, 130, 160)]
+        palavras = [self.palavra('7', x, y) for x in (115, 145) for y in (110, 130)]
+        [t], _ = pdfdesenho.reconhecer(svg('M 0 0 L 400 0 L 400 300 L 0 300 Z', *grade), palavras)
+        self.assertEqual(t['tipo'], 'tabela')
+
+    def test_regioes_em_volta_dos_nos_viram_conjuntos_com_nome(self):
+        nos = {'0': (60, 100), '1': (60, 160), '2': (260, 100), '3': (260, 160)}
+        desenho = svg(*[bola(*c) for c in nos.values()], 'M 70 100 L 250 100', 'M 70 160 L 250 160',
+                      'M 40 80 L 80 80 L 80 180 L 40 180 Z', 'M 240 80 L 280 80 L 280 180 L 240 180 Z')
+        palavras = [self.palavra(r, *c) for r, c in nos.items()] + [self.palavra('S', 25, 130), self.palavra('T', 295, 130)]
+        [g], _ = pdfdesenho.reconhecer(desenho, palavras)
+        self.assertEqual(g['dados']['titulo'], 'S = {0, 1} · T = {2, 3}')
+        self.assertEqual({v['id'] for v in g['dados']['vertices'] if v.get('grupo') == 2}, {'2', '3'})
+        self.assertEqual(g['dados']['conjuntos'], ['S', 'T'])
+
+    def test_frase_partida_em_linha_curta_continua(self):
+        linhas = [linha(.1, .2, 'Dado o vetor de pais, de uma', .6), linha(.1, .25, 'arborescencia, ache o caminho.', .7)]
+        self.assertEqual(len(pdfaula.paragrafos(linhas)), 1)
+
+    def test_nenhum_bloco_fica_fora_do_layout(self):
+        blocos = [{'i': n, 'T': t, 'd': {}} for n, t in (('t', 'titulo'), ('g', 'grafos'), ('f', 'figura'), ('l', 'texto'))]
+        slide = {'blocos': blocos, 'g': {}}
+        pdfaula.arranjar(slide, blocos[:1], [], blocos[1:3], blocos[3:], [])
+        for b in blocos:
+            self.assertIn(b['i'], json.dumps(slide['g']))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -228,7 +228,9 @@ def aparar(caixa, linhas):
 def _sem_repetidas(paginas):
     """Animação do Beamer vira uma página por passo: fica só a última, a completa."""
     # Compara as linhas já sem cabeçalho e rodapé, que trazem o número da página.
-    dizeres = [Counter(m for l in p['linhas'] for m in _palavras(l['texto'])) for p in paginas]
+    # O número no meio da frase conta: "Exemplo 1" e "Exemplo 2" são páginas diferentes.
+    numeros = lambda t: re.findall(r'\b\d\b', t) if len(re.findall(r'[^\W\d_]{3,}', t)) >= 2 else []
+    dizeres = [Counter(m for l in p['linhas'] for m in _palavras(l['texto']) + numeros(l['texto'])) for p in paginas]
     saida = []
     for i, p in enumerate(paginas):
         seguinte = paginas[i + 1] if i + 1 < len(paginas) else None
@@ -296,6 +298,10 @@ def _viva(cor):
     return max(canais) - min(canais) > 60
 
 
+# "arcos em vermelho" numa letra azul se contradiz: o nome de uma cor fica só em negrito.
+_NOME_DE_COR = re.compile(r'^(vermelh|azu|verde|amarel)\w*$', re.I)
+
+
 def _papeis_das_cores(paginas):
     """A cor mais usada para enfatizar é o destaque; as seguintes, harmônicas dele. Igual na aula inteira."""
     uso = Counter()
@@ -308,7 +314,8 @@ def _papeis_das_cores(paginas):
     papeis = {cor: _PAPEIS[min(i, len(_PAPEIS) - 1)] for i, (cor, _) in enumerate(uso.most_common())}
     for p in paginas:
         for l in p['linhas']:  # código já tem o visual próprio; cinza é texto comum
-            l['trechos'] = [(d, papeis.get(cor) if not mono else None, b, i, mono) for d, cor, b, i, mono in l['trechos']]
+            l['trechos'] = [(d, None, True, i, mono) if _NOME_DE_COR.match(d.strip()) else
+                            (d, papeis.get(cor) if not mono else None, b, i, mono) for d, cor, b, i, mono in l['trechos']]
 
 
 def ler(pdf, pasta):
@@ -342,7 +349,10 @@ def ler(pdf, pasta):
         texto = _com_ligaduras(texto)
         caixas = [c for c in imagens.get(n, []) if tuple(round(v, 2) for v in c) not in fixas]
         inteira = any((c[2] - c[0]) * (c[3] - c[1]) > .6 for c in caixas)
-        escaneada = len(_palavras(texto)) < 8 and inteira
+        # Título digitado acima da imagem: é um slide de figura, não uma página escaneada.
+        com_titulo = any(l['y1'] < .25 and len(re.findall(r'[^\W\d_]', l['texto'])) >= 4 and not any(
+            c[1] < (l['y0'] + l['y1']) / 2 < c[3] for c in caixas) for l in linhas_de.get(n, []))
+        escaneada = len(_palavras(texto)) < 8 and inteira and not com_titulo
         linhas = [l.strip() for l in texto.splitlines() if l.strip()]
         juntas = [] if escaneada else juntar(linhas_de.get(n, []))
         nativos, molduras = ([], []) if escaneada else _nativos(pdf, pasta, n, linhas_de.get(n, []))
@@ -516,7 +526,7 @@ def _peso(bloco):
     if bloco['T'] == 'caixa':
         return 1.6 + len(str(d.get('texto', ''))) // 160 * .6
     if bloco['T'] == 'lista':
-        return max(1, round(sum(1 + len(i if isinstance(i, str) else str(i)) // 80 for i in d.get('itens', [])) * .5, 1))
+        return max(1, round(sum(1 + len(i if isinstance(i, str) else str(i)) // 80 for i in d.get('itens', [])) * .95, 1))
     if bloco['T'] == 'codigo':
         return max(2, round(len(str(d.get('codigo', '')).splitlines()) * .35, 1))
     if bloco['T'] == 'tabela':
@@ -544,12 +554,12 @@ def creditar(figura, fonte):
     figura['d'].update(fonte=fonte[:300], legenda='', estiloLegenda='simples')
 
 
-def _no_desenho(l, graficos):
+def _no_desenho(l, graficos, creditada=False):
     cx, cy = (l['x0'] + l['x1']) / 2, (l['y0'] + l['y1']) / 2
     for g in graficos:
-        if g['tipo'] == 'imagem':  # frase inteira nunca fica só na imagem
+        if g['tipo'] == 'imagem':  # frase inteira nunca fica só na imagem, salvo se a imagem é de outro autor
             c = g['caixa']
-            if c[0] <= cx <= c[2] and c[1] <= cy <= c[3] and len(l['texto'].split()) < 3:
+            if c[0] <= cx <= c[2] and c[1] <= cy <= c[3] and (creditada or len(l['texto'].split()) < 3):
                 return True
             continue
         usadas = [p for p in g['palavras'] if l['x0'] - .02 <= p['x'] <= l['x1'] + .02 and abs(p['y'] - cy) < .02]
@@ -590,7 +600,7 @@ def partes(pagina):
              max(g['caixa'][2] for g in graficos), max(g['caixa'][3] for g in graficos))
     for l in corpo:
         cx, cy = (l['x0'] + l['x1']) / 2, (l['y0'] + l['y1']) / 2
-        if _no_desenho(l, graficos):
+        if _no_desenho(l, graficos, bool(fonte)):
             continue
         if todos[1] < cy < todos[3] and (l['x0'] >= todos[2] - .02 or l['x1'] <= todos[0] + .02):
             saida['lado'].append(l)
@@ -605,14 +615,24 @@ _NUMERADO = re.compile(r'^(\d{1,2})[.)]\s+')
 _INICIO = re.compile(r'^([•▶▪‣●]|(Exemplos?|Examples?)\s*:|\d{1,2}[.)]\s)', re.I)  # começa outro parágrafo
 
 
+# Artigo ou conjunção com maiúscula no começo da linha: frase nova, mesmo sem ponto na anterior. "A" pode ser um conjunto.
+_FRASE = re.compile(r'^(Um|Uma|O|Os|As|Se|Para|Em|Cada|Todo|Toda)\s')
+
+
+_PENDENTE = re.compile(r'\b(de|da|do|das|dos|um|uma|o|que|e|em|para|com|por)$')
+
+
 def paragrafos(linhas, cheia=.72):
     """Junta a frase que o PDF quebrou em várias linhas. Devolve os trechos de cada parágrafo."""
     saida, anterior = [], None
     for l in sorted(linhas, key=lambda l: (l['y0'], l['x0'])):
-        continua = anterior and anterior['x1'] > cheia \
+        # Linha curta que termina em artigo ou preposição, seguida de minúscula, é a mesma frase.
+        pendente = anterior and l['texto'][:1].islower() and _PENDENTE.search(anterior['texto'])
+        continua = anterior and (anterior['x1'] > cheia or pendente) \
             and (abs(l['x0'] - anterior['x0']) < .04 or l['texto'][:1].islower()) \
             and l['y0'] - anterior['y1'] < .5 * l['corpo'] and not anterior['texto'].endswith(('.', ':', ';')) \
-            and not _INICIO.match(l['texto'])
+            and not _INICIO.match(l['texto']) and not _FRASE.match(l['texto']) \
+            and not (l['texto'].split()[0] == anterior['texto'].split()[0] and re.search(r'[\[(=]', l['texto'].split()[0]))
         if continua:
             primeiro, *resto = l['trechos']
             saida[-1] += [(' ' + primeiro[0], *primeiro[1:])] + resto
@@ -720,7 +740,7 @@ def _trechos_de_codigo(linhas):
 
 def _bloco_de_codigo(linhas):
     dito = codigo(linhas)
-    linguagem = 'java' if re.search(r'\b(public|private|static)\b', dito) else \
+    linguagem = 'java' if re.search(r'\b(public|private|static|boolean)\b|\bnew \w+[<(\[]|\b\w+\.\w+\(.*\)', dito) else \
         'c' if re.search(r'\bvoid\b|->|\bint \w+;', dito) else 'text'
     return 'codigo', {'linguagem': linguagem, 'codigo': dito}
 
@@ -730,10 +750,16 @@ def componentes(linhas, base, modo='melhorado'):
     if not linhas:
         return []
     prosa = _prosa_fiel if modo == 'fiel' else _prosa
+    if sum(l['mono'] for l in linhas) >= 3:
+        # A frase que apresenta o programa, em letra comum, fica fora dele.
+        ordem = sorted(linhas, key=lambda l: l['y0'])
+        inicio = next(i for i, l in enumerate(ordem) if l['mono'] or _CODIGO.search(l['texto']))
+        if inicio and _monoespacado(ordem[inicio:]):
+            return prosa(ordem[:inicio], base) + componentes(ordem[inicio:], base, modo)
     if _monoespacado(linhas):
         if re.search(r'[(){};=]|\breturn\b', codigo(linhas)):
             return [_bloco_de_codigo(linhas)]
-        return [('lista', {'itens': [rico(l['trechos'], base) for l in linhas], 'marcador': 'nenhum'})]
+        return [('lista', {'itens': [rico(l['trechos'], base) for l in _emendar(linhas)], 'marcador': 'nenhum'})]
     grupos = _trechos_de_codigo(linhas)
     if any(programa for programa, _ in grupos):
         return [b for programa, parte in grupos
@@ -762,6 +788,18 @@ def _prosa_fiel(linhas, base):
     return saida
 
 
+def _destacado(trechos):
+    """O primeiro termo em negrito, inteiro mesmo que o PDF o parta em pedaços."""
+    termos, antes = [], False
+    for t in trechos:
+        if t[2] and antes:
+            termos[-1] += t[0]
+        elif t[2]:
+            termos.append(t[0])
+        antes = t[2]
+    return next((' '.join(t.split()).rstrip(' :;,.') for t in termos if len(t.strip()) > 2), '')
+
+
 def _prosa(linhas, base):
     saida, itens, numerada = [], [], False
 
@@ -780,7 +818,7 @@ def _prosa(linhas, base):
         if segue != numerada:
             despejar()
             numerada = segue
-        forte = next((t[0].strip() for t in p if t[2] and len(t[0].strip()) > 2), '')
+        forte = _destacado(p)
         if exemplo:
             despejar()
             saida.append(('caixa', {'titulo': exemplo[1], 'texto': rico(_sem_inicio(p, exemplo.end()), base).strip(),
@@ -797,9 +835,29 @@ def _prosa(linhas, base):
     return saida
 
 
+def _emendar(linhas):
+    """Pedaços afastados da mesma linha de volta numa só, com os espaços entre eles."""
+    saida = []
+    for l in sorted(linhas, key=lambda l: (l['y0'] + l['y1']) / 2):
+        a = saida[-1] if saida else None
+        if a and abs(a[0]['y0'] + a[0]['y1'] - l['y0'] - l['y1']) < .8 * l['corpo']:
+            a.append(l)
+        else:
+            saida.append([l])
+    prontas = []
+    for fileira in saida:
+        primeiro, *resto = sorted(fileira, key=lambda l: l['x0'])
+        junta = {**primeiro, 'trechos': list(primeiro['trechos'])}
+        for l in resto:
+            junta.update(texto=junta['texto'] + ' ' + l['texto'], x1=l['x1'], mono=junta['mono'] and l['mono'],
+                         trechos=junta['trechos'] + [(' ' + l['trechos'][0][0], *l['trechos'][0][1:])] + l['trechos'][1:])
+        prontas.append(junta)
+    return prontas
+
+
 def codigo(linhas):
     """As linhas em fonte monoespaçada, com os recuos refeitos pela posição."""
-    linhas = sorted(linhas, key=lambda l: l['y0'])
+    linhas = _emendar(linhas)
     margem = min(l['x0'] for l in linhas)
     passo = max(sum((l['x1'] - l['x0']) / max(len(l['texto']), 1) for l in linhas) / len(linhas), .005)
     return '\n'.join(' ' * round((l['x0'] - margem) / passo) + l['texto'] for l in linhas)
@@ -822,10 +880,10 @@ def arranjar(slide, titulo, acima, graficos, lado, abaixo, direita=True, corte=.
         parte = min(max(corte if direita else 1 - corte, .5), .72)
         colunas = [round(parte * 100), round((1 - parte) * 100)]
         esquerda, dir_ = (graficos[0], lado[0]) if direita else (lado[0], graficos[0])
-        _grade(slide, inteira(titulo + acima) + [(5, [esquerda['i'], dir_['i']])] + inteira(abaixo),
+        _grade(slide, inteira(titulo + acima) + [(5, [esquerda['i'], dir_['i']])] + inteira(graficos[1:] + lado[1:] + abaixo),
                colunas if direita else colunas[::-1])
     elif len(graficos) == 2:
-        _grade(slide, inteira(titulo + acima) + [(5, [g['i'] for g in graficos])] + inteira(abaixo), [55, 45])
+        _grade(slide, inteira(titulo + acima) + [(5, [g['i'] for g in graficos])] + inteira(lado + abaixo), [55, 45])
     elif modo != 'fiel' and len(graficos) == 1 and graficos[0]['T'] != 'figura' and acima + abaixo:
         # A tela é mais larga que o PDF: o texto fica à esquerda e o desenho ocupa a altura toda.
         g = graficos[0]['i']
@@ -904,7 +962,7 @@ class Escritor:
                 if feitos and p['fonte']:
                     creditar(feitos[0], p['fonte'])
             else:
-                dados = {**g['dados'], **({'titulo': nome} if nome and g['tipo'] == 'grafos' else {})}
+                dados = {**g['dados'], **({'titulo': ': '.join(filter(None, (nome, g['dados'].get('titulo'))))} if nome and g['tipo'] == 'grafos' else {})}
                 feitos = self._por(slide, g['tipo'], dados)
             graficos += feitos
         lado = [b for tipo, dados in componentes(p['lado'], base, self.modo) for b in self._por(slide, tipo, dados)]
@@ -955,13 +1013,20 @@ def _faixa(lote):
     return '%d' % lote[0]['n'] if len(lote) == 1 else '%d–%d' % (lote[0]['n'], lote[-1]['n'])
 
 
-def _converter(projeto, pdf, pasta, modelo, emitir, modo='fiel'):
+def _converter(projeto, pdf, pasta, modelo, emitir, modo='fiel', so=None):
     emitir('ferramenta', nome='ler_pdf', args={})
     paginas = ler(pdf, pasta)
+    if so:  # lê o PDF inteiro, para cores e repetições saírem iguais, e converte só as pedidas
+        paginas = [p for p in paginas if p['n'] in so]
+        if not paginas:
+            raise ErroPdf('Nenhuma das páginas pedidas tem conteúdo próprio neste PDF.')
     escaneadas = [p for p in paginas if p['escaneada']]
     for p in escaneadas:
         p['texto'] = _ocr(modelo, pdf, pasta, p)
     sem_texto = [p for p in escaneadas if not p['texto']]
+    if len(sem_texto) < len(paginas):  # nenhuma página some: sem OCR, ela entra como imagem
+        for p in sem_texto:
+            p.update(escaneada=False, figura=(0, 0, 1, 1))
     # Sem texto nem figura não há o que pôr no slide (capa em branco, separador).
     uteis = [p for p in paginas if p['texto'] or p['figura'] or p['nativos']]
     if modo != 'fiel':  # da simulação fica a última página, a que tem tudo
@@ -1018,14 +1083,14 @@ def _converter(projeto, pdf, pasta, modelo, emitir, modo='fiel'):
     if falhas:
         avisos.append('Em parte das páginas %s a resposta do modelo não serviu e usei o texto como estava.' % ', '.join(falhas))
     if sem_texto:
-        avisos.append('%d página(s) escaneada(s) ficaram só de fora, sem OCR.' % len(sem_texto))
+        avisos.append('%d página(s) escaneada(s) entraram como imagem, sem OCR.' % len(sem_texto))
     mensagem = ' '.join(['Criei %d slides a partir do PDF.' % escritor.feitos] + avisos
                         + ['O texto original de cada página está nas notas do slide.'])
     emitir('resposta', texto=mensagem)
     return mensagem
 
 
-def executar(projeto, dados, pedido, modelo, emitir, cancelamento, cliente, contexto=8192, temperatura=.2, modo_pdf='fiel', **_):
+def executar(projeto, dados, pedido, modelo, emitir, cancelamento, cliente, contexto=8192, temperatura=.2, modo_pdf='fiel', paginas=None, **_):
     """Uma execução completa, com os mesmos eventos das do agente."""
     emitir('inicio', modelo=modelo, pedido=pedido)
     try:
@@ -1034,7 +1099,7 @@ def executar(projeto, dados, pedido, modelo, emitir, cancelamento, cliente, cont
             pdf = pasta / 'aula.pdf'
             pdf.write_bytes(dados)
             m = Modelo(cliente, modelo, cancelamento, contexto, temperatura)
-            estado, mensagem = 'concluido', _converter(projeto, pdf, pasta, m, emitir, modo_pdf)
+            estado, mensagem = 'concluido', _converter(projeto, pdf, pasta, m, emitir, modo_pdf, paginas)
     except Cancelado:
         estado, mensagem = 'cancelado', 'A conversão foi cancelada. Os slides já criados continuam na aula.'
     except (ErroPdf, ErroOllama) as erro:

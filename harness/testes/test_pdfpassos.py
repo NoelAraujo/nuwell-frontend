@@ -37,6 +37,11 @@ class TestPassos(unittest.TestCase):
         self.assertEqual(pdfpassos.percorrer(d), list('0243'))
         self.assertEqual(s['paginas'], (1, 6))
 
+    def test_tabela_da_fila_ao_lado_nao_desmonta_a_simulacao(self):
+        grafo, tabela = {'tipo': 'grafos'}, {'tipo': 'tabela'}
+        self.assertIs(pdfpassos._grafo({'nativos': [grafo, tabela]}), grafo)
+        self.assertIsNone(pdfpassos._grafo({'nativos': [grafo, dict(grafo)]}))
+
     def test_desenho_de_volta_ao_comeco_e_outra_simulacao(self):
         ps = simular(lambda i: 'DFSpaths(G, 0)', '0243') + simular(lambda i: 'DFSpaths(G, 2)', '24', 7)
         pdfpassos.marcar(ps)
