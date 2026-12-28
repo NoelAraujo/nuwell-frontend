@@ -654,7 +654,8 @@ def erro_semantico(item, ramo, conhecidos, pendencias):
         if len(ids) != len(vertices):
             return "d.vertices repete um id."
         for campo in ("origem", "destino"):
-            if campo in d and d[campo] not in (ids or {""}):
+            # Destino vazio: a busca percorre tudo.
+            if campo in d and d[campo] not in (ids or {""}) and not (campo == "destino" and d[campo] == ""):
                 return "d.%s aponta para um vértice inexistente." % campo
         pares = set()
         for i, aresta in enumerate(d.get("arestas", [])):
@@ -1653,7 +1654,7 @@ def main():
     grafo.add_argument("--modo-inicial", choices=["construir", "explorar", "demonstrar"])
     grafo.add_argument("--algoritmo", choices=["BFS", "DFS", "Dijkstra", "Prim", "Kruskal", "Propagação"])
     grafo.add_argument("--origem")
-    grafo.add_argument("--destino")
+    grafo.add_argument("--destino", help="Vértice em que a busca para; vazio (\"\") percorre tudo.")
     grafo.add_argument("--passo", type=int)
     grafo.add_argument("--saltos", type=int)
     grafo.add_argument("--velocidade", type=int)
@@ -1993,7 +1994,7 @@ def exportar_grafo_v1(d):
     }
     if d.get("origem"):
         header["origem"] = d["origem"]
-    if d.get("destino"):
+    if d.get("destino") or "destino" in d and d.get("vertices"):
         header["destino"] = d["destino"]
     if d.get("passo", 0) > 0:
         header["passo"] = d["passo"]
@@ -2057,6 +2058,7 @@ def montar_grafo(args, atual=None):
 
     dados.setdefault("vertices", [])
     dados.setdefault("arestas", [])
+    tinha_vertices = bool(dados["vertices"])
 
     # Configurações gerais e câmera
     for attr, campo in (
@@ -2193,7 +2195,7 @@ def montar_grafo(args, atual=None):
     if ids:
         if "origem" not in dados or dados["origem"] == "":
             dados["origem"] = ids[0]
-        if "destino" not in dados or dados["destino"] == "":
+        if "destino" not in dados or (dados["destino"] == "" and not tinha_vertices and args.destino is None):
             dados["destino"] = ids[-1]
 
     registro = {"i": args.bloco, "T": "grafos", "d": dados}

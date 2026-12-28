@@ -58,7 +58,13 @@ def _circulos(lista, largura):
         if igual:  # contorno e preenchimento do mesmo nó
             igual['cor'] = igual['cor'] or t['cor']
         else:
-            nos.append({'c': c, 'r': w / 2, 'cor': t['cor'] or t['cheio']})
+            nos.append({'c': c, 'r': w / 2, 'cor': t['cor'] or t['cheio'], 'cheio': None})
+    for t in lista:  # o preenchimento pode vir num traço à parte, sem fechar
+        x0, y0, x1, y1 = _caixa(t['pontos'])
+        c = ((x0 + x1) / 2, (y0 + y1) / 2)
+        for n in nos if t['cheio'] and t['curvo'] else ():
+            if math.dist(n['c'], c) < n['r'] * .3 and abs((x1 - x0) / 2 - n['r']) < n['r'] * .3:
+                n['cheio'] = t['cheio']
     return nos
 
 
@@ -175,7 +181,7 @@ def _grafo(nos, ligacoes, largura, altura, soltas=()):
                  'tamanho': cheio if n['cor'] == comum else min(cheio + .35, 2)} for n in nos]
     caixa = (min(n['c'][0] - n['r'] for n in nos) / largura, min(n['c'][1] - n['r'] for n in nos) / altura,
              max(n['c'][0] + n['r'] for n in nos) / largura, max(n['c'][1] + n['r'] for n in nos) / altura)
-    return {'tipo': 'grafos', 'caixa': caixa, 'palavras': [p for n in nos for p in n['palavras']] + usadas, 'dados': {
+    return {'tipo': 'grafos', 'caixa': caixa, 'cheios': {ident[id(n)]: n['cheio'] for n in nos}, 'palavras': [p for n in nos for p in n['palavras']] + usadas, 'dados': {
         'vertices': vertices, 'arestas': arestas, 'dirigido': dirigido, 'pesos': bool(pesos), 'plano': '2d', 'zoom': 1.5,
         **({} if unicos or any(nomes) else {'nomes': 'nenhum'})}}
 

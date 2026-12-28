@@ -13,7 +13,7 @@ import unicodedata
 from collections import Counter
 from pathlib import Path
 
-from . import pdfdesenho
+from . import pdfdesenho, pdfpassos
 from .ollama import Cancelado, ErroOllama
 
 MAX_PDF = 24 * 1024 * 1024
@@ -369,6 +369,7 @@ def ler(pdf, pasta):
         p['linhas'] = [l for l in p['linhas'] if not (nas_margens(l) and (
             re.fullmatch(r'[\d\s/|-]+', l['texto'])
             or (total >= 5 and iguais[_sem_numero(l)] > total * .5)))]
+    pdfpassos.marcar(paginas)
     return _sem_repetidas(paginas)
 
 
@@ -920,6 +921,15 @@ class Escritor:
         arranjar(slide, titulo, acima, graficos, lado, abaixo, p['direita'], corte, self.modo)
         self._notas(pagina)
 
+    def passos(self, pagina):
+        """As páginas de uma simulação viram um grafo só, que o próprio site anima clique a clique."""
+        s = pagina['passos']
+        slide = self._novo(s['titulo'], pagina)
+        titulo = list(slide['blocos'])
+        arranjar(slide, titulo, [], self._por(slide, 'grafos', s['dados']), [], [], modo=self.modo)
+        self.projeto.executar('configurar_slide', {'notes': 'Páginas %d a %d do PDF: %s passo a passo, no bloco de grafos.\n%s'
+                                                   % (*s['paginas'], s['dados']['algoritmo'], pagina['texto'][:3000])})
+
     def slide(self, s, pagina):
         """Slide de uma página escaneada, pelo que o modelo devolveu."""
         slide = self._novo(str(s.get('titulo') or ''), pagina)
@@ -954,6 +964,9 @@ def _converter(projeto, pdf, pasta, modelo, emitir, modo='fiel'):
     sem_texto = [p for p in escaneadas if not p['texto']]
     # Sem texto nem figura não há o que pôr no slide (capa em branco, separador).
     uteis = [p for p in paginas if p['texto'] or p['figura'] or p['nativos']]
+    if modo != 'fiel':  # da simulação fica a última página, a que tem tudo
+        uteis = [p for i, p in enumerate(uteis)
+                 if not p.get('passos') or all(q.get('passos') is not p['passos'] for q in uteis[i + 1:])]
     if not uteis:
         raise ErroPdf('O PDF é só imagem e não há como ler o texto. Instale o tesseract ou escolha um '
                       'modelo que enxergue imagens.')
@@ -996,7 +1009,8 @@ def _converter(projeto, pdf, pasta, modelo, emitir, modo='fiel'):
             if falhou:
                 falhas.append(_faixa(grupo))
         else:
-            gravar([lambda p=p: escritor.pagina(p) for p in grupo])
+            gravar([lambda p=p: escritor.passos(p) if modo != 'fiel' and p.get('passos') else escritor.pagina(p)
+                    for p in grupo])
         emitir('resultado', nome='converter_paginas', ok=True, texto='%d slide(s).' % (escritor.feitos - antes))
         emitir('aula', resumo=projeto.resumo())
 

@@ -94,6 +94,10 @@ grupo de páginas e `aula` a cada grupo gravado. Os slides são acrescentados à
 `modo_pdf` escolhe a montagem: `fiel` (padrão) repete a ordem e o empilhamento do professor; `melhorado` põe o texto
 ao lado do desenho e o exemplo em caixa. No terminal: `python3 -m harness --pdf aula.pdf --modo-pdf fiel -o aula.ndjson`.
 
+No `melhorado`, uma simulação de DFS, BFS ou Dijkstra (o mesmo grafo em 4 ou mais páginas, só mudando as cores) vira
+um slide só, com o passo a passo nativo do bloco `grafos` (`pdfpassos`). A troca só acontece se o algoritmo do site
+visitar os vértices na mesma ordem das páginas; as notas dizem quais páginas foram reunidas.
+
 Os slides são montados pelas posições do PDF (`pdfaula`, `pdfdesenho`); o modelo só entra em página escaneada.
 Círculos ligados por linhas viram `grafos` (nas mesmas posições), grade vira `tabela`, moldura e "Exemplo:" viram
 `caixa` (no modo melhorado, também o "Exemplo:" e a definição com termo em negrito; o exemplo e o desenho dele saem com o mesmo `grupo` e aparecem no mesmo clique), programa vira `codigo`, "1. 2. 3." vira lista numerada. Só fotografia, ou desenho que nenhum bloco

@@ -144,7 +144,9 @@ export function quadrosGrafo(d: Pick<DadosGrafos, 'algoritmo' | 'vertices' | 'ar
 
   const { indices, lista } = construirAdjacencia(vertices, arestas, d.dirigido);
   const origem = indices.get(d.origem) ?? 0;
-  const destino = indices.get(d.destino) ?? vertices.length - 1;
+  // Destino vazio: o algoritmo percorre tudo o que alcança, sem parar em vértice nenhum.
+  const completo = d.destino === '';
+  const destino = completo ? -1 : (indices.get(d.destino) ?? vertices.length - 1);
 
   if (algoritmo === 'Prim' || algoritmo === 'Kruskal') {
     if (d.dirigido) {
@@ -286,6 +288,10 @@ export function quadrosGrafo(d: Pick<DadosGrafos, 'algoritmo' | 'vertices' | 'ar
       2,
       [...pai.values()].map((e) => e.aresta),
     );
+  } else if (completo) {
+    // `visitados` guarda a ordem da visita; as arestas de `pai` formam a árvore da busca.
+    const arvore = [...visitados].flatMap((v) => pai.get(v)?.aresta ?? []);
+    registrar('Percurso completo · ' + [...visitados].map(nome).join(' → '), ehDfs ? 3 : 1, arvore);
   } else if (!visitados.has(destino)) {
     registrar('Destino inalcançável.', ehDfs ? 3 : 1);
   } else {

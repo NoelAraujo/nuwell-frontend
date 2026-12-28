@@ -89,7 +89,8 @@ export function validarDadosGrafos(valor: unknown): string | null {
   const ids = new Set(d.vertices.map((v) => v.id));
   if (ids.size !== d.vertices.length) return 'grafos.vertices: IDs repetidos.';
   for (const campo of ['origem', 'destino'] as const)
-    if (ids.size ? !ids.has(d[campo]) : d[campo] !== '') return 'grafos.' + campo + ': vértice inexistente.';
+    // Destino vazio é válido: a busca percorre tudo.
+    if (ids.size && !(campo === 'destino' && d.destino === '') ? !ids.has(d[campo]) : d[campo] !== '') return 'grafos.' + campo + ': vértice inexistente.';
   const pares = new Set<string>();
   for (const [i, a] of d.arestas.entries()) {
     if (a.de === a.para || !ids.has(a.de) || !ids.has(a.para)) return 'grafos.arestas[' + i + ']: extremos inválidos.';

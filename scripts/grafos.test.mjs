@@ -86,6 +86,24 @@ test('BFS minimiza saltos, Dijkstra respeita peso zero e comparação funciona',
     assert.ok(quadrosGrafo({ ...d, dirigido: false, algoritmo }).length > 1);
 });
 
+test('Sem destino, a busca percorre tudo o que alcança e termina na árvore', () => {
+  const d = { ...criarDadosGrafos(), destino: '' };
+  for (const [algoritmo, ordem] of [
+    ['DFS', 'A → D → B → C'],
+    ['BFS', 'A → D → B → C'],
+    ['Dijkstra', 'A → B → C → D'],
+  ]) {
+    const quadros = quadrosGrafo({ ...d, algoritmo });
+    assert.equal(quadros.at(-1).msg, 'Percurso completo · ' + ordem);
+    assert.equal(quadros.at(-1).active.length, 3);
+    assert.equal(quadros.at(-1).rota, undefined);
+  }
+  const lido = ler(d);
+  assert.equal(lido.slides[0].blocks[0].data.destino, '');
+  assert.equal(parsear(paraNDJSON(lido)).deck.slides[0].blocks[0].data.destino, '');
+  assert.equal(parsear(wire({ ...d, origem: '' })).ok, false);
+});
+
 test('Avanço da aula começa no passo configurado e é opcional', () => {
   const d = { ...criarDadosGrafos(), porEtapas: true, passo: 2 };
   const slide = ler(d).slides[0];

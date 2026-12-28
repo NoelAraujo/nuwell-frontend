@@ -246,7 +246,7 @@ export function formatarAvulsoV1(d: DadosGrafos): string {
     distancias: d.mostrarDistancias,
   };
   if (d.origem) header.origem = d.origem;
-  if (d.destino) header.destino = d.destino;
+  if (d.destino || d.vertices.length) header.destino = d.destino;
   if (d.passo > 0) header.passo = d.passo;
 
   const linhas: Record<string, unknown>[] = [header];

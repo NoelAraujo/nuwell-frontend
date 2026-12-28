@@ -210,7 +210,7 @@ class UiGrafosEstudio {
     const vertices = [...d.vertices, novo];
     // Grafo começado do zero nasce com nós sem texto.
     const nomes = d.vertices.length ? d.nomes : (d.nomes ?? 'nenhum');
-    if (this.mutar({ vertices, ...(nomes && { nomes }), origem: d.origem || id, destino: d.destino || id })) {
+    if (this.mutar({ vertices, ...(nomes && { nomes }), origem: d.origem || id, destino: d.vertices.length ? d.destino : id })) {
       this.selecionar(vertices.length - 1);
     }
   }
@@ -412,7 +412,7 @@ class UiGrafosEstudio {
       const parsed = parsearTextoGrafo(texto, d.vertices, d.plano);
       const ids = new Set(parsed.vertices.map((v) => v.id));
       const origem = ids.has(d.origem) ? d.origem : (parsed.vertices[0]?.id ?? '');
-      const destino = ids.has(d.destino) ? d.destino : (parsed.vertices.at(-1)?.id ?? '');
+      const destino = ids.has(d.destino) || d.destino === '' ? d.destino : (parsed.vertices.at(-1)?.id ?? '');
       return this.mutar({
         vertices: parsed.vertices,
         arestas: parsed.arestas,

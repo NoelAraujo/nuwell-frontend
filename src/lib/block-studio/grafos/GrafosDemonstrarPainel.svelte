@@ -80,6 +80,7 @@
         <label class="studio-control-field">
           <span>{pt('Destino', 'Goal')}</span>
           <select value={dados.destino} onchange={(e) => uiGrafos.mutar({ destino: e.currentTarget.value })}>
+            <option value="">{pt('Nenhum (percorre tudo)', 'None (visit everything)')}</option>
             {#each dados.vertices as v, iv (iv)}<option value={v.id}>{nomeVertice(dados, v, dados.vertices.indexOf(v)) || v.id}</option>{/each}
           </select>
         </label>

@@ -1598,7 +1598,7 @@ def _montar_grafo(antes, dados):
     d.setdefault('arestas', [])
     d.setdefault('pesos', False)
     for campo in ('origem', 'destino'):
-        if campo in d and d[campo] not in ids:
+        if campo in d and d[campo] not in ids and not (campo == 'destino' and d[campo] == ''):
             if campo in dados:
                 _erro('%s "%s" não é um vértice. Vértices: %s.' % (campo, d[campo], ', '.join(ids)))
             del d[campo]
