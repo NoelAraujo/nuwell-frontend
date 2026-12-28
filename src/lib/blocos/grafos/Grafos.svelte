@@ -191,7 +191,10 @@
   data-grafos-plano={dados.plano}
 >
   {#if usarWebGL}
-    <div class="grafos-palco" class:com-titulo={Boolean(dados.titulo) && !apresentacao}>
+    <div class="grafos-palco"
+      class:com-titulo={Boolean(dados.titulo) && !apresentacao}
+      class:com-passo={dados.porEtapas || Boolean(quadro)}
+    >
       {#if dados.titulo && !apresentacao}
         <div class="grafos-titulo" title={dados.titulo}>{dados.titulo}</div>
       {/if}
@@ -411,6 +414,10 @@
     width: 100%;
     /* Rótulos e título saturam numa fração da altura do bloco, para o zoom não cobrir o grafo. */
     container-type: size;
+    --faixa-titulo: 0px;
+    --faixa-passo: 0px;
+    /* A frase do passo é lida do fundo da sala: acompanha a letra do slide. */
+    --letra-passo: max(14px, min(calc(1em * var(--content-scale, 1)), 9cqh));
   }
   .grafos-canvas {
     width: 100%;
@@ -425,11 +432,20 @@
     overflow: hidden;
   }
   /* O título ocupa uma faixa própria: por cima do grafo, os vértices do topo o cobriam. */
+  .com-titulo {
+    --faixa-titulo: calc(14px + 1.4 * min(0.95em * var(--content-scale, 1), 11cqh));
+  }
+  /* A frase do passo também: reservada desde o começo, o grafo não pula no primeiro clique. */
+  .com-passo {
+    --faixa-passo: calc(16px + 1.9 * var(--letra-passo));
+  }
   .com-titulo .grafos-canvas,
-  .com-titulo .grafos-rotulos {
+  .com-titulo .grafos-rotulos,
+  .com-passo .grafos-canvas,
+  .com-passo .grafos-rotulos {
     position: absolute;
-    inset: calc(14px + 1.4 * min(0.95em * var(--content-scale, 1), 11cqh)) 0 0;
-    height: calc(100% - 14px - 1.4 * min(0.95em * var(--content-scale, 1), 11cqh));
+    inset: var(--faixa-titulo) 0 auto;
+    height: calc(100% - var(--faixa-titulo) - var(--faixa-passo));
   }
   .grafos-rotulos :global(.grafo-rotulo-v),
   .grafos-rotulos :global(.grafo-rotulo-p) {
@@ -662,42 +678,43 @@
   /* Pílula de status na base à esquerda (longe do dock de zoom no canto inferior direito) */
   .grafos-status {
     position: absolute;
-    bottom: 12px;
+    bottom: 8px;
     left: 50%;
     transform: translateX(-50%);
     pointer-events: none;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    padding: 6px 12px;
-    border-radius: 999px;
+    gap: 0.5em;
+    font-size: var(--letra-passo);
+    line-height: 1.25;
+    padding: 0.25em 0.7em;
+    border-radius: 1em;
     color: var(--ink, #1e293b);
     background: color-mix(in srgb, var(--panel, #ffffff) 90%, transparent);
     border: 1px solid color-mix(in srgb, var(--line, #cbd5e1) 70%, transparent);
     backdrop-filter: blur(10px);
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
-    max-width: calc(100% - 260px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    width: max-content;
+    /* À direita fica o dock de zoom; frase longa quebra a linha em vez de sumir. */
+    max-width: max(60%, calc(100% - 380px));
   }
   .grafos-status.esquerda {
     left: 14px;
     transform: none;
   }
   .grafos-badge {
-    font-size: 11px;
+    font-size: 0.78em;
     font-weight: 700;
-    padding: 2px 7px;
+    padding: 0.12em 0.6em;
     border-radius: 999px;
     background: color-mix(in srgb, var(--accent, #3b82f6) 15%, transparent);
-    color: var(--accent, #3b82f6);
+    /* O destaque puro some no fundo escuro. */
+    color: color-mix(in srgb, var(--accent, #3b82f6) 55%, var(--ink, #1e293b));
   }
   .grafos-msg {
-    font-weight: 500;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-weight: 600;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .grafos-bloco :global(svg.grafos text) {

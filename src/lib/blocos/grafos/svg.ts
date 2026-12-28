@@ -194,7 +194,7 @@ export function renderizarGrafoSvg(
 
   if (quadro) {
     partes.push(
-      `<text x="360" y="384" font-size="14" font-weight="600" text-anchor="middle" fill="${tema.texto}"><title>${esc(quadro.msg)}</title>${esc(dados.algoritmo)} · ${esc(resumir(quadro.msg, 63))}</text>`,
+      `<text x="360" y="386" font-size="20" font-weight="600" text-anchor="middle" fill="${tema.texto}"><title>${esc(quadro.msg)}</title>${esc(dados.algoritmo)} · ${esc(resumir(quadro.msg, 54))}</text>`,
     );
   }
 
