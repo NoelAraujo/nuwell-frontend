@@ -117,7 +117,9 @@
           canvas: alvo,
           camadaPins: pins,
           girar: untrack(() => gira),
-          aoFalhar: () => (semWebgl = true),
+          aoFalhar: () => {
+            if (!cancelado) semWebgl = true;
+          },
         });
         motor = instancia;
       })
@@ -293,7 +295,8 @@
     />
   {/if}
   {#if imagemEstatica}
-    <img class="imagem" src={imagemEstatica} alt="" decoding="async" />
+    <!-- O canvas é transparente: acesa, a foto apareceria como um rastro atrás da animação. -->
+    <img class="imagem" class:oculto={pronto} src={imagemEstatica} alt="" decoding="async" />
   {/if}
   {#if vivo}
     {#key tentativa}
@@ -309,7 +312,7 @@
   {/if}
 
   {#if usaPalco && visivel && ativo}
-    <PalcoMockup estudio={dados.estudio!} etapa={etapaAtual} girar={gira} {projeto} reserva={reserva} />
+    <PalcoMockup estudio={dados.estudio!} etapa={etapaAtual} girar={gira} {projeto} {reserva} />
   {/if}
 
   {#if cartaoVisivel && info}
@@ -321,9 +324,20 @@
       <span>{en ? 'Could not load the 3D scene.' : 'Não foi possível carregar a cena 3D.'}</span>
       <button type="button" onclick={() => tentativa++}>{en ? 'Try again' : 'Tentar de novo'}</button>
     </div>
-  {:else if semWebgl && !estatico}
-    <div class="aviso" role="status">
-      {en ? '3D unavailable on this device. Showing the image.' : '3D indisponível neste aparelho. Mostrando a imagem.'}
+  {:else if semWebgl && !estatico && !exportando && !usaPalco}
+    <div class="aviso erro" class:comImagem={posterPronto || !!imagemEstatica} role="status">
+      <span>
+        {#if posterPronto || imagemEstatica}
+          {en ? 'Static preview' : 'Imagem estática'}
+        {:else}
+          {en
+            ? 'Could not start 3D. Check hardware acceleration or try a browser with WebGL 2.'
+            : 'O 3D não iniciou. Confira a aceleração gráfica ou tente outro navegador com WebGL 2.'}
+        {/if}
+      </span>
+      <button type="button" onclick={() => (semWebgl = false)}>
+        {en ? 'Retry 3D' : 'Tentar 3D novamente'}
+      </button>
     </div>
   {:else if demorou && !pronto}
     <div class="aviso carregando" role="status">
@@ -416,6 +430,15 @@
     padding: 10px 14px;
     transform: translate(50%, -50%);
     pointer-events: auto;
+    width: max-content;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 12px;
+  }
+  .erro.comImagem {
+    top: 10px;
+    right: 10px;
+    transform: none;
   }
   .erro button {
     min-height: 0;
