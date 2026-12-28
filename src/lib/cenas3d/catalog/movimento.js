@@ -1,5 +1,6 @@
-import { anguloRampa, marcasRedondas, raioMetros, RAMPA, simular } from '../../blocos/movimento/fisica.ts';
-import { criarCorpo, NOMES_DOS_CORPOS } from './corpos.js';
+import { simular } from '../../blocos/movimento/fisica.ts';
+import { COR_NATURAL, criarCorpo, NOMES_DOS_CORPOS, prepararCorpo } from './corpos.js';
+import { CENARIOS, prepararCenario } from './cenarios.js';
 import { num, palette } from './kit.js';
 import { criarVetor } from './vetor.js';
 
@@ -12,8 +13,6 @@ const AFASTAR = 17;
 const PAUSA = 1.1;
 const AMOSTRAS = 120;
 const COR = { a: '#d9483b', v: '#17833f', comp: '#0284c7', n: '#d97706' };
-const PISO = '#8f99a8';
-const TINTA = '#33415a';
 const hex = (cor, reserva) => (/^#[0-9a-f]{6}$/i.test(cor) ? cor : reserva);
 const nas =
   (...cenas) =>
@@ -39,218 +38,6 @@ function rastro(k, pontos, cor) {
   return tubo;
 }
 
-/** Base com régua em metros pintada na borda da frente. */
-function piso(k, { de, ate, fundo = 62, marcas, X, rotulos }) {
-  const largura = ate - de;
-  const meio = (de + ate) / 2;
-  k.box(largura, fundo, 5, PISO, { at: [meio, 0, -2.5], round: 1.8 });
-  if (!marcas) return;
-  const faixa = 15;
-  const pintura = k.panel(
-    largura - 6,
-    faixa,
-    (ctx, W, H) => {
-      const px = W / (largura - 6);
-      ctx.fillStyle = ctx.strokeStyle = TINTA;
-      ctx.lineWidth = 0.7 * px;
-      ctx.beginPath();
-      ctx.moveTo(0, 0.5 * px);
-      ctx.lineTo(W, 0.5 * px);
-      ctx.font = `600 ${8 * px}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      for (const m of marcas) {
-        const x = (X(m) - de - 3) * px;
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, 4 * px);
-        if (rotulos) ctx.fillText(num(m) + (m === marcas.at(-1) ? ' m' : ''), x, H - 5 * px);
-      }
-      ctx.stroke();
-    },
-    {
-      flat: true,
-      lit: true,
-      metalness: 0,
-      roughness: 0.62,
-      background: PISO,
-      density: 5,
-      at: [meio, -fundo / 2 + faixa / 2 + 2, 0.15],
-    },
-  );
-  pintura.castShadow = false;
-}
-
-/** Geometria de cada cena: para onde vai cada ponto da simulação e o que existe em volta. */
-const CENARIOS = {
-  reta(k, v, sim, amostras, corpo) {
-    const xs = amostras.map((e) => e.x);
-    const min = Math.min(0, ...xs);
-    const vao = Math.max(Math.max(0, ...xs) - min, 0.5);
-    const X = (x) => -135 + ((x - min) / vao) * 250;
-    if (v.grade) piso(k, { de: -165, ate: 165, marcas: marcasRedondas(min, min + vao, 6), X, rotulos: v.rotulos });
-    const z = corpo.apoio;
-    return { ponto: (e) => [X(e.x), 4, z], escala: 250 / vao, marca: (p) => [p[0], p[1], 0.4] };
-  },
-  obliquo(k, v, sim, amostras, corpo) {
-    const alcance = sim.em(sim.T).x;
-    const altura = sim.em(sim.T / 2).y;
-    const S = Math.min(250 / alcance, 150 / altura);
-    const x0 = (-alcance * S) / 2;
-    const X = (x) => x0 + x * S;
-    const z = corpo.apoio;
-    if (v.grade) {
-      piso(k, {
-        de: x0 - 34,
-        ate: x0 + alcance * S + 40,
-        marcas: marcasRedondas(0, alcance, 5),
-        X,
-        rotulos: v.rotulos,
-      });
-      const topo = [X(alcance / 2), 4, z + altura * S];
-      k.line([topo, [topo[0], 4, 0]], palette.steel, { dashed: true });
-      if (v.rotulos) {
-        // Ao lado da linha e por baixo dos vetores, que passam por aqui durante o voo.
-        k.label(`H = ${num(altura)} m`, [topo[0] + 27, 4, (topo[2] + z) / 2 - 4], { size: 9.5 }).renderOrder = 18;
-        k.label(`A = ${num(alcance)} m`, [topo[0], -31, -14], { size: 9.5 });
-      }
-      const arco = Array.from({ length: 16 }, (_, i) => {
-        const q = (v.ang * Math.PI * i) / 15 / 180;
-        return [x0 + 26 * Math.cos(q), 4, z + 26 * Math.sin(q)];
-      });
-      k.line(arco, TINTA);
-      if (v.rotulos) {
-        const meio = (v.ang * Math.PI) / 360;
-        const onde = [x0 + 39 * Math.cos(meio), 4, z + 39 * Math.sin(meio)];
-        k.label(`${num(v.ang)}°`, onde, { size: 9.5, plate: false, color: TINTA }).renderOrder = 18;
-      }
-    }
-    return { ponto: (e) => [X(e.x), 4, z + e.y * S], escala: S, plano: 'xz' };
-  },
-  circular(k, v, sim, amostras, corpo) {
-    const S = 88 / raioMetros({ raio: v.raio });
-    const z = corpo.apoio + 1;
-    k.lathe(
-      [
-        [0, -5],
-        [122, -5],
-        [125, -3.5],
-        [125, -1],
-        [123, 0],
-        [0, 0],
-      ],
-      PISO,
-      { castShadow: false },
-    );
-    if (v.grade) {
-      for (const r of [44, 88]) k.torus(r, 0.35, '#a9b5c6', { at: [0, 0, 0.2], castShadow: false });
-      for (let i = 0; i < 12; i++) {
-        const q = (i * Math.PI) / 6;
-        k.line(
-          [
-            [108 * Math.cos(q), 108 * Math.sin(q), 0.4],
-            [117 * Math.cos(q), 117 * Math.sin(q), 0.4],
-          ],
-          TINTA,
-        );
-      }
-    }
-    k.cylinder(3.4, z + 5, palette.steel, { at: [0, 0, (z + 5) / 2], look: 'metal' });
-    k.sphere(4.2, palette.dark, { at: [0, 0, z + 5] });
-    const fio = k.rod([0, 0, z], [88, 0, z], 0.7, TINTA);
-    const letra = v.rotulos ? k.label('R', [0, 0, 0], { size: 10, plate: false, color: TINTA }) : null;
-    return {
-      ponto: (e) => [e.x * S, e.y * S, z],
-      escala: S,
-      plano: 'xy',
-      seguir(e, p) {
-        fio.place([0, 0, z], p);
-        letra?.position.set(p[0] * 0.3 + 11 * Math.sin(e.theta), p[1] * 0.3 - 11 * Math.cos(e.theta), z + 3);
-      },
-    };
-  },
-  pendulo(k, v) {
-    const L = 118;
-    const S = L / raioMetros({ raio: v.raio });
-    const topo = 168;
-    k.box(150, 56, 7, palette.dark, { at: [0, 22, 3.5], round: 2.5 });
-    k.rod([0, 38, 7], [0, 38, topo + 8], 3, palette.steel, { look: 'metal' });
-    k.rod([0, 42, topo], [0, -4, topo], 2.6, palette.steel, { look: 'metal' });
-    k.sphere(4.6, palette.dark, { at: [0, 38, topo] });
-    k.cylinder(4.4, 5, palette.dark, { at: [0, 0, topo], axis: 'y' });
-    if (v.grade)
-      k.line(
-        [
-          [0, 0, topo],
-          [0, 0, topo - L - 16],
-        ],
-        palette.steel,
-        { dashed: true },
-      );
-    const fio = k.rod([0, 0, topo], [0, 0, topo - L], 0.7, TINTA);
-    const letra = v.rotulos ? k.label('θ', [0, 0, 0], { size: 11, plate: false, color: TINTA }) : null;
-    const N = 14;
-    const arco = v.grade ? k.line(Array(N).fill([0, 0, 0]), TINTA) : null;
-    return {
-      ponto: (e) => [e.x * S, 0, topo + e.y * S],
-      escala: S,
-      plano: 'xz',
-      seguir(e, p) {
-        fio.place([0, 0, topo], p);
-        arco?.place(
-          Array.from({ length: N }, (_, i) => {
-            const q = (e.theta * i) / (N - 1);
-            return [34 * Math.sin(q), 0, topo - 34 * Math.cos(q)];
-          }),
-        );
-        if (!letra) return;
-        letra.visible = Math.abs(e.theta) > 0.12;
-        letra.position.set(43 * Math.sin(e.theta / 2), 0, topo - 43 * Math.cos(e.theta / 2));
-      },
-    };
-  },
-  rampa(k, v, sim, amostras, corpo) {
-    const q = anguloRampa({ angulo: v.ang });
-    const S = Math.min(230 / (RAMPA * Math.cos(q)), 150 / (RAMPA * Math.sin(q)));
-    const base = RAMPA * Math.cos(q) * S;
-    const alto = RAMPA * Math.sin(q) * S;
-    const x0 = -base / 2;
-    const fundo = 34;
-    piso(k, { de: x0 - 26, ate: -x0 + 46, fundo: 58 });
-    k.prism(
-      [
-        [x0, 0],
-        [-x0, 0],
-        [x0, alto],
-      ],
-      fundo,
-      '#76859b',
-      { plane: 'xz' },
-    );
-    const face = k.box(RAMPA * S, fundo, 1.4, '#a3adbb', { at: [0, 0, alto / 2], round: 0.4 });
-    face.rotation.y = q;
-    if (v.grade) {
-      const frente = -fundo / 2 - 0.6;
-      k.line(
-        Array.from({ length: 14 }, (_, i) => {
-          const b = Math.PI - (q * i) / 13;
-          return [-x0 + 38 * Math.cos(b), frente, 38 * Math.sin(b)];
-        }),
-        TINTA,
-      );
-      if (v.rotulos)
-        k.label(`θ = ${num((q * 180) / Math.PI)}°`, [-x0 - 62 * Math.cos(q / 2), frente - 1, 62 * Math.sin(q / 2)], {
-          size: 9.5,
-        });
-    }
-    const folga = corpo.apoio + 0.8;
-    return {
-      ponto: (e) => [x0 + e.x * S + Math.sin(q) * folga, 0, e.y * S + Math.cos(q) * folga],
-      escala: S,
-      plano: 'xz',
-      inclinacao: q,
-    };
-  },
-};
 const cenarioDe = {
   mru: 'reta',
   mruv: 'reta',
@@ -361,9 +148,15 @@ export default {
       ['Velocidade final', `${num(Math.hypot(fim.vx, fim.vy))} m/s`],
     ];
   },
-  model: 'Sem atrito nem resistência do ar. O corpo não está em escala; os vetores de mesma cor estão entre si.',
+  model: (v) =>
+    'Sem atrito nem resistência do ar. O corpo não está em escala; os vetores de mesma cor estão entre si.' +
+    (v.corpo === 'carrinho' ? ' Carro: “Car Concept”, Eric Chadwick / DGG, CC BY 4.0, simplificado.' : ''),
+  prepare(v) {
+    const faltam = [prepararCorpo(v.corpo), ...prepararCenario(cenarioDe[v.cena], v.corpo)].filter(Boolean);
+    return faltam.length ? Promise.all(faltam) : null;
+  },
   build(k, v, o) {
-    const cor = o?.color ?? '#2f69d2';
+    const cor = o?.color ?? COR_NATURAL;
     const sim = simular(dadosDe(v));
     const amostras = Array.from({ length: AMOSTRAS + 1 }, (_, i) => sim.em((sim.T * i) / AMOSTRAS));
     const corpo = criarCorpo(k, v.corpo, cor, { impulso: v.cena === 'mruv' && v.acel > 0 });

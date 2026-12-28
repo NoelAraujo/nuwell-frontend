@@ -49,6 +49,8 @@ instalados em `node_modules/`, com as lacunas marcadas como **não verificado**.
   individual das fontes CM/Euler, os 30 TeX sem cabeçalho e a cobertura do
   `core.dump.gz`/`tex.wasm.gz`.
 
+Modelos 3D do bloco Movimento (um deles CC BY 4.0, com crédito obrigatório): ver [MODELOS-3D.md](MODELOS-3D.md).
+
 ---
 
 ## 1. `vendor/equation-engine/`
