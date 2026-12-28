@@ -24,8 +24,23 @@ PALAVRAS = (r'graf|v[ée]rtice|\bnós?\b|arest|liga[çc]|caminho|percurso|algori
 DIRETO = re.compile(r'v[ée]rtice|\bnó\b|arest|liga[çc][ãaõo]|gabarito|alternativa|tikz|diagrama|desenh|\bformas?\b|'
                     r'\b3d\b|cubo|esfera|cilindro|pir[âa]mide|prisma', re.I)
 
+def _nomes_pedidos(frase):
+    """"Deixe os nós sem texto", "numere os vértices"... -> valor de `nomes`, ou None."""
+    if not re.search(r'\b(n[óo]s|v[ée]rtices)\b', frase, re.I) or re.search(r'\b(crie|criar|monte|adicione)\b', frase, re.I):
+        return None
+    for nomes, padrao in (('nenhum', r'sem (texto|r[óo]tulo|nome|letra|n[úu]mero)'),
+                          ('numeros', r'\bnumer(e|ar)\b|com n[úu]meros'),
+                          ('letras', r'com letras|\b(use|usar) letras')):
+        if re.search(padrao, frase, re.I):
+            return nomes
+    return None
+
+
 def atalho(frase, tipos_presentes):
-    """Atividade de caminho: o criador geral de atividades só sabe a ordem de visita (BFS/DFS)."""
+    """Pedidos que o modelo pequeno erra: rótulo dos nós e atividade de caminho."""
+    nomes = _nomes_pedidos(frase) if 'grafos' in tipos_presentes else None
+    if nomes:
+        return 'grafo_ajustar', {'nomes': nomes}
     tipo = 'custo' if re.search(r'menor custo|mais barato|caminho m[íi]nimo|dijkstra', frase, re.I) else \
         'trechos' if re.search(r'menos (arestas|liga[çc][õo]es|trechos)', frase, re.I) else None
     if not (tipo and 'grafos' in tipos_presentes and re.search(r'\b(atividade|exerc[íi]cio|marqu|marc[ae]|toqu)', frase, re.I)

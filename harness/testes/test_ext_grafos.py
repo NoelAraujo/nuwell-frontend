@@ -138,3 +138,12 @@ class Oferta(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PedidoDeConteudo(unittest.TestCase):
+    def test_mostre_um_codigo_nao_e_ajuste_de_visual(self):
+        from harness import agente
+        todas = Projeto().ferramentas()
+        nomes = lambda pedido: {f['function']['name'] for f in agente._escolher_ferramentas(todas, pedido)}
+        self.assertIn('adicionar_codigo', nomes('Mostre um código Python de busca em largura.'))
+        self.assertNotIn('adicionar_codigo', nomes('Mostre o contador de slides.'))

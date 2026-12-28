@@ -53,7 +53,7 @@ DE_DESIGN = SO_DESIGN + ('ver_aula', 'mover', 'remover_bloco', 'remover_slide', 
 _PEDE_DESIGN = re.compile(r'\b(mov[ae]|reorden|de lugar|cor\b|cores|fundo|colunas?|tema|transi|estilo|remov|apag'
                           r'|deix|zebr|bordas?\b|alinh|centraliz|tamanho|maior|menor|marcador|numer|orienta|horizontal'
                           r'|vertical|paleta|gr[aá]fico|anima|margem|margens|cantos|espa[cç]|destaque|mostr|ocult|escond)', re.I)
-_PEDE_TEXTO = re.compile(r'\b(adicion|cri[ae]|acrescent|escrev|inclu|explique|monte|troque o t|reescrev|corrij|resum)', re.I)
+_PEDE_TEXTO = re.compile(r'\b(adicion|cri[ae]|acrescent|escrev|inclu|explique|monte|troque o t|reescrev|corrij|resum|mostre (um|uma)\b|mostrar (um|uma)\b)', re.I)
 
 
 def _escolher_ferramentas(todas, pedido):
