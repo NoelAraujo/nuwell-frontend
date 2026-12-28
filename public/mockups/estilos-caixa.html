@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mockup · Estilos de caixa</title>
+    <style>
+      :root {
+        --accent: #2f69d2;
+        --accent-soft: #eef4fe;
+        --accent-soft-2: #e3edfd;
+        --accent-line: #bfd4f7;
+        --ink: #22352f;
+        --muted: #586970;
+        --page-bg: #eef1f4;
+        --slide-bg: #ffffff;
+        --line: #d6dde3;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+        color-scheme: light;
+      }
+      :root[data-accent="green"] {
+        --accent: #17833f;
+        --accent-soft: #ecf7f0;
+        --accent-soft-2: #dff2e6;
+        --accent-line: #b6dfc5;
+      }
+      :root[data-accent="amber"] {
+        --accent: #a66914;
+        --accent-soft: #fdf5e8;
+        --accent-soft-2: #f9ead1;
+        --accent-line: #ead0a1;
+      }
+      :root[data-accent="purple"] {
+        --accent: #6d4bd8;
+        --accent-soft: #f3effe;
+        --accent-soft-2: #e8e0fd;
+        --accent-line: #d0c0fa;
+      }
+      :root[data-accent="slate"] {
+        --accent: #3d566e;
+        --accent-soft: #f1f4f7;
+        --accent-soft-2: #e5ebf1;
+        --accent-line: #c7d2dd;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--page-bg); color: var(--ink); }
+      button { font: inherit; cursor: pointer; }
+
+      .topbar {
+        position: sticky; top: 0; z-index: 20;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+        padding: 14px 28px;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--line);
+      }
+      .topbar h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.015em; }
+      .topbar p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+      .accent-picker { display: flex; align-items: center; gap: 8px; }
+      .accent-picker span { font-size: 12px; color: var(--muted); font-weight: 500; margin-right: 2px; }
+      .swatch {
+        width: 24px; height: 24px; border-radius: 999px; border: 2px solid #fff;
+        box-shadow: 0 0 0 1px #0002; transition: transform .12s ease, box-shadow .12s ease;
+      }
+      .swatch:hover { transform: scale(1.08); }
+      .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px #1c2b33; transform: scale(1.08); }
+
+      main { width: min(1320px, calc(100% - 40px)); margin: 28px auto 72px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 26px; }
+      @media (max-width: 460px) { .grid { grid-template-columns: 1fr; } }
+
+      .sample { display: grid; gap: 10px; }
+      .sample-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 2px; }
+      .sample-meta strong { font-size: 13.5px; font-weight: 700; color: #1d2f36; }
+      .sample-meta span { font-size: 11.5px; color: var(--muted); }
+
+      .slide-surface {
+        background: var(--slide-bg);
+        border: 1px solid #e1e6eb;
+        border-radius: 12px;
+        padding: 34px 28px 28px;
+        box-shadow: 0 4px 18px rgba(16, 28, 38, 0.05);
+        min-height: 256px;
+        display: flex;
+        align-items: stretch;
+      }
+
+      /* Conteúdo comum */
+      .box-base { width: 100%; display: flex; flex-direction: column; }
+      .box-title { margin: 0; font-size: 23px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; color: var(--accent); }
+      .box-body { margin: 0; font-size: 18px; line-height: 1.48; color: var(--ink); }
+      .math { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 1.06em; color: #182a24; }
+
+      /* 1. Atual (referência) */
+      .v-atual {
+        position: relative;
+        border: 1.25px solid var(--accent);
+        padding: 24px 20px 20px;
+      }
+      .v-atual .box-title {
+        position: absolute; top: 0; left: 14px; transform: translateY(-54%);
+        background: var(--slide-bg); padding: 0 9px;
+      }
+
+      /* 2. Faixa superior cheia (Editorial / Livro-texto) */
+      .v-header-band {
+        border: 1px solid var(--accent-line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .v-header-band .box-title {
+        background: var(--accent);
+        color: #fff;
+        font-size: 19px;
+        padding: 11px 18px;
+      }
+      .v-header-band .box-body { padding: 18px; }
+
+      /* 3. Cantoneiras técnicas (Blueprint) */
+      .v-corners {
+        position: relative;
+        padding: 20px 22px;
+        background:
+          linear-gradient(var(--accent), var(--accent)) top left / 18px 2px no-repeat,
+          linear-gradient(var(--accent), var(--accent)) top left / 2px 18px no-repeat,
+          linear-gradient(var(--accent), var(--accent)) top right / 18px 2px no-repeat,
+          linear-gradient(var(--accent), var(--accent)) top right / 2px 18px no-repeat,
+          linear-gradient(var(--accent), var(--accent)) bottom left / 18px 2px no-repeat,
+          linear-gradient(var(--accent), var(--accent)) bottom left / 2px 18px no-repeat,
+          linear-gradient(var(--accent), var(--accent)) bottom right / 18px 2px no-repeat,
+          linear-gradient(var(--accent), var(--accent)) bottom right / 2px 18px no-repeat;
+      }
+      .v-corners .box-title { margin-bottom: 10px; font-size: 21px; }
+
+      /* 4. Aba de pasta / Ficha */
+      .v-tab { position: relative; padding-top: 30px; }
+      .v-tab .box-title {
+        position: absolute; top: 0; left: 0;
+        background: var(--accent-soft-2);
+        border: 1px solid var(--accent-line);
+        border-bottom: 0;
+        border-radius: 8px 8px 0 0;
+        padding: 5px 15px 6px;
+        font-size: 16.5px;
+      }
+      .v-tab .box-body {
+        flex: 1;
+        border: 1px solid var(--accent-line);
+        border-radius: 0 10px 10px 10px;
+        background: var(--accent-soft);
+        padding: 18px;
+      }
+
+      /* 5. Minimalista só com sublinhado */
+      .v-underline { padding: 4px 2px; }
+      .v-underline .box-title {
+        position: relative;
+        padding-bottom: 10px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid #dde3e8;
+      }
+      .v-underline .box-title::after {
+        content: ""; position: absolute; left: 0; bottom: -1px;
+        width: 64px; height: 3px; border-radius: 99px; background: var(--accent);
+      }
+
+      /* 6. Dupla moldura fina (Publicação científica) */
+      .v-double {
+        border: 1px solid var(--accent-line);
+        padding: 5px;
+        background: #fcfdfd;
+      }
+      .v-double-inner {
+        flex: 1;
+        border: 1px solid var(--accent-line);
+        padding: 18px 20px;
+        display: flex; flex-direction: column; gap: 10px;
+      }
+      .v-double .box-title { font-family: Georgia, "Times New Roman", serif; font-size: 22px; }
+
+      /* 7. Fundo tonal sem borda (Cartão moderno) */
+      .v-tonal {
+        background: var(--accent-soft);
+        border-radius: 14px;
+        padding: 22px 24px;
+        gap: 10px;
+      }
+      .v-tonal .box-title { font-size: 21px; }
+
+      /* 8. Cápsula flutuante (Pill badge) */
+      .v-pill {
+        position: relative;
+        border: 1.5px solid var(--accent-line);
+        border-radius: 14px;
+        padding: 26px 22px 20px;
+      }
+      .v-pill .box-title {
+        position: absolute; top: 0; left: 18px; transform: translateY(-52%);
+        background: var(--accent);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 650;
+        padding: 6px 14px;
+        border-radius: 999px;
+        letter-spacing: 0;
+      }
+
+      /* 9. Barra lateral + fundo suave */
+      .v-accent-bar {
+        background: var(--accent-soft);
+        border-radius: 0 10px 10px 0;
+        box-shadow: inset 4px 0 0 var(--accent);
+        padding: 18px 22px 18px 24px;
+        gap: 9px;
+      }
+      .v-accent-bar .box-title { font-size: 20px; }
+
+      /* 10. Moldura elevada com cabeçalho dividido */
+      .v-elevated {
+        border: 1px solid #e1e7ed;
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 10px 26px rgba(17, 34, 52, 0.08), 0 2px 6px rgba(17, 34, 52, 0.04);
+        overflow: hidden;
+      }
+      .v-elevated-head {
+        display: flex; align-items: center; gap: 10px;
+        padding: 13px 18px;
+        border-bottom: 1px solid #edf1f5;
+      }
+      .v-elevated-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none; }
+      .v-elevated .box-title { font-size: 18px; color: #1d2f36; }
+      .v-elevated .box-body { padding: 18px; }
+
+      /* 11. Régua superior pesada (Estilo revista / Nature) */
+      .v-top-rule {
+        border-top: 4px solid var(--accent);
+        padding: 14px 2px 4px;
+        gap: 10px;
+      }
+      .v-top-rule .box-title { color: #1b2f2a; font-size: 22px; }
+
+      /* 12. Caderno / Grade sutil (Didático) */
+      .v-grid-paper {
+        border: 1px solid var(--accent-line);
+        border-radius: 12px;
+        padding: 20px 22px;
+        gap: 12px;
+        background-image: radial-gradient(var(--accent-line) 1px, transparent 1px);
+        background-size: 16px 16px;
+        background-color: #fcfefd;
+      }
+      .v-grid-paper .box-title {
+        display: inline-block; align-self: flex-start;
+        background: linear-gradient(transparent 58%, var(--accent-soft-2) 58%);
+        padding: 0 4px;
+        font-size: 21px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>Alternativas de estilo para a caixa</h1>
+        <p>12 direções visuais independentes usando o mesmo conteúdo do slide.</p>
+      </div>
+      <div class="accent-picker" role="group" aria-label="Cor de destaque">
+        <span>Cor</span>
+        <button class="swatch" type="button" data-accent="blue" style="background:#2f69d2" aria-label="Azul" aria-pressed="true"></button>
+        <button class="swatch" type="button" data-accent="green" style="background:#17833f" aria-label="Verde" aria-pressed="false"></button>
+        <button class="swatch" type="button" data-accent="amber" style="background:#a66914" aria-label="Âmbar" aria-pressed="false"></button>
+        <button class="swatch" type="button" data-accent="purple" style="background:#6d4bd8" aria-label="Roxo" aria-pressed="false"></button>
+        <button class="swatch" type="button" data-accent="slate" style="background:#3d566e" aria-label="Ardósia" aria-pressed="false"></button>
+      </div>
+    </header>
+
+    <main>
+      <section class="grid">
+        <article class="sample">
+          <div class="sample-meta"><strong>1. Borda interrompida</strong><span>Atual (referência)</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-atual">
+              <h2 class="box-title">Movimento circular</h2>
+              <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="sample">
+          <div class="sample-meta"><strong>2. Faixa superior cheia</strong><span>Editorial / Livro-texto</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-header-band">
+              <h2 class="box-title">Movimento circular</h2>
+              <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="sample">
+          <div class="sample-meta"><strong>3. Cantoneiras técnicas</strong><span>Blueprint / Engenharia</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-corners">
+              <h2 class="box-title">Movimento circular</h2>
+              <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="sample">
+          <div class="sample-meta"><strong>4. Aba de pasta</strong><span>Ficha de estudo</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-tab">
+              <h2 class="box-title">Movimento circular</h2>
+              <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="sample">
+          <div class="sample-meta"><strong>5. Sublinhado minimalista</strong><span>Tipográfico / Limpo</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-underline">
+              <h2 class="box-title">Movimento circular</h2>
+              <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="sample">
+          <div class="sample-meta"><strong>6. Dupla moldura fina</strong><span>Publicação científica</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-double">
+              <div class="v-double-inner">
+                <h2 class="box-title">Movimento circular</h2>
+                <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="sample">
+          <div class="sample-meta"><strong>7. Fundo tonal sem borda</strong><span>Cartão moderno</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-tonal">
+              <h2 class="box-title">Movimento circular</h2>
+              <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="sample">
+          <div class="sample-meta"><strong>8. Cápsula flutuante</strong><span>Pill badge</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-pill">
+              <h2 class="box-title">Movimento circular</h2>
+              <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="sample">
+          <div class="sample-meta"><strong>9. Barra lateral + tint</strong><span>Nota acadêmica</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-accent-bar">
+              <h2 class="box-title">Movimento circular</h2>
+              <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="sample">
+          <div class="sample-meta"><strong>10. Elevada com divisor</strong><span>Produto / UI limpa</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-elevated">
+              <div class="v-elevated-head">
+                <span class="v-elevated-dot" aria-hidden="true"></span>
+                <h2 class="box-title">Movimento circular</h2>
+              </div>
+              <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="sample">
+          <div class="sample-meta"><strong>11. Régua superior pesada</strong><span>Revista / Nature</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-top-rule">
+              <h2 class="box-title">Movimento circular</h2>
+              <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="sample">
+          <div class="sample-meta"><strong>12. Pontilhado didático</strong><span>Caderno / Grifado</span></div>
+          <div class="slide-surface">
+            <div class="box-base v-grid-paper">
+              <h2 class="box-title">Movimento circular</h2>
+              <p class="box-body">A trajetória está contida em um círculo. Com a origem no centro (coordenadas polares), uma única variável descreve o movimento: o ângulo <span class="math">θ</span> com o eixo <span class="math">x</span>.</p>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <script>
+      document.querySelectorAll('.swatch').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const accent = btn.dataset.accent;
+          if (accent === 'blue') delete document.documentElement.dataset.accent;
+          else document.documentElement.dataset.accent = accent;
+          document.querySelectorAll('.swatch').forEach((other) => {
+            other.setAttribute('aria-pressed', String(other === btn));
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

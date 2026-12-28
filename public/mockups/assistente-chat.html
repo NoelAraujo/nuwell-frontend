@@ -1,0 +1,955 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mockup · Assistente de IA (estilo chat)</title>
+    <style>
+      /* Tokens fiéis de src/styles/tokens.css (acento green #17833f) */
+      :root {
+        --n-0: #ffffff;
+        --n-50: #f8fafb;
+        --n-100: #f4f6f7;
+        --n-150: #edf0f1;
+        --n-200: #dfe5e8;
+        --n-250: #d5dde1;
+        --n-300: #cbd5da;
+        --n-500: #889da6;
+        --n-600: #5d6a71;
+        --n-700: #526871;
+        --n-800: #344a54;
+        --n-900: #26383f;
+
+        --panel: var(--n-0);
+        --canvas: var(--n-150);
+        --surface-sunken: var(--n-50);
+        --surface-hover: var(--n-100);
+        --ink: var(--n-900);
+        --ink-inverse: #ffffff;
+        --muted: var(--n-600);
+        --line: var(--n-200);
+        --line-strong: var(--n-250);
+
+        --accent: #17833f;
+        --accent-hover: #136d34;
+        --accent-soft: #e9f6ee;
+        --accent-border: #b7e0c5;
+        --warn-bg: #fdf6ea;
+        --warn-ink: #8a5a12;
+        --warn-border: #ecd2a4;
+        --danger-bg: #fdf4f3;
+        --danger-ink: #a33131;
+        --danger-border: #efd8d5;
+
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-control: 8px;
+        --radius-window: 12px;
+        --radius-bubble: 14px;
+
+        --shadow-control: 0 1px 2px rgb(0 0 0 / 5%);
+        --shadow-float: 0 8px 24px rgb(0 0 0 / 12%);
+        --shadow-dialog: 0 16px 44px rgb(0 0 0 / 26%);
+
+        color-scheme: light;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+        color: var(--ink);
+        background: var(--canvas);
+        font-synthesis: none;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; background: var(--canvas); color: var(--ink); }
+      button, textarea { font: inherit; }
+      button { cursor: pointer; }
+      .ico { width: 15px; height: 15px; display: block; flex: 0 0 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+      .ico.sm { width: 13px; height: 13px; flex-basis: 13px; }
+      .ico.lg { width: 18px; height: 18px; flex-basis: 18px; }
+
+      /* Barra de controle do mockup (cores do projeto) */
+      .mockup-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 16px; border-bottom: 1px solid var(--line-strong); background: var(--panel); z-index: 20; }
+      .mockup-bar-title { display: flex; align-items: center; gap: 10px; }
+      .mockup-bar-title strong { font-size: 13.5px; color: var(--ink); }
+      .mockup-bar-title span { font-size: 12px; color: var(--muted); }
+      .seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-sunken); }
+      .seg-btn { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--n-700); font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; transition: background .12s ease, color .12s ease; }
+      .seg-btn:hover { color: var(--ink); background: var(--n-150); }
+      .seg-btn[aria-pressed="true"] { background: var(--accent); color: var(--ink-inverse); font-weight: 600; }
+
+      /* Palco realista do editor ao fundo */
+      .stage-shell { position: relative; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; overflow: hidden; background:
+        linear-gradient(to right, rgba(255,255,255,0.045) 1px, transparent 1px) 0 0 / 28px 28px,
+        linear-gradient(to bottom, rgba(255,255,255,0.045) 1px, transparent 1px) 0 0 / 28px 28px,
+        #0f1c2e; }
+      .editor-preview { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; padding: 48px 36px 76px; }
+      .slide-card { width: min(100%, 760px); aspect-ratio: 16 / 9; border-radius: 3px; background: #fbfcfe; color: #243c30; box-shadow: 0 24px 60px rgb(0 0 0 / 45%); padding: 6% 7%; display: grid; grid-template-rows: auto 1fr auto; gap: 10px; transition: width .2s ease; }
+      .slide-card .k { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--accent); }
+      .slide-card h2 { margin: 4px 0 0; font-size: clamp(18px, 2.5vw, 32px); letter-spacing: -.03em; color: #1c3128; }
+      .slide-card p { margin: 6px 0 0; color: #5b6f60; font-size: clamp(11px, 1.1vw, 14px); }
+      .slide-graph { display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; align-items: center; }
+      .slide-steps { display: grid; gap: 9px; font-size: clamp(10px, 1vw, 12.5px); color: #3f5549; }
+      .slide-step { display: flex; gap: 8px; align-items: center; }
+      .slide-step b { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 10px; }
+      .slide-foot { display: flex; justify-content: space-between; font-size: 10px; color: #8b9d92; border-top: 1px solid #e4ece7; padding-top: 7px; }
+
+      /* =====================================================================
+         ESTILO 1: JANELA FLUTUANTE CHAT (RECOMENDADA)
+         ===================================================================== */
+      .assistant-host { display: flex; min-height: 0; }
+      .stage-shell[data-layout="floating"] .assistant-host {
+        position: absolute; top: 20px; right: 20px; bottom: 20px; width: min(440px, calc(100vw - 32px)); z-index: 10;
+      }
+      .stage-shell[data-layout="floating"] .chat-win {
+        border-radius: var(--radius-window); border: 1px solid var(--line-strong); box-shadow: var(--shadow-dialog);
+      }
+      .stage-shell[data-layout="docked"] .assistant-host {
+        position: relative; width: min(400px, 42vw); z-index: 10;
+      }
+      .stage-shell[data-layout="docked"] .chat-win {
+        border-radius: 0; border-left: 1px solid var(--line-strong); box-shadow: -8px 0 24px rgb(0 0 0 / 18%);
+      }
+      .stage-shell[data-layout="wide-sidebar"] .assistant-host {
+        position: absolute; top: 20px; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(820px, calc(100vw - 32px)); z-index: 10;
+      }
+      .stage-shell[data-layout="wide-sidebar"] .chat-win {
+        border-radius: var(--radius-window); border: 1px solid var(--line-strong); box-shadow: var(--shadow-dialog);
+        grid-template-columns: 224px minmax(0, 1fr);
+      }
+
+      .chat-win {
+        position: relative;
+        width: 100%; height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr);
+        background: var(--panel); color: var(--ink); overflow: hidden;
+      }
+      /* Alças de redimensionamento do mockup */
+      .resize-handle { position: absolute; z-index: 15; touch-action: none; }
+      .resize-handle.n { top: 0; left: 12px; right: 12px; height: 7px; cursor: ns-resize; }
+      .resize-handle.nw { left: 0; top: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+      .resize-handle.ne { right: 0; top: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+      .resize-handle.w { left: 0; top: 12px; bottom: 12px; width: 7px; cursor: ew-resize; }
+      .resize-handle.e { right: 0; top: 12px; bottom: 12px; width: 7px; cursor: ew-resize; }
+      .resize-handle.s { bottom: 0; left: 12px; right: 12px; height: 7px; cursor: ns-resize; }
+      .resize-handle.sw { left: 0; bottom: 0; width: 14px; height: 14px; cursor: nesw-resize; }
+      .resize-handle.se { right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; }
+      .resize-handle:hover::after { content: ""; position: absolute; background: var(--accent); opacity: .45; border-radius: 99px; }
+      .resize-handle.n:hover::after, .resize-handle.s:hover::after { inset: 2px 20%; }
+      .resize-handle.w:hover::after, .resize-handle.e:hover::after { inset: 20% 2px; }
+      .resize-handle.nw:hover::after, .resize-handle.ne:hover::after, .resize-handle.sw:hover::after, .resize-handle.se:hover::after { inset: 3px; }
+      .size-badge { position: absolute; top: 8px; right: 8px; z-index: 16; padding: 2px 7px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+      .size-badge[hidden] { display: none; }
+      .auto-edit-pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 26px; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--muted); font-size: 11px; font-weight: 500; line-height: 1; white-space: nowrap; }
+      .auto-edit-pill:hover { background: var(--surface-hover); color: var(--ink); }
+      .auto-edit-pill[aria-pressed="true"] { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+      /* Sidebar de conversas (só na opção 3 ou quando toggleada) */
+      .chat-sidebar { display: none; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--surface-sunken); }
+      .stage-shell[data-layout="wide-sidebar"] .chat-sidebar { display: flex; }
+      .sb-head { padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); }
+      .sb-new { width: 100%; height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--panel); color: var(--ink); font-size: 12px; font-weight: 600; box-shadow: var(--shadow-control); }
+      .sb-new:hover { background: var(--surface-hover); }
+      .sb-list { flex: 1; overflow-y: auto; padding: 8px; display: grid; align-content: start; gap: 3px; }
+      .sb-group-label { padding: 6px 8px 3px; font-size: 11px; font-weight: 600; color: var(--muted); }
+      .sb-item { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 9px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--ink); text-align: left; }
+      .sb-item:hover { background: var(--n-150); }
+      .sb-item.is-active { background: var(--accent-soft); color: var(--accent); }
+      .sb-item strong { font-size: 12px; font-weight: 600; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .sb-item small { font-size: 11px; color: var(--muted); }
+
+      /* Coluna principal do chat: header fixo + thread rolável + composer fixo */
+      .chat-main { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--panel); }
+
+      .chat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 50px; padding: 0 12px 0 14px; border-bottom: 1px solid var(--line); background: var(--panel); cursor: grab; user-select: none; touch-action: none; }
+      .stage-shell[data-layout="docked"] .chat-head { cursor: default; }
+      .chat-head.is-dragging { cursor: grabbing; }
+      .chat-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+      .ai-avatar { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+      .chat-head-title { display: flex; flex-direction: column; min-width: 0; }
+      .chat-head-title strong { font-size: 13px; font-weight: 650; line-height: 1.15; }
+      .conn-status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+      .conn-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+      .chat-head-actions { display: flex; align-items: center; gap: 3px; flex: none; }
+      .model-pill { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-sunken); color: var(--n-700); font-size: 11px; font-weight: 500; line-height: 1; white-space: nowrap; }
+      .icon-btn { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--n-700); }
+      .icon-btn:hover, .icon-btn[aria-pressed="true"] { background: var(--surface-hover); color: var(--ink); }
+      .icon-btn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+
+      /* Telas de Histórico e Configurações dentro do chat */
+      .subview { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; display: grid; align-content: start; gap: 12px; background: var(--panel); }
+      .subview[hidden] { display: none; }
+      .subview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+      .subview-head strong { font-size: 13.5px; font-weight: 650; }
+      .hist-search { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface-sunken); color: var(--ink); font-size: 12.5px; outline: 0; }
+      .hist-search:focus { border-color: var(--accent); background: var(--panel); }
+      .hist-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+      .hist-card { display: flex; align-items: center; gap: 6px; padding-right: 6px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-sunken); }
+      .hist-card:hover { background: var(--surface-hover); border-color: var(--line-strong); }
+      .hist-card.is-active { background: var(--accent-soft); border-color: var(--accent-border); }
+      .hist-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 11px; border: 0; background: transparent; color: var(--ink); text-align: left; }
+      .hist-open strong { font-size: 12.5px; font-weight: 600; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .hist-open small { font-size: 11px; color: var(--muted); }
+      .opt-group { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); padding: 0; }
+      .opt-group[open] { padding: 0 14px 12px; }
+      .opt-group > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; font-size: 12.5px; font-weight: 600; color: var(--ink); cursor: pointer; list-style: none; }
+      .opt-group[open] > summary { margin: 0 -14px 10px; border-bottom: 1px solid var(--line); }
+      .opt-group > summary::-webkit-details-marker { display: none; }
+      .opt-group > summary::after { content: '▾'; flex: none; color: var(--muted); transition: transform 120ms ease; }
+      .opt-group[open] > summary::after { transform: rotate(180deg); }
+      .opt-group > summary > span:first-child { margin-right: auto; }
+      .sum-badge { display: inline-flex; align-items: center; justify-content: center; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--surface-sunken); border: 1px solid var(--line); color: var(--muted); font-size: 10.5px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+      .quick-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+      .quick-chip { display: inline-flex; align-items: center; justify-content: center; height: 24px; padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--n-700); font-size: 11px; font-weight: 500; line-height: 1; transition: background .12s ease, border-color .12s ease, color .12s ease; }
+      .quick-chip:hover { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent); }
+      .scope-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 26px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--n-700); font-size: 11px; font-weight: 500; line-height: 1; white-space: nowrap; }
+      .scope-btn:hover { background: var(--surface-hover); color: var(--ink); }
+      .scope-btn[data-scope="all"] { border-color: var(--warn-border); background: var(--warn-bg); color: var(--warn-ink); font-weight: 600; }
+      .msg-actions { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+      .msg-action-btn { display: inline-flex; align-items: center; justify-content: center; height: 22px; padding: 0 7px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--muted); font-size: 10.5px; font-weight: 500; line-height: 1; }
+      .msg-action-btn:hover { background: var(--surface-hover); border-color: var(--line); color: var(--ink); }
+      .hist-empty { padding: 18px 12px; text-align: center; color: var(--muted); font-size: 12px; border: 1px dashed var(--line-strong); border-radius: var(--radius-control); }
+      .hist-empty[hidden] { display: none; }
+      .hist-empty button { margin-top: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--panel); color: var(--ink); font-size: 11.5px; }
+      .opt-seg { display: flex; gap: 3px; padding: 3px; border-radius: var(--radius-md); background: var(--surface-sunken); margin-bottom: 10px; }
+      .opt-seg button { flex: 1; display: inline-flex; align-items: center; justify-content: center; height: 28px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 500; line-height: 1; }
+      .opt-seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-control); }
+      .opt-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 12px; color: var(--ink); }
+      .opt-row select, .opt-input { height: 30px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--panel); color: var(--ink); font-size: 12px; }
+      .switch { position: relative; width: 34px; height: 20px; flex: none; padding: 0; border: 1px solid var(--n-300); border-radius: 999px; background: var(--n-200); transition: background .15s ease, border-color .15s ease; }
+      .switch span { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 20%); transition: transform .15s ease; }
+      .switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+      .switch[aria-checked="true"] span { transform: translateX(14px); }
+      .opt-note { margin: 4px 0 0; font-size: 11px; color: var(--muted); line-height: 1.4; }
+      .chat-thread[hidden], .chat-composer-wrap[hidden] { display: none; }
+
+      /* Área de mensagens (rolável independente do composer) */
+      .chat-thread { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px; display: flex; flex-direction: column; gap: 14px; background: var(--panel); }
+
+      /* Estado vazio (boas-vindas estilo chat) */
+      .empty-state { margin: auto 0; display: grid; gap: 14px; padding: 8px 4px; }
+      .empty-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding-bottom: 4px; }
+      .empty-hero .ai-avatar { width: 40px; height: 40px; border-radius: 12px; }
+      .empty-hero h3 { margin: 0; font-size: 15px; font-weight: 650; color: var(--ink); }
+      .empty-hero p { margin: 0; font-size: 12.5px; color: var(--muted); max-width: 34ch; line-height: 1.45; }
+      .prompt-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .prompt-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 11px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-sunken); color: var(--ink); text-align: left; transition: border-color .12s ease, background .12s ease; }
+      .prompt-card:hover { border-color: var(--accent-border); background: var(--accent-soft); }
+      .prompt-card strong { font-size: 12px; font-weight: 600; color: var(--ink); }
+      .prompt-card span { font-size: 11px; color: var(--muted); line-height: 1.3; }
+
+      /* Mensagens */
+      .msg { display: flex; gap: 9px; align-items: flex-start; max-width: 100%; }
+      .msg.is-user { justify-content: flex-end; }
+      .msg-bubble-user { max-width: 84%; padding: 9px 13px; border-radius: 14px 14px 4px 14px; background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--ink); font-size: 13px; line-height: 1.45; white-space: pre-wrap; }
+      .msg-meta { display: block; margin-top: 3px; font-size: 10.5px; color: var(--muted); text-align: right; }
+      .msg-body-ai { min-width: 0; flex: 1; display: grid; gap: 8px; }
+      .msg-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink); }
+      .slide-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 5px; background: var(--surface-sunken); border: 1px solid var(--line); color: var(--accent); font-size: 11.5px; font-weight: 600; }
+
+      /* Passos de ferramenta compactos (estilo chat moderno) */
+      .tool-summary { border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-sunken); font-size: 11.5px; overflow: hidden; }
+      .tool-summary summary { display: flex; align-items: center; gap: 7px; padding: 7px 10px; color: var(--n-700); font-weight: 600; cursor: pointer; list-style: none; }
+      .tool-summary summary::-webkit-details-marker { display: none; }
+      .tool-summary summary .ok-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+      .tool-list { margin: 0; padding: 0 10px 8px 24px; display: grid; gap: 4px; color: var(--muted); font-size: 11px; }
+
+      /* Progresso de slides */
+      .slides-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+      .slide-pill-num { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--n-700); font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+      .slide-pill-num.is-changed { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+      .slide-pill-num.is-working { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-ink); }
+
+      /* Card de proposta (Antes / Depois estilo diff de chat) */
+      .diff-card { border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--panel); overflow: hidden; box-shadow: var(--shadow-control); }
+      .diff-head { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; border-bottom: 1px solid var(--line); background: var(--surface-sunken); font-size: 11.5px; font-weight: 600; color: var(--n-800); }
+      .diff-body { display: grid; gap: 6px; padding: 10px; font-size: 12px; line-height: 1.45; }
+      .diff-line { padding: 6px 8px; border-radius: 6px; }
+      .diff-line.is-old { background: var(--danger-bg); color: var(--danger-ink); border: 1px solid var(--danger-border); text-decoration: line-through; text-decoration-color: rgb(163 49 49 / 45%); }
+      .diff-line.is-new { background: var(--accent-soft); color: #164e2b; border: 1px solid var(--accent-border); }
+      .diff-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--surface-sunken); }
+      .btn-quiet { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--panel); color: var(--ink); font-size: 12px; font-weight: 500; line-height: 1; }
+      .btn-quiet:hover { background: var(--surface-hover); }
+      .btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 12px; border: 1px solid var(--accent); border-radius: var(--radius-md); background: var(--accent); color: var(--ink-inverse); font-size: 12px; font-weight: 600; line-height: 1; }
+      .btn-primary:hover { background: var(--accent-hover); }
+
+      /* Mini prévia do slide dentro do chat */
+      .mini-slide-card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-sunken); }
+      .mini-thumb { width: 72px; aspect-ratio: 16 / 9; flex: none; border-radius: 4px; border: 1px solid var(--line-strong); background: #fff; padding: 6px; display: flex; flex-direction: column; justify-content: space-between; }
+      .mini-thumb i { display: block; height: 4px; border-radius: 2px; background: var(--accent); width: 55%; }
+      .mini-thumb b { display: block; height: 3px; border-radius: 2px; background: var(--n-200); width: 90%; }
+      .mini-meta { min-width: 0; flex: 1; }
+      .mini-meta strong { display: block; font-size: 12px; color: var(--ink); }
+      .mini-meta span { font-size: 11px; color: var(--muted); }
+
+      /* Compositor fixo na base (estilo chat moderno) */
+      .chat-composer-wrap { padding: 10px 12px 12px; border-top: 1px solid var(--line); background: var(--panel); }
+      .attach-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+      .attach-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; background: var(--surface-sunken); border: 1px solid var(--line); font-size: 11px; color: var(--n-800); }
+      .attach-chip button { border: 0; background: none; padding: 0; color: var(--muted); font-size: 13px; line-height: 1; }
+      .composer-box { display: grid; gap: 6px; padding: 9px 10px 8px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface-sunken); transition: border-color .14s ease, box-shadow .14s ease, background .14s ease; }
+      .composer-box:focus-within { border-color: var(--accent); background: var(--panel); box-shadow: 0 0 0 3px rgb(23 131 63 / 12%); }
+      .composer-box textarea { width: 100%; border: 0; outline: 0; resize: none; background: transparent; color: var(--ink); font-size: 13px; line-height: 1.4; max-height: 110px; }
+      .composer-box textarea::placeholder { color: var(--n-500); }
+      .composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .composer-tools { display: flex; align-items: center; gap: 4px; }
+      .chip-tool { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 500; }
+      .chip-tool:hover { background: var(--n-150); color: var(--ink); }
+      .send-btn { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 999px; background: var(--accent); color: var(--ink-inverse); transition: background .12s ease, opacity .12s ease; }
+      .send-btn:hover:not(:disabled) { background: var(--accent-hover); }
+      .send-btn:disabled { opacity: .4; cursor: default; }
+      .composer-hint { margin-top: 5px; font-size: 10.5px; color: var(--n-500); text-align: center; }
+
+      @media (max-width: 780px) {
+        .editor-preview { display: none; }
+        .stage-shell[data-layout="floating"] .assistant-host,
+        .stage-shell[data-layout="docked"] .assistant-host,
+        .stage-shell[data-layout="wide-sidebar"] .assistant-host {
+          position: relative; top: auto; right: auto; left: auto; bottom: auto; transform: none; width: 100vw;
+        }
+        .stage-shell[data-layout="wide-sidebar"] .chat-win { grid-template-columns: minmax(0, 1fr); }
+        .stage-shell[data-layout="wide-sidebar"] .chat-sidebar { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="mockup-bar">
+      <div class="mockup-bar-title">
+        <strong>Mockup · Assistente de IA estilo Chat</strong>
+        <span>Cores reais do projeto (<code>tokens.css</code> + verde <code>#17833f</code>)</span>
+      </div>
+      <div class="seg" role="group" aria-label="Layout do chat">
+        <button class="seg-btn" type="button" data-layout-btn="floating" aria-pressed="true">1 · Janela Chat</button>
+        <button class="seg-btn" type="button" data-layout-btn="docked" aria-pressed="false">2 · Painel Lateral</button>
+        <button class="seg-btn" type="button" data-layout-btn="wide-sidebar" aria-pressed="false">3 · Com Histórico</button>
+      </div>
+      <div class="seg" role="group" aria-label="Estado da conversa">
+        <button class="seg-btn" type="button" data-state-btn="active" aria-pressed="true">Conversa ativa</button>
+        <button class="seg-btn" type="button" data-state-btn="empty" aria-pressed="false">Início (vazio)</button>
+      </div>
+    </header>
+
+    <div class="stage-shell" id="stageShell" data-layout="floating">
+      <!-- Palco do editor ao fundo -->
+      <main class="editor-preview">
+        <article class="slide-card">
+          <div>
+            <div class="k">Algoritmos em grafos · 09</div>
+            <h2>Busca em largura</h2>
+            <p>Visitando os vértices por camadas, a partir de um ponto inicial.</p>
+          </div>
+          <div class="slide-graph">
+            <svg viewBox="0 0 360 190" style="width:100%;height:auto">
+              <g fill="none" stroke="#b5c7bc" stroke-width="2.5">
+                <path d="M55 95 155 40 285 80 235 155 110 150 55 95M155 40 235 155M55 95 235 155"/>
+              </g>
+              <g fill="#e9f6ee" stroke="#17833f" stroke-width="2.5">
+                <circle cx="55" cy="95" r="18"/><circle cx="155" cy="40" r="18"/><circle cx="285" cy="80" r="18"/><circle cx="235" cy="155" r="18"/><circle cx="110" cy="150" r="18"/>
+              </g>
+              <g fill="#1c3128" font-size="13" font-weight="700" text-anchor="middle" dominant-baseline="central">
+                <text x="55" y="95">A</text><text x="155" y="40">B</text><text x="285" y="80">C</text><text x="235" y="155">D</text><text x="110" y="150">E</text>
+              </g>
+            </svg>
+            <div class="slide-steps">
+              <div class="slide-step"><b>1</b><span>Comece no vértice inicial A</span></div>
+              <div class="slide-step"><b>2</b><span>Visite os vizinhos por camada</span></div>
+              <div class="slide-step"><b>3</b><span>Registre a menor distância</span></div>
+            </div>
+          </div>
+          <div class="slide-foot"><span>NUWELL · BUSCAS EM GRAFOS</span><span>09 / 14</span></div>
+        </article>
+      </main>
+
+      <!-- Assistente -->
+      <aside class="assistant-host" id="assistantHost" aria-label="Assistente de IA">
+        <div class="chat-win" id="chatWin">
+          <div class="resize-handle n" data-edge="n" title="Arraste para redimensionar"></div>
+          <div class="resize-handle nw" data-edge="nw" title="Arraste para redimensionar"></div>
+          <div class="resize-handle ne" data-edge="ne" title="Arraste para redimensionar"></div>
+          <div class="resize-handle w" data-edge="w" title="Arraste para redimensionar"></div>
+          <div class="resize-handle e" data-edge="e" title="Arraste para redimensionar"></div>
+          <div class="resize-handle s" data-edge="s" title="Arraste para redimensionar"></div>
+          <div class="resize-handle sw" data-edge="sw" title="Arraste para redimensionar"></div>
+          <div class="resize-handle se" data-edge="se" title="Arraste para redimensionar"></div>
+          <span class="size-badge" id="sizeBadge" hidden></span>
+          <!-- Sidebar (opção 3) -->
+          <nav class="chat-sidebar" aria-label="Conversas anteriores">
+            <div class="sb-head">
+              <button class="sb-new" type="button" id="sbNewBtn">
+                <svg class="ico sm" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                <span>Nova conversa</span>
+              </button>
+            </div>
+            <div class="sb-list">
+              <div class="sb-group-label">Hoje</div>
+              <button class="sb-item is-active" type="button">
+                <strong>Revisar slide de BFS</strong>
+                <small>agora · 3 mensagens</small>
+              </button>
+              <button class="sb-item" type="button">
+                <strong>Criar quiz sobre grafos</strong>
+                <small>13:40 · 5 mensagens</small>
+              </button>
+              <div class="sb-group-label">Ontem</div>
+              <button class="sb-item" type="button">
+                <strong>Resumir aula inteira</strong>
+                <small>19:15 · 2 mensagens</small>
+              </button>
+            </div>
+          </nav>
+
+          <!-- Coluna principal do chat -->
+          <div class="chat-main">
+            <header class="chat-head">
+              <div class="chat-head-left">
+                <span class="ai-avatar" aria-hidden="true">
+                  <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></svg>
+                </span>
+                <div class="chat-head-title">
+                  <strong>Assistente de IA</strong>
+                  <span class="conn-status"><i class="conn-dot"></i>Conectado</span>
+                </div>
+              </div>
+              <div class="chat-head-actions">
+                <span class="model-pill" title="Modelo em uso">local · qwen</span>
+                <button class="icon-btn" type="button" id="headNewBtn" title="Nova conversa">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                </button>
+                <button class="icon-btn" type="button" id="headHistBtn" aria-pressed="false" title="Conversas anteriores">
+                  <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </button>
+                <button class="icon-btn" type="button" id="headOptBtn" aria-pressed="false" title="Opções">
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+                </button>
+              </div>
+            </header>
+
+            <!-- Tela de Histórico -->
+            <section class="subview" id="historyView" hidden aria-label="Conversas anteriores">
+              <div class="subview-head">
+                <strong>Conversas anteriores</strong>
+                <button class="btn-quiet" type="button" id="histBackBtn" style="height:28px;font-size:11.5px">Voltar ao chat</button>
+              </div>
+              <input class="hist-search" type="search" id="histSearch" placeholder="Buscar conversa…" aria-label="Buscar conversa" />
+              <div class="sb-group-label" style="padding-left:2px">Hoje</div>
+              <ul class="hist-list" id="histList">
+                <li class="hist-card is-active">
+                  <button class="hist-open" type="button"><strong>Revisar slide de BFS</strong><small>agora · 4 mensagens</small></button>
+                  <button class="icon-btn" type="button" title="Apagar conversa"><svg class="ico sm" viewBox="0 0 24 24"><path d="M4 7h16M10 4h4M6 7l1 13h10l1-13"/></svg></button>
+                </li>
+                <li class="hist-card">
+                  <button class="hist-open" type="button"><strong>Criar quiz sobre grafos</strong><small>13:40 · 5 mensagens</small></button>
+                  <button class="icon-btn" type="button" title="Apagar conversa"><svg class="ico sm" viewBox="0 0 24 24"><path d="M4 7h16M10 4h4M6 7l1 13h10l1-13"/></svg></button>
+                </li>
+                <li class="hist-card">
+                  <button class="hist-open" type="button"><strong>Resumir aula inteira</strong><small>Ontem, 19:15 · 2 mensagens</small></button>
+                  <button class="icon-btn" type="button" title="Apagar conversa"><svg class="ico sm" viewBox="0 0 24 24"><path d="M4 7h16M10 4h4M6 7l1 13h10l1-13"/></svg></button>
+                </li>
+              </ul>
+              <div class="hist-empty" id="histEmpty" hidden>
+                <div>Nenhuma conversa encontrada.</div>
+                <button type="button" id="histClearBtn">Limpar busca</button>
+              </div>
+            </section>
+
+            <!-- Tela de Configurações -->
+            <section class="subview" id="optionsView" hidden aria-label="Opções do assistente">
+              <div class="subview-head">
+                <strong>Opções do assistente</strong>
+                <button class="btn-quiet" type="button" id="optBackBtn" style="height:28px;font-size:11.5px">Voltar ao chat</button>
+              </div>
+              <details class="opt-group" open>
+                <summary>Onde o modelo roda</summary>
+                <div class="opt-seg" role="group" aria-label="Provedor">
+                  <button type="button" data-prov="local" aria-pressed="true">Neste computador</button>
+                  <button type="button" data-prov="openrouter" aria-pressed="false">OpenRouter</button>
+                  <button type="button" data-prov="deepseek" aria-pressed="false">DeepSeek</button>
+                </div>
+                <div class="opt-row">
+                  <span>Modelo</span>
+                  <select><option>qwen3:8b</option><option>llama3.1:8b</option><option>gemma3:12b</option></select>
+                </div>
+                <p class="opt-note">Conectado ao Ollama local em <code>127.0.0.1:11434</code>.</p>
+              </details>
+              <details class="opt-group" open>
+                <summary>Criação de slides</summary>
+                <div class="opt-row">
+                  <span>Sempre editar os slides automaticamente</span>
+                  <button class="switch" type="button" role="switch" id="optAutoEditSwitch" aria-checked="true" aria-label="Sempre editar os slides automaticamente"><span></span></button>
+                </div>
+                <div class="opt-row">
+                  <span>Quantos slides</span>
+                  <select><option>O modelo decide</option><option>1</option><option>5</option><option>8</option><option>12</option></select>
+                </div>
+                <div class="opt-row">
+                  <span>Estilo do texto</span>
+                  <select><option>Direto e curto</option><option>Didático, com exemplos</option><option>Guiado por perguntas</option><option>Técnico e rigoroso</option></select>
+                </div>
+                <div class="opt-row">
+                  <span>Público</span>
+                  <select><option>Não informado</option><option>Ensino médio</option><option>Graduação</option><option>Pós-graduação</option></select>
+                </div>
+              </details>
+              <details class="opt-group">
+                <summary><span>Tipos de blocos permitidos</span><span class="sum-badge" id="blocksCountBadge">17/17 ativos</span></summary>
+                <div class="opt-row" style="border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:4px">
+                  <strong>Todos os tipos de bloco</strong>
+                  <button class="switch" type="button" role="switch" id="blocksAllSwitch" aria-checked="true" aria-label="Todos os tipos de bloco"><span></span></button>
+                </div>
+                <div class="sb-group-label" style="padding:6px 0 2px">Texto e destaque</div>
+                <div class="opt-row"><span>Título ou capa</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Parágrafo</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Lista de tópicos ou passos</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Caixa de destaque</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Citação</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="sb-group-label" style="padding:8px 0 2px">Ciências e dados</div>
+                <div class="opt-row"><span>Fórmula</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Código</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Tabela ou gráfico de dados</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Grafo interativo</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Simulação 3D</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="sb-group-label" style="padding:8px 0 2px">Imagem e movimento</div>
+                <div class="opt-row"><span>Figura ou diagrama Mermaid</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Linha do tempo</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Antes e depois</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="sb-group-label" style="padding:8px 0 2px">Modalidades de atividade</div>
+                <div class="opt-row"><span>Quiz com resposta certa</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Votação</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Resposta aberta</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+                <div class="opt-row"><span>Sequência no grafo</span><button class="switch block-sw" type="button" role="switch" aria-checked="true"><span></span></button></div>
+              </details>
+              <details class="opt-group">
+                <summary>Avançado</summary>
+                <div class="opt-row">
+                  <span>Pensar antes de responder</span>
+                  <button class="switch" type="button" role="switch" id="optThinkSwitch" aria-checked="true" aria-label="Pensar antes de responder"><span></span></button>
+                </div>
+                <div class="opt-row">
+                  <span>Criatividade</span>
+                  <select><option>Baixa</option><option selected>Média</option><option>Alta</option></select>
+                </div>
+                <div class="opt-row">
+                  <span>Memória de contexto</span>
+                  <select><option>4.096 tokens</option><option selected>8.192 tokens</option><option>16.384 tokens</option></select>
+                </div>
+              </details>
+            </section>
+
+            <!-- Thread rolável -->
+            <div class="chat-thread" id="chatThread">
+              <!-- Estado vazio -->
+              <div class="empty-state" id="emptyState" hidden>
+                <div class="empty-hero">
+                  <span class="ai-avatar">
+                    <svg class="ico lg" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></svg>
+                  </span>
+                  <h3>Como posso ajudar neste slide?</h3>
+                  <p>Posso revisar texto, criar atividades, reorganizar o layout ou transformar um PDF em slides.</p>
+                </div>
+                <div class="prompt-grid">
+                  <button class="prompt-card" type="button" data-prompt="Tem algum slide denso ou ruim nesta aula?">
+                    <strong>Revisar aula</strong>
+                    <span>Aponta slides carregados</span>
+                  </button>
+                  <button class="prompt-card" type="button" data-prompt="Faça um resumo curto do slide 9.">
+                    <strong>Resumir slide</strong>
+                    <span>Texto direto para o aluno</span>
+                  </button>
+                  <button class="prompt-card" type="button" data-prompt="Crie um quiz de 3 alternativas sobre busca em largura.">
+                    <strong>Criar quiz</strong>
+                    <span>Atividade pronta no slide</span>
+                  </button>
+                  <button class="prompt-card" type="button" data-prompt="Corrija o português e deixe mais claro o slide 9.">
+                    <strong>Revisar texto</strong>
+                    <span>Gramática e clareza</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Conversa ativa -->
+              <div id="activeThread" style="display:flex;flex-direction:column;gap:14px;">
+                <div class="msg is-user">
+                  <div>
+                    <div class="msg-bubble-user">Deixa o texto do slide 9 mais direto e cria uma proposta antes de alterar.</div>
+                    <span class="msg-meta">14:32</span>
+                  </div>
+                </div>
+
+                <div class="msg">
+                  <span class="ai-avatar" style="margin-top:2px">
+                    <svg class="ico sm" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></svg>
+                  </span>
+                  <div class="msg-body-ai">
+                    <details class="tool-summary">
+                      <summary><span class="ok-dot"></span>Leu <span class="slide-chip">Slide 9</span> · 2 verificações feitas</summary>
+                      <ul class="tool-list">
+                        <li><strong>Ler slide 9</strong> — 3 passos e grafo encontrados</li>
+                        <li><strong>Avaliar densidade</strong> — S-Score 42 (Leve)</li>
+                      </ul>
+                    </details>
+
+                    <p class="msg-text">Sugeri uma versão mais curta do subtítulo no <span class="slide-chip">Slide 9</span> mantendo o mesmo conceito:</p>
+
+                    <div class="diff-card" id="proposalCard">
+                      <div class="diff-head">
+                        <span>Proposta · Slide 9 (subtítulo)</span>
+                        <span style="color:var(--muted);font-weight:500">1 mudança</span>
+                      </div>
+                      <div class="diff-body">
+                        <div class="diff-line is-old">Visitando os vértices por camadas, a partir de um ponto inicial.</div>
+                        <div class="diff-line is-new">Percorre o grafo por camadas a partir da origem.</div>
+                      </div>
+                      <div class="diff-actions">
+                        <button class="btn-quiet" type="button" id="discardBtn">Descartar</button>
+                        <button class="btn-primary" type="button" id="applyBtn">Aplicar no slide</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="msg is-user">
+                  <div>
+                    <div class="msg-bubble-user">Mostra também quais slides você analisou na aula.</div>
+                    <span class="msg-meta">14:34</span>
+                  </div>
+                </div>
+
+                <div class="msg">
+                  <span class="ai-avatar" style="margin-top:2px">
+                    <svg class="ico sm" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 14h.01M15 14h.01"/></svg>
+                  </span>
+                  <div class="msg-body-ai">
+                    <p class="msg-text">Analisei <strong>5 slides</strong>; só o <strong>9</strong> tem sugestão de texto agora:</p>
+                    <div class="msg-actions">
+                      <button class="msg-action-btn" type="button" id="copyMsgBtn">Copiar resposta</button>
+                    </div>
+                    <div class="slides-strip">
+                      <button class="slide-pill-num" type="button">6</button>
+                      <button class="slide-pill-num" type="button">7</button>
+                      <button class="slide-pill-num" type="button">8</button>
+                      <button class="slide-pill-num is-changed" type="button" title="Com proposta">9</button>
+                      <button class="slide-pill-num is-working" type="button" title="Em revisão">10</button>
+                    </div>
+                    <div class="mini-slide-card">
+                      <div class="mini-thumb"><i></i><b></b><b style="width:72%"></b></div>
+                      <div class="mini-meta">
+                        <strong>Slide 9 · Busca em largura</strong>
+                        <span>Prévia atualizada ao vivo</span>
+                      </div>
+                      <button class="btn-quiet" type="button" id="undoBtn" style="height:28px;font-size:11px">Desfazer</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Compositor fixo estilo chat -->
+            <div class="chat-composer-wrap" id="composerWrap">
+              <div class="quick-chips" aria-label="Ações rápidas">
+                <button class="quick-chip" type="button" data-prompt="Simplifique o texto do slide 9.">Simplificar</button>
+                <button class="quick-chip" type="button" data-prompt="Corrija o português deste slide.">Corrigir português</button>
+                <button class="quick-chip" type="button" data-prompt="Crie um quiz sobre busca em largura.">Criar quiz</button>
+              </div>
+              <div class="attach-chips" id="attachChips" hidden>
+                <span class="attach-chip">aula-grafos.pdf <button type="button" id="removeAttachBtn" aria-label="Remover anexo">×</button></span>
+              </div>
+              <form class="composer-box" id="composerForm">
+                <textarea id="chatInput" rows="2" placeholder="Responda ou peça algo para os slides…"></textarea>
+                <div class="composer-foot">
+                  <div class="composer-tools">
+                    <button class="chip-tool" type="button" id="attachDemoBtn" title="Simular anexo">
+                      <svg class="ico sm" viewBox="0 0 24 24"><path d="M21.4 11.1 12.2 20.3a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5"/></svg>
+                      <span>Anexar</span>
+                    </button>
+                    <button class="scope-btn" type="button" id="scopeBtn" data-scope="slide" title="Alternar escopo da edição">Slide 9</button>
+                    <button class="auto-edit-pill" type="button" id="autoEditBtn" aria-pressed="true" title="Aplicar mudanças nos slides automaticamente">Sempre editar</button>
+                  </div>
+                  <button class="send-btn" type="submit" id="sendBtn" aria-label="Enviar mensagem" title="Enviar (Enter)">
+                    <svg class="ico sm" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                  </button>
+                </div>
+              </form>
+              <div class="composer-hint">Enter envia · Shift + Enter quebra linha</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <script>
+      (() => {
+        const shell = document.getElementById('stageShell');
+        const emptyState = document.getElementById('emptyState');
+        const activeThread = document.getElementById('activeThread');
+        const chatThread = document.getElementById('chatThread');
+        const chatInput = document.getElementById('chatInput');
+        const attachChips = document.getElementById('attachChips');
+
+        function setState(state) {
+          emptyState.hidden = state !== 'empty';
+          activeThread.style.display = state === 'empty' ? 'none' : 'flex';
+          document.querySelectorAll('[data-state-btn]').forEach((b) => {
+            b.setAttribute('aria-pressed', String(b.dataset.stateBtn === state));
+          });
+          if (state === 'active') chatThread.scrollTop = chatThread.scrollHeight;
+        }
+
+        document.querySelectorAll('[data-layout-btn]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            shell.dataset.layout = btn.dataset.layoutBtn;
+            host.style.left = '';
+            host.style.top = '';
+            host.style.right = '';
+            host.style.bottom = '';
+            host.style.width = '';
+            host.style.height = '';
+            host.style.transform = '';
+            document.querySelectorAll('[data-layout-btn]').forEach((b) => {
+              b.setAttribute('aria-pressed', String(b === btn));
+            });
+          });
+        });
+        document.querySelectorAll('[data-state-btn]').forEach((btn) => {
+          btn.addEventListener('click', () => setState(btn.dataset.stateBtn));
+        });
+        document.getElementById('headNewBtn').addEventListener('click', () => setState('empty'));
+        document.getElementById('sbNewBtn').addEventListener('click', () => setState('empty'));
+        document.querySelectorAll('[data-prompt]').forEach((card) => {
+          card.addEventListener('click', () => {
+            chatInput.value = card.dataset.prompt;
+            chatInput.focus();
+          });
+        });
+        document.getElementById('attachDemoBtn').addEventListener('click', () => {
+          attachChips.hidden = !attachChips.hidden;
+        });
+        document.getElementById('removeAttachBtn').addEventListener('click', () => {
+          attachChips.hidden = true;
+        });
+        document.getElementById('applyBtn').addEventListener('click', (e) => {
+          e.target.textContent = 'Aplicado ✓';
+          e.target.disabled = true;
+        });
+        document.getElementById('discardBtn').addEventListener('click', () => {
+          document.getElementById('proposalCard').style.opacity = '0.45';
+        });
+        document.getElementById('undoBtn').addEventListener('click', (e) => {
+          e.target.textContent = 'Desfeito';
+        });
+        const autoEditBtn = document.getElementById('autoEditBtn');
+        const optAutoEditSwitch = document.getElementById('optAutoEditSwitch');
+        function setAutoEdit(on) {
+          autoEditBtn.setAttribute('aria-pressed', String(on));
+          autoEditBtn.textContent = on ? 'Sempre editar' : 'Pedir confirmação';
+          optAutoEditSwitch.setAttribute('aria-checked', String(on));
+        }
+        autoEditBtn.addEventListener('click', () => setAutoEdit(autoEditBtn.getAttribute('aria-pressed') !== 'true'));
+        optAutoEditSwitch.addEventListener('click', () => setAutoEdit(optAutoEditSwitch.getAttribute('aria-checked') !== 'true'));
+        document.getElementById('optThinkSwitch').addEventListener('click', (e) => {
+          const btn = e.currentTarget;
+          btn.setAttribute('aria-checked', String(btn.getAttribute('aria-checked') !== 'true'));
+        });
+        const blocksAllSwitch = document.getElementById('blocksAllSwitch');
+        const blockSwitches = [...document.querySelectorAll('.block-sw')];
+        const blocksCountBadge = document.getElementById('blocksCountBadge');
+        function syncAllBlocks() {
+          const onCount = blockSwitches.filter((s) => s.getAttribute('aria-checked') === 'true').length;
+          blocksAllSwitch.setAttribute('aria-checked', String(onCount === blockSwitches.length));
+          blocksCountBadge.textContent = `${onCount}/${blockSwitches.length} ativos`;
+        }
+        syncAllBlocks();
+        const scopeBtn = document.getElementById('scopeBtn');
+        scopeBtn.addEventListener('click', () => {
+          const next = scopeBtn.dataset.scope === 'slide' ? 'all' : 'slide';
+          scopeBtn.dataset.scope = next;
+          scopeBtn.textContent = next === 'all' ? 'Toda a aula' : 'Slide 9';
+        });
+        document.getElementById('copyMsgBtn').addEventListener('click', (e) => {
+          e.currentTarget.textContent = 'Copiado ✓';
+          setTimeout(() => { document.getElementById('copyMsgBtn').textContent = 'Copiar resposta'; }, 1400);
+        });
+        blocksAllSwitch.addEventListener('click', () => {
+          const next = blocksAllSwitch.getAttribute('aria-checked') !== 'true';
+          blocksAllSwitch.setAttribute('aria-checked', String(next));
+          blockSwitches.forEach((s) => s.setAttribute('aria-checked', String(next)));
+        });
+        blockSwitches.forEach((s) => {
+          s.addEventListener('click', () => {
+            s.setAttribute('aria-checked', String(s.getAttribute('aria-checked') !== 'true'));
+            syncAllBlocks();
+          });
+        });
+
+        // Navegação entre Chat, Histórico e Configurações
+        const historyView = document.getElementById('historyView');
+        const optionsView = document.getElementById('optionsView');
+        const composerWrap = document.getElementById('composerWrap');
+        const headHistBtn = document.getElementById('headHistBtn');
+        const headOptBtn = document.getElementById('headOptBtn');
+        function showView(view) {
+          const isChat = view === 'chat';
+          chatThread.hidden = !isChat;
+          composerWrap.hidden = !isChat;
+          historyView.hidden = view !== 'history';
+          optionsView.hidden = view !== 'options';
+          headHistBtn.setAttribute('aria-pressed', String(view === 'history'));
+          headOptBtn.setAttribute('aria-pressed', String(view === 'options'));
+        }
+        headHistBtn.addEventListener('click', () => showView(historyView.hidden ? 'history' : 'chat'));
+        headOptBtn.addEventListener('click', () => showView(optionsView.hidden ? 'options' : 'chat'));
+        document.getElementById('histBackBtn').addEventListener('click', () => showView('chat'));
+        document.getElementById('optBackBtn').addEventListener('click', () => showView('chat'));
+        document.getElementById('headNewBtn').addEventListener('click', () => { showView('chat'); setState('empty'); });
+        document.getElementById('sbNewBtn').addEventListener('click', () => { showView('chat'); setState('empty'); });
+        document.querySelectorAll('.hist-open').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.hist-card').forEach((c) => c.classList.remove('is-active'));
+            btn.closest('.hist-card').classList.add('is-active');
+            showView('chat');
+            setState('active');
+          });
+        });
+        document.getElementById('histSearch').addEventListener('input', (e) => {
+          const q = e.target.value.trim().toLowerCase();
+          let visible = 0;
+          document.querySelectorAll('#histList .hist-card').forEach((card) => {
+            const show = !q || card.textContent.toLowerCase().includes(q);
+            card.style.display = show ? 'flex' : 'none';
+            if (show) visible += 1;
+          });
+          document.getElementById('histEmpty').hidden = visible > 0;
+        });
+        document.getElementById('histClearBtn').addEventListener('click', () => {
+          const input = document.getElementById('histSearch');
+          input.value = '';
+          input.dispatchEvent(new Event('input'));
+          input.focus();
+        });
+        document.querySelectorAll('[data-prov]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('[data-prov]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          });
+        });
+
+        // Redimensionamento interativo por bordas e cantos
+        const host = document.getElementById('assistantHost');
+        const sizeBadge = document.getElementById('sizeBadge');
+        let drag = null;
+        document.querySelectorAll('.resize-handle').forEach((handle) => {
+          handle.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            const r = host.getBoundingClientRect();
+            const parentRect = shell.getBoundingClientRect();
+            drag = {
+              edge: handle.dataset.edge,
+              x: e.clientX,
+              y: e.clientY,
+              w: r.width,
+              h: r.height,
+              left: r.left - parentRect.left,
+              right: r.right - parentRect.left,
+              top: r.top - parentRect.top,
+              bottom: r.bottom - parentRect.top,
+            };
+            handle.setPointerCapture(e.pointerId);
+            sizeBadge.hidden = false;
+            sizeBadge.textContent = `${Math.round(r.width)} × ${Math.round(r.height)}`;
+          });
+          handle.addEventListener('pointermove', (e) => {
+            if (!drag) return;
+            const pr = shell.getBoundingClientRect();
+            const dx = e.clientX - drag.x;
+            const dy = e.clientY - drag.y;
+            let nw = drag.w;
+            let nh = drag.h;
+            if (drag.edge.includes('w')) nw = drag.w - dx;
+            if (drag.edge.includes('e')) nw = drag.w + dx;
+            if (drag.edge.includes('s')) nh = drag.h + dy;
+            if (drag.edge.includes('n')) nh = drag.h - dy;
+            nw = Math.max(320, Math.min(pr.width - 16, nw));
+            nh = Math.max(360, Math.min(pr.height - 16, nh));
+            if (shell.dataset.layout === 'docked') {
+              if (drag.edge.includes('w')) host.style.width = `${Math.round(nw)}px`;
+              sizeBadge.textContent = `${Math.round(nw)} × ${Math.round(drag.h)}`;
+              return;
+            }
+            if (drag.edge.includes('w')) {
+              const maxW = drag.right - 8;
+              nw = Math.max(320, Math.min(maxW, nw));
+              host.style.left = `${Math.round(drag.right - nw)}px`;
+              host.style.right = 'auto';
+              host.style.transform = 'none';
+            } else if (drag.edge.includes('e')) {
+              const maxW = pr.width - 8 - drag.left;
+              nw = Math.max(320, Math.min(maxW, nw));
+              host.style.left = `${Math.round(drag.left)}px`;
+              host.style.right = 'auto';
+              host.style.transform = 'none';
+            }
+            host.style.width = `${Math.round(nw)}px`;
+            if (drag.edge.includes('n')) {
+              const maxH = drag.bottom - 8;
+              nh = Math.max(360, Math.min(maxH, nh));
+              host.style.top = `${Math.round(drag.bottom - nh)}px`;
+              host.style.bottom = 'auto';
+              host.style.height = `${Math.round(nh)}px`;
+            } else if (drag.edge.includes('s')) {
+              const maxH = pr.height - 8 - drag.top;
+              nh = Math.max(360, Math.min(maxH, nh));
+              host.style.top = `${Math.round(drag.top)}px`;
+              host.style.bottom = 'auto';
+              host.style.height = `${Math.round(nh)}px`;
+            }
+            sizeBadge.textContent = `${Math.round(nw)} × ${Math.round(nh)}`;
+          });
+          const endDrag = () => { drag = null; sizeBadge.hidden = true; };
+          handle.addEventListener('pointerup', endDrag);
+          handle.addEventListener('pointercancel', endDrag);
+        });
+
+        // Arrastar a janela livremente pelo cabeçalho (nos modos flutuante e com histórico)
+        const chatHead = document.querySelector('.chat-head');
+        let moveDrag = null;
+        chatHead.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 || shell.dataset.layout === 'docked') return;
+          if (e.target.closest('button, a, input, select, textarea')) return;
+          e.preventDefault();
+          const r = host.getBoundingClientRect();
+          const pr = shell.getBoundingClientRect();
+          moveDrag = { x: e.clientX, y: e.clientY, left: r.left - pr.left, top: r.top - pr.top, w: r.width, h: r.height };
+          chatHead.setPointerCapture(e.pointerId);
+          chatHead.classList.add('is-dragging');
+        });
+        chatHead.addEventListener('pointermove', (e) => {
+          if (!moveDrag) return;
+          const pr = shell.getBoundingClientRect();
+          const nl = Math.max(8, Math.min(pr.width - moveDrag.w - 8, moveDrag.left + (e.clientX - moveDrag.x)));
+          const nt = Math.max(8, Math.min(pr.height - moveDrag.h - 8, moveDrag.top + (e.clientY - moveDrag.y)));
+          host.style.left = `${Math.round(nl)}px`;
+          host.style.top = `${Math.round(nt)}px`;
+          host.style.right = 'auto';
+          host.style.bottom = 'auto';
+          host.style.transform = 'none';
+        });
+        const endMove = () => { moveDrag = null; chatHead.classList.remove('is-dragging'); };
+        chatHead.addEventListener('pointerup', endMove);
+        chatHead.addEventListener('pointercancel', endMove);
+        document.getElementById('composerForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const text = chatInput.value.trim();
+          if (!text) return;
+          setState('active');
+          const msg = document.createElement('div');
+          msg.className = 'msg is-user';
+          msg.innerHTML = `<div><div class="msg-bubble-user"></div><span class="msg-meta">agora</span></div>`;
+          msg.querySelector('.msg-bubble-user').textContent = text;
+          activeThread.appendChild(msg);
+          chatInput.value = '';
+          chatThread.scrollTop = chatThread.scrollHeight;
+        });
+        chatInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            document.getElementById('composerForm').requestSubmit();
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
