@@ -226,6 +226,8 @@ grupo.caso('Inserir → catálogo → Figura cria a figura vazia com "Substituir
       .filter({ has: page.locator('.palette-card-name', { hasText: /^Figura$/ }) })
       .first()
       .click();
+    // Figura abre a segunda etapa: imagem, TikZ ou Mermaid.
+    await catalogo.getByRole('button', { name: 'Imagem', exact: true }).click();
     await catalogo.waitFor({ state: 'detached' });
     assert.equal((await figuras()).length, 0, 'escolher no catálogo ainda não cria o bloco');
     await page.locator('#main-preview .deck-slide').click({ position: { x: 200, y: 200 } });

@@ -57,11 +57,11 @@ grupo.caso('TikZ compiles locally in Chrome, including package diagrams, cache a
       return editor.updateBlockContent(slide.id, 'diagram', { ...bloco.data, tikzMotor: 'tex' });
     });
     assert.equal(troca.ok, true);
-    await page.locator('.tikz-figure svg').first().waitFor({ timeout: 20_000 });
-    const compactFigure = page.locator('.tikz-figure.compact svg').first();
+    await page.locator('#main-preview .tikz-figure svg').first().waitFor({ timeout: 20_000 });
+    const compactFigure = page.locator('#main-preview .tikz-figure.compact[data-state="ready"] svg').first();
     await compactFigure.waitFor({ timeout: 10_000 });
     const skeletonCleared = await page
-      .locator('.tikz-figure.compact .tikz-figure__preview')
+      .locator('#main-preview .tikz-figure.compact .tikz-figure__preview')
       .first()
       .evaluate((el) => ({
         skeleton: el.getAttribute('data-skeleton'),
@@ -76,7 +76,7 @@ grupo.caso('TikZ compiles locally in Chrome, including package diagrams, cache a
     });
     await page.waitForFunction(
       (width) => {
-        const graphic = document.querySelector('.tikz-figure.compact svg');
+        const graphic = document.querySelector('#main-preview .tikz-figure.compact svg');
         return graphic && graphic.getBoundingClientRect().width > width + 1;
       },
       initialFigureWidth,

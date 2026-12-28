@@ -3,6 +3,7 @@
 import './exigir-limite-memoria.mjs';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import {
   PARAGRAFO,
   campo,
@@ -35,7 +36,11 @@ async function dupla(texto = PARAGRAFO) {
   for (const page of abas) await editar(page);
   const iguais = async (nomeDoCampo = 'texto') => {
     await espera(900);
-    const [x, y] = await Promise.all(abas.map((p) => ler(p, nomeDoCampo)));
+    const lerAbas = () => Promise.all(abas.map((p) => ler(p, nomeDoCampo)));
+    let [x, y] = await lerAbas();
+    // Com a máquina carregada a sala demora mais: espera convergir, com prazo.
+    for (const prazo = Date.now() + 8000; !isDeepStrictEqual(x, y) && Date.now() < prazo; [x, y] = await lerAbas())
+      await espera(200);
     assert.deepEqual(x, y, 'as telas divergiram');
     assert.deepEqual([a.erros, b.erros], [[], []]);
     return x;

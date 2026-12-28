@@ -130,17 +130,15 @@ test(
         }, id);
         await dialog.locator(`[data-tool="${id}"] [data-tool-slot]`).waitFor();
       };
-      await ferramenta('spacing');
+      await ferramenta('highlightLines');
       await dialog.locator('[data-k="numeracao"]').click();
       await dialog.locator('[data-k="quebraDeLinha"]').click();
       await dialog.locator('[data-k="compacto"]').click();
-      await ferramenta('language');
-      await dialog.locator('select[data-k="linguagem"]').selectOption('python');
-      await ferramenta('highlightLines');
       await dialog.locator('input[data-k="linhasDestacadas"]').fill('2-3');
       await ferramenta('codeStyle');
-      await dialog.getByRole('button', { name: /Claro editorial/i }).click();
+      await dialog.getByRole('button', { name: /Solarized claro/i }).click();
       await ferramenta('editCode');
+      await dialog.locator('select[data-k="linguagem"]').selectOption('python');
       const titleInput = dialog.locator('input[data-k="titulo"]');
       await titleInput.click();
       await page.keyboard.press('Control+a');
@@ -166,8 +164,8 @@ test(
       assert.equal(saved.d.codigo, source);
       assert.equal(saved.d.titulo, 'Título salvo');
       assert.deepEqual(saved.d.linhasDestacadas, [2, 3]);
-      assert.equal(saved.aparencia?.corFundo, '#f8fafc');
-      assert.equal(saved.aparencia?.corTexto, '#0f172a');
+      assert.equal(saved.aparencia?.corFundo, '#fdf6e3');
+      assert.equal(saved.aparencia?.corTexto, '#586e75');
       for (const key of ['numeracao', 'quebraDeLinha', 'compacto'])
         assert.equal(saved.d[key], undefined, `padrão ${key} omitido`);
       const renderedStyle = await page.locator('#main-preview .deck-code-frame').evaluate((el) => ({
@@ -175,7 +173,7 @@ test(
         bg: getComputedStyle(el).backgroundColor,
       }));
       assert.equal(renderedStyle.tone, 'light');
-      assert.equal(renderedStyle.bg, 'rgb(248, 250, 252)');
+      assert.equal(renderedStyle.bg, 'rgb(253, 246, 227)');
 
       // Menu de contexto: fecha ao clicar em outra área dentro do próprio bloco e ao apertar Escape
       const codeLine = page.locator('#main-preview .deck-code-line').first();
@@ -192,7 +190,8 @@ test(
 
       // Modo dedicado "Destacar várias linhas…" começa desligado e permite destacar múltiplas linhas seguidas no palco
       const highlightsBefore = await page.locator('#main-preview .deck-code-highlighted').count();
-      const codeLine2 = page.locator('#main-preview .deck-code-line').nth(1);
+      // Linha 4: a 2ª e a 3ª já vêm destacadas pelo estúdio.
+      const codeLine2 = page.locator('#main-preview .deck-code-line').nth(3);
       await codeLine.click();
       assert.equal(await page.locator('#main-preview .deck-code-highlighted').count(), highlightsBefore);
       await codeLine.click({ button: 'right' });
@@ -211,13 +210,13 @@ test(
       assert.equal(
         await page.locator('#main-preview .deck-code-highlighted').count(),
         highlightsBefore + 2,
-        'permite destacar a 2ª linha sem sair do modo',
+        'permite destacar outra linha sem sair do modo',
       );
       await codeLine2.click();
       assert.equal(
         await page.locator('#main-preview .deck-code-highlighted').count(),
         highlightsBefore + 1,
-        'permite remover destaque da 2ª linha no mesmo modo',
+        'permite remover destaque dessa linha no mesmo modo',
       );
       await block.getByRole('button', { name: 'Concluir', exact: true }).click();
       assert.equal(await block.locator('.deck-code-frame.is-highlight-mode').count(), 0);

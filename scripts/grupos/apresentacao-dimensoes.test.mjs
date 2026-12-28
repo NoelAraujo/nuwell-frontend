@@ -203,7 +203,8 @@ grupo.caso(
     assert.equal(await select.inputValue(), 'tela', 'o padrão é preencher a tela');
     await select.focus();
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'presentation-proportion');
-    await page.keyboard.press('ArrowDown');
+    // Dropdown próprio: a seta abre a lista, a seguinte anda nela e Enter escolhe.
+    for (const tecla of ['ArrowDown', 'ArrowDown', 'Enter']) await page.keyboard.press(tecla);
     await aguardarCondicao(
       page,
       async () =>

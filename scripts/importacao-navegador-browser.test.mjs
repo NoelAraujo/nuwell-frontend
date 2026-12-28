@@ -218,7 +218,13 @@ test(
           decks: decks.length,
           assets: assets.length,
           origens: origens.length,
-          imagensEmbutidas: decks.some((deck) => String(deck.texto).includes('data:image/')),
+          imagensNoTexto: decks.some((deck) => String(deck.texto).includes('data:image/')),
+          referencias: decks.flatMap((deck) =>
+            (String(deck.texto).match(/imagens\/[a-z0-9._-]+\.(?:png|jpe?g|webp|gif|avif|svg)/gi) ?? []).map(
+              (referencia) => `${deck.nome}/${referencia}`,
+            ),
+          ),
+          chaves: assets.map((asset) => asset.chave),
           origensTex: origens.some((origem) => String(origem.caminho).endsWith('.tex')),
         };
       });
@@ -226,7 +232,11 @@ test(
       assert.ok(dadosAposBeamer.assets > 0, 'as imagens do Beamer precisam estar no IndexedDB');
       assert.ok(dadosAposBeamer.origens > 0, 'os arquivos originais precisam estar no IndexedDB');
       assert.equal(dadosAposBeamer.origensTex, true);
-      assert.equal(dadosAposBeamer.imagensEmbutidas, true);
+      // As imagens saem do texto guardado do deck e ficam como assets referenciados.
+      assert.equal(dadosAposBeamer.imagensNoTexto, false);
+      assert.ok(dadosAposBeamer.referencias.length > 0, 'o deck precisa referenciar as imagens');
+      for (const chave of dadosAposBeamer.referencias)
+        assert.ok(dadosAposBeamer.chaves.includes(chave), `asset ausente: ${chave}`);
 
       await page.goto(`${origem}/?tela=projetos`, { waitUntil: 'domcontentloaded' });
       await page

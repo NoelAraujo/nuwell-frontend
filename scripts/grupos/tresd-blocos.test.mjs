@@ -71,48 +71,27 @@ test(
     page.setDefaultTimeout(20_000);
     const erros = grupo.erros;
     const bloco = page.locator('#main-preview .d-cena3d');
-    const estudio = page.locator('dialog[open] .cena3d-palco');
+    // O estúdio da cena é o editor de formas 3D, num iframe de tela inteira.
+    const estudio = page.locator('.formas3d-janela');
+    const opcoes = page.getByRole('button', { name: 'Opções do slide' });
     const conferirProporcao = async (onde) => {
       await bloco.locator('canvas, img').first().waitFor();
       const { width, height } = await bloco.boundingBox();
       assert.ok(width > 400 && Math.abs(width / height - 16 / 9) < 0.05, `${onde}: ${width}×${height}`);
     };
-    const fecharEstudio = async () => {
-      await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
-      await estudio.waitFor({ state: 'detached' });
-    };
 
     await conferirProporcao('só a cena');
     await bloco.click({ position: { x: 60, y: 60 } });
     await page.getByRole('button', { name: 'Configurar bloco' }).click();
-    await estudio.waitFor();
-    await page.keyboard.press('Escape');
-    const janela = page.locator('dialog[open]');
-    await janela.getByRole('button', { name: 'Maximizar', exact: true }).click();
-    await janela.getByRole('button', { name: 'Restaurar janela' }).click();
-    const apresentar = janela.getByRole('button', { name: 'Apresentar', exact: true });
-    await apresentar.click();
-    await janela.locator('.settings-panel').waitFor({ state: 'hidden' });
-    await page.keyboard.press('Escape');
-    await janela.locator('.settings-panel').waitFor();
-    await janela.getByRole('button', { name: 'Opções do bloco' }).click();
-    await janela.getByRole('button', { name: 'No slide', exact: true }).waitFor();
-    await page.keyboard.press('Escape');
-    const faixa = estudio.locator('.cena3d-faixa');
-    const acionar = (name) => faixa.getByRole('button', { name, exact: true }).click();
-    await acionar('Mostrar a etapa 2');
-    await acionar('Reproduzir');
-    await acionar('Pausar');
-    const ativa = (n) => faixa.getByRole('button', { name: 'Mostrar a etapa ' + n, pressed: true }).waitFor();
-    await ativa(1);
-    await acionar('Continuar');
-    await ativa(2);
-    await acionar('Mostrar a etapa 1');
-    await faixa.getByRole('button', { name: 'Reproduzir' }).waitFor();
-    await fecharEstudio();
+    await opcoes.click();
+    await estudio.waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await page.locator('dialog[open]').waitFor({ state: 'detached' });
     await bloco.dblclick({ position: { x: 60, y: 60 } });
-    await estudio.waitFor();
-    await fecharEstudio();
+    await opcoes.waitFor();
+    await page.frameLocator('.formas3d-janela iframe').locator('#doneStudio').click();
+    await estudio.waitFor({ state: 'detached' });
+    await page.locator('dialog[open]').waitFor({ state: 'detached' });
 
     await page.evaluate(async () => {
       const { editor } = await import('/src/lib/state/editor.svelte.ts');

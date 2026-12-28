@@ -121,7 +121,10 @@ function ajudantes(page) {
   };
   const abrirBarra = async (id) => {
     await fecharDialogos();
-    await page.locator(`#main-preview [data-block="${id}"]`).dispatchEvent('click');
+    const bloco = page.locator(`#main-preview [data-block="${id}"]`);
+    // Como no clique de verdade: o foco vai junto, senão o Enter cai no bloco focado antes.
+    await bloco.focus();
+    await bloco.dispatchEvent('click');
     await barra.waitFor({ state: 'visible' });
   };
   const acaoDaBarra = (nome) => barra.getByRole('button', { name: nome, exact: true }).dispatchEvent('click');
