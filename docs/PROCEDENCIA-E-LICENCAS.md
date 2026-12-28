@@ -51,6 +51,8 @@ instalados em `node_modules/`, com as lacunas marcadas como **não verificado**.
 
 Modelos 3D do bloco Movimento (um deles CC BY 4.0, com crédito obrigatório): ver [MODELOS-3D.md](MODELOS-3D.md).
 
+Imagens 2D do bloco Movimento (três com crédito obrigatório): ver [IMAGENS-MOVIMENTO.md](IMAGENS-MOVIMENTO.md).
+
 ---
 
 ## 1. `vendor/equation-engine/`

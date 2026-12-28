@@ -6,10 +6,13 @@ import assert from 'node:assert/strict';
 import { anguloRampa, marcasRedondas, RAMPA, simular } from '../src/lib/blocos/movimento/fisica.ts';
 import {
   CENAS_MOVIMENTO,
+  CORPOS_MOVIMENTO,
   ajustesAoTrocarCena,
+  compilarMovimento3d,
   completarDadosMovimento,
   tirarPadroesMovimento,
 } from '../src/lib/blocos/movimento/modelo.ts';
+import { NOMES_DOS_CORPOS } from '../src/lib/cenas3d/catalog/corpos.js';
 
 const cena = (cena, extra = {}) => completarDadosMovimento({ cena, ...extra });
 const perto = (a, b, erro, msg) => assert.ok(Math.abs(a - b) <= erro, `${msg}: ${a} ≠ ${b}`);
@@ -85,4 +88,12 @@ test('cada cena tem padrões próprios e o arquivo guarda só o que difere deles
 test('marcas do eixo são redondas e cobrem o intervalo', () => {
   assert.deepEqual(marcasRedondas(0, 30, 6), [0, 5, 10, 15, 20, 25, 30]);
   assert.deepEqual(marcasRedondas(-4, 9, 3), [0, 5]);
+});
+
+test('todo objeto do 2D tem um modelo no 3D', () => {
+  const modelos = new Set(NOMES_DOS_CORPOS.map(([id]) => id));
+  for (const corpo of CORPOS_MOVIMENTO) {
+    const { params } = compilarMovimento3d({ cena: 'mru', corpo }).montagem.pecas[0];
+    assert.ok(modelos.has(params.corpo), `${corpo} → ${params.corpo}`);
+  }
 });

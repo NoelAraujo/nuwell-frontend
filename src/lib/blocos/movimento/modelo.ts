@@ -5,6 +5,7 @@
 import type { DadosCena3d } from '../cena3d/modelo.ts';
 import type { EtapaMontagem, PecaMontagem } from '../../cenas3d/tipos.ts';
 import type { FundoFormas } from '../formas/modelo.ts';
+import { CORPOS_REALISTAS_MOVIMENTO } from './sprites.ts';
 
 export const CENAS_MOVIMENTO = ['mru', 'mruv', 'obliquo', 'circular', 'pendulo', 'plano-inclinado'] as const;
 
@@ -22,6 +23,7 @@ export const CORPOS_MOVIMENTO = [
   'caixa',
   'satelite',
   'disco',
+  ...CORPOS_REALISTAS_MOVIMENTO,
 ] as const;
 export type CorpoMovimento = (typeof CORPOS_MOVIMENTO)[number];
 
@@ -204,6 +206,21 @@ function notaDaCena(d: DadosMovimento): string {
   return partes[d.cena].join(' · ');
 }
 
+/** Os recortes realistas só existem no 2D. No 3D entra o modelo mais próximo; sem um parecido, a esfera. */
+const MODELO_3D: Partial<Record<CorpoMovimento, CorpoMovimento>> = {
+  basquete: 'bola',
+  futebol: 'bola',
+  'satelite-real': 'satelite',
+  falcon9: 'foguete',
+  'caixa-carga': 'caixa',
+  'barata-real': 'barata',
+  formula1: 'carrinho',
+  esportivo: 'carrinho',
+  van: 'carrinho',
+};
+const corpo3d = (corpo: CorpoMovimento): CorpoMovimento =>
+  MODELO_3D[corpo] ?? ((CORPOS_REALISTAS_MOVIMENTO as readonly string[]).includes(corpo) ? 'esfera' : corpo);
+
 export function compilarMovimento3d(bruto: DadosMovimento): DadosCena3d {
   const d = completarDadosMovimento(bruto);
   const porCliques = d.reproducao === 'passos';
@@ -218,7 +235,7 @@ export function compilarMovimento3d(bruto: DadosMovimento): DadosCena3d {
     tamanho: 100,
     params: {
       cena: d.cena,
-      corpo: d.corpo,
+      corpo: corpo3d(d.corpo),
       v0: d.v0,
       acel: d.aceleracao,
       ang: d.angulo,

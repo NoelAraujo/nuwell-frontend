@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { CorpoMovimento } from './modelo';
+  import { spriteDoCorpo } from './sprites';
 
   /**
    * O corpo em movimento, desenhado em torno do próprio centro e virado para a direita.
@@ -12,11 +13,27 @@
     impulso = false,
   }: { tipo: CorpoMovimento; uid: string; rolado?: number; impulso?: boolean } = $props();
 
+  const baseUrl = import.meta.env.BASE_URL ?? '/';
+  const sprite = $derived(spriteDoCorpo(tipo));
   const giro = (raio: number) => ((rolado / raio) * 180) / Math.PI;
   const marcha = (fase: number) => Math.sin(rolado / 9 + fase) * 13;
 </script>
 
-{#if tipo === 'carrinho'}
+{#if sprite}
+  {@const angulo = (sprite.rotBase ?? 0) + (sprite.gira ? giro(sprite.largura / 2) : 0)}
+  <g transform={angulo ? `rotate(${angulo.toFixed(1)})` : undefined}>
+    <image
+      href={`${baseUrl}assets/movimento/${sprite.arquivo}`}
+      x={-sprite.largura / 2}
+      y={-sprite.altura / 2}
+      width={sprite.largura}
+      height={sprite.altura}
+      preserveAspectRatio="xMidYMid meet"
+    >
+      {#if sprite.credito}<title>{sprite.credito}</title>{/if}
+    </image>
+  </g>
+{:else if tipo === 'carrinho'}
   <path d="M-20 -6 L-12 -18 Q-10 -20 -7 -20 H7 Q10 -20 12 -18 L21 -6 Z" fill="url(#{uid}-corpo)" />
   <path
     d="M-15.5 -7 L-9.5 -16 Q-9 -16.6 -8 -16.6 H-1.6 V-7 Z M1.6 -7 V-16.6 H6.6 Q7.8 -16.6 8.6 -15.6 L15 -7 Z"

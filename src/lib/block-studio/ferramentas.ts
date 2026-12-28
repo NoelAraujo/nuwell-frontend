@@ -33,6 +33,26 @@ interface OpcoesPaletaCampo {
   harmonica?: boolean;
 }
 
+function seletorAgrupado(rotulo: string, chave: string, atual: string, grupos: [string, [string, string][]][]): string {
+  return (
+    `<label class="studio-control-field"><span>${esc(rotulo)}</span><select data-k="${esc(chave)}">` +
+    grupos
+      .map(
+        ([grupo, opcoes]) =>
+          `<optgroup label="${esc(grupo)}">` +
+          opcoes
+            .map(
+              ([valor, texto]) =>
+                `<option value="${esc(valor)}" ${atual === valor ? 'selected' : ''}>${esc(texto)}</option>`,
+            )
+            .join('') +
+          `</optgroup>`,
+      )
+      .join('') +
+    `</select></label>`
+  );
+}
+
 function paletaCampo(
   rotulo: string,
   chave: string,
@@ -361,15 +381,64 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
           ['pendulo', 'Pêndulo simples'],
           ['plano-inclinado', 'Plano inclinado'],
         ]),
-        escolhas(t('movimento.corpo'), 'corpo', String(d.corpo ?? 'esfera'), [
-          ['esfera', t('movimento.corpo.esfera')],
-          ['bola', t('movimento.corpo.bola')],
-          ['carrinho', t('movimento.corpo.carrinho')],
-          ['barata', t('movimento.corpo.barata')],
-          ['foguete', t('movimento.corpo.foguete')],
-          ['caixa', t('movimento.corpo.caixa')],
-          ['satelite', t('movimento.corpo.satelite')],
-          ['disco', t('movimento.corpo.disco')],
+        seletorAgrupado(t('movimento.corpo'), 'corpo', String(d.corpo ?? 'esfera'), [
+          [
+            t('movimento.grupo.parabola'),
+            [
+              ['basquete', t('movimento.corpo.basquete')],
+              ['futebol', t('movimento.corpo.futebol')],
+              ['golfinho', t('movimento.corpo.golfinho')],
+              ['aguia', t('movimento.corpo.aguia')],
+            ],
+          ],
+          [
+            t('movimento.grupo.aero'),
+            [
+              ['satelite-real', t('movimento.corpo.satelite-real')],
+              ['falcon9', t('movimento.corpo.falcon9')],
+              ['aviao', t('movimento.corpo.aviao')],
+              ['helicoptero', t('movimento.corpo.helicoptero')],
+            ],
+          ],
+          [
+            t('movimento.grupo.veiculos'),
+            [
+              ['maria-fumaca', t('movimento.corpo.maria-fumaca')],
+              ['trem-bala', t('movimento.corpo.trem-bala')],
+              ['formula1', t('movimento.corpo.formula1')],
+              ['esportivo', t('movimento.corpo.esportivo')],
+              ['van', t('movimento.corpo.van')],
+              ['moto', t('movimento.corpo.moto')],
+              ['bicicleta', t('movimento.corpo.bicicleta')],
+              ['skate', t('movimento.corpo.skate')],
+              ['navio', t('movimento.corpo.navio')],
+              ['caixa-carga', t('movimento.corpo.caixa-carga')],
+            ],
+          ],
+          [
+            t('movimento.grupo.animais'),
+            [
+              ['guepardo', t('movimento.corpo.guepardo')],
+              ['zebra', t('movimento.corpo.zebra')],
+              ['cavalo', t('movimento.corpo.cavalo')],
+              ['capivara', t('movimento.corpo.capivara')],
+              ['tartaruga', t('movimento.corpo.tartaruga')],
+              ['barata-real', t('movimento.corpo.barata-real')],
+            ],
+          ],
+          [
+            t('movimento.grupo.classicos'),
+            [
+              ['esfera', t('movimento.corpo.esfera')],
+              ['bola', t('movimento.corpo.bola')],
+              ['carrinho', t('movimento.corpo.carrinho')],
+              ['barata', t('movimento.corpo.barata')],
+              ['foguete', t('movimento.corpo.foguete')],
+              ['caixa', t('movimento.corpo.caixa')],
+              ['satelite', t('movimento.corpo.satelite')],
+              ['disco', t('movimento.corpo.disco')],
+            ],
+          ],
         ]),
         escolhas(t('movimento.estilo'), 'estilo', String(d.estilo ?? 'classico'), [
           ['classico', t('movimento.estilo.classico')],
@@ -379,7 +448,9 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
         ]),
         campoTexto(t('movimento.titulo'), 'titulo', String(d.titulo ?? '')),
         d.cena === 'pendulo' ? '' : campoNumero(t('movimento.v0'), 'v0', Number(d.v0 ?? 18), 0, 40, 0.5),
-        d.cena === 'mruv' ? campoNumero(t('movimento.aceleracao'), 'aceleracao', Number(d.aceleracao ?? 3), -10, 10, 0.5) : '',
+        d.cena === 'mruv'
+          ? campoNumero(t('movimento.aceleracao'), 'aceleracao', Number(d.aceleracao ?? 3), -10, 10, 0.5)
+          : '',
         ['obliquo', 'pendulo', 'plano-inclinado'].includes(String(d.cena ?? 'obliquo'))
           ? campoNumero(t('movimento.angulo'), 'angulo', Number(d.angulo ?? 42), 5, 85, 1) +
               campoNumero(t('movimento.gravidade'), 'gravidade', Number(d.gravidade ?? 9.8), 1, 25, 0.1)
