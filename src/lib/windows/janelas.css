@@ -107,16 +107,21 @@ dialog.janela-flutuante[open] {
   outline-offset: -4px;
 }
 
-/* Alças extras ativadas pelo modal de configurações do slide. */
+/* Alças extras ativadas pelo redimensionarPorBordas. */
+.janela-redimensionar.borda-n,
 .janela-redimensionar.borda-s {
   left: 12px;
   right: 12px;
   width: auto;
-  height: 12px;
+  height: 10px;
+  cursor: ns-resize;
+}
+.janela-redimensionar.borda-n {
+  top: 0;
+  bottom: auto;
 }
 .janela-redimensionar.borda-s {
   bottom: 0;
-  cursor: ns-resize;
 }
 .janela-redimensionar.borda-e,
 .janela-redimensionar.borda-w {
@@ -133,10 +138,25 @@ dialog.janela-flutuante[open] {
   left: 0;
   cursor: ew-resize;
 }
+.janela-redimensionar.borda-nw,
+.janela-redimensionar.borda-ne,
 .janela-redimensionar.borda-se,
 .janela-redimensionar.borda-sw {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
+}
+.janela-redimensionar.borda-nw {
+  top: 0;
+  left: 0;
+  right: auto;
+  bottom: auto;
+  cursor: nwse-resize;
+}
+.janela-redimensionar.borda-ne {
+  top: 0;
+  right: 0;
+  bottom: auto;
+  cursor: nesw-resize;
 }
 .janela-redimensionar.borda-se {
   right: 0;
@@ -148,9 +168,12 @@ dialog.janela-flutuante[open] {
   bottom: 0;
   cursor: nesw-resize;
 }
+.janela-redimensionar.borda-n::after,
 .janela-redimensionar.borda-s::after,
 .janela-redimensionar.borda-e::after,
 .janela-redimensionar.borda-w::after,
+.janela-redimensionar.borda-nw::after,
+.janela-redimensionar.borda-ne::after,
 .janela-redimensionar.borda-se::after,
 .janela-redimensionar.borda-sw::after {
   display: none;

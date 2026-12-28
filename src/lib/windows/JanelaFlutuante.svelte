@@ -30,7 +30,7 @@
     /** Classe extra no `<dialog>` (o contrato visual da janela). */
     className?: string;
     rotuloFechar?: string;
-    /** Exibe alças nas laterais, na base e nos cantos de baixo (a borda de cima fica livre). */
+    /** Exibe alças nas 4 bordas e nos 4 cantos. */
     redimensionarPorBordas?: boolean;
     /** Foco ao abrir. Sem ele, o primeiro `[data-foco-inicial]` do conteúdo. */
     aoAbrir?: (elemento: HTMLDialogElement) => void;
@@ -49,12 +49,15 @@
     acoes,
   }: Props = $props();
 
-  type Borda = 's' | 'e' | 'w' | 'se' | 'sw';
-  const BORDAS: Borda[] = ['s', 'e', 'w', 'se', 'sw'];
+  type Borda = 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'se' | 'sw';
+  const BORDAS: Borda[] = ['n', 's', 'e', 'w', 'nw', 'ne', 'se', 'sw'];
   const nomeBorda: Record<Borda, string> = {
+    n: 'superior',
     s: 'inferior',
     e: 'direita',
     w: 'esquerda',
+    nw: 'canto superior esquerdo',
+    ne: 'canto superior direito',
     se: 'canto inferior direito',
     sw: 'canto inferior esquerdo',
   };
@@ -184,16 +187,20 @@
     const dy = evento.clientY - gesto.y;
     const borda = gesto.borda ?? 'se';
     const oeste = borda.includes('w');
+    const norte = borda.includes('n');
     const larguraBruta = gesto.base.largura + (borda.includes('e') ? dx : oeste ? -dx : 0);
     const larguraLimitada = oeste ? Math.max(memoria.minima.largura, larguraBruta) : larguraBruta;
+    const alturaBruta = gesto.base.altura + (borda.includes('s') ? dy : norte ? -dy : 0);
+    const alturaLimitada = norte ? Math.max(memoria.minima.altura, alturaBruta) : alturaBruta;
     const proposta =
       gesto.tipo === 'arrasto'
         ? { ...gesto.base, x: gesto.base.x + dx, y: gesto.base.y + dy }
         : {
             ...gesto.base,
             x: oeste ? gesto.base.x + gesto.base.largura - larguraLimitada : gesto.base.x,
+            y: norte ? gesto.base.y + gesto.base.altura - alturaLimitada : gesto.base.y,
             largura: larguraLimitada,
-            altura: gesto.base.altura + (borda.includes('s') ? dy : 0),
+            altura: alturaLimitada,
           };
     retangulo = encaixar(proposta, viewport(), memoria.minima);
   }
@@ -217,25 +224,30 @@
   function redimensionarPeloTeclado(evento: KeyboardEvent, borda: Borda = 'se') {
     const passo = evento.shiftKey ? PASSO_TECLA_GRANDE : PASSO_TECLA;
     const oeste = borda.includes('w');
+    const norte = borda.includes('n');
     const horizontal = oeste || borda.includes('e');
-    const vertical = borda.includes('s');
+    const vertical = norte || borda.includes('s');
     let dLargura = 0;
     let dAltura = 0;
     if (evento.key === 'ArrowLeft' && horizontal) dLargura = oeste ? passo : -passo;
     else if (evento.key === 'ArrowRight' && horizontal) dLargura = oeste ? -passo : passo;
-    else if (evento.key === 'ArrowUp' && vertical) dAltura = -passo;
-    else if (evento.key === 'ArrowDown' && vertical) dAltura = passo;
+    else if (evento.key === 'ArrowUp' && vertical) dAltura = norte ? passo : -passo;
+    else if (evento.key === 'ArrowDown' && vertical) dAltura = norte ? -passo : passo;
     else return;
     evento.preventDefault();
     const novaLargura = oeste
       ? Math.max(memoria.minima.largura, retangulo.largura + dLargura)
       : retangulo.largura + dLargura;
+    const novaAltura = norte
+      ? Math.max(memoria.minima.altura, retangulo.altura + dAltura)
+      : retangulo.altura + dAltura;
     retangulo = encaixar(
       {
         ...retangulo,
         x: oeste ? retangulo.x + retangulo.largura - novaLargura : retangulo.x,
+        y: norte ? retangulo.y + retangulo.altura - novaAltura : retangulo.y,
         largura: novaLargura,
-        altura: retangulo.altura + dAltura,
+        altura: novaAltura,
       },
       viewport(),
       memoria.minima,
