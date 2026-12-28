@@ -1728,15 +1728,56 @@
 }
 
 /* ── Pagination ───────────────────────────────────────────────────────────── */
+.dash-root .dash-results-count {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dash-root .dash-inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dash-accent);
+  font: 600 var(--dash-fs-sm) / 1.2 inherit;
+  cursor: pointer;
+}
+.dash-root .dash-inline-link:hover {
+  text-decoration: underline;
+}
 .dash-root .dash-pagination {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-top: 20px;
   font-size: var(--dash-fs-sm);
   color: var(--dash-muted);
   font-variant-numeric: tabular-nums;
+}
+.dash-root .dash-pagination-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.dash-root .dash-page-num {
+  min-width: 32px;
+  padding-inline: 8px;
+  justify-content: center;
+}
+.dash-root .dash-page-num.active {
+  background: var(--dash-accent);
+  border-color: var(--dash-accent);
+  color: var(--dash-ink-inverse);
+  font-weight: 600;
+}
+.dash-root .dash-page-ellipsis {
+  padding: 0 4px;
+  color: var(--dash-muted);
 }
 
 /* ── Storage View ─────────────────────────────────────────────────────────── */

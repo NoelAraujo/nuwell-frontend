@@ -50,6 +50,28 @@
     visiveis.length > 0 && visiveis.every((deck) => workspaceState.marcadasIds.includes(deck.id)),
   );
   const algumaVisivelMarcada = $derived(visiveis.some((deck) => workspaceState.marcadasIds.includes(deck.id)));
+  const recentesLimitadas = $derived(
+    workspaceState.visao === 'recent' && !workspaceState.busca.trim() && apresentacoes.length > filtradas.length,
+  );
+  const intervaloVisivel = $derived.by(() => {
+    if (!filtradas.length) return { inicio: 0, fim: 0 };
+    const inicio = (workspaceState.pagina - 1) * workspaceState.tamanhoPagina + 1;
+    const fim = Math.min(filtradas.length, inicio + visiveis.length - 1);
+    return { inicio, fim };
+  });
+  const paginasNavegaveis = $derived.by<(number | '…')[]>(() => {
+    const total = workspaceState.totalPaginas;
+    const atual = workspaceState.pagina;
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    const itens: (number | '…')[] = [1];
+    if (atual > 3) itens.push('…');
+    for (let p = Math.max(2, atual - 1); p <= Math.min(total - 1, atual + 1); p += 1) {
+      itens.push(p);
+    }
+    if (atual < total - 2) itens.push('…');
+    itens.push(total);
+    return itens;
+  });
 
   const nomeProjetoDe = (projetoId: string) =>
     projetos.find((p) => p.id === projetoId)?.nome ?? txt('Sem projeto', 'No project');
@@ -1123,9 +1145,23 @@
           </div>
         {:else}
           <div class="dash-results-meta">
-            <span>
-              {filtradas.length}
-              {filtradas.length === 1 ? txt('apresentação', 'presentation') : txt('apresentações', 'presentations')}
+            <span class="dash-results-count">
+              {#if recentesLimitadas}
+                {txt(
+                  `Mostrando as ${filtradas.length} mais recentes de ${apresentacoes.length}`,
+                  `Showing the ${filtradas.length} most recent of ${apresentacoes.length}`,
+                )}
+                <button
+                  type="button"
+                  class="dash-inline-link"
+                  onclick={() => workspaceState.definirVisao('all')}
+                >
+                  {txt(`Ver todas (${apresentacoes.length})`, `View all (${apresentacoes.length})`)}
+                </button>
+              {:else}
+                {filtradas.length}
+                {filtradas.length === 1 ? txt('apresentação', 'presentation') : txt('apresentações', 'presentations')}
+              {/if}
             </span>
             <span class="dash-results-hint">
               {txt('Clique para selecionar · dê duplo clique para abrir', 'Click to select · double-click to open')}
@@ -1355,9 +1391,29 @@
             </div>
           {/if}
 
-          {#if workspaceState.totalPaginas > 1}
+          {#if recentesLimitadas}
             <div class="dash-pagination">
               <span>
+                {txt(
+                  `Exibindo as ${filtradas.length} mais recentes de ${apresentacoes.length}`,
+                  `Showing the ${filtradas.length} most recent of ${apresentacoes.length}`,
+                )}
+              </span>
+              <button
+                type="button"
+                class="dash-btn sm"
+                onclick={() => workspaceState.definirVisao('all')}
+              >
+                {txt(`Ver todas as ${apresentacoes.length} apresentações`, `View all ${apresentacoes.length} presentations`)}
+              </button>
+            </div>
+          {:else if workspaceState.totalPaginas > 1}
+            <nav class="dash-pagination" aria-label={txt('Paginação', 'Pagination')}>
+              <span class="dash-pagination-info">
+                {intervaloVisivel.inicio}–{intervaloVisivel.fim}
+                {txt('de', 'of')}
+                {filtradas.length}
+                ·
                 {txt('Página', 'Page')}
                 {workspaceState.pagina}
                 {txt('de', 'of')}
@@ -1374,6 +1430,26 @@
                 >
                   {txt('Anterior', 'Previous')}
                 </button>
+                <div class="dash-pagination-pages">
+                  {#each paginasNavegaveis as item, idx (`${item}-${idx}`)}
+                    {#if item === '…'}
+                      <span class="dash-page-ellipsis" aria-hidden="true">…</span>
+                    {:else}
+                      <button
+                        type="button"
+                        class="dash-btn sm dash-page-num"
+                        class:active={item === workspaceState.pagina}
+                        aria-current={item === workspaceState.pagina ? 'page' : undefined}
+                        aria-label={txt(`Ir para página ${item}`, `Go to page ${item}`)}
+                        onclick={() => {
+                          workspaceState.pagina = item;
+                        }}
+                      >
+                        {item}
+                      </button>
+                    {/if}
+                  {/each}
+                </div>
                 <button
                   type="button"
                   class="dash-btn sm"
@@ -1385,7 +1461,7 @@
                   {txt('Próxima', 'Next')}
                 </button>
               </div>
-            </div>
+            </nav>
           {/if}
         {/if}
       </section>
