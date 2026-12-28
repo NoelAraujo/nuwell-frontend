@@ -1,3 +1,5 @@
+import { nomeVertice, textoAresta } from './nomes';
+import { criarGestos2d } from './gestos2d';
 /**
  * Motor Three.js sob demanda para o bloco Grafos.
  * Compartilha o único WebGLRenderer do app (via obterRenderizadorTikz) copiando
@@ -160,12 +162,13 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
       recursos.push(seta.line.geometry, seta.line.material as THREE.Material, seta.cone.geometry, seta.cone.material as THREE.Material);
     }
 
-    if ((dados.pesos && (dados.arestas.length < 100 || ehAtiva)) || e.rotulo) {
+    const legenda = textoAresta(dados, e);
+    if (legenda && ((dados.pesos && (dados.arestas.length < 100 || ehAtiva)) || e.rotulo)) {
       const meio = a.clone().lerp(b, 0.44);
       if (temOposta) meio.addScaledVector(desloc, 0.9);
       rotulos.push({
         chave: `e:${i}`,
-        texto: e.rotulo ? `${e.rotulo} ${e.peso}` : String(e.peso),
+        texto: legenda,
         tipo: 'peso',
         p: meio,
         offset: 0,
@@ -266,7 +269,7 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
     const ehDestino = n.id === dados.destino && dados.destino !== dados.origem;
     const semBolha = Boolean(modeloBase || n.icone);
     if (!semBolha && (selecionados.has(i) || ehOrigem || ehDestino)) {
-      const corAnel = selecionados.has(i) ? '#8067ff' : ehOrigem ? tema.vertice : tema.ativo;
+      const corAnel = selecionados.has(i) ? tema.vertice : ehOrigem ? tema.vertice : tema.ativo;
       const raio = (selecionados.has(i) ? 0.56 : 0.52) * tam;
       const geoAnel = flat
         ? new THREE.RingGeometry(raio - 0.06, raio + 0.02, 40)
@@ -283,9 +286,9 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
       recursos.push(geoAnel, matAnel);
     }
 
-    const texto = opcoes.visual?.labels?.[i] || n.rotulo || n.id;
+    const texto = opcoes.visual?.labels?.[i] || nomeVertice(dados, n, i);
     const interno = flat && !semBolha && texto.length <= 2;
-    rotulos.push({
+    if (texto) rotulos.push({
       chave: `v:${n.id}`,
       texto,
       ...(interno ? {preenchimento: cor, raio: escala} : {}),
@@ -320,6 +323,9 @@ export interface CallbacksMotorGrafo {
   onEditarVertice?: (indice: number) => void;
   onEditarAresta?: (indice: number) => void;
   onMenuContexto?: (indice: number, x: number, y: number) => void;
+  /** Clique numa ligação no editor 2D; x e y relativos ao quadro. */
+  onTextoAresta?: (indice: number, x: number, y: number) => void;
+  onApagarVertice?: (indice: number) => void;
   onCamera?: (camera: CameraGrafo) => void;
   onErroWebGL?: (erro: Error) => void;
 }
@@ -355,6 +361,8 @@ export interface MotorGrafo3D {
   cancelarConexao: () => void;
   animarPosicoes: (destinos: readonly Posicao3D[], onFim: () => void) => void;
   lerCamera: () => CameraGrafo;
+  /** Posição de um ponto do grafo em pixels do quadro. */
+  paraTela: (p: Posicao3D) => { x: number; y: number };
   desenhar: () => void;
   destruir: () => void;
 }
@@ -420,7 +428,7 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
   let anim = 0;
   let grabbed = -1;
   let connectFrom = -1;
-  let down: { x: number; y: number; moved: boolean; z?: number; offset?: THREE.Vector3 } | null = null;
+  let down: { x: number; y: number; moved: boolean; z?: number; offset?: THREE.Vector3; ligar?: boolean } | null = null;
   let box: { x: number; y: number } | null = null;
 
   const elementosRotulos = new Map<string, HTMLSpanElement>();
@@ -449,6 +457,44 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
       flat ? 0 : rad(d.giro ?? 0),
       flat ? 0 : rad(d.rolagem ?? 0),
     );
+  }
+
+  // No 2D, com a ferramenta de seleção, vale o editor por clique; o 3D mantém as ferramentas.
+  const porClique = () => editavel && flat && ferramenta === 'select';
+  const indiceDe = (id: string) => dadosAtuais?.vertices.findIndex((v) => v.id === id) ?? -1;
+  const naTela = (e: { clientX: number; clientY: number }) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  function nosNaTela() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    return (dadosAtuais?.vertices ?? []).map((v) => {
+      const p = new THREE.Vector3(v.x, v.y, 0).applyMatrix4(root.matrixWorld).project(camera);
+      const raio = (0.44 * (v.tamanho ?? 1) * h) / (orthographic.top - orthographic.bottom);
+      return { id: v.id, x: ((p.x + 1) * w) / 2, y: ((1 - p.y) * h) / 2, raio };
+    });
+  }
+  const gestos = editavel
+    ? criarGestos2d({
+        canvas,
+        nos: nosNaTela,
+        cor: () => (extrasAtuais?.tema ?? temaClaro).vertice,
+        mover(id, e, fim) {
+          const i = indiceDe(id);
+          const v = dadosAtuais?.vertices[i];
+          if (!v) return;
+          pick(e);
+          const p = localPoint(0);
+          callbacks.onMoverVertice?.(i, fim ? { x: v.x, y: v.y, z: v.z } : { x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), z: v.z }, fim);
+        },
+        apagar: (id) => callbacks.onApagarVertice?.(indiceDe(id)),
+      })
+    : null;
+
+  /** Liga a origem em aberto ao destino e encerra a linha. */
+  function concluirLigacao(de: string, para: number) {
+    gestos?.abrir(null);
+    callbacks.onConectar?.(indiceDe(de), para);
   }
 
   function atualizarProjecao() {
@@ -552,6 +598,7 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
       return;
     }
 
+    gestos?.desenhar(porClique());
     if (!grupoAtual) return;
     for (const r of grupoAtual.rotulos) {
       const el = elementosRotulos.get(r.chave);
@@ -580,7 +627,17 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
     const r = canvas.getBoundingClientRect();
     mouse.set(((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1, (-(e.clientY - r.top) / Math.max(1, r.height)) * 2 + 1);
     ray.setFromCamera(mouse, camera);
-    return (ray.intersectObjects(grupoAtual.meshes)[0]?.object.userData.index as number | undefined) ?? -1;
+    const direto = ray.intersectObjects(grupoAtual.meshes)[0]?.object.userData.index as number | undefined;
+    if (direto !== undefined || !porClique()) return direto ?? -1;
+    // No touchpad o nó é um alvo pequeno: aceita o clique perto dele.
+    const p = naTela(e);
+    let melhor = -1;
+    let folga = 10;
+    nosNaTela().forEach((n, i) => {
+      const sobra = Math.hypot(n.x - p.x, n.y - p.y) - n.raio;
+      if (sobra <= folga) [melhor, folga] = [i, sobra];
+    });
+    return melhor;
   }
 
   function edgeHit(): number {
@@ -613,6 +670,11 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
     }
     if (!editavel || grabbed < 0 || !dadosAtuais) return;
 
+    if (porClique() && !e.shiftKey && !e.altKey) {
+      down.ligar = true;
+      return;
+    }
+
     if (ferramenta === 'connect') {
       if (connectFrom === -1) {
         connectFrom = grabbed;
@@ -640,6 +702,15 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
     const dy = e.clientY - down.y;
     if (!down.moved && Math.hypot(dx, dy) < 3) return;
     down.moved = true;
+
+    if (down.ligar && dadosAtuais) {
+      const v = dadosAtuais.vertices[grabbed];
+      if (v && gestos) {
+        if (gestos.origem() !== v.id) gestos.abrir(v.id);
+        gestos.seguir(naTela(e));
+      }
+      return;
+    }
 
     if (box && caixaSelecao) {
       const rect = canvas.getBoundingClientRect();
@@ -683,7 +754,19 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
   function onUp(e: PointerEvent) {
     if (!down) return;
     e.stopPropagation();
-    if (box) {
+    if (down.ligar) {
+      const v = dadosAtuais?.vertices[grabbed];
+      const alvo = down.moved ? pick(e) : grabbed;
+      const origem = gestos?.origem() ?? null;
+      if (origem && alvo >= 0 && origem !== dadosAtuais?.vertices[alvo]?.id) {
+        concluirLigacao(origem, alvo);
+      } else {
+        const abrir = !down.moved && v && origem !== v.id;
+        gestos?.abrir(abrir ? v.id : null);
+        if (abrir) callbacks.onSelecionar?.(grabbed, false);
+        else callbacks.onLimparSelecao?.();
+      }
+    } else if (box) {
       if (caixaSelecao) caixaSelecao.hidden = true;
       if (grupoAtual) {
         const r = canvas.getBoundingClientRect();
@@ -709,7 +792,20 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
     } else if (editavel && grabbed < 0) {
       pick(e);
       const k = edgeHit();
-      if (ferramenta === 'add') {
+      if (porClique()) {
+        const p = localPoint(0);
+        if (gestos?.origem()) {
+          gestos.abrir(null);
+          callbacks.onLimparSelecao?.();
+        } else if (k >= 0) {
+          const t = naTela(e);
+          callbacks.onSelecionarAresta?.(k);
+          callbacks.onTextoAresta?.(k, t.x, t.y);
+        } else {
+          callbacks.onLimparSelecao?.();
+          callbacks.onAdicionar?.({ x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), z: 0 });
+        }
+      } else if (ferramenta === 'add') {
         const p = localPoint(0);
         callbacks.onAdicionar?.({ x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), z: flat ? 0 : Number(p.z.toFixed(3)) });
       } else if (k >= 0) {
@@ -736,6 +832,7 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
     const i = pick(e);
     const k = edgeHit();
     if (i >= 0) callbacks.onEditarVertice?.(i);
+    else if (porClique()) return;
     else if (k >= 0) callbacks.onEditarAresta?.(k);
     else {
       const p = localPoint(0);
@@ -838,6 +935,7 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
     },
     cancelarConexao() {
       connectFrom = -1;
+      gestos?.abrir(null);
     },
     animarPosicoes(destinos, onFim) {
       cancelAnimationFrame(anim);
@@ -871,11 +969,16 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
       anim = requestAnimationFrame(passo);
     },
     lerCamera,
+    paraTela(p) {
+      const v = new THREE.Vector3(p.x, p.y, p.z).applyMatrix4(root.matrixWorld).project(camera);
+      return { x: ((v.x + 1) * canvas.clientWidth) / 2, y: ((1 - v.y) * canvas.clientHeight) / 2 };
+    },
     desenhar,
     destruir() {
       destruido = true;
       cancelAnimationFrame(anim);
       resizeObserver.disconnect();
+      gestos?.destruir();
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerup', onUp);

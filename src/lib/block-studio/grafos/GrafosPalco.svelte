@@ -38,6 +38,33 @@
           : undefined,
   );
 
+  let campo = $state<{ indice: number; x: number; y: number; texto: string; antes: string } | null>(null);
+  function abrirCampo(indice: number, x: number, y: number) {
+    const a = uiGrafos.dados?.arestas[indice];
+    if (!a) return;
+    const antes = a.rotulo ?? String(a.peso);
+    campo = { indice, x, y, texto: antes, antes };
+  }
+  function fecharCampo(gravar: boolean) {
+    const c = campo;
+    campo = null;
+    if (c && gravar && c.texto.trim() !== c.antes) uiGrafos.escreverAresta(c.indice, c.texto);
+  }
+  function focar(el: HTMLInputElement) {
+    el.focus();
+    el.select();
+  }
+  /** Ao ligar dois nós num grafo com pesos, o campo da ligação já abre. */
+  function conectarEEscrever(de: number, para: number) {
+    const antes = uiGrafos.dados?.arestas.length ?? 0;
+    uiGrafos.conectar(de, para);
+    const d = uiGrafos.dados;
+    if (!d || d.arestas.length === antes || !d.pesos || d.plano !== '2d' || uiGrafos.ferramenta !== 'select') return;
+    const u = d.vertices[de], v = d.vertices[para];
+    const meio = u && v && motor?.paraTela({ x: (u.x + v.x) / 2, y: (u.y + v.y) / 2, z: 0 });
+    if (meio) abrirCampo(d.arestas.length - 1, meio.x, meio.y);
+  }
+
   let palcoEl = $state<HTMLDivElement>();
   let canvasEl = $state<HTMLCanvasElement>();
   let rotulosEl = $state<HTMLDivElement>();
@@ -73,7 +100,12 @@
           onSelecionarAresta: (idx) => uiGrafos.selecionarAresta(idx),
           onLimparSelecao: () => uiGrafos.limparSelecao(),
           onAdicionar: (pos) => uiGrafos.adicionarVertice(pos),
-          onConectar: (de, para) => uiGrafos.conectar(de, para),
+          onConectar: conectarEEscrever,
+          onTextoAresta: abrirCampo,
+          onApagarVertice: (idx) => {
+            uiGrafos.selecionar(idx, false);
+            uiGrafos.excluirSelecao();
+          },
           onMoverVertice: (idx, pos, fim) => uiGrafos.moverVertice(idx, pos, fim),
           onEditarVertice: (idx) => {
             uiGrafos.selecionar(idx, false);
@@ -209,6 +241,7 @@
       >
         {pt('Selecionar', 'Select')}
       </button>
+      {#if dados?.plano === '3d'}
       <button
         type="button"
         aria-pressed={uiGrafos.ferramenta === 'add'}
@@ -229,6 +262,12 @@
       >
         {pt('Conectar', 'Connect')}
       </button>
+      {/if}
+      <span class="nomes" role="group" aria-label={pt('Rótulo dos nós', 'Node labels')}>
+        {#each [['nenhum', pt('Sem texto', 'No text')], ['letras', 'A B C'], ['numeros', '1 2 3']] as const as [id, texto] (id)}
+          <button type="button" aria-pressed={dados?.nomes === id} onclick={() => uiGrafos.mutar({ nomes: id }, { resetPasso: false })}>{texto}</button>
+        {/each}
+      </span>
       <span class="sep"></span>
     {/if}
     {#if dados}
@@ -263,6 +302,25 @@
     {#if !erroWebGL}
       <canvas class="grafos-canvas" bind:this={canvasEl}></canvas>
       <div class="grafos-rotulos" bind:this={rotulosEl}></div>
+      {#if campo}
+        <input
+          class="grafos-campo-aresta"
+          aria-label={pt('Texto da ligação', 'Edge text')}
+          maxlength="40"
+          size={Math.max(3, campo.texto.length + 1)}
+          style:left={`${campo.x}px`}
+          style:top={`${campo.y}px`}
+          bind:value={campo.texto}
+          use:focar
+          onblur={() => fecharCampo(true)}
+          onpointerdown={(e) => e.stopPropagation()}
+          onkeydown={(e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') fecharCampo(true);
+            else if (e.key === 'Escape') fecharCampo(false);
+          }}
+        />
+      {/if}
       <div class="grafos-caixa-selecao" bind:this={caixaEl} hidden></div>
     {:else}
       <!-- eslint-disable-next-line svelte/no-at-html-tags -- SVG gerado por renderizarGrafoSvg (svg.ts), que escapa todo texto do usuário -->
@@ -276,7 +334,9 @@
         {dados.vertices.length} {pt('vértices', 'vertices')} · {dados.arestas.length} {pt('arestas', 'edges')}
       </span>
       <span class="dica">
-        {#if uiGrafos.ferramenta === 'connect'}
+        {#if uiGrafos.ferramenta === 'select' && dados.plano === '2d'}
+          {pt('Clique no vazio: novo nó · Clique em dois nós: liga · Clique na ligação: texto', 'Click empty: new node · Click two nodes: connect · Click an edge: text')}
+        {:else if uiGrafos.ferramenta === 'connect'}
           {pt('Clique na origem e depois no destino', 'Click origin then target')}
         {:else if uiGrafos.ferramenta === 'add'}
           {pt('Clique no fundo para inserir um vértice', 'Click background to add a vertex')}
@@ -425,6 +485,19 @@
     width: 1px;
     height: 18px;
     background: var(--line, rgba(128, 128, 128, 0.25));
+  }
+  .grafos-campo-aresta {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 3px 6px;
+    text-align: center;
+    font: 600 15px system-ui, sans-serif;
+    border: 2px solid var(--accent);
+    border-radius: var(--radius-control);
+  }
+  .nomes {
+    display: flex;
+    gap: 4px;
   }
   .grafos-viewport {
     position: relative;

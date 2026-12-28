@@ -295,6 +295,77 @@ grupo.caso('Grafos 3D no estúdio (3 modos), recarga, apresentação e múltiplo
   assert.deepEqual(erros, []);
 });
 
+grupo.caso('Grafos 2D: cria, liga, escreve, move e apaga só com cliques', async ({ erros }) => {
+  const { page } = await grupo.montar(['grafos'], { titulo: 'Teste', tempo: 9000 });
+  await page.evaluate(async () => {
+    const { editor } = await import('/src/lib/state/editor.svelte.ts');
+    const { estadoEstudio } = await import('/src/lib/state/editorStudio.svelte.ts');
+    estadoEstudio.abrir(1, editor.addBlock('grafos'));
+  });
+  await page.locator('.grafos-palco-estudio canvas.grafos-canvas').waitFor();
+  const dados = () =>
+    page.evaluate(async () => {
+      const { uiGrafos } = await import('/src/lib/block-studio/grafos/ui.svelte.ts');
+      return JSON.parse(JSON.stringify(uiGrafos.dados));
+    });
+  await page.evaluate(async () => {
+    const { uiGrafos } = await import('/src/lib/block-studio/grafos/ui.svelte.ts');
+    uiGrafos.mutar({ vertices: [], arestas: [], origem: '', destino: '', plano: '2d' });
+  });
+  const quadro = await page.locator('.grafos-palco-estudio canvas.grafos-canvas').boundingBox();
+  const cx = quadro.x + quadro.width / 2;
+  const cy = quadro.y + quadro.height / 2;
+  const clicar = (dx, dy) => page.mouse.click(cx + dx, cy + dy);
+  const mover = (dx, dy) => page.mouse.move(cx + dx, cy + dy, { steps: 4 });
+  const campo = page.locator('.grafos-campo-aresta');
+
+  await clicar(-120, 0);
+  await clicar(120, 0);
+  await clicar(0, 110);
+  let d = await dados();
+  assert.equal(d.vertices.length, 3);
+  assert.equal(d.arestas.length, 0, 'clicar no vazio só cria nós');
+  assert.equal(d.nomes, 'nenhum');
+  assert.equal(d.vertices.some((v) => v.grupo || v.cor), false, 'nós novos usam só a cor de destaque');
+
+  // Um pouco fora do círculo ainda acerta o nó.
+  await clicar(-106, 0);
+  await clicar(120, 0);
+  await campo.waitFor();
+  await campo.fill('ônibus');
+  await campo.press('Enter');
+  d = await dados();
+  assert.deepEqual([d.arestas.length, d.arestas[0].rotulo, d.arestas[0].peso], [1, 'ônibus', 1]);
+
+  await mover(120, 0);
+  await page.mouse.down();
+  await mover(0, 110);
+  await page.mouse.up();
+  await campo.fill('7');
+  await campo.press('Enter');
+  d = await dados();
+  assert.deepEqual([d.arestas.length, d.arestas[1].peso, d.arestas[1].rotulo], [2, 7, undefined]);
+
+  await page.getByRole('button', { name: 'A B C', exact: true }).click();
+  await page.locator('.grafos-palco-estudio .grafos-rotulos .grafo-rotulo-v', { hasText: 'C' }).waitFor();
+
+  const antes = d.vertices[2];
+  await mover(0, 110);
+  const alca = await page.locator('.grafos-gestos [data-alca=mover]').boundingBox();
+  await page.mouse.move(alca.x + alca.width / 2, alca.y + alca.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(alca.x + 80, alca.y, { steps: 4 });
+  await page.mouse.up();
+  d = await dados();
+  assert.ok(d.vertices[2].x > antes.x, 'a alça move o nó');
+
+  await mover(-120, 0);
+  await page.locator('.grafos-gestos [data-alca=apagar]').dispatchEvent('pointerdown');
+  d = await dados();
+  assert.deepEqual([d.vertices.length, d.arestas.length], [2, 1]);
+  assert.deepEqual(erros, []);
+});
+
 async function aguardarTextoNoProjeto(page, trecho) {
   return aguardarCondicao(
     page,

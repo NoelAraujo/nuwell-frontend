@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nomeVertice } from '../../blocos/grafos/nomes';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
   import type { DadosGrafos } from '../../blocos/grafos/modelo';
   import { distanciasBfs, histogramaGraus } from '../../grafos/algoritmos';
@@ -59,7 +60,7 @@
           <span>{pt('Vértice de origem', 'Origin vertex')}</span>
           <select value={dados.origem} onchange={(e) => uiGrafos.mutar({ origem: e.currentTarget.value })}>
             {#each dados.vertices as v, iv (iv)}
-              <option value={v.id}>{v.rotulo || v.id}</option>
+              <option value={v.id}>{nomeVertice(dados, v, dados.vertices.indexOf(v)) || v.id}</option>
             {/each}
           </select>
         </label>

@@ -1,3 +1,4 @@
+import { nomeVertice, textoAresta } from './nomes.ts';
 import { temaClaro, corVertice, contrastText, type TemaGrafo } from './tema.ts';
 import { type DadosGrafos, type QuadroGrafo, type VisualGrafo } from '../../grafos/tipos.ts';
 import { quadrosGrafo } from '../../grafos/algoritmos.ts';
@@ -129,11 +130,11 @@ export function renderizarGrafoSvg(
         partes.push(`<path d="M${end.toFixed(1)} 0l-13 -6.5v13Z" fill="${esc(cor)}"/>`);
       }
       partes.push('</g>');
-      if ((dados.pesos && dados.arestas.length < 100) || ativos.has(i) || a.rotulo) {
+      const txt = textoAresta(dados, a);
+      if (txt && ((dados.pesos && dados.arestas.length < 100) || ativos.has(i) || a.rotulo)) {
         const shift = offset ? 20 : -13;
         const tx = (u.x + v.x) / 2 - (shift * dy) / len;
         const ty = (u.y + v.y) / 2 + (shift * dx) / len + 4;
-        const txt = a.rotulo ? `${a.rotulo} ${a.peso}` : String(a.peso);
         partes.push(
           `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="13" font-weight="600" text-anchor="middle" opacity="${opacidade}" fill="${tema.texto}">${esc(txt)}</text>`,
         );
@@ -145,7 +146,7 @@ export function renderizarGrafoSvg(
     if (hidden.has(i)) return;
     const p = pontos.get(v.id);
     if (!p) return;
-    const nome = opcoes.visual?.labels?.[i] || v.rotulo || v.id;
+    const nome = opcoes.visual?.labels?.[i] || nomeVertice(dados, v, i);
     const cor = opcoes.visual?.nodes?.[i] || (visitados.has(i) ? tema.visitado : corVertice(v, tema));
     const opacidade = dim.has(i) ? 0.25 : 1;
     const ehOrigem = v.id === dados.origem;

@@ -49,6 +49,7 @@ export const ESQUEMA_DADOS_GRAFOS = {
       },
     },
     porEtapas: logico,
+    nomes: { enum: ['nenhum', 'letras', 'numeros'] },
     titulo: texto,
     dirigido: logico,
     pesos: logico,

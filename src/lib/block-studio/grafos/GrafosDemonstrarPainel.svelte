@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nomeVertice } from '../../blocos/grafos/nomes';
   import SettingsSlider from '../../components/SettingsSlider.svelte';
   import type { AlgoritmoGrafo, DadosGrafos } from '../../blocos/grafos/modelo';
   import { ALGORITMOS_GRAFO, PSEUDOCODIGO, compararAlgoritmos, quadrosGrafo } from '../../grafos/algoritmos';
@@ -19,7 +20,7 @@
     uiGrafos.mutar({ passo: Math.max(0, Math.min(quadros.length, novo)) }, { registrar: false, resetPasso: false });
   }
 
-  const nomeVertice = (idx: number) => dados.vertices[idx]?.rotulo || dados.vertices[idx]?.id || String(idx);
+  const nomeNo = (idx: number) => { const v = dados.vertices[idx]; return (v && nomeVertice(dados, v, idx)) || v?.id || String(idx); };
 </script>
 
 {#snippet chevron()}
@@ -72,14 +73,14 @@
       <label class="studio-control-field">
         <span>{pt('Origem', 'Start')}</span>
         <select value={dados.origem} onchange={(e) => uiGrafos.mutar({ origem: e.currentTarget.value })}>
-          {#each dados.vertices as v, iv (iv)}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
+          {#each dados.vertices as v, iv (iv)}<option value={v.id}>{nomeVertice(dados, v, dados.vertices.indexOf(v)) || v.id}</option>{/each}
         </select>
       </label>
       {#if !['Propagação', 'Prim', 'Kruskal'].includes(dados.algoritmo)}
         <label class="studio-control-field">
           <span>{pt('Destino', 'Goal')}</span>
           <select value={dados.destino} onchange={(e) => uiGrafos.mutar({ destino: e.currentTarget.value })}>
-            {#each dados.vertices as v, iv (iv)}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
+            {#each dados.vertices as v, iv (iv)}<option value={v.id}>{nomeVertice(dados, v, dados.vertices.indexOf(v)) || v.id}</option>{/each}
           </select>
         </label>
       {/if}
@@ -177,9 +178,9 @@
               {#each Object.entries(quadro.dist) as [idxStr, val] (idxStr)}
                 {@const idx = Number(idxStr)}
                 <tr>
-                  <td>{nomeVertice(idx)}</td>
+                  <td>{nomeNo(idx)}</td>
                   <td>{val}</td>
-                  <td>{quadro.pred[idx] !== undefined ? nomeVertice(quadro.pred[idx]) : '—'}</td>
+                  <td>{quadro.pred[idx] !== undefined ? nomeNo(quadro.pred[idx]) : '—'}</td>
                 </tr>
               {/each}
             </tbody>

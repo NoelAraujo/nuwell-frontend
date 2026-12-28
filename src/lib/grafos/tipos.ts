@@ -61,6 +61,8 @@ export interface DadosGrafos extends CameraGrafo {
     tikzBibliotecas?: string[];
   };
   porEtapas: boolean;
+  /** Rótulo dos nós sem texto próprio; ausente mantém o identificador. */
+  nomes?: 'nenhum' | 'letras' | 'numeros';
   titulo: string;
   dirigido: boolean;
   pesos: boolean;

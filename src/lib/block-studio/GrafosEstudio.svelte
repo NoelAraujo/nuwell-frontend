@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nomeVertice } from '../blocos/grafos/nomes';
   import SettingsSlider from '../components/SettingsSlider.svelte';
   import type { BlockAppearance } from '../types';
   import type { DadosGrafos, FormaVertice, TipoLayoutGrafo } from '../blocos/grafos/modelo';
@@ -158,7 +159,7 @@
 {/snippet}
 
 {#snippet opcoes()}
-  {#each dados.vertices as v, iv (iv)}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
+  {#each dados.vertices as v, iv (iv)}<option value={v.id}>{nomeVertice(dados, v, dados.vertices.indexOf(v)) || v.id}</option>{/each}
 {/snippet}
 
 <div use:coresDoGrafo class="painel-grafo studio-control-stack">

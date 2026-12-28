@@ -9,6 +9,7 @@ import {
   type VerticeGrafo,
   type VisualGrafo,
 } from '../../blocos/grafos/modelo';
+import { arestaDeTexto, nomeVertice } from '../../blocos/grafos/nomes';
 import { distanciasBfs, quadrosGrafo } from '../../grafos/algoritmos';
 import { gerarGrafo } from '../../grafos/geradores';
 import { calcularLayout, separarComunidades } from '../../grafos/layouts';
@@ -205,10 +206,11 @@ class UiGrafosEstudio {
       x: pos ? pos.x : Number((6 * Math.cos(ang)).toFixed(2)),
       y: pos ? pos.y : Number((6 * Math.sin(ang)).toFixed(2)),
       z: pos ? (d.plano === '2d' ? 0 : pos.z) : 0,
-      grupo: (d.vertices.length % 3) + 1,
     };
     const vertices = [...d.vertices, novo];
-    if (this.mutar({ vertices, origem: d.origem || id, destino: d.destino || id })) {
+    // Grafo começado do zero nasce com nós sem texto.
+    const nomes = d.vertices.length ? d.nomes : (d.nomes ?? 'nenhum');
+    if (this.mutar({ vertices, ...(nomes && { nomes }), origem: d.origem || id, destino: d.destino || id })) {
       this.selecionar(vertices.length - 1);
     }
   }
@@ -269,6 +271,22 @@ class UiGrafosEstudio {
     if (this.mutar({ arestas })) {
       this.selecionarAresta(arestas.length - 1);
     }
+  }
+
+  /** Texto digitado sobre a ligação: número vira peso, palavra vira texto, vazio limpa. */
+  escreverAresta(indice: number, texto: string) {
+    const d = this.dados;
+    const atual = d?.arestas[indice];
+    if (!d || !atual) return;
+    const { peso, rotulo } = arestaDeTexto(texto);
+    const arestas = d.arestas.map((a, i) => {
+      if (i !== indice) return a;
+      const nova: ArestaGrafo = { ...a, peso };
+      if (rotulo === undefined) delete nova.rotulo;
+      else nova.rotulo = rotulo;
+      return nova;
+    });
+    this.mutar({ arestas, ...(rotulo === undefined && { pesos: true }) });
   }
 
   editarAresta(indice: number, patch: Partial<ArestaGrafo>) {
@@ -512,8 +530,8 @@ class UiGrafosEstudio {
       } else {
         nodes[i] = cores[Math.min(2, k)];
         if (d.mostrarDistancias) {
-          const nome = d.vertices[i].rotulo || d.vertices[i].id;
-          labels[i] = `${nome} · ${k}`;
+          const nome = nomeVertice(d, d.vertices[i], i);
+          labels[i] = nome ? `${nome} · ${k}` : String(k);
         }
       }
     });
