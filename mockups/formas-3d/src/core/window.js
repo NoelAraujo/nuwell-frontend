@@ -1,36 +1,20 @@
 import { $ } from './dom.js';
-import { renderEditor } from './render.js';
 import { closeSheet, sheetOpen } from './sheets.js';
-import { editor } from './state.js';
-import { stopMarking } from '../objects/bench.js';
 
 export function setupWindow() {
   const studio = $('studio');
   const bar = $('windowBar');
   const expand = $('expandStudio');
-  const open = () => studio.showModal();
-  $('openStudio').onclick = () => {
-    open();
-    keepOnScreen();
-    renderEditor();
-  };
-  $('doneStudio').onclick = () => studio.close();
-  studio.onclose = () => {
-    closeSheet();
-    stopMarking();
-    editor.timeline.stop();
-    $('openStudio').focus();
-  };
   studio.oncancel = (event) => {
     if (event.target === studio) event.preventDefault();
   };
-  // Os atalhos da cena não valem com a janela fechada nem dentro de uma folha.
+  // Os atalhos da cena não valem dentro de uma folha.
   document.addEventListener('keydown', (event) => {
-    if (studio.open && sheetOpen() && event.key === 'Escape') {
+    if (sheetOpen() && event.key === 'Escape') {
       event.preventDefault();
       closeSheet();
     }
-    if (!studio.open || sheetOpen() || event.target.closest('.sheet')) event.stopPropagation();
+    if (sheetOpen() || event.target.closest('.sheet')) event.stopPropagation();
   });
   function maximize() {
     const full = studio.classList.toggle('maximized');
@@ -48,7 +32,7 @@ export function setupWindow() {
     studio.style.top = Math.max(0, Math.min(y, innerHeight - studio.offsetHeight)) + 'px';
   }
   function keepOnScreen() {
-    if (!studio.open || studio.classList.contains('maximized') || !studio.style.left) return;
+    if (studio.classList.contains('maximized') || !studio.style.left) return;
     position(studio.offsetLeft, studio.offsetTop);
   }
   window.addEventListener('resize', keepOnScreen);
@@ -61,7 +45,8 @@ export function setupWindow() {
     bar.onpointermove = (event) => position(event.clientX - x, event.clientY - y);
   };
   bar.onlostpointercapture = () => (bar.onpointermove = null);
-  open();
+  // O estúdio é a página: não se fecha; dentro do site, quem o fecha é o site.
+  studio.showModal();
 }
 /** Registrado por último: Esc desfaz um passo por vez e nunca fecha o estúdio por acidente. */
 export function guardEscape() {

@@ -68,22 +68,3 @@ export function projetar(
   const p = ponto.clone().project(camera);
   return { x: ((p.x + 1) * largura) / 2, y: ((1 - p.y) * altura) / 2, visivel: p.z >= -1 && p.z <= 1 };
 }
-
-/**
- * Deslocamento (fração do palco) que leva `ponto` (pixels de layout, na vista atual) ao lugar onde fica o centro da
- * cena sem deslocamento. O deslocamento só move a imagem depois da projeção, então um passo basta.
- */
-export function deslocamentoParaCentralizar(
-  vista: VistaMotor,
-  ponto: { x: number; y: number },
-  largura: number,
-  altura: number,
-  ocupado: number,
-): [panX: number, panY: number] {
-  const centrado = enquadrar([...vista.slice(0, 6), 0, 0], largura, altura, ocupado);
-  const { ampliacao } = centrado;
-  return [
-    vista[6]! + (largura / 2 + centrado.dx - ponto.x) / (REFERENCIA.largura * ampliacao),
-    vista[7]! + (altura / 2 + centrado.dy - ponto.y) / (REFERENCIA.altura * ampliacao),
-  ];
-}

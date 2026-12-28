@@ -80,7 +80,7 @@
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   cursor: default;
 }
 #stage nav button {
@@ -106,7 +106,7 @@
   color: var(--ink);
   background: rgba(255, 255, 255, 0.97);
   border: 1px solid var(--line-strong);
-  border-radius: 14px;
+  border-radius: var(--radius);
   box-shadow: 0 8px 28px #10275422;
   font-size: 16.5px;
   line-height: 1.48;
@@ -153,7 +153,7 @@
   padding: 8px 10px;
   background: #f5f7fb;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   text-align: center;
 }
 #stepNote .noteWave small {
@@ -181,7 +181,7 @@
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--line-strong);
-  border-radius: 11px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
   transform: translateX(-50%);
   cursor: default;
@@ -231,7 +231,7 @@
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
   transform: translateY(-50%);
   cursor: default;
@@ -286,7 +286,7 @@ body:not(.editing) #tools,
   white-space: nowrap;
   background: var(--panel);
   border: 1px solid #ccc6fb;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 /* Anotações */
@@ -373,7 +373,7 @@ body:not(.editing) #tools,
   text-overflow: ellipsis;
   white-space: nowrap;
   background: #2b2352;
-  border-radius: 6px;
+  border-radius: var(--radius);
   pointer-events: none;
 }
 #feedback {
@@ -388,7 +388,7 @@ body:not(.editing) #tools,
   color: #fff;
   text-align: center;
   background: #342785;
-  border-radius: 10px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
   transform: translateX(-50%);
   pointer-events: none;
@@ -469,7 +469,7 @@ body:not(.editing) #tools,
   overflow-y: auto;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
 #contextMenu small {

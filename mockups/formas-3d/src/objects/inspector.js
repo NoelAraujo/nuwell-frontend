@@ -204,7 +204,8 @@ function syncInspector() {
     }
   }
 }
-function addSolid(o) {
+/** `arrange` ajusta a peça já montada, antes de entrar no histórico. */
+function addSolid(o, arrange) {
   extraSelection.clear();
   const l = activeLayer();
   l.objects ??= [];
@@ -215,6 +216,7 @@ function addSolid(o) {
   rebuildScene();
   setDrawingMode(false);
   showPanel('objects');
+  arrange?.();
   commit();
 }
 function demoSolids() {

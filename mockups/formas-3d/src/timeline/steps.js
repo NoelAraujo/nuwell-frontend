@@ -261,6 +261,7 @@ function createSteps(api) {
   render();
   return {
     stop,
+    go: select,
     appearance(o) {
       const frame = frames[current];
       frame.appearances ??= {};

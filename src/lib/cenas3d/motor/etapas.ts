@@ -19,13 +19,9 @@ export interface Etapas {
   atual(): number;
   /** Marca a etapa mostrada sem mexer na câmera nem nos parâmetros (a cena acabou de ser montada nela). */
   definirAtual(indice: number): void;
-  /** O usuário girou, moveu ou aproximou a cena desde que a etapa entrou. */
-  cameraDoUsuario(): boolean;
   /** Leva câmera e parâmetros à etapa. Uma nova chamada interrompe a anterior; ambas resolvem. */
   ir(indice: number, duracaoMs: number): Promise<void>;
   parar(): void;
-  /** A câmera volta a ser a da etapa. */
-  prenderCamera(): void;
   /** O usuário pegou a câmera: a transição em curso segue só com as peças. */
   soltarCamera(): void;
 }
@@ -43,9 +39,7 @@ export function criarEtapas(contexto: ContextoEtapas): Etapas {
   return {
     atual: () => atual,
     definirAtual: (indice) => (atual = indice),
-    cameraDoUsuario: () => cameraSolta,
     parar,
-    prenderCamera: () => (cameraSolta = false),
     soltarCamera: () => (cameraSolta = true),
     ir(indice, duracaoMs) {
       parar();

@@ -17,13 +17,15 @@ import { softRenderer } from './blur.js';
 import { outlineRenderer } from './outline.js';
 import { findTarget } from './targets.js';
 import { makeOptics } from '../../../../src/lib/cenas3d/optics/system.js';
+import { createSim } from '../../../../src/lib/cenas3d/circuits/sim.js';
+import { makeCircuits } from '../../../../src/lib/cenas3d/circuits/system.js';
 import { aplicarFoco } from '../../../../src/lib/cenas3d/foco.js';
-import { ambienteDeEstudio, luzDeBancada, luzesDeEstudio } from '../../../../src/lib/cenas3d/palco.js';
+import { ambienteDeEstudio, luzDeBancada, luzesDeEstudio, sombrasSobDemanda } from '../../../../src/lib/cenas3d/palco.js';
 import { T, lib3, vec } from './three.js';
 
 function makeEngine() {
   const canvas = $('viewport');
-  const context = canvas.getContext('webgl2', { antialias: true, alpha: true });
+  const context = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' });
   if (!context) {
     canvas.insertAdjacentHTML(
       'afterend',
@@ -35,6 +37,7 @@ function makeEngine() {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.VSMShadowMap;
+  const shade = sombrasSobDemanda(renderer);
   const camera = new T.PerspectiveCamera(30, 1, 1, 8000),
     scene = new T.Scene(),
     root = new T.Group();
@@ -90,7 +93,9 @@ function makeEngine() {
     for (const fn of animations) if (fn(ms / 1000)) again = true;
     root.updateMatrixWorld(true);
     optics?.sync();
+    if (circuits?.sync(ms)) again = true;
     if (annotations.paint(ms)) again = true;
+    shade(root);
     render(soft);
     outline(chosen.flatMap(nodesOf), hovered ? nodesOf(hovered) : []);
     if (chosen.length || hovered) {
@@ -131,7 +136,43 @@ function makeEngine() {
     invalidate: () => (optics ? optics.invalidate() : invalidate()),
   };
   const subscribers = new Set();
+  // Circuito entre as peças (src/circuits). A simulação sobrevive à remontagem da cena.
+  const sim = createSim(),
+    frames = new Set();
+  let circuits = null,
+    paused = false,
+    factor = 1;
+  const circuitsApi = {
+    terminals: () => circuits?.terminals() ?? [],
+    links: () => sim.links(),
+    footprint: (id) => circuits?.footprint(id),
+    stateOf: (id) => circuits?.stateOf(id),
+    info: () => circuits?.info() ?? { count: 0, t: 0, speed: 1, converged: true, error: null, burnt: [], warnings: [] },
+    mark: (mode, key, strip) => circuits?.mark(mode, key, strip),
+    get paused() {
+      return paused;
+    },
+    set paused(value) {
+      paused = value;
+      if (circuits) circuits.paused = value;
+    },
+    get factor() {
+      return factor;
+    },
+    set factor(value) {
+      factor = value;
+      if (circuits) circuits.factor = value;
+      invalidate();
+    },
+    reset: () => circuits?.reset(),
+    onFrame(fn) {
+      frames.add(fn);
+      return () => frames.delete(fn);
+    },
+  };
   function dispose() {
+    circuits?.dispose();
+    circuits = null;
     optics?.dispose();
     optics = null;
     root.traverse((obj) => {
@@ -203,6 +244,10 @@ function makeEngine() {
       sizeOf: (l) => [widthOf(l), heightOf(l)],
     });
     optics.onTrace((result) => subscribers.forEach((fn) => fn(result)));
+    circuits = makeCircuits({ root, solids, invalidate, layers: () => editor.layers, sim });
+    circuits.paused = paused;
+    circuits.factor = factor;
+    circuits.onFrame(() => frames.forEach((fn) => fn()));
     invalidate();
   }
   // Identifica os nós criados por outros módulos para que a cena possa selecioná-los.
@@ -363,6 +408,7 @@ function makeEngine() {
   function refreshItem(id) {
     solids.get(id)?.userData.item?.refresh();
     optics?.redeliver(id);
+    circuits?.redeliver(id);
     if (focusIds) applyFocus();
     invalidate();
   }
@@ -513,6 +559,7 @@ function makeEngine() {
     setFocus,
     solids,
     optics: opticsApi,
+    circuits: circuitsApi,
   };
 }
 

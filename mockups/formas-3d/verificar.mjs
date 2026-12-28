@@ -92,8 +92,6 @@ try {
   await page.mouse.click(corner.x + 12, corner.y + corner.height / 2);
   assert.equal((await picked()).kind, 'scene');
   await scene('physics');
-  await click('doneStudio');
-  await click('openStudio');
   await shot('fisica');
   await page.locator('.strip button').nth(1).click();
   await page.waitForFunction(() => Math.abs(Formas3D.player(Formas3D.activeLayer().motion).time - 20 / 9.8) < 0.00001);
@@ -265,7 +263,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(200);
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
-  for (const id of ['doneStudio', 'add', 'selDelete']) {
+  for (const id of ['add', 'selDelete']) {
     const box = await page.locator('#' + id).boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= 390, id + ' cortado na tela estreita');
   }

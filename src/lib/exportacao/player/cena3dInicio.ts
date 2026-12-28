@@ -1,4 +1,6 @@
+import { preencherCartao } from '../../blocos/cena3d/cartao.ts';
 import type { DadosCena3d } from '../../blocos/cena3d/modelo.ts';
+import { mensagemDeAbrir, repassarTecla } from '../../blocos/cena3d/palcoMockup.ts';
 import { importar } from './modulos.ts';
 
 // Parte do player das cenas 3D que fica sempre no HTML: pouco código, sem Three.js. O motor e as disciplinas só são
@@ -25,6 +27,47 @@ const ehPortugues = () => document.documentElement.lang === 'pt-BR';
 /** Etapa da cena para o passo da apresentação: cada avanço mostra a próxima, até a última. */
 function etapaDoPasso(inicial: number, total: number, porEtapas: boolean, passo: number): number {
   return porEtapas ? Math.min(inicial + passo, total - 1) : inicial;
+}
+
+/** Cena com o que o motor não desenha: o mockup inteiro vem no arquivo e abre em um iframe. */
+function abrirPalco(host: HTMLElement, dados: DadosCena3d, inicial: number) {
+  const html = JSON.parse(document.querySelector('script[data-nw-esm="palco.json"]')!.textContent!) as string;
+  const embutidas = new Map(JSON.parse(host.dataset.nwImagens ?? '[]') as [string, string][]);
+  const quadro = document.createElement('iframe');
+  quadro.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;color-scheme:normal;';
+  if (!dados.girar) quadro.style.pointerEvents = 'none';
+  const cartao = host.querySelector<HTMLElement>('[data-nw-cartao]');
+  const enviar = (mensagem: object) => quadro.contentWindow?.postMessage(mensagem, '*');
+  let etapa = inicial;
+  const mostrar = () => {
+    const e = dados.montagem?.etapas[etapa];
+    if (!cartao || !e) return;
+    const { nome, nota, destaque, fase } = e;
+    preencherCartao(cartao, { nome, nota, destaque, fase }, !ehPortugues());
+    cartao.hidden = !nota;
+    quadro.style.height = nota ? `calc(100% - ${cartao.offsetHeight + 20}px)` : '100%';
+  };
+  const ouvir = ({ source, data }: MessageEvent) => {
+    if (source !== quadro.contentWindow || data?.fonte !== 'formas3d') return;
+    if (data.tipo === 'pronto')
+      enviar(mensagemDeAbrir(dados.estudio!, etapa, (nome) => embutidas.get(nome) ?? nome));
+    else if (data.tipo === 'tecla') repassarTecla(quadro, data.key);
+  };
+  addEventListener('message', ouvir);
+  quadro.srcdoc = html;
+  host.append(quadro);
+  mostrar();
+  return {
+    irPara(n: number) {
+      etapa = n;
+      mostrar();
+      enviar({ fonte: 'nuwell', tipo: 'etapa', etapa: n });
+    },
+    destruir() {
+      removeEventListener('message', ouvir);
+      quadro.remove();
+    },
+  };
 }
 
 function preparar(host: HTMLElement, slide: Element) {
@@ -62,9 +105,11 @@ function preparar(host: HTMLElement, slide: Element) {
   }
   function ligar() {
     const minha = ++geracao;
-    canvas.hidden = false;
-    importar<ModuloMotor>('motor.js')
-      .then((motor) => motor.abrir(host, dados, etapa, falhar))
+    canvas.hidden = !!dados.estudio;
+    (dados.estudio
+      ? Promise.resolve(abrirPalco(host, dados, etapa))
+      : importar<ModuloMotor>('motor.js').then((motor) => motor.abrir(host, dados, etapa, falhar))
+    )
       .then((nova) => {
         if (minha !== geracao) return nova.destruir();
         aberta = nova;

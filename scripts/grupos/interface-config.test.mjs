@@ -556,6 +556,13 @@ caso(
     await abrirGlobais(page, 'theme');
     // O padrão (petróleo) não tem cartão próprio: a lista o mostra como azul.
     assert.equal(await page.locator('[id^="global-accent-"][role="radio"]').count(), 9);
+    for (const amostra of await page.locator('#global-accent-options [role="radio"]').all()) {
+      const cor = () => amostra.evaluate(el => getComputedStyle(el).backgroundColor);
+      const inicial = await cor();
+      await amostra.hover();
+      assert.equal(await cor(), inicial, await amostra.getAttribute('aria-label'));
+      assert.equal(await amostra.getAttribute('title'), null);
+    }
     const azul = page.locator('#global-accent-blue');
     assert.equal(await azul.getAttribute('aria-checked'), 'true', 'no primeiro uso o azul aparece marcado');
     assert.equal(

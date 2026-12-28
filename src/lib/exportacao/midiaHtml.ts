@@ -79,6 +79,8 @@ export class MidiaHtml {
 
   /** Disciplinas das cenas 3D do deck: só elas entram no HTML. */
   get disciplinasDeCenas() { return [...this.#disciplinas3d]; }
+  #palco = false;
+  get temPalco() { return this.#palco; }
 
   async preparar(slide: Slide, clone: HTMLElement, projeto: string, formato: 'html' | 'zip') {
     const blocos = new Map(slide.blocks.map((bloco) => [bloco.id, bloco]));
@@ -128,6 +130,7 @@ export class MidiaHtml {
         ]);
         secao.replaceChildren(montarBlocoCena3d(bloco.data, poster, tikz, imagens));
         for (const id of disciplinasDe(bloco.data)) this.#disciplinas3d.add(id);
+        this.#palco ||= !!bloco.data.estudio;
         continue;
       }
       if (bloco?.type !== 'objeto3d' || !bloco.data.modelo.arquivo) continue;

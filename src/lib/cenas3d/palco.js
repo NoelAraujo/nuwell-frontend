@@ -55,4 +55,34 @@ function ambienteDeEstudio(renderer) {
   }
 }
 
-export { ambienteDeEstudio, luzDeBancada, luzesDeEstudio };
+/**
+ * Sombra só é refeita quando algo que a projeta muda (ou a vista gira): num circuito animado, bolinhas, telas e
+ * brilhos mudam a cada quadro, mas a sombra não. Chame o retorno antes de desenhar, com as matrizes atualizadas.
+ */
+function sombrasSobDemanda(renderer) {
+  renderer.shadowMap.autoUpdate = false;
+  let anterior = null,
+    soma = 0;
+  const juntar = (n) => (soma = soma * 1.000003 + n);
+  function visitar(no) {
+    if (!no.visible) return;
+    if (no.isMesh && no.castShadow) {
+      juntar(no.id);
+      juntar(no.geometry.id);
+      juntar(no.geometry.attributes.position?.version ?? 0);
+      juntar(no.instanceMatrix?.version ?? 0);
+      juntar(no.count ?? 0);
+      for (const n of no.matrixWorld.elements) juntar(n);
+    }
+    for (const filho of no.children) visitar(filho);
+  }
+  return (raiz) => {
+    soma = 0;
+    visitar(raiz);
+    if (soma === anterior) return;
+    anterior = soma;
+    renderer.shadowMap.needsUpdate = true;
+  };
+}
+
+export { ambienteDeEstudio, luzDeBancada, luzesDeEstudio, sombrasSobDemanda };

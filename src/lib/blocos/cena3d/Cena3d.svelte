@@ -6,6 +6,7 @@
   import { exportacaoEmAndamento, registrarPreparacaoFigura } from '../../tikz/exportacao';
   import { carregarConteudo, carregarDisciplinas, carregarMontagem, carregarMotor, urlDoPoster } from './carga.ts';
   import CartaoEtapa from './CartaoEtapa.svelte';
+  import PalcoMockup from './PalcoMockup.svelte';
   import { chaveDoInstantaneo, obterInstantaneo } from './instantaneo.ts';
   import { instrucoesDaCamera } from './instrucoes.ts';
   import { disciplinasDe, nomesDasEtapas, tituloDaCena3d, type DadosCena3d } from './modelo.ts';
@@ -59,7 +60,9 @@
   const nomes = $derived(nomesDasEtapas(dados));
   const etapaAtual = $derived(Math.max(0, Math.min(nomes.length - 1, etapa)));
   const gira = $derived(apresentacao && dados.girar);
-  const temCena = $derived(!!dados.cena || !!dados.montagem);
+  // Cenas com o que o motor não desenha são mostradas pelo mockup; miniaturas e PDF ficam com a aproximação dele.
+  const usaPalco = $derived(!!dados.estudio && !estatico && !exportando);
+  const temCena = $derived((!!dados.cena || !!dados.montagem) && !usaPalco);
   const querViver = $derived(temCena && ativo && visivel && !estatico && !exportando && !semWebgl);
   const vivo = $derived(querViver && temVaga);
   const cena = $derived(dados.cena);
@@ -274,7 +277,7 @@
   data-etapa={etapaAtual}
   data-cena={dados.cena}
 >
-  {#if !posterPronto && !pronto && !imagemEstatica}
+  {#if !posterPronto && !pronto && !imagemEstatica && !usaPalco}
     <div class="vazio" aria-hidden="true"><span>{titulo}</span></div>
   {/if}
   {#if urlPoster && !imagemEstatica}
@@ -303,6 +306,10 @@
       ></canvas>
     {/key}
     <div class="pins" class:pronto bind:this={camadaPins}></div>
+  {/if}
+
+  {#if usaPalco && visivel && ativo}
+    <PalcoMockup estudio={dados.estudio!} etapa={etapaAtual} girar={gira} {projeto} reserva={reserva} />
   {/if}
 
   {#if cartaoVisivel && info}

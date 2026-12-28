@@ -21,6 +21,8 @@ import type {
 
 const ESCALA = 80;
 const MESA = 'opt-mesa';
+/** Os mesmos limites de `idPeca` no esquema do bloco. */
+const ID_DE_PECA = /^[a-z][a-z0-9-]{0,31}$/;
 /** Cena em branco: sem peças, com uma etapa em perspectiva. */
 export const montagemEmBranco = (nomeDaEtapa = 'Vista 1'): MontagemCena => ({
   pecas: [],
@@ -53,10 +55,31 @@ export function motorDeMontagem({ pecas, marcas, etapas }: MontagemCena): CenaMo
 }
 
 /** Cópia editável de uma cena pronta, com ids curtos e só os parâmetros fora do padrão. */
-export function montagemDeCena(cena: DefinicaoCena): MontagemCena {
-  const { objetos, marcas, etapas } = motorDeCena(cena);
-  const ids = new Map(objetos.map((o, i) => [o.id, `p${i + 1}`]));
+export const montagemDeCena = (cena: DefinicaoCena): MontagemCena => montagemDoMotor(motorDeCena(cena));
+
+/**
+ * O caminho inverso de `motorDeMontagem`. Ids que o deck aceita são mantidos; os demais viram p1, p2…
+ * Referências a peças que já não existem (âncoras, foco, parâmetros) são descartadas.
+ */
+export function montagemDoMotor({ objetos, marcas, etapas }: Omit<CenaMotor, 'horizonteFixo'>): MontagemCena {
+  const ids = new Map<string, string>();
+  const usados = new Set(objetos.map((o) => o.id).filter((id) => ID_DE_PECA.test(id)));
+  let numero = 0;
+  for (const { id } of objetos) {
+    let novo = id;
+    if (!ID_DE_PECA.test(id)) {
+      do novo = `p${++numero}`;
+      while (usados.has(novo));
+    }
+    ids.set(id, novo);
+  }
   const novoId = (id: string) => ids.get(id)!;
+  marcas = marcas.filter((m) => m.anchors.every((a) => ids.has(a.object)));
+  etapas = etapas.map((e) => ({
+    ...e,
+    ...(e.params && { params: Object.fromEntries(Object.entries(e.params).filter(([id]) => ids.has(id))) }),
+    ...(e.focus && { focus: e.focus.filter((id) => ids.has(id)) }),
+  }));
   return {
     pecas: objetos.map((o) => pecaDoObjeto(o, novoId(o.id))),
     marcas: marcas.map((m) => marcaDaMontagem(m, novoId)),
@@ -104,8 +127,11 @@ function pecaDoObjeto(o: ObjetoCena, id: string): PecaMontagem {
     ...(o.lean && { inclinaX: arredondar(o.lean) }),
     ...(o.bank && { inclinaY: arredondar(o.bank) }),
     ...(o.spin && { girando: true }),
-    ...(o.locked && !padrao.locked && { travada: true }),
+    ...(!!o.locked !== !!padrao.locked && { travada: !!o.locked }),
+    ...(o.hidden && { oculta: true }),
     ...(o.desenho && { desenho: o.desenho }),
+    // Só o nome do arquivo do projeto; endereços (data:, http:) não cabem no deck.
+    ...(o.imagem && !/[:/]/.test(o.imagem) && { imagem: o.imagem }),
     ...(params && { params }),
   };
 }

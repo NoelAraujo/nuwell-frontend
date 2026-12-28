@@ -204,6 +204,61 @@ const detects = (o) =>
     ?.optics?.(C.valuesOf(o), o)
     .some((el) => el.type === 'screen' || el.type === 'meter');
 
+// ---------- Circuito ----------
+/**
+ * Resolve o circuito da cena com o mesmo código do editor. Contínuo: ponto de operação (ou `tempo` segundos a partir
+ * do zero); com fonte alternada ou peça digital: transitório, medindo tensão eficaz e de pico.
+ * Devolve null se a cena não tem peças de circuito.
+ */
+function circuitOf(data, step, seconds) {
+  const view = data.steps.frames[step ?? data.steps.current ?? 0].values;
+  const pieces = [];
+  for (const { o, l, layer } of objectsOf(data)) {
+    const def = C.itemOf(o);
+    if (!def?.circuit || o.hidden || l.visible === false) continue;
+    const depth = ((data.layers.length - 1) / 2 - layer) * ((view[0] ?? 0) + 12) + (view[4 + layer] ?? 0);
+    const values = valuesAt(data, o, step);
+    const piece = C.buildPiece(o.id, def, values, o, C.objectMatrix(o, l, { depth }).matrix);
+    // Tipo, nome e valores são usados pelo comando `esquema`.
+    if (piece) pieces.push(Object.assign(piece, { type: o.fixture, name: o.name, defName: def.name, values }));
+  }
+  if (!pieces.length) return null;
+  const sim = C.createSim();
+  sim.load(pieces);
+  if (sim.error) fail('Não foi possível montar o circuito: ' + sim.error);
+  if (!sim.circuit) return { sim, pieces, mode: 'vazio' };
+  const digital = sim.netlist.elements.some((e) => ['TIMER555', 'GATE', 'FF', 'COUNTER'].includes(e.type));
+  if (seconds == null && !sim.fmax && !digital) {
+    sim.dc();
+    return { sim, pieces, mode: 'dc' };
+  }
+  const total = seconds ?? (sim.fmax ? 10 / sim.fmax : 2);
+  const count = 2000,
+    half = count / 2,
+    measured = new Map(),
+    elements = new Map(); // chave → corrente eficaz² e potência média
+  for (let n = 0; n < count; n++) {
+    sim.advance(total / count);
+    // Eficaz e pico da segunda metade, depois do transitório de partida.
+    if (n < half) continue;
+    for (const net of new Set(Object.values(sim.netlist.nets))) {
+      const v = sim.circuit.voltage(net),
+        m = measured.get(net) || { square: 0, peak: 0 };
+      m.square += (v * v) / half;
+      m.peak = Math.max(m.peak, Math.abs(v));
+      measured.set(net, m);
+    }
+    for (const { key } of sim.netlist.elements) {
+      const i = sim.circuit.current(key),
+        e = elements.get(key) || { square: 0, power: 0 };
+      e.square += (i * i) / half;
+      e.power += sim.circuit.power(key) / half;
+      elements.set(key, e);
+    }
+  }
+  return { sim, pieces, mode: 'tran', total, measured, elements };
+}
+
 // ---------- Texto ----------
 const describe = (p) =>
   p.options
@@ -415,6 +470,99 @@ const commands = {
       console.log(`${o.name}:` + (text.trim() ? '\n' + text : ' sem leituras'));
     }
   },
+  circuito({ pos, opts }) {
+    const usage = 'circuito ARQUIVO [--etapa N] [--tempo SEGUNDOS]';
+    const data = load(need(pos[0], usage));
+    const step = opts.etapa != null ? stepOf(data, opts.etapa) : null;
+    const seconds = opts.tempo != null ? valueOf({ key: 'tempo', min: 1e-9, max: 100, value: 1 }, opts.tempo) : null;
+    const run = circuitOf(data, step, seconds);
+    if (!run) fail('A cena não tem peças de eletrônica. Veja: formas3d.mjs catalogo eletronica');
+    const { sim, pieces, mode, measured, elements, total } = run;
+    console.log(step != null ? `Etapa ${step + 1} (${data.steps.frames[step].name})` : 'Cena');
+    if (mode === 'vazio') return console.log('Nenhum elemento elétrico.');
+    console.log(
+      mode === 'dc'
+        ? 'Ponto de operação em corrente contínua.'
+        : `Transitório: valores em t = ${C.num(total, 3)} s a partir do repouso; eficaz e pico na segunda metade.`,
+    );
+    const names = new Map(objectsOf(data).map(({ o }) => [o.id, o.name]));
+    // Nomes repetidos recebem o número do objeto na listagem.
+    const all = objectsOf(data).map(({ o }) => o.name);
+    objectsOf(data).forEach(({ o }, i) => {
+      if (all.filter((n) => n === o.name).length > 1) names.set(o.id, `${o.name} #${i + 1}`);
+    });
+    const nets = new Map();
+    for (const p of pieces)
+      for (const terminal of Object.keys(p.terminals)) {
+        const net = sim.netlist.nets[`${p.id}.${terminal}`];
+        if (!nets.has(net)) nets.set(net, []);
+        nets.get(net).push(`${names.get(p.id)}.${terminal}`);
+      }
+    // Fugas numéricas do solver aparecem como zero.
+    const clean = (x) => (Math.abs(x) < 1e-8 ? 0 : x);
+    console.log('Nós:');
+    [...nets].forEach(([net, members], i) => {
+      const m = measured?.get(net);
+      console.log(
+        `  N${i + 1} = ${C.num(sim.circuit.voltage(net), 4)} V${m ? ` (eficaz ${C.num(Math.sqrt(m.square), 3)}, pico ${C.num(m.peak, 3)})` : ''} · ` +
+          members.join(', ') +
+          (members.length === 1 ? '  [solto]' : ''),
+      );
+    });
+    console.log('Elementos:');
+    const burnt = new Set(sim.burnt);
+    // No transitório: corrente agora, corrente eficaz e potência média da segunda metade.
+    const amps = (key) => {
+      const rms = elements?.get(key) ? `, eficaz ${C.num(clean(Math.sqrt(elements.get(key).square)) * 1000, 4)} mA` : '';
+      return `I = ${C.num(clean(sim.circuit.current(key)) * 1000, 4)} mA${rms}`;
+    };
+    for (const p of pieces) {
+      if (p.wire) continue;
+      for (const el of p.elements) {
+        const key = `${p.id}:${el.id}`,
+          power = elements?.get(key)?.power ?? sim.circuit.power(key);
+        console.log(
+          `  ${names.get(p.id)} · ${el.id} (${el.type}): ${amps(key)}, P = ${C.num(clean(power) * 1000, 4)} mW${burnt.has(key) ? '  QUEIMADO' : ''}`,
+        );
+      }
+    }
+    const wires = pieces.filter((p) => p.wire);
+    if (wires.length) console.log('Fios:');
+    for (const p of wires) console.log(`  ${names.get(p.id)}: ${amps(`${p.id}:${p.elements[0]?.id}`)}`);
+    let header = false;
+    for (const { o } of objectsOf(data)) {
+      const def = C.itemOf(o),
+        state = sim.stateOf(o.id);
+      if (!def?.circuit || !def.readings || !state?.linked) continue;
+      if (!header) console.log('Leituras:');
+      header = true;
+      for (const [name, value] of def.readings(valuesAt(data, o, step), state))
+        console.log(`  ${names.get(o.id)} · ${name}: ${value}`);
+    }
+    const warn = { short: 'curto ou fonte no limite de corrente', open: 'fonte de corrente sem carga', unstable: 'não convergiu', floating: 'há nós sem caminho ao terra' };
+    for (const type of new Set(sim.warnings.map((w) => w.type))) console.log('Aviso: ' + (warn[type] || type));
+  },
+  esquema({ pos, opts }) {
+    const usage = 'esquema ARQUIVO [--saida ARQUIVO.svg] [--etapa N] [--valores] [--tema claro|escuro] [--tempo S]';
+    const data = load(need(pos[0], usage));
+    const step = opts.etapa != null ? stepOf(data, opts.etapa) : null;
+    const seconds = opts.tempo != null ? valueOf({ key: 'tempo', min: 1e-9, max: 100, value: 1 }, opts.tempo) : null;
+    const tema = opts.tema ?? 'claro';
+    if (!['claro', 'escuro'].includes(tema)) fail('--tema aceita claro ou escuro');
+    const run = circuitOf(data, step, seconds);
+    if (!run) fail('A cena não tem peças de eletrônica. Veja: formas3d.mjs catalogo eletronica');
+    const { sim, pieces } = run;
+    for (const p of pieces) if (p.type === 'elx-rele') p.state = sim.stateOf(p.id);
+    const model = C.montarEsquema(pieces);
+    const svg = C.desenharEsquema(model, {
+      tema,
+      valores: opts.valores ? (id) => sim.stateOf(id) : null,
+      titulo: jsonPath(pos[0]).replace(/^.*[\\/]|\.json$/g, ''),
+    });
+    const target = typeof opts.saida === 'string' ? opts.saida : jsonPath(pos[0]).replace(/\.json$/, '.svg');
+    writeFileSync(target, svg + '\n');
+    console.log(`Diagrama ${target}: ${model.units.length} símbolos.`);
+  },
   adicionar({ pos, opts, sets }) {
     const usage = 'adicionar ARQUIVO PECA [chave=valor ...]';
     const file = need(pos[0], usage),
@@ -521,6 +669,11 @@ Abra no editor: mockups/formas-3d/index.html?cena=CAMINHO/ARQUIVO (relativo ao i
         Com --etapa, só naquela etapa; a transição entre etapas interpola o valor.
   feixe ARQUIVO [--etapa N]             Caminho da luz de cada fonte (fonte → peça: evento, θ, mm, mW)
         e as leituras das peças de detecção (anteparo, medidor). Usa o mesmo traçador do editor.
+  circuito ARQUIVO [--etapa N] [--tempo S]
+        Nós, tensões, correntes, potências e leituras das peças de eletrônica. Contínuo: ponto de operação;
+        com fonte alternada ou peça digital (ou --tempo): transitório a partir do repouso.
+  esquema ARQUIVO [--saida F.svg] [--etapa N] [--valores] [--tema claro|escuro]
+        O mesmo circuito como diagrama eletrônico convencional (SVG). --valores escreve tensões e correntes.
   adicionar ARQUIVO PECA [k=v ...]      Nova peça na cena
   remover ARQUIVO OBJETO
   etapa ARQUIVO listar | adicionar NOME | alterar N | remover N

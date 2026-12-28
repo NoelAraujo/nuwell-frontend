@@ -41,7 +41,7 @@
   font-weight: 500;
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 #outline .node:hover {
   background: var(--hover);
@@ -118,7 +118,7 @@
   width: 28px;
   height: 28px;
   flex: none;
-  border-radius: 5px;
+  border-radius: var(--radius);
   background: var(--ground);
   box-shadow: 0 0 0 1px var(--line);
 }
@@ -128,7 +128,7 @@
   width: 28px;
   height: 28px;
   flex: none;
-  border-radius: 5px;
+  border-radius: var(--radius);
   font-size: 19px;
   color: #ffdb91;
   background: #171938;
@@ -213,7 +213,7 @@
   font-weight: 650;
   color: var(--accent-ink);
   background: var(--accent-soft);
-  border-radius: 5px;
+  border-radius: var(--radius);
   pointer-events: none;
 }
 
@@ -245,7 +245,7 @@
   overflow: hidden;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
 #addSearch {

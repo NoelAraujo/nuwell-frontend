@@ -2,6 +2,7 @@ import { $ } from '../core/dom.js';
 import { commit } from '../core/history.js';
 import { select } from '../core/selection.js';
 import { activeLayer, editor, isLocked } from '../core/state.js';
+import { beginPlug } from '../circuits/ui.js';
 import { beginSnap } from '../optics/ui.js';
 import { snap } from './arrange.js';
 import { addSolid, selectedSolid, syncInspector } from './inspector.js';
@@ -14,13 +15,17 @@ function dragSolid(e, el, i, o) {
     feedback('A trajetória controla a posição deste objeto', true);
     return;
   }
-  const local = (event) => editor.engine.local(event, i, o.lift + o.size3 / 2);
+  // O plano do arraste não muda se o encaixe na protoboard ajustar a elevação.
+  const height = o.lift + o.size3 / 2;
+  const local = (event) => editor.engine.local(event, i, height);
   const start = local(e),
     x = o.x,
     y = o.y;
   const limit = (n) => Math.max(-450, Math.min(450, snap(n)));
   // Peças ópticas encaixam no feixe (Alt solta).
   const magnet = beginSnap(o, i);
+  // Peças de circuito encaixam terminais e os fios ligados acompanham (Alt solta).
+  const plug = beginPlug(o, i);
   trackTransfer(
     e,
     el,
@@ -30,6 +35,7 @@ function dragSolid(e, el, i, o) {
       o.x = limit(x + a - start[0]);
       o.y = limit(y + b - start[1]);
       magnet?.update(event.altKey);
+      plug?.update(event.altKey);
       editor.engine.update(editor.cameraProjection);
       syncInspector();
     },
@@ -37,6 +43,7 @@ function dragSolid(e, el, i, o) {
       o.x = x;
       o.y = y;
       magnet?.reset();
+      plug?.reset();
       editor.engine.update(editor.cameraProjection);
       syncInspector();
     },

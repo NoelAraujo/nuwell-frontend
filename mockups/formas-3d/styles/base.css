@@ -17,7 +17,7 @@
   --accent-ink: #4533a5;
   --accent-soft: #eeebff;
   --danger: #a82f40;
-  --radius: 8px;
+  --radius: var(--radius-control, 8px);
   --shadow: 0 10px 30px #17203926;
 }
 body {
@@ -153,7 +153,7 @@ textarea {
   padding: 5px 8px;
   background: var(--panel);
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 input[type='range'] {
   display: block;
@@ -174,7 +174,7 @@ input[type='color'] {
   padding: 2px;
   background: var(--panel);
   border: 1px solid var(--line-strong);
-  border-radius: 5px;
+  border-radius: var(--radius);
   cursor: pointer;
   flex: none;
 }

@@ -2202,6 +2202,8 @@ def montar_cena3d(args, atual=None):
     if args.arquivo:
         dados["montagem"] = ler_json(ler_texto(args.arquivo))
         dados.pop("cena", None)
+    if args.arquivo or args.cena:
+        dados.pop("estudio", None)
     if args.cena:
         dados["cena"] = args.cena
         if not args.arquivo:

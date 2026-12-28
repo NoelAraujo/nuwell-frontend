@@ -3,7 +3,6 @@ import { T } from '../three.js';
 import { itemOf } from '../catalog/registro.js';
 import { mountItem, type PecaMontada } from '../catalog/mount.js';
 import type { ObjetoCena } from '../tipos.ts';
-import type { Transformacao, Transformacoes } from './contrato.ts';
 import { liberarArvore } from './liberar.ts';
 
 /** Quanto a montagem pode ocupar o quadro antes de ceder a vez ao navegador. */
@@ -24,13 +23,6 @@ export interface Pecas {
   animar(agora: number): boolean;
   /** Refaz uma peça depois de mudar seus parâmetros. */
   refazer(id: string): void;
-  posicionar(o: ObjetoCena): void;
-  /** Aplica lugar, tamanho e giro (campos da montagem) a várias peças, sem refazê-las. */
-  transformar(mudancas: Transformacoes): void;
-  /** Valores atuais, nos campos da montagem. */
-  transformacoes(ids: string[]): Transformacoes;
-  /** Relógios das peças: quem refaz a cena os passa à seguinte para as animações não recomeçarem. */
-  relogios: Map<string, number>;
   limpar(): void;
 }
 
@@ -38,21 +30,11 @@ export interface Pecas {
 const VELOCIDADE_DO_GIRO = 0.7;
 const menosMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function aplicarMudanca(o: ObjetoCena, m: Transformacao) {
-  if (m.x !== undefined) o.x = m.x;
-  if (m.y !== undefined) o.y = -m.y;
-  if (m.altura !== undefined) o.lift = m.altura;
-  if (m.tamanho !== undefined) o.size3 = m.tamanho;
-  if (m.giro !== undefined) o.turn = m.giro;
-  if (m.inclinaX !== undefined) o.lean = m.inclinaX;
-  if (m.inclinaY !== undefined) o.bank = m.inclinaY;
-}
-
 /** As peças de uma cena, num grupo. Cada instância tem os seus relógios: os ids se repetem entre cenas. */
-export function criarPecas(grupo: Group, relogiosAnteriores?: Map<string, number>): Pecas {
+export function criarPecas(grupo: Group): Pecas {
   const solids = new Map<string, Group>();
   const objetos = new Map<string, ObjetoCena>();
-  const relogios = new Map<string, number>(relogiosAnteriores);
+  const relogios = new Map<string, number>();
   const camada = { visible: true };
 
   function posicionar(o: ObjetoCena) {
@@ -81,7 +63,6 @@ export function criarPecas(grupo: Group, relogiosAnteriores?: Map<string, number
   return {
     solids,
     objetos,
-    relogios,
     async montar(lista, { cancelado, ceder }) {
       let inicio = performance.now();
       for (const o of lista) {
@@ -107,23 +88,6 @@ export function criarPecas(grupo: Group, relogiosAnteriores?: Map<string, number
     },
     refazer(id) {
       (solids.get(id)?.userData.item as PecaMontada | undefined)?.refresh();
-    },
-    posicionar,
-    transformar(mudancas) {
-      for (const [id, m] of Object.entries(mudancas)) {
-        const o = objetos.get(id);
-        if (!o) continue;
-        aplicarMudanca(o, m);
-        posicionar(o);
-      }
-    },
-    transformacoes(ids) {
-      const saida: Transformacoes = {};
-      for (const id of ids) {
-        const o = objetos.get(id);
-        if (o) saida[id] = { x: o.x, y: -o.y, altura: o.lift, tamanho: o.size3, giro: o.turn };
-      }
-      return saida;
     },
     limpar() {
       liberarArvore(grupo);

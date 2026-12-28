@@ -116,6 +116,8 @@ export const ESQUEMA_DADOS_CENA3D = objeto({
     ['pecas', 'marcas', 'etapas'],
   ),
   titulo: texto(240),
+  /** A cena inteira do editor de formas 3D, quando o motor do slide não a desenha (camadas, gráficos, diagrama...). */
+  estudio: mapa,
   etapa: etapaIndice,
   porEtapas: logico,
   notas: logico,

@@ -1,9 +1,3 @@
-.launcher {
-  display: grid;
-  place-items: center;
-  height: 100dvh;
-  background: #eef0f5;
-}
 #studio {
   container: studio / size;
   width: min(1360px, calc(100vw - 48px));
@@ -16,7 +10,7 @@
   resize: both;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius);
   color: inherit;
   box-shadow: 0 24px 84px #17203938;
 }

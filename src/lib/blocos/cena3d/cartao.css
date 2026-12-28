@@ -9,7 +9,7 @@
   color: #1c2540;
   background: rgb(255 255 255 / 0.97);
   border: 1px solid #c9d1e4;
-  border-radius: 14px;
+  border-radius: var(--radius-control);
   box-shadow: 0 8px 28px #10275433;
   font-size: calc(clamp(14px, 2.6cqmin, 28px) * var(--deck-slide-content-scale, 1) * var(--deck-content-scale, 1));
   line-height: 1.45;
@@ -45,7 +45,7 @@
   font-variant-numeric: tabular-nums;
   color: #2c3f9c;
   background: #e6eaff;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 .cena3d-cartao-corpo {
   display: flex;
@@ -58,7 +58,7 @@
   text-align: center;
   background: #f5f7fb;
   border: 1px solid #dde3ef;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
 }
 .cena3d-cartao-ondas svg {
   width: 6.6em;

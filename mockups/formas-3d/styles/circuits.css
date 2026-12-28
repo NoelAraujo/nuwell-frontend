@@ -1,0 +1,54 @@
+/* Bancada de eletrônica: controles da simulação sobre a cena. */
+#simBar {
+  position: absolute;
+  bottom: 34px;
+  left: 10px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  max-width: calc(100% - 20px);
+  padding: 5px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+#simBar[hidden],
+#simBar [hidden],
+.editing #simBar,
+.apresentar #simBar {
+  display: none;
+}
+#simBar select {
+  width: auto;
+}
+#wireTool[aria-pressed='true'] {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+#simStatus {
+  padding: 0 6px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+#simWarning {
+  padding: 0 6px;
+  font-weight: 600;
+  color: var(--danger);
+}
+#stage.wiring canvas#viewport,
+.wiring #viewport {
+  cursor: crosshair !important;
+}
+#addWireTool {
+  width: 100%;
+}
+/* A barra da simulação fica embaixo; o cartão da etapa sobe para não ficar atrás dela. */
+#stage:has(#simBar:not([hidden])) #stepNote {
+  bottom: 128px;
+}

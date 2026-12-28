@@ -1,5 +1,6 @@
 import { activeLayer, editor, isLocked } from '../core/state.js';
 import { selection } from '../core/selection.js';
+import { isWiring } from '../circuits/ui.js';
 import { marking } from '../objects/bench.js';
 import { isAiming, isOptical, sceneHasLight } from '../optics/ui.js';
 import { extraSelection } from './orbit.js';
@@ -14,6 +15,7 @@ function message() {
   // A barra da marcação já traz a instrução.
   if (marking) return '';
   if (extraSelection.size) return 'Setas movem todos · Shift + clique inclui ou remove';
+  if (isWiring()) return 'Clique em um terminal e depois em outro · Esc encerra';
   if (isAiming()) return 'Clique na peça que deve receber a luz · Esc cancela';
   const { kind, id } = selection();
   if (

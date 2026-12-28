@@ -1,18 +1,10 @@
 import { T } from '../three.js';
-import { itemOf, valuesOf } from '../catalog/registro.js';
 import { makeOptics } from '../optics/system.js';
+import { makeCircuits } from '../circuits/system.js';
 import { aplicarFoco } from '../foco.js';
-import { interpolarVista, suavizar } from '../vista.js';
-import type { CenaMotor, EtapaMontagem, EtapaMotor, Valores } from '../tipos.ts';
-import type { Alvo, ModoDoPalco, MotorCena3d, OpcoesMotorCena3d, Transformacoes } from './contrato.ts';
-import {
-  aplicarEnquadramento,
-  completarVista,
-  deslocamentoParaCentralizar,
-  enquadrar,
-  projetar,
-  type VistaMotor,
-} from './enquadramento.ts';
+import type { CenaMotor, EtapaMotor } from '../tipos.ts';
+import type { MotorCena3d, OpcoesMotorCena3d } from './contrato.ts';
+import { aplicarEnquadramento, completarVista, enquadrar, type VistaMotor } from './enquadramento.ts';
 import { criarEtapas } from './etapas.ts';
 import { criarCamera } from './camera.ts';
 import { ligarGestos } from './gestos.ts';
@@ -21,22 +13,12 @@ import { ceder, criarLaco } from './laco.ts';
 import { criarMarcas, type EstadoDoPalco } from './marcas.ts';
 import { criarPecas } from './pecas.ts';
 import { criarPalco } from './renderizador.ts';
-import { criarSelecao } from './selecao.ts';
 import { ligarTeclado } from './teclado.ts';
-import {
-  clonarCena,
-  descartar,
-  idsDasPecas,
-  indicesDasMarcas,
-  vistaDaMontagem,
-  vistaParaMontagem,
-  type Viva,
-} from './viva.ts';
+import { clonarCena, descartar, type Viva } from './viva.ts';
 
 const RAZAO_MAXIMA = 2;
 const RAZAO_MINIMA = 0.25;
 const VISTA_PADRAO = [0, -28, 64, 100, 0, 0, 0, 0];
-const DURACAO_DE_CENTRALIZAR_MS = 320;
 const menosMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
@@ -51,11 +33,6 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
 
   /** A cena visível. Uma nova é montada fora dela e entra de uma vez, para não piscar nem perder gestos. */
   let viva: Viva | null = null;
-  /** Mudanças de lugar feitas enquanto a nova versão se monta: valem também nela. */
-  let ajustes: Transformacoes = {};
-  let montando = false;
-  let destaque: Alvo[] = [];
-  let modo: ModoDoPalco = 'escolher';
   let vista: VistaMotor = completarVista(VISTA_PADRAO);
   let foco: string[] | null = null;
   let girar = opcoes.girar;
@@ -67,7 +44,6 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
   let pronto: Promise<void> = Promise.resolve();
   let medidas = { largura: 0, altura: 0, razao: 0 };
   let ampliacao = 1;
-  let cancelarVista: (() => void) | null = null;
   const tarefas = new Set<(ms: number) => boolean>();
   const semPecas = new Map();
   const solids = () => viva?.pecas.solids ?? semPecas;
@@ -75,12 +51,12 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
 
   const marcas = criarMarcas(palco.scene, camera, solids, camadaPins);
   const laco = criarLaco(pintar, naPagina);
-  const selecao = criarSelecao(camera, root, solids, () => medidas, laco.invalidar);
 
   function refazer(id: string) {
     if (!viva) return;
     viva.pecas.refazer(id);
     viva.optica?.redeliver(id);
+    viva.circuito?.redeliver(id);
     const holder = viva.pecas.solids.get(id);
     if (foco && holder) aplicarFoco(new Map([[id, holder]]), foco);
   }
@@ -152,8 +128,9 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
     ampliacao = quadro.ampliacao;
     root.updateMatrixWorld(true);
     viva?.optica?.sync();
-    selecao.acompanhar();
+    if (viva?.circuito?.sync(ms)) movimento = true;
     if (marcas.pintar(ms, estadoDoPalco(largura, altura))) movimento = true;
+    palco.sombrear(root);
     renderer.render(palco.scene, camera);
     return movimento;
   }
@@ -162,27 +139,16 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
   }
   const pintarAgora = () => medir() && desenhar(performance.now(), medidas.largura, medidas.altura);
 
-  function aplicarDestaque() {
-    selecao.destacar(idsDasPecas(destaque));
-    marcas.destacar(indicesDasMarcas(destaque));
-  }
-
   /** Põe a cena pronta no lugar da anterior, no mesmo instante. */
-  function trocar(nova: Viva, indice: number, manterCamera: boolean) {
+  function trocar(nova: Viva, indice: number) {
     const antiga = viva;
     etapas.parar();
-    cancelarVista?.();
     tarefas.clear();
     if (antiga) descartar(antiga);
-    selecao.liberar();
     root.add(nova.grupo);
     viva = nova;
-    montando = false;
     const etapa = nova.cena.etapas[Math.min(indice, nova.cena.etapas.length - 1)];
-    if (!(manterCamera && etapas.cameraDoUsuario() && indice === etapas.atual())) {
-      vista = completarVista(etapa?.values ?? VISTA_PADRAO);
-      etapas.prenderCamera();
-    }
+    vista = completarVista(etapa?.values ?? VISTA_PADRAO);
     marcas.reconstruir(nova.cena.marcas);
     nova.optica = makeOptics({
       root,
@@ -191,18 +157,21 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
       invalidate: laco.invalidar,
       layers: () => [{ objects: nova.cena.objetos, visible: true }],
     });
+    nova.circuito = makeCircuits({
+      root,
+      solids: nova.pecas.solids,
+      invalidate: laco.invalidar,
+      layers: () => [{ objects: nova.cena.objetos, visible: true }],
+    });
     foco = etapa?.focus?.length ? etapa.focus : null;
     aplicarFoco(nova.pecas.solids, foco);
-    nova.pecas.transformar(ajustes);
-    ajustes = {};
-    aplicarDestaque();
     etapas.definirAtual(Math.max(0, indice));
     reserva.atual = reserva.alvo;
     pintarAgora();
     laco.invalidar();
   }
 
-  async function montar(nova: CenaMotor, indice: number, minha: number, manterCamera: boolean) {
+  async function montar(nova: CenaMotor, indice: number, minha: number) {
     const cena = clonarCena(nova);
     const etapa = cena.etapas[Math.min(indice, cena.etapas.length - 1)];
     for (const [id, params] of Object.entries(etapa?.params ?? {})) {
@@ -210,10 +179,10 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
       if (objeto) objeto.params = { ...params };
     }
     const grupo = new T.Group();
-    const pecas = criarPecas(grupo, manterCamera ? viva?.pecas.relogios : undefined);
+    const pecas = criarPecas(grupo);
     await pecas.montar(cena.objetos, { cancelado: () => minha !== geracao, ceder });
     if (minha !== geracao) return descartar({ grupo, optica: null });
-    trocar({ cena, grupo, pecas, optica: null }, indice, manterCamera);
+    trocar({ cena, grupo, pecas, optica: null }, indice);
   }
 
   /** Espera a montagem atual. Devolve false se outra cena entrou no lugar ou se o motor foi destruído. */
@@ -222,55 +191,8 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
     await pronto;
     return !destruido && minha === geracao;
   }
-  const quandoPronto = async (fn: () => void) => {
-    if (await aguardarMontagem()) fn();
-  };
-
-  /** Leva a câmera à vista em `duracaoMs`. É um gesto do usuário: uma edição seguinte não a desfaz. */
-  function levarCamera(para: VistaMotor, duracaoMs: number) {
-    cancelarVista?.();
-    cancelarVista = null;
-    etapas.soltarCamera();
-    if (duracaoMs <= 0 || menosMovimento() || !naPagina()) {
-      vista = para;
-      laco.invalidar();
-      return;
-    }
-    const de = vista.slice();
-    let inicio: number | null = null;
-    cancelarVista = agendar((ms) => {
-      inicio ??= ms;
-      const t = Math.min(1, (ms - inicio) / duracaoMs);
-      vista = interpolarVista(de, para, suavizar(t));
-      return t < 1;
-    });
-  }
-  function assumirCamera() {
-    cancelarVista?.();
-    cancelarVista = null;
-    etapas.soltarCamera();
-  }
-
-  function centroDe(id?: string) {
-    const caixa = new T.Box3();
-    for (const [outro, holder] of solids()) if (holder.visible && (!id || id === outro)) caixa.expandByObject(holder);
-    return caixa.isEmpty() ? null : caixa.getCenter(new T.Vector3());
-  }
-  function centralizar(id?: string) {
-    const centro = centroDe(id);
-    if (!viva || !centro || !medidas.largura) return;
-    const alvo = vista.slice();
-    const { x, y } = projetar(camera, centro, medidas.largura, medidas.altura);
-    [alvo[6], alvo[7]] = deslocamentoParaCentralizar(vista, { x, y }, medidas.largura, medidas.altura, reserva.atual);
-    levarCamera(alvo, DURACAO_DE_CENTRALIZAR_MS);
-  }
-
-  function transformar(mudancas: Transformacoes) {
-    if (montando) for (const [id, m] of Object.entries(mudancas)) ajustes[id] = { ...ajustes[id], ...m };
-    if (!viva) return;
-    viva.pecas.transformar(mudancas);
-    laco.invalidar();
-  }
+  /** O usuário pegou a câmera: a transição da etapa segue só com as peças. */
+  const assumirCamera = () => etapas.soltarCamera();
 
   const observadorDeTamanho = new ResizeObserver(() => laco.invalidar());
   observadorDeTamanho.observe(canvas);
@@ -282,25 +204,11 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
   const aoMudarAba = () => laco.invalidar();
   document.addEventListener('visibilitychange', aoMudarAba);
 
-  const estudio = !!(
-    opcoes.aoEscolher ||
-    opcoes.aoTransformar ||
-    opcoes.aoAncorar ||
-    opcoes.aoAbrirMenu ||
-    opcoes.aoAbrirPeca
-  );
   const atualizarInteracao = () => {
-    canvas.style.touchAction = girar || estudio ? 'none' : '';
+    canvas.style.touchAction = girar ? 'none' : '';
     canvas.tabIndex = girar ? 0 : -1;
-    canvas.style.cursor = modo === 'ancorar' ? 'crosshair' : '';
   };
   atualizarInteracao();
-  const alvosEm = (x: number, y: number): Alvo[] => [
-    ...marcas
-      .acertar(x, y, estadoDoPalco(medidas.largura, medidas.altura))
-      .map((indice) => ({ tipo: 'marca' as const, indice })),
-    ...selecao.pecasEm(x, y).map((id) => ({ tipo: 'peca' as const, id })),
-  ];
   const comandos = {
     canvas,
     camera: criarCamera({
@@ -314,36 +222,13 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
     aoAssumirCamera: assumirCamera,
     restaurar: () => void etapas.ir(etapas.atual(), menosMovimento() ? 0 : 450),
   };
-  const desligarTeclado = ligarTeclado({ ...comandos, aposClique: estudio });
-  const desligarGestos = ligarGestos({
-    ...comandos,
-    palco: () => medidas,
-    ...(estudio && {
-      estudio: {
-        aoEscolher: opcoes.aoEscolher,
-        aoTransformar: opcoes.aoTransformar,
-        aoAncorar: opcoes.aoAncorar,
-        aoAbrirMenu: opcoes.aoAbrirMenu,
-        aoAbrirPeca: opcoes.aoAbrirPeca,
-        modo: () => modo,
-        alvosEm,
-        pecaEm: (x: number, y: number) => selecao.pecasEm(x, y)[0] ?? null,
-        pontoEm: selecao.pontoEm,
-        planoEm: selecao.planoEm,
-        bloqueada: (id: string) => !!viva?.pecas.objetos.get(id)?.locked,
-        pecasDoGesto: opcoes.pecasDoGesto ?? ((id: string) => [id]),
-        valores: (ids: string[]) => viva?.pecas.transformacoes(ids) ?? {},
-        aplicar: transformar,
-      },
-    }),
-  });
+  const desligarTeclado = ligarTeclado(comandos);
+  const desligarGestos = ligarGestos({ ...comandos, palco: () => medidas });
 
   return {
-    carregar(nova, indice, { manterCamera = false } = {}) {
+    carregar(nova, indice) {
       const minha = ++geracao;
-      montando = true;
-      ajustes = {};
-      pronto = montar(nova, indice, minha, manterCamera);
+      pronto = montar(nova, indice, minha);
       return pronto;
     },
     async irPara(indice, duracaoMs) {
@@ -353,35 +238,9 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
       laco.invalidar();
       if (instantaneo) pintarAgora();
     },
-    definirParametros(id, params: Valores) {
-      void quandoPronto(() => {
-        const objeto = viva?.pecas.objetos.get(id);
-        if (!objeto) return;
-        objeto.params = { ...objeto.params, ...params };
-        refazer(id);
-        laco.invalidar();
-      });
-    },
-    transformar,
-    definirModo(novo) {
-      modo = novo;
-      atualizarInteracao();
-    },
     definirGirar(novo) {
       girar = novo;
       atualizarInteracao();
-    },
-    destacar(alvos) {
-      destaque = alvos;
-      aplicarDestaque();
-    },
-    mostrarVista: (nova: EtapaMontagem['vista'], duracaoMs) => levarCamera(vistaDaMontagem(nova), duracaoMs),
-    centralizar,
-    vista: () => vistaParaMontagem(vista),
-    leituras(id) {
-      const objeto = viva?.pecas.objetos.get(id);
-      const definicao = itemOf(objeto);
-      return objeto && definicao?.readings ? definicao.readings(valuesOf(objeto), viva?.optica?.lightOf(id)) : [];
     },
     async capturar(largura, altura) {
       // Outra cena pode entrar durante a espera: a foto é sempre de uma cena completa.
@@ -424,7 +283,6 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
       if (viva) descartar(viva);
       viva = null;
       marcas.liberar();
-      selecao.liberar();
       palco.liberar();
     },
   };

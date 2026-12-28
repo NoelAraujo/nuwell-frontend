@@ -1,4 +1,5 @@
 import { $ } from '../core/dom.js';
+import { clearSpot, plugNew } from '../circuits/ui.js';
 import { commit } from '../core/history.js';
 import { activeLayer, editor } from '../core/state.js';
 import { addSolid, selectedSolid } from '../objects/inspector.js';
@@ -75,7 +76,8 @@ function makeField(p) {
 }
 /** Leituras da peça, com a luz que chegou nela. Só mexe em #itemReadings. */
 function showReadings(o, def, values) {
-  const readings = def.readings?.(values, editor.engine.optics?.lightOf(o.id)) || [];
+  const received = def.circuit ? editor.engine.circuits?.stateOf(o.id) : editor.engine.optics?.lightOf(o.id);
+  const readings = def.readings?.(values, received) || [];
   $('itemReadings').hidden = !readings.length;
   $('itemReadings').replaceChildren(
     ...readings.flatMap(([name, value]) => {
@@ -83,6 +85,7 @@ function showReadings(o, def, values) {
         dd = document.createElement('dd');
       dt.textContent = name;
       dd.textContent = value;
+      dd.classList.toggle('multilinha', String(value).includes('\n'));
       return [dt, dd];
     }),
   );
@@ -130,7 +133,12 @@ function addItem(def) {
     editor.view[3] = Math.max(editor.view[3], 135);
     editor.timeline.update();
   }
-  addSolid(makeItem(def.id, { x: [0, -130, 130, -260, 260][count % 5], y: count >= 5 ? -110 : 0 }));
+  // Peças de circuito entram na grade de 25 mm dos terminais, sem encostar na vizinha.
+  const columns = def.circuit ? [0, -150, 150, -300, 300] : [0, -130, 130, -260, 260];
+  const item = makeItem(def.id, { x: columns[count % 5], y: count >= 5 ? (def.circuit ? -125 : -110) : 0 });
+  // Com uma protoboard na cena, a peça já nasce encaixada nela.
+  const plugged = plugNew(item, editor.layerIndex);
+  addSolid(item, plugged ? null : () => clearSpot(item, editor.layerIndex));
   // Peça óptica nova entra direto no feixe, se já houver luz na cena (espelhos a 45°).
   if (def.optics && !def.optics(valuesOf({ fixture: def.id })).some((e) => e.type === 'source')) {
     editor.engine.optics?.traceNow();
@@ -200,6 +208,19 @@ function setupCatalog() {
     return b;
   });
   $('subjects').append(...filters);
+  // As leituras elétricas mudam com o tempo: no máximo cinco atualizações por segundo.
+  let shownAt = 0,
+    pending = 0;
+  const refreshReadings = () => {
+    pending = 0;
+    shownAt = performance.now();
+    const o = selectedSolid(),
+      def = itemOf(o);
+    if (def?.circuit && def.readings && !$('item').hidden) showReadings(o, def, valuesOf(o));
+  };
+  editor.engine.circuits.onFrame(() => {
+    if (!pending) pending = setTimeout(refreshReadings, Math.max(0, shownAt + 200 - performance.now()));
+  });
   // A luz muda sem que o painel seja reconstruído: só as leituras são atualizadas.
   editor.engine.optics.onTrace(() => {
     const o = selectedSolid(),

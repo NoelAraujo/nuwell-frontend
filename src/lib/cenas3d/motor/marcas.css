@@ -55,9 +55,3 @@
 .cena3d-guia[hidden] {
   display: none;
 }
-.cena3d-pin--destacado {
-  border-color: #4c6ef5;
-  box-shadow:
-    0 0 0 2px #4c6ef5,
-    0 4px 14px #10275440;
-}

@@ -16,18 +16,16 @@ export interface OpcoesTeclado {
   camera: Camera;
   vista: () => VistaMotor;
   girar: () => boolean;
-  /**
-   * As teclas valem também depois de clicar na cena. Fora do estúdio, não: quem arrasta a cena durante a aula espera
-   * que as setas e o passador continuem trocando de slide. Lá, só quem chegou pelo Tab gira com o teclado.
-   */
-  aposClique: boolean;
   /** O teclado passou a comandar a câmera. */
   aoAssumirCamera: () => void;
   /** Home: volta à vista da etapa. */
   restaurar: () => void;
 }
 
-/** Setas giram, Shift+setas deslocam, + e − aproximam, Home restaura. Devolve a função que desliga. */
+/**
+ * Só quem chegou pelo Tab gira com o teclado: quem arrasta a cena na aula espera que as setas continuem trocando de slide.
+ * Setas giram, Shift+setas deslocam, + e − aproximam, Home restaura. Devolve a função que desliga.
+ */
 export function ligarTeclado(opcoes: OpcoesTeclado): () => void {
   const { canvas, camera } = opcoes;
   let chegouPeloTeclado = false;
@@ -48,7 +46,7 @@ export function ligarTeclado(opcoes: OpcoesTeclado): () => void {
     return true;
   }
   function aoTeclar(e: KeyboardEvent) {
-    if (!opcoes.girar() || !(chegouPeloTeclado || opcoes.aposClique)) return;
+    if (!opcoes.girar() || !chegouPeloTeclado) return;
     if (e.ctrlKey || e.metaKey || e.altKey || !comandar(e)) return;
     e.preventDefault();
     e.stopPropagation();

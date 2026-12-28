@@ -4,6 +4,10 @@ Abra [index.html](index.html) em um navegador com WebGL 2. Mantenha os arquivos 
 
 Arraste o cabeçalho para mover a janela ou o canto inferior direito para ajustar o tamanho. Um clique duplo no cabeçalho maximiza ou restaura. Tudo abre dentro dessa janela, inclusive cenas prontas, código e atalhos.
 
+## Dentro do site
+
+Configurar um bloco de cena 3D abre este mesmo editor, servido em `formas3d/` por [vite/formas3d.ts](../../vite/formas3d.ts) (sem cópia: o `editor.js` é empacotado de `src/` na hora). Em um iframe (`?embutido`), a cena vem do bloco, o rascunho do navegador não é usado e **Concluir** grava no deck ([embed.js](src/core/embed.js) e [estudio.ts](../../src/lib/blocos/cena3d/estudio.ts)). O que o motor do slide não desenha (camadas, desenhos, gráficos, trajetórias, GLB, sólidos, efeitos, modo diagrama) é gravado inteiro no bloco e mostrado pelo próprio mockup (`?palco`); miniaturas e PDF usam a versão simplificada. O editor guarda um rascunho automático por bloco.
+
 ## Como a janela se organiza
 
 | Região                     | Para que serve                                                                                                                                                                                |
@@ -30,7 +34,7 @@ Arraste o cabeçalho para mover a janela ou o canto inferior direito para ajusta
 - Com dois ou mais objetos selecionados, as propriedades mostram **Alinhar** e, a partir de três, **Espaços iguais**.
 - **F** centraliza a vista no objeto.
 
-**Concluir** fecha a janela. Use **Editar formas 3D** para retomar a cena. O salvamento é automático.
+O estúdio fica sempre aberto e o salvamento é automático; **Concluir** só aparece dentro do site.
 
 ## Linha de comando
 
@@ -126,6 +130,16 @@ Em **Adicionar → Matemática e mapas**, cinco peças comuns ao mockup e ao sit
 - **Gráfico por código** (`mat-grafico`): lê um subconjunto de Matplotlib e Makie, sem executar o código.
 
 As fórmulas (`expressao.js`) e o leitor de código (`leitorGrafico.js`) são os mesmos do editor de trajetórias e do painel de gráficos do mockup. Só existem no mockup: volumes a partir de matrizes JSON ou CSV, trajetórias desenhadas à mão ou por tabela de posições e o sistema planetário.
+
+## Laboratório de eletrônica 3D
+
+Em **Adicionar → Eletrônica** e **Cenas prontas → Eletrônica**, o circuito é montado entre as peças e simulado em tempo real (`src/lib/cenas3d/circuits/`, contrato em [CONTRATO.md](../../src/lib/cenas3d/circuits/CONTRATO.md)). Terminais de peças diferentes a até 6 mm se ligam.
+
+- **Ligar fio** (barra da simulação ou topo da aba Eletrônica): clique em um terminal e depois em outro; a peça `elx-fio` é criada entre eles. Esc encerra.
+- **Arrastar**: o terminal encaixa no terminal próximo (ou na grade de 25 mm) e os fios presos à peça acompanham. Alt solta. Se uma ligação se desfizer, um aviso aparece e Desfazer a recupera.
+- **Terminais**: anel laranja = solto; ponto de solda = ligado. Bolinhas amarelas nos fios mostram o sentido convencional da corrente.
+- **Simulação**: Pausar, Reiniciar (descarrega capacitores e troca componentes queimados) e velocidade. A velocidade automática mostra um período da fonte alternada mais rápida por segundo. Editar valores ou ligações não reinicia o estado.
+- **Linha de comando**: `node mockups/formas-3d/formas3d.mjs circuito ARQUIVO [--etapa N] [--tempo S]`. Na CLI, o campo `y` do objeto cresce para a frente, ao contrário de `dy` do fio (eixo da peça, para o fundo).
 
 ## Laboratório de óptica 3D
 

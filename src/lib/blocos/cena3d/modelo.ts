@@ -11,6 +11,8 @@ import { ESQUEMA_DADOS_CENA3D } from './esquema.ts';
 export interface DadosCena3d {
   cena: string;
   montagem?: MontagemCena;
+  /** Cena completa do editor de formas 3D; quando existe, o slide a mostra com o próprio mockup. */
+  estudio?: Record<string, unknown>;
   titulo: string;
   /** Etapa mostrada ao chegar no slide. */
   etapa: number;

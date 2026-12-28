@@ -270,7 +270,7 @@
         scripts: {
           ...SCRIPTS_PLAYER_HTML,
           ...(midia.temArquivos ? { midia: SCRIPT_MIDIA_HTML } : {}),
-          ...(await carregarPlayer3d({ modelos: midia.temModelos, disciplinas: midia.disciplinasDeCenas })),
+          ...(await carregarPlayer3d({ modelos: midia.temModelos, disciplinas: midia.disciplinasDeCenas, palco: midia.temPalco })),
         },
       };
 

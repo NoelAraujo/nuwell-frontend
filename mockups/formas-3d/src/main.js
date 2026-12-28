@@ -1,8 +1,12 @@
+import '../../../src/lib/ui/seletor.js';
 import { items, subjects, valuesOf } from '../../../src/lib/cenas3d/catalog/index.js';
 import { setupCatalog } from './catalog/panel.js';
+import { setupDiagrama } from './circuits/diagrama.js';
+import { setupCircuits } from './circuits/ui.js';
 import { makeItem, openScene } from './catalog/scenes.js';
 import { setupAddMenu } from './core/add-menu.js';
-import { $, stage } from './core/dom.js';
+import { $, embedded, stage } from './core/dom.js';
+import { setupEmbed } from './core/embed.js';
 import { boot, commit, setupHistory } from './core/history.js';
 import { renderEditor } from './core/render.js';
 import { select, selection } from './core/selection.js';
@@ -50,9 +54,11 @@ setupBench();
 setupPlots();
 setupArrange();
 setupCatalog();
+setupCircuits();
+setupDiagrama();
 setupAddMenu();
 guardEscape();
-boot();
+boot().then(() => embedded && setupEmbed());
 
 export {
   $,

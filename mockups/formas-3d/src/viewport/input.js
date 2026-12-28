@@ -15,6 +15,7 @@ import { closeSheet, openSheet } from '../core/sheets.js';
 import { editor, isLocked } from '../core/state.js';
 import { selectTool } from '../drawing/tools.js';
 import { setDrawingMode } from '../layers/actions.js';
+import { cancelWire, isWiring } from '../circuits/ui.js';
 import { cancelMarking, finishMarking, marking } from '../objects/bench.js';
 import { nudge } from '../objects/arrange.js';
 import { feedback, moveTo } from '../objects/transfer.js';
@@ -230,7 +231,8 @@ function setupCamera() {
 
 /** Esc desfaz um passo por vez. Devolve false quando não há mais nada a desfazer. */
 function stepBack() {
-  if (isAiming()) cancelAim();
+  if (isWiring()) cancelWire();
+  else if (isAiming()) cancelAim();
   else if (marking) cancelMarking();
   else if (extraSelection.size) clearGroup();
   else if (editor.editing && (editor.shapeId || editor.tool !== 'select')) {

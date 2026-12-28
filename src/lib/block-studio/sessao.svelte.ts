@@ -83,6 +83,9 @@ class SessaoEstudio {
     if (!this.rascunho) return;
     const data = { ...(this.rascunho.data as Record<string, unknown>), ...patch } as Record<string, unknown>;
     for (const chave of unset) delete data[chave];
+    // Editar a cena por fora do editor de formas 3D descarta a cópia dele, que passaria por cima.
+    if (this.rascunho.type === 'cena3d' && ('montagem' in patch || 'cena' in patch) && !('estudio' in patch))
+      delete data.estudio;
     const antes = this.rascunho;
     if (
       antes.type === 'equacao' &&

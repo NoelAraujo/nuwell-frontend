@@ -1,0 +1,112 @@
+/* Alternância 3D / Diagrama e a folha do esquemático sobre a cena. */
+#esquemaSwitch {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  z-index: 8;
+  display: flex;
+  translate: -50% 0;
+  box-shadow: var(--shadow);
+  border-radius: var(--radius);
+}
+#esquemaSwitch button {
+  border-radius: 0;
+}
+#esquemaSwitch button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+#esquemaSwitch button:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+#esquemaSwitch button[aria-pressed='true'] {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+#esquemaView {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 52px 10px 60px;
+  background: #fff;
+}
+#esquemaView[data-tema='escuro'] {
+  background: #12151d;
+  color-scheme: dark;
+}
+#esquemaSheet {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+#esquemaSheet:active {
+  cursor: grabbing;
+}
+#esquemaSheet > svg {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+}
+#esquemaTools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  max-width: calc(50% - 90px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+#esquemaTools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#esquemaView[data-tema='escuro'] #esquemaTools {
+  color: #eef1f8;
+}
+#esquemaView[data-tema='escuro'] #esquemaTools button {
+  color: #eef1f8;
+  background: #1d222e;
+  border-color: #3a4356;
+}
+/* No diagrama ficam só o título, a etapa e os avisos; a barra da simulação sobe para não cobrir o desenho. */
+#stage.diagrama :is(nav, #tools, #handles, #hoverTag, #pins, .hint) {
+  visibility: hidden;
+}
+#stage.diagrama #simBar {
+  z-index: 6;
+  bottom: 8px;
+}
+#stage.diagrama #wireTool {
+  display: none;
+}
+#stage.diagrama #stageTitle {
+  z-index: 6;
+}
+#stage.diagrama #esquemaView[data-tema='escuro'] ~ #stageTitle,
+#stage.diagrama:has(#esquemaView[data-tema='escuro']) #stageTitle :is(h1, small) {
+  color: #eef1f8;
+}
+#stage.diagrama #stepNote,
+#stage.diagrama:has(#simBar:not([hidden])) #stepNote {
+  z-index: 6;
+  bottom: 62px;
+}
+/* O cartão da etapa não cobre o desenho. */
+#stage.diagrama:has(#stepNote:not([hidden])) #esquemaView {
+  padding-bottom: 190px;
+}
+/* Gravação pela CLI (?apresentar): só a cena. */
+#esquemaSwitch[hidden],
+#esquemaView[hidden],
+.apresentar #esquemaSwitch,
+.editing #esquemaSwitch {
+  display: none;
+}

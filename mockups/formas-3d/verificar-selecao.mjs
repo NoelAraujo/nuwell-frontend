@@ -231,7 +231,7 @@ try {
   assert.equal(await page.locator('#cards > section:visible').count(), 1);
   await page.click('#closeGallery');
 
-  // O menu cabe na janela mesmo no menor tamanho, e nada é desenhado com ela fechada.
+  // O menu cabe na janela mesmo no menor tamanho.
   await page.setViewportSize({ width: 800, height: 560 });
   await page.click('#add');
   const menu = await page.locator('#addMenu').boundingBox(),
@@ -239,26 +239,8 @@ try {
   assert.ok(menu.x >= studio.x && menu.x + menu.width <= studio.x + studio.width);
   assert.ok(menu.y >= studio.y && menu.y + menu.height <= studio.y + studio.height);
   await page.keyboard.press('Escape');
-  // Abre uma cena animada de Física para conferir que o laço pausa ao fechar a janela.
-  await page.click('#browse');
-  await page.locator('#cards section:visible [data-scene]').first().click();
-  const frames = () =>
-    page.evaluate(async () => {
-      let n = 0;
-      const real = window.requestAnimationFrame;
-      window.requestAnimationFrame = (fn) => (n++, real(fn));
-      await new Promise((done) => setTimeout(done, 300));
-      window.requestAnimationFrame = real;
-      return n;
-    });
-  assert.ok((await frames()) > 3);
-  await page.click('#doneStudio');
-  await page.waitForTimeout(100);
-  assert.equal(await frames(), 0);
-  await page.click('#openStudio');
-  assert.ok((await frames()) > 3);
   assert.deepEqual(errors, []);
-  console.log('Seleção, menu de contexto, teclado, Esc e janela OK');
+  console.log('Seleção, menu de contexto, teclado e Esc OK');
 } finally {
   await browser.close();
 }

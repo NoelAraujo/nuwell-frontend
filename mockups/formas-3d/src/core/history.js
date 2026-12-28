@@ -1,4 +1,4 @@
-import { $, stage } from './dom.js';
+import { $, embedded, stage } from './dom.js';
 import { downloadScene, externalScene, readSceneFile, sceneName } from './files.js';
 import { renderEditor } from './render.js';
 import { select } from './selection.js';
@@ -17,10 +17,17 @@ const snapshot = () =>
   JSON.stringify({ layers: editor.layers, index: editor.layerIndex, steps: editor.timeline.exportData() });
 const past = [],
   future = [];
-let example, last;
+let example, last, onSave;
+/** Dentro do site, quem guarda o rascunho automático é embed.js. */
+const watchSaves = (fn) => (onSave = fn);
 function save() {
   $('undo').disabled = !past.length;
   $('redo').disabled = !future.length;
+  // Dentro do site, a cena é a do bloco: o rascunho local do mockup não é lido nem sobrescrito.
+  if (embedded) {
+    onSave?.(last);
+    return void ($('save').textContent = 'Concluir grava no slide');
+  }
   try {
     localStorage.setItem(key, last);
     $('save').textContent = 'Salvo neste navegador';
@@ -102,7 +109,7 @@ function setupHistory() {
 }
 async function boot() {
   try {
-    last = localStorage.getItem(key) || example;
+    last = (!embedded && localStorage.getItem(key)) || example;
     const refs = JSON.parse(last)
       .layers.map((l) => l.plot?.dataKey)
       .filter(Boolean);
@@ -125,4 +132,15 @@ async function boot() {
   new ResizeObserver(renderEditor).observe(stage);
 }
 
-export { boot, commit, restore, setupHistory };
+/** Abre a cena vinda do site, sem histórico anterior. Devolve a fotografia já normalizada pelo editor. */
+function openHosted(json) {
+  editor.editing = false;
+  restore(json);
+  select('scene');
+  past.length = future.length = 0;
+  last = snapshot();
+  save();
+  return last;
+}
+
+export { boot, commit, openHosted, restore, setupHistory, snapshot, watchSaves };

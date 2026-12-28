@@ -4,7 +4,6 @@ import { EFEITOS_DE_FLUXO, type AncoraCena, type MarcaCena } from '../tipos.ts';
 import { liberarArvore } from './liberar.ts';
 import { projetar } from './enquadramento.ts';
 import { criarFluxo, type FluxoVivo, type MarcaFluxo } from './fluxos.ts';
-import { criarRealce, type Realce } from './realce.ts';
 import './marcas.css';
 
 type MarcaPin = Extract<MarcaCena, { type: 'pin' }>;
@@ -58,29 +57,14 @@ export interface Marcas {
   pintar(ms: number, estado: EstadoDoPalco): boolean;
   /** Desenha os pins visíveis num canvas 2D do tamanho do palco. */
   desenhar(ctx: CanvasRenderingContext2D, estado: EstadoDoPalco): void;
-  /** Marcas (pelo índice em `reconstruir`) sob o ponto, em pixels de layout do palco. Pins primeiro. */
-  acertar(x: number, y: number, estado: EstadoDoPalco): number[];
-  /** Realce das marcas escolhidas. */
-  destacar(indices: number[]): void;
   liberar(): void;
 }
 
 const ESPESSURAS = [1, 3, 6];
 const OPACIDADES = [1, 0.23, 0.075];
 const VOLTA_DO_PULSO_MS = 2400;
-/** Distância (px) do cursor ao ponto de um pin, ou a um feixe ou fluxo, para contar como acerto. */
-const TOLERANCIA_DO_PIN = 6;
-const TOLERANCIA_DO_TRAJETO = 8;
 /** Letra dos pins (px): acompanha a cena, sem ficar ilegível num bloco pequeno nem enorme num grande. */
 const letraDoPin = (ampliacao: number) => Math.max(13, Math.min(28, 14 * ampliacao));
-
-function distanciaAoSegmento(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const comprimento = dx * dx + dy * dy;
-  const t = comprimento ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / comprimento)) : 0;
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-}
 
 function malha(rig: Group, geometria: BufferGeometry, cor: string | number, opacidade = 1) {
   const m = new T.Mesh(
@@ -114,9 +98,6 @@ export function criarMarcas(
   let pins: Pin[] = [];
   let feixes: Feixe[] = [];
   let fluxos: Fluxo[] = [];
-  let marcasAtuais: MarcaCena[] = [];
-  let indicesRealcados: number[] = [];
-  const realce: Realce = criarRealce(scene, (indice) => marcasAtuais[indice]?.anchors.map((a) => ponto(a)) ?? []);
 
   function ponto({ object, point }: AncoraCena, saida = new T.Vector3()): Vector3 | null {
     const no = solids().get(object)?.children[0];
@@ -210,29 +191,11 @@ export function criarMarcas(
     pins = [];
     feixes = [];
     fluxos = [];
-    realce.limpar();
-  }
-
-  function acertaPin({ pos, cartao }: Pin, x: number, y: number) {
-    if (!pos) return false;
-    const [w, h] = [cartao.offsetWidth, cartao.offsetHeight];
-    const dentro = Math.abs(x - pos.esquerda) <= w / 2 && Math.abs(y - pos.topo) <= h / 2;
-    return dentro || Math.hypot(x - pos.x, y - pos.y) <= TOLERANCIA_DO_PIN;
-  }
-  function menorDistancia(marca: MarcaCena, x: number, y: number, { largura, altura }: EstadoDoPalco) {
-    const trajeto = caminho(marca);
-    if (!trajeto.every(Boolean)) return Infinity;
-    const telas = (trajeto as Vector3[]).map((p) => projetar(camera, p, largura, altura));
-    let menor = Infinity;
-    for (let i = 1; i < telas.length; i++)
-      menor = Math.min(menor, distanciaAoSegmento(x, y, telas[i - 1]!.x, telas[i - 1]!.y, telas[i]!.x, telas[i]!.y));
-    return menor;
   }
 
   return {
     reconstruir(marcas) {
       limpar();
-      marcasAtuais = marcas;
       marcas.forEach((marca, indice) => {
         if (marca.type === 'beam') {
           feixes.push(criarFeixe(rig, marca, indice));
@@ -252,7 +215,6 @@ export function criarMarcas(
         camadaPins.append(guia, cartao);
         pins.push({ indice, marca, cartao, guia, pos: null });
       });
-      this.destacar(indicesRealcados);
     },
     pintar(ms, estado) {
       camadaPins.style.setProperty('--letra-do-pin', `${letraDoPin(estado.ampliacao)}px`);
@@ -260,23 +222,7 @@ export function criarMarcas(
       let animando = false;
       for (const feixe of feixes) if (pintarFeixe(feixe, estado, ms)) animando = true;
       for (const fluxo of fluxos) if (pintarFluxo(fluxo, estado, ms)) animando = true;
-      realce.acompanhar();
       return animando;
-    },
-    acertar(x, y, estado) {
-      const dosPins = pins.filter((pin) => acertaPin(pin, x, y)).map((pin) => pin.indice);
-      const dosTrajetos = [...feixes, ...fluxos]
-        .map(({ indice, marca }) => ({ indice, d: menorDistancia(marca, x, y, estado) }))
-        .filter(({ d }) => d <= TOLERANCIA_DO_TRAJETO)
-        .sort((a, b) => a.d - b.d)
-        .map(({ indice }) => indice);
-      return [...dosPins, ...dosTrajetos];
-    },
-    destacar(indices) {
-      indicesRealcados = indices;
-      const escolhidos = new Set(indices);
-      for (const pin of pins) pin.cartao.classList.toggle('cena3d-pin--destacado', escolhidos.has(pin.indice));
-      realce.definir([...feixes, ...fluxos].map((m) => m.indice).filter((i) => escolhidos.has(i)));
     },
     desenhar(ctx, estado) {
       const fonte = letraDoPin(estado.ampliacao);
@@ -293,7 +239,6 @@ export function criarMarcas(
     },
     liberar() {
       limpar();
-      realce.liberar();
       rig.removeFromParent();
     },
   };

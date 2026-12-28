@@ -10,6 +10,9 @@
     <link rel="stylesheet" href="styles/scene.css" />
     <link rel="stylesheet" href="styles/inspector.css" />
     <link rel="stylesheet" href="styles/optics.css" />
+    <link rel="stylesheet" href="styles/circuits.css" />
+    <link rel="stylesheet" href="styles/diagrama.css" />
+    <link rel="stylesheet" href="../../src/styles/seletor.css" />
   </head>
   <body>
     <svg hidden>
@@ -72,7 +75,6 @@
       </symbol>
       <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6 M16 6l6 6-6 6" /></symbol>
     </svg>
-    <div class="launcher"><button id="openStudio" class="primary">Editar formas 3D</button></div>
     <dialog id="studio" aria-labelledby="studioTitle">
       <header id="windowBar">
         <svg class="icon" aria-hidden="true"><use href="#i-logo" /></svg><strong id="studioTitle">Formas 3D</strong>
@@ -99,7 +101,6 @@
         >
           <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg><span>Apresentar</span>
         </button>
-        <button id="doneStudio" class="primary">Concluir</button>
       </header>
       <main id="workspace">
         <div id="outline" aria-label="Na cena" role="region">
