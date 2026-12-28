@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { observarTemaGrafo, temaClaro } from '../blocos/grafos/tema';
   import { onMount, tick } from 'svelte';
   import type { Camera, Figura } from '../tikz/proprio/modelo.ts';
   import type { IdentidadeFigura } from '../tikz/proprio/identidade.ts';
@@ -11,6 +12,7 @@
     figura,
     imagem,
     identidade,
+    verticesTema = 0,
     interactive = false,
     label = 'Figura',
     onimagem,
@@ -19,6 +21,7 @@
     figura: Figura;
     imagem: ImagemFiguraTikz;
     identidade: IdentidadeFigura;
+    verticesTema?: number;
     interactive?: boolean;
     label?: string;
     onimagem?: (imagem: ImagemFiguraTikz) => void;
@@ -26,6 +29,11 @@
   }>();
 
   let frame: HTMLDivElement;
+  let cores = $state.raw(temaClaro);
+  $effect(() => {
+    if (!verticesTema || !frame) return;
+    return observarTemaGrafo(frame, (tema) => cores = tema).destroy;
+  });
   let imagemTemporaria = $state<ImagemFiguraTikz | undefined>();
   let atual = $derived(imagemTemporaria ?? imagem);
   let cameraTemporaria = $state<Camera | undefined>();
@@ -68,7 +76,7 @@
 
   // --- Vetor SVG nativo para figuras 2D (nítido em qualquer zoom ou tela cheia) ---
   const ehVetorial2d = $derived(figura.dimensao === 2);
-  const svg2d = $derived(ehVetorial2d ? construirSvg2dFigura(figura, identidade, atual.quadro) : null);
+  const svg2d = $derived(ehVetorial2d ? construirSvg2dFigura(figura, identidade, atual.quadro, verticesTema ? { quantidade: verticesTema, cores } : undefined) : null);
   let rotulosSvg2d = $state<RotuloSvg2d[]>([]);
   let escalaSvg2d = $state(1);
 
@@ -460,12 +468,13 @@
     {#each lista as rotulo (rotulo.id)}
       <!-- eslint-disable svelte/no-at-html-tags -- HTML do KaTeX (trust: false) gerado por renderizarRotulo; texto escapado -->
       <span
+        class:simples={/^[A-Z0-9]$/.test(rotulo.html)}
         style:left={`${rotulo.x}px`}
         style:top={`${rotulo.y}px`}
         style:font-size={`${rotulo.tamanhoPx}px`}
         style:color={rotulo.cor}
       >
-        >{@html rotulo.html}<!-- eslint-enable svelte/no-at-html-tags -->
+        {@html rotulo.html}<!-- eslint-enable svelte/no-at-html-tags -->
       </span>
     {/each}
   </div>
@@ -533,6 +542,11 @@
     display: inline-block;
     white-space: pre;
     transform: translate(-50%, -50%);
+  }
+  /* Centraliza a altura visível de maiúsculas e dígitos, sem a reserva para descendentes. */
+  .rotulos span.simples {
+    text-box: trim-both cap alphabetic;
+    transform: translate(-50%, -50%) scale(0.82);
   }
   .interativa {
     touch-action: none;

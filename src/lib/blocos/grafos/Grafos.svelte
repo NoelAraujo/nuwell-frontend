@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { observarTemaGrafo, temaClaro } from './tema';
+  let temaGrafo = $state.raw(temaClaro);
+  function coresDoGrafo(el: HTMLElement) {
+    return observarTemaGrafo(el, (novo) => temaGrafo = novo);
+  }
   import { onDestroy } from 'svelte';
   import type { AlgoritmoGrafo, DadosGrafos, VisualGrafo } from './modelo';
   import { ALGORITMOS_GRAFO, PSEUDOCODIGO, quadrosGrafo, compararAlgoritmos } from './quadros';
@@ -164,6 +169,7 @@
     const visual: VisualGrafo | undefined = undefined;
     motor.atualizar(dadosExecucao, {
       quadro,
+      tema: temaGrafo,
       visual,
       sincronizarCamera: true,
     });
@@ -174,10 +180,11 @@
     motor?.destruir();
   });
 
-  const svgFallback = $derived(renderizarGrafoSvg(dadosExecucao, { etapa: passoAtual, quadro }));
+  const svgFallback = $derived(renderizarGrafoSvg(dadosExecucao, { tema: temaGrafo, etapa: passoAtual, quadro }));
 </script>
 
 <div
+  use:coresDoGrafo
   class="grafos-bloco"
   class:apresentacao
   data-grafos-vertices={dados.vertices.length}

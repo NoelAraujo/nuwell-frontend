@@ -1,4 +1,5 @@
-import { PALETA_GRUPOS, type DadosGrafos, type QuadroGrafo, type VisualGrafo } from '../../grafos/tipos.ts';
+import { temaClaro, corVertice, contrastText, type TemaGrafo } from './tema.ts';
+import { type DadosGrafos, type QuadroGrafo, type VisualGrafo } from '../../grafos/tipos.ts';
 import { quadrosGrafo } from '../../grafos/algoritmos.ts';
 
 function esc(texto: string): string {
@@ -73,8 +74,9 @@ export function projetarPontosSvg(dados: DadosGrafos): Map<string, PontoProjetad
 /** Gera SVG estático puro (para miniaturas, impressão, PDF, exportação HTML e fallback sem WebGL). */
 export function renderizarGrafoSvg(
   dados: DadosGrafos,
-  opcoes: { etapa?: number; visual?: VisualGrafo; quadro?: QuadroGrafo | null } = {},
+  opcoes: { tema?: TemaGrafo; etapa?: number; visual?: VisualGrafo; quadro?: QuadroGrafo | null } = {},
 ): string {
+  const tema = opcoes.tema ?? temaClaro;
   const etapa = opcoes.etapa ?? dados.passo;
   const quadro =
     opcoes.quadro !== undefined
@@ -96,7 +98,7 @@ export function renderizarGrafoSvg(
   const partes: string[] = [];
   if (dados.titulo) {
     partes.push(
-      `<text x="360" y="28" font-size="20" font-weight="700" text-anchor="middle" fill="currentColor"><title>${esc(dados.titulo)}</title>${esc(resumir(dados.titulo, 52))}</text>`,
+      `<text x="360" y="28" font-size="20" font-weight="700" text-anchor="middle" fill="${tema.texto}"><title>${esc(dados.titulo)}</title>${esc(resumir(dados.titulo, 52))}</text>`,
     );
   }
 
@@ -111,7 +113,7 @@ export function renderizarGrafoSvg(
     const dy = v.y - u.y;
     const len = Math.hypot(dx, dy);
     if (len < 1) return;
-    const cor = opcoes.visual?.edges?.[i] || (ativos.has(i) ? '#e47815' : a.cor || '#8697ad');
+    const cor = opcoes.visual?.edges?.[i] || (ativos.has(i) ? tema.ativo : a.cor || tema.aresta);
     const opacidade = dim.has(idxDe) || dim.has(idxPara) ? 0.2 : 1;
     const offset = dados.dirigido && pares.has(JSON.stringify([a.para, a.de])) ? 8 : 0;
     const end = len - v.r - 3;
@@ -133,7 +135,7 @@ export function renderizarGrafoSvg(
         const ty = (u.y + v.y) / 2 + (shift * dx) / len + 4;
         const txt = a.rotulo ? `${a.rotulo} ${a.peso}` : String(a.peso);
         partes.push(
-          `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="13" font-weight="600" text-anchor="middle" opacity="${opacidade}" fill="currentColor">${esc(txt)}</text>`,
+          `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="13" font-weight="600" text-anchor="middle" opacity="${opacidade}" fill="${tema.texto}">${esc(txt)}</text>`,
         );
       }
     }
@@ -144,7 +146,7 @@ export function renderizarGrafoSvg(
     const p = pontos.get(v.id);
     if (!p) return;
     const nome = opcoes.visual?.labels?.[i] || v.rotulo || v.id;
-    const cor = opcoes.visual?.nodes?.[i] || v.cor || PALETA_GRUPOS[((v.grupo ?? 1) - 1) % PALETA_GRUPOS.length];
+    const cor = opcoes.visual?.nodes?.[i] || (visitados.has(i) ? tema.visitado : corVertice(v, tema));
     const opacidade = dim.has(i) ? 0.25 : 1;
     const ehOrigem = v.id === dados.origem;
     const ehDestino = v.id === dados.destino && dados.destino !== dados.origem;
@@ -157,18 +159,18 @@ export function renderizarGrafoSvg(
         `<text y="9" font-size="${Math.round(p.r * 1.45)}" text-anchor="middle">${esc(v.icone)}</text>`,
       );
       partes.push(
-        `<text y="${(p.r + 17).toFixed(1)}" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff" stroke="#152443" stroke-width="3" paint-order="stroke">${esc(resumir(nome, 15))}</text>`,
+        `<text y="${(p.r + 17).toFixed(1)}" font-size="13" font-weight="700" text-anchor="middle" fill="${tema.texto}" stroke="${tema.fundo}" stroke-width="3" paint-order="stroke">${esc(resumir(nome, 15))}</text>`,
       );
     } else {
       if (ehOrigem) {
         partes.push(
-          `<circle r="${(p.r + 5).toFixed(1)}" fill="none" stroke="#16a99b" stroke-width="2.5" stroke-dasharray="4 3"/>`,
+          `<circle r="${(p.r + 5).toFixed(1)}" fill="none" stroke="${tema.vertice}" stroke-width="2.5" stroke-dasharray="4 3"/>`,
         );
       } else if (ehDestino) {
-        partes.push(`<circle r="${(p.r + 5).toFixed(1)}" fill="none" stroke="#e47815" stroke-width="2.5"/>`);
+        partes.push(`<circle r="${(p.r + 5).toFixed(1)}" fill="none" stroke="${tema.ativo}" stroke-width="2.5"/>`);
       }
       partes.push(
-        `<rect x="${(-p.r).toFixed(1)}" y="${(-p.r).toFixed(1)}" width="${(2 * p.r).toFixed(1)}" height="${(2 * p.r).toFixed(1)}" rx="${rx.toFixed(1)}" fill="${esc(cor)}" stroke="${visitados.has(i) ? '#ffa72d' : '#ffffff'}" stroke-width="${visitados.has(i) ? 4.5 : 2}"/>`,
+        `<rect x="${(-p.r).toFixed(1)}" y="${(-p.r).toFixed(1)}" width="${(2 * p.r).toFixed(1)}" height="${(2 * p.r).toFixed(1)}" rx="${rx.toFixed(1)}" fill="${esc(cor)}" stroke="${visitados.has(i) ? tema.ativo : tema.fundo}" stroke-width="${visitados.has(i) ? 4.5 : 2}"/>`,
       );
       partes.push(`<title>${esc(nome)}</title>`);
       if (v.modelo) {
@@ -176,12 +178,12 @@ export function renderizarGrafoSvg(
           `<text y="5" font-size="11" font-weight="800" text-anchor="middle" fill="#ffffff">3D</text>`,
         );
         partes.push(
-          `<text y="${(p.r + 16).toFixed(1)}" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff" stroke="#152443" stroke-width="3" paint-order="stroke">${esc(resumir(nome, 15))}</text>`,
+          `<text y="${(p.r + 16).toFixed(1)}" font-size="13" font-weight="700" text-anchor="middle" fill="${tema.texto}" stroke="${tema.fundo}" stroke-width="3" paint-order="stroke">${esc(resumir(nome, 15))}</text>`,
         );
       } else {
         const yTxt = nome.length > 3 ? p.r + 16 : 5;
         partes.push(
-          `<text y="${yTxt.toFixed(1)}" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff" stroke="#152443" stroke-width="3" paint-order="stroke">${esc(resumir(nome, 15))}</text>`,
+          `<text y="${yTxt.toFixed(1)}" font-size="13" font-weight="700" text-anchor="middle" fill="${nome.length > 3 ? tema.texto : contrastText(cor)}">${esc(resumir(nome, 15))}</text>`,
         );
       }
     }
@@ -190,7 +192,7 @@ export function renderizarGrafoSvg(
 
   if (quadro) {
     partes.push(
-      `<text x="360" y="384" font-size="14" font-weight="600" text-anchor="middle" fill="currentColor"><title>${esc(quadro.msg)}</title>${esc(dados.algoritmo)} · ${esc(resumir(quadro.msg, 63))}</text>`,
+      `<text x="360" y="384" font-size="14" font-weight="600" text-anchor="middle" fill="${tema.texto}"><title>${esc(quadro.msg)}</title>${esc(dados.algoritmo)} · ${esc(resumir(quadro.msg, 63))}</text>`,
     );
   }
 

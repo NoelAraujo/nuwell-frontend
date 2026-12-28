@@ -1216,7 +1216,6 @@
                   role="radio"
                   aria-checked={ativo}
                   aria-label={nomeCor}
-                  title={nomeCor}
                   data-tooltip={nomeCor}
                   onclick={() => accent.set(opcao.value)}
                 ></button>

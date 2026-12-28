@@ -2,6 +2,7 @@ import { apararPonta, limitesDaFigura, mover, setasDoElemento, tamanhoDaPonta } 
 import { corDoPapelFigura, type IdentidadeFigura } from './identidade.ts';
 import { PX_POR_CM, type QuadroImagemFigura } from './imagem.ts';
 import { renderizarRotulo } from './rotulos.ts';
+import type { TemaGrafo } from '../../blocos/grafos/tema.ts';
 import type { Figura, Vetor3 } from './modelo.ts';
 
 export interface RotuloSvg2d {
@@ -53,6 +54,7 @@ export function construirSvg2dFigura(
   figura: Figura,
   identidade: IdentidadeFigura,
   quadro: QuadroImagemFigura,
+  rede?: { quantidade: number; cores: TemaGrafo },
 ): ResultadoSvg2d {
   const limites = limitesDaFigura(figura);
   const centro = quadro.centro;
@@ -68,6 +70,7 @@ export function construirSvg2dFigura(
   const partes: string[] = [];
   const rotulos: ResultadoSvg2d['rotulos'] = [];
   const pesos = identidade.pesosTraco;
+  let contornos = 0;
 
   for (const el of figura.elementos) {
     if (el.oculto) continue;
@@ -82,7 +85,7 @@ export function construirSvg2dFigura(
         x,
         y,
         tamanhoPx: identidade.tamanhoTextoPx * el.escala,
-        cor: corDoPapelFigura(el.papel, identidade, el.cor),
+        cor: rede ? (rotulos.length < rede.quantidade ? rede.cores.letra : rede.cores.texto) : corDoPapelFigura(el.papel, identidade, el.cor),
       });
       continue;
     }
@@ -139,8 +142,11 @@ export function construirSvg2dFigura(
         pathD += ` L ${fmt(coords[k]![0])} ${fmt(coords[k]![1])}`;
       }
       if (t.fechado) pathD += ' Z';
+      const vertice = rede && contornos++ < rede.quantidade;
+      const preenchimento = vertice ? rede.cores.vertice : 'none';
+      const linha = rede ? (vertice ? rede.cores.vertice : rede.cores.aresta) : cor;
       partes.push(
-        `<path d="${pathD}" fill="none" stroke="${cor}" stroke-width="${fmt(peso)}" stroke-linecap="round" stroke-linejoin="round"${dashAttr}${opAttr} />`,
+        `<path d="${pathD}" fill="${preenchimento}" stroke="${linha}" stroke-width="${fmt(peso)}" stroke-linecap="round" stroke-linejoin="round"${dashAttr}${opAttr} />`,
       );
     }
 

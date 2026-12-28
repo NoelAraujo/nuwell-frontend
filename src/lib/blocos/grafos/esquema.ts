@@ -36,6 +36,18 @@ export const ESQUEMA_DADOS_GRAFOS = {
   type: 'object',
   additionalProperties: false,
   properties: {
+    figuraTikz: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['tikz', 'alt', 'legenda'],
+      properties: {
+        tikz: { type: 'string', minLength: 1 },
+        alt: { type: 'string' },
+        legenda: { type: 'string' },
+        tikzMotor: { enum: ['auto', 'proprio', 'tex'] },
+        tikzBibliotecas: { type: 'array', items: { type: 'string' } },
+      },
+    },
     porEtapas: logico,
     titulo: texto,
     dirigido: logico,

@@ -19,6 +19,7 @@
   import { lerCorHarmonica } from '../coresHarmonicas';
   import IconeBloco from '../estrutura/IconeBloco.svelte';
   import Icon from './Icon.svelte';
+  import { candidatoGrafo } from '../deck/acoesGrafo';
   import BlockQuickPopovers, { type QuickPopoverKind } from './BlockQuickPopovers.svelte';
   import './block-tools.css';
 
@@ -63,6 +64,7 @@
   let popoverAtivo = $state<QuickPopoverKind | null>(null);
   let popoverAnchor = $state<HTMLElement | null>(null);
 
+  const grafo = $derived(candidatoGrafo(block));
   const label = (pt: string, en: string) => (idioma.atual === 'pt-BR' ? pt : en);
 
   const nomeTipo = $derived(NOME_DO_TIPO[block.type] ?? block.type);
@@ -126,7 +128,8 @@
   });
 
   const temContexto = $derived(
-    block.type === 'codigo' ||
+    block.type === 'grafos' ||
+      block.type === 'codigo' ||
       aceitaCor ||
       block.type === 'figura' ||
       ferramentasResolviveis.length > 0 ||
@@ -253,22 +256,12 @@
 
     <span class="pill-sep" aria-hidden="true"></span>
 
-    <button
-      type="button"
-      class="pill-action-btn pill-btn-primary"
-      onpointerdown={pararAcao}
-      onclick={handleConcluir}
-    >
+    <button type="button" class="pill-action-btn pill-btn-primary" onpointerdown={pararAcao} onclick={handleConcluir}>
       <Icon name="check" strokeWidth={1.8} />
       <span>{label('Concluir', 'Done')}</span>
     </button>
 
-    <button
-      type="button"
-      class="pill-action-btn"
-      onpointerdown={pararAcao}
-      onclick={handleCancelar}
-    >
+    <button type="button" class="pill-action-btn" onpointerdown={pararAcao} onclick={handleCancelar}>
       <Icon name="close" strokeWidth={1.8} />
       <span>{label('Cancelar', 'Cancel')}</span>
     </button>
@@ -389,6 +382,50 @@
         >
           <Icon name="slide-size" strokeWidth={1.65} />
           <span class="pill-numeric">{escalaImagemAtual}%</span>
+        </button>
+      {/if}
+
+      {#if grafo && (grafo.vertices.length >= 2 || grafo.figuraTikz)}
+        {#if block.type === 'figura'}
+          {@const sugerido = grafo.pesos && !grafo.arestas.some((a) => a.peso < 0) ? 'Dijkstra' : 'BFS'}
+          <button
+            type="button"
+            class="pill-action-btn"
+            onpointerdown={pararAcao}
+            title={label('Converter e demonstrar ', 'Convert and demonstrate ') +
+              sugerido +
+              ' · ' +
+              grafo.origem +
+              ' → ' +
+              grafo.destino}
+            onclick={(e) => {
+              e.stopPropagation();
+              if (grafo) editor.acaoGrafo(block.id, sugerido, grafo.origem, grafo.destino);
+              fecharPopover();
+            }}
+          >
+            <Icon name="play" strokeWidth={1.65} />
+            <span>{sugerido} · {grafo.origem} → {grafo.destino}</span>
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="pill-action-btn"
+          class:is-active={popoverAtivo === 'grafo'}
+          aria-haspopup="dialog"
+          aria-expanded={popoverAtivo === 'grafo'}
+          onpointerdown={pararAcao}
+          onclick={(e) => {
+            e.stopPropagation();
+            alternarPopover('grafo', e.currentTarget);
+          }}
+        >
+          <Icon name="down" strokeWidth={1.65} />
+          <span>
+            {block.type === 'figura'
+              ? label('Transformar em grafo', 'Convert to graph')
+              : label('Ações do grafo', 'Graph actions')}
+          </span>
         </button>
       {/if}
 

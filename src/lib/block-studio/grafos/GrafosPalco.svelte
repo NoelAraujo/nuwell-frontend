@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { observarTemaGrafo, temaClaro } from '../../blocos/grafos/tema';
+  let temaGrafo = $state.raw(temaClaro);
+  function coresDoGrafo(el: HTMLElement) {
+    return observarTemaGrafo(el, (novo) => temaGrafo = novo);
+  }
   import { onDestroy, untrack } from 'svelte';
   import { idioma } from '../../state/idioma.svelte';
   import { estadoEstudio } from '../../state/editorStudio.svelte';
@@ -115,6 +120,7 @@
     if (!motor || !dados) return;
     motor.atualizar(dados, {
       quadro,
+      tema: temaGrafo,
       visual,
       selecionados: new Set(uiGrafos.selecionados),
       arestaSelecionada: uiGrafos.arestaSelecionada,
@@ -176,12 +182,13 @@
     fn();
   }
 
-  const svgFallback = $derived(dados ? renderizarGrafoSvg(dados, { etapa: dados.passo, quadro, visual }) : '');
+  const svgFallback = $derived(dados ? renderizarGrafoSvg(dados, { tema: temaGrafo, etapa: dados.passo, quadro, visual }) : '');
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
+  use:coresDoGrafo
   class="grafos-palco-estudio"
   bind:this={palcoEl}
   tabindex="0"

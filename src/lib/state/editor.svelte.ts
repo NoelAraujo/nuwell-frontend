@@ -1,3 +1,4 @@
+import { aplicarAcaoGrafo, type AcaoGrafo } from '../deck/acoesGrafo';
 import type { Opcao } from '../deck/opcoesColagem';
 import { posicaoParaColagem } from '../deck/classificarColagem';
 import { validar as validarColagem } from '../deck/ndjson';
@@ -882,6 +883,14 @@ class Editor {
     this.announcement =
       idioma.atual === 'pt-BR' ? `Bloco "${NOME_DO_TIPO[type]}" criado.` : t('editor.blockCreated', { name: tipoName });
     return id;
+  }
+
+  acaoGrafo(id: BlockId, acao: AcaoGrafo, origem: string, destino: string) {
+    const slide = aplicarAcaoGrafo(this.slide, id, acao, origem, destino, idioma.atual === 'en-US');
+    if (!slide) return false;
+    this.#registrar();
+    this.replaceSlides([slide]);
+    return true;
   }
 
   /**

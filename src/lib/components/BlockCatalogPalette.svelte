@@ -43,6 +43,8 @@
 </script>
 
 <script lang="ts">
+  import { tick } from 'svelte';
+  import { prepararTikzColado, prepararMermaidColado, type OpcoesDeBloco } from '../deck/catalogo.ts';
   import { DESCRICAO_DO_TIPO, NOME_DO_TIPO } from '../deck/catalogo.ts';
   import Icon from './Icon.svelte';
   import IconeBloco from '../estrutura/IconeBloco.svelte';
@@ -60,11 +62,12 @@
     left?: number;
     top?: number;
     armedType?: BlockType | null;
+    onfigura?: (dados: OpcoesDeBloco) => void;
     onselect: (type: BlockType) => void;
     onclose: () => void;
   }
 
-  let { anchor = null, left = undefined, top = undefined, armedType = null, onselect, onclose }: Props = $props();
+  let { anchor = null, left = undefined, top = undefined, armedType = null, onfigura, onselect, onclose }: Props = $props();
 
   const FAMILIAS: readonly FamiliaDef[] = [
     { id: 'todos', rotulo: 'Todos' },
@@ -138,6 +141,7 @@
   const itensFiltrados = $derived.by((): readonly BlockType[] => {
     if (!buscaNormalizada) return tiposDaFamilia;
     return TODOS_OS_TIPOS.filter((tipo) => {
+      if (onfigura && tipo === 'figura' && 'tikz mermaid imagem'.includes(buscaNormalizada)) return true;
       const alvo = normalizarTexto(`${NOME_DO_TIPO[tipo]} ${DESCRICAO_DO_TIPO[tipo]} ${tipo}`);
       return alvo.includes(buscaNormalizada);
     });
@@ -205,7 +209,44 @@
     buscaEl?.focus();
   });
 
+  type Etapa = 'catalogo' | 'figura' | 'TikZ' | 'Mermaid';
+  let etapa = $state<Etapa>('catalogo');
+  let codigo = $state('');
+  let erro = $state('');
+  let campo = $state<HTMLTextAreaElement>();
+  let primeiraOpcao = $state<HTMLButtonElement>();
+
+  async function abrirEtapa(proxima: Etapa) {
+    etapa = proxima;
+    codigo = '';
+    erro = '';
+    await tick();
+    atualizarPosicao();
+    (campo ?? primeiraOpcao ?? buscaEl)?.focus();
+  }
+
+  function voltar() {
+    if (etapa === 'catalogo') onclose();
+    else void abrirEtapa(etapa === 'figura' ? 'catalogo' : 'figura');
+  }
+
+  function inserirCodigo(event: SubmitEvent) {
+    event.preventDefault();
+    const tikz = etapa === 'TikZ' ? prepararTikzColado(codigo) : null;
+    const dados = tikz ? { tikz: tikz.tikz, tikzBibliotecas: tikz.bibliotecas } :
+      etapa === 'Mermaid' ? prepararMermaidColado(codigo) : null;
+    if (!dados || (tikz && tikz.tikz.length > 50000)) {
+      erro = 'Cole um desenho com até 50 mil caracteres.';
+      return;
+    }
+    onfigura?.(dados);
+  }
+
   function selecionar(tipo: BlockType) {
+    if (tipo === 'figura' && onfigura) {
+      void abrirEtapa(buscaNormalizada === 'tikz' ? 'TikZ' : buscaNormalizada === 'mermaid' ? 'Mermaid' : 'figura');
+      return;
+    }
     recentes = registrarRecenteBloco(tipo);
     onselect(tipo);
   }
@@ -222,7 +263,7 @@
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      onclose();
+      voltar();
     }
   }
 
@@ -252,11 +293,38 @@
   role="dialog"
   tabindex="-1"
   aria-label="Catálogo de blocos"
+  onkeydown={handleWindowKeyDown}
   style:left={`${posLeft}px`}
   style:top={`${posTop}px`}
   onpointerdown={(event) => event.stopPropagation()}
   onclick={(event) => event.stopPropagation()}
 >
+  {#if etapa !== 'catalogo'}
+    <div class="origem-figura">
+      <button type="button" class="voltar" onclick={voltar}>← {etapa === 'figura' ? 'Todos os blocos' : 'Figura'}</button>
+      {#if etapa === 'figura'}
+        <strong>Inserir figura</strong>
+        <button type="button" class="palette-card" bind:this={primeiraOpcao} onclick={() => onselect('figura')}>
+          <IconeBloco tipo="figura" /><span>Imagem</span>
+        </button>
+        {#each ['TikZ', 'Mermaid'] as formato}
+          <button type="button" class="palette-card" onclick={() => abrirEtapa(formato === 'TikZ' ? 'TikZ' : 'Mermaid')}>
+            <IconeBloco tipo={formato === 'TikZ' ? 'figura-tikz' : 'figura-mermaid'} />
+            <span class="palette-card-text"><b>{formato}</b><span class="palette-card-desc">Colar código do desenho</span></span>
+          </button>
+        {/each}
+      {:else}
+        <form onsubmit={inserirCodigo}>
+          <label for="codigo-figura">Código {etapa}</label>
+          <textarea id="codigo-figura" bind:this={campo} bind:value={codigo} spellcheck="false"
+            placeholder={etapa === 'TikZ' ? 'Cole o ambiente tikzpicture ou os comandos TikZ' : 'Cole o diagrama Mermaid'}
+            oninput={() => erro = ''}></textarea>
+          {#if erro}<small role="alert">{erro}</small>{/if}
+          <button type="submit" class="is-primary" disabled={!codigo.trim()}>Inserir figura</button>
+        </form>
+      {/if}
+    </div>
+  {:else}
   <div class="palette-search">
     <span class="palette-search-icon" aria-hidden="true">
       <Icon name="search" strokeWidth={1.7} />
@@ -321,8 +389,8 @@
                 <IconeBloco {tipo} />
               </span>
               <span class="palette-card-text">
-                <span class="palette-card-name">{NOME_DO_TIPO[tipo]}</span>
-                <span class="palette-card-desc">{DESCRICAO_DO_TIPO[tipo]}</span>
+                <span class="palette-card-name">{NOME_DO_TIPO[tipo]}{#if onfigura && tipo === 'figura'} <Icon name="chevron-right" />{/if}</span>
+                <span class="palette-card-desc">{onfigura && tipo === 'figura' ? 'Imagem, TikZ, Mermaid' : DESCRICAO_DO_TIPO[tipo]}</span>
               </span>
             </button>
           {/each}
@@ -349,8 +417,8 @@
                 <IconeBloco {tipo} />
               </span>
               <span class="palette-card-text">
-                <span class="palette-card-name">{NOME_DO_TIPO[tipo]}</span>
-                <span class="palette-card-desc">{DESCRICAO_DO_TIPO[tipo]}</span>
+                <span class="palette-card-name">{NOME_DO_TIPO[tipo]}{#if onfigura && tipo === 'figura'} <Icon name="chevron-right" />{/if}</span>
+                <span class="palette-card-desc">{onfigura && tipo === 'figura' ? 'Imagem, TikZ, Mermaid' : DESCRICAO_DO_TIPO[tipo]}</span>
               </span>
             </button>
           {/each}
@@ -360,6 +428,7 @@
       {/if}
     </section>
   </div>
+  {/if}
 </div>
 
 {#if encaixe}
@@ -374,6 +443,25 @@
 {/if}
 
 <style>
+  .origem-figura, .origem-figura form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .origem-figura { padding: 14px; overflow: auto; }
+  .origem-figura .voltar {
+    display: flex; justify-content: flex-start; text-align: left;
+    border: 0; min-height: 28px; padding: 0; background: transparent; color: var(--accent);
+  }
+  .origem-figura .palette-card { align-items: center; }
+  .origem-figura .palette-card :global(svg) { width: 24px; height: 24px; flex: none; }
+  .palette-card-name :global(svg) { width: 14px; height: 14px; vertical-align: middle; }
+  .origem-figura .palette-card > span { flex: 1; text-align: left; }
+  .origem-figura textarea {
+    box-sizing: border-box; width: 100%; min-height: min(220px, 32vh);
+    font: 14px/1.5 monospace; padding: 10px; resize: vertical;
+  }
+
   .block-catalog-palette {
     position: fixed;
     z-index: var(--layer-menu);

@@ -1,9 +1,10 @@
 <script lang="ts" module>
-  export type QuickPopoverKind = 'cor' | 'tamanho' | 'tema' | 'resolver' | 'unir';
+  export type QuickPopoverKind = 'cor' | 'grafo' | 'tamanho' | 'tema' | 'resolver' | 'unir';
 </script>
 
 <script lang="ts">
   import { tick } from 'svelte';
+  import { candidatoGrafo, vinculado, type AcaoGrafo } from '../deck/acoesGrafo';
   import { editor } from '../state/editor.svelte';
   import { idioma } from '../state/idioma.svelte';
   import { accent } from '../state/accent.svelte';
@@ -156,6 +157,17 @@
       }
     }
     editor.setBlockAppearance(editor.slide.id, block.id, proximoPatch);
+  }
+
+  const grafo = $derived(candidatoGrafo(block));
+  const negativo = $derived(grafo?.arestas.some((a) => a.peso < 0));
+  let origem = $derived(grafo?.origem ?? '');
+  let destino = $derived(grafo?.destino ?? '');
+  let erroGrafo = $state(false);
+  function executarGrafo(acao: AcaoGrafo) {
+    erroGrafo = !editor.acaoGrafo(block.id, acao, origem, destino);
+    if (!erroGrafo) fecharComFoco();
+    else void tick().then(position);
   }
 
   function position() {
@@ -389,6 +401,70 @@
           oninput={(val) => aplicarCorBloco({ borda: val })}
         />
       </div>
+    </div>
+  {:else if kind === 'grafo' && grafo}
+    {@const invalido = !origem || !destino || origem === destino}
+    <div
+      bind:this={popupEl}
+      class="block-tools-menu grafo-acoes"
+      tabindex="-1"
+      onpointerdown={pararPropagacao}
+      role="dialog"
+      aria-label={label('Ações do grafo', 'Graph actions')}
+      style:left={popupPoint.left + 'px'}
+      style:top={popupPoint.top + 'px'}
+    >
+      <strong>
+        {grafo.vertices.length}
+        {label('vértices', 'vertices')} · {grafo.arestas.length}
+        {label('arestas', 'edges')}
+      </strong>
+      <div class="grafo-extremos">
+        <label>
+          {label('Origem', 'Start')}
+          <select bind:value={origem} onchange={() => (erroGrafo = false)}>
+            {#each grafo.vertices as v}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
+          </select>
+        </label>
+        <label>
+          {label('Destino', 'Target')}
+          <select bind:value={destino} onchange={() => (erroGrafo = false)}>
+            {#each grafo.vertices as v}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
+          </select>
+        </label>
+      </div>
+      {#each ['BFS', 'DFS', 'Dijkstra'] as algoritmo}
+        <button
+          type="button"
+          disabled={invalido || (algoritmo === 'Dijkstra' && negativo)}
+          onclick={() => executarGrafo(algoritmo as AcaoGrafo)}
+        >
+          <span>{label('Demonstrar', 'Demonstrate')} {algoritmo}</span>
+        </button>
+      {/each}
+      {#if negativo}<small>
+          {label('Dijkstra exige pesos não negativos.', 'Dijkstra requires nonnegative weights.')}
+        </small>{/if}
+      <strong>{label('Criar atividade', 'Create activity')}</strong>
+      <button type="button" disabled={invalido} onclick={() => executarGrafo('trechos')}>
+        <span>{label('Caminho com menos arestas', 'Fewest edges')}</span>
+      </button>
+      <button type="button" disabled={invalido || negativo} onclick={() => executarGrafo('custo')}>
+        <span>{label('Caminho de menor custo', 'Lowest cost')}</span>
+      </button>
+      <button type="button" disabled={invalido} onclick={() => executarGrafo('ordem')}>
+        <span>{label('Ordem de visita da BFS', 'BFS visit order')}</span>
+      </button>
+      {#if erroGrafo}<small role="alert">{label('Não há caminho até o destino.', 'No path to the target.')}</small>{/if}
+      {#if block.type === 'grafos' && grafo.figuraTikz}
+        {@const ligado = vinculado(editor.slide, block.id)}
+        <button type="button" disabled={ligado} onclick={() => executarGrafo('restaurar')}>
+          <span>{label('Restaurar TikZ original', 'Restore original TikZ')}</span>
+        </button>
+        {#if ligado}<small>
+            {label('Desvincule a atividade antes de restaurar.', 'Unlink the activity before restoring.')}
+          </small>{/if}
+      {/if}
     </div>
   {:else if kind === 'tamanho' && block.type === 'figura'}
     <div

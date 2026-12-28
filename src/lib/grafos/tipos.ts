@@ -53,6 +53,13 @@ export interface CameraGrafo {
 }
 
 export interface DadosGrafos extends CameraGrafo {
+  figuraTikz?: {
+    tikz: string;
+    alt: string;
+    legenda: string;
+    tikzMotor?: 'auto' | 'proprio' | 'tex';
+    tikzBibliotecas?: string[];
+  };
   porEtapas: boolean;
   titulo: string;
   dirigido: boolean;

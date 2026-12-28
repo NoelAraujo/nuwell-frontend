@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { verticesTematicosTikz } from '../blocos/grafos/tikz';
   import { tick, untrack } from 'svelte';
   import { skeleton as skeletonAction } from '../actions/skeleton';
   import { whenVisible } from '../actions/lazy';
@@ -580,6 +581,7 @@
       <div class="tikz-figure__own-image">
         <FiguraPropriaComponente
           figura={propriaFigura}
+          verticesTema={modelo ? 0 : verticesTematicosTikz(source)}
           imagem={imagemPropria}
           identidade={identidadePropria}
           {interactive}

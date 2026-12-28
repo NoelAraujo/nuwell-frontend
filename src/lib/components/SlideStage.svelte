@@ -1940,6 +1940,15 @@
 {#if paletaInserirAncora && !somenteLeitura}
   <BlockCatalogPalette
     anchor={paletaInserirAncora}
+    onfigura={(dados) => {
+      registrarRecenteBloco('figura');
+      paletaInserirAncora = null;
+      armedType = null;
+      cursorArmadoPos = null;
+      const slideId = editor.slide.id;
+      const id = editor.addBlock('figura', null, dados);
+      void tick().then(() => selectForTools(slideId, id));
+    }}
     {armedType}
     onselect={(tipo) => {
       registrarRecenteBloco(tipo);

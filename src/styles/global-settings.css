@@ -570,6 +570,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
     box-shadow 0.12s ease;
 }
 .global-settings .settings-accent-swatch:hover:not(:disabled) {
+  background: var(--swatch);
   transform: scale(1.12);
 }
 .global-settings .settings-accent-swatch.is-active {

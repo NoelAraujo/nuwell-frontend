@@ -4,6 +4,11 @@
   import type { DadosGrafos, FormaVertice, TipoLayoutGrafo } from '../blocos/grafos/modelo';
   import { enviarAssetObjeto3d, prepararModeloObjeto3d } from '../blocos/objeto3d/arquivos';
   import { grausVertices } from '../grafos/algoritmos';
+  import { corVertice, observarTemaGrafo, temaClaro } from '../blocos/grafos/tema';
+  let temaGrafo = $state.raw(temaClaro);
+  function coresDoGrafo(el: HTMLElement) {
+    return observarTemaGrafo(el, (novo) => temaGrafo = novo);
+  }
   import { colorsMatch, contrastText, palette } from './cores';
   import { estadoEstudio } from '../state/editorStudio.svelte';
   import { uiGrafos, type SubVistaConstruir } from './grafos/ui.svelte';
@@ -156,7 +161,7 @@
   {#each dados.vertices as v, iv (iv)}<option value={v.id}>{v.rotulo || v.id}</option>{/each}
 {/snippet}
 
-<div class="painel-grafo studio-control-stack">
+<div use:coresDoGrafo class="painel-grafo studio-control-stack">
   {#if uiGrafos.erro}<p role="alert" class="alerta">{uiGrafos.erro}</p>{/if}
   {#if uiGrafos.aviso && !uiGrafos.erro}<p class="aviso">{uiGrafos.aviso}</p>{/if}
 
@@ -341,7 +346,7 @@
               <span>{t('Cor', 'Color')}</span>
               <input
                 type="color"
-                value={arestaFoco.cor ?? '#8697ad'}
+                value={arestaFoco.cor ?? temaGrafo.aresta}
                 onchange={(e) => uiGrafos.editarAresta(uiGrafos.arestaSelecionada, { cor: e.currentTarget.value })}
               />
             </label>
@@ -439,7 +444,7 @@
                   <span>{t('Cor', 'Color')}</span>
                   <input
                     type="color"
-                    value={vertice.cor ?? '#5845d9'}
+                    value={corVertice(vertice, temaGrafo)}
                     onchange={(e) => editarVerticeFoco({ cor: e.currentTarget.value })}
                   />
                 </label>
@@ -652,6 +657,13 @@
               oninput={(v) => uiGrafos.mutar({ zoom: v }, { registrar: false, resetPasso: false })}
             />
 
+            {#if dados.vertices.some(v => v.cor) || dados.arestas.some(a => a.cor)}
+              <button type="button" onclick={() => {
+                const vertices = dados.vertices.map(v => { const item = {...v}; delete item.cor; return item; });
+                const arestas = dados.arestas.map(a => { const item = {...a}; delete item.cor; return item; });
+                uiGrafos.mutar({vertices, arestas}, {resetPasso: false});
+              }}>{t('Restaurar cores do tema', 'Restore theme colors')}</button>
+            {/if}
             <div class="toggles-grupo">
               <label class="studio-control-check studio-control-switch">
                 <span>{t('Arestas dirigidas', 'Directed edges')}</span>

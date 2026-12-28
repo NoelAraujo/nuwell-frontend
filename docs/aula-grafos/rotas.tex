@@ -1,0 +1,47 @@
+\documentclass[aspectratio=169]{beamer}
+\usepackage{tikz}
+\setbeamertemplate{navigation symbols}{}
+\begin{document}
+\begin{frame}{Do alojamento A ao teatro T}
+\centering
+Qual caminho tem menos trechos? Vote antes de conversar.
+\par\bigskip
+\begin{tikzpicture}
+\node[circle,draw] (A) at (0,0) {A};
+\node[circle,draw] (B) at (4,1.5) {B};
+\node[circle,draw] (C) at (2,-1.5) {C};
+\node[circle,draw] (D) at (6,-1.5) {D};
+\node[circle,draw] (T) at (8,0) {T};
+\draw (A) -- (B);
+\draw (B) -- (T);
+\draw (A) -- (C);
+\draw (C) -- (D);
+\draw (D) -- (T);
+\end{tikzpicture}
+\end{frame}
+\begin{frame}{Você tem sete minutos para chegar ao teatro}
+\centering
+Os números indicam minutos. Você mantém seu voto?
+\par\bigskip
+\begin{tikzpicture}
+\node[circle,draw] (A) at (0,0) {A};
+\node[circle,draw] (B) at (4,1.5) {B};
+\node[circle,draw] (C) at (2,-1.5) {C};
+\node[circle,draw] (D) at (6,-1.5) {D};
+\node[circle,draw] (T) at (8,0) {T};
+\draw (A) -- node[above] {1} (B);
+\draw (B) -- node[above] {9} (T);
+\draw (A) -- node[below] {2} (C);
+\draw (C) -- node[below] {2} (D);
+\draw (D) -- node[below] {2} (T);
+\end{tikzpicture}
+\end{frame}
+\begin{frame}{Quanto precisa melhorar o trecho de B a T?}
+O tempo de B a T cai de 9 para 5 minutos. Os demais tempos continuam iguais.
+\begin{enumerate}
+\item Que caminhos você aceitaria como resposta correta?
+\item E se o tempo cair para 4 minutos?
+\item Que pergunta a busca em largura continua respondendo nos dois casos?
+\end{enumerate}
+\end{frame}
+\end{document}

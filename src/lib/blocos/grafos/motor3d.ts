@@ -4,13 +4,14 @@
  * para um canvas 2D local, evitando contextos WebGL extras em slides ocultos ou múltiplos blocos.
  * Também exporta `construirGrupoGrafo` para composição futura com Formas 3D (Etapa 10).
  */
+import { corVertice, contrastText, temaClaro, temaGrafo, type TemaGrafo } from './tema';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { obterRenderizadorTikz } from '../../tikz/proprio/renderizador';
 import { abrirAssetObjeto3d } from '../objeto3d/arquivos';
 import { descartarModelo } from '../objeto3d/carregador';
 import {
-  PALETA_GRUPOS,
+
   type CameraGrafo,
   type DadosGrafos,
   type Posicao3D,
@@ -28,6 +29,8 @@ export interface RotuloCena {
   offset: number;
   opacidade: number;
   destaque?: boolean;
+  preenchimento?: string;
+  raio?: number;
 }
 
 export interface OpcoesGrupoGrafo {
@@ -37,6 +40,7 @@ export interface OpcoesGrupoGrafo {
   quadro?: QuadroGrafo | null;
   visual?: VisualGrafo;
   temaEscuro?: boolean;
+  tema?: TemaGrafo;
   modelos?: ReadonlyMap<string, THREE.Object3D>;
 }
 
@@ -90,9 +94,10 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
   const idxPorId = new Map(dados.vertices.map((v, i) => [v.id, i]));
   const pontos = dados.vertices.map((v) => new THREE.Vector3(v.x, v.y, flat ? 0 : v.z));
 
-  const corArestaPadrao = opcoes.temaEscuro ? '#9ab0cc' : '#7b8ca8';
-  const corDestaque = '#f59e0b';
-  const corVisitado = '#8b5cf6';
+  const tema = opcoes.tema ?? (opcoes.temaEscuro ? temaGrafo('#171b20') : temaClaro);
+  const corArestaPadrao = tema.aresta;
+  const corDestaque = tema.ativo;
+  const corVisitado = tema.visitado;
 
   // Arestas
   dados.arestas.forEach((e, i) => {
@@ -176,7 +181,7 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
     const p = pontos[i];
     const cor =
       opcoes.visual?.nodes?.[i] ||
-      (visitados.has(i) ? corVisitado : n.cor || PALETA_GRUPOS[((n.grupo ?? 1) - 1) % PALETA_GRUPOS.length]);
+      (visitados.has(i) ? corVisitado : corVertice(n, tema));
     const forma = n.forma || 'sphere';
     const tam = n.tamanho ?? 1;
 
@@ -261,7 +266,7 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
     const ehDestino = n.id === dados.destino && dados.destino !== dados.origem;
     const semBolha = Boolean(modeloBase || n.icone);
     if (!semBolha && (selecionados.has(i) || ehOrigem || ehDestino)) {
-      const corAnel = selecionados.has(i) ? '#8067ff' : ehOrigem ? '#16a99b' : '#e47815';
+      const corAnel = selecionados.has(i) ? '#8067ff' : ehOrigem ? tema.vertice : tema.ativo;
       const raio = (selecionados.has(i) ? 0.56 : 0.52) * tam;
       const geoAnel = flat
         ? new THREE.RingGeometry(raio - 0.06, raio + 0.02, 40)
@@ -278,12 +283,15 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
       recursos.push(geoAnel, matAnel);
     }
 
+    const texto = opcoes.visual?.labels?.[i] || n.rotulo || n.id;
+    const interno = flat && !semBolha && texto.length <= 2;
     rotulos.push({
       chave: `v:${n.id}`,
-      texto: opcoes.visual?.labels?.[i] || n.rotulo || n.id,
+      texto,
+      ...(interno ? {preenchimento: cor, raio: escala} : {}),
       tipo: 'vertice',
       p: p.clone(),
-      offset: modeloBase ? escala * 1.45 : escala,
+      offset: interno ? 0 : modeloBase ? escala * 1.45 : escala,
       opacidade: dim.has(i) ? 0.32 : 1,
       destaque: selecionados.has(i) || visitados.has(i),
     });
@@ -336,6 +344,7 @@ export interface MotorGrafo3D {
       arestaSelecionada?: number;
       ferramenta?: FerramentaCena;
       temaEscuro?: boolean;
+  tema?: TemaGrafo;
       sincronizarCamera?: boolean;
     },
   ) => void;
@@ -447,12 +456,23 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
     const h = Math.max(1, canvas.clientHeight);
     const aspect = w / h;
     if (flat) {
-      const half = (10.5 * scale) / Math.min(aspect, 1);
+      let half = (10.5 * scale) / Math.min(aspect, 1);
+      let cx = 0, cy = 0;
+      // O TikZ usa coordenadas de página. Enquadre a rede até o autor personalizar a câmera.
+      const d = dadosAtuais;
+      if (!editavel && d?.figuraTikz && d.vertices.length && !d.dx && !d.dy && d.zoom === 1) {
+        const xs = d.vertices.map(v => v.x);
+        const ys = d.vertices.map(v => v.y);
+        cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+        cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        const margem = 0.85 * Math.max(1, ...d.vertices.map(v => v.tamanho ?? 1));
+        half = scale * Math.max(Math.max(...ys) - cy + margem, (Math.max(...xs) - cx + margem) / aspect);
+      }
       orthographic.top = half;
       orthographic.bottom = -half;
       orthographic.right = half * aspect;
       orthographic.left = -orthographic.right;
-      orthographic.position.set(0, 0, 50);
+      orthographic.position.set(cx, cy, 50);
       orthographic.updateProjectionMatrix();
     } else {
       perspective.aspect = aspect;
@@ -475,6 +495,7 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
       quadro: extrasAtuais?.quadro,
       visual: extrasAtuais?.visual,
       temaEscuro: extrasAtuais?.temaEscuro,
+      tema: extrasAtuais?.tema,
       modelos: cacheModelos,
     });
     root.add(grupoAtual.group);
@@ -487,6 +508,15 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
       span.className = r.tipo === 'vertice' ? 'grafo-rotulo-v' : 'grafo-rotulo-p';
       if (r.destaque) span.classList.add('ativo');
       span.style.opacity = String(r.opacidade);
+      const tema = extrasAtuais?.tema ?? temaClaro;
+      span.style.color = r.preenchimento ? contrastText(r.preenchimento) : tema.texto;
+      span.style.background = r.preenchimento ? 'transparent' : tema.fundo;
+      if (r.preenchimento) {
+        span.style.boxShadow = 'none';
+        span.style.outline = 'none';
+        span.style.padding = '0';
+        span.style.setProperty('text-box', 'trim-both cap alphabetic');
+      }
       camadaRotulos.append(span);
       elementosRotulos.set(r.chave, span);
     }
@@ -534,6 +564,10 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
               ? orthographic.top * 2
               : 2 * Math.tan((perspective.fov * Math.PI) / 360) * Math.max(1, perspective.position.z - world.z))
         : 0;
+      if (r.raio) {
+        const raio = r.raio * h * root.scale.x / (2 * orthographic.top);
+        el.style.fontSize = (raio * (r.texto.length === 1 ? 1.05 : 0.78)) + 'px';
+      }
       const pt = world.project(camera);
       el.hidden = pt.z > 1 || pt.z < -1;
       el.style.left = `${(1 + pt.x) * w * 0.5}px`;
