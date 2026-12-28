@@ -100,6 +100,13 @@ class Conversao(unittest.TestCase):
         self.assertGreater(coluna['caixa'][1], .35)
         self.assertIsNone(pdfaula.coluna_ao_lado(rotulos, (.05, .3, .9, .95)))
 
+    def test_fonte_vira_legenda_da_figura(self):
+        self.assertEqual(pdfaula.tirar_fonte(['Fonte: Force  Directed Graph', 'Referências: SW']),
+                         ('Force Directed Graph', ['Referências: SW']))
+        figura = {'d': {}}
+        pdfaula.creditar(figura, 'SW')
+        self.assertEqual((figura['d']['fonte'], figura['d']['estiloLegenda']), ('SW', 'simples'))
+
     def test_arquivo_ilegivel(self):
         estado, projeto, eventos = converter('{}', b'%PDF-1.4 quebrado')
         self.assertEqual((estado, projeto.slides), ('erro', []))

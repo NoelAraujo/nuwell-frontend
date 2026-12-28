@@ -357,6 +357,23 @@ def _sem_a_coluna(s, linhas):
     return saem
 
 
+FONTE = re.compile(r'^\s*(?:fonte|source)\s*:\s*(\S.*)', re.I | re.S)
+
+
+def tirar_fonte(textos):
+    """(fonte, demais itens): a linha "Fonte: ..." é o crédito da figura, não um tópico."""
+    for i, t in enumerate(textos):
+        achado = FONTE.match(str(t))
+        if achado:
+            return ' '.join(achado[1].split()), textos[:i] + textos[i + 1:]
+    return '', textos
+
+
+def creditar(figura, fonte):
+    """Legenda simples, embaixo da figura."""
+    figura['d'].update(fonte=fonte[:300], legenda='', estiloLegenda='simples')
+
+
 def empilhar(slide, lado=None):
     """Layout sem rolagem: os blocos dividem a altura da tela conforme o conteúdo. `lado` = (figura, texto,
     texto_na_direita, fração da largura onde a página se divide) põe os dois últimos blocos lado a lado."""
@@ -412,6 +429,16 @@ class Escritor:
         if coluna:
             figuras = [coluna['caixa']]
             da_coluna = _sem_a_coluna(s, coluna['linhas'])
+        fonte, topicos = tirar_fonte(_textos(s.get('topicos'), 20))
+        if not fonte:
+            fonte = tirar_fonte([l['texto'] for l in pagina.get('linhas', [])])[0]
+        if figuras and fonte:
+            s['topicos'] = topicos
+            if FONTE.match(str(s.get('paragrafo') or '')):
+                s.pop('paragrafo')
+            # O crédito impresso não entra no recorte: ele vai na legenda.
+            topo = min((l['y0'] for l in pagina.get('linhas', []) if FONTE.match(l['texto'])), default=1)
+            figuras = [(c[0], c[1], c[2], topo - .005) if c[1] + .1 < topo < c[3] else c for c in figuras]
         self.projeto.executar('novo_slide', {'categoria': titulo[:80]})
         self.feitos += 1
         self._bloco('titulo', {'titulo': titulo})
@@ -432,6 +459,9 @@ class Escritor:
         for caixa in figuras:
             self._figura(pagina, caixa)
         atual = self.projeto.slides[-1]
+        desenhos = [b for b in atual['blocos'] if b['T'] == 'figura']
+        if fonte and desenhos:
+            creditar(desenhos[-1], fonte)
         lado = None
         if coluna and atual['blocos'][-1]['T'] == 'figura':
             figura = atual['blocos'][-1]
