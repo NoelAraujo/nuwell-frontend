@@ -25,7 +25,7 @@
 
   const turnos = $derived(assistente.turnos);
   const podeEnviar = $derived(
-    !rodando && !assistente.enviando && assistente.conexao === 'pronto' && !!assistente.pedido.trim() &&
+    !rodando && !assistente.enviando && assistente.conexao === 'pronto' && !!(assistente.pedido.trim() || assistente.pdf) &&
       opcoes.blocosDesligados.length < BLOCOS.length,
   );
   let erroDoPedido = $state('');
@@ -74,11 +74,20 @@
     preencher(modelo.pedido);
   }
 
+  /** O mesmo teto do harness (`MAX_PDF`). */
+  const LIMITE_DO_PDF = 24 * 1024 * 1024;
+
   async function anexar(evento: Event) {
     const campo = evento.currentTarget as HTMLInputElement;
     const arquivo = campo.files?.[0];
     campo.value = '';
     if (!arquivo) return;
+    if (arquivo.type === 'application/pdf' || /\.pdf$/i.test(arquivo.name)) {
+      const grande = arquivo.size > LIMITE_DO_PDF;
+      erroDoPedido = grande ? txt('O PDF é grande demais: use no máximo 24 MB.', 'The PDF is too large: use up to 24 MB.') : '';
+      assistente.pdf = grande ? null : arquivo;
+      return;
+    }
     if (arquivo.size > LIMITE_DO_PEDIDO) {
       erroDoPedido = txt('O material é grande demais: use um texto de até 5 mil caracteres.', 'The material is too large: use up to 5,000 characters.');
       return;
@@ -199,12 +208,15 @@
       {#if opcoes.material.trim()}
         <p class="resumo">{txt('Há material de apoio anexado.', 'Support material is attached.')} <button type="button" class="quiet-button" onclick={() => { mudar('material', ''); erroDoPedido = ''; }}>{txt('Remover', 'Remove')}</button></p>
       {/if}
+      {#if assistente.pdf}
+        <p class="resumo">{txt(`O PDF “${assistente.pdf.name}” será convertido em slides.`, `“${assistente.pdf.name}” will be turned into slides.`)} <button type="button" class="quiet-button" onclick={() => (assistente.pdf = null)}>{txt('Remover', 'Remove')}</button></p>
+      {/if}
       {#if provedorAtual !== 'local'}<p class="alerta">{txt(`A conversa vai para o ${NOME_DO_DESTINO[provedorAtual]}. O conteúdo sai do seu computador.`, `This conversation goes to ${NOME_DO_DESTINO[provedorAtual]}.`)}</p>{/if}
       <div class="compor">
         <textarea bind:this={campoDoPedido} id="assistente-pedido" data-foco-inicial rows="2" bind:value={assistente.pedido} onkeydown={teclas}
           aria-label={txt('Sua mensagem', 'Your message')} placeholder={turnos.length ? txt('Responda ou peça outra coisa.', 'Reply or ask for something else.') : txt('O que você quer fazer?', 'What do you want to do?')}></textarea>
         <div class="barrinha">
-          <label class="anexo" title={txt('Anexar material de apoio', 'Attach support material')}><Icon name="upload" /><span>{txt('Anexar', 'Attach')}</span><input type="file" accept=".txt,.md,text/*" hidden onchange={anexar} /></label>
+          <label class="anexo" title={txt('Anexar um PDF para virar slides, ou um texto de apoio', 'Attach a PDF to turn into slides, or support text')}><Icon name="upload" /><span>{txt('Anexar', 'Attach')}</span><input type="file" accept=".pdf,.txt,.md,text/*,application/pdf" hidden onchange={anexar} /></label>
           {#if rodando}
             <button type="button" class="primario" disabled={execucao?.cancelando} onclick={() => assistente.cancelar()}>{txt('Parar', 'Stop')}</button>
           {:else}

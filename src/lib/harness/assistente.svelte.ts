@@ -231,7 +231,19 @@ function historicoDe(turnos: readonly Turno[]) {
     .slice(-4);
 }
 
+/** O conteúdo do arquivo em base64, como o harness recebe. */
+function emBase64(arquivo: File): Promise<string> {
+  return new Promise((pronto, falhou) => {
+    const leitor = new FileReader();
+    leitor.onload = () => pronto(String(leitor.result).split(',')[1] ?? '');
+    leitor.onerror = () => falhou(new Error('Não foi possível ler o arquivo.'));
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
 class Assistente {
+  /** PDF de uma aula a converter em slides; vai junto do próximo envio. */
+  pdf = $state.raw<File | null>(null);
   /** Flutua sobre o editor, sem bloquear: a pessoa vê o slide mudar. */
   readonly memoria = janela<{ opcoes: boolean }>('assistente-ia-flutuante', {
     largura: 440,
@@ -502,10 +514,11 @@ class Assistente {
 
   async enviar(): Promise<void> {
     const modelo = this.modelo;
-    let digitado = this.pedido.trim();
+    const pdf = this.pdf;
+    let digitado = this.pedido.trim() || (pdf ? `Converta em slides: ${pdf.name}` : '');
     if (!digitado || this.enviando || this.rodando) return;
     const sessao = this.#sessao(apresentacaoAberta());
-    if (await this.#semModelo(sessao, digitado)) return;
+    if (!pdf && (await this.#semModelo(sessao, digitado))) return;
     if (!modelo) return;
     const falado = digitado;
     const f = semAcento(digitado);
@@ -519,7 +532,7 @@ class Assistente {
       ? Number(citado[1]) - 1
       : /\bproximo\b/.test(f) ? editor.active + 1 : /\b(slide anterior|no anterior)\b/.test(f) ? editor.active - 1 : -1;
     if (alvo >= 0 && alvo < editor.slides.length) editor.selectSlide(alvo);
-    const todos = editor.slides.length > 1 && /\b(todos os slides|todos os outros|nos outros slides|em todos(?! os\b)|na apresentacao (toda|inteira))\b/.test(f);
+    const todos = !pdf && editor.slides.length > 1 && /\b(todos os slides|todos os outros|nos outros slides|em todos(?! os\b)|na apresentacao (toda|inteira))\b/.test(f);
     if (repetir && anterior) {
       digitado = anterior.pergunta.replace(/\b(n[oe] )?slide \d+\b/gi, '').trim();
     }
@@ -546,6 +559,7 @@ class Assistente {
       await prepararEdicao(sessao.edicao, chamarHarness);
       const { id } = await chamarHarness<{ id: string }>('/execucoes', {
         ...corpo,
+        ...(pdf ? { pedido: digitado.slice(0, LIMITE_DO_PEDIDO), pdf: await emBase64(pdf) } : {}),
         sessao: sessao.id,
         historico: historicoDe(sessao.turnos),
         termometro: lerTermometro(),
@@ -554,6 +568,7 @@ class Assistente {
       if (sessao.execucao) sessao.execucao.pergunta = digitado;
       sessao.turnos.push({ id: ++this.#turno, pergunta: falado, execucao: sessao.execucao, fala: '', mudou: false });
       this.pedido = '';
+      this.pdf = null;
       if (todos && sessao.execucao) sessao.execucao.slides = editor.slides.map(() => null);
       sessao.barraFechada = false;
       sessao.mudou = sessao.edicao.passoAberto;

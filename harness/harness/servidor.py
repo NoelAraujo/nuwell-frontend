@@ -1,6 +1,8 @@
 """Servidor local (HTTP + SSE) do Nuwell Harness. Rodar: python3 -m harness.servidor"""
 import argparse
+import base64
 import copy
+import functools
 import json
 import mimetypes
 import os
@@ -14,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import agente, tarefas
+from . import agente, tarefas, pdfaula
 from .conexao import Conexao
 from .ollama import Cancelamento, Cliente, ErroOllama
 
@@ -23,6 +25,7 @@ PORTA = 8790
 MAX_CORPO = 64 * 1024
 MAX_APRESENTACAO = 32 * 1024 * 1024  # só para /api/aula/carregar
 MAX_PEDIDO = 6000
+MAX_EXECUCAO = pdfaula.MAX_PDF * 4 // 3 + MAX_CORPO  # o PDF vem em base64
 MAX_DESFAZER = 20
 MAX_EXECUCOES = 10          # execuções terminadas guardadas para reconexão
 MAX_SESSOES = 20
@@ -210,12 +213,16 @@ class Aplicacao:
                         sessao.anteriores.pop()
             execucao.emitir(tipo, **campos)
 
+        pdf = opcoes.pop('pdf', None)
+
         def rodar():
             if not self.fila.aguardar(execucao):
                 emitir('fim', estado='cancelado', mensagem='O pedido foi cancelado antes de chegar a sua vez.')
                 return
             try:
                 rodar_agente = agente.executar_em_todos if todos else agente.executar
+                if pdf is not None:
+                    rodar_agente = functools.partial(pdfaula.executar, dados=pdf)
                 rodar_agente(projeto, emitir=emitir, cancelamento=execucao.cancelamento,
                              cliente=cliente, **opcoes)
             except BaseException as erro:
@@ -377,6 +384,18 @@ def _contexto_da_conversa(corpo):
     return {'conversa': corpo.get('conversa') is True, 'historico': historico, 'termometro': termometro}
 
 
+def _pdf(valor):
+    try:
+        dados = base64.b64decode(valor, validate=True)
+    except (TypeError, ValueError):
+        raise ErroHTTP(400, 'O PDF chegou corrompido.')
+    if not dados.startswith(b'%PDF'):
+        raise ErroHTTP(400, 'O arquivo não é um PDF.')
+    if len(dados) > pdfaula.MAX_PDF:
+        raise ErroHTTP(413, 'O PDF é grande demais. Use no máximo %d MB.' % (pdfaula.MAX_PDF >> 20))
+    return dados
+
+
 def _opcoes(corpo):
     pedido, modelo = corpo.get('pedido'), corpo.get('modelo')
     if not isinstance(pedido, str) or not pedido.strip():
@@ -385,7 +404,8 @@ def _opcoes(corpo):
         raise ErroHTTP(400, 'O pedido é grande demais. Use no máximo %d caracteres.' % MAX_PEDIDO)
     if not isinstance(modelo, str) or not modelo.strip():
         raise ErroHTTP(400, 'Escolha um modelo.')
-    return {'pedido': pedido.strip(), 'modelo': modelo.strip(), 'pensar': corpo.get('pensar') is True,
+    extra = {'pdf': _pdf(corpo['pdf'])} if corpo.get('pdf') is not None else {}
+    return {**extra, 'pedido': pedido.strip(), 'modelo': modelo.strip(), 'pensar': corpo.get('pensar') is True,
             'temperatura': _numero(corpo, 'temperatura', 0.5, 0, 2, float),
             'contexto': _numero(corpo, 'contexto', 8192, 2048, 131072, int),
             'max_voltas': _numero(corpo, 'max_voltas', agente.MAX_VOLTAS, 1, 100, int)}
@@ -520,7 +540,7 @@ class Pedido(BaseHTTPRequestHandler):
             tamanho = int(self.headers.get('Content-Length') or 0)
         except ValueError:
             tamanho = -1
-        if not 0 <= tamanho <= (MAX_APRESENTACAO if self.path == '/api/aula/carregar' else MAX_CORPO):
+        if not 0 <= tamanho <= ({'/api/aula/carregar': MAX_APRESENTACAO, '/api/execucoes': MAX_EXECUCAO}.get(self.path, MAX_CORPO)):
             raise ErroHTTP(413, 'O pedido é grande demais.')
         dados = self.rfile.read(tamanho)
         origem = self.headers.get('Origin')

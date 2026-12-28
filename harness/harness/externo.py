@@ -93,14 +93,16 @@ class ClienteExterno:
                 for m in self._pedir('/models').get('data') or []:
                     suporta = m.get('supported_parameters')  # o DeepSeek não informa; os dele aceitam ferramentas
                     if suporta is None or 'tools' in suporta:
-                        saida.append({'nome': str(m['id']), 'tamanho': 0, 'ferramentas': True, 'pensa': False})
+                        saida.append({'nome': str(m['id']), 'tamanho': 0, 'ferramentas': True, 'pensa': False,
+                                      've': 'image' in ((m.get('architecture') or {}).get('input_modalities') or [])})
             except (AttributeError, KeyError, TypeError):
                 raise self._formato_inesperado()
             self._lista = sorted(saida, key=lambda m: m['nome'])
         return self._lista
 
     def capacidades(self, modelo, chave=None):
-        return ['completion', 'tools']
+        ve = any(m['nome'] == modelo and m.get('ve') for m in self.modelos())
+        return ['completion', 'tools'] + (['vision'] if ve else [])
 
     def chat(self, corpo, cancelamento):
         """Um pedaço só, no formato do Ollama."""
@@ -137,7 +139,11 @@ class ClienteExterno:
             elif m['role'] == 'tool' and pendentes:
                 mensagens.append({'role': 'tool', 'tool_call_id': pendentes.pop(0), 'content': m['content']})
             else:
-                mensagens.append({'role': 'user' if m['role'] == 'tool' else m['role'], 'content': m.get('content') or ''})
+                conteudo = m.get('content') or ''
+                if m.get('images'):  # no Ollama vão à parte; aqui, dentro do conteúdo
+                    conteudo = [{'type': 'text', 'text': conteudo}] + [
+                        {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' + i}} for i in m['images']]
+                mensagens.append({'role': 'user' if m['role'] == 'tool' else m['role'], 'content': conteudo})
         opcoes = corpo.get('options') or {}
         saida = {'model': corpo['model'], 'messages': mensagens, 'stream': False,
                  'temperature': opcoes.get('temperature', 0.5), 'max_tokens': opcoes.get('num_predict', 2048)}

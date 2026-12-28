@@ -84,3 +84,9 @@ Rodar sozinho: `npm run harness`. Testes: `npm run test:harness`.
 - Evento `entendido {pedido}`: a fala curta ("agora em azul") já completada com a conversa.
 
 - Configurações globais (relógio, tema, cor de destaque, transição, contador, rótulos, termômetro, autor) são lidas do pedido por `globais.interpretar`, sem modelo.
+
+## Converter um PDF em slides
+
+`POST /api/execucoes` aceita o campo `pdf` (o arquivo em base64, até 24 MB e 200 páginas), além de
+`pedido`, `modelo` e `sessao`. Os eventos são os de qualquer execução: `ferramenta`/`resultado` por
+grupo de páginas e `aula` a cada grupo gravado. Os slides são acrescentados à apresentação da sessão.
