@@ -12,6 +12,7 @@ import { ESQUEMA_DADOS_DINAMICO } from '../blocos/dinamico/esquema.ts';
 import { ESQUEMA_DADOS_VAZADO } from '../blocos/vazado/esquema.ts';
 import { ESQUEMA_DADOS_OBJETO3D } from '../blocos/objeto3d/esquema.ts';
 import { ESQUEMA_DADOS_DISPOSITIVO } from '../blocos/dispositivo/esquema.ts';
+import { ESQUEMA_DADOS_ARTIGO } from '../blocos/artigo/esquema.ts';
 import { LAYOUTS } from '../data/layouts.ts';
 import { coresDaPaleta, PALETAS_DINAMICO, type PaletaNomeadaDinamico } from '../blocos/dinamico/modelo.ts';
 import { criarDadosObjeto3d } from '../blocos/objeto3d/modelo.ts';
@@ -839,7 +840,9 @@ export const ESQUEMA_REGISTROS = {
                               ? ESQUEMA_DADOS_VAZADO
                               : tipo === 'dispositivo'
                                 ? ESQUEMA_DADOS_DISPOSITIVO
-                                : tipo === 'comparacao'
+                                : tipo === 'artigo'
+                                  ? ESQUEMA_DADOS_ARTIGO
+                                  : tipo === 'comparacao'
                                   ? ESQUEMA_DADOS_COMPARACAO
                                   : tipo === 'dinamico'
                                     ? {

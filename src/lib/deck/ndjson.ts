@@ -1,4 +1,5 @@
 import { completarDadosCena3d, tirarPadroesCena3d, validarDadosCena3d } from '../blocos/cena3d/modelo.ts';
+import { completarDadosArtigo, tirarPadroesArtigo, validarDadosArtigo } from '../blocos/artigo/modelo.ts';
 import { completarDadosGrafos, validarDadosGrafos, tirarPadroesGrafos } from '../blocos/grafos/modelo.ts';
 // O DECK EM NDJSON — docs/PLANO-NDJSON-IA.md §3 (F1).
 //
@@ -211,6 +212,7 @@ export const CAMPOS_DO_BLOCO: Readonly<Record<BlockType, Readonly<Record<string,
   timeline: {}, // Contrato próprio: padrões omitidos, estado vazio permitido.
   grafos: {},
   cena3d: {}, // Contrato próprio (blocos/cena3d/modelo.ts).
+  artigo: {}, // Contrato próprio (blocos/artigo/modelo.ts).
   formas: {}, // Contrato próprio (blocos/formas/modelo.ts).
   vazado: {}, // Contrato próprio: padrões omitidos.
   objeto3d: {}, // Contrato composto próprio; escolhas persistentes explícitas.
@@ -275,6 +277,7 @@ export function completarPadroes(tipo: BlockType, dados: Record<string, unknown>
   if (tipo === 'timeline') return completarDadosTimeline(dados);
   if (tipo === 'grafos') return { ...completarDadosGrafos(dados) };
   if (tipo === 'cena3d') return { ...completarDadosCena3d(dados) };
+  if (tipo === 'artigo') return { ...completarDadosArtigo(dados) };
   if (tipo === 'formas') return completarDadosFormas(dados) as unknown as Record<string, unknown>;
   if (tipo === 'video') return completarDadosVideo(dados) as unknown as Record<string, unknown>;
   if (tipo === 'relogio') return completarDadosRelogio(dados) as unknown as Record<string, unknown>;
@@ -298,6 +301,7 @@ export function tirarPadroes(tipo: BlockType, dados: Record<string, unknown>): R
   if (tipo === 'timeline') return tirarPadroesTimeline(dados);
   if (tipo === 'grafos') return tirarPadroesGrafos(dados);
   if (tipo === 'cena3d') return tirarPadroesCena3d(dados);
+  if (tipo === 'artigo') return tirarPadroesArtigo(dados);
   if (tipo === 'formas') return tirarPadroesFormas(dados);
   if (tipo === 'video') return tirarPadroesVideo(dados as unknown as import('../blocos/video/modelo.ts').DadosVideo);
   if (tipo === 'relogio')
@@ -338,6 +342,7 @@ const VALIDADORES_DE_DADOS: Partial<Record<BlockType, ValidadorDeDados>> = {
   timeline: validarDadosTimeline,
   grafos: validarDadosGrafos,
   cena3d: validarDadosCena3d,
+  artigo: validarDadosArtigo,
   formas: validarDadosFormas,
   video: validarDadosVideo,
   relogio: validarDadosRelogio,

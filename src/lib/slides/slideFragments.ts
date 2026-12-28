@@ -42,6 +42,14 @@ function blockParts(block: Block, granularity: FragmentGranularity, _equationMor
         (_, i) => `passo:${i + 1}`,
       ),
     ];
+  if (block.type === 'artigo' && block.data.porEtapas)
+    return [
+      '$block',
+      ...Array.from(
+        { length: Math.max(0, block.data.destaques.length - block.data.passoInicial) },
+        (_, i) => `passo:${i + 1}`,
+      ),
+    ];
   if (block.type === 'formas')
     return ['$block', ...Array.from({ length: block.data.passos - 1 }, (_, i) => `passo:${i + 1}`)];
   if (block.type === 'video') return [];
@@ -54,6 +62,7 @@ function blockParts(block: Block, granularity: FragmentGranularity, _equationMor
     block.type === 'atividade' ||
     block.type === 'grafos' ||
     block.type === 'cena3d' ||
+    block.type === 'artigo' ||
     block.type === 'objeto3d' ||
     block.type === 'vazado' ||
     block.type === 'comparacao' ||
@@ -220,7 +229,7 @@ export function collectSlideFragments(
     if (slide.autoFragment === false) {
       if (
         (block.type === 'formas' && block.data.passos > 1) ||
-        ((block.type === 'grafos' || block.type === 'cena3d') && block.data.porEtapas)
+        ((block.type === 'grafos' || block.type === 'cena3d' || block.type === 'artigo') && block.data.porEtapas)
       )
         return blockParts(block, granularity, equationMorph).map((part) => ({ blockId: id, part }));
       const solucoes =

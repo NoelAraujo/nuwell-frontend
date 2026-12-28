@@ -27,6 +27,7 @@ import { copiarImagensComparacaoNoDeck } from '../blocos/comparacao/arquivos';
 import { copiarImagensVazadoNoDeck } from '../blocos/vazado/copia';
 import { copiarAssetsObjeto3dNoDeck } from '../blocos/objeto3d/arquivos';
 import { copiarImagensDispositivoNoDeck } from '../blocos/dispositivo/copia';
+import { copiarImagensArtigoNoDeck } from '../blocos/artigo/copia';
 import { editor } from '../state/editor.svelte';
 import { excluirProjeto, lerProjeto, renomearProjeto, salvarProjeto } from './api';
 import { modoArmazenamento } from './modoArmazenamento.svelte';
@@ -326,6 +327,7 @@ class Autossave {
           copia = await copiarImagensDispositivoNoDeck(copia, this.#nomeDoProjeto(), slug);
           copia = await copiarImagensVazadoNoDeck(copia, this.#nomeDoProjeto(), slug);
           copia = await copiarAssetsObjeto3dNoDeck(copia, this.#nomeDoProjeto(), slug);
+          copia = await copiarImagensArtigoNoDeck(copia, this.#nomeDoProjeto(), slug);
         }
         catch (erro) { return { ok: false, erro: mensagemDoErro(erro) }; }
         if (this.nome !== origemAtiva || editor.paraNDJSON() !== original) return { ok: false, erro: 'A apresentação mudou durante a cópia. Tente novamente.' };

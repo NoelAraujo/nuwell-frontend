@@ -22,6 +22,7 @@ import { criarDadosDinamico } from '../blocos/dinamico/modelo.ts';
 import { criarDadosVazado } from '../blocos/vazado/modelo.ts';
 import { criarDadosObjeto3d } from '../blocos/objeto3d/modelo.ts';
 import { criarDadosDispositivo } from '../blocos/dispositivo/modelo.ts';
+import { criarDadosArtigo } from '../blocos/artigo/modelo.ts';
 
 /** A ordem do menu do "+" (painel Estrutura). É a mesma ordem do plano. */
 export const TIPOS: readonly BlockType[] = [
@@ -48,6 +49,7 @@ export const TIPOS: readonly BlockType[] = [
   'atividade',
   'video',
   'relogio',
+  'artigo',
 ];
 
 /** Tipos liberados na interface. */
@@ -72,6 +74,7 @@ export const NOME_DO_TIPO: Readonly<Record<BlockType, string>> = {
   formas: 'Formas',
   video: 'Vídeo',
   relogio: 'Cronômetro',
+  artigo: 'Artigo',
   atividade: 'Atividade interativa',
   objeto3d: 'Objeto 3D',
   comparacao: 'Comparação',
@@ -105,6 +108,7 @@ export const DESCRICAO_DO_TIPO: Readonly<Record<BlockType, string>> = {
   dinamico: 'Fundo de gradientes animados, com título e subtítulo opcionais',
   vazado: 'Texto e fórmulas recortados em um véu sobre imagem, cor ou gradiente',
   dispositivo: 'Celular, tablet ou notebook com imagens nas telas e enquadramento ajustável',
+  artigo: 'Artigo com múltiplas páginas e destaques ordenados por etapa',
   titulo: 'Título e subtítulo do assunto',
   texto: 'Um parágrafo corrido',
   indicador: 'Um número em destaque, com legenda',
@@ -130,6 +134,7 @@ export const CHAVE_I18N_DO_TIPO = {
   objeto3d: 'object3d',
   vazado: 'cutoutText',
   dispositivo: 'device',
+  artigo: 'article',
   dinamico: 'dynamic',
   comparacao: 'comparison',
   titulo: 'title',
@@ -168,6 +173,7 @@ export const DESCRICAO_EN_DO_TIPO: Readonly<Record<BlockType, string>> = {
   fonte: 'Preserved LaTeX source',
   vazado: 'Text cutouts over an image, color or gradient',
   dispositivo: 'Phone, tablet or laptop with screen images',
+  artigo: 'Multi-page article with ordered highlight steps',
   dinamico: 'Animated gradients with optional title and subtitle',
   comparacao: 'Two aligned images with reveal and annotations',
 };
@@ -264,6 +270,8 @@ export function blocoNovo(
       return { id, type: 'vazado', data: criarDadosVazado(idioma) };
     case 'dispositivo':
       return { id, type: 'dispositivo', data: criarDadosDispositivo() };
+    case 'artigo':
+      return { id, type: 'artigo', data: criarDadosArtigo() };
     case 'titulo':
       return { id, type: 'titulo', data: { titulo: ingles ? 'Block title' : 'Título do bloco', subtitulo: '' } };
     case 'texto':

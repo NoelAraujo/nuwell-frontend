@@ -42,14 +42,14 @@ Prepare \`eventos.json\` e gere o registro offline com \`python3 nuwell.py timel
 
 ## Catálogo resumido dos demais blocos
 
-Todos os 20 tipos em \`deck.schema.json\` e \`SKILL.md\` são editáveis via \`nuwell.py alterar --dados-arquivo\` (que faz merge recursivo de subobjetos) ou \`aplicar\`:
+Todos os 24 tipos em \`deck.schema.json\` e \`SKILL.md\` são editáveis via \`nuwell.py alterar --dados-arquivo\` (que faz merge recursivo de subobjetos) ou \`aplicar\`:
 - \`titulo\`: \`titulo\`/\`subtitulo\` aceitam string ou runs \`(string | {t, a: {bold?, color?, accent?, highlight?, font?, script?}})[]\`; **nunca grave \`d.formatacao\`** no NDJSON. Opcionais: \`tipoVisual\` (\`Título\`|\`Texto\`|\`Caixa\`), \`semSubtitulo\`, \`descricao\`, e 16 chaves em \`aparencia.titulo\`.
 - \`caixa\`: \`titulo\`, \`texto\`, \`estilo\` (\`normal\`|\`alerta\`|\`exemplo\`), \`visual\` (\`moldura\`|\`sublinhado\`|\`sombra\`), \`conteudo?\` (segmentos \`texto\`, \`equacao\`, \`lista\`).
 - \`equacao\`: além de \`latex\`, \`legenda\` e \`anotacoesEquacao\`, suporta \`modoEscrita\` (\`math\`|\`text\`|\`latex\`), \`tamanho\` (18–64), \`alinhamento\`, \`alinhamentoVertical\`, \`cor\`, \`numerada\`, \`label\`, \`linhasVisiveis\`, \`grafico\` (2D/3D com \`opcoes.visualStyle\`, \`customColors\`, \`autoRotate\`, \`autoRotateSpeed\`, \`cameraView\`) e \`heatmap\`.
 - \`tabela\`: \`cabecalhos\`, \`linhas\`, \`destaques?\`, \`estilo?\` (\`zebra\`, \`bordas\`, \`alinhamento\`, \`alinhamentoColunas\`, \`compacta\`, \`resumo\`), \`mapaCalor?\` e \`grafico?\` (\`barras\`, \`barras-horizontais\`, \`linhas\`, \`dispersao\`, \`pizza\`).
 - \`atividade\`: contrato fechado por \`modalidade\` (\`quiz\`|\`votacao\`|\`resposta-aberta\`|\`sequencia-grafo\`, esta com bloco \`grafos\` em \`referencias\` e \`gabarito\` de ids), \`pergunta\`, \`titulo?\`, \`referencias?\`, \`durationSeconds?\`, \`maxStudents?\`, com campos específicos por modalidade (\`opcoes\`/\`indiceCorreto\` vs \`permiteTexto\`/\`permiteImagem\`/\`maxCaracteres\`).
 - \`relogio\`: \`modo\` (\`relogio\`|\`cronometro\`), \`titulo?\`, \`duracaoSegundos?\` (1–86400), \`mostrarSegundos?\`, \`mostrarData?\`, \`formato12h?\`.
-- \`comparacao\`, \`video\`, \`objeto3d\` (ativos \`.glb\` em \`modelos/\`), \`dinamico\` (58 estilos), \`dispositivo\`, \`vazado\`, \`indicador\` (\`valor\`, \`unidade\`, \`legenda\`), \`citacao\` (\`texto\`, \`fonte\`) e \`fonte\` (\`formato\`, \`codigo\`, \`motivo\`): esquemas completos em \`SKILL.md\` e \`deck.schema.json\`.
+- \`comparacao\`, \`video\`, \`objeto3d\` (ativos \`.glb\` em \`modelos/\`), \`dinamico\` (58 estilos), \`dispositivo\`, \`vazado\`, \`artigo\` (\`paginas\`, \`destaques\`, \`estilo\`, \`entorno\`, \`zoom\`, \`desfoque\`, \`porEtapas\`, \`passoInicial\`), \`indicador\` (\`valor\`, \`unidade\`, \`legenda\`), \`citacao\` (\`texto\`, \`fonte\`) e \`fonte\` (\`formato\`, \`codigo\`, \`motivo\`): esquemas completos em \`SKILL.md\` e \`deck.schema.json\`.
 
 ## Anotações de equação (v3)
 
