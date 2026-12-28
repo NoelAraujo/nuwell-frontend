@@ -1,6 +1,3 @@
-import { commit, restore } from '../core/history.js';
-import { createLayer, editor } from '../core/state.js';
-import { select } from '../core/selection.js';
 import { makeSolid } from './inspector.js';
 import { T, lib3 } from '../viewport/three.js';
 
@@ -100,52 +97,4 @@ function buildFixture(rotor, o) {
   }
 }
 
-function benchDemo() {
-  const l = createLayer('Bancada óptica');
-  l.scene = l.name;
-  // A mesa é o fundo da montagem: começa presa para não sair do lugar ao arrastar as peças.
-  const table = { ...fixture('table'), locked: true },
-    laser = fixture('laser', -155, -65),
-    lens = fixture('lens', -22, -65);
-  const mirror = fixture('mirror', 110, -65),
-    screen = fixture('screen', 110, 90);
-  l.objects = [table, laser, lens, mirror, screen];
-  const anchor = (o, x = 0, y = 0, z = 60) => ({ object: o.id, point: [x / 80, y / 80, z / 80] });
-  const pin = (text, p, dx, dy) => ({
-    id: crypto.randomUUID(),
-    type: 'pin',
-    text,
-    anchors: [p],
-    dx,
-    dy,
-    color: '#4053bb',
-  });
-  l.marks = [
-    {
-      id: crypto.randomUUID(),
-      type: 'beam',
-      color: '#ff233f',
-      animate: true,
-      anchors: [anchor(laser, 47), anchor(lens), anchor(mirror, -1), anchor(screen, -1, -2)],
-    },
-    pin('Fonte laser', anchor(laser, 0, 0, 76), -47, -76),
-    pin('Lente', anchor(lens, 0, 0, 91), -34, -74),
-    pin('Espelho a 45°', anchor(mirror, 0, 0, 79), 79, 65),
-    pin('Anteparo', anchor(screen, 0, -2, 92), 46, -72),
-  ];
-  const frames = [
-    [0, 24, 54, 116],
-    [0, 0, 8, 112],
-    [0, -36, 67, 118],
-  ].map((values, i) => {
-    values.push(0);
-    return { name: ['Montagem', 'Vista superior', 'Trajeto'][i], values, initial: values.slice() };
-  });
-  editor.editing = false;
-  editor.solidId = laser.id;
-  restore(JSON.stringify({ layers: [l], index: 0, steps: { frames, current: 0 } }));
-  select('solid', 0, laser.id);
-  commit();
-}
-
-export { benchDemo, buildFixture, fixture, fixtures };
+export { buildFixture, fixture, fixtures };
