@@ -10,6 +10,7 @@
   import { exportarApresentacaoNdjson, exportarBackupWorkspace, importarArquivoNoCliente } from './backupNavegador';
   import DashboardCardThumb from './DashboardCardThumb.svelte';
   import DashboardDialogs from './DashboardDialogs.svelte';
+  import DashboardPagination from './DashboardPagination.svelte';
   import SaudeSite from './saude/SaudeSite.svelte';
   import DashboardSelect, { type SelectOption } from './DashboardSelect.svelte';
   import { workspaceState } from './estado.svelte';
@@ -53,25 +54,6 @@
   const recentesLimitadas = $derived(
     workspaceState.visao === 'recent' && !workspaceState.busca.trim() && apresentacoes.length > filtradas.length,
   );
-  const intervaloVisivel = $derived.by(() => {
-    if (!filtradas.length) return { inicio: 0, fim: 0 };
-    const inicio = (workspaceState.pagina - 1) * workspaceState.tamanhoPagina + 1;
-    const fim = Math.min(filtradas.length, inicio + visiveis.length - 1);
-    return { inicio, fim };
-  });
-  const paginasNavegaveis = $derived.by<(number | '…')[]>(() => {
-    const total = workspaceState.totalPaginas;
-    const atual = workspaceState.pagina;
-    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-    const itens: (number | '…')[] = [1];
-    if (atual > 3) itens.push('…');
-    for (let p = Math.max(2, atual - 1); p <= Math.min(total - 1, atual + 1); p += 1) {
-      itens.push(p);
-    }
-    if (atual < total - 2) itens.push('…');
-    itens.push(total);
-    return itens;
-  });
 
   const nomeProjetoDe = (projetoId: string) =>
     projetos.find((p) => p.id === projetoId)?.nome ?? txt('Sem projeto', 'No project');
@@ -1391,78 +1373,20 @@
             </div>
           {/if}
 
-          {#if recentesLimitadas}
-            <div class="dash-pagination">
-              <span>
-                {txt(
-                  `Exibindo as ${filtradas.length} mais recentes de ${apresentacoes.length}`,
-                  `Showing the ${filtradas.length} most recent of ${apresentacoes.length}`,
-                )}
-              </span>
-              <button
-                type="button"
-                class="dash-btn sm"
-                onclick={() => workspaceState.definirVisao('all')}
-              >
-                {txt(`Ver todas as ${apresentacoes.length} apresentações`, `View all ${apresentacoes.length} presentations`)}
-              </button>
-            </div>
-          {:else if workspaceState.totalPaginas > 1}
-            <nav class="dash-pagination" aria-label={txt('Paginação', 'Pagination')}>
-              <span class="dash-pagination-info">
-                {intervaloVisivel.inicio}–{intervaloVisivel.fim}
-                {txt('de', 'of')}
-                {filtradas.length}
-                ·
-                {txt('Página', 'Page')}
-                {workspaceState.pagina}
-                {txt('de', 'of')}
-                {workspaceState.totalPaginas}
-              </span>
-              <div class="dash-pagination-actions">
-                <button
-                  type="button"
-                  class="dash-btn sm"
-                  disabled={workspaceState.pagina <= 1}
-                  onclick={() => {
-                    workspaceState.pagina -= 1;
-                  }}
-                >
-                  {txt('Anterior', 'Previous')}
-                </button>
-                <div class="dash-pagination-pages">
-                  {#each paginasNavegaveis as item, idx (`${item}-${idx}`)}
-                    {#if item === '…'}
-                      <span class="dash-page-ellipsis" aria-hidden="true">…</span>
-                    {:else}
-                      <button
-                        type="button"
-                        class="dash-btn sm dash-page-num"
-                        class:active={item === workspaceState.pagina}
-                        aria-current={item === workspaceState.pagina ? 'page' : undefined}
-                        aria-label={txt(`Ir para página ${item}`, `Go to page ${item}`)}
-                        onclick={() => {
-                          workspaceState.pagina = item;
-                        }}
-                      >
-                        {item}
-                      </button>
-                    {/if}
-                  {/each}
-                </div>
-                <button
-                  type="button"
-                  class="dash-btn sm"
-                  disabled={workspaceState.pagina >= workspaceState.totalPaginas}
-                  onclick={() => {
-                    workspaceState.pagina += 1;
-                  }}
-                >
-                  {txt('Próxima', 'Next')}
-                </button>
-              </div>
-            </nav>
-          {/if}
+          <DashboardPagination
+            pagina={workspaceState.pagina}
+            totalPaginas={workspaceState.totalPaginas}
+            tamanhoPagina={workspaceState.tamanhoPagina}
+            visiveis={visiveis.length}
+            filtradas={filtradas.length}
+            totalApresentacoes={apresentacoes.length}
+            {recentesLimitadas}
+            {pt}
+            onPagina={(p) => {
+              workspaceState.pagina = p;
+            }}
+            onVerTodas={() => workspaceState.definirVisao('all')}
+          />
         {/if}
       </section>
     </main>

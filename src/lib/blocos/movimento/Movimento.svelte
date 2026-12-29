@@ -4,7 +4,7 @@
   import Corpo from './Corpo.svelte';
   import { anguloRampa, marcasRedondas, raioMetros, RAMPA, simular, type Instante } from './fisica';
   import type { DadosMovimento } from './modelo';
-  import { spriteDoCorpo } from './sprites';
+  import { apoioDoCorpo, corpoEhOrientado } from './sprites';
 
   let {
     dados,
@@ -23,19 +23,6 @@
   const uid = $props.id();
   const W = 960;
   const H = 540;
-  /** Do centro do corpo ao ponto em que ele toca o chão. */
-  const APOIO_VETOR: Record<string, number> = {
-    esfera: 20,
-    bola: 20,
-    carrinho: 20,
-    barata: 19,
-    foguete: 12,
-    caixa: 20,
-    satelite: 44,
-    disco: 10,
-  };
-  /** O corpo aponta para onde vai. Os outros ficam em pé. */
-  const ORIENTADOS = new Set(['foguete', 'satelite']);
   /** Fração do movimento mostrada parada: trajetória, vetores e corpo legíveis de uma vez. */
   const POSE = { mru: 0.62, mruv: 0.72, obliquo: 0.27, circular: 0.13, pendulo: 0.14, 'plano-inclinado': 0.62 };
   const PAUSA_FIM = 1100;
@@ -47,13 +34,12 @@
   const graficos = $derived(reto && dados.mostrarGrade);
   const porCliques = $derived(dados.reproducao === 'passos');
   const segmentos = $derived(Math.max(1, dados.passos - 1));
-  const spriteAtual = $derived(spriteDoCorpo(dados.corpo));
-  const apoio = $derived(spriteAtual?.apoio ?? APOIO_VETOR[dados.corpo] ?? 20);
+  const apoio = $derived(apoioDoCorpo(dados.corpo));
 
   // ── Tempo ─────────────────────────────────────────────────────────────────
   // Real quando cabe; movimentos rápidos ou longos demais são levados à faixa que se consegue acompanhar.
   const duracaoTela = $derived(Math.max(2.8, Math.min(7, sim.T)) * 1000);
-  let t = $state(untrack(() => simular(dados).T * POSE[dados.cena]));
+  let t = $state(untrack(() => sim.T * POSE[dados.cena]));
   let tocando = $state(false);
   /** Aumenta a cada pedido de tocar, para o laço recomeçar mesmo que `tocando` não mude. */
   let pedido = $state(0);
@@ -180,8 +166,7 @@
   function rotacao(e: Instante): number {
     if (dados.cena === 'plano-inclinado') return (anguloRampa(dados) * 180) / Math.PI;
     if (dados.cena === 'pendulo') return (-e.theta * 180) / Math.PI;
-    const segueTangente = spriteAtual ? Boolean(spriteAtual.orientado) : ORIENTADOS.has(dados.corpo);
-    if (!segueTangente || Math.hypot(e.vx, e.vy) < 1e-6 || reto) return 0;
+    if (!corpoEhOrientado(dados.corpo) || Math.hypot(e.vx, e.vy) < 1e-6 || reto) return 0;
     return (-Math.atan2(e.vy, e.vx) * 180) / Math.PI;
   }
 

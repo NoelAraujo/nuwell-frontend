@@ -36,12 +36,21 @@ test('o visual padrão da caixa é a moldura e não vai ao arquivo', () => {
   assert.equal('visual' in linhaDaCaixa(paraNDJSON(deck('moldura'))).d, false);
 });
 
-test('sublinhado e sombra fazem a viagem de ida e volta', () => {
-  for (const visual of ['sublinhado', 'sombra']) {
+test('todos os visuais não-padrão da caixa fazem a viagem de ida e volta', () => {
+  const naoPadrao = VISUAIS_CAIXA.filter((v) => v !== VISUAL_PADRAO_CAIXA);
+  assert.ok(naoPadrao.length >= 7);
+  for (const visual of naoPadrao) {
     const texto = paraNDJSON(deck(visual));
     assert.equal(linhaDaCaixa(texto).d.visual, visual);
     assert.equal(abrir(texto).deck.slides[0].blocks[0].data.visual, visual);
   }
+
+  // Arquivo que traz explicitamente o padrão "moldura" abre sem erro e limpa ao regravar.
+  const explicito = paraNDJSON(deck('sombra')).replace('"visual":"sombra"', `"visual":"${VISUAL_PADRAO_CAIXA}"`);
+  const aberto = abrir(explicito);
+  assert.equal(aberto.ok, true, aberto.erro);
+  assert.equal(aberto.deck.slides[0].blocks[0].data.visual, VISUAL_PADRAO_CAIXA);
+  assert.equal('visual' in linhaDaCaixa(paraNDJSON(aberto.deck)).d, false);
 });
 
 test('visual desconhecido é recusado', () => {

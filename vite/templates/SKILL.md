@@ -347,6 +347,10 @@ Formas, textos soltos e ligações animados em passos, num palco de 960×540. Ed
 
 `base` é o estado em que o elemento nasce (`nasce`, padrão 0); `mud["k"]` guarda só o que muda a partir do passo `k`. Cada clique da apresentação avança um passo. `fundo`: **`transparente`**, `claro`, `escuro`; `misturar` (**`true`**); `duracao` em ms (**900**). `cor` aceita `#rrggbb` ou `auto` (cor do texto do tema).
 
+### Bloco de movimento (`T: "movimento"`)
+
+Simulações de física básica em 2D (`motor: "formas"`, padrão) ou 3D (`motor: "formas3d"`). O único campo obrigatório é `cena` (`mru`, `mruv`, `obliquo`, `circular`, `pendulo` ou `plano-inclinado`). Opções principais (não grave padrões da cena): `corpo` (8 vetores e 24 recortes realistas listados em `deck.schema.json`), `estilo` (**`classico`**, `estroboscopico`, `quadro-negro`, `tecnico`), `reproducao` (**`continuo`**, `passos`), `titulo` (≤120), `v0` (0–100), `aceleracao` (-40–40), `angulo` (5–85), `raio` (60–200), `gravidade` (1–25), `passos` (2–12), `quadriculado` (`false`), `mostrarTrajetoria`/`mostrarVetores`/`mostrarGrade`/`mostrarRotulos` (`true`), `girarCamera` (`false`), `corCorpo`/`corVelocidade`/`corAceleracao` (`#rrggbb`), `fundo` (**`transparente`**, `claro`, `escuro`) e `duracao` (100–5000 ms).
+
 ### Bloco de linha do tempo (`nuwell.py timeline`)
 
 `eventos.json` é um array de `{quando (<=200), titulo (<=500), texto? (<=4000), imagem? (imagens/...), alt? (<=500), valor? (número finito)}`. `[]` esvazia o bloco.
@@ -379,7 +383,7 @@ python3 nuwell.py timeline --slide s0000001 --bloco cronologia --base REVISAO \
 ### Texto, título, caixa, indicador, citação e fonte
 - **`titulo`**: `titulo` e `subtitulo` aceitam string ou array de rich runs `(string | {t, a: {bold?, color?, accent?, highlight?, font?, script?: "super"|"sub"}})[]` (`font`: `inter`, `roboto`, `open-sans`, `montserrat`, `lato`, `lora`, `merriweather`, `playfair-display`). **Nunca grave `d.formatacao` no NDJSON** (é recusado). Opcionais: `tipoVisual` (`"Título"`\|`"Texto"`\|`"Caixa"`), `semSubtitulo` (`boolean`), `descricao` (`string`). Estilo visual vai em `aparencia.titulo`.
 - **`texto`**: `texto` (string com markup `$...$`, `\textbf`, `\emph`, `\textit`, `\underline`, `\texttt`, `\textcolor{cor}{...}` e `\colorbox{cor}{...}`; prefira `nuwell.py texto`).
-- **`caixa`**: `titulo`, `texto`, `estilo` (**`normal`**, `alerta`, `exemplo`), `visual` (**`moldura`**, `sublinhado`, `sombra`), `conteudo?` (array de `{tipo:"texto",texto}`, `{tipo:"equacao",latex}` ou `{tipo:"lista",estrutura,ordenada}`).
+- **`caixa`**: `titulo`, `texto`, `estilo` (**`normal`**, `alerta`, `exemplo`), `visual` (**`moldura`**, `sublinhado`, `faixa`, `cantoneiras`, `tonal`, `capsula`, `regua`, `sombra`), `conteudo?` (array de `{tipo:"texto",texto}`, `{tipo:"equacao",latex}` ou `{tipo:"lista",estrutura,ordenada}`).
 - **`indicador`**: `valor` (string), `unidade` (string, ex. `" min"`), `legenda` (string).
 - **`citacao`**: `texto` (string), `fonte` (string).
 - **`fonte`**: `formato: "latex"` (padrão omitido), `codigo` (string), `motivo` (string).

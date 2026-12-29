@@ -16,7 +16,6 @@ const storage = armazenamentoLocal();
 const KEY_THEME = 'nuwell-dashboard:theme';
 const KEY_VIEW = 'nuwell-dashboard:view';
 const KEY_LEFT = 'nuwell-dashboard:left-open';
-const KEY_RIGHT = 'nuwell-dashboard:right-open';
 
 function lerTheme(): DashboardTheme {
   return storage.ler(KEY_THEME) === 'dark' ? 'dark' : 'light';
@@ -53,7 +52,6 @@ class EstadoWorkspace {
 
   tema = $state<DashboardTheme>(lerTheme());
   painelEsquerdoAberto = $state(lerBool(KEY_LEFT, true));
-  painelDireitoAberto = $state(lerBool(KEY_RIGHT, true));
 
   #toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -106,11 +104,6 @@ class EstadoWorkspace {
   alternarPainelEsquerdo(forcar?: boolean) {
     this.painelEsquerdoAberto = forcar ?? !this.painelEsquerdoAberto;
     storage.gravar(KEY_LEFT, this.painelEsquerdoAberto ? '1' : '0');
-  }
-
-  alternarPainelDireito(forcar?: boolean) {
-    this.painelDireitoAberto = forcar ?? !this.painelDireitoAberto;
-    storage.gravar(KEY_RIGHT, this.painelDireitoAberto ? '1' : '0');
   }
 
   definirVisao(visao: VisaoDashboard) {

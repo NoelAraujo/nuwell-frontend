@@ -61,8 +61,9 @@
     // Deixa o trecho entre colchetes já selecionado, para a pessoa só digitar o tema.
     void tick().then(() => {
       const inicio = texto.indexOf('[');
+      const fim = inicio >= 0 ? texto.indexOf(']', inicio) : -1;
       campoDoPedido?.focus();
-      if (inicio >= 0) campoDoPedido?.setSelectionRange(inicio, texto.indexOf(']') + 1);
+      if (inicio >= 0 && fim > inicio) campoDoPedido?.setSelectionRange(inicio, fim + 1);
     });
   }
   function usarModeloPronto(indice: number) {
@@ -89,12 +90,16 @@
       assistente.pdf = grande ? null : arquivo;
       return;
     }
-    if (arquivo.size > LIMITE_DO_PEDIDO) {
-      erroDoPedido = txt('O material é grande demais: use um texto de até 5 mil caracteres.', 'The material is too large: use up to 5,000 characters.');
+    const texto = await arquivo.text();
+    if (texto.length > LIMITE_DO_PEDIDO) {
+      erroDoPedido = txt(
+        `O material é grande demais: use um texto de até ${LIMITE_DO_PEDIDO.toLocaleString('pt-BR')} caracteres.`,
+        `The material is too large: use up to ${LIMITE_DO_PEDIDO.toLocaleString('en-US')} characters.`,
+      );
       return;
     }
     erroDoPedido = '';
-    mudar('material', await arquivo.text());
+    mudar('material', texto);
   }
 
   async function enviar() {
@@ -117,13 +122,15 @@
   const conversasFiltradas = $derived.by(() => {
     const q = buscaConversa.trim().toLowerCase();
     if (!q) return assistente.conversas;
-    return assistente.conversas.filter((c) => c.falas[0]?.p.toLowerCase().includes(q));
+    return assistente.conversas.filter((c) => c.falas.some((f) => f.p.toLowerCase().includes(q)));
   });
   const emConversas = $derived(mostrarConversas && !emOpcoes);
   const dataDaConversa = (quando: number) =>
     new Date(quando).toLocaleString(txt('pt-BR', 'en-US'), { dateStyle: 'short', timeStyle: 'short' });
   function novaConversa() {
     assistente.novaConversa();
+    erroDoPedido = '';
+    buscaConversa = '';
     mostrarConversas = false;
     mostrarOpcoes(false);
     void tick().then(() => campoDoPedido?.focus());
@@ -358,6 +365,7 @@
     display: grid;
     width: 30px;
     height: 30px;
+    min-height: 0;
     padding: 0;
     place-items: center;
     border: 0;

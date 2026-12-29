@@ -60,6 +60,7 @@ export const BLOCOS: readonly Escolha[] = [
   ['atividade', 'Atividade com a turma', 'Class activity'],
   ['figura', 'Figura ou diagrama Mermaid', 'Figure or Mermaid diagram'],
   ['formas', 'Diagrama de formas animado', 'Animated shape diagram'],
+  ['movimento', 'Simulação de física (movimento)', 'Physics motion simulation'],
   ['cena3d', 'Simulação 3D', '3D simulation'],
   ['objeto3d', 'Modelo 3D de arquivo', '3D model file'],
   ['video', 'Vídeo', 'Video'],

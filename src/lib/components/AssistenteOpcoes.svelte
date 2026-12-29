@@ -18,7 +18,7 @@
 
   const GRUPOS_DE_BLOCOS: readonly (readonly [string, string, readonly string[]])[] = [
     ['Texto e destaque', 'Text and highlights', ['titulo', 'texto', 'lista', 'caixa', 'citacao', 'indicador', 'vazado', 'dinamico']],
-    ['Ciências e dados', 'Science and data', ['equacao', 'codigo', 'tabela', 'grafos', 'cena3d', 'fonte']],
+    ['Ciências e dados', 'Science and data', ['equacao', 'codigo', 'tabela', 'grafos', 'movimento', 'cena3d', 'fonte']],
     ['Imagem e movimento', 'Images and motion', ['figura', 'formas', 'timeline', 'comparacao', 'video', 'objeto3d', 'dispositivo']],
     ['Participação da turma', 'Class participation', ['atividade', 'relogio']],
   ];

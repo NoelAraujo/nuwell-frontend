@@ -5,7 +5,7 @@
 import type { DadosCena3d } from '../cena3d/modelo.ts';
 import type { EtapaMontagem, PecaMontagem } from '../../cenas3d/tipos.ts';
 import type { FundoFormas } from '../formas/modelo.ts';
-import { CORPOS_REALISTAS_MOVIMENTO } from './sprites.ts';
+import { CORPOS_REALISTAS_MOVIMENTO, CORPOS_VETOR_MOVIMENTO } from './sprites.ts';
 
 export const CENAS_MOVIMENTO = ['mru', 'mruv', 'obliquo', 'circular', 'pendulo', 'plano-inclinado'] as const;
 
@@ -14,18 +14,19 @@ export type CenaMovimento = (typeof CENAS_MOVIMENTO)[number];
 export const MOTORES_MOVIMENTO = ['formas', 'formas3d'] as const;
 export type MotorMovimento = (typeof MOTORES_MOVIMENTO)[number];
 
-export const CORPOS_MOVIMENTO = [
-  'esfera',
-  'bola',
-  'carrinho',
-  'barata',
-  'foguete',
-  'caixa',
-  'satelite',
-  'disco',
-  ...CORPOS_REALISTAS_MOVIMENTO,
-] as const;
+export const CORPOS_MOVIMENTO = [...CORPOS_VETOR_MOVIMENTO, ...CORPOS_REALISTAS_MOVIMENTO] as const;
 export type CorpoMovimento = (typeof CORPOS_MOVIMENTO)[number];
+
+export const LIMITES_MOVIMENTO = {
+  tituloMax: 120,
+  v0: { min: 0, max: 100 },
+  aceleracao: { min: -40, max: 40 },
+  angulo: { min: 5, max: 85 },
+  raio: { min: 60, max: 200 },
+  gravidade: { min: 1, max: 25 },
+  passos: { min: 2, max: 12 },
+  duracao: { min: 100, max: 5000 },
+} as const;
 
 export const ESTILOS_MOVIMENTO = ['classico', 'estroboscopico', 'quadro-negro', 'tecnico'] as const;
 export type EstiloMovimento = (typeof ESTILOS_MOVIMENTO)[number];
@@ -139,13 +140,13 @@ export function completarDadosMovimento(bruto: unknown): DadosMovimento {
     cena,
     corpo: ehCorpoMovimento(d.corpo) ? d.corpo : PADROES_MOVIMENTO.corpo,
     estilo: ehEstiloMovimento(d.estilo) ? d.estilo : PADROES_MOVIMENTO.estilo,
-    titulo: typeof d.titulo === 'string' ? d.titulo.slice(0, 120) : '',
-    v0: num(d.v0, padrao.v0, 0, 100),
-    aceleracao: num(d.aceleracao, padrao.aceleracao, -40, 40),
-    angulo: num(d.angulo, padrao.angulo, 5, 85),
-    raio: num(d.raio, PADROES_MOVIMENTO.raio, 60, 200),
-    gravidade: num(d.gravidade, PADROES_MOVIMENTO.gravidade, 1, 25),
-    passos: Math.round(num(d.passos, PADROES_MOVIMENTO.passos, 2, 12)),
+    titulo: typeof d.titulo === 'string' ? Array.from(d.titulo).slice(0, LIMITES_MOVIMENTO.tituloMax).join('') : '',
+    v0: num(d.v0, padrao.v0, LIMITES_MOVIMENTO.v0.min, LIMITES_MOVIMENTO.v0.max),
+    aceleracao: num(d.aceleracao, padrao.aceleracao, LIMITES_MOVIMENTO.aceleracao.min, LIMITES_MOVIMENTO.aceleracao.max),
+    angulo: num(d.angulo, padrao.angulo, LIMITES_MOVIMENTO.angulo.min, LIMITES_MOVIMENTO.angulo.max),
+    raio: num(d.raio, PADROES_MOVIMENTO.raio, LIMITES_MOVIMENTO.raio.min, LIMITES_MOVIMENTO.raio.max),
+    gravidade: num(d.gravidade, PADROES_MOVIMENTO.gravidade, LIMITES_MOVIMENTO.gravidade.min, LIMITES_MOVIMENTO.gravidade.max),
+    passos: Math.round(num(d.passos, PADROES_MOVIMENTO.passos, LIMITES_MOVIMENTO.passos.min, LIMITES_MOVIMENTO.passos.max)),
     mostrarTrajetoria: d.mostrarTrajetoria !== false,
     mostrarVetores: d.mostrarVetores !== false,
     mostrarGrade: d.mostrarGrade !== false,
@@ -156,15 +157,79 @@ export function completarDadosMovimento(bruto: unknown): DadosMovimento {
     corVelocidade: cor(d.corVelocidade, PADROES_MOVIMENTO.corVelocidade),
     corAceleracao: cor(d.corAceleracao, PADROES_MOVIMENTO.corAceleracao),
     fundo,
-    duracao: Math.round(num(d.duracao, PADROES_MOVIMENTO.duracao, 100, 5000)),
+    duracao: Math.round(num(d.duracao, PADROES_MOVIMENTO.duracao, LIMITES_MOVIMENTO.duracao.min, LIMITES_MOVIMENTO.duracao.max)),
   };
+}
+
+const CHAVES_MOVIMENTO = new Set<string>(Object.keys(PADROES_MOVIMENTO));
+const HEX_COR = /^#[0-9a-fA-F]{6}$/;
+const FUNDOS_MOVIMENTO = new Set<string>(['transparente', 'claro', 'escuro']);
+const FLAGS_MOVIMENTO = [
+  'mostrarTrajetoria',
+  'mostrarVetores',
+  'mostrarGrade',
+  'quadriculado',
+  'mostrarRotulos',
+  'girarCamera',
+] as const;
+const CORES_MOVIMENTO = ['corCorpo', 'corVelocidade', 'corAceleracao'] as const;
+
+/** Valida `d` cru do bloco `movimento` em paridade exata com `ESQUEMA_DADOS_MOVIMENTO`. */
+export function validarDadosMovimento(bruto: unknown): string | null {
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return 'dados de movimento inválidos.';
+  const d = bruto as Record<string, unknown>;
+  for (const chave of Object.keys(d)) {
+    if (!CHAVES_MOVIMENTO.has(chave)) return `campo desconhecido em movimento: "${chave}".`;
+  }
+  if (!ehCenaMovimento(d.cena)) return 'cena de movimento inválida.';
+  if (d.reproducao !== undefined && !(REPRODUCOES_MOVIMENTO as readonly string[]).includes(String(d.reproducao))) {
+    return 'reproducao de movimento inválida.';
+  }
+  if (d.motor !== undefined && !(MOTORES_MOVIMENTO as readonly string[]).includes(String(d.motor))) {
+    return 'motor de movimento inválido.';
+  }
+  if (d.corpo !== undefined && !ehCorpoMovimento(d.corpo)) return 'corpo de movimento inválido.';
+  if (d.estilo !== undefined && !ehEstiloMovimento(d.estilo)) return 'estilo de movimento inválido.';
+  if (d.fundo !== undefined && (typeof d.fundo !== 'string' || !FUNDOS_MOVIMENTO.has(d.fundo))) {
+    return 'fundo de movimento inválido.';
+  }
+  if (d.titulo !== undefined && (typeof d.titulo !== 'string' || Array.from(d.titulo).length > LIMITES_MOVIMENTO.tituloMax)) {
+    return `titulo de movimento deve ter no máximo ${LIMITES_MOVIMENTO.tituloMax} caracteres.`;
+  }
+  const checarNum = (campo: 'v0' | 'aceleracao' | 'angulo' | 'raio' | 'gravidade' | 'passos' | 'duracao', inteiro = false) => {
+    const v = d[campo];
+    if (v === undefined) return null;
+    const { min, max } = LIMITES_MOVIMENTO[campo];
+    if (typeof v !== 'number' || !Number.isFinite(v) || (inteiro && !Number.isInteger(v)) || v < min || v > max) {
+      return `${campo} de movimento fora dos limites (${min}..${max}).`;
+    }
+    return null;
+  };
+  for (const campo of ['v0', 'aceleracao', 'angulo', 'raio', 'gravidade'] as const) {
+    const erro = checarNum(campo);
+    if (erro) return erro;
+  }
+  for (const campo of ['passos', 'duracao'] as const) {
+    const erro = checarNum(campo, true);
+    if (erro) return erro;
+  }
+  for (const flag of FLAGS_MOVIMENTO) {
+    if (d[flag] !== undefined && typeof d[flag] !== 'boolean') return `${flag} de movimento deve ser booleano.`;
+  }
+  for (const campo of CORES_MOVIMENTO) {
+    if (d[campo] !== undefined && (typeof d[campo] !== 'string' || !HEX_COR.test(d[campo] as string))) {
+      return `${campo} de movimento deve ser cor #rrggbb.`;
+    }
+  }
+  return null;
 }
 
 export function tirarPadroesMovimento(dados: DadosMovimento): Record<string, unknown> {
   const padrao = padroesDaCena(dados.cena);
   const saida: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(dados)) {
-    if (v !== padrao[k as keyof DadosMovimento]) saida[k] = v;
+  for (const k of Object.keys(PADROES_MOVIMENTO) as (keyof DadosMovimento)[]) {
+    const v = dados[k];
+    if (v !== undefined && v !== padrao[k]) saida[k] = v;
   }
   if (!('cena' in saida)) saida.cena = dados.cena;
   return saida;

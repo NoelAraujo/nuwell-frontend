@@ -42,8 +42,8 @@ import { completarDadosAtividade, tirarPadroesAtividade, validarDadosAtividade }
 import { completarDadosFormas, tirarPadroesFormas, validarDadosFormas } from '../blocos/formas/modelo.ts';
 import {
   completarDadosMovimento,
-  ehCenaMovimento,
   tirarPadroesMovimento,
+  validarDadosMovimento,
   type DadosMovimento,
 } from '../blocos/movimento/modelo.ts';
 import { completarDadosTimeline, tirarPadroesTimeline, validarDadosTimeline } from '../blocos/timeline/modelo.ts';
@@ -356,7 +356,7 @@ const VALIDADORES_DE_DADOS: Partial<Record<BlockType, ValidadorDeDados>> = {
   cena3d: validarDadosCena3d,
   artigo: validarDadosArtigo,
   formas: validarDadosFormas,
-  movimento: (d) => (ehCenaMovimento(d.cena) ? null : 'cena de movimento inválida.'),
+  movimento: validarDadosMovimento,
   video: validarDadosVideo,
   relogio: validarDadosRelogio,
   vazado: validarDadosVazado,

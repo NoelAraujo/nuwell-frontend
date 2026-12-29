@@ -799,59 +799,49 @@
   {#if DeckMetadataDialog.componente}{@const JanelaMetadados = DeckMetadataDialog.componente}<JanelaMetadados
       bind:this={deckMetadata}
     />{/if}
+  {#snippet studioLoadingOverlay(rotulo: string, aoFechar: () => void)}
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div
+      class="studio-loading-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-busy="true"
+      aria-label={rotulo}
+      tabindex="-1"
+      onclick={(evento) => {
+        if (evento.target === evento.currentTarget) aoFechar();
+      }}
+      onkeydown={(evento) => {
+        if (evento.key === 'Escape') aoFechar();
+      }}
+    >
+      <div class="studio-loading-card">
+        <span class="studio-loading-spinner" aria-hidden="true"></span>
+        <span>{rotulo}</span>
+      </div>
+    </div>
+  {/snippet}
   {#if editorTitulo.alvo && BlockTitleStudio.componente}
     {@const alvo = editorTitulo.alvo}{@const Janela = BlockTitleStudio.componente}
     {#key `${alvo.slideId}:${alvo.blockId}`}
       <Janela slideId={alvo.slideId} blockId={alvo.blockId} />
     {/key}
   {:else if editorTitulo.alvo}
-    {@const rotuloCarregando =
-      idioma.atual === 'pt-BR' ? 'Carregando editor de título…' : 'Loading title editor…'}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div
-      class="studio-loading-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-busy="true"
-      aria-label={rotuloCarregando}
-      tabindex="-1"
-      onclick={(evento) => {
-        if (evento.target === evento.currentTarget) editorTitulo.alvo = null;
-      }}
-      onkeydown={(evento) => {
-        if (evento.key === 'Escape') editorTitulo.alvo = null;
-      }}
-    >
-      <div class="studio-loading-card">
-        <span class="studio-loading-spinner" aria-hidden="true"></span>
-        <span>{rotuloCarregando}</span>
-      </div>
-    </div>
+    {@render studioLoadingOverlay(
+      idioma.atual === 'pt-BR' ? 'Carregando editor de título…' : 'Loading title editor…',
+      () => {
+        editorTitulo.alvo = null;
+      },
+    )}
   {/if}
   {#if estadoEstudio.aberto && BlockStudioDialog.componente}{@const Janela = BlockStudioDialog.componente}<Janela
     />{:else if estadoEstudio.aberto}
-    {@const rotuloCarregando =
-      idioma.atual === 'pt-BR' ? 'Carregando estúdio do bloco…' : 'Loading block studio…'}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div
-      class="studio-loading-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-busy="true"
-      aria-label={rotuloCarregando}
-      tabindex="-1"
-      onclick={(evento) => {
-        if (evento.target === evento.currentTarget) estadoEstudio.fechar('cancelado durante o carregamento');
-      }}
-      onkeydown={(evento) => {
-        if (evento.key === 'Escape') estadoEstudio.fechar('cancelado durante o carregamento');
-      }}
-    >
-      <div class="studio-loading-card">
-        <span class="studio-loading-spinner" aria-hidden="true"></span>
-        <span>{rotuloCarregando}</span>
-      </div>
-    </div>
+    {@render studioLoadingOverlay(
+      idioma.atual === 'pt-BR' ? 'Carregando estúdio do bloco…' : 'Loading block studio…',
+      () => {
+        estadoEstudio.fechar('cancelado durante o carregamento');
+      },
+    )}
   {/if}
   <ResolucaoHost />
   <FiguraEquacaoHost />

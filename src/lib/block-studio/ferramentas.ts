@@ -1,4 +1,6 @@
 import { VISUAL_PADRAO_CAIXA } from '../blocos/caixa/visual';
+import { LIMITES_MOVIMENTO, PADROES_MOVIMENTO } from '../blocos/movimento/modelo';
+import { GRUPOS_CORPOS_MOVIMENTO } from '../blocos/movimento/sprites';
 import { avaliarCodigo } from './executarCodigo';
 import { interpretarLinhasDestacadas } from '../blocos/codigo/linhas';
 import type { Block, BlockAppearance, BlockType } from '../types';
@@ -17,6 +19,7 @@ import {
   campoNumero,
   campoCheck,
   escolhas,
+  seletorAgrupado,
 } from './controlesHtml';
 
 type Dados = Record<string, unknown>;
@@ -31,26 +34,6 @@ interface OpcoesPaletaCampo {
   alvo?: 'dados' | 'aparencia';
   /** Amostras apontam para as cores harmônicas em vez do HEX fixo. */
   harmonica?: boolean;
-}
-
-function seletorAgrupado(rotulo: string, chave: string, atual: string, grupos: [string, [string, string][]][]): string {
-  return (
-    `<label class="studio-control-field"><span>${esc(rotulo)}</span><select data-k="${esc(chave)}">` +
-    grupos
-      .map(
-        ([grupo, opcoes]) =>
-          `<optgroup label="${esc(grupo)}">` +
-          opcoes
-            .map(
-              ([valor, texto]) =>
-                `<option value="${esc(valor)}" ${atual === valor ? 'selected' : ''}>${esc(texto)}</option>`,
-            )
-            .join('') +
-          `</optgroup>`,
-      )
-      .join('') +
-    `</select></label>`
-  );
 }
 
 function paletaCampo(
@@ -367,103 +350,95 @@ export function renderizarFerramenta(type: BlockType, toolId: string, bloco: Blo
           ['regua', t('opt.boxTopRule')],
         ]),
       );
-    case 'movimento:movimentoCena':
+    case 'movimento:movimentoCena': {
+      const cenaAtual = String(d.cena ?? PADROES_MOVIMENTO.cena);
+      const gruposCorpos: [string, [string, string][]][] = GRUPOS_CORPOS_MOVIMENTO.map(([grupo, ids]) => [
+        t(`movimento.grupo.${grupo}`),
+        ids.map((id) => [id, t(`movimento.corpo.${id}`)] as [string, string]),
+      ]);
       return pilha(
-        escolhas('Renderização', 'motor', String(d.motor ?? 'formas'), [
-          ['formas', '2D · Formas'],
-          ['formas3d', '3D · Formas 3D'],
+        escolhas(t('movimento.motor'), 'motor', String(d.motor ?? PADROES_MOVIMENTO.motor), [
+          ['formas', t('movimento.motor.2d')],
+          ['formas3d', t('movimento.motor.3d')],
         ]),
-        escolhas(t('movimento.cena'), 'cena', String(d.cena ?? 'obliquo'), [
+        escolhas(t('movimento.cena'), 'cena', cenaAtual, [
           ['mru', 'MRU'],
           ['mruv', 'MRUV'],
-          ['obliquo', 'Lançamento oblíquo'],
-          ['circular', 'Movimento circular'],
-          ['pendulo', 'Pêndulo simples'],
-          ['plano-inclinado', 'Plano inclinado'],
+          ['obliquo', t('movimento.cena.obliquo')],
+          ['circular', t('movimento.cena.circular')],
+          ['pendulo', t('movimento.cena.pendulo')],
+          ['plano-inclinado', t('movimento.cena.rampa')],
         ]),
-        seletorAgrupado(t('movimento.corpo'), 'corpo', String(d.corpo ?? 'esfera'), [
-          [
-            t('movimento.grupo.parabola'),
-            [
-              ['basquete', t('movimento.corpo.basquete')],
-              ['futebol', t('movimento.corpo.futebol')],
-              ['golfinho', t('movimento.corpo.golfinho')],
-              ['aguia', t('movimento.corpo.aguia')],
-            ],
-          ],
-          [
-            t('movimento.grupo.aero'),
-            [
-              ['satelite-real', t('movimento.corpo.satelite-real')],
-              ['falcon9', t('movimento.corpo.falcon9')],
-              ['aviao', t('movimento.corpo.aviao')],
-              ['helicoptero', t('movimento.corpo.helicoptero')],
-            ],
-          ],
-          [
-            t('movimento.grupo.veiculos'),
-            [
-              ['maria-fumaca', t('movimento.corpo.maria-fumaca')],
-              ['trem-bala', t('movimento.corpo.trem-bala')],
-              ['formula1', t('movimento.corpo.formula1')],
-              ['esportivo', t('movimento.corpo.esportivo')],
-              ['van', t('movimento.corpo.van')],
-              ['moto', t('movimento.corpo.moto')],
-              ['bicicleta', t('movimento.corpo.bicicleta')],
-              ['skate', t('movimento.corpo.skate')],
-              ['navio', t('movimento.corpo.navio')],
-              ['caixa-carga', t('movimento.corpo.caixa-carga')],
-            ],
-          ],
-          [
-            t('movimento.grupo.animais'),
-            [
-              ['guepardo', t('movimento.corpo.guepardo')],
-              ['zebra', t('movimento.corpo.zebra')],
-              ['cavalo', t('movimento.corpo.cavalo')],
-              ['capivara', t('movimento.corpo.capivara')],
-              ['tartaruga', t('movimento.corpo.tartaruga')],
-              ['barata-real', t('movimento.corpo.barata-real')],
-            ],
-          ],
-          [
-            t('movimento.grupo.classicos'),
-            [
-              ['esfera', t('movimento.corpo.esfera')],
-              ['bola', t('movimento.corpo.bola')],
-              ['carrinho', t('movimento.corpo.carrinho')],
-              ['barata', t('movimento.corpo.barata')],
-              ['foguete', t('movimento.corpo.foguete')],
-              ['caixa', t('movimento.corpo.caixa')],
-              ['satelite', t('movimento.corpo.satelite')],
-              ['disco', t('movimento.corpo.disco')],
-            ],
-          ],
-        ]),
-        escolhas(t('movimento.estilo'), 'estilo', String(d.estilo ?? 'classico'), [
+        seletorAgrupado(t('movimento.corpo'), 'corpo', String(d.corpo ?? PADROES_MOVIMENTO.corpo), gruposCorpos),
+        escolhas(t('movimento.estilo'), 'estilo', String(d.estilo ?? PADROES_MOVIMENTO.estilo), [
           ['classico', t('movimento.estilo.classico')],
           ['estroboscopico', t('movimento.estilo.estroboscopico')],
           ['quadro-negro', t('movimento.estilo.quadro')],
           ['tecnico', t('movimento.estilo.tecnico')],
         ]),
         campoTexto(t('movimento.titulo'), 'titulo', String(d.titulo ?? '')),
-        d.cena === 'pendulo' ? '' : campoNumero(t('movimento.v0'), 'v0', Number(d.v0 ?? 18), 0, 40, 0.5),
-        d.cena === 'mruv'
-          ? campoNumero(t('movimento.aceleracao'), 'aceleracao', Number(d.aceleracao ?? 3), -10, 10, 0.5)
+        cenaAtual === 'pendulo'
+          ? ''
+          : campoNumero(
+              t('movimento.v0'),
+              'v0',
+              Number(d.v0 ?? PADROES_MOVIMENTO.v0),
+              LIMITES_MOVIMENTO.v0.min,
+              40,
+              0.5,
+            ),
+        cenaAtual === 'mruv'
+          ? campoNumero(
+              t('movimento.aceleracao'),
+              'aceleracao',
+              Number(d.aceleracao ?? PADROES_MOVIMENTO.aceleracao),
+              -10,
+              10,
+              0.5,
+            )
           : '',
-        ['obliquo', 'pendulo', 'plano-inclinado'].includes(String(d.cena ?? 'obliquo'))
-          ? campoNumero(t('movimento.angulo'), 'angulo', Number(d.angulo ?? 42), 5, 85, 1) +
-              campoNumero(t('movimento.gravidade'), 'gravidade', Number(d.gravidade ?? 9.8), 1, 25, 0.1)
+        ['obliquo', 'pendulo', 'plano-inclinado'].includes(cenaAtual)
+          ? campoNumero(
+              t('movimento.angulo'),
+              'angulo',
+              Number(d.angulo ?? PADROES_MOVIMENTO.angulo),
+              LIMITES_MOVIMENTO.angulo.min,
+              LIMITES_MOVIMENTO.angulo.max,
+              1,
+            ) +
+              campoNumero(
+                t('movimento.gravidade'),
+                'gravidade',
+                Number(d.gravidade ?? PADROES_MOVIMENTO.gravidade),
+                LIMITES_MOVIMENTO.gravidade.min,
+                LIMITES_MOVIMENTO.gravidade.max,
+                0.1,
+              )
           : '',
-        ['circular', 'pendulo'].includes(String(d.cena))
-          ? campoNumero(t('movimento.raio'), 'raio', Number(d.raio ?? 145), 60, 200, 5)
+        ['circular', 'pendulo'].includes(cenaAtual)
+          ? campoNumero(
+              t('movimento.raio'),
+              'raio',
+              Number(d.raio ?? PADROES_MOVIMENTO.raio),
+              LIMITES_MOVIMENTO.raio.min,
+              LIMITES_MOVIMENTO.raio.max,
+              5,
+            )
           : '',
-        escolhas(t('movimento.reproducao'), 'reproducao', String(d.reproducao ?? 'continuo'), [
+        escolhas(t('movimento.reproducao'), 'reproducao', String(d.reproducao ?? PADROES_MOVIMENTO.reproducao), [
           ['continuo', t('movimento.reproducao.continuo')],
           ['passos', t('movimento.reproducao.passos')],
         ]),
-        campoNumero(t('movimento.passos'), 'passos', Number(d.passos ?? 7), 2, 12, 1),
+        campoNumero(
+          t('movimento.passos'),
+          'passos',
+          Number(d.passos ?? PADROES_MOVIMENTO.passos),
+          LIMITES_MOVIMENTO.passos.min,
+          LIMITES_MOVIMENTO.passos.max,
+          1,
+        ),
       );
+    }
     case 'movimento:movimentoExibir':
       return pilha(
         campoCheck(t('movimento.trajetoria'), 'mostrarTrajetoria', d.mostrarTrajetoria !== false),
@@ -620,6 +595,10 @@ function onInput(event: Event) {
 function onChange(event: Event) {
   const elemento = eventoAlvo(event);
   if (!elemento || !sessaoEstudio.rascunho) return;
+  if (elemento instanceof HTMLSelectElement) {
+    aplicarValor(elemento, elemento.value);
+    return;
+  }
   if (!(elemento instanceof HTMLInputElement) || elemento.type !== 'checkbox') return;
   const chave = elemento.dataset.k;
   if (!chave) return;
