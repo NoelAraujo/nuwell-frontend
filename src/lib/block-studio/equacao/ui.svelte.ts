@@ -106,3 +106,6 @@ export interface AcoesGrafico {
 }
 
 export const acoesGrafico: { atual: AcoesGrafico | null } = { atual: null };
+
+// Cada seleção é um novo pedido, inclusive ao voltar ao mesmo passo após tocar a prévia.
+export const selecaoDeducao = $state<{ atual: { passo: number; nota: boolean } | null }>({ atual: null });

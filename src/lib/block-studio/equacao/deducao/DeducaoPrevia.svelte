@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { selecaoDeducao } from '../ui.svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { sessaoEstudio } from '../../sessao.svelte';
   import { equationFormatting } from '../../../math/equationFormatting';
   import Deducao from './Deducao.svelte';
@@ -30,6 +31,26 @@
     parar();
     quadro = Math.max(0, Math.min(total - 1, atual + passo));
   }
+  $effect(() => {
+    const pedido = selecaoDeducao.atual;
+    if (compacto || !pedido) return;
+    untrack(() => {
+      if (!deducao) return;
+      parar();
+      const quadros = quadrosDeducao(deducao);
+      const nota = quadros.findIndex((q) => q.passo === pedido.passo && q.fase !== 'limpa');
+      // Fórmulas repetidas sem anotação podem compartilhar o quadro anterior.
+      const inicio = quadros.findIndex((q) => q.passo >= pedido.passo);
+      quadro =
+        pedido.nota && nota >= 0
+          ? nota
+          : inicio < 0
+            ? quadros.length - 1
+            : quadros[inicio]?.passo === pedido.passo
+              ? inicio
+              : Math.max(0, inicio - 1);
+    });
+  });
   onDestroy(parar);
 </script>
 

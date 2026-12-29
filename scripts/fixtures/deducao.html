@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="/src/styles/fonts.css" />
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/layers.css" />
+    <link rel="stylesheet" href="/src/styles/base.css" />
+    <link rel="stylesheet" href="/src/styles/composition.css" />
+    <link rel="stylesheet" href="/src/styles/presentation-fragments.css" />
+    <link rel="stylesheet" href="/src/styles/content-scale.css" />
+    <link rel="stylesheet" href="/src/styles/skeleton.css" />
+    <link rel="stylesheet" href="/src/styles/seletor.css" />
+  </head>
+  <body>
+    <script type="module">
+      import { mount } from 'svelte';
+      import Dialog from '/src/lib/block-studio/BlockStudioDialog.svelte';
+      const { editor } = await import('/src/lib/state/editor.svelte.ts');
+      const { estadoEstudio } = await import('/src/lib/state/editorStudio.svelte.ts');
+      const bloco = { id: 'eq', type: 'equacao', data: { latex: 'x=1' } };
+      editor.slides = [
+        { ...editor.slides[0], id: 1, blocks: [bloco], grid: { colunas: [1], linhas: [1], areas: [['eq']] } },
+      ];
+      editor.active = 0;
+      estadoEstudio.abrir(1, 'eq');
+      estadoEstudio.ferramentaAtiva = 'deducao';
+      mount(Dialog, { target: document.body });
+    </script>
+  </body>
+</html>
