@@ -33,13 +33,20 @@
   transition:
     opacity 160ms ease,
     translate 160ms ease,
-    visibility 160ms;
+    visibility 0s linear 0s;
 }
 .mesa-slides.is-collapsed .filmstrip-body {
   visibility: hidden;
   opacity: 0;
   translate: 0 10px;
   pointer-events: none;
+  transition:
+    opacity 160ms ease,
+    translate 160ms ease,
+    visibility 0s linear 160ms;
+}
+.mesa-slides.is-collapsed .filmstrip-body.is-dormant .mesa-scroll {
+  content-visibility: hidden;
 }
 .mesa-scroll {
   flex: 1;

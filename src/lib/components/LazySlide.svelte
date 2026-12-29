@@ -5,8 +5,30 @@
    * Limitar a contagem por quadro garante que nunca montem 30+ miniaturas juntas.
    */
   const MONTAGENS_POR_QUADRO = 2;
+  /**
+   * Quantidade máxima de miniaturas mantidas montadas em cache (LRU) entre
+   * fechamentos e rolagens da mesa. Mantém a reabertura instantânea sem acumular
+   * centenas de slides na memória em apresentações muito longas.
+   */
+  const LIMITE_CACHE_MINIATURAS = 48;
   const filaMontagem: Array<() => void> = [];
+  const miniaturasMontadas = new Set<() => void>();
   let quadroFila = 0;
+
+  function registrarMontada(desmontar: () => void) {
+    miniaturasMontadas.delete(desmontar);
+    miniaturasMontadas.add(desmontar);
+    while (miniaturasMontadas.size > LIMITE_CACHE_MINIATURAS) {
+      const maisAntiga = miniaturasMontadas.values().next().value;
+      if (!maisAntiga) break;
+      miniaturasMontadas.delete(maisAntiga);
+      maisAntiga();
+    }
+  }
+
+  function removerMontada(desmontar: () => void) {
+    miniaturasMontadas.delete(desmontar);
+  }
 
   function processarFila() {
     quadroFila = 0;
@@ -33,17 +55,15 @@
 
 <script lang="ts">
   /**
-   * Slide montado só quando está ativo e chega perto da área visível. Até lá, um
-   * `.deck-slide` vazio (mesma proporção 16:9) fica como espaço leve sem custo de
-   * animação em centenas de itens fora da tela. Depois de montado, o próprio
-   * DeckSlide mantém o skeleton de fontes e imagem até carregarem.
+   * Slide montado só quando está ativo e chega perto da área visível, e mantido
+   * em cache LRU depois de montado para que reabrir a mesa seja instantâneo.
+   * Até a primeira montagem, um `.deck-slide` vazio (mesma proporção 16:9) fica
+   * como espaço leve sem custo de animação em centenas de itens fora da tela.
    */
-  import { setContext, type ComponentProps } from 'svelte';
+  import { onDestroy, setContext, type ComponentProps } from 'svelte';
   import { whenVisible } from '../actions/lazy';
   import { CHAVE_CONTEXTO_MINIATURA } from '../math/mathLive';
   import DeckSlide from './DeckSlide.svelte';
-
-  const DESMONTAR_AO_FECHAR_MS = 220;
 
   setContext(CHAVE_CONTEXTO_MINIATURA, true);
 
@@ -51,17 +71,21 @@
   let visible = $state(false);
   let placeholder = $state<HTMLDivElement>();
 
+  const desmontar = () => {
+    visible = false;
+  };
+
+  onDestroy(() => {
+    removerMontada(desmontar);
+  });
+
   $effect(() => {
-    if (!ativo) {
-      if (!visible) return;
-      // Espera a transição de fechamento da mesa (~160 ms) terminar antes de
-      // desmontar, evitando piscar vazio enquanto a mesa some.
-      const timer = setTimeout(() => {
-        visible = false;
-      }, DESMONTAR_AO_FECHAR_MS);
-      return () => clearTimeout(timer);
+    if (!ativo) return;
+    if (visible) {
+      registrarMontada(desmontar);
+      return;
     }
-    if (visible || !placeholder) return;
+    if (!placeholder) return;
     const alvo = placeholder;
     const controller = new AbortController();
     let cancelarFila: (() => void) | undefined;
@@ -72,7 +96,9 @@
       void whenVisible(alvo, '120px', controller.signal).then(() => {
         if (controller.signal.aborted) return;
         cancelarFila = agendarMontagem(() => {
-          if (!controller.signal.aborted) visible = true;
+          if (controller.signal.aborted) return;
+          visible = true;
+          registrarMontada(desmontar);
         });
       });
     });

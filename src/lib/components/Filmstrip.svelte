@@ -135,8 +135,34 @@
       clearTimeout(timer);
     };
   });
-  const numeracaoEquacoes = $derived(editor.filmstripCollapsed ? undefined : numerarEquacoes(editor.slides));
-  const numeracaoFiguras = $derived(editor.filmstripCollapsed ? undefined : numerarFiguras(editor.slides));
+  function mesmoMapa(a: ReadonlyMap<string, number> | undefined, b: ReadonlyMap<string, number>): boolean {
+    if (!a || a.size !== b.size) return false;
+    for (const [k, v] of b) if (a.get(k) !== v) return false;
+    return true;
+  }
+  let numeracaoEquacoes = $state.raw<ReturnType<typeof numerarEquacoes> | undefined>(undefined);
+  let numeracaoFiguras = $state.raw<ReturnType<typeof numerarFiguras> | undefined>(undefined);
+  $effect(() => {
+    if (editor.filmstripCollapsed) return;
+    const eq = numerarEquacoes(editor.slides);
+    if (!mesmoMapa(untrack(() => numeracaoEquacoes), eq)) numeracaoEquacoes = eq;
+    const fig = numerarFiguras(editor.slides);
+    if (!mesmoMapa(untrack(() => numeracaoFiguras), fig)) numeracaoFiguras = fig;
+  });
+  // Após a transição de fechamento (160 ms), coloca `.filmstrip-body` em
+  // `content-visibility: hidden` para zerar layout/paint das miniaturas em cache.
+  let corpoDormindo = $state(untrack(() => editor.filmstripCollapsed));
+  $effect(() => {
+    if (!editor.filmstripCollapsed) {
+      corpoDormindo = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      corpoDormindo = true;
+    }, 200);
+    return () => clearTimeout(timer);
+  });
+  const corpoOculto = $derived(editor.filmstripCollapsed && corpoDormindo);
   const visibleSlides = $derived.by(() => {
     const termo = normalizarBusca(query.trim());
     return slides.filter(({ slide }) => {
@@ -923,7 +949,7 @@
   ondragleave={sairDoArrasto}
   ondrop={soltarArquivos}
 >
-  <div class="filmstrip-body" id="mesa-body" inert={editor.filmstripCollapsed}>
+  <div class="filmstrip-body" class:is-dormant={corpoOculto} id="mesa-body" inert={editor.filmstripCollapsed}>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (WAI window splitter: separador ajustável por teclado e ponteiro com aria-valuenow.) -->
     <div
       bind:this={resizeHandle}
