@@ -47,6 +47,19 @@ body.composition {
   max-height: 100%;
   overflow-y: hidden;
 }
+/* A fórmula precisa de folga vertical para os glifos da fração em zoom alto. */
+.deck-content[data-rolagem] > .d-equation.is-free-pos,
+.deck-content[data-altura-fixa] > .d-equation {
+  padding-block: 0.8cqw;
+}
+.deck-content[data-altura-fixa] > .d-equation {
+  flex-direction: column;
+  gap: 0.4cqw;
+}
+.deck-content[data-altura-fixa] > .d-equation > p {
+  position: static;
+  margin: 0;
+}
 .deck-content[data-altura-fixa] .box-equation {
   overflow-y: hidden;
 }
