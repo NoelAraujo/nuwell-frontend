@@ -63,19 +63,19 @@ test('tikz/source: \\usetikzlibrary comentado não é aplicado', () => {
   assert.deepEqual(q.packages, []);
 });
 
-test('tikz/compiler: nova tentativa depois de falha de carga do runtime não pendura', async () => {
+test('tikz/compiler: nova tentativa depois de falha de carga do runtime não pendura', async (t) => {
   // compiler.ts usa import.meta.env: copia para uma pasta temporária com a constante resolvida.
-  const { mkdtempSync, readFileSync, writeFileSync } = await import('node:fs');
+  const { mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const dir = mkdtempSync(`${tmpdir()}/tikz-`);
   const base = new URL('../src/lib/tikz/', import.meta.url);
-  writeFileSync(`${dir}/source.ts`, readFileSync(new URL('source.ts', base)));
-  writeFileSync(`${dir}/cache.ts`, readFileSync(new URL('cache.ts', base)));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
   writeFileSync(
     `${dir}/compiler.ts`,
     readFileSync(new URL('compiler.ts', base), 'utf8')
       .replace('import.meta.env.BASE_URL', "'/'")
-      .replace("'./source'", "'./source.ts'"),
+      .replace("'./source'", "'./source.ts'")
+      .replace(/from '([.][^']+)'/g, (_, caminho) => `from '${new URL(caminho, base).href}'`),
   );
   // DOM falso mínimo: <script> só dispara load/error quando o teste manda.
   const scripts = [];
