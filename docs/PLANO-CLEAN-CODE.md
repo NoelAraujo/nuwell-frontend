@@ -135,7 +135,7 @@ Executar em subcommits incrementais e sempre verificados.
   - Extrair utilitários comuns entre `src/lib/importacao/odp.ts` e `src/lib/importacao/pptx.ts` (64 linhas compartilhadas / 18,3%).
   - Extrair controles/layout repetidos nos estúdios de equação (`Determinante`, `Limite`, `ProdutoMatricial`, `Somatorio`, `SistemaLinear`) onde houver >= 3 ocorrências idênticas.
 
-- [ ] **5.3 — Auditar `catch {}` vazios no código de aplicação**
+- [x] **5.3 — Auditar `catch {}` vazios no código de aplicação**
   - Revisar `StudentSessionShell.svelte`, `popoverTopo.ts`, `modoArmazenamento.svelte.ts`, `picocRuntime.ts`, `painelEditor.js`, `exportacao/player/flow.js` e `exportacao/player/nucleo.js`: ou tratar/reportar com contexto, ou documentar explicitamente o motivo de ignorar quando for fallback intencional.
 
 - [ ] **5.4 — Modularizar CSS monolítico preservando ordem de cascata**
