@@ -50,7 +50,7 @@ function texto(ctx, s, x, y, tamanho = 9, cor = COR.texto, align = 'center', pes
   ctx.textAlign = align;
   ctx.fillText(s, x, y);
 }
-function bloco(ctx, x, y, w, h, cor, raio = 3) {
+function bloco(ctx, { x, y, w, h, cor, raio = 3 }) {
   ctx.fillStyle = cor;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, raio);
@@ -124,7 +124,7 @@ const hierarquia = {
         face.redraw((ctx) => {
           ctx.scale(DENSIDADE, DENSIDADE);
           ctx.textBaseline = 'middle';
-          bloco(ctx, 0, 0, w, h, achou || consultando || falhou ? cor : COR.claro, 4);
+          bloco(ctx, { x: 0, y: 0, w, h, cor: achou || consultando || falhou ? cor : COR.claro, raio: 4 });
           const tinta = achou || consultando || falhou ? '#ffffff' : COR.texto;
           texto(ctx, n.id === 'reg' ? 'Reg.' : n.nome, w / 2, 9, 11, tinta);
           texto(ctx, n.capacidade, w / 2, 21, 7, tinta, 'center', 600);
@@ -144,7 +144,7 @@ const hierarquia = {
           const x = meio + CENTROS[i],
             alt = 6 + (Math.log10(n.ciclos) / Math.log10(NIVEIS.at(-1).ciclos)) * 46;
           const usado = i === b.alvo;
-          bloco(ctx, x - 12, 91 - alt, 24, alt, usado ? COR.dado : COR.ocioso, 2);
+          bloco(ctx, { x: x - 12, y: 91 - alt, w: 24, h: alt, cor: usado ? COR.dado : COR.ocioso, raio: 2 });
           texto(ctx, inteiro(n.ciclos), x, 85 - alt, 9, usado ? COR.dado : COR.texto);
           texto(ctx, n.nome, x, 98, n.id === 'reg' ? 6.5 : 8, COR.texto);
         });
@@ -348,14 +348,14 @@ const cache = {
         face.redraw((ctx) => {
           ctx.scale(DENSIDADE, DENSIDADE);
           ctx.textBaseline = 'middle';
-          bloco(ctx, 0, 0, 46, 23, cor, 2);
+          bloco(ctx, { x: 0, y: 0, w: 46, h: 23, cor, raio: 2 });
           texto(ctx, `conj ${c}`, 23, 7, 8.5, '#ffffff');
           texto(ctx, vias > 1 ? `via ${via}` : 'linha', 23, 17, 8, '#ffffff', 'center', 600);
           for (let e = 0; e < 4; e++) {
             const x = 49 + e * 39,
               end = l ? l.bloco * 16 + e * 4 : null,
               pedido = atual && end === u.endereco;
-            bloco(ctx, x, 1, 37, 21, pedido ? cor : l ? COR.noCache : COR.claro, 2);
+            bloco(ctx, { x, y: 1, w: 37, h: 21, cor: pedido ? cor : l ? COR.noCache : COR.claro, raio: 2 });
             texto(ctx, l ? nomeDe(end) : '—', x + 18.5, 12, 9, pedido ? '#ffffff' : COR.texto);
           }
         });
@@ -405,13 +405,13 @@ const placar = {
       tela.redraw((ctx) => {
         ctx.scale(DENSIDADE, DENSIDADE);
         ctx.textBaseline = 'middle';
-        bloco(ctx, 0, 0, 164, 84, '#101a2c', 0);
+        bloco(ctx, { x: 0, y: 0, w: 164, h: 84, cor: '#101a2c', raio: 0 });
         texto(ctx, `ACERTOS em ${s.passos} ${s.passos === 1 ? 'acesso' : 'acessos'}`, 82, 9, 9, '#aebbd4');
         texto(ctx, `${num(s.taxa * 100, 3)}%`, 82, 31, 30, s.taxa >= 0.5 ? '#43d39a' : '#ff6f6a');
         texto(ctx, `tempo médio: ${num(s.medio, 3)} ciclos`, 82, 54, 11, '#ffffff');
         // Um quadrado por acesso (os 16 mais recentes).
         s.historico.slice(-16).forEach((h, i) => {
-          bloco(ctx, 3 + i * 10, 65, 8.5, 12, h.acerto ? '#2fbf85' : '#e5554f', 1.5);
+          bloco(ctx, { x: 3 + i * 10, y: 65, w: 8.5, h: 12, cor: h.acerto ? '#2fbf85' : '#e5554f', raio: 1.5 });
           texto(ctx, h.acerto ? '✓' : '✕', 7.2 + i * 10, 71.5, 7, '#ffffff');
         });
       });
@@ -478,8 +478,8 @@ const mesi = {
         face.redraw((ctx) => {
           ctx.scale(DENSIDADE, DENSIDADE);
           ctx.textBaseline = 'middle';
-          bloco(ctx, 0, 0, 104, 54, '#ffffff', 0);
-          bloco(ctx, 3, 3, 30, 48, cor, 4);
+          bloco(ctx, { x: 0, y: 0, w: 104, h: 54, cor: '#ffffff', raio: 0 });
+          bloco(ctx, { x: 3, y: 3, w: 30, h: 48, cor, raio: 4 });
           texto(ctx, estado, 18, 28, 30, '#ffffff');
           texto(ctx, 'L1', 68, 8, 9, '#5b677d');
           texto(ctx, nome, 68, 21, nome.length > 11 ? 8.4 : 11, cor);
@@ -498,7 +498,7 @@ const mesi = {
       mensagem.redraw((ctx) => {
         ctx.scale(DENSIDADE, DENSIDADE);
         ctx.textBaseline = 'middle';
-        bloco(ctx, 0, 0, 150, 18, usaBarramento ? COR.controle : '#8c95a6', 0);
+        bloco(ctx, { x: 0, y: 0, w: 150, h: 18, cor: usaBarramento ? COR.controle : '#8c95a6', raio: 0 });
         const efeito = u.invalidou.length ? ` · invalida P${u.invalidou.join(', P')}` : '';
         texto(ctx, usaBarramento ? u.barramento + efeito : 'barramento livre', 75, 9.5, 10.5, '#ffffff');
       });
@@ -611,7 +611,7 @@ const virtual = {
           const e = mv.tlb[i],
             usada = e?.pagina === u.pagina;
           const fundo = usada ? (u.acertoTlb ? COR.controle : COR.endereco) : COR.claro;
-          bloco(ctx, 3, 18 + i * 19, 86, 17, fundo);
+          bloco(ctx, { x: 3, y: 18 + i * 19, w: 86, h: 17, cor: fundo });
           texto(ctx, e ? `pág ${e.pagina} → q ${e.quadro}` : '—', 46, 27 + i * 19, 10.5, usada ? '#ffffff' : COR.texto);
         }
       });
@@ -625,7 +625,7 @@ const virtual = {
           const y = 28 + p * 16.5,
             atual = p === u.pagina,
             saiu = p === u.vitima;
-          bloco(ctx, 3, y, 96, 14.5, atual ? (u.falta ? COR.falha : COR.endereco) : saiu ? '#f6c9c7' : COR.claro);
+          bloco(ctx, { x: 3, y, w: 96, h: 14.5, cor: atual ? (u.falta ? COR.falha : COR.endereco) : saiu ? '#f6c9c7' : COR.claro });
           const tinta = atual ? '#ffffff' : COR.texto;
           texto(ctx, String(p), 17, y + 7.5, 10, tinta);
           texto(
@@ -648,7 +648,7 @@ const virtual = {
         face.redraw((ctx) => {
           ctx.scale(DENSIDADE, DENSIDADE);
           ctx.textBaseline = 'middle';
-          bloco(ctx, 0, 0, 98, 19, tom, 0);
+          bloco(ctx, { x: 0, y: 0, w: 98, h: 19, cor: tom, raio: 0 });
           texto(ctx, `quadro ${q}: ${p == null ? 'livre' : `página ${p}`}`, 49, 10, 8.6, '#ffffff');
         });
       });
@@ -656,7 +656,7 @@ const virtual = {
       discoFace.redraw((ctx) => {
         ctx.scale(DENSIDADE, DENSIDADE);
         ctx.textBaseline = 'middle';
-        bloco(ctx, 0, 0, 98, 30, u.falta ? COR.falha : '#53627d', 0);
+        bloco(ctx, { x: 0, y: 0, w: 98, h: 30, cor: u.falta ? COR.falha : '#53627d', raio: 0 });
         texto(ctx, 'SSD', 49, 9, 12, '#ffffff');
         texto(ctx, u.falta ? `lê pág. ${u.pagina}: ~75 µs` : 'ocioso', 49, 22, 9, '#ffffff');
       });

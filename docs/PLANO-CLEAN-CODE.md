@@ -92,7 +92,7 @@ Substituir despachantes monolíticos por mapas tipados `Record<BlockType, Handle
 
 Executar em subcommits incrementais e sempre verificados.
 
-- [x] **4.1 — Fatiar `src/lib/state/editor.svelte.ts` (2.699L, 99 métodos em 6 domínios)**
+- [x] **4.1 — Fatiar `src/lib/state/editor.svelte.ts` (2.699L, 99 métodos em 6 domínios)** `a109b31`
   - Verificação em 60e47e1 e após a extração reproduziu as mesmas duas falhas em blocos-editor-browser (medição de lista/texto e contagem de visuais de caixa). Os demais 32 casos passaram após a extração.
   - Manter `class Editor` como fachada 100% compatível com todos os chamadores atuais (não renomear métodos públicos existentes sem migrar todos os usos e testes).
   - Extrair operações coesas para módulos dedicados em `src/lib/state/editor/`:
@@ -103,18 +103,18 @@ Executar em subcommits incrementais e sempre verificados.
     - persistência / sincronização de sala e assistente (`persistencia.ts`)
   - Validar `npm run check` e suítes relevantes do editor.
 
-- [x] **4.2 — Unificar base compartilhada de `PainelMarkdown.svelte` (3.702L) e `FonteAoVivoView.svelte` (2.767L)**
+- [x] **4.2 — Unificar base compartilhada de `PainelMarkdown.svelte` (3.702L) e `FonteAoVivoView.svelte` (2.767L)** `b889b44`
   - Juntos somam 6.469L e duplicam 151 linhas de lógica + 98 linhas de CSS (24,9% do `<style>`).
   - Extrair CSS compartilhado e o editor base com syntax overlay / busca / sincronização de scroll para um componente reutilizável, e mover popovers/autocomplete de `PainelMarkdown.svelte` para subcomponentes.
   - Validar com `npm run check`, `scripts/markdown-editor-avancado.test.mjs` e `scripts/markdown-ao-vivo.test.mjs`.
 
-- [x] **4.3 — Reduzir acoplamento de `src/lib/components/DeckSlide.svelte` (2.978L, 46 `$props()`, 50 branches)**
+- [x] **4.3 — Reduzir acoplamento de `src/lib/components/DeckSlide.svelte` (2.978L, 46 `$props()`, 50 branches)** `60e47e1`
   - Mover os 668L de `<style>` para arquivo CSS próprio (verificando especificidade/escopo).
   - Extrair o despacho dos 25 tipos de bloco (`renderBloco`) para um componente/módulo dedicado (`DeckSlideBloco.svelte` ou mapa de renderizadores).
   - Onde seguro e sem quebrar chamadores externos, agrupar grupos coesos de props opcionais ou usar contexto interno entre `DeckSlide` e seus subcomponentes.
   - Validar `npm run check` e testes de renderização/palco/mesa (`scripts/grupos/interface-mesa.test.mjs`, `scripts/grupos/tresd.test.mjs`).
 
-- [x] **4.4 — Enxugar orquestradores de UI restantes**
+- [x] **4.4 — Enxugar orquestradores de UI restantes** `de8936c`
   - `src/lib/components/SlideStage.svelte` (2.211L, 64 funções, 12 `$effect`): extrair lógica pura de drag/resize/atalhos.
   - `src/lib/components/PresentationDialog.svelte` (2.031L, 44 funções): extrair controlador de navegação/fragmentos e controlador de sessão de atividades ao vivo.
   - `src/lib/estrutura/PainelEstrutura.svelte` (1.969L, 64 funções): extrair item de árvore e controlador de drag-and-drop.
@@ -124,25 +124,25 @@ Executar em subcommits incrementais e sempre verificados.
 
 ## Etapa 5 — Funções monolíticas, duplicação residual, `catch {}` vazios e CSS
 
-- [x] **5.1 — Decompor funções > 300 linhas com aninhamento profundo (Step-Down Rule + guard clauses)**
+- [x] **5.1 — Decompor funções > 300 linhas com aninhamento profundo (Step-Down Rule + guard clauses)** `076f36a`
   - `criarMotorGrafo3D()` (632L) e `construirGrupoGrafo()` (303L) em `src/lib/blocos/grafos/motor3d.ts`
   - `trace()` (609L, aninhamento 9) em `src/lib/cenas3d/optics/trace.js`
   - `montarEditorTitulo()` (556L) em `src/lib/blocos/titulo/controlador.js`
   - `comando()` (416L, aninhamento 7) em `src/lib/math/annotations/render.ts` e `analisarEstruturaEquacao()` (342L) em `src/lib/math/annotations/structure.ts`
   - `converterMarkdown()` (396L, aninhamento 8) em `src/lib/importacao/markdown.ts` e `parsear()` (302L) em `src/lib/importacao/beamer.ts`
 
-- [x] **5.2 — Eliminar duplicação entre importadores e estúdios de equação**
+- [x] **5.2 — Eliminar duplicação entre importadores e estúdios de equação** `925d443`
   - Extrair utilitários comuns entre `src/lib/importacao/odp.ts` e `src/lib/importacao/pptx.ts` (64 linhas compartilhadas / 18,3%).
   - Extrair controles/layout repetidos nos estúdios de equação (`Determinante`, `Limite`, `ProdutoMatricial`, `Somatorio`, `SistemaLinear`) onde houver >= 3 ocorrências idênticas.
 
-- [x] **5.3 — Auditar `catch {}` vazios no código de aplicação**
+- [x] **5.3 — Auditar `catch {}` vazios no código de aplicação** `591579d`
   - Revisar `StudentSessionShell.svelte`, `popoverTopo.ts`, `modoArmazenamento.svelte.ts`, `picocRuntime.ts`, `painelEditor.js`, `exportacao/player/flow.js` e `exportacao/player/nucleo.js`: ou tratar/reportar com contexto, ou documentar explicitamente o motivo de ignorar quando for fallback intencional.
 
-- [x] **5.4 — Modularizar CSS monolítico preservando ordem de cascata**
+- [x] **5.4 — Modularizar CSS monolítico preservando ordem de cascata** `45ce82d`
   - Fatiar por domínio (via `@import` na mesma ordem exata) `src/styles/composition.css` (3.507L), `src/lib/workspace/dashboard.css` (2.716L) e `src/lib/blocos/titulo/titulo.css` (1.750L).
   - Atenção especial às regras globais de `AGENTS.md` (`button` em `base.css` e `.titulo-editor svg` em `titulo.css`).
 
-- [ ] **5.5 — Parâmetros posicionais excessivos em helpers 3D (opcional/incremental)**
+- [x] **5.5 — Parâmetros posicionais excessivos em helpers 3D (opcional/incremental)**
   - Em `src/lib/cenas3d/catalog/` (ex.: `computacao/memoria.js`, `computacao/comunicacao.js`, `computacao/chips.js`, `mecanica.js`), converter helpers internos com 7–8 argumentos posicionais para objeto de opções onde melhorar clareza sem quebrar o catálogo (validar com `scripts/cena3d-contrato.test.mjs`).
 
 ---

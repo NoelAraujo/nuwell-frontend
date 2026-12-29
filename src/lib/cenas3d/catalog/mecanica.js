@@ -1525,7 +1525,7 @@ function dentes(z, m, { cabeca = 1, pe = 1.25, folga = 0.03 } = {}) {
   return pts;
 }
 /** Engrenagem no plano XZ dentro de um grupo. Girar: grupo.rotation.y = -ângulo. */
-function engrenagem(k, [x, y, z], n, m, color, eixo, opts = {}) {
+function engrenagem(k, [x, y, z], { n, m, color, eixo, opts = {} }) {
   const g = k.group([x, y, z], opts.to),
     r = (n * m) / 2,
     alma = r - 2.8 * m,
@@ -1589,8 +1589,8 @@ const engrenagens = {
       k.box(16, 8, zc + 8, '#59667a', { at: [x, 18, (zc + 8) / 2 + 3] });
       k.rod([x, -9, zc], [x, 26, zc], 4.5, palette.light, { look: 'metal' });
     }
-    const a = engrenagem(k, [x1, 0, zc], z1, m, palette.orange, 5),
-      b = engrenagem(k, [x2, 0, zc], z2, m, palette.teal, 5);
+    const a = engrenagem(k, [x1, 0, zc], { n: z1, m, color: palette.orange, eixo: 5 }),
+      b = engrenagem(k, [x2, 0, zc], { n: z2, m, color: palette.teal, eixo: 5 });
     let contatos;
     const frente = -8,
       P = [x1 + r1, frente, zc],
@@ -1701,7 +1701,7 @@ const planetaria = {
       }
     k.box(14, 6, zc + 6, travada, { at: [0, 26, (zc + 6) / 2 + 2] });
     k.rod([0, -9, zc], [0, 30, zc], 4, palette.light, { look: 'metal' });
-    const sol = engrenagem(k, [0, 0, zc], zs, m, v.fixo === 'sol' ? travada : palette.yellow, 4),
+    const sol = engrenagem(k, [0, 0, zc], { n: zs, m, color: v.fixo === 'sol' ? travada : palette.yellow, eixo: 4 }),
       braco = k.group([0, 0, zc]),
       corBraco = v.fixo === 'braco' ? travada : palette.orange,
       planetas = r.angulos.map((a) => {
@@ -1710,7 +1710,7 @@ const planetaria = {
         // Braço atrás das engrenagens.
         const haste = k.prism([[0, -6], [ac, -5], [ac + 4, -2], [ac + 4, 2], [ac, 5], [0, 6]], 4, corBraco, { plane: 'xz', to: braco, at: [0, 11, 0], look: 'metal' }); // prettier-ignore
         haste.rotation.y = -a;
-        return engrenagem(k, c, zp, m, palette.teal, 3.4, { to: braco });
+        return engrenagem(k, c, { n: zp, m, color: palette.teal, eixo: 3.4, opts: { to: braco } });
       });
     k.cylinder(10, 5, corBraco, { axis: 'y', at: [0, 11, 0], to: braco, look: 'metal' });
     return (t) => {
