@@ -1,13 +1,23 @@
 import type { MotorCena3d } from '../../cenas3d/motor/contrato.ts';
 import type { DadosCena3d } from './modelo.ts';
 import { carregarConteudo, carregarMotor } from './carga.ts';
+import { exportacaoEmAndamento } from '../../tikz/exportacao.ts';
 
 // Imagem de uma etapa para miniaturas, PDF e slides fora de vista, sem um WebGL por slide:
 // UM motor fora da tela atende uma fila, e cada resultado fica guardado pelo conteúdo.
 
-const LARGURA_DO_PALCO = 800;
+const LARGURA_DO_PALCO = 320;
 const MAXIMO_NO_CACHE = 24;
 const OCIOSO_MS = 20_000;
+
+/** Cede a thread principal entre capturas de miniatura para não travar animações da interface. */
+function cederParaInterface(): Promise<void> {
+  if (exportacaoEmAndamento() || typeof window === 'undefined') return Promise.resolve();
+  return new Promise((resolve) => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 120 });
+    else setTimeout(resolve, 16);
+  });
+}
 
 const cache = new Map<string, string>();
 const pendentes = new Map<string, Promise<string>>();
@@ -44,6 +54,7 @@ async function motorFora(): Promise<MotorCena3d> {
   palco.append(canvas, camadaPins);
   document.body.append(palco);
   const motor = criarMotorCena3d({ canvas, camadaPins, girar: false, aoFalhar: liberar });
+  motor.definirAtivo(false);
   compartilhado = { motor, palco };
   return motor;
 }
@@ -54,12 +65,24 @@ function liberar() {
   compartilhado = null;
 }
 
-async function gerar(dados: DadosCena3d, etapa: number, formato: FormatoDoBloco, projeto?: string): Promise<string> {
+async function gerar(
+  dados: DadosCena3d,
+  etapa: number,
+  formato: FormatoDoBloco,
+  projeto?: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (signal?.aborted) throw new Error('cancelado');
+  await cederParaInterface();
+  if (signal?.aborted) throw new Error('cancelado');
   const cena = await carregarConteudo(dados, projeto);
+  if (signal?.aborted) throw new Error('cancelado');
   if (!cena) throw new Error(`cena 3D desconhecida: ${dados.cena}`);
   const motor = await motorFora();
+  if (signal?.aborted) throw new Error('cancelado');
   motor.definirReserva(formato.largura * formato.cartao);
   await motor.carregar(cena, etapa);
+  if (signal?.aborted) throw new Error('cancelado');
   const imagem = await motor.capturar(formato.largura, Math.round(formato.largura * formato.altura));
   if (!imagem) throw new Error('WebGL indisponível');
   return imagem;
@@ -71,6 +94,7 @@ export function obterInstantaneo(
   etapa: number,
   formato: FormatoDoBloco,
   projeto?: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   const chave = `${chaveDoInstantaneo(dados, etapa, formato, projeto)}#${formato.largura}`;
   const pronta = cache.get(chave);
@@ -79,7 +103,7 @@ export function obterInstantaneo(
   if (!pedido) {
     clearTimeout(ociosidade);
     pedido = fila
-      .then(() => gerar(dados, etapa, formato, projeto))
+      .then(() => gerar(dados, etapa, formato, projeto, signal))
       .then((imagem) => {
         cache.set(chave, imagem);
         if (cache.size > MAXIMO_NO_CACHE) cache.delete(cache.keys().next().value!);

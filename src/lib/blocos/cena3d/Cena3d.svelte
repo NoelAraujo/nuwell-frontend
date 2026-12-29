@@ -30,8 +30,11 @@
   } = $props();
 
   const AVISO_DE_DEMORA_MS = 400;
+  /** Espera a animação de transição do slide (~150 ms) antes de inicializar o WebGL. */
+  const ATRASO_ATIVACAO_WEBGL_MS = 180;
   const CARTAO_MARGEM = 20;
   // Imagens paradas: leves nas miniaturas, nítidas no PDF projetado ou impresso.
+  const LARGURA_NA_MINIATURA = 320;
   const LARGURA_NA_TELA = 800;
   const LARGURA_NA_EXPORTACAO = 1600;
 
@@ -80,7 +83,7 @@
   const reserva = $derived(cartaoVisivel ? alturaDoCartao + CARTAO_MARGEM : 0);
   // Duas casas bastam e evitam uma imagem nova a cada pixel de diferença.
   const formato = $derived({
-    largura: exportando ? LARGURA_NA_EXPORTACAO : LARGURA_NA_TELA,
+    largura: exportando ? LARGURA_NA_EXPORTACAO : estatico ? LARGURA_NA_MINIATURA : LARGURA_NA_TELA,
     altura: Number((larguraDoBloco ? alturaDoBloco / larguraDoBloco : 9 / 16).toFixed(2)),
     cartao: Number((larguraDoBloco ? reserva / larguraDoBloco : 0).toFixed(2)),
   });
@@ -94,9 +97,15 @@
 
   $effect(() => {
     if (!querViver) return;
-    const liberar = pedirVaga((viva) => (temVaga = viva));
+    let liberar: (() => void) | undefined;
+    // Ao navegar rápido entre slides no palco, o pôster já cobre a área; atrasar
+    // o pedido de vaga evita compilar shaders WebGL em slides só de passagem.
+    const timer = setTimeout(() => {
+      liberar = pedirVaga((viva) => (temVaga = viva));
+    }, ATRASO_ATIVACAO_WEBGL_MS);
     return () => {
-      liberar();
+      clearTimeout(timer);
+      liberar?.();
       temVaga = false;
     };
   });
@@ -231,21 +240,22 @@
     const [chave, { largura }] = [chaveAtual, formato];
     const atual = untrack(() => instantaneo);
     if (atual?.chave === chave && atual.largura >= largura) return;
-    let cancelado = false;
+    const controller = new AbortController();
     const imagem = obterInstantaneo(
       untrack(() => dados),
       untrack(() => etapaAtual),
       untrack(() => formato),
       untrack(() => projeto),
+      controller.signal,
     )
       .then((url) => {
-        if (!cancelado) instantaneo = { chave, url, largura };
+        if (!controller.signal.aborted) instantaneo = { chave, url, largura };
       })
       .catch(() => {
-        // Sem WebGL ou sem rede, o pôster continua valendo.
+        // Sem WebGL, cancelado ao fechar a mesa ou sem rede: o pôster continua valendo.
       });
     aguardarNaExportacao(imagem);
-    return () => (cancelado = true);
+    return () => controller.abort();
   });
 
   $effect(() => {

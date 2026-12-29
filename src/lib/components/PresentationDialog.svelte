@@ -25,6 +25,7 @@
   import { collectSlideFragments } from '../slides/slideFragments';
   import { scheduleFragments, fragmentStepCount } from '../slides/fragmentSchedule';
   import { numerarEquacoes } from '../math/equationNumbering';
+  import { numerarFiguras } from '../deck/figuras';
   import { createFlowEngine, PRESETS } from '../slides/engine/index.ts';
   import type { FlowEngine } from '../slides/engine/index.ts';
   import { markSlideFlowPieces, clearSlideFlowPieces } from '../slides/engine/slideFlowPieces';
@@ -162,6 +163,7 @@
 
   const slide = $derived(editor.slides[slideIndex] ?? editor.slide);
   const numeracaoEquacoes = $derived(numerarEquacoes(editor.slides));
+  const numeracaoFiguras = $derived(numerarFiguras(editor.slides));
   const slideAnimation = $derived(resolveSlideAnimation(slide, presentationMotion.animation).animation);
   const slideTransition = $derived(resolveSlideTransition(slide, presentationMotion));
   const equationMorph = $derived(slideAnimation.equationMorph && slideAnimation.mode !== 'static');
@@ -1281,6 +1283,7 @@
     projeto={autossave.nome || ''}
     {slide}
     equationNumbers={numeracaoEquacoes}
+    figureNumbers={numeracaoFiguras}
     class="present-rendered-slide"
     alturaAcompanha={deveRolarConteudo}
     showLabels={editor.showSlideLabels}
@@ -1523,6 +1526,8 @@
                 ariaHidden
                 showLabels={false}
                 alturaAcompanha={deveRolarConteudo}
+                equationNumbers={numeracaoEquacoes}
+                figureNumbers={numeracaoFiguras}
               />
             </span>
           </button>

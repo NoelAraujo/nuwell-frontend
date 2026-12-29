@@ -16,12 +16,7 @@
    * é o Svelte.
    */
   import { ligarSortable } from './sortable';
-  import {
-    animarEntradaDoSlide,
-    animarTrocaDeSlide,
-    cancelarTransicaoSlide,
-    capturarSlideDoPalco,
-  } from './transicaoSlide';
+  import { animarTrocaDeSlide, cancelarTransicaoSlide, capturarSlideDoPalco } from './transicaoSlide';
   import { flushSync, tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { SvelteSet } from 'svelte/reactivity';
@@ -393,6 +388,7 @@
   /** O que a árvore desenha, por slide. Congela durante o arrasto (ver o comentário do topo). */
   let arvore = $state(new Map<number, NoDeSlide>());
   $effect(() => {
+    if (!aberta) return;
     const nos = new Map(editor.slides.map((slide) => [slide.id, noDoSlide(slide, nomeDoTipo)]));
     if (!arrastando) arvore = nos;
   });
@@ -1154,12 +1150,14 @@
     tocados: Set<number>;
     resultado: { slide: number; id: BlockId } | null;
   } | null = null;
-  /** Navegação do palco a partir da árvore. */
+  /** Navegação do palco com a mesma transição usada ao arrastar blocos entre slides. */
   export function navegarParaSlide(indice: number) {
     if (indice < 0 || indice >= editor.slides.length || indice === editor.active) return;
+    cancelarTransicaoSlide();
+    const origem = capturarSlideDoPalco();
     const indoParaSlideSeguinte = indice > editor.active;
     editor.selectSlide(indice);
-    void tick().then(() => animarEntradaDoSlide(indoParaSlideSeguinte));
+    void tick().then(() => animarTrocaDeSlide(origem, indoParaSlideSeguinte));
   }
 
   /** Mantém visível a posição proposta no slide de destino quando o conteúdo rola. */
@@ -1632,7 +1630,8 @@
       <Icon name="close" />
     </button>
   </header>
-  <div class="estrutura-corpo" bind:this={painel}>
+  {#if aberta}
+    <div class="estrutura-corpo" bind:this={painel}>
     <p class="estrutura-dica">{t('structure.dragHint')}</p>
     <ol
       class="estrutura-slides"
@@ -1740,6 +1739,7 @@
           {/if}
           <div class="filhos">
             <div>
+              {#if aberto(slide) || assentando}
               <ol
                 class="estrutura-blocos"
                 data-slide={slide.id}
@@ -1880,12 +1880,14 @@
               </div>
               {#if menuAbertoEm(slide, null)}{@render menuDeTipos(slide, null)}{/if}
               {#if confirmar?.tipo === 'slide' && confirmar.slide === slide.id}{@render confirmacao(confirmar)}{/if}
+              {/if}
             </div>
           </div>
         </li>
       {/each}
     </ol>
   </div>
+  {/if}
   {#each BORDAS_DO_PAINEL as borda (borda)}
     <button
       type="button"

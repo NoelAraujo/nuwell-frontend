@@ -23,6 +23,7 @@
   flex-direction: column;
   overflow: auto;
   overscroll-behavior: contain;
+  contain: layout style;
   background: var(--surface-sunken);
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
@@ -451,6 +452,7 @@
   width: 100%;
   min-width: 0;
   overflow: hidden;
+  contain: layout style paint;
   aspect-ratio: var(--slide-ratio, 1.7777778);
   border: 0;
   border-radius: var(--radius-sm);

@@ -14,6 +14,8 @@
   import { contentScale } from '../zoom/contentScale.svelte';
   import type { NivelAlertaEntropia } from '../deck/entropia/index';
   import { criarAvaliadorDeNiveis } from '../deck/entropia/niveisDoDeck';
+  import { numerarEquacoes } from '../math/equationNumbering';
+  import { numerarFiguras } from '../deck/figuras';
   import './mesa-slides.css';
   import type Sortable from 'sortablejs';
   import { carregarSortable } from '../estrutura/sortable';
@@ -106,10 +108,12 @@
   });
   const avaliarNiveis = criarAvaliadorDeNiveis();
   const entropiaPorSlide = $derived(
-    editor.entropyEnabled
+    editor.entropyEnabled && !editor.filmstripCollapsed
       ? avaliarNiveis(editor.slides, { idioma: idioma.atual, escalaConteudo: escalaMesa })
       : new Map<number, NivelAlertaEntropia>(),
   );
+  const numeracaoEquacoes = $derived(editor.filmstripCollapsed ? undefined : numerarEquacoes(editor.slides));
+  const numeracaoFiguras = $derived(editor.filmstripCollapsed ? undefined : numerarFiguras(editor.slides));
   const visibleSlides = $derived.by(() => {
     const termo = normalizarBusca(query.trim());
     return slides.filter(({ slide }) => {
@@ -1163,12 +1167,15 @@
                     <span class="filmstrip-number">{mapa2d.temSubslides ? pos2d.rotulo : String(index + 1)}</span>
                     <span class="thumb-preview" style:--deck-content-scale={String(escalaMesa)}>
                       <LazySlide
+                        ativo={!editor.filmstripCollapsed}
                         projeto={autossave.nome || ''}
                         {slide}
                         ariaHidden
                         showLabels={editor.showSlideLabels}
                         alturaAcompanha={contentScale.alturaAcompanha}
                         escalaConteudo={escalaMesa}
+                        equationNumbers={numeracaoEquacoes}
+                        figureNumbers={numeracaoFiguras}
                       />
                     </span>
                     {#if nivelEntropia}<span

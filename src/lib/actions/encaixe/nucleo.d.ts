@@ -6,6 +6,8 @@ export declare const FLUTUANTES: string;
 export interface MedidorDeTransbordo {
   /** Filhos diretos visíveis: são eles que recebem o `zoom` do encaixe. */
   readonly filhos: HTMLElement[];
+  /** Verdadeiro quando não há texto corrido com quebra de linha (escala monotônica com `zoom`). */
+  readonly linear?: boolean;
   /** O conteúdo atual cabe no bloco? */
   cabe(): boolean;
   /** As linhas que não quebram (título da moldura) dentro de `elemento` aparecem inteiras? */

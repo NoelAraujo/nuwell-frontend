@@ -1,5 +1,22 @@
 import { encaixarLegenda, limparLegenda } from './encaixe/nucleo.js';
 
+let fontesProntas = false;
+let promessaFontes: Promise<void> | null = null;
+const ouvintesFontes = new Set<() => void>();
+
+function aoCarregarFontes(callback: () => void): () => void {
+  if (typeof document === 'undefined' || !document.fonts || fontesProntas) return () => {};
+  ouvintesFontes.add(callback);
+  promessaFontes ??= document.fonts.ready.then(() => {
+    fontesProntas = true;
+    for (const cb of ouvintesFontes) cb();
+    ouvintesFontes.clear();
+  });
+  return () => {
+    ouvintesFontes.delete(callback);
+  };
+}
+
 /** Legendas começam no papel secundário do slide e só diminuem se não couberem (regra em `encaixarLegenda`, que o
  * player do HTML também usa). Aqui fica só quando refazer: tamanho da figura, texto, fontes e imagem carregada.
  */
@@ -46,10 +63,11 @@ export function ajustarLegenda(legenda: HTMLElement, inicial: { ativo: boolean; 
   const texto = new MutationObserver(agendar);
   texto.observe(legenda, { childList: true, characterData: true, subtree: true });
   figura?.addEventListener('load', agendar, true);
-  void document.fonts.ready.then(agendar);
+  const cancelarFontes = aoCarregarFontes(agendar);
   agendar();
   return {
     update(proximo: typeof inicial) {
+      if (proximo.ativo === opcoes.ativo && proximo.chave === opcoes.chave) return;
       opcoes = proximo;
       agendar();
     },
@@ -59,6 +77,7 @@ export function ajustarLegenda(legenda: HTMLElement, inicial: { ativo: boolean; 
       tamanho.disconnect();
       texto.disconnect();
       figura?.removeEventListener('load', agendar, true);
+      cancelarFontes();
       limpar();
       legenda.style.removeProperty('font-size');
       delete legenda.dataset.legendaMedindo;

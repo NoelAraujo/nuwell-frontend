@@ -22,7 +22,6 @@ import { idioma, t } from '../state/idioma.svelte';
 import { slugDoTitulo } from '../deck/projetos';
 import { abrir, paraNDJSON } from '../deck/ndjson';
 import { externalizarImagens } from './imagensExternas';
-import { clonarJson } from '../deck/clonarJson';
 import { copiarImagensComparacaoNoDeck } from '../blocos/comparacao/arquivos';
 import { copiarImagensVazadoNoDeck } from '../blocos/vazado/copia';
 import { copiarAssetsObjeto3dNoDeck } from '../blocos/objeto3d/arquivos';
@@ -62,6 +61,18 @@ function lerProjetoAtivo(): string | null {
 
 function mensagemDoErro(erro: unknown): string {
   return erro instanceof Error ? erro.message : String(erro);
+}
+
+/** Percorre o estado reativo do deck sem clonar nem serializar JSON a cada tecla. */
+function rastrearProfundo(valor: unknown): void {
+  if (!valor || typeof valor !== 'object') return;
+  if (Array.isArray(valor)) {
+    for (let i = 0; i < valor.length; i++) rastrearProfundo(valor[i]);
+    return;
+  }
+  for (const chave in valor as Record<string, unknown>) {
+    rastrearProfundo((valor as Record<string, unknown>)[chave]);
+  }
 }
 
 /** O texto lido do disco já traz as imagens como `data:`; o validador só conhece `imagens/<arquivo>`. */
@@ -574,9 +585,8 @@ class Autossave {
   /** A cada mudança do deck, agenda uma gravação. */
   #gravarComAtraso() {
     $effect(() => {
-      let documento: ReturnType<typeof editor.documentoAtual>;
       try {
-        documento = clonarJson(editor.documentoAtual());
+        rastrearProfundo(editor.documentoAtual());
       } catch (erro) {
         clearTimeout(this.#timer);
         this.#semServidor(erro);
@@ -589,7 +599,7 @@ class Autossave {
         if (!this.pronto || this.#bloqueadoPorConflito || this.#pausadoParaDashboard || monitorFonte.ativo) return;
         let texto: string;
         try {
-          texto = paraNDJSON(documento);
+          texto = editor.paraNDJSON();
         } catch (erro) {
           this.#semServidor(erro);
           return;

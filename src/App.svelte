@@ -36,7 +36,11 @@
     STAGE_TIMER_SPACE_PX,
     type StageSize,
   } from '$lib/presentation/stageGeometry';
-  import { animarEntradaDoSlide } from '$lib/estrutura/transicaoSlide';
+  import {
+    animarTrocaDeSlide,
+    cancelarTransicaoSlide,
+    capturarSlideDoPalco,
+  } from '$lib/estrutura/transicaoSlide';
   import { idioma, t } from '$lib/state/idioma.svelte';
   import { autossave } from '$lib/projetos/autossave.svelte';
   import { recarregarSeVersaoNova } from '$lib/versaoDoApp';
@@ -420,9 +424,11 @@
       estrutura.navegarParaSlide(index);
       return;
     }
+    cancelarTransicaoSlide();
+    const origem = capturarSlideDoPalco();
     const indoParaSlideSeguinte = index > editor.active;
     editor.selectSlide(index);
-    void tick().then(() => animarEntradaDoSlide(indoParaSlideSeguinte));
+    void tick().then(() => animarTrocaDeSlide(origem, indoParaSlideSeguinte));
   }
 
   $effect(() => {
@@ -868,7 +874,9 @@
       ongotoslide={navegarParaSlide}
     />{/if}
   <span id="swap-announcement" class="visually-hidden" role="status" aria-live="polite">{editor.announcement}</span>
-  <LayoutMeasurer slide={editor.slide} onmeasure={(result) => (measurement = result)} />
+  {#if SlideSettingsDialog.componente}
+    <LayoutMeasurer slide={editor.slide} onmeasure={(result) => (measurement = result)} />
+  {/if}
   <AvisoDoArquivo />
 {/if}
 

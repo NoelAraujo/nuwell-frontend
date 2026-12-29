@@ -26,7 +26,21 @@
   const ESCALA_MAX = 1.6;
   const ESCALA_PASSO = 0.1;
   const INTERVALO_ANALISE_IMAGEM_MS = 800;
-  const DEBOUNCE_AVALIACAO_MS = 50;
+  const DEBOUNCE_AVALIACAO_MS = 120;
+  /** Espera a animação de entrada do slide (~150 ms) antes de recalcular o S-Score. */
+  const DEBOUNCE_TROCA_SLIDE_MS = 180;
+
+  /** Lê recursivamente as propriedades reativas sem serializar nem clonar o slide. */
+  function rastrearProfundo(valor: unknown): void {
+    if (!valor || typeof valor !== 'object') return;
+    if (Array.isArray(valor)) {
+      for (let i = 0; i < valor.length; i++) rastrearProfundo(valor[i]);
+      return;
+    }
+    for (const chave in valor as Record<string, unknown>) {
+      rastrearProfundo((valor as Record<string, unknown>)[chave]);
+    }
+  }
 
   function normalizarEscalaPopover(valor: number): number {
     if (!Number.isFinite(valor)) return 1;
@@ -251,18 +265,15 @@
   }
 
   function agendarAvaliacao() {
-    if (untrack(() => slideEfetivo.id !== slideAvaliado)) {
-      avaliarAgora();
-      return;
-    }
     clearTimeout(timerAvaliacao);
-    timerAvaliacao = setTimeout(avaliarAgora, DEBOUNCE_AVALIACAO_MS);
+    const trocouSlide = untrack(() => slideEfetivo.id !== slideAvaliado);
+    timerAvaliacao = setTimeout(avaliarAgora, trocouSlide ? DEBOUNCE_TROCA_SLIDE_MS : DEBOUNCE_AVALIACAO_MS);
   }
 
   // Rastreia o conteúdo em separado para que o zoom não percorra todos os blocos.
   $effect(() => {
     const s = slideEfetivo;
-    void clonarJson([s.id, s.blocks, s.grid, s.autoFragment, s.contentScale, s.notes]);
+    rastrearProfundo([s.id, s.blocks, s.grid, s.autoFragment, s.contentScale, s.notes]);
     agendarAvaliacao();
   });
   $effect(() => {

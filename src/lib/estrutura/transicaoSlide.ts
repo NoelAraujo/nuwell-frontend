@@ -9,7 +9,14 @@ const DURACAO_NAVEGACAO_MS = 150;
 /** Opacidade do slide nas pontas da transição (saindo e antes de entrar). */
 const OPACIDADE_NO_TRANSITO = 0.72;
 
-export type CapturaSlide = { elemento: HTMLElement; caixa: DOMRect; largura: number; altura: number; escala: number };
+export type CapturaSlide = {
+  elemento: HTMLElement;
+  caixa: DOMRect;
+  caixaPalco: DOMRect;
+  largura: number;
+  altura: number;
+  escala: number;
+};
 
 /** Uma transição em curso: a saída, a entrada e a camada que isola a cópia do resto da página. */
 interface TransicaoEmCurso {
@@ -22,13 +29,19 @@ let transicaoSlide: TransicaoEmCurso | null = null;
 let entradaNavegacao: Animation | null = null;
 
 export function capturarSlideDoPalco() {
-  const preview = document.querySelector<HTMLElement>('.composition-stage .main-preview');
-  if (!preview) return null;
+  if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const palco = document.querySelector<HTMLElement>('.composition-stage');
+  const preview = palco?.querySelector<HTMLElement>('.main-preview');
+  if (!palco || !preview) return null;
+  // Mede palco e preview enquanto o layout ainda está limpo (antes da troca do DOM),
+  // evitando dois reflows síncronos dentro de `animarTrocaDeSlide`.
+  const caixaPalco = palco.getBoundingClientRect();
   const caixa = preview.getBoundingClientRect();
   const estilo = getComputedStyle(preview);
   return {
     elemento: preview.cloneNode(true) as HTMLElement,
     caixa,
+    caixaPalco,
     largura: Number.parseFloat(estilo.width) || caixa.width,
     altura: Number.parseFloat(estilo.height) || caixa.height,
     escala: Number.parseFloat(estilo.scale) || 1,
@@ -82,8 +95,7 @@ export function animarTrocaDeSlide(origem: CapturaSlide | null, indoParaSlideSeg
   const preview = palco?.querySelector<HTMLElement>('.main-preview');
   if (!palco || !preview || typeof preview.animate !== 'function') return;
 
-  const { elemento: copia, caixa } = origem;
-  const caixaPalco = palco.getBoundingClientRect();
+  const { elemento: copia, caixa, caixaPalco } = origem;
   const { escala, largura: larguraLayout, altura: alturaLayout } = origem;
   const deslocamentoEscalaX = (larguraLayout - caixa.width) / 2;
   const deslocamentoEscalaY = (alturaLayout - caixa.height) / 2;
@@ -101,6 +113,8 @@ export function animarTrocaDeSlide(origem: CapturaSlide | null, indoParaSlideSeg
     scale: String(escala),
     pointerEvents: 'none',
     transformOrigin: 'center center',
+    contain: 'layout style paint',
+    willChange: 'transform, opacity',
   });
   const camada = document.createElement('div');
   Object.assign(camada.style, {
@@ -110,6 +124,7 @@ export function animarTrocaDeSlide(origem: CapturaSlide | null, indoParaSlideSeg
     width: `${caixaPalco.width}px`,
     height: `${caixaPalco.height}px`,
     overflow: 'hidden',
+    contain: 'layout style paint',
     zIndex: 'var(--layer-slide-chrome)',
     pointerEvents: 'none',
   });
@@ -117,7 +132,7 @@ export function animarTrocaDeSlide(origem: CapturaSlide | null, indoParaSlideSeg
   document.body.append(camada);
 
   const direcao = indoParaSlideSeguinte ? 1 : -1;
-  const distancia = Math.ceil(Math.max(window.innerWidth, caixa.width + palco.clientWidth / 2));
+  const distancia = Math.ceil(Math.max(window.innerWidth, caixa.width + caixaPalco.width / 2));
   palco.classList.add('is-transferindo-slide');
   const saida = copia.animate(
     [

@@ -148,16 +148,22 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
 
   /** A área unificada entra como um bloco só: os membros se repartem dentro dela. */
   const marcados = () => grade.querySelector(':scope > [data-abre-espaco]') !== null;
-  const blocosDaGrade = () => {
+  let cacheAbsoluto = new WeakMap<HTMLElement, boolean>();
+  const ehAbsolutoForaDaGrade = (b: HTMLElement) => {
+    if (b.classList.contains('is-free-pos')) return false;
+    const salvo = cacheAbsoluto.get(b);
+    if (salvo !== undefined) return salvo;
+    const resultado = getComputedStyle(b).position === 'absolute';
+    cacheAbsoluto.set(b, resultado);
+    return resultado;
+  };
+  const candidatosDaGrade = () => {
     const so = marcados();
     return [...grade.querySelectorAll<HTMLElement>(':scope > [data-block], :scope > .deck-area-unificada')].filter(
-      (b) =>
-        (!so || b.hasAttribute('data-abre-espaco')) &&
-        !b.hidden &&
-        !b.classList.contains('is-fixado') &&
-        (b.classList.contains('is-free-pos') || getComputedStyle(b).position !== 'absolute'),
+      (b) => (!so || b.hasAttribute('data-abre-espaco')) && !b.hidden && !b.classList.contains('is-fixado'),
     );
   };
+  const blocosDaGrade = () => candidatosDaGrade().filter((b) => !ehAbsolutoForaDaGrade(b));
 
   const transicao = (...propriedades: string[]) => {
     const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : duracao;
@@ -191,6 +197,12 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
     if (!ativo || grade.closest('#html-export-root')) return;
     const blocos = blocosDaGrade();
     if (blocos.length < 2) return;
+    const visivel = blocos.map(apareceu);
+    // Todos os blocos já visíveis e no layout original: nada a medir nem a mover (evita 3 reflows).
+    if (mexidos.size === 0 && visivel.every(Boolean)) {
+      antes = new Set(blocos);
+      return;
+    }
     // Mede o layout final: sem os nossos ajustes, e sem animar a volta.
     const atuais = blocos.map(lerEstilo);
     for (const b of blocos) {
@@ -209,7 +221,6 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
     blocos.forEach((b) => deixados.set(b, lerEstilo(b)));
     if (finais.some((r) => !r.w || !r.h)) return; // slide ainda fora da tela
 
-    const visivel = blocos.map(apareceu);
     const arvore = dividir(
       finais.map((_, i) => i),
       finais,
@@ -273,33 +284,59 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
   };
   const passos = new MutationObserver((mudancas) => {
     if (!ativo) return;
-    const visiveis = blocosDaGrade().filter(apareceu);
+    const mudouEstrutura = mudancas.some((m) => m.type === 'childList');
+    if (mudouEstrutura) cacheAbsoluto = new WeakMap();
+    const visiveis = candidatosDaGrade().filter(apareceu);
     if (visiveis.length !== antes.size || visiveis.some((b) => !antes.has(b))) agendar(true);
     // Mudança só de conteúdo: medir no meio da animação a cortaria.
-    else if (performance.now() >= fimDaAnimacao && mudancas.some((m) => m.type === 'childList')) agendar(false);
+    else if (performance.now() >= fimDaAnimacao && mudouEstrutura) agendar(false);
   });
-  passos.observe(grade, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-fragment-state'] });
   const tamanho = new ResizeObserver(() => {
-    if (performance.now() < fimDaAnimacao) return;
+    if (!ativo || performance.now() < fimDaAnimacao) return;
     agendar(false);
   });
-  tamanho.observe(grade);
-  // Já na montagem: a transição entre slides mede os blocos antes do próximo quadro.
-  aplicar(false);
+  let observando = false;
+  const conectar = () => {
+    if (observando) return;
+    observando = true;
+    passos.observe(grade, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['data-fragment-state'],
+    });
+    tamanho.observe(grade);
+  };
+  const desconectar = () => {
+    if (!observando) return;
+    observando = false;
+    passos.disconnect();
+    tamanho.disconnect();
+  };
+  // Só observa o DOM quando a animação "abrir espaço" está ligada (nunca no editor nem nas miniaturas).
+  if (ativo) {
+    conectar();
+    // Já na montagem: a transição entre slides mede os blocos antes do próximo quadro.
+    aplicar(false);
+  }
 
   return {
     update(novas: { ativo: boolean; duracao: number }) {
       // O objeto é recriado a cada passo; reaplicar sem mudança cortaria a animação.
       if (novas.ativo === ativo && novas.duracao === duracao) return;
       ({ ativo, duracao } = novas);
-      if (!ativo) limpar();
-      else agendar(false);
+      if (!ativo) {
+        desconectar();
+        limpar();
+      } else {
+        conectar();
+        agendar(false);
+      }
     },
     destroy() {
       cancelAnimationFrame(quadro);
       clearTimeout(timerFim);
-      passos.disconnect();
-      tamanho.disconnect();
+      desconectar();
     },
   };
 }

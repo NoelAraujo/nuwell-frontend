@@ -3,6 +3,56 @@ import { FLUTUANTES, medirTransbordo } from './encaixe/medidorDeTransbordo';
 import { alinharMoldura, encaixarBloco } from './encaixe/nucleo.js';
 
 const VARIAVEIS_ESCALA = ['--deck-content-scale', '--deck-slide-content-scale'];
+/** Orçamento de CPU por quadro para encaixe de miniaturas da mesa (mantém 60 fps ao abrir/rolar). */
+const ORCAMENTO_MINIATURA_MS = 5;
+
+const filaMiniaturas = new Set<() => void>();
+let quadroMiniaturas = 0;
+
+function processarFilaMiniaturas() {
+  quadroMiniaturas = 0;
+  const inicio = performance.now();
+  for (const tarefa of filaMiniaturas) {
+    filaMiniaturas.delete(tarefa);
+    tarefa();
+    if (performance.now() - inicio >= ORCAMENTO_MINIATURA_MS) break;
+  }
+  if (filaMiniaturas.size > 0) quadroMiniaturas = requestAnimationFrame(processarFilaMiniaturas);
+}
+
+function enfileirarMiniatura(tarefa: () => void) {
+  filaMiniaturas.add(tarefa);
+  if (!quadroMiniaturas) quadroMiniaturas = requestAnimationFrame(processarFilaMiniaturas);
+}
+
+// Compartilha uma única assinatura de fontes entre todos os blocos da página:
+// acessar `document.fonts.ready` em cada bloco montado forçava style/font recalc (~290 ms por navegação).
+let fontesJaProntas = false;
+let promessaFontes: Promise<void> | null = null;
+const ouvintesFontes = new Set<() => void>();
+let listenerLoadingDoneLigado = false;
+
+function notificarFontes() {
+  for (const cb of ouvintesFontes) cb();
+}
+
+function assinarFontes(callback: () => void): () => void {
+  if (typeof document === 'undefined' || !document.fonts) return () => {};
+  ouvintesFontes.add(callback);
+  if (!listenerLoadingDoneLigado) {
+    listenerLoadingDoneLigado = true;
+    document.fonts.addEventListener('loadingdone', notificarFontes);
+  }
+  if (!fontesJaProntas) {
+    promessaFontes ??= document.fonts.ready.then(() => {
+      fontesJaProntas = true;
+      notificarFontes();
+    });
+  }
+  return () => {
+    ouvintesFontes.delete(callback);
+  };
+}
 
 /** Limita a ampliação pela geometria real do bloco, sem cortar seu conteúdo. */
 export function limitarConteudo(
@@ -17,7 +67,10 @@ export function limitarConteudo(
 ) {
   let options = initial;
   let frame = 0;
+  let naFilaMiniatura = false;
   let disposed = false;
+  let observandoEscalas = false;
+  const ehMiniatura = Boolean(root.closest('.thumb-preview'));
   const oscilacao = criarControleDeOscilacao();
   /** `zoom` que cada filho tinha antes do encaixe, para restaurar. */
   const original = new Map<HTMLElement, string>();
@@ -27,8 +80,20 @@ export function limitarConteudo(
     original.clear();
     alinharMoldura(root);
   }
+  function executarNaFilaMiniatura() {
+    naFilaMiniatura = false;
+    if (!disposed) fit();
+  }
   function agendarMedicao() {
-    if (!disposed && !frame) frame = requestAnimationFrame(fit);
+    if (disposed) return;
+    if (ehMiniatura) {
+      if (!naFilaMiniatura) {
+        naFilaMiniatura = true;
+        enfileirarMiniatura(executarNaFilaMiniatura);
+      }
+      return;
+    }
+    if (!frame) frame = requestAnimationFrame(fit);
   }
   function schedule() {
     oscilacao.reiniciar();
@@ -39,6 +104,10 @@ export function limitarConteudo(
     if (frame) {
       cancelAnimationFrame(frame);
       frame = 0;
+    }
+    if (naFilaMiniatura) {
+      filaMiniaturas.delete(executarNaFilaMiniatura);
+      naFilaMiniatura = false;
     }
     oscilacao.reiniciar();
     fit();
@@ -93,13 +162,16 @@ export function limitarConteudo(
   // ordens). Sem observar a variável, o quadro seguinte era pintado com a fonte nova e o fator antigo (um pisco por passo
   // do slider) ou, pior, a medição usava a fonte velha e nunca mais era refeita.
   const escalas = new MutationObserver(schedule);
-  // Na criação da ação o pai ainda não aplicou o estilo: procura de novo a cada `update`, antes de a variável mudar.
+  // Na criação da ação o pai ainda não aplicou o estilo: procura de novo no primeiro `update`, antes de a variável mudar.
   function observarEscalas() {
     escalas.disconnect();
+    observandoEscalas = false;
     for (let acima = root.parentElement; acima; acima = acima.parentElement) {
       const elemento = acima;
-      if (VARIAVEIS_ESCALA.some((nome) => elemento.style.getPropertyValue(nome)))
+      if (VARIAVEIS_ESCALA.some((nome) => elemento.style.getPropertyValue(nome))) {
         escalas.observe(elemento, { attributes: true, attributeFilter: ['style'] });
+        observandoEscalas = true;
+      }
     }
   }
   observarEscalas();
@@ -122,29 +194,37 @@ export function limitarConteudo(
   root.addEventListener('load', schedule, true);
   root.addEventListener('contentgeometrychange', schedule);
   root.addEventListener('contentgeometryfitnow', fitNow);
-  void document.fonts.ready.then(schedule);
   // Fontes pedidas depois (as da matemática chegam na primeira fórmula desenhada) mudam o tamanho do texto sem mudar o
   // bloco nem o DOM: sem medir de novo, o encaixe ficava preso no fator calculado com a fonte provisória (lista com
   // fórmulas encolhida a ~8%).
-  document.fonts.addEventListener('loadingdone', schedule);
+  const cancelarFontes = assinarFontes(schedule);
   schedule();
 
   return {
     update(next: typeof initial) {
+      const mudou =
+        next.ativo !== options.ativo ||
+        next.escala !== options.escala ||
+        next.eixo !== options.eixo ||
+        next.conteudo !== options.conteudo;
       options = next;
-      observarEscalas();
-      schedule();
+      if (!observandoEscalas || mudou) observarEscalas();
+      if (mudou) schedule();
     },
     destroy() {
       disposed = true;
       cancelAnimationFrame(frame);
+      if (naFilaMiniatura) {
+        filaMiniaturas.delete(executarNaFilaMiniatura);
+        naFilaMiniatura = false;
+      }
       resize.disconnect();
       mutation.disconnect();
       escalas.disconnect();
       root.removeEventListener('load', schedule, true);
       root.removeEventListener('contentgeometrychange', schedule);
       root.removeEventListener('contentgeometryfitnow', fitNow);
-      document.fonts.removeEventListener('loadingdone', schedule);
+      cancelarFontes();
       restore();
     },
   };

@@ -37,37 +37,81 @@ export function medirTransbordo(raiz, { vertical = true } = {}) {
     base: caixa.bottom - parseFloat(estilo.borderBottomWidth) * escalaY,
   };
 
-  const posicionado = (elemento) => {
-    for (let atual = elemento; atual && atual !== raiz; atual = atual.parentElement) {
-      if (getComputedStyle(atual).position === 'absolute') return true;
+  const estilos = new Map();
+  const estiloDe = (elemento) => {
+    let s = estilos.get(elemento);
+    if (!s) {
+      s = getComputedStyle(elemento);
+      estilos.set(elemento, s);
     }
-    return false;
+    return s;
   };
+  const cachePosicionado = new Map();
+  const posicionado = (elemento) => {
+    if (!elemento || elemento === raiz) return false;
+    const salvo = cachePosicionado.get(elemento);
+    if (salvo !== undefined) return salvo;
+    const resultado = estiloDe(elemento).position === 'absolute' || posicionado(elemento.parentElement);
+    cachePosicionado.set(elemento, resultado);
+    return resultado;
+  };
+  const cacheBloco = new Map();
+  const encontrarBloco = (elemento) => {
+    if (!elemento || elemento === raiz) return null;
+    if (cacheBloco.has(elemento)) return cacheBloco.get(elemento);
+    const resultado = estiloDe(elemento).display === 'inline' ? encontrarBloco(elemento.parentElement) : elemento;
+    cacheBloco.set(elemento, resultado);
+    return resultado;
+  };
+
   const filhos = [...raiz.children].filter(
     (elemento) => elemento instanceof HTMLElement && !elemento.hidden && !elemento.matches(FLUTUANTES),
   );
-  const textos = coletarTextos(raiz);
+  const filhosInfo = filhos.map((el) => ({ el, absoluto: posicionado(el) }));
+  const { textos, formulas } = coletarConteudoMedivel(raiz);
   // Texto numa linha só dentro de quem esconde o excesso (o título da moldura da caixa: `nowrap` + `overflow: hidden`)
   // fica dentro do bloco mas cortado pela caixa dele: sem olhar para ela, o título era encolhido só até a borda do
   // bloco e perdia o fim ("Evitar sobreaj").
   const recortadores = new Set();
+  const visitadosRecorte = new Set();
   for (const texto of textos) {
     for (let atual = texto.parentElement; atual && atual !== raiz; atual = atual.parentElement) {
-      const visual = getComputedStyle(atual);
+      if (visitadosRecorte.has(atual)) break;
+      visitadosRecorte.add(atual);
+      const visual = estiloDe(atual);
       const esconde = visual.overflowX === 'hidden' || visual.overflowX === 'clip';
       if (esconde && (visual.whiteSpace.startsWith('nowrap') || visual.textOverflow === 'ellipsis'))
         recortadores.add(atual);
     }
   }
 
+  // Pré-calcula o ancestral de bloco e se está em `position: absolute` uma única vez:
+  // essas relações estruturais não mudam durante a busca do fator de zoom.
+  const textosInfo = textos.map((no) => ({
+    no,
+    blocoEl: encontrarBloco(no.parentElement),
+    absoluto: posicionado(no.parentElement),
+  }));
+  const formulasInfo = formulas.map((el) => ({
+    el,
+    blocoEl: encontrarBloco(el.parentElement),
+    absoluto: posicionado(el),
+  }));
+  const intervalo = document.createRange();
+
   // A caixa de um trecho de texto tem a altura da FONTE, não a da linha. Com `line-height` menor que a fonte (títulos: 1.08)
   // ela passa do bloco do texto em cima e embaixo sem que nada transborde. Sem descontar isso, um título encostado no topo
   // do bloco "nunca cabia" e era encolhido até sumir. Só se desconta sobra pequena: uma linha inteira fora do bloco
   // continua contando como transbordo.
-  const blocoDoTexto = (texto) => {
-    let bloco = texto.parentElement;
-    while (bloco && bloco !== raiz && getComputedStyle(bloco).display === 'inline') bloco = bloco.parentElement;
-    return bloco && bloco !== raiz ? bloco.getBoundingClientRect() : null;
+  let rectsDeBloco = null;
+  const rectDoBloco = (blocoEl) => {
+    if (!blocoEl) return null;
+    let r = rectsDeBloco.get(blocoEl);
+    if (r === undefined) {
+      r = blocoEl.getBoundingClientRect();
+      rectsDeBloco.set(blocoEl, r);
+    }
+    return r;
   };
   const aparar = (retangulo, bloco) => {
     if (!bloco || !retangulo.height) return retangulo;
@@ -88,46 +132,68 @@ export function medirTransbordo(raiz, { vertical = true } = {}) {
     if (!cabeNaLargura || !vertical) return cabeNaLargura;
     return retangulo.top >= limite.topo - TOLERANCIA && retangulo.bottom <= limite.base + TOLERANCIA;
   };
-  const palavrasDentro = (texto, absoluto) => {
-    const bloco = blocoDoTexto(texto);
+  const palavrasDentro = (texto, bloco, absoluto) => {
     const palavra = /\S+/g;
     for (let achado = palavra.exec(texto.data); achado; achado = palavra.exec(texto.data)) {
-      const trecho = document.createRange();
-      trecho.setStart(texto, achado.index);
-      trecho.setEnd(texto, achado.index + achado[0].length);
-      if ([...trecho.getClientRects()].some((retangulo) => !dentro(aparar(retangulo, bloco), absoluto))) return false;
+      intervalo.setStart(texto, achado.index);
+      intervalo.setEnd(texto, achado.index + achado[0].length);
+      const caixas = intervalo.getClientRects();
+      for (let i = 0; i < caixas.length; i++) {
+        if (!dentro(aparar(caixas[i], bloco), absoluto)) return false;
+      }
     }
     return true;
   };
-  const textoCabe = (texto) => {
-    const intervalo = document.createRange();
-    intervalo.selectNodeContents(texto);
-    const bloco = blocoDoTexto(texto);
-    const absoluto = posicionado(texto.parentElement);
-    const fora = [...intervalo.getClientRects()].filter((retangulo) => !dentro(aparar(retangulo, bloco), absoluto));
+  const textoCabe = ({ no, blocoEl, absoluto }) => {
+    intervalo.selectNodeContents(no);
+    const bloco = rectDoBloco(blocoEl);
+    const caixas = intervalo.getClientRects();
+    let temFora = false;
+    for (let i = 0; i < caixas.length; i++) {
+      if (!dentro(aparar(caixas[i], bloco), absoluto)) {
+        temFora = true;
+        break;
+      }
+    }
     // Com `white-space: pre-wrap` o espaço no fim da linha "pendura" para fora da caixa (invisível). Quando a linha enche
     // a largura, esse espaço passava da borda e "cabe" virava liga-desliga conforme a quebra de cada escala: o título
     // alternava entre dois tamanhos durante o zoom. Só conta o que passa quando se medem as palavras sem os espaços.
-    return fora.length === 0 || palavrasDentro(texto, absoluto);
+    return !temFora || palavrasDentro(no, bloco, absoluto);
+  };
+  const formulaCabe = ({ el, blocoEl, absoluto }) => {
+    const bloco = rectDoBloco(blocoEl);
+    return dentro(aparar(el.getBoundingClientRect(), bloco), absoluto);
   };
 
   // A legenda da equação é `position: absolute` no rodapé do bloco: dentro dele, mas por cima da fórmula quando as duas
   // crescem. Encostar conta como não caber.
-  const legendas = filhos.filter((filho) => filho.matches('.d-equation > p') && posicionado(filho));
+  const legendas = filhosInfo
+    .filter(({ el, absoluto }) => absoluto && el.matches('.d-equation > p'))
+    .map(({ el }) => el);
   const legendaCobreFormula = () =>
     legendas.some((legenda) => {
       const area = legenda.getBoundingClientRect();
       if (!area.width || !area.height) return false;
-      return textos.some((texto) => {
-        if (legenda.contains(texto) || posicionado(texto.parentElement)) return false;
-        const intervalo = document.createRange();
-        intervalo.selectNodeContents(texto);
-        return [...intervalo.getClientRects()].some((r) => {
-          const altura = Math.min(r.bottom, area.bottom) - Math.max(r.top, area.top);
-          const largura = Math.min(r.right, area.right) - Math.max(r.left, area.left);
-          return largura > 0 && altura > r.height * SOBRA_TOLERADA_DO_TEXTO;
-        });
-      });
+      const sobrepoe = (r) => {
+        const altura = Math.min(r.bottom, area.bottom) - Math.max(r.top, area.top);
+        const largura = Math.min(r.right, area.right) - Math.max(r.left, area.left);
+        return largura > 0 && altura > r.height * SOBRA_TOLERADA_DO_TEXTO;
+      };
+      for (let i = 0; i < formulasInfo.length; i++) {
+        const f = formulasInfo[i];
+        if (f.absoluto || legenda.contains(f.el)) continue;
+        if (sobrepoe(f.el.getBoundingClientRect())) return true;
+      }
+      for (let i = 0; i < textosInfo.length; i++) {
+        const t = textosInfo[i];
+        if (t.absoluto || legenda.contains(t.no)) continue;
+        intervalo.selectNodeContents(t.no);
+        const caixas = intervalo.getClientRects();
+        for (let j = 0; j < caixas.length; j++) {
+          if (sobrepoe(caixas[j])) return true;
+        }
+      }
+      return false;
     });
 
   const linhasCabemEm = (elemento) => {
@@ -140,14 +206,25 @@ export function medirTransbordo(raiz, { vertical = true } = {}) {
 
   return {
     filhos,
+    linear: textosInfo.length === 0,
     linhasCabem: linhasCabemEm,
     cabe() {
       if (raiz.scrollWidth > raiz.clientWidth + 1) return false;
       if (vertical && raiz.scrollHeight > raiz.clientHeight + 1) return false;
-      if (filhos.some((filho) => !dentro(filho.getBoundingClientRect(), posicionado(filho)))) return false;
+      for (let i = 0; i < filhosInfo.length; i++) {
+        const { el, absoluto } = filhosInfo[i];
+        if (!dentro(el.getBoundingClientRect(), absoluto)) return false;
+      }
       if (!linhasCabemEm(raiz)) return false;
-      if (vertical && legendaCobreFormula()) return false;
-      return textos.every(textoCabe);
+      if (vertical && legendas.length > 0 && legendaCobreFormula()) return false;
+      rectsDeBloco = new Map();
+      for (let i = 0; i < formulasInfo.length; i++) {
+        if (!formulaCabe(formulasInfo[i])) return false;
+      }
+      for (let i = 0; i < textosInfo.length; i++) {
+        if (!textoCabe(textosInfo[i])) return false;
+      }
+      return true;
     },
   };
 }
@@ -170,13 +247,29 @@ function encaixarFormulas(raiz) {
   }
 }
 
-function coletarTextos(raiz) {
+/**
+ * Coleta nós de texto visíveis e fórmulas `.latex-math` como unidades coesas:
+ * uma fórmula MathLive tem dezenas/centenas de text nodes internos cuja medição
+ * individual custava centenas de ms durante a busca do fator.
+ */
+function coletarConteudoMedivel(raiz) {
   const textos = [];
+  const formulas = [];
+  const formulasRaiz = raiz.querySelectorAll('.latex-math');
+  for (let i = 0; i < formulasRaiz.length; i++) {
+    const f = formulasRaiz[i];
+    if (f.closest(`${IGNORADOS},${FLUTUANTES}`)) continue;
+    const visivel = f.querySelector(':scope > span[aria-hidden="true"]') ?? f;
+    if (visivel instanceof HTMLElement) formulas.push(visivel);
+  }
   const percurso = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
   for (let no = percurso.nextNode(); no; no = percurso.nextNode()) {
-    if (no.textContent?.trim() && !no.parentElement?.closest(`${IGNORADOS},${FLUTUANTES}`)) textos.push(no);
+    if (!no.textContent?.trim()) continue;
+    const pai = no.parentElement;
+    if (!pai || pai.closest(`${IGNORADOS},${FLUTUANTES},.latex-math`)) continue;
+    textos.push(no);
   }
-  return textos;
+  return { textos, formulas };
 }
 
 /** Redução entre uma tentativa e a seguinte na descida do fator. */
@@ -185,7 +278,8 @@ const PASSO_ENCAIXE = 0.93;
 const FATOR_MINIMO_DA_DESCIDA = 0.02;
 /** Piso do refinamento, usado quando nem o último passo da descida coube. */
 const FATOR_MINIMO = 0.001;
-const ITERACOES_DO_REFINAMENTO = 7;
+/** 4 iterações sobre a faixa de 7% dão ~0,44% de precisão (< 0,1 px) cortando 3 reflows por bloco. */
+const ITERACOES_DO_REFINAMENTO = 4;
 
 /**
  * Maior fator (0–`teto`) em que o conteúdo cabe. `cabe` aplica o fator e diz se coube.
@@ -263,10 +357,40 @@ export function encaixarBloco(raiz, { vertical = true, teto = 1, originais = new
   });
   alinharMoldura(raiz);
   if (medida.cabe()) return teto;
-  const fator = buscarMaiorFator((tentativa) => {
+  const testar = (tentativa) => {
     aplicar(tentativa);
     return medida.cabe();
-  }, teto);
+  };
+  let fator;
+  // Blocos sem texto corrido que quebra linha (ex.: equações puras) escalam
+  // monotonicamente com `zoom`: estimar pela razão de transbordo corta ~10+ reflows.
+  if (medida.linear && raiz.clientWidth > 0 && raiz.clientHeight > 0) {
+    const rw = raiz.scrollWidth > raiz.clientWidth ? raiz.clientWidth / raiz.scrollWidth : 1;
+    const rh = vertical && raiz.scrollHeight > raiz.clientHeight ? raiz.clientHeight / raiz.scrollHeight : 1;
+    const razao = Math.min(rw, rh);
+    if (razao > FATOR_MINIMO && razao < 0.96) {
+      let acima = Math.min(teto, razao * 1.15);
+      let abaixo = FATOR_MINIMO;
+      const chute = Math.min(acima, Math.max(FATOR_MINIMO, razao * 0.98));
+      if (testar(chute)) {
+        abaixo = chute;
+        // Garante que `acima` de fato não cabe (ou é o próprio teto).
+        if (acima < teto && testar(acima)) {
+          abaixo = acima;
+          acima = teto;
+        }
+        for (let i = 0; i < ITERACOES_DO_REFINAMENTO; i++) {
+          const meio = (abaixo + acima) / 2;
+          if (testar(meio)) abaixo = meio;
+          else acima = meio;
+        }
+        fator = abaixo;
+      } else {
+        fator = buscarMaiorFator(testar, chute);
+      }
+    }
+  }
+  if (fator === undefined) fator = buscarMaiorFator(testar, teto);
   aplicar(fator);
   return fator;
 }

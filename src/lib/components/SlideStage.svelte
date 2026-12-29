@@ -14,6 +14,7 @@
   import DeckSlide, { type AcaoDeGrade, type SwapView } from './DeckSlide.svelte';
   import EntropyBadge from './EntropyBadge.svelte';
   import { numerarEquacoes } from '../math/equationNumbering';
+  import { numerarFiguras } from '../deck/figuras';
   import Icon from './Icon.svelte';
   import InlineTextColorBar from './InlineTextColorBar.svelte';
   import { idioma, t } from '../state/idioma.svelte';
@@ -111,6 +112,7 @@
   });
   const swapLabel = $derived(editor.swapActive ? t('stage.swapDone') : t('stage.swap'));
   const numeracaoEquacoes = $derived(numerarEquacoes(editor.slides));
+  const numeracaoFiguras = $derived(numerarFiguras(editor.slides));
   const deveRolarConteudo = $derived(contentScale.alturaAcompanha);
   let editMode = $state(false);
   let inlineOriginal: { slideId: number; blockId: BlockId; data: Record<string, unknown> } | null = null;
@@ -1617,6 +1619,7 @@
         selecionadosNoPalco={multiSelectedIds}
         {ajustandoDivisorias}
         equationNumbers={numeracaoEquacoes}
+        figureNumbers={numeracaoFiguras}
         swap={!somenteLeitura &&
         !previaExperimental &&
         !selecaoExperimental &&

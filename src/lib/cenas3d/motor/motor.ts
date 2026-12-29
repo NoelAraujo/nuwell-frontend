@@ -167,8 +167,10 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
     aplicarFoco(nova.pecas.solids, foco);
     etapas.definirAtual(Math.max(0, indice));
     reserva.atual = reserva.alvo;
-    pintarAgora();
-    laco.invalidar();
+    if (ativo) {
+      pintarAgora();
+      laco.invalidar();
+    }
   }
 
   async function montar(nova: CenaMotor, indice: number, minha: number) {
@@ -261,8 +263,22 @@ export function criarMotorCena3d(opcoes: OpcoesMotorCena3d): MotorCena3d {
       ctx.drawImage(canvas, 0, 0, largura, altura);
       marcas.desenhar(ctx, estadoDoPalco(largura, altura));
       medidas = { largura: 0, altura: 0, razao: 0 };
-      pintarAgora();
-      laco.invalidar();
+      if (ativo) laco.invalidar();
+      if (typeof saida.toBlob === 'function' && typeof FileReader !== 'undefined') {
+        const dataUrl = await new Promise<string>((resolve) => {
+          saida.toBlob((blob) => {
+            if (!blob) {
+              resolve('');
+              return;
+            }
+            const leitor = new FileReader();
+            leitor.onload = () => resolve(typeof leitor.result === 'string' ? leitor.result : '');
+            leitor.onerror = () => resolve('');
+            leitor.readAsDataURL(blob);
+          }, 'image/png');
+        });
+        if (dataUrl) return dataUrl;
+      }
       return saida.toDataURL('image/png');
     },
     definirReserva(altura) {
