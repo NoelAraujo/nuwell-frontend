@@ -194,6 +194,8 @@ export class ControladorDraftCodigo {
       const remoto = await this.buscar();
       if (!remoto || geracao !== this.geracao) return null;
       if (options?.preservarLocal && (this.localSujo || this.salvando || this.conflito)) {
+        // Uma leitura iniciada antes da digitação não é uma edição concorrente.
+        if (this.documento && remoto.revisao <= this.documento.revisao) return remoto;
         this.documentoRemoto = remoto;
         this.conflito = true;
         this.cancelarDebounce();
@@ -215,7 +217,10 @@ export class ControladorDraftCodigo {
   /** Recarrega ao reconectar somente quando não há texto local esperando envio. */
   async recarregarSeLimpo(): Promise<void> {
     if (this.salvando || this.localSujo || this.conflito) return;
-    await this.carregar();
+    // O aluno pode começar a digitar enquanto o GET está em voo. Nesse caso,
+    // preserve o texto local e sinalize o conflito em vez de aplicar uma
+    // resposta que ficou velha durante a retomada/reconexão.
+    await this.carregar({ preservarLocal: true });
   }
 
   aoDigitar(valor: string): void {

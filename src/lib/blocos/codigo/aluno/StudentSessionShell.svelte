@@ -769,6 +769,7 @@
                 sessionId={joinedSessionId}
                 {studentId}
                 token={authToken ?? ''}
+                {sessionPaused}
               />
             {/key}
           </div>
