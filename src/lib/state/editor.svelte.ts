@@ -52,6 +52,17 @@ import {
 import { clonarJson } from '../deck/clonarJson';
 import { transacao, type Operacao } from '../deck/operacoes';
 import { slugDoTitulo } from '../deck/projetos';
+import {
+  desfazerPasso,
+  limitarIndice,
+  refazerPasso,
+  registrarPasso,
+  type SnapshotEditor,
+} from './editor/historico';
+import { aplicarDadosIniciais, posicionarCopiaLivre } from './editor/blocos';
+import { posicaoNaGrade } from './editor/grade';
+import { indiceDoUltimoSlide, reutilizarSlidesSemAlteracao } from './editor/persistencia';
+import { criarSlideDerivado } from './editor/slides';
 import { hiddenBlocks, initialSlides, padNumber, readingOrder, tituloInicial } from '../data/slides';
 import { blocoNovo, CHAVE_I18N_DO_TIPO, NOME_DO_TIPO, type OpcoesDeBloco } from '../deck/catalogo';
 import {
@@ -100,21 +111,6 @@ import { clampZoom } from '../zoom/zoomLimits';
 const LIMITE_DO_HISTORICO = 40;
 const preferenciasIniciais = editorViewPreferences.ler();
 const TITULO_INICIAL = tituloInicial();
-type SnapshotEditor = {
-  title: string;
-  metadados: Deck['metadados'];
-  width: number;
-  height: number;
-  raioBlocos: number;
-  espacoBlocos: number;
-  margemSlide: number;
-  slides: Slide[];
-  active: number;
-  selectedBlock: { slideId: number; blockId: BlockId } | null;
-  /** Só nos passos que mudaram as configurações globais (hoje, os do assistente). */
-  config?: ConfiguracoesDoDeck;
-};
-
 /**
  * A posição salva como estava ao carregar a página. O projeto chega do disco DEPOIS
  * (fetch assíncrono), e até lá o efeito do fim do arquivo já gravou o slide em que
@@ -123,21 +119,6 @@ type SnapshotEditor = {
  * (watcher, conflito 409) usam a preferência viva, que já é o slide atual.
  */
 let ultimoSlideDoBoot = preferenciasIniciais.ultimoSlide;
-
-/**
- * Onde a sessão anterior parou, quando o deck que abre é o mesmo projeto: o slide
- * volta por id (reordenações não enganam) e o índice salvo é a reserva. Projeto
- * diferente (outro slug de título) começa do primeiro slide, como sempre.
- */
-function indiceDoUltimoSlide(
-  deck: { titulo: string; slides: Slide[] },
-  ultimo = editorViewPreferences.ler().ultimoSlide,
-): number {
-  if (!ultimo || ultimo.projeto !== slugDoTitulo(deck.titulo)) return 0;
-  const porId = deck.slides.findIndex((slide) => slide.id === ultimo.slideId);
-  if (porId >= 0) return porId;
-  return Math.max(0, Math.min(ultimo.indice, deck.slides.length - 1));
-}
 
 /** Estado do editor: slides, slide ativo, preferências de visualização e a troca de blocos. */
 class Editor {
@@ -234,15 +215,10 @@ class Editor {
   // resultado com muito mais código para manter.
 
   #registrar() {
-    this.ultimaOrigemAlteracao = 'visual';
-    this.#ultimaEdicaoMarkdownEm = 0;
-    this.actionRevision++;
-    this.announcement = '';
-    this.#historico.push(this.#fotografar());
-    if (this.#historico.length > LIMITE_DO_HISTORICO) this.#historico.shift();
-    this.#refazer = [];
-    this.passos = this.#historico.length;
-    this.passosRefazer = 0;
+    registrarPasso(this, this.#historico, this.#refazer, () => this.#fotografar(), LIMITE_DO_HISTORICO, () => {
+      this.ultimaOrigemAlteracao = 'visual';
+      this.#ultimaEdicaoMarkdownEm = 0;
+    });
   }
 
   /** A fotografia de agora, com as configurações se o passo que vai voltar também as tiver. */
@@ -439,7 +415,7 @@ class Editor {
   aplicarDaSala(deck: Deck): void {
     const activeId = this.slide?.id;
     const indice = this.active;
-    this.#substituirSlides(deck.slides);
+    this.slides = reutilizarSlidesSemAlteracao(this.slides, deck.slides);
     this.title = deck.titulo;
     this.metadados = deck.metadados;
     if (JSON.stringify(deck.slideSize) !== JSON.stringify(this.documentoAtual().slideSize))
@@ -451,7 +427,7 @@ class Editor {
     if (deck.config && JSON.stringify(deck.config) !== JSON.stringify(this.#coletarConfiguracoesDoDeck()))
       this.#adotarConfiguracoesDoDeck(deck.config);
     const posicao = this.slides.findIndex((slide) => slide.id === activeId);
-    this.active = posicao >= 0 ? posicao : Math.max(0, Math.min(indice, this.slides.length - 1));
+    this.active = posicao >= 0 ? posicao : limitarIndice(indice, this.slides.length);
     this.#descartarSelecaoOrfa();
     this.#descartarTrocaERealcesOrfaos();
   }
@@ -466,7 +442,7 @@ class Editor {
     else this.actionRevision++;
     // Antes de adotar o documento: é essa adoção que já troca as configurações.
     const antes = this.#coletarConfiguracoesDoDeck();
-    this.#substituirSlides(deck.slides);
+    this.slides = reutilizarSlidesSemAlteracao(this.slides, deck.slides);
     this.#adotarDocumento(deck, activeId);
     const passo = this.#historico.at(-1);
     // Para o "desfazer" voltar também o relógio, o tema e o resto.
@@ -476,57 +452,27 @@ class Editor {
     this.#descartarTrocaERealcesOrfaos();
   }
 
-  #substituirSlides(novos: Slide[]) {
-    const existing = new Map(this.slides.map((slide) => [slide.id, slide]));
-    this.slides = novos.map((next) => {
-      const old = existing.get(next.id);
-      if (!old) return next;
-      if (JSON.stringify(old) === JSON.stringify(next)) return old;
-      next.blocks = next.blocks.map((block) => {
-        const prev = old.blocks.find((b) => b.id === block.id);
-        return prev && JSON.stringify(prev) === JSON.stringify(block) ? prev : block;
-      });
-      return next;
-    });
-  }
-
   /** Desfaz o último gesto estrutural. Devolve `false` quando não havia o que desfazer. */
   desfazer(): boolean {
-    if (this.historicoDaSala) {
-      this.historicoDaSala.desfazer();
-      return true;
-    }
-    const antes = this.#historico.pop();
-    this.passos = this.#historico.length;
-    if (!antes) {
-      this.announcement = idioma.atual === 'pt-BR' ? 'Não há nada para desfazer.' : t('editor.nothingUndo');
-      return false;
-    }
-    this.#refazer.push(this.#fotografarComo(antes));
-    this.passosRefazer = this.#refazer.length;
-    this.#restaurar(antes);
-    this.announcement = idioma.atual === 'pt-BR' ? 'Desfeito.' : t('editor.undone');
-    return true;
+    return desfazerPasso(
+      this,
+      this.#historico,
+      this.#refazer,
+      (snapshot) => this.#fotografarComo(snapshot),
+      (snapshot) => this.#restaurar(snapshot),
+    );
   }
 
   /** Refaz o último gesto desfeito, mantendo o mesmo limite da pilha de histórico. */
   refazer(): boolean {
-    if (this.historicoDaSala) {
-      this.historicoDaSala.refazer();
-      return true;
-    }
-    const depois = this.#refazer.pop();
-    this.passosRefazer = this.#refazer.length;
-    if (!depois) {
-      this.announcement = idioma.atual === 'pt-BR' ? 'Não há nada para refazer.' : t('editor.nothingRedo');
-      return false;
-    }
-    this.#historico.push(this.#fotografarComo(depois));
-    if (this.#historico.length > LIMITE_DO_HISTORICO) this.#historico.shift();
-    this.passos = this.#historico.length;
-    this.#restaurar(depois);
-    this.announcement = idioma.atual === 'pt-BR' ? 'Refeito.' : t('editor.redone');
-    return true;
+    return refazerPasso(
+      this,
+      this.#historico,
+      this.#refazer,
+      (snapshot) => this.#fotografarComo(snapshot),
+      (snapshot) => this.#restaurar(snapshot),
+      LIMITE_DO_HISTORICO,
+    );
   }
 
   // --- Criar, duplicar e apagar (F0c) ----------------------------------------
@@ -566,7 +512,7 @@ class Editor {
     const { slide, id } = criarBloco(this.slide, tipo, depois, {}, idioma.atual, vaga);
     const bloco = slide.blocks.find((item) => item.id === id);
     if (!bloco) return null;
-    bloco.data = { ...bloco.data, ...dados } as typeof bloco.data;
+    aplicarDadosIniciais(bloco, dados);
     this.replaceSlides([slide]);
     const tipoName = t(`structure.type.${CHAVE_I18N_DO_TIPO[tipo]}`);
     this.announcement =
@@ -580,9 +526,7 @@ class Editor {
     if (!feito) return null;
     if (posLivre) {
       // No Alt+arraste só a cópia é livre. A grade e as vagas permanecem intactas.
-      feito.slide.grid = this.slide.grid;
-      const copia = feito.slide.blocks.find((b) => b.id === feito.id)!;
-      copia.pos = [...posLivre];
+      posicionarCopiaLivre(feito.slide, this.slide, feito.id, posLivre);
     }
     this.#registrar();
     this.replaceSlides([feito.slide]);
@@ -1352,30 +1296,6 @@ class Editor {
    * O slide que nasce de outro: herda seção, tema e aparência, mas não as
    * anotações nem os sinais de organização (marcado, oculto).
    */
-  #slideDerivado(origem: Slide, id: number, blocks: Slide['blocks'], grid: Slide['grid'], number = ''): Slide {
-    return {
-      id,
-      layout: origem.layout,
-      square: origem.square,
-      category: origem.category,
-      number,
-      footer: origem.footer,
-      blocks,
-      grid,
-      ...(origem.secao !== undefined && { secao: origem.secao }),
-      ...(origem.subsecao !== undefined && { subsecao: origem.subsecao }),
-      ...(origem.spacing !== undefined && { spacing: origem.spacing }),
-      ...(origem.contentScale !== undefined && { contentScale: origem.contentScale }),
-      ...(origem.autoFragment !== undefined && { autoFragment: origem.autoFragment }),
-      ...(origem.semRotulos !== undefined && { semRotulos: origem.semRotulos }),
-      ...(origem.subslide && { subslide: true }),
-      ...(origem.motion !== undefined && { motion: JSON.parse(JSON.stringify(origem.motion)) }),
-      ...(origem.credit !== undefined && { credit: origem.credit }),
-      ...(origem.fundo !== undefined && { fundo: JSON.parse(JSON.stringify(origem.fundo)) }),
-      ...(origem.referencias !== undefined && { referencias: JSON.parse(JSON.stringify(origem.referencias)) }),
-    };
-  }
-
   /**
    * Parte o slide em dois logo depois de `afterBlockId` (sem ele, na metade da
    * ordem de leitura). A segunda metade vira um slide novo imediatamente depois,
@@ -1403,7 +1323,7 @@ class Editor {
       const blocoSegunda = { ...parte2!, id: blocoUnico.id };
       const gradeSegunda = gradeDoLayout('coluna', [blocoSegunda], [blocoSegunda.id]);
       const primeiro: Slide = { ...origem, blocks: blocosPrimeira };
-      const segundo = this.#slideDerivado(origem, id, [blocoSegunda], gradeSegunda);
+      const segundo = criarSlideDerivado(origem, id, [blocoSegunda], gradeSegunda);
       const resultado = this.aplicarOperacoes([
         { op: 'replace-slide', s: idDeSlide(origem.id), slide: primeiro },
         { op: 'insert-slide', slide: segundo, depois: idDeSlide(origem.id) },
@@ -1443,7 +1363,7 @@ class Editor {
       origem.grid.vagas !== undefined,
     );
     const primeiro: Slide = { ...origem, blocks: blocosPrimeira, grid: gradePrimeira };
-    const segundo = this.#slideDerivado(origem, id, blocosSegunda, gradeSegunda);
+    const segundo = criarSlideDerivado(origem, id, blocosSegunda, gradeSegunda);
     const resultado = this.aplicarOperacoes([
       { op: 'replace-slide', s: idDeSlide(origem.id), slide: primeiro },
       { op: 'insert-slide', slide: segundo, depois: idDeSlide(origem.id) },
@@ -1554,7 +1474,7 @@ class Editor {
     if (id === null) return false;
     const movido = JSON.parse(JSON.stringify(bloco)) as Slide['blocks'][number];
     const semBloco = apagarBloco(origem, blockId).slide;
-    const novo = this.#slideDerivado(origem, id, [movido], gradeDoLayout('coluna', [movido], [movido.id]));
+    const novo = criarSlideDerivado(origem, id, [movido], gradeDoLayout('coluna', [movido], [movido.id]));
     const resultado = this.aplicarOperacoes([
       { op: 'replace-slide', s: idDeSlide(origem.id), slide: semBloco },
       { op: 'insert-slide', slide: novo, depois: idDeSlide(origem.id) },
@@ -1703,7 +1623,7 @@ class Editor {
     if (!read.ok) return read;
     const activeId = this.slide.id;
     this.#registrar();
-    this.#substituirSlides(read.deck.slides);
+    this.slides = reutilizarSlidesSemAlteracao(this.slides, read.deck.slides);
     this.#adotarDocumento(read.deck, activeId);
     this.#descartarSelecaoOrfa();
     this.#descartarTrocaERealcesOrfaos();
@@ -1790,29 +1710,6 @@ class Editor {
   }
 
   /** Projeta a caixa de um bloco na grade para coordenadas percentuais `[x, y, w, h]`. */
-  #posicaoNaGrade(slide: Slide, blockId: BlockId): PosicaoLivre | null {
-    const caixa = retangulos(slide.grid).get(blockId);
-    if (!caixa) return null;
-    const cols = slide.grid.colunas.length > 0 ? slide.grid.colunas : [1];
-    const lins = slide.grid.linhas.length > 0 ? slide.grid.linhas : [1];
-    const colOffsets: number[] = [0];
-    for (const peso of cols) colOffsets.push(colOffsets[colOffsets.length - 1]! + (peso > 0 ? peso : 1));
-    const linOffsets: number[] = [0];
-    for (const peso of lins) linOffsets.push(linOffsets[linOffsets.length - 1]! + (peso > 0 ? peso : 1));
-    const somaCols = colOffsets[colOffsets.length - 1]! || 1;
-    const somaLins = linOffsets[linOffsets.length - 1]! || 1;
-    const c0 = Math.max(0, Math.min(caixa.c0, cols.length));
-    const c1 = Math.max(c0, Math.min(caixa.c1, cols.length));
-    const l0 = Math.max(0, Math.min(caixa.l0, lins.length));
-    const l1 = Math.max(l0, Math.min(caixa.l1, lins.length));
-    return [
-      Math.round((colOffsets[c0]! / somaCols) * 10000) / 100,
-      Math.round((linOffsets[l0]! / somaLins) * 10000) / 100,
-      Math.round(((colOffsets[c1]! - colOffsets[c0]!) / somaCols) * 10000) / 100,
-      Math.round(((linOffsets[l1]! - linOffsets[l0]!) / somaLins) * 10000) / 100,
-    ];
-  }
-
   /**
    * "Meu Rascunho" (Alt+L): compila as posições livres (`pos`) do slide em uma `Grade`
    * determinística via `compilarPosicoesParaGrade`, aplica em `slide.grid` e limpa `pos`
@@ -1826,7 +1723,7 @@ class Editor {
       id: bloco.id,
       type: bloco.type,
       pinned: bloco.pinned,
-      pos: bloco.pos ?? this.#posicaoNaGrade(slide, bloco.id) ?? undefined,
+      pos: bloco.pos ?? posicaoNaGrade(slide, bloco.id) ?? undefined,
     }));
     const grade = compilarPosicoesParaGrade(blocosParaCompilar);
     if (slide.grid.vagas !== undefined) grade.vagas = [];
@@ -1849,7 +1746,7 @@ class Editor {
     for (const id of new Set(ids)) {
       const bloco = this.slide.blocks.find((b) => b.id === id);
       if (!bloco) continue;
-      const pos = bloco.pos ?? this.#posicaoNaGrade(this.slide, id);
+      const pos = bloco.pos ?? posicaoNaGrade(this.slide, id);
       if (pos) copias.push(clonarJson({ ...bloco, pos }));
     }
     return copias;
@@ -1935,7 +1832,7 @@ class Editor {
         }
       } else if (!nativos) {
         const ocupadas = slide.blocks.flatMap((b) => {
-          const pos = b.pos ?? this.#posicaoNaGrade(slide, b.id);
+          const pos = b.pos ?? posicaoNaGrade(slide, b.id);
           return pos ? [pos] : [];
         });
         novos[0]!.pos = posicaoParaColagem(novos[0]!.type, ocupadas);
@@ -1964,7 +1861,7 @@ class Editor {
     for (const id of selecionados) {
       const bloco = slide.blocks.find((b) => b.id === id);
       if (!bloco) return false;
-      const pos = bloco.pos ?? this.#posicaoNaGrade(slide, id);
+      const pos = bloco.pos ?? posicaoNaGrade(slide, id);
       if (!pos) return false;
       posicoes.push(pos);
     }
@@ -1989,7 +1886,7 @@ class Editor {
     const itens: Array<{ id: BlockId; pos: PosicaoLivre; pinned?: boolean }> = [];
     for (const bloco of slide.blocks) {
       if (!selecionados.has(bloco.id)) continue;
-      const pos = bloco.pos ?? this.#posicaoNaGrade(slide, bloco.id);
+      const pos = bloco.pos ?? posicaoNaGrade(slide, bloco.id);
       if (!pos) continue;
       itens.push({ id: bloco.id, pos, pinned: bloco.pinned });
     }

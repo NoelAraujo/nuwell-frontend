@@ -92,7 +92,8 @@ Substituir despachantes monolíticos por mapas tipados `Record<BlockType, Handle
 
 Executar em subcommits incrementais e sempre verificados.
 
-- [ ] **4.1 — Fatiar `src/lib/state/editor.svelte.ts` (2.699L, 99 métodos em 6 domínios)**
+- [x] **4.1 — Fatiar `src/lib/state/editor.svelte.ts` (2.699L, 99 métodos em 6 domínios)**
+  - Verificação em 60e47e1 e após a extração reproduziu as mesmas duas falhas em blocos-editor-browser (medição de lista/texto e contagem de visuais de caixa). Os demais 32 casos passaram após a extração.
   - Manter `class Editor` como fachada 100% compatível com todos os chamadores atuais (não renomear métodos públicos existentes sem migrar todos os usos e testes).
   - Extrair operações coesas para módulos dedicados em `src/lib/state/editor/`:
     - histórico undo/redo (`historico.ts`)
