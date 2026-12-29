@@ -11,6 +11,7 @@
  * posição livre ("Meu Rascunho"); os fixados ficam onde estão.
  */
 type Retangulo = { x: number; y: number; w: number; h: number };
+type Tamanho = Pick<Retangulo, 'w' | 'h'>;
 type No = { eixo: 'x' | 'y'; filhos: No[] } | { ids: number[] };
 
 const FOLGA = 2; // px: arredondamento da grade
@@ -144,6 +145,7 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
     }
     mexidos = new Set();
     antes = new Set();
+    animandoGrade(false);
   };
 
   /** A área unificada entra como um bloco só: os membros se repartem dentro dela. */
@@ -172,7 +174,32 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
   // Trocar a transição por 'none' cortaria o esmaecimento do bloco que está entrando ou saindo.
   const soAparencia = () => transicao('opacity', 'filter');
 
-  const por = (bloco: HTMLElement, alvo: Retangulo, base: Retangulo, animar: boolean) => {
+  /**
+   * Borda e margem interna não encolhem: pedir menos que elas deixava o bloco maior que o pedido, a soma com a margem
+   * passava do tamanho final e as linhas da grade se mexiam (o título encolhia até o bloco seguinte entrar).
+   */
+  const medirMinimo = (bloco: HTMLElement): Tamanho => {
+    const e = getComputedStyle(bloco);
+    const soma = (...valores: string[]) => valores.reduce((total, v) => total + (parseFloat(v) || 0), 0);
+    return {
+      w: soma(e.paddingLeft, e.paddingRight, e.borderLeftWidth, e.borderRightWidth),
+      h: soma(e.paddingTop, e.paddingBottom, e.borderTopWidth, e.borderBottomWidth),
+    };
+  };
+  let minimos = new Map<HTMLElement, Tamanho>();
+
+  /** Durante a animação ninguém no slide se encaixa de novo; no fim, todos medem o layout assentado. */
+  const animandoGrade = (animando: boolean) => {
+    if (grade.hasAttribute('data-abrindo-animando') === animando) return;
+    grade.toggleAttribute('data-abrindo-animando', animando);
+    if (animando) return;
+    for (const b of grade.querySelectorAll('[data-block]'))
+      b.dispatchEvent(new CustomEvent('contentgeometrychange', { bubbles: true }));
+  };
+
+  const por = (bloco: HTMLElement, destino: Retangulo, base: Retangulo, animar: boolean) => {
+    const minimo = minimos.get(bloco);
+    const alvo = { ...destino, w: Math.max(destino.w, minimo?.w ?? 0), h: Math.max(destino.h, minimo?.h ?? 0) };
     const estilo = bloco.style;
     estilo.transition = animar
       ? transicao('width', 'height', 'margin-right', 'margin-bottom', 'translate', 'opacity', 'filter', 'visibility')
@@ -213,6 +240,7 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
       for (const p of PROPRIEDADES) if (p !== 'transition') devolver(b, p);
     }
     const finais = blocos.map((b) => ({ x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight }));
+    minimos = new Map(blocos.map((b) => [b, medirMinimo(b)]));
     const repor = (p: string, k: number) => blocos.forEach((b, i) => b.style.setProperty(p, atuais[i]![k]!));
     PROPRIEDADES.forEach((p, k) => p !== 'transition' && repor(p, k));
     // Fixa os valores antes de devolver a transição; senão ela partiria do layout final.
@@ -261,12 +289,11 @@ export function abrirEspaco(grade: HTMLElement, opcoes: { ativo: boolean; duraca
       clearTimeout(timerFim);
       if (ms > 0) {
         for (const b of blocos) b.setAttribute('data-abrindo-animando', '');
+        animandoGrade(true);
         timerFim = window.setTimeout(() => {
           timerFim = 0;
-          for (const b of blocos) {
-            b.removeAttribute('data-abrindo-animando');
-            b.dispatchEvent(new CustomEvent('contentgeometrychange', { bubbles: true }));
-          }
+          for (const b of blocos) b.removeAttribute('data-abrindo-animando');
+          animandoGrade(false);
         }, ms + 30);
       }
     }
