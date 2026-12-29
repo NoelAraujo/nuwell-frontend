@@ -13,15 +13,19 @@ import webbrowser
 from pathlib import Path
 
 from .agente import MAX_VOLTAS, executar, executar_em_todos
-from . import pdfaula, recursos
-from .cli_config import configurar_por_pedido as _configurar_por_pedido
+from . import consultas, pdfaula, plano as mod_plano, recursos, verificador
+from .cli_config import configurar_por_pedido as _configurar_por_pedido, responder_sobre_arquivo
 from .cli_tela import CORES, Spinner, Tela, cor, formatar_markdown_linha, limpo
 from .conexao import Conexao
 from .blocos import Projeto
-from .ollama import Cancelamento, Cliente, ErroOllama
+from .memoria import MemoriaSessao
+from .ollama import Cancelamento, Cliente, ErroOllama, sem_ferramentas
+from .tarefas import _simples
 
 COMANDOS_SLASH = (
     '/ajuda', '/status', '/modelo', '/provedor', '/slide', '/slides',
+    '/verificar', '/memoria', '/regra', '/plano',
+    '/checkpoint', '/voltar', '/testar', '/aplicar', '/descartar',
     '/diff', '/web', '/ler', '/arquivos', '/anexar', '/desfazer',
     '/recarregar', '/limpar', '/salvar', '/exportar', '/abrir', '/pdf', '/sair',
 )
@@ -95,21 +99,37 @@ def carregar_sessao(destino):
     caminho = arquivo_sessao(destino)
     try:
         dados = json.loads(caminho.read_text(encoding='utf-8'))
-        if isinstance(dados, list):
+        itens = dados if isinstance(dados, list) else (dados.get('historico') if isinstance(dados, dict) else None)
+        if isinstance(itens, list):
             return [
                 {'pergunta': str(x['pergunta']), 'resposta': str(x['resposta'])}
-                for x in dados if isinstance(x, dict) and 'pergunta' in x and 'resposta' in x
+                for x in itens if isinstance(x, dict) and 'pergunta' in x and 'resposta' in x
             ][-MAX_HISTORICO_CONVERSA:]
     except (OSError, ValueError):
         pass
     return []
 
 
-def salvar_sessao(destino, historico):
+def carregar_memoria(destino):
+    caminho = arquivo_sessao(destino)
+    try:
+        dados = json.loads(caminho.read_text(encoding='utf-8'))
+        if isinstance(dados, dict):
+            return MemoriaSessao.de_dict(dados.get('memoria'), destino=destino)
+    except (OSError, ValueError):
+        pass
+    return MemoriaSessao(destino=destino)
+
+
+def salvar_sessao(destino, historico, memoria=None):
     caminho = arquivo_sessao(destino)
     try:
         caminho.parent.mkdir(parents=True, exist_ok=True)
-        caminho.write_text(json.dumps(historico[-MAX_HISTORICO_CONVERSA:], ensure_ascii=False, indent=2), encoding='utf-8')
+        payload = (
+            {'historico': historico[-MAX_HISTORICO_CONVERSA:], 'memoria': memoria.para_dict()}
+            if memoria is not None else historico[-MAX_HISTORICO_CONVERSA:]
+        )
+        caminho.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
     except OSError:
         pass
 
@@ -195,7 +215,7 @@ def exportar_markdown(projeto, destino_md):
     destino_md.write_text('\n'.join(partes), encoding='utf-8')
 
 
-def rodar(projeto, pedido, args, cliente, historico=(), todos=False):
+def rodar(projeto, pedido, args, cliente, historico=(), todos=False, arquivo_saida=None, memoria=None):
     """Roda em outra thread para o Ctrl+C só precisar sinalizar o cancelamento."""
     cancelamento = Cancelamento()
     fim = {}
@@ -204,7 +224,7 @@ def rodar(projeto, pedido, args, cliente, historico=(), todos=False):
     trabalho = threading.Thread(daemon=True, target=lambda: fim.update(estado=funcao(
         projeto, pedido, args.modelo, tela, cancelamento, cliente, pensar=not args.sem_pensar,
         temperatura=args.temperatura, contexto=args.contexto, max_voltas=args.max_voltas,
-        historico=historico)))
+        historico=historico, arquivo_saida=arquivo_saida, memoria=memoria)))
     trabalho.start()
     while trabalho.is_alive():
         try:
@@ -212,6 +232,44 @@ def rodar(projeto, pedido, args, cliente, historico=(), todos=False):
         except KeyboardInterrupt:
             cancelamento.cancelar()
     return fim.get('estado', 'erro'), ''.join(tela.resposta).strip()
+
+
+def rodar_plano(projeto, pedido, args, cliente, arquivo_saida=None, memoria=None, retomar=False):
+    """Planeja e executa a aula em fatias (1 slide por vez com verificação e rollback)."""
+    cancelamento = Cancelamento()
+    tela = Tela(args.ver_pensamento)
+    fim = {'estado': 'erro'}
+
+    def _executar():
+        try:
+            if retomar:
+                roteiro = mod_plano.plano_da_memoria(memoria)
+                if not roteiro:
+                    tela.linha(cor('33', 'Não há plano salvo para continuar. Use "/plano <tema>".'))
+                    fim['estado'] = 'erro'
+                    return
+                tela.linha(cor('2', 'Retomando etapas pendentes do plano…'))
+            else:
+                tela.linha(cor('2', 'Planejando o roteiro da aula…'))
+                roteiro = mod_plano.planejar(cliente, cancelamento, args.modelo, pedido, projeto=projeto)
+            fim['estado'] = mod_plano.executar_plano(
+                projeto, roteiro, args.modelo, tela, cancelamento, cliente,
+                pensar=not args.sem_pensar, temperatura=args.temperatura,
+                contexto=args.contexto, max_voltas=min(args.max_voltas, 12),
+                memoria=memoria, arquivo_saida=arquivo_saida, somente_pendentes=retomar,
+            )
+        except (ErroOllama, ValueError) as erro:
+            tela.linha(cor('31', str(erro)))
+            fim['estado'] = 'erro'
+
+    trabalho = threading.Thread(daemon=True, target=_executar)
+    trabalho.start()
+    while trabalho.is_alive():
+        try:
+            trabalho.join(0.2)
+        except KeyboardInterrupt:
+            cancelamento.cancelar()
+    return fim.get('estado', 'erro')
 
 
 def faixas(valor):
@@ -226,16 +284,17 @@ def faixas(valor):
 
 
 def gravar(projeto, destino, guardar=False):
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    if guardar and destino.exists():
-        anterior = destino.with_name(destino.stem + '.anterior' + destino.suffix)
-        os.replace(destino, anterior)
+    caminho = destino.resolve()
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    if guardar and caminho.exists():
+        anterior = caminho.with_name(caminho.stem + '.anterior' + caminho.suffix)
+        os.replace(caminho, anterior)
         print('\nO arquivo que já existia foi guardado em %s' % anterior)
-    temporario = destino.with_name('.' + destino.name + '.tmp')
+    temporario = caminho.with_name('.' + caminho.name + '.tmp')
     temporario.write_text(projeto.ndjson(), encoding='utf-8')
-    os.replace(temporario, destino)
+    os.replace(temporario, caminho)
     resumo = projeto.resumo()
-    print('\nAula "%s", salva em %s' % (limpo(resumo['titulo']), destino))
+    print('\nAula "%s", salva em %s' % (limpo(resumo['titulo']), caminho))
     for numero, slide in enumerate(resumo['slides'], 1):
         print('  %d. %s: %s' % (numero, limpo(slide['categoria'] or 'sem categoria'), ', '.join(b['tipo'] for b in slide['blocos'])))
     print(cor('33', 'Revise o conteúdo antes de usar em aula: o modelo pode errar, inclusive a resposta de um quiz.'))
@@ -246,10 +305,19 @@ def mostrar_ajuda():
     ajudas = [
         ('/ajuda', 'Mostra esta lista de comandos.'),
         ('/status', 'Mostra arquivo, provedor, modelo, slides e anexos.'),
-        ('/modelo [nome|buscar X]', 'Mostra/filtra os modelos ou troca o modelo ativo.'),
+        ('/modelo [nº|nome|buscar X]', 'Mostra/filtra os modelos ou troca o modelo ativo.'),
         ('/provedor [nome]', 'Mostra ou troca o provedor (local, openrouter, deepseek).'),
         ('/slide <N|todos>', 'Define o slide alvo ou ativa modo "todos os slides".'),
         ('/slides', 'Lista os slides atuais da apresentação.'),
+        ('/verificar', 'Roda a verificação simbólica (erros e avisos) sem usar o modelo.'),
+        ('/memoria', 'Mostra a memória simbólica da sessão (arquivo, regras, falhas e plano).'),
+        ('/regra [texto|remover X]', 'Lista, adiciona ou remove regras persistentes para toda a aula.'),
+        ('/plano <tema|continuar>', 'Planeja e monta um slide por vez (ou retoma etapas pendentes).'),
+        ('/checkpoint [nome]', 'Salva ou lista pontos de restauração nomeados da aula.'),
+        ('/voltar <nome>', 'Restaura a apresentação para um checkpoint salvo.'),
+        ('/testar <pedido>', 'Roda um pedido em rascunho isolado (sem salvar) para revisão.'),
+        ('/aplicar', 'Aplica o rascunho criado por /testar e grava no arquivo.'),
+        ('/descartar', 'Descarta o rascunho pendente sem alterar a apresentação.'),
         ('/diff', 'Mostra o diff do último turno aplicado.'),
         ('/web <consulta>', 'Busca na internet e anexa o resumo para o próximo pedido.'),
         ('/ler <url>', 'Lê uma página pública da web e anexa o texto.'),
@@ -314,7 +382,9 @@ def listar_modelos_formatado(cliente, args, estado_repl, filtro='', ordenar_prec
         print(cor('33', 'Nenhum modelo encontrado%s.' % (' para "%s"' % filtro if filtro else '')))
         return
     limite = 20
-    for i, m in enumerate(modelos[:limite], 1):
+    exibidos = modelos[:limite]
+    estado_repl['ultimos_modelos'] = [m['nome'] for m in exibidos]
+    for i, m in enumerate(exibidos, 1):
         nome = m['nome']
         marca = cor('32', ' (ativo)') if nome == args.modelo else ''
         preco = formatar_preco_modelo(m)
@@ -323,6 +393,39 @@ def listar_modelos_formatado(cliente, args, estado_repl, filtro='', ordenar_prec
     restante = len(modelos) - limite
     if restante > 0:
         print(cor('2', '  … (+%d outro(s)). Use "/modelo buscar <termo>" ou "/modelo baratos".' % restante))
+    print(cor('2', 'Use "/modelo <número>" ou "/modelo <nome>" para ativar.'))
+
+
+def selecionar_modelo_cli(arg, args, cliente, estado_repl):
+    """Ativa um modelo pelo número da última listagem ou pelo nome, validando quando possível."""
+    num = arg.rstrip('.')
+    if num.isdigit():
+        lista = list(estado_repl.get('ultimos_modelos') or [])
+        if not lista and cliente is not None:
+            try:
+                lista = [m['nome'] for m in cliente.modelos()]
+            except ErroOllama as erro:
+                print(cor('31', str(erro)))
+                return False
+        indice = int(num)
+        if not (1 <= indice <= len(lista)):
+            print(cor('33', 'Número de modelo inválido (%s). Use "/modelo" para listar os modelos disponíveis.' % arg))
+            return False
+        escolhido = lista[indice - 1]
+    else:
+        escolhido = arg
+    if cliente is not None and estado_repl.get('provedor') == 'local' and hasattr(cliente, 'capacidades'):
+        try:
+            capacidades = cliente.capacidades(escolhido)
+        except ErroOllama as erro:
+            print(cor('31', str(erro)))
+            return False
+        if capacidades and 'tools' not in capacidades:
+            print(cor('33', sem_ferramentas(escolhido)))
+            return False
+    args.modelo = escolhido
+    print(cor('32', 'Modelo alterado para %s.' % args.modelo))
+    return True
 
 
 def trocar_provedor_cli(nome, cliente, estado_repl):
@@ -341,6 +444,7 @@ def trocar_provedor_cli(nome, cliente, estado_repl):
     try:
         modelos = cliente.trocar(alvo)
         estado_repl['provedor'] = cliente.provedor
+        estado_repl['ultimos_modelos'] = []
         print(cor('32', 'Provedor alterado para %s (%d modelo(s)).' % (cliente.provedor, len(modelos))))
         return True
     except ErroOllama as erro:
@@ -350,8 +454,43 @@ def trocar_provedor_cli(nome, cliente, estado_repl):
         return False
 
 
+def _sincronizar_memoria(memoria, args, cliente, destino, pilha_desfazer, estado_repl):
+    memoria.atualizar_ambiente(
+        provedor=estado_repl['provedor'],
+        modelo=args.modelo,
+        temperatura=args.temperatura,
+        contexto=args.contexto,
+        max_voltas=args.max_voltas,
+        pensar=not args.sem_pensar,
+        modo_pdf=args.modo_pdf,
+        modo_todos=estado_repl['todos'],
+        anexo_nome=estado_repl['anexo_nome'],
+        passos_desfazer=len(pilha_desfazer),
+        url_editor=os.environ.get('NUWELL_URL') or 'http://127.0.0.1:5190',
+        url_ollama=getattr(cliente, 'url', ''),
+        raiz_projetos=str(Path(__file__).resolve().parents[2]),
+        arquivo_sessao=str(arquivo_sessao(destino)),
+        modo_cli=True,
+    )
+
+
+def _tratar_consulta_cli(pedido, projeto, args, cliente, pilha_desfazer, estado_repl):
+    """Atende perguntas naturais que precisam de ações vivas da CLI (listar modelos, diff)."""
+    f = _simples(pedido).strip()
+    if re.search(r'\b(quais|que)\s+modelos?\s+(?:eu\s+)?(?:tenho|existem|ha|estao|disponive\w*|instalad\w*)', f):
+        listar_modelos_formatado(cliente, args, estado_repl)
+        return True
+    if re.search(r'\b(mostr[ae]|ver|exib[ae])\s+(?:o\s+)?diff\b|\bo\s+que\s+mudou\s+(?:desde\s+o\s+backup|em\s+relacao\s+a\s+versao\s+anterior)', f):
+        mostrar_diff(pilha_desfazer[-1] if pilha_desfazer else None, projeto.ndjson())
+        return True
+    return False
+
+
 def configurar_por_pedido(pedido, args, cliente, estado_repl):
-    return _configurar_por_pedido(pedido, args, cliente, estado_repl, trocar_provedor_cli, listar_modelos_formatado)
+    return _configurar_por_pedido(
+        pedido, args, cliente, estado_repl,
+        trocar_provedor_cli, listar_modelos_formatado, selecionar_modelo_cli,
+    )
 
 
 def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilha_desfazer, estado_repl):
@@ -367,7 +506,9 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
         return True, projeto, destino, False
     if cmd == '/status':
         slides = projeto.resumo()['slides']
-        print('Arquivo:  %s' % destino)
+        caminho = destino.resolve()
+        estado_arq = 'salvo' if caminho.exists() else 'ainda não salvo'
+        print('Arquivo:  %s (%s)' % (caminho, estado_arq))
         print('Provedor: %s' % estado_repl['provedor'])
         print('Modelo:   %s' % args.modelo)
         print('Slides:   %d (alvo: %s)' % (len(slides), 'todos' if estado_repl['todos'] else (projeto.numero_atual() if slides else '-')))
@@ -376,6 +517,133 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
         return True, projeto, destino, False
     if cmd == '/slides':
         resumir_slides(projeto)
+        return True, projeto, destino, False
+    if cmd == '/verificar':
+        diag = verificador.verificar(projeto)
+        print(verificador.formatar_relatorio(diag))
+        return True, projeto, destino, False
+    if cmd == '/memoria':
+        memoria = estado_repl.get('memoria') or MemoriaSessao(destino=destino, provedor=estado_repl['provedor'], modelo=args.modelo)
+        memoria.atualizar_ambiente(provedor=estado_repl['provedor'], modelo=args.modelo)
+        print(memoria.formatar_estado(projeto))
+        return True, projeto, destino, False
+    if cmd == '/regra':
+        memoria = estado_repl.get('memoria')
+        if memoria is None:
+            memoria = estado_repl['memoria'] = MemoriaSessao(destino=destino, provedor=estado_repl['provedor'], modelo=args.modelo)
+        if not arg or arg.lower() == 'listar':
+            print(memoria.responder('quais regras estão ativas?'))
+            return True, projeto, destino, False
+        if arg.lower().startswith('remover '):
+            alvo = arg[8:].strip()
+            rem = memoria.remover_regra(alvo)
+            print(cor('32', 'Regra removida: "%s".' % rem) if rem else cor('33', 'Regra "%s" não encontrada.' % alvo))
+            salvar_sessao(destino, historico, memoria)
+            return True, projeto, destino, False
+        salva = memoria.adicionar_regra(arg)
+        if salva:
+            print(cor('32', 'Regra guardada (%d ativa(s)): "%s".' % (len(memoria.regras), salva)))
+            salvar_sessao(destino, historico, memoria)
+        return True, projeto, destino, False
+    if cmd == '/checkpoint':
+        memoria = estado_repl.get('memoria')
+        if memoria is None:
+            memoria = estado_repl['memoria'] = MemoriaSessao(destino=destino, provedor=estado_repl['provedor'], modelo=args.modelo)
+        if not arg or arg.lower() == 'listar':
+            print(memoria.listar_checkpoints())
+            return True, projeto, destino, False
+        item = memoria.salvar_checkpoint(arg, projeto.ndjson(), len(projeto.resumo()['slides']))
+        salvar_sessao(destino, historico, memoria)
+        print(cor('32', 'Checkpoint "%s" salvo (%d slide(s)). Use "/voltar %s" para restaurar.' % (
+            item['nome'], item['slides'], item['nome'])))
+        return True, projeto, destino, False
+    if cmd == '/voltar':
+        memoria = estado_repl.get('memoria')
+        if not arg:
+            print(cor('33', 'Uso: /voltar <nome-do-checkpoint>'))
+            if memoria is not None:
+                print(memoria.listar_checkpoints())
+            return True, projeto, destino, False
+        item = memoria.obter_checkpoint(arg) if memoria is not None else None
+        if not item:
+            print(cor('33', 'Checkpoint "%s" não encontrado.' % arg))
+            return True, projeto, destino, False
+        pilha_desfazer.append(projeto.ndjson())
+        projeto = Projeto(item['ndjson'])
+        if projeto.resumo()['slides']:
+            gravar(projeto, destino, guardar=destino.exists())
+            memoria.definir_arquivo(destino, salvo=True)
+        print(cor('32', 'Apresentação restaurada para o checkpoint "%s" (%d slide(s)).' % (
+            item['nome'], len(projeto.resumo()['slides']))))
+        return True, projeto, destino, False
+    if cmd == '/testar':
+        if not arg:
+            print(cor('33', 'Uso: /testar <pedido para simular sem salvar>'))
+            return True, projeto, destino, False
+        memoria = estado_repl.get('memoria')
+        rascunho = Projeto(projeto.ndjson())
+        resumo_antes = projeto.resumo()
+        estado, _ = rodar(
+            rascunho, arg, args, cliente,
+            historico=historico, todos=estado_repl['todos'],
+            arquivo_saida=str(destino.resolve()), memoria=memoria,
+        )
+        if rascunho.ndjson() == projeto.ndjson():
+            print(cor('2', 'Simulação concluída (%s): nenhuma alteração na apresentação.' % estado))
+            return True, projeto, destino, False
+        estado_repl['rascunho'] = {'ndjson': rascunho.ndjson(), 'pedido': arg}
+        resumir_mudancas(resumo_antes, rascunho.resumo())
+        mostrar_diff(projeto.ndjson(), rascunho.ndjson())
+        diag = verificador.verificar(rascunho)
+        print(verificador.formatar_relatorio(diag))
+        print(cor('33', 'Modo rascunho: nada foi salvo ainda. Use "/aplicar" para confirmar ou "/descartar" para cancelar.'))
+        return True, projeto, destino, False
+    if cmd == '/aplicar':
+        rasc = estado_repl.get('rascunho')
+        if not rasc:
+            print(cor('33', 'Não há nenhum rascunho pendente. Use "/testar <pedido>" primeiro.'))
+            return True, projeto, destino, False
+        pilha_desfazer.append(projeto.ndjson())
+        projeto = Projeto(rasc['ndjson'])
+        estado_repl['rascunho'] = None
+        if projeto.resumo()['slides']:
+            gravar(projeto, destino, guardar=destino.exists())
+            memoria = estado_repl.get('memoria')
+            if memoria is not None:
+                memoria.definir_arquivo(destino, salvo=True)
+                salvar_sessao(destino, historico, memoria)
+        print(cor('32', 'Rascunho aplicado à apresentação.'))
+        return True, projeto, destino, False
+    if cmd == '/descartar':
+        if not estado_repl.get('rascunho'):
+            print(cor('33', 'Não há nenhum rascunho pendente para descartar.'))
+            return True, projeto, destino, False
+        estado_repl['rascunho'] = None
+        print(cor('32', 'Rascunho descartado. A apresentação permanece intacta.'))
+        return True, projeto, destino, False
+    if cmd == '/plano':
+        if not arg:
+            memoria = estado_repl.get('memoria')
+            if memoria and memoria.plano:
+                print(memoria.responder('qual o plano?'))
+            else:
+                print(cor('33', 'Uso: /plano <tema ou objetivo da aula> ou /plano continuar'))
+            return True, projeto, destino, False
+        retomar = arg.lower() in ('continuar', 'retomar')
+        snapshot_antes = projeto.ndjson()
+        resumo_antes = projeto.resumo()
+        memoria = estado_repl.get('memoria')
+        rodar_plano(projeto, arg, args, cliente, arquivo_saida=str(destino.resolve()), memoria=memoria, retomar=retomar)
+        resumo_depois = projeto.resumo()
+        if projeto.ndjson() != snapshot_antes:
+            pilha_desfazer.append(snapshot_antes)
+            resumir_mudancas(resumo_antes, resumo_depois)
+            if resumo_depois['slides']:
+                gravar(projeto, destino, guardar=destino.exists())
+                if memoria is not None:
+                    memoria.definir_arquivo(destino, salvo=True)
+        if memoria is not None:
+            salvar_sessao(destino, historico, memoria)
         return True, projeto, destino, False
     if cmd == '/slide':
         if arg.lower() == 'todos':
@@ -468,8 +736,11 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
         return True, projeto, destino, False
     if cmd == '/limpar':
         historico.clear()
-        salvar_sessao(destino, historico)
-        print(cor('32', 'Histórico da conversa limpo.'))
+        memoria = estado_repl.get('memoria')
+        if memoria is not None:
+            memoria.limpar()
+        salvar_sessao(destino, historico, memoria)
+        print(cor('32', 'Histórico e memória da conversa limpos.'))
         return True, projeto, destino, False
     if cmd == '/desfazer':
         if not pilha_desfazer:
@@ -482,14 +753,15 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
             print(cor('32', 'Última alteração desfeita.'))
         return True, projeto, destino, False
     if cmd == '/recarregar':
-        if not destino.exists():
-            print(cor('33', 'O arquivo %s ainda não existe em disco.' % destino))
+        caminho = destino.resolve()
+        if not caminho.exists():
+            print(cor('33', 'O arquivo %s ainda não existe em disco.' % caminho))
             return True, projeto, destino, False
         try:
-            projeto = Projeto(destino.read_text(encoding='utf-8'))
-            print(cor('32', 'Apresentação recarregada de %s (%d slide(s)).' % (destino, len(projeto.resumo()['slides']))))
+            projeto = Projeto(caminho.read_text(encoding='utf-8'))
+            print(cor('32', 'Apresentação recarregada de %s (%d slide(s)).' % (caminho, len(projeto.resumo()['slides']))))
         except (OSError, ValueError) as erro:
-            print(cor('31', 'Não foi possível recarregar %s: %s' % (destino, erro)))
+            print(cor('31', 'Não foi possível recarregar %s: %s' % (caminho, erro)))
         return True, projeto, destino, False
     if cmd == '/abrir':
         url = arg or os.environ.get('NUWELL_URL') or 'http://127.0.0.1:5190'
@@ -500,6 +772,10 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
         alvo = Path(arg) if arg else destino
         destino = alvo
         gravar(projeto, destino)
+        memoria = estado_repl.get('memoria')
+        if memoria is not None:
+            memoria.definir_arquivo(destino, salvo=True)
+            salvar_sessao(destino, historico, memoria)
         return True, projeto, destino, False
     if cmd == '/exportar':
         fmt, _, alvo_str = arg.partition(' ')
@@ -528,8 +804,7 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
             listar_modelos_formatado(cliente, args, estado_repl, filtro=filtro, ordenar_preco=True)
             return True, projeto, destino, False
         if arg and not arg.lower().startswith('buscar '):
-            args.modelo = arg
-            print(cor('32', 'Modelo alterado para %s.' % args.modelo))
+            selecionar_modelo_cli(arg, args, cliente, estado_repl)
             return True, projeto, destino, False
         filtro = arg[7:].strip().lower() if arg.lower().startswith('buscar ') else ''
         listar_modelos_formatado(cliente, args, estado_repl, filtro=filtro)
@@ -621,13 +896,16 @@ def main(argv=None):
             gravar(projeto, destino, guardar=destino != args.arquivo)
         return 0 if estado == 'concluido' else 1
     if args.pedido:
-        estado, _ = rodar(projeto, args.pedido, args, cliente)
-        if projeto.resumo()['slides']:
+        antes = projeto.ndjson()
+        estado, _ = rodar(projeto, args.pedido, args, cliente, arquivo_saida=str(destino.resolve()))
+        if projeto.resumo()['slides'] and (projeto.ndjson() != antes or not destino.exists()):
             gravar(projeto, destino)
         return {'concluido': 0, 'cancelado': 130}.get(estado, 1)
 
     configurar_readline()
     historico = carregar_sessao(destino)
+    memoria = carregar_memoria(destino)
+    memoria.definir_arquivo(destino)
     pilha_desfazer = []
     backup = destino.with_name(destino.stem + '.anterior' + destino.suffix)
     if backup.exists():
@@ -635,8 +913,12 @@ def main(argv=None):
             pilha_desfazer.append(backup.read_text(encoding='utf-8'))
         except OSError:
             pass
-    estado_repl = {'provedor': provedor, 'todos': False, 'anexo': '', 'anexo_nome': ''}
-    print(cor('1', 'Nuwell CLI') + ' · provedor: %s · modelo: %s · saída: %s' % (provedor, args.modelo, destino))
+    estado_repl = {
+        'provedor': provedor, 'todos': False, 'anexo': '', 'anexo_nome': '',
+        'ultimos_modelos': [], 'memoria': memoria, 'rascunho': None,
+    }
+    _sincronizar_memoria(memoria, args, cliente, destino, pilha_desfazer, estado_repl)
+    print(cor('1', 'Nuwell CLI') + ' · provedor: %s · modelo: %s · saída: %s' % (provedor, args.modelo, destino.resolve()))
     if historico:
         print(cor('2', 'Sessão retomada (%d turno(s) anterior(es)). Use /limpar para recomeçar.' % len(historico)))
     print(cor('2', 'Digite um pedido ou /ajuda para ver os comandos. Para sair: /sair (ou Ctrl+D).'))
@@ -650,14 +932,33 @@ def main(argv=None):
             continue
         if pedido.lower() == 'sair':
             return 0
+        _sincronizar_memoria(memoria, args, cliente, destino, pilha_desfazer, estado_repl)
         tratado, projeto, destino, sair = tratar_comando_slash(
             pedido, projeto, destino, args, cliente, historico, pilha_desfazer, estado_repl,
         )
+        _sincronizar_memoria(memoria, args, cliente, destino, pilha_desfazer, estado_repl)
         if sair:
             return 0
         if tratado:
             continue
         if configurar_por_pedido(pedido, args, cliente, estado_repl):
+            _sincronizar_memoria(memoria, args, cliente, destino, pilha_desfazer, estado_repl)
+            memoria.registrar_decisao('modelo', args.modelo, origem='config')
+            salvar_sessao(destino, historico, memoria)
+            continue
+        if _tratar_consulta_cli(pedido, projeto, args, cliente, pilha_desfazer, estado_repl):
+            continue
+        resp_regra = memoria.aplicar_comando_regra(pedido)
+        if resp_regra:
+            print(cor('32', resp_regra))
+            salvar_sessao(destino, historico, memoria)
+            continue
+        resposta_direta = memoria.responder(pedido, projeto) or consultas.responder(projeto, pedido)
+        if resposta_direta:
+            print(resposta_direta)
+            historico.append({'pergunta': pedido, 'resposta': resposta_direta})
+            del historico[:-MAX_HISTORICO_CONVERSA]
+            salvar_sessao(destino, historico, memoria)
             continue
         envio = pedido
         if estado_repl['anexo']:
@@ -666,17 +967,23 @@ def main(argv=None):
             estado_repl['anexo_nome'] = ''
         snapshot_antes = projeto.ndjson()
         resumo_antes = projeto.resumo()
-        estado, resposta = rodar(projeto, envio, args, cliente, historico=historico, todos=estado_repl['todos'])
+        estado, resposta = rodar(
+            projeto, envio, args, cliente,
+            historico=historico, todos=estado_repl['todos'],
+            arquivo_saida=str(destino.resolve()), memoria=memoria,
+        )
         resumo_depois = projeto.resumo()
-        if projeto.ndjson() != snapshot_antes:
+        mudou = projeto.ndjson() != snapshot_antes
+        if mudou:
             pilha_desfazer.append(snapshot_antes)
             resumir_mudancas(resumo_antes, resumo_depois)
         if estado == 'concluido' and resposta:
             historico.append({'pergunta': pedido, 'resposta': resposta})
             del historico[:-MAX_HISTORICO_CONVERSA]
-            salvar_sessao(destino, historico)
-        if resumo_depois['slides']:
+        if mudou and resumo_depois['slides']:
             gravar(projeto, destino, guardar=destino.exists())
+            memoria.definir_arquivo(destino, salvo=True)
+        salvar_sessao(destino, historico, memoria)
 
 
 if __name__ == '__main__':

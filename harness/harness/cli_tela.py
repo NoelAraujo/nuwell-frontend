@@ -134,6 +134,22 @@ class Tela:
             self.linha('[%4.0fs] %s %s' % (time.monotonic() - self.inicio, limpo(campos['nome']), cor('2', limpo(args)[:100])))
         elif tipo == 'resultado' and not campos['ok']:
             self.linha(cor('31', '        ' + limpo(campos['texto'])[:300]))
+        elif tipo == 'verificacao':
+            codigo = '32' if campos.get('ok') else '33'
+            self.linha(cor(codigo, '✓ ' + limpo(campos.get('resumo', ''))))
+        elif tipo == 'plano':
+            self.linha(cor('1;36', 'Plano "%s" (%d slide(s)):' % (limpo(campos.get('titulo', '')), int(campos.get('total') or 0))))
+            for i, etapa in enumerate(campos.get('slides') or [], 1):
+                self.linha('  %d. %s — %s' % (i, limpo(etapa.get('categoria', '')), limpo(etapa.get('titulo', ''))))
+        elif tipo == 'etapa_plano':
+            sit = campos.get('situacao')
+            rotulo = '[%d/%d] %s' % (int(campos.get('indice') or 0), int(campos.get('total') or 0), limpo(campos.get('titulo', '')))
+            if sit == 'executando':
+                self.linha(cor('36', '▸ ' + rotulo))
+            elif sit == 'concluido':
+                self.linha(cor('32', '✓ ' + rotulo))
+            elif sit == 'falhou':
+                self.linha(cor('31', '✗ %s (%s)' % (rotulo, limpo(campos.get('erro', ''))[:200])))
         elif tipo == 'tokens':
             self.tokens = int(campos.get('total') or 0)
         elif tipo == 'fim':

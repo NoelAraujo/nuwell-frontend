@@ -373,7 +373,7 @@ def propor(frase):
 from . import recursos
 
 
-def mensagens_da_conversa(projeto, frase, historico, termometro):
+def mensagens_da_conversa(projeto, frase, historico, termometro, arquivo_saida=None, memoria=None):
     slides = projeto.resumo().get('slides') or []
     atual = projeto.numero_atual()
     citado = re.search(r'\bslide (\d+)', _simples(frase))
@@ -387,8 +387,10 @@ def mensagens_da_conversa(projeto, frase, historico, termometro):
     nota = next((t for t in termometro if t['slide'] == n), None)
     if nota and nota['nivel'] in _NIVEIS:
         contexto += '\nTermômetro: o slide %d está %s. %s' % (n, _NIVEIS[nota['nivel']], nota.get('motivo', ''))
+    info_memoria = (memoria.resumo_para_prompt(projeto) + '\n') if memoria is not None and memoria.resumo_para_prompt(projeto) else ''
+    info_arquivo = '' if info_memoria else (('Arquivo da aula no disco: %s.\n' % arquivo_saida) if arquivo_saida else '')
     mensagens = [{'role': 'system', 'content':
-                  'Data e hora atuais: ' + recursos.data_hora_atual() + '.\n'
+                  'Data e hora atuais: ' + recursos.data_hora_atual() + '.\n' + info_memoria + info_arquivo +
                   'Você conversa com um professor sobre os slides dele, em português do Brasil. Responda em '
                   'poucas frases, só com base no texto abaixo. Você não edita nada nesta conversa.\n\n' + contexto}]
     for troca in historico[-4:]:

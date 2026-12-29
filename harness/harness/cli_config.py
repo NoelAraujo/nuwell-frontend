@@ -2,6 +2,7 @@
 import re
 
 from .cli_tela import cor
+from .memoria import MemoriaSessao
 from .ollama import ErroOllama
 
 PALAVRAS_IGNORADAS_MODELO = {
@@ -26,8 +27,21 @@ _RE_MODELO_ID = re.compile(
     re.I,
 )
 
+def responder_sobre_arquivo(pedido, destino):
+    """Responde diretamente perguntas sobre onde o arquivo da aula está salvo em disco."""
+    return MemoriaSessao(destino=destino).responder(pedido)
 
-def configurar_por_pedido(pedido, args, cliente, estado_repl, trocar_provedor_fn, listar_modelos_fn):
+
+def _aplicar_modelo(valor, args, cliente, estado_repl, selecionar_modelo_fn):
+    if selecionar_modelo_fn is not None:
+        selecionar_modelo_fn(valor, args, cliente, estado_repl)
+        return
+    args.modelo = valor
+    print(cor('32', 'Modelo alterado para %s.' % args.modelo))
+
+
+def configurar_por_pedido(pedido, args, cliente, estado_repl, trocar_provedor_fn, listar_modelos_fn,
+                          selecionar_modelo_fn=None):
     """Interpreta pedidos naturais para alterar provedor, modelo, temperatura, contexto, PDF, voltas ou pensamento."""
     baixo = pedido.strip().lower()
     if not VERBO_CONFIG_INICIO.search(baixo):
@@ -48,14 +62,12 @@ def configurar_por_pedido(pedido, args, cliente, estado_repl, trocar_provedor_fn
     if re.search(r'\b(modelo|modelos)\b', baixo) and re.search(r'\b(barat[oa]s?|gr[aá]tis|gratuit[oa]s?|free|mais em conta)\b', baixo):
         filtro = 'gratis' if re.search(r'\b(gr[aá]tis|gratuit[oa]s?|free)\b', baixo) else ''
         listar_modelos_fn(cliente, args, estado_repl, filtro=filtro, ordenar_preco=True)
-        print(cor('2', 'Use "/modelo <nome>" para ativar um deles.'))
         return True
 
     # 3. Trocar modelo por ID explícito (ex.: "google/gemini-2.5-flash" ou "qwen3:8b")
     m_id = _RE_MODELO_ID.search(pedido.strip())
     if m_id and re.search(r'\b(mud[ae]|troqu?e|alter[ae]|us[ae]|defin[ae]|modelo)\b', baixo):
-        args.modelo = m_id.group(1)
-        print(cor('32', 'Modelo alterado para %s.' % args.modelo))
+        _aplicar_modelo(m_id.group(1), args, cliente, estado_repl, selecionar_modelo_fn)
         return True
 
     # 4. Se pediu provedor com dica de modelo (ex.: "openrouter, com deepseek flash")
@@ -72,13 +84,13 @@ def configurar_por_pedido(pedido, args, cliente, estado_repl, trocar_provedor_fn
                 if not achados:
                     achados = [n for n in disponiveis if any(t in n.lower() for t in termos)]
                 if len(achados) == 1:
-                    args.modelo = achados[0]
-                    print(cor('32', 'Modelo alterado para %s.' % args.modelo))
+                    _aplicar_modelo(achados[0], args, cliente, estado_repl, selecionar_modelo_fn)
                 elif achados:
+                    estado_repl['ultimos_modelos'] = achados[:10]
                     print(cor('33', 'Modelos encontrados para "%s":' % ' '.join(termos)))
                     for i, nome in enumerate(achados[:10], 1):
                         print('  %2d. %s' % (i, nome))
-                    print(cor('2', 'Use "/modelo <nome>" para ativar um deles.'))
+                    print(cor('2', 'Use "/modelo <número>" ou "/modelo <nome>" para ativar um deles.'))
             except ErroOllama as erro:
                 print(cor('31', str(erro)))
         return True
@@ -99,20 +111,20 @@ def configurar_por_pedido(pedido, args, cliente, estado_repl, trocar_provedor_fn
         print(cor('32', 'Memória de contexto alterada para %d tokens.' % args.contexto))
         return True
 
-    # Trocar modelo por nome simples (ignorando preposições e stopwords)
+    # Trocar modelo por número da lista ou por nome simples (ignorando preposições e stopwords)
     m_mod = re.search(
         r'\b(?:mud[ae]|troqu?e|alter[ae]|us[ae]|defin[ae])\b.*\bmodelo\s+(?:para\s+|o\s+)?([A-Za-z0-9._:/-]+)',
         pedido.strip(),
         re.I,
     )
-    if (
-        m_mod
-        and m_mod.group(1).lower() not in PALAVRAS_IGNORADAS_MODELO
-        and re.search(r'[a-z]', m_mod.group(1), re.I)
-    ):
-        args.modelo = m_mod.group(1)
-        print(cor('32', 'Modelo alterado para %s.' % args.modelo))
-        return True
+    if m_mod:
+        candidato = m_mod.group(1)
+        if candidato.rstrip('.').isdigit() and estado_repl.get('ultimos_modelos'):
+            _aplicar_modelo(candidato, args, cliente, estado_repl, selecionar_modelo_fn)
+            return True
+        if candidato.lower() not in PALAVRAS_IGNORADAS_MODELO and re.search(r'[a-z]', candidato, re.I):
+            _aplicar_modelo(candidato, args, cliente, estado_repl, selecionar_modelo_fn)
+            return True
 
     # max_voltas
     m_voltas = re.search(r'\b(?:max_voltas|voltas)\b.*?(\d{1,3})', baixo)

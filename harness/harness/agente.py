@@ -1,14 +1,16 @@
 """Ciclo do agente: conversa com o modelo, executa as ferramentas no projeto e emite os eventos."""
 import json
 import re
+import time
 
-from . import consultas, extensoes, globais, precisao, recursos, tarefas
+from . import consultas, extensoes, globais, precisao, recursos, tarefas, verificador
 from .ollama import Cancelado, ErroOllama, sem_ferramentas
 
 MAX_VOLTAS = 20
 CARACTERES_POR_TOKEN = 3        # estimativa conservadora para português e JSON
 MAX_CHAMADAS_POR_VOLTA = 16
 MAX_ERROS_SEGUIDOS = 8
+MAX_REPAROS = 2
 
 
 class _Limite(Exception):
@@ -76,12 +78,12 @@ def descrever_aula(resumo, maximo=1500):
     return _cortar('\n'.join(linhas), maximo)
 
 
-def compactar(inicio, voltas, limite, resumo):
+def compactar(inicio, voltas, limite, resumo, memoria=None, falhas=()):
     """Monta as mensagens a enviar dentro do limite de caracteres.
 
     `inicio` são as mensagens de sistema e do usuário; `voltas` é uma lista de listas (resposta do modelo
     seguida dos resultados). A última volta vai inteira; as anteriores são encurtadas e, se preciso,
-    as mais antigas saem, substituídas pelo estado atual da aula.
+    as mais antigas saem, substituídas pelo estado simbólico atual da aula e pelas falhas já vistas.
     """
     def juntar(blocos):
         return [m for bloco in blocos for m in bloco]
@@ -107,8 +109,18 @@ def compactar(inicio, voltas, limite, resumo):
     aviso = []
     while len(curtas) > 1 and _tamanho(inicio + aviso + juntar(curtas)) > limite:
         curtas.pop(0)
-        aviso = [{'role': 'user', 'content': 'As chamadas mais antigas foram omitidas. Não repita o que já está '
-                  'na aula. Estado atual:\n' + descrever_aula(resumo)}]
+        partes = [
+            'As chamadas mais antigas foram omitidas. Não repita o que já está na aula.',
+            'Estado atual:\n' + descrever_aula(resumo),
+        ]
+        if memoria is not None:
+            fatos = memoria.resumo_para_prompt()
+            if fatos:
+                partes.append('Fatos da sessão:\n' + fatos)
+        if falhas:
+            unicas = list(dict.fromkeys(str(f)[:120] for f in falhas))[-5:]
+            partes.append('Erros já ocorridos nesta execução (não repita):\n- ' + '\n- '.join(unicas))
+        aviso = [{'role': 'user', 'content': '\n\n'.join(partes)}]
     return inicio + aviso + juntar(curtas)
 
 
@@ -285,22 +297,41 @@ def executar_em_todos(projeto, pedido, modelo, emitir, cancelamento, cliente, **
 
 
 def executar(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar=False, temperatura=0.5,
-             contexto=8192, max_voltas=MAX_VOLTAS, conversa=False, historico=(), termometro=()):
+             contexto=8192, max_voltas=MAX_VOLTAS, conversa=False, historico=(), termometro=(),
+             arquivo_saida=None, memoria=None, verificar_ao_final=True):
     """Roda uma execução completa. `emitir(tipo, **campos)` recebe os eventos; o último é sempre `fim`."""
     emitir('inicio', modelo=modelo, pedido=pedido)
+    inicio_t = time.monotonic()
     cliente = _Contador(cliente, emitir)
+    foto_inicio = _foto(projeto)
+    rastro = {'ferramentas': [], 'erros': [], 'diagnostico': None, 'consulta_memoria': False}
     try:
         estado, mensagem = _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar,
                                   temperatura, contexto, max_voltas, conversa, list(historico),
-                                  list(termometro))
+                                  list(termometro), arquivo_saida, memoria, verificar_ao_final, rastro)
     except Cancelado:
         estado, mensagem = 'cancelado', 'A execução foi cancelada. O que já foi montado continua na aula.'
     except _Limite as erro:
         estado, mensagem = 'limite', str(erro)
+        rastro['erros'].append(mensagem)
     except ErroOllama as erro:
         estado, mensagem = 'erro', str(erro)
+        rastro['erros'].append(mensagem)
     except Exception as erro:  # defeito nosso ou do projeto: a página precisa receber o fim
         estado, mensagem = 'erro', 'Ocorreu um erro interno no harness: %s: %s' % (type(erro).__name__, erro)
+        rastro['erros'].append(mensagem)
+    if memoria is not None and not rastro['consulta_memoria']:
+        mudou_geral = _foto(projeto) != foto_inicio
+        memoria.registrar_telemetria(tokens=cliente.total, duracao=time.monotonic() - inicio_t)
+        memoria.registrar_episodio(
+            pedido=precisao.frase_do_professor(pedido),
+            estado=estado,
+            mudou=mudou_geral,
+            ferramentas=rastro['ferramentas'],
+            erros=rastro['erros'],
+            slides_depois=len(projeto.resumo().get('slides') or []),
+            diagnostico=rastro['diagnostico'],
+        )
     emitir('fim', estado=estado, mensagem=mensagem)
     return estado
 
@@ -368,7 +399,7 @@ def _opcao(projeto, opcao, valor, frase, emitir):
 
 
 def _tarefa(projeto, pedido, modelo, emitir, cancelamento, cliente, temperatura, contexto,
-            conversa, historico, termometro):
+            conversa, historico, termometro, arquivo_saida=None, memoria=None):
     """Atividade, revisão, slide novo ou conversa. None quando o pedido é de outro tipo."""
     frase = precisao.frase_do_professor(pedido)
     nome, detalhe = ('conversa', None) if conversa else tarefas.reconhecer(frase)
@@ -451,7 +482,8 @@ def _tarefa(projeto, pedido, modelo, emitir, cancelamento, cliente, temperatura,
             return 'concluido', 'Nada foi alterado.'
         emitir('etapa', nome='lendo')
         corpo = {'model': modelo, 'think': False,
-                 'messages': tarefas.mensagens_da_conversa(projeto, frase, historico, termometro),
+                 'messages': tarefas.mensagens_da_conversa(projeto, frase, historico, termometro,
+                                                           arquivo_saida=arquivo_saida, memoria=memoria),
                  'options': {'num_ctx': contexto, 'temperature': temperatura, 'num_predict': 700}}
         escreveu = False
         for pedaco in cliente.chat(corpo, cancelamento):
@@ -465,8 +497,29 @@ def _tarefa(projeto, pedido, modelo, emitir, cancelamento, cliente, temperatura,
 
 
 def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, temperatura, contexto, max_voltas,
-           conversa, historico, termometro):
+           conversa, historico, termometro, arquivo_saida=None, memoria=None, verificar_ao_final=True, rastro=None):
     emitir('etapa', nome='entendendo')
+    rastro = rastro if rastro is not None else {'ferramentas': [], 'erros': [], 'diagnostico': None, 'consulta_memoria': False}
+    frase_inicial = precisao.frase_do_professor(pedido)
+    if memoria is not None:
+        resp_regra = memoria.aplicar_comando_regra(frase_inicial)
+        if resp_regra:
+            rastro['consulta_memoria'] = True
+            emitir('modo', conversa=True)
+            emitir('resposta', texto=resp_regra)
+            return 'concluido', 'Nada foi alterado.'
+        da_memoria = memoria.responder(frase_inicial, projeto)
+        if da_memoria:
+            rastro['consulta_memoria'] = True
+            emitir('modo', conversa=True)
+            emitir('resposta', texto=da_memoria)
+            return 'concluido', 'Nada foi alterado.'
+    pronta_direta = consultas.responder(projeto, frase_inicial, termometro)
+    if pronta_direta:
+        rastro['consulta_memoria'] = True
+        emitir('modo', conversa=True)
+        emitir('resposta', texto=pronta_direta)
+        return 'concluido', 'Nada foi alterado.'
     capacidades = cliente.capacidades(modelo)
     cancelamento.conferir()
     if capacidades and 'tools' not in capacidades:
@@ -488,9 +541,11 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
         nome, args = achado
         emitir('etapa', nome='aplicando')
         emitir('ferramenta', nome=nome, args=args)
+        rastro['ferramentas'].append(nome)
         try:
             texto = str(projeto.executar(nome, json.loads(json.dumps(args))))
         except ValueError as problema:
+            rastro['erros'].append('%s: %s' % (nome, problema))
             return 'erro', str(problema)
         _feito(projeto, emitir, nome, texto)
         return 'concluido', texto
@@ -508,7 +563,8 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
                                          for m in extensoes.MODULOS)
         mudanca = detalhado and not precisao.pede_coisa_nova(pedido)  # "mostre o gráfico" não é conversa
         feito = None if existente or mudanca else _tarefa(projeto, pedido, modelo, emitir, cancelamento, cliente,
-                                               temperatura, contexto, conversa, historico, termometro)
+                                               temperatura, contexto, conversa, historico, termometro,
+                                               arquivo_saida=arquivo_saida, memoria=memoria)
         if feito:
             return feito
         # Pedido sobre uma parte interna (vértice, aresta, forma) não é ajuste do bloco inteiro.
@@ -529,7 +585,14 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
     if projeto.resumo().get('slides'):
         conteudo = ('Aula atual (continue a partir dela, sem recriar o que já existe):\n%s\n\nPedido: %s'
                     % (descrever_aula(projeto.resumo()), pedido))
-    inicio = [{'role': 'system', 'content': projeto.prompt_sistema() + '\nData e hora atuais: ' + recursos.data_hora_atual() + '.'}, {'role': 'user', 'content': conteudo}]
+    sistema = projeto.prompt_sistema() + '\nData e hora atuais: ' + recursos.data_hora_atual() + '.'
+    if memoria is not None:
+        fatos_mem = memoria.resumo_para_prompt(projeto)
+        if fatos_mem:
+            sistema += '\n' + fatos_mem
+    elif arquivo_saida:
+        sistema += '\nArquivo da aula salvo no disco: %s.' % arquivo_saida
+    inicio = [{'role': 'system', 'content': sistema}, {'role': 'user', 'content': conteudo}]
 
     reserva = min(contexto // 3, 3000)  # espaço deixado para a resposta
     limite = max((contexto - reserva) * CARACTERES_POR_TOKEN - _tamanho(ferramentas), 3000)
@@ -537,12 +600,15 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
 
     voltas, protecao, vazias = [], _Protecao(), 0
     cortes = 0
+    reparos = 0
     alterou = False
     slides_antes = len(projeto.resumo().get('slides') or [])
-    for _ in range(max_voltas):
+    slides_tocados = set()
+    for volta_idx in range(max_voltas):
         cancelamento.conferir()
         emitir('etapa', nome='preparando')
-        corpo = {'model': modelo, 'messages': compactar(inicio, voltas, limite, projeto.resumo()),
+        corpo = {'model': modelo, 'messages': compactar(inicio, voltas, limite, projeto.resumo(),
+                                                        memoria=memoria, falhas=rastro['erros']),
                  'tools': ferramentas, 'think': pensar,
                  'options': {'num_ctx': contexto, 'temperature': temperatura,
                              'num_predict': min(max(contexto // 2, 1024), 2048)}}
@@ -572,6 +638,20 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
                 return 'erro', 'Não consegui fazer esse pedido, e nada mudou. Tente escrever de outro jeito.'
             if texto.strip():
                 _repartir(projeto, pedido, slides_antes, emitir)
+                if verificar_ao_final and alterou and hasattr(projeto, 'dados_para_consulta'):
+                    emitir('etapa', nome='conferindo')
+                    escopo = slides_tocados or None
+                    diag = verificador.verificar(projeto, escopo_slides=escopo)
+                    rastro['diagnostico'] = diag
+                    emitir('verificacao', ok=diag['ok'], erros=len(diag['erros']),
+                           avisos=len(diag['avisos']), resumo=diag['resumo'], tentativa=reparos + 1)
+                    if not diag['ok'] and reparos < MAX_REPAROS and volta_idx < max_voltas - 1:
+                        reparos += 1
+                        voltas.append([
+                            {'role': 'assistant', 'content': texto},
+                            {'role': 'user', 'content': verificador.formatar_para_modelo(diag)},
+                        ])
+                        continue
                 return 'concluido', 'A execução terminou.' if alterou else 'O modelo não mudou nada na apresentação.'
             vazias += 1
             if vazias >= 2:
@@ -611,9 +691,19 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
                     erro = 'Argumentos inválidos (%s: %s).' % (type(problema).__name__, problema)
                 mudou = _foto(projeto) != antes
                 alterou = alterou or mudou
+                if mudou:
+                    rastro['ferramentas'].append(nome)
+                    if hasattr(projeto, 'numero_atual'):
+                        atual_n = projeto.numero_atual()
+                        if atual_n:
+                            slides_tocados.add(atual_n)
+                    total_atual = len(projeto.resumo().get('slides') or [])
+                    if total_atual > slides_antes:
+                        slides_tocados.update(range(slides_antes + 1, total_atual + 1))
             ok = erro is None
             if not ok:
                 resultado = 'Erro: ' + erro
+                rastro['erros'].append('%s: %s' % (nome, erro))
             resultado = _cortar(resultado, maximo_resultado)
             emitir('resultado', nome=nome, ok=ok, texto=resultado)
             if mudou:

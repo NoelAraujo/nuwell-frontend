@@ -16,8 +16,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import agente, tarefas, pdfaula
+from . import agente, tarefas, pdfaula, verificador
 from .conexao import Conexao
+from .memoria import MemoriaSessao
 from .ollama import Cancelamento, Cliente, ErroOllama
 
 PASTA = Path(__file__).resolve().parent.parent
@@ -81,10 +82,11 @@ class Execucao:
 
 
 class Sessao:
-    """Uma apresentação: a sua aula, a sua execução e a sua pilha de desfazer."""
+    """Uma apresentação: a sua aula, a sua memória simbólica, a sua execução e a sua pilha de desfazer."""
 
     def __init__(self, projeto):
         self.projeto = ProjetoProtegido(projeto)
+        self.memoria = MemoriaSessao()
         self.atual = None
         self.anteriores = []
 
@@ -223,6 +225,20 @@ class Aplicacao:
                 rodar_agente = agente.executar_em_todos if todos else agente.executar
                 if pdf is not None:
                     rodar_agente = functools.partial(pdfaula.executar, dados=pdf)
+                else:
+                    sessao.memoria.atualizar_ambiente(
+                        provedor=self.cliente.provedor,
+                        modelo=opcoes.get('modelo'),
+                        temperatura=opcoes.get('temperatura'),
+                        contexto=opcoes.get('contexto'),
+                        max_voltas=opcoes.get('max_voltas'),
+                        pensar=opcoes.get('pensar'),
+                        modo_todos=todos,
+                        passos_desfazer=len(sessao.anteriores),
+                        url_ollama=getattr(self.cliente, 'url', ''),
+                        raiz_projetos=str(self.raiz),
+                    )
+                    opcoes['memoria'] = sessao.memoria
                 rodar_agente(projeto, emitir=emitir, cancelamento=execucao.cancelamento,
                              cliente=cliente, **opcoes)
             except BaseException as erro:
@@ -252,6 +268,7 @@ class Aplicacao:
             sessao = self._sessao(nome)
             self._exigir_parado(sessao)
             sessao.projeto = ProjetoProtegido(self.fabrica())
+            sessao.memoria.limpar()
             sessao.anteriores = []
             sessao.atual = None
             return sessao
@@ -282,6 +299,7 @@ class Aplicacao:
             if not sessao.anteriores:
                 raise ErroHTTP(409, 'Não há nada para desfazer.')
             sessao.projeto = ProjetoProtegido(sessao.anteriores.pop())
+            sessao.memoria.atualizar_ambiente(passos_desfazer=len(sessao.anteriores))
             return sessao
 
     def carregar(self, texto, slide, nome=None):
@@ -327,6 +345,8 @@ class Aplicacao:
                 raise ErroHTTP(409, 'Já existe um projeto salvo com o nome "%s". Confirme para substituir.' % slug)
             except OSError as erro:
                 raise ErroHTTP(500, 'Não foi possível salvar o projeto: %s.' % (erro.strerror or erro))
+            sessao.memoria.definir_arquivo(destino, salvo=True)
+            sessao.memoria.atualizar_ambiente(raiz_projetos=str(self.raiz), passos_desfazer=len(sessao.anteriores))
         return {'ok': True, 'slug': slug, 'caminho': str(destino)}
 
     def conectar(self, corpo):
@@ -480,6 +500,14 @@ class Pedido(BaseHTTPRequestHandler):
             with projeto.trava:
                 dados = {'resumo': projeto.resumo(), 'ndjson': projeto.ndjson()}
             self._json(200, dados)
+        elif caminho == '/api/aula/verificar':
+            projeto = self.app.sessao(nome).projeto
+            with projeto.trava:
+                diag = verificador.verificar(projeto)
+            self._json(200, diag)
+        elif caminho == '/api/memoria':
+            sessao = self.app.sessao(nome)
+            self._json(200, sessao.memoria.para_dict())
         elif caminho == '/api/aula/baixar':
             self._enviar(200, self.app.sessao(nome).projeto.ndjson().encode(), 'application/x-ndjson; charset=utf-8',
                          [('Content-Disposition', 'attachment; filename="deck.ndjson"')])

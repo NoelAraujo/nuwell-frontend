@@ -216,3 +216,215 @@ class ReplComandos(unittest.TestCase):
         req = mock.MagicMock()
         with self.assertRaises(ValueError):
             handler.redirect_request(req, None, 302, 'Found', {}, 'http://127.0.0.1/interno')
+
+    def test_responder_sobre_arquivo_e_falsos_positivos(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            destino = Path(pasta) / 'aula.ndjson'
+            resp_novo = cli.responder_sobre_arquivo('onde esta esse arquivo?', destino)
+            self.assertIsNotNone(resp_novo)
+            self.assertIn('ainda não foi gravado', resp_novo)
+            self.assertIn(str(destino.resolve()), resp_novo)
+
+            destino.write_text('{}\n', encoding='utf-8')
+            anterior = destino.with_name('aula.anterior.ndjson')
+            anterior.write_text('{}\n', encoding='utf-8')
+            for pergunta in (
+                'onde esta esse arquivo?',
+                'onde você salvou o arquivo da aula?',
+                'qual o caminho da aula?',
+                'onde está a aula?',
+                'em que pasta ficou gravado?',
+            ):
+                resp = cli.responder_sobre_arquivo(pergunta, destino)
+                self.assertIsNotNone(resp, pergunta)
+                self.assertIn(str(destino.resolve()), resp)
+                self.assertIn(str(anterior.resolve()), resp)
+
+            for nao_sobre_arquivo in (
+                'crie um slide explicando onde salvar arquivos no Linux',
+                'explique onde fica o arquivo de configuração do Git',
+                'onde está o grafo na aula?',
+                'onde falamos de derivadas na aula?',
+            ):
+                self.assertIsNone(cli.responder_sobre_arquivo(nao_sobre_arquivo, destino), nao_sobre_arquivo)
+
+    def test_modelo_por_numero_e_validacao_local(self):
+        from harness.ollama import ErroOllama
+
+        class ClienteLocalFalso:
+            def modelos(self):
+                return [
+                    {'nome': 'qwen3:8b'},
+                    {'nome': 'llama3.2:latest'},
+                ]
+
+            def capacidades(self, nome):
+                if nome not in ('qwen3:8b', 'llama3.2:latest'):
+                    raise ErroOllama('O modelo "%s" não está instalado no Ollama.' % nome)
+                return ['completion', 'tools']
+
+        cliente = ClienteLocalFalso()
+        args = argparse.Namespace(modelo='qwen3:8b', modo_pdf='fiel', paginas=None, arquivo=None)
+        est = self._estado()
+        projeto = Projeto()
+        destino = Path('aula.ndjson')
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            cli.tratar_comando_slash('/modelo', projeto, destino, args, cliente, [], [], est)
+            cli.tratar_comando_slash('/modelo 2', projeto, destino, args, cliente, [], [], est)
+        self.assertEqual(args.modelo, 'llama3.2:latest')
+        self.assertIn('llama3.2:latest', buf.getvalue())
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            cli.tratar_comando_slash('/modelo 99', projeto, destino, args, cliente, [], [], est)
+        self.assertEqual(args.modelo, 'llama3.2:latest')
+        self.assertIn('Número de modelo inválido', buf.getvalue())
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            cli.tratar_comando_slash('/modelo inexistente', projeto, destino, args, cliente, [], [], est)
+        self.assertEqual(args.modelo, 'llama3.2:latest')
+        self.assertIn('não está instalado', buf.getvalue())
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            self.assertTrue(cli.configurar_por_pedido('use o modelo 1', args, cliente, est))
+        self.assertEqual(args.modelo, 'qwen3:8b')
+
+    def test_repl_nao_regravar_nem_sobrescrever_backup_sem_mudanca_e_responde_caminho(self):
+        from harness import tarefas
+
+        with tempfile.TemporaryDirectory() as pasta:
+            destino = Path(pasta) / 'aula.ndjson'
+            anterior = Path(pasta) / 'aula.anterior.ndjson'
+            projeto = Projeto()
+            projeto._criar_slide('introducao')
+            projeto._adicionar('texto', {'texto': 'Conteúdo inicial.'})
+            destino.write_text(projeto.ndjson(), encoding='utf-8')
+            anterior.write_text('backup-original', encoding='utf-8')
+
+            class ClienteMinimo:
+                def versao(self):
+                    return '0.0'
+
+            entradas = iter(['onde esta esse arquivo?', 'algo que falha', '/sair'])
+            buf = io.StringIO()
+            with mock.patch.object(cli, 'criar_cliente', return_value=(ClienteMinimo(), 'local')), \
+                 mock.patch.object(cli, 'configurar_readline'), \
+                 mock.patch.object(cli, 'carregar_sessao', return_value=[]), \
+                 mock.patch.object(cli, 'salvar_sessao'), \
+                 mock.patch.object(cli, 'ler_entrada', side_effect=lambda _: next(entradas)), \
+                 mock.patch.object(cli, 'rodar', return_value=('erro', '')) as mock_rodar, \
+                 redirect_stdout(buf):
+                codigo = cli.main(['--arquivo', str(destino)])
+
+            self.assertEqual(codigo, 0)
+            saida = buf.getvalue()
+            self.assertIn(str(destino.resolve()), saida)
+            self.assertEqual(mock_rodar.call_count, 1)
+            self.assertEqual(mock_rodar.call_args.kwargs.get('arquivo_saida'), str(destino.resolve()))
+            self.assertEqual(anterior.read_text(encoding='utf-8'), 'backup-original')
+            self.assertNotIn('guardado em', saida)
+            self.assertNotIn('salva em', saida)
+
+            msgs = tarefas.mensagens_da_conversa(projeto, 'onde esta?', [], [], arquivo_saida=str(destino.resolve()))
+            self.assertIn(str(destino.resolve()), msgs[0]['content'])
+
+    def test_comandos_verificar_memoria_e_persistencia_com_memoria(self):
+        from harness.memoria import MemoriaSessao
+
+        with tempfile.TemporaryDirectory() as pasta:
+            destino = Path(pasta) / 'aula.ndjson'
+            arquivo_sess = Path(pasta) / 'sessao.json'
+            projeto = Projeto()
+            projeto._criar_slide('vazio')
+            mem = MemoriaSessao(destino=destino, provedor='local', modelo='qwen3:8b')
+            mem.registrar_decisao('tema', 'claro')
+            est = self._estado()
+            est['memoria'] = mem
+
+            (_, projeto, destino, _), out_v = self._exec('/verificar', projeto, destino, [], [], est)
+            self.assertIn('não tem nenhum bloco', out_v)
+
+            (_, projeto, destino, _), out_m = self._exec('/memoria', projeto, destino, [], [], est)
+            self.assertIn('Memória simbólica', out_m)
+            self.assertIn('tema=claro', out_m)
+
+            with mock.patch.object(cli, 'arquivo_sessao', return_value=arquivo_sess):
+                cli.salvar_sessao(destino, [{'pergunta': 'p', 'resposta': 'r'}], mem)
+                hist_lido = cli.carregar_sessao(destino)
+                mem_lida = cli.carregar_memoria(destino)
+                self.assertEqual(hist_lido, [{'pergunta': 'p', 'resposta': 'r'}])
+                self.assertEqual(mem_lida.decisoes[0]['valor'], 'claro')
+
+            class ClienteLista:
+                def modelos(self):
+                    return [{'nome': 'qwen3:8b'}, {'nome': 'llama3.2:latest'}]
+
+            args = argparse.Namespace(modelo='qwen3:8b')
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                self.assertTrue(cli._tratar_consulta_cli('quais modelos eu tenho disponíveis?', projeto, args, ClienteLista(), [], est))
+                self.assertTrue(cli._tratar_consulta_cli('mostre o diff', projeto, args, ClienteLista(), ['linha anterior'], est))
+            saida = buf.getvalue()
+            self.assertIn('llama3.2:latest', saida)
+            self.assertIn('+', saida)
+
+    def test_comandos_regra_checkpoint_voltar_e_modo_rascunho_testar_aplicar_descartar(self):
+        from harness.memoria import MemoriaSessao
+
+        with tempfile.TemporaryDirectory() as pasta:
+            destino = Path(pasta) / 'aula.ndjson'
+            projeto = Projeto()
+            projeto._criar_slide('inicial')
+            projeto._adicionar('texto', {'texto': 'Original.'})
+            mem = MemoriaSessao(destino=destino, provedor='local', modelo='qwen3:8b')
+            est = self._estado()
+            est['memoria'] = mem
+            est['rascunho'] = None
+            pilha = []
+
+            # /regra adicionar, listar e remover
+            (_, projeto, destino, _), out = self._exec('/regra Sempre usar exemplos simples', projeto, destino, [], pilha, est)
+            self.assertIn('Regra guardada', out)
+            (_, projeto, destino, _), out = self._exec('/regra', projeto, destino, [], pilha, est)
+            self.assertIn('Sempre usar exemplos simples', out)
+            (_, projeto, destino, _), out = self._exec('/regra remover 1', projeto, destino, [], pilha, est)
+            self.assertIn('Regra removida', out)
+
+            # /checkpoint e /voltar
+            (_, projeto, destino, _), out = self._exec('/checkpoint v1', projeto, destino, [], pilha, est)
+            self.assertIn('Checkpoint "v1" salvo', out)
+            projeto._criar_slide('extra')
+            projeto._adicionar('texto', {'texto': 'Extra.'})
+            self.assertEqual(len(projeto.resumo()['slides']), 2)
+            (_, projeto, destino, _), out = self._exec('/voltar v1', projeto, destino, [], pilha, est)
+            self.assertIn('restaurada para o checkpoint "v1"', out)
+            self.assertEqual(len(projeto.resumo()['slides']), 1)
+
+            # /testar -> /descartar não altera projeto nem disco
+            def simular_edicao(rascunho, pedido, *a, **kw):
+                rascunho._criar_slide('teste')
+                rascunho._adicionar('texto', {'texto': 'Simulado.'})
+                return 'concluido', 'ok'
+
+            with mock.patch.object(cli, 'rodar', side_effect=simular_edicao):
+                (_, projeto, destino, _), out = self._exec('/testar adicione um slide de teste', projeto, destino, [], pilha, est)
+            self.assertIn('Modo rascunho', out)
+            self.assertEqual(len(projeto.resumo()['slides']), 1)
+            self.assertIsNotNone(est['rascunho'])
+
+            (_, projeto, destino, _), out = self._exec('/descartar', projeto, destino, [], pilha, est)
+            self.assertIn('Rascunho descartado', out)
+            self.assertEqual(len(projeto.resumo()['slides']), 1)
+            self.assertIsNone(est['rascunho'])
+
+            # /testar -> /aplicar confirma o rascunho no projeto e grava em disco
+            with mock.patch.object(cli, 'rodar', side_effect=simular_edicao):
+                (_, projeto, destino, _), _ = self._exec('/testar adicione um slide de teste', projeto, destino, [], pilha, est)
+            (_, projeto, destino, _), out = self._exec('/aplicar', projeto, destino, [], pilha, est)
+            self.assertIn('Rascunho aplicado', out)
+            self.assertEqual(len(projeto.resumo()['slides']), 2)
+            self.assertTrue(destino.exists())
