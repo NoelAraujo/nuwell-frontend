@@ -604,7 +604,7 @@ def capturar(ndjson, numeros):
     """{número do slide: (diagnóstico, png)}, tudo no mesmo navegador e dentro do limitador de memória."""
     entrada = json.dumps({'deck': ndjson, 'alvos': [{'slide': n} for n in numeros]})
     for _ in range(600):
-        feito = subprocess.run([str(RAIZ / 'scripts/teste-memoria-limitada.sh'), 'node', 'scripts/harness-captura.mjs'], cwd=RAIZ,
+        feito = subprocess.run([str(RAIZ / 'scripts/teste-memoria-limitada.sh'), 'node', 'scripts/ferramentas/harness-captura.mjs'], cwd=RAIZ,
                                input=entrada, capture_output=True, text=True, timeout=330)
         if feito.returncode != 75:  # 75: outra verificação está usando o limitador
             break

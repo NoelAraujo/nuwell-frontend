@@ -7,7 +7,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 const PAGINA = `<!doctype html><html><body style="margin:0;background:#f4f6fb;font-family:system-ui,sans-serif">
 <div id="a" style="width:800px;height:450px;position:relative"></div>

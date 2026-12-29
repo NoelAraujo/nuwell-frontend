@@ -5,7 +5,7 @@
  * pente-fino-componentes (scripts/*-browser.test.mjs).
  */
 import { readFileSync } from 'node:fs';
-import { aguardarAssentar } from '../aguardar.mjs';
+import { aguardarAssentar } from '../lib/aguardar.mjs';
 import { criarGrupoDeInterface, assert, aguardarCondicao, ndjson } from './interface-base.mjs';
 
 const versao = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;

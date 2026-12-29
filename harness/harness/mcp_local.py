@@ -95,7 +95,7 @@ def capturar(slide: int, passo: int | None = None) -> list:
     limite = time.monotonic() + ESPERA_DO_LOCK
     while True:
         feito = subprocess.run([str(RAIZ / 'scripts/teste-memoria-limitada.sh'), 'node',
-                                'scripts/harness-captura.mjs'], cwd=RAIZ, input=entrada,
+                                'scripts/ferramentas/harness-captura.mjs'], cwd=RAIZ, input=entrada,
                                capture_output=True, text=True, timeout=90,
                                # A unidade systemd se encerra antes de o cliente desistir e libera o lock.
                                env={**os.environ, 'TEST_TIMEOUT_SEC': '80'})

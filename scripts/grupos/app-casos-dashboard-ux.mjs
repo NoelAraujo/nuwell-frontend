@@ -6,8 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { aguardarCondicao } from '../aguardar.mjs';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { aguardarCondicao } from '../lib/aguardar.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 const deck = (titulo) =>
   [

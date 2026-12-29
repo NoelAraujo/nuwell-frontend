@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 test(
   'efeitos vazado preservam intensidade e vinheta ao mudar tamanho e ativar movimento',

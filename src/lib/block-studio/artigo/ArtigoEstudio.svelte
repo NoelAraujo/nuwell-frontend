@@ -4,12 +4,14 @@
   import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import { persistirPaginaArtigo, urlImagemArtigo } from '../../blocos/artigo/arquivos';
   import {
+    DISPOSITIVOS_ARTIGO,
     ESTILOS_DESTAQUE_ARTIGO,
     LIMITES_ARTIGO,
     criarDadosArtigo,
     ordenarDestaquesArtigo,
     type DadosArtigo,
     type DestaqueArtigo,
+    type DispositivoArtigo,
     type EntornoArtigo,
     type EstiloDestaqueArtigo,
     type PaginaArtigo,
@@ -38,6 +40,14 @@
     marcador: { pt: 'Marca-texto', en: 'Highlighter' },
     recortado: { pt: 'Recorte', en: 'Cutout' },
     dossie: { pt: 'Dossiê', en: 'Dossier' },
+  };
+
+  const ROTULOS_DISPOSITIVO: Record<DispositivoArtigo, { pt: string; en: string }> = {
+    nenhum: { pt: 'Sem dispositivo', en: 'No device' },
+    celular: { pt: 'Celular', en: 'Phone' },
+    tablet: { pt: 'Tablet (vertical)', en: 'Tablet (portrait)' },
+    'tablet-paisagem': { pt: 'Tablet (horizontal)', en: 'Tablet (landscape)' },
+    notebook: { pt: 'Notebook', en: 'Laptop' },
   };
 
   const GRUPOS_ENTORNO: ReadonlyArray<{
@@ -267,6 +277,7 @@
   function editarAreaDestaque(destaque: DestaqueArtigo) {
     uiArtigo.paginaAtivaId = destaque.pagina;
     uiArtigo.passoPreview = 0;
+    uiArtigo.modoPreview = false;
     uiArtigo.editandoDestaqueId = uiArtigo.editandoDestaqueId === destaque.id ? null : destaque.id;
   }
 
@@ -275,6 +286,7 @@
     atualizar({
       estilo: padrao.estilo,
       entorno: padrao.entorno,
+      dispositivo: padrao.dispositivo,
       zoom: padrao.zoom,
       desfoque: padrao.desfoque,
       porEtapas: padrao.porEtapas,
@@ -459,7 +471,9 @@
 
   <SettingsDisclosure
     title={en ? 'Style & backdrop' : 'Estilo e entorno'}
-    summary={ROTULOS_ESTILO[dados.estilo][en ? 'en' : 'pt']}
+    summary={dados.dispositivo && dados.dispositivo !== 'nenhum'
+      ? `${ROTULOS_ESTILO[dados.estilo][en ? 'en' : 'pt']} · ${ROTULOS_DISPOSITIVO[dados.dispositivo][en ? 'en' : 'pt']}`
+      : ROTULOS_ESTILO[dados.estilo][en ? 'en' : 'pt']}
     open
   >
     <label class="studio-control-field" for="artigo-estilo">
@@ -472,6 +486,26 @@
       >
         {#each ESTILOS_DESTAQUE_ARTIGO as estilo (estilo)}
           <option value={estilo}>{ROTULOS_ESTILO[estilo][en ? 'en' : 'pt']}</option>
+        {/each}
+      </select>
+    </label>
+
+    <label class="studio-control-field" for="artigo-dispositivo">
+      <b>{en ? 'Device screen' : 'Tela de dispositivo'}</b>
+      <select
+        id="artigo-dispositivo"
+        class="settings-choice"
+        value={dados.dispositivo ?? 'nenhum'}
+        onchange={(e) => {
+          const valor = e.currentTarget.value as DispositivoArtigo;
+          atualizar({ dispositivo: valor });
+          if (dados.paginas.length > 0 && !uiArtigo.editandoDestaqueId) {
+            uiArtigo.modoPreview = valor !== 'nenhum';
+          }
+        }}
+      >
+        {#each DISPOSITIVOS_ARTIGO as dispositivo (dispositivo)}
+          <option value={dispositivo}>{ROTULOS_DISPOSITIVO[dispositivo][en ? 'en' : 'pt']}</option>
         {/each}
       </select>
     </label>

@@ -7,14 +7,14 @@ import assert from 'node:assert/strict';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { editorDeTeste } from '../editor-de-teste.mjs';
+import { editorDeTeste } from '../lib/editor-de-teste.mjs';
 import { converterBeamer } from '../../src/lib/importacao/beamer.ts';
 import { paraNDJSON } from '../../src/lib/deck/ndjson.ts';
 import { ESQUEMA_REGISTROS } from '../../src/lib/deck/esquema.ts';
-import { abrirNavegador } from '../sessao-de-teste.mjs';
+import { abrirNavegador } from '../lib/sessao-de-teste.mjs';
 
 test('o professor transforma o TikZ pelo menu do palco e cria uma atividade', async () => {
-  const { deck } = converterBeamer(await readFile('docs/aula-grafos/rotas.tex', 'utf8'));
+  const { deck } = converterBeamer(await readFile('docs/guias/aula-grafos/rotas.tex', 'utf8'));
   const id = deck.slides[0].blocks.find((b) => b.type === 'figura').id;
   const teste = await editorDeTeste('grafo-tikz-');
   let browser;
@@ -93,7 +93,7 @@ test('o professor transforma o TikZ pelo menu do palco e cria uma atividade', as
     );
     await page.locator('#slide-inserir-trigger').click();
     const catalogo = page.locator('.block-catalog-palette');
-    await catalogo.locator('.palette-card').filter({ hasText: 'Imagem, TikZ, Mermaid' }).first().click();
+    await catalogo.locator('.palette-card').filter({ hasText: 'Imagem, URL, TikZ, Mermaid' }).first().click();
     await catalogo.getByRole('button', { name: /TikZ/ }).click();
     const campo = catalogo.getByLabel('Código TikZ');
     await campo.press('Escape');

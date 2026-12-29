@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { interpretarLinhasDestacadas } from '../../src/lib/blocos/codigo/linhas.ts';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 test('interpreta intervalos sem expandir números inválidos ou fora da fonte', () => {
   assert.deepEqual(interpretarLinhasDestacadas('1, 3-5, 3', 5), [1, 3, 4, 5]);

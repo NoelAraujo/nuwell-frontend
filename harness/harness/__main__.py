@@ -22,14 +22,8 @@ from .memoria import MemoriaSessao
 from .ollama import Cancelamento, Cliente, ErroOllama, sem_ferramentas
 from .tarefas import _simples
 
-COMANDOS_SLASH = (
-    '/ajuda', '/status', '/modelo', '/provedor', '/slide', '/slides',
-    '/verificar', '/memoria', '/regra', '/plano',
-    '/checkpoint', '/voltar', '/testar', '/aplicar', '/descartar',
-    '/diff', '/web', '/ler', '/arquivos', '/anexar', '/desfazer',
-    '/recarregar', '/limpar', '/salvar', '/exportar', '/abrir', '/pdf', '/sair',
-)
-MAX_HISTORICO_CLI = 500
+from .cli_entrada import ARGUMENTOS, COMANDOS_SLASH, HISTORICO, MAX_HISTORICO_CLI, criar_leitor
+
 MAX_HISTORICO_CONVERSA = 12
 MAX_MATERIAL = 5000
 
@@ -40,7 +34,7 @@ def configurar_readline():
         import readline
     except ImportError:
         return
-    arquivo = Path.home() / '.config' / 'nuwell-harness' / 'cli_history'
+    arquivo = HISTORICO
     try:
         arquivo.parent.mkdir(parents=True, exist_ok=True)
         if arquivo.exists():
@@ -53,11 +47,8 @@ def configurar_readline():
         linha_atual = readline.get_line_buffer()
         if linha_atual.startswith('/') and ' ' in linha_atual:
             cmd = linha_atual.split(None, 1)[0].lower()
-            if cmd == '/provedor':
-                opcoes = [p for p in ('local', 'openrouter', 'deepseek') if p.startswith(texto)]
-                return opcoes[estado] if estado < len(opcoes) else None
-            if cmd == '/exportar':
-                opcoes = [f for f in ('md', 'ndjson', 'pdf', 'html') if f.startswith(texto)]
+            if cmd in ARGUMENTOS:
+                opcoes = [arg for arg in ARGUMENTOS[cmd] if arg.startswith(texto)]
                 return opcoes[estado] if estado < len(opcoes) else None
             if cmd in ('/pdf', '/anexar', '/salvar'):
                 base = Path(texto).expanduser()
@@ -134,12 +125,12 @@ def salvar_sessao(destino, historico, memoria=None):
         pass
 
 
-def ler_entrada(prompt):
+def ler_entrada(prompt, leitor=None, tema=''):
     """Lê uma ou mais linhas; barra invertida '\\' no fim continua na próxima linha."""
     linhas = []
     atual = prompt
     while True:
-        trecho = input(atual)
+        trecho = leitor(atual, tema) if leitor else input(atual)
         if trecho.endswith('\\'):
             linhas.append(trecho[:-1])
             atual = cor('2', '... ')
@@ -682,7 +673,8 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
             print(cor('33', 'Uso: /web <consulta>'))
             return True, projeto, destino, False
         try:
-            resultados = recursos.buscar_na_web(arg)
+            print(cor('2', 'Buscando na web por “%s”…' % limpo(arg)), flush=True)
+            resultados = recursos.buscar_na_web(arg, avisar=lambda msg: print(cor('33', msg), flush=True))
         except Exception as erro:
             print(cor('31', 'Não foi possível buscar na web: %s' % erro))
             return True, projeto, destino, False
@@ -698,7 +690,7 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
             linhas_ctx.append('%d. %s — %s (%s)' % (i, r['titulo'], r['trecho'], r['url']))
         estado_repl['anexo'] = ('Resultados da web para "%s":\n' % arg + '\n'.join(linhas_ctx))[:MAX_MATERIAL]
         estado_repl['anexo_nome'] = 'web: %s' % arg
-        print(cor('32', 'Resumo anexado ao próximo pedido.'))
+        print(cor('32', 'Resumo anexado ao próximo pedido. Digite agora o que deseja criar.'))
         return True, projeto, destino, False
     if cmd == '/ler':
         if not arg:
@@ -902,7 +894,9 @@ def main(argv=None):
             gravar(projeto, destino)
         return {'concluido': 0, 'cancelado': 130}.get(estado, 1)
 
-    configurar_readline()
+    leitor = criar_leitor()
+    if leitor is None and sys.stdin.isatty():
+        configurar_readline()
     historico = carregar_sessao(destino)
     memoria = carregar_memoria(destino)
     memoria.definir_arquivo(destino)
@@ -922,9 +916,13 @@ def main(argv=None):
     if historico:
         print(cor('2', 'Sessão retomada (%d turno(s) anterior(es)). Use /limpar para recomeçar.' % len(historico)))
     print(cor('2', 'Digite um pedido ou /ajuda para ver os comandos. Para sair: /sair (ou Ctrl+D).'))
+    if leitor:
+        print(cor('2', 'Tab aceita a sugestão em cinza. Enter envia o pedido.'))
     while True:
         try:
-            pedido = ler_entrada(prompt_repl(projeto, args, estado_repl))
+            tema = projeto.cabecalho.get('t', '') if projeto.slides else ''
+            prompt = prompt_repl(projeto, args, estado_repl)
+            pedido = ler_entrada(prompt, leitor, tema) if leitor else ler_entrada(prompt)
         except (EOFError, KeyboardInterrupt):
             print()
             return 0

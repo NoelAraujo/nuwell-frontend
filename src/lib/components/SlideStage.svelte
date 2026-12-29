@@ -41,7 +41,7 @@
   import MultiSelectBar from './MultiSelectBar.svelte';
   import StageFreeOverlay from './StageFreeOverlay.svelte';
   import BlockCatalogPalette, { registrarRecenteBloco } from './BlockCatalogPalette.svelte';
-  import { NOME_DO_TIPO } from '../deck/catalogo';
+  import { NOME_DO_TIPO, type OpcoesDeBloco } from '../deck/catalogo';
   import { compilarPosicoesParaGrade } from '../deck/layoutLivre';
   import { ranquearLayoutsPorEntropia } from '../deck/entropia/ranquearLayouts';
   import { podeUnificarBlocos } from '../deck/unificarBlocos';
@@ -195,6 +195,7 @@
   let paletaInserirAncora = $state<HTMLElement | null>(null);
   let slashPaletteTarget = $state<{ blockId: BlockId; anchor: HTMLElement } | null>(null);
   let armedType = $state<BlockType | null>(null);
+  let armedOpcoes = $state<OpcoesDeBloco | undefined>(undefined);
   let cursorArmadoPos = $state<{ x: number; y: number } | null>(null);
 
   const temRascunhoLivre = $derived((altLSnapshot ?? editor.slide).blocks.some((b) => Boolean(b.pos)));
@@ -231,6 +232,7 @@
     paletaInserirAncora = null;
     slashPaletteTarget = null;
     armedType = null;
+    armedOpcoes = undefined;
   });
 
   function ajustarSelecao(modo: ModoAlinhamentoBlocos) {
@@ -607,9 +609,10 @@
           moveu,
           ehTextoDireto,
         );
-        const novoId = editor.criarBlocoLivre(tipoCriar, pos);
+        const novoId = editor.criarBlocoLivre(tipoCriar, pos, undefined, armedType ? armedOpcoes : undefined);
         if (armedType && !ev.shiftKey) {
           armedType = null;
+          armedOpcoes = undefined;
           cursorArmadoPos = null;
         }
         if (novoId) {
@@ -665,6 +668,7 @@
       if (armedType) {
         event.preventDefault();
         armedType = null;
+        armedOpcoes = undefined;
         cursorArmadoPos = null;
         return;
       }
@@ -1660,13 +1664,13 @@
               void tick().then(() => selectForTools(editor.slide.id, novoId));
             }
           }}
-          onconverter={(blockId, novoTipo) => {
+          onconverter={(blockId, novoTipo, opcoes) => {
             if (inlineEditBlock === blockId) {
               slideView?.salvarEdicaoInline();
               inlineEditBlock = null;
               inlineOriginal = null;
             }
-            editor.converterTipoBloco(editor.slide.id, blockId, novoTipo);
+            editor.converterTipoBloco(editor.slide.id, blockId, novoTipo, opcoes);
             void tick().then(() => selectForTools(editor.slide.id, blockId));
           }}
           onpin={(blockId) => editor.alternarPinBloco(editor.slide.id, blockId)}
@@ -1926,6 +1930,7 @@
       registrarRecenteBloco('figura');
       paletaInserirAncora = null;
       armedType = null;
+      armedOpcoes = undefined;
       cursorArmadoPos = null;
       const slideId = editor.slide.id;
       const id = editor.addBlock('figura', null, dados);
@@ -1933,9 +1938,10 @@
       void tick().then(() => selectForTools(slideId, id));
     }}
     {armedType}
-    onselect={(tipo) => {
+    onselect={(tipo, opcoes) => {
       registrarRecenteBloco(tipo);
       armedType = tipo;
+      armedOpcoes = opcoes;
       paletaInserirAncora = null;
       anunciarMensagem(
         `${NOME_DO_TIPO[tipo]} pronto — desenhe no slide ou clique (Esc cancela).`,
@@ -1950,13 +1956,13 @@
 {#if slashPaletteTarget && !somenteLeitura}
   <BlockCatalogPalette
     anchor={slashPaletteTarget.anchor}
-    onselect={(tipo) => {
+    onselect={(tipo, opcoes) => {
       const alvo = slashPaletteTarget;
       slashPaletteTarget = null;
       if (!alvo) return;
       registrarRecenteBloco(tipo);
       const slideId = editor.slide.id;
-      editor.converterTipoBloco(slideId, alvo.blockId, tipo);
+      editor.converterTipoBloco(slideId, alvo.blockId, tipo, opcoes);
       void tick().then(() => selectForTools(slideId, alvo.blockId));
     }}
     onclose={() => {

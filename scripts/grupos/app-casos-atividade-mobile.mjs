@@ -6,8 +6,8 @@ import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { entrarComoAluno } from '../aluno-entrada.mjs';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { entrarComoAluno } from '../lib/aluno-entrada.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 // Tela REAL do aluno (`/join` → `StudentSessionShell`), não a prévia do estúdio.
 // O backend é simulado no próprio navegador com `page.route`; os componentes e o

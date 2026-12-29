@@ -47,6 +47,19 @@ export function escolhas(rotulo: string, chave: string, atual: string, opcoes: [
   );
 }
 
+export function seletor(rotulo: string, chave: string, atual: string, opcoes: readonly [string, string][]): string {
+  return (
+    `<label class="studio-control-field"><span>${esc(rotulo)}</span><select data-k="${esc(chave)}">` +
+    opcoes
+      .map(
+        ([valor, texto]) =>
+          `<option value="${esc(valor)}" ${atual === valor ? 'selected' : ''}>${esc(texto)}</option>`,
+      )
+      .join('') +
+    `</select></label>`
+  );
+}
+
 export function seletorAgrupado(
   rotulo: string,
   chave: string,

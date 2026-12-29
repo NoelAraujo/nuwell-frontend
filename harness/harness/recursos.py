@@ -5,6 +5,7 @@ Usa apenas a biblioteca padrão do Python (sem dependências extras).
 import datetime
 import html
 import ipaddress
+import json
 import re
 import socket
 import urllib.parse
@@ -75,13 +76,34 @@ def _abrir_url(url):
         return resp.read(MAX_BYTES_WEB)
 
 
-def buscar_na_web(consulta, limite=5):
-    """Busca no DuckDuckGo HTML e devolve lista de dicts {'titulo', 'url', 'trecho'}."""
+def _buscar_wikipedia(consulta, limite):
+    parametros = urllib.parse.urlencode({
+        'action': 'query', 'list': 'search', 'format': 'json', 'srsearch': consulta,
+    })
+    dados = json.loads(_abrir_url('https://pt.wikipedia.org/w/api.php?' + parametros))
+    if 'query' not in dados:
+        raise ValueError('A Wikipédia não retornou uma resposta de busca válida.')
+    return [
+        {
+            'titulo': item['title'],
+            'url': 'https://pt.wikipedia.org/wiki/' + urllib.parse.quote(item['title'].replace(' ', '_'), safe=''),
+            'trecho': _limpar_html(item.get('snippet', '')),
+        }
+        for item in dados['query']['search'][:limite]
+    ]
+
+
+def buscar_na_web(consulta, limite=5, avisar=None):
+    """Busca no DuckDuckGo com alternativa na Wikipédia e devolve lista de dicts {'titulo', 'url', 'trecho'}."""
     consulta = (consulta or '').strip()
     if not consulta:
         return []
     url = 'https://html.duckduckgo.com/html/?q=' + urllib.parse.quote_plus(consulta)
     pagina = _abrir_url(url).decode('utf-8', errors='replace')
+    if 'anomaly-modal' in pagina or 'challenge-form' in pagina or 'anomaly.js' in pagina:
+        if avisar:
+            avisar('DuckDuckGo pediu verificação antirrobô. Consultando a Wikipédia em português…')
+        return _buscar_wikipedia(consulta, limite)
     resultados = []
     ancoras = list(re.finditer(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', pagina, flags=re.I | re.S))
     for i, m in enumerate(ancoras):

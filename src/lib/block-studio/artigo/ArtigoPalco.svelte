@@ -211,10 +211,22 @@
     </div>
 
     <div class="artigo-palco-acoes">
-      {#if uiArtigo.passoPreview > 0}
-        <button type="button" onclick={() => (uiArtigo.passoPreview = 0)}>
-          {en ? 'Edit areas' : 'Editar áreas'}
-        </button>
+      {#if dados.paginas.length > 0}
+        {#if uiArtigo.passoPreview > 0 || uiArtigo.modoPreview}
+          <button
+            type="button"
+            onclick={() => {
+              uiArtigo.passoPreview = 0;
+              uiArtigo.modoPreview = false;
+            }}
+          >
+            {en ? 'Edit areas' : 'Editar áreas'}
+          </button>
+        {:else}
+          <button type="button" onclick={() => (uiArtigo.modoPreview = true)}>
+            {en ? 'Preview' : 'Prévia'}
+          </button>
+        {/if}
       {/if}
       {#if uiArtigo.editandoDestaqueId}
         <button type="button" onclick={() => (uiArtigo.editandoDestaqueId = null)}>
@@ -225,7 +237,7 @@
   </div>
 
   <div class="artigo-palco-area">
-    {#if uiArtigo.passoPreview > 0 && dados.paginas.length > 0}
+    {#if (uiArtigo.passoPreview > 0 || uiArtigo.modoPreview) && dados.paginas.length > 0}
       <div class="artigo-palco-previa">
         <Artigo {dados} {projeto} etapa={uiArtigo.passoPreview} />
       </div>

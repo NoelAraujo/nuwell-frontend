@@ -2,7 +2,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { assert, aguardarCondicao, abrirMesa } from './grupo.mjs';
-import { aguardarAssentar } from '../aguardar.mjs';
+import { aguardarAssentar } from '../lib/aguardar.mjs';
 import { EVIDENCIAS, preparar } from './fundos-comum.mjs';
 
 export async function sangria(grupo, cenarios) {

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 // O systemd-run não repassa variáveis de ambiente: as capturas ficam sempre nesta pasta, para quem quiser olhá-las.
 const SAIDA = join(tmpdir(), 'nuwell-cena3d-capturas');

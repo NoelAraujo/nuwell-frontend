@@ -1,7 +1,7 @@
 // Caso do grupo palco (veio de scripts/listaFonte-browser.test.mjs).
 import assert from 'node:assert/strict';
 import { abrirMesa } from './grupo.mjs';
-import { aguardarCondicao, aguardarFontes } from '../aguardar.mjs';
+import { aguardarCondicao, aguardarFontes } from '../lib/aguardar.mjs';
 
 const lista = (id) => ({ i: id, T: 'lista', d: { itens: ['Primeiro item', 'Segundo item'] } });
 const texto = (id) => ({ i: id, T: 'texto', d: { texto: 'Um parágrafo curto.' } });

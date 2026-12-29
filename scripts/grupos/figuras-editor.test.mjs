@@ -221,13 +221,34 @@ grupo.caso('Inserir → catálogo → Figura cria a figura vazia com "Substituir
       });
     await page.locator('#slide-inserir-trigger').click();
     const catalogo = page.locator('.block-catalog-palette');
+    const cartoes = catalogo.locator('.palette-grid .palette-card');
+    await cartoes.first().waitFor();
+    const medir = () => cartoes.evaluateAll((itens) => itens.map((item) => item.offsetHeight));
+    const alturasCatalogo = await medir();
+    assert.ok(alturasCatalogo.length > 3);
+    assert.equal(new Set(alturasCatalogo).size, 1, 'todos os cartões do catálogo devem ter a mesma altura');
+    await catalogo.getByRole('tab', { name: 'Texto' }).click();
+    assert.deepEqual([...new Set(await medir())], [alturasCatalogo[0]]);
+    await catalogo.getByLabel('Buscar bloco').fill('Figura');
+    assert.deepEqual([...new Set(await medir())], [alturasCatalogo[0]]);
+    await catalogo.getByRole('tab', { name: 'Todos' }).click();
     await catalogo
       .locator('.palette-card')
       .filter({ has: page.locator('.palette-card-name', { hasText: /^Figura$/ }) })
       .first()
       .click();
-    // Figura abre a segunda etapa: imagem, TikZ ou Mermaid.
-    await catalogo.getByRole('button', { name: 'Imagem', exact: true }).click();
+    // Figura abre a segunda etapa: imagem, URL, TikZ ou Mermaid.
+    const alturas = await catalogo.locator('.origem-figura .palette-card').evaluateAll((opcoes) =>
+      opcoes.map((opcao) => opcao.offsetHeight),
+    );
+    assert.equal(alturas.length, 4);
+    assert.equal(new Set(alturas).size, 1, 'Imagem, URL, TikZ e Mermaid devem ter a mesma altura');
+    const descricoes = await catalogo
+      .locator('.origem-figura .palette-card .palette-card-desc')
+      .evaluateAll((itens) => itens.map((item) => item.textContent?.trim() ?? ''));
+    assert.equal(descricoes.length, 4, 'Imagem, URL, TikZ e Mermaid devem ter descrição');
+    assert.ok(descricoes.every((texto) => texto.length > 0));
+    await catalogo.getByRole('button', { name: /^Imagem\b/ }).click();
     await catalogo.waitFor({ state: 'detached' });
     assert.equal((await figuras()).length, 0, 'escolher no catálogo ainda não cria o bloco');
     await page.locator('#main-preview .deck-slide').click({ position: { x: 200, y: 200 } });
@@ -241,6 +262,36 @@ grupo.caso('Inserir → catálogo → Figura cria a figura vazia com "Substituir
     const quadro = page.locator(`#main-preview [data-block="${nova.id}"] .figure-media--vazia`);
     await quadro.waitFor();
     assert.match(await quadro.innerText(), /Substituir imagem/);
+
+    // Atividade interativa, Cronômetro e Dispositivo também abrem subtelas com cartões uniformes e criam o subtipo escolhido.
+    const verificarSubtela = async (nomeCard, qtdEsperada, nomeSubopcao, tipoEsperado, campo, valorEsperado) => {
+      await page.locator('#slide-inserir-trigger').click();
+      await catalogo.locator('.palette-grid .palette-card').first().waitFor();
+      await catalogo
+        .locator('.palette-card')
+        .filter({ has: page.locator('.palette-card-name', { hasText: nomeCard }) })
+        .first()
+        .click();
+      const opcoes = catalogo.locator('.origem-figura .palette-card');
+      await opcoes.first().waitFor();
+      const hs = await opcoes.evaluateAll((els) => els.map((el) => el.offsetHeight));
+      assert.equal(hs.length, qtdEsperada, `${nomeCard} deve exibir ${qtdEsperada} subopções`);
+      assert.equal(new Set(hs).size, 1, `todas as subopções de ${nomeCard} devem ter a mesma altura`);
+      await catalogo.getByRole('button', { name: nomeSubopcao }).click();
+      await catalogo.waitFor({ state: 'detached' });
+      await page.locator('#main-preview .deck-slide').click({ position: { x: 320, y: 260 } });
+      await aguardarCondicao(
+        page,
+        async ([t, c, v]) => {
+          const { editor } = await import('/src/lib/state/editor.svelte.ts');
+          return editor.slide.blocks.some((b) => b.type === t && b.data[c] === v);
+        },
+        [tipoEsperado, campo, valorEsperado],
+      );
+    };
+    await verificarSubtela(/^Atividade interativa$/, 4, /^Votação\b/, 'atividade', 'modalidade', 'votacao');
+    await verificarSubtela(/^Cronômetro$/, 2, /^Relógio ao vivo\b/, 'relogio', 'modo', 'relogio');
+    await verificarSubtela(/^Dispositivo$/, 4, /^Notebook\b/, 'dispositivo', 'aparelho', 'notebook');
     assert.deepEqual(erros, []);
   }),
 );

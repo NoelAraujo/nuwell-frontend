@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { criarGrupo, assert } from './grupo.mjs';
 import { naBancada } from './tikz-bancada.mjs';
-import { ensureTikzCore } from '../tikz-test-fixture.mjs';
+import { ensureTikzCore } from '../lib/tikz-test-fixture.mjs';
 
 const grupo = criarGrupo('tikz-imagem', {});
 before(ensureTikzCore);
 
-const fixtureImagem = '/scripts/tikz-imagem-browser-fixture.html';
+const fixtureImagem = '/scripts/fixtures/tikz-imagem-browser-fixture.html';
 
 grupo.caso('PNG TikZ, limites, câmera, cache e ciclo WebGL no Chrome', async () => {
   await naBancada(grupo, { deviceScaleFactor: 1 }, async ({ page, origin, erros: pageErrors }) => {
@@ -244,7 +244,7 @@ grupo.caso('PNG TikZ, limites, câmera, cache e ciclo WebGL no Chrome', async ()
 
 grupo.caso('rótulos KaTeX e texto são compostos em PNG sem contaminação do canvas', async () => {
   await naBancada(grupo, {}, async ({ page, origin, erros: errors }) => {
-    await page.goto(origin + '/scripts/tikz-rotulos-canvas-fixture.html', { waitUntil: 'networkidle' });
+    await page.goto(origin + '/scripts/fixtures/tikz-rotulos-canvas-fixture.html', { waitUntil: 'networkidle' });
     const result = await page.evaluate(() => ({ png: window.png, svg: window.svg, resultado: window.resultado }));
     assert.match(result.png, /^data:image\/png;base64,/);
     assert.match(result.svg, /<defs><style>[\s\S]*\.katex/);
@@ -292,7 +292,7 @@ grupo.caso('compilação própria lazy, figura 3D, fallback TeX e interrupção 
   await naBancada(grupo, {}, async ({ page, origin, erros: errors }) => {
     const requests = [];
     page.on('request', (request) => requests.push(new URL(request.url()).pathname));
-    await page.goto(origin + '/scripts/tikz-proprio-fixture.html');
+    await page.goto(origin + '/scripts/fixtures/tikz-proprio-fixture.html');
     await page.locator('#status').waitFor();
     const runtimeRequested = () => requests.some((path) => /tikz-core|worker\.ts|worker\.js|tikzjax/i.test(path));
     assert.equal(runtimeRequested(), false, 'a fixture vazia não deve carregar runtimes TikZ');

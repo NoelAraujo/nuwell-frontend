@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { zipSync, unzipSync } from 'fflate';
 import { abrirPastaDeProjetos } from '../../vite/projetos.ts';
 import { parsear } from '../../src/lib/deck/ndjson.ts';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 test('imagem real: decode, upload, leitura cover/foco, cópia, renomeação e pacote', { timeout: 60000 }, async () => {
   const root = await raizDaSessao();

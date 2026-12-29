@@ -9,8 +9,8 @@ import assert from 'node:assert/strict';
 import { mkdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { abrir } from '../../src/lib/deck/ndjson.ts';
-import { aguardarCondicao } from '../aguardar.mjs';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { aguardarCondicao } from '../lib/aguardar.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 // `aguardarAssentar` nunca veria zero animações no editor: a entrada da estrutura
 // (`fill: both`) e os esqueletos das miniaturas ficam em document.getAnimations().

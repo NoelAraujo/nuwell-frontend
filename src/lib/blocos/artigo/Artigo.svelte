@@ -416,21 +416,11 @@
   function aoFalharImagem(paginaId: string) {
     erroImagem = { ...erroImagem, [paginaId]: true };
   }
+
+  const dispositivoAtivo = $derived(dados.dispositivo && dados.dispositivo !== 'nenhum' ? dados.dispositivo : null);
 </script>
 
-<div
-  bind:this={palcoEl}
-  class="artigo-palco {dados.estilo}"
-  class:focado={focadoEfetivo}
-  class:estatico
-  data-entorno={dados.entorno}
-  data-ativo={ativo ? 'true' : 'false'}
-  style:--artigo-desfoque="{dados.desfoque}px"
-  style:--artigo-rx={rxHolofote}
-  style:--artigo-ry={ryHolofote}
-  role="region"
-  aria-label={dados.titulo || 'Artigo com destaques'}
->
+{#snippet conteudoTela()}
   {#if !paginaAtiva || !urlPagina || imagemFalhou}
     <div class="artigo-vazio">
       <div class="artigo-vazio-folha">
@@ -574,11 +564,62 @@
       </div>
     {/if}
   {/if}
+{/snippet}
+
+<div
+  class="artigo-palco {dados.estilo}"
+  class:focado={focadoEfetivo}
+  class:estatico
+  class:com-dispositivo={Boolean(dispositivoAtivo)}
+  data-entorno={dados.entorno}
+  data-dispositivo={dados.dispositivo}
+  data-ativo={ativo ? 'true' : 'false'}
+  style:--artigo-desfoque="{dados.desfoque}px"
+  style:--artigo-rx={rxHolofote}
+  style:--artigo-ry={ryHolofote}
+  role="region"
+  aria-label={dados.titulo || 'Artigo com destaques'}
+>
+  {#if dispositivoAtivo === 'notebook'}
+    <div class="artigo-dispositivo" data-dispositivo="notebook">
+      <div class="artigo-notebook-tampa">
+        <span class="artigo-dispositivo-camera" aria-hidden="true"></span>
+        <div bind:this={palcoEl} class="artigo-tela">
+          {@render conteudoTela()}
+        </div>
+      </div>
+      <div class="artigo-notebook-base" aria-hidden="true">
+        <span class="artigo-notebook-entalhe"></span>
+      </div>
+    </div>
+  {:else if dispositivoAtivo}
+    <div class="artigo-dispositivo" data-dispositivo={dispositivoAtivo}>
+      {#if dispositivoAtivo === 'celular'}
+        <span class="artigo-dispositivo-ilha" aria-hidden="true"></span>
+      {:else}
+        <span class="artigo-dispositivo-camera" aria-hidden="true"></span>
+      {/if}
+      <div bind:this={palcoEl} class="artigo-tela">
+        {@render conteudoTela()}
+      </div>
+      {#if dispositivoAtivo === 'celular'}
+        <span class="artigo-dispositivo-barra" aria-hidden="true"></span>
+      {/if}
+    </div>
+  {:else}
+    <div bind:this={palcoEl} class="artigo-tela artigo-tela--cheia">
+      {@render conteudoTela()}
+    </div>
+  {/if}
 </div>
 
 <style>
   .artigo-palco {
     position: relative;
+    container-type: size;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
     height: 100%;
     min-width: 0;
@@ -588,6 +629,168 @@
     --artigo-t: 950ms;
     --artigo-curva: cubic-bezier(0.16, 1, 0.3, 1);
     --artigo-desfoque: 5px;
+  }
+
+  .artigo-tela {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .artigo-tela--cheia {
+    border-radius: inherit;
+  }
+
+  /* Molduras de dispositivo envolvendo a tela viva do artigo. */
+  .artigo-dispositivo {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .artigo-dispositivo[data-dispositivo='celular'] {
+    height: min(92cqh, calc(86cqw * 19.2 / 9));
+    aspect-ratio: 9 / 19.2;
+    padding: clamp(6px, 1.5cqh, 13px);
+    border-radius: clamp(22px, 5.2cqh, 42px);
+    background: linear-gradient(155deg, #2d333d 0%, #16191f 52%, #0d0f14 100%);
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.16),
+      inset 0 0 0 3px rgb(0 0 0 / 0.55),
+      0 18px 42px rgb(6 10 18 / 0.36),
+      0 4px 12px rgb(6 10 18 / 0.22);
+  }
+  .artigo-dispositivo[data-dispositivo='celular'] > .artigo-tela {
+    border-radius: clamp(16px, 3.8cqh, 31px);
+    background: #f8fafc;
+  }
+  .artigo-dispositivo-ilha {
+    position: absolute;
+    top: clamp(11px, 2.5cqh, 21px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: var(--layer-artigo-5);
+    width: 28%;
+    height: clamp(7px, 1.7cqh, 14px);
+    border-radius: 999px;
+    background: #0b0d11;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    pointer-events: none;
+  }
+  .artigo-dispositivo-barra {
+    position: absolute;
+    bottom: clamp(10px, 2.1cqh, 18px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: var(--layer-artigo-5);
+    width: 34%;
+    height: clamp(3px, 0.55cqh, 5px);
+    border-radius: 999px;
+    background: rgb(15 23 42 / 0.36);
+    pointer-events: none;
+  }
+
+  .artigo-dispositivo[data-dispositivo='tablet'],
+  .artigo-dispositivo[data-dispositivo='tablet-paisagem'] {
+    padding: clamp(9px, 2.2cqh, 18px);
+    border-radius: clamp(16px, 3.4cqh, 28px);
+    background: linear-gradient(155deg, #2b303a 0%, #15181e 55%, #0c0e13 100%);
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.16),
+      inset 0 0 0 3px rgb(0 0 0 / 0.5),
+      0 20px 46px rgb(6 10 18 / 0.34),
+      0 4px 12px rgb(6 10 18 / 0.2);
+  }
+  .artigo-dispositivo[data-dispositivo='tablet'] {
+    height: min(92cqh, calc(88cqw * 4 / 3));
+    aspect-ratio: 3 / 4;
+  }
+  .artigo-dispositivo[data-dispositivo='tablet-paisagem'] {
+    width: min(90cqw, calc(90cqh * 4 / 3));
+    aspect-ratio: 4 / 3;
+  }
+  .artigo-dispositivo[data-dispositivo='tablet'] > .artigo-tela,
+  .artigo-dispositivo[data-dispositivo='tablet-paisagem'] > .artigo-tela {
+    border-radius: clamp(8px, 1.5cqh, 14px);
+    background: #f8fafc;
+  }
+  .artigo-dispositivo[data-dispositivo='tablet'] > .artigo-dispositivo-camera,
+  .artigo-dispositivo[data-dispositivo='tablet-paisagem'] > .artigo-dispositivo-camera {
+    position: absolute;
+    top: clamp(3px, 0.75cqh, 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: clamp(4px, 0.75cqh, 6px);
+    height: clamp(4px, 0.75cqh, 6px);
+    border-radius: 999px;
+    background: #334155;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+    pointer-events: none;
+  }
+
+  .artigo-dispositivo[data-dispositivo='notebook'] {
+    width: min(82cqw, calc(78cqh * 16 / 10));
+    gap: 0;
+    filter: drop-shadow(0 18px 34px rgb(6 10 18 / 0.34));
+  }
+  .artigo-notebook-tampa {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    padding: clamp(8px, 1.8cqh, 15px) clamp(8px, 1.8cqh, 15px) clamp(10px, 2.2cqh, 18px);
+    border-radius: clamp(10px, 2cqh, 18px) clamp(10px, 2cqh, 18px) 3px 3px;
+    background: linear-gradient(160deg, #272c35 0%, #13161c 58%, #0b0d12 100%);
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.14),
+      inset 0 0 0 3px rgb(0 0 0 / 0.5);
+  }
+  .artigo-notebook-tampa > .artigo-dispositivo-camera {
+    position: absolute;
+    top: clamp(3px, 0.65cqh, 5px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: clamp(4px, 0.65cqh, 5px);
+    height: clamp(4px, 0.65cqh, 5px);
+    border-radius: 999px;
+    background: #334155;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+    pointer-events: none;
+  }
+  .artigo-notebook-tampa > .artigo-tela {
+    border-radius: clamp(4px, 0.7cqh, 7px);
+    background: #f8fafc;
+  }
+  .artigo-notebook-base {
+    position: relative;
+    width: 114%;
+    height: clamp(10px, 2.4cqh, 18px);
+    border-radius: 2px 2px clamp(8px, 1.8cqh, 14px) clamp(8px, 1.8cqh, 14px);
+    background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 46%, #94a3b8 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.75),
+      inset 0 -2px 3px rgb(15 23 42 / 0.25);
+  }
+  .artigo-notebook-entalhe {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 14%;
+    height: 40%;
+    border-radius: 0 0 6px 6px;
+    background: linear-gradient(180deg, #94a3b8, #cbd5e1);
+  }
+
+  .artigo-palco.com-dispositivo .artigo-base {
+    box-shadow: 0 4px 16px #00000018;
   }
 
   .artigo-palco.estatico,

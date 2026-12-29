@@ -6,7 +6,7 @@ import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 // Páginas reais `/stats` e `/status`, servidas pelo Vite de desenvolvimento.
 // A API é simulada com `context.route`: os componentes e o CSS são os de

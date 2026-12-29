@@ -342,6 +342,43 @@
   padding-top: 0.65em;
 }
 
+/* Elevada com divisor (cartão elevado com ponto colorido e cabeçalho separado por filete). */
+.d-box[data-box-visual='elevada'] {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: max(1px, 0.04em) solid color-mix(in srgb, var(--caixa-cor) 18%, var(--line));
+  border-radius: 12px;
+  background: var(--caixa-papel);
+  box-shadow:
+    0 10px 26px color-mix(in srgb, var(--deck-ink) 8%, transparent),
+    0 2px 6px color-mix(in srgb, var(--deck-ink) 4%, transparent);
+  overflow: hidden;
+}
+.d-box[data-box-visual='elevada'] > h2 {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.5em 0.78em;
+  border-bottom: max(1px, 0.04em) solid color-mix(in srgb, var(--caixa-cor) 14%, var(--line-soft));
+  color: var(--deck-ink);
+  font-size: calc(var(--deck-font-subtitulo) * 0.88);
+}
+.d-box[data-box-visual='elevada'] > h2::before {
+  content: '';
+  width: 0.48em;
+  height: 0.48em;
+  border-radius: 999px;
+  background: var(--caixa-cor);
+  flex: none;
+}
+.d-box[data-box-visual='elevada'] > .caixa-corpo {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0.65em 0.78em;
+}
+
 /* Régua superior pesada (estilo revista / Nature). */
 .d-box[data-box-visual='regua'] {
   display: flex;

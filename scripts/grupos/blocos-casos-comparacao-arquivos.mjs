@@ -8,7 +8,7 @@ import { mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { criarDadosComparacao } from '../../src/lib/blocos/comparacao/modelo.ts';
 import { paraNDJSON, abrir } from '../../src/lib/deck/ndjson.ts';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 test(
   'comparação: raster real, API, falha/retry, cancelamento e reabertura em projeto temporário',

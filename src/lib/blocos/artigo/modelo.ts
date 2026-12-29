@@ -3,6 +3,7 @@ import { ESQUEMA_DADOS_ARTIGO } from './esquema.ts';
 import { PADROES_ARTIGO } from './constantes.ts';
 
 export {
+  DISPOSITIVOS_ARTIGO,
   ENTORNOS_ARTIGO,
   ESTILOS_DESTAQUE_ARTIGO,
   LIMITES_ARTIGO,
@@ -14,6 +15,8 @@ export {
 /** Contrato persistente do bloco Artigo. Puro: sem DOM, Svelte ou estado de reprodução. */
 
 export type EstiloDestaqueArtigo = 'lente' | 'marcador' | 'recortado' | 'dossie';
+
+export type DispositivoArtigo = 'nenhum' | 'celular' | 'tablet' | 'tablet-paisagem' | 'notebook';
 
 export type EntornoArtigo =
   | 'transparente'
@@ -75,6 +78,7 @@ export interface DadosArtigo {
   destaques: DestaqueArtigo[];
   estilo: EstiloDestaqueArtigo;
   entorno: EntornoArtigo;
+  dispositivo: DispositivoArtigo;
   zoom: number;
   desfoque: number;
   porEtapas: boolean;
@@ -87,6 +91,7 @@ export function criarDadosArtigo(): DadosArtigo {
     destaques: [],
     estilo: PADROES_ARTIGO.estilo,
     entorno: PADROES_ARTIGO.entorno,
+    dispositivo: PADROES_ARTIGO.dispositivo,
     zoom: PADROES_ARTIGO.zoom,
     desfoque: PADROES_ARTIGO.desfoque,
     porEtapas: PADROES_ARTIGO.porEtapas,

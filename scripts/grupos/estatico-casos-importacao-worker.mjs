@@ -9,9 +9,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrirNavegador } from '../sessao-de-teste.mjs';
+import { abrirNavegador } from '../lib/sessao-de-teste.mjs';
 import { strToU8, zipSync } from 'fflate';
-import { distEstatico, servidorEstatico } from '../site-estatico.mjs';
+import { distEstatico, servidorEstatico } from '../ferramentas/site-estatico.mjs';
 
 // Teste de navegador do Worker de importação: um PPTX sintético grande é
 // convertido fora da thread principal. Medimos os quadros de requestAnimationFrame

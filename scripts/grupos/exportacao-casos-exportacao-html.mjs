@@ -10,7 +10,7 @@ import test from 'node:test';
 import { detectarRecursosHtml } from '../../src/lib/exportacao/htmlRecursos.ts';
 import { gerarHtmlApresentacao } from '../../src/lib/exportacao/gerarHtmlApresentacao.ts';
 import { DEFAULT_ANIMATION_SETTINGS } from '../../src/lib/slides/presentationMotionConfig.ts';
-import { abrirNavegador } from '../sessao-de-teste.mjs';
+import { abrirNavegador } from '../lib/sessao-de-teste.mjs';
 
 const SCRIPTS = {
   nucleo: fs.readFileSync(new URL('../../src/lib/exportacao/player/nucleo.js', import.meta.url), 'utf8'),

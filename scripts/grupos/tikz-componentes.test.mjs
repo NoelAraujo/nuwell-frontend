@@ -4,9 +4,9 @@ import { before } from 'node:test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { criarGrupo, assert } from './grupo.mjs';
-import { aguardarAssentar } from '../aguardar.mjs';
+import { aguardarAssentar } from '../lib/aguardar.mjs';
 import { naBancada } from './tikz-bancada.mjs';
-import { ensureTikzCore } from '../tikz-test-fixture.mjs';
+import { ensureTikzCore } from '../lib/tikz-test-fixture.mjs';
 
 const grupo = criarGrupo('tikz-componentes', {});
 before(ensureTikzCore);

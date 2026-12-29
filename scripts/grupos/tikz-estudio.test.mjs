@@ -369,7 +369,7 @@ grupo.caso('estúdio TikZ edita geometria no diálogo real e preserva o document
     await studio.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await dialog.waitFor({ state: 'detached' });
     assert.deepEqual(await deckData('fallback'), snapshot);
-    assert.ok((await readFile(root + 'scripts/figure-fullscreen-browser.mjs', 'utf8')).includes('PresentationDialog'));
+    assert.ok((await readFile(root + 'scripts/browser/figure-fullscreen-browser.mjs', 'utf8')).includes('PresentationDialog'));
 
     // Copiar slide: o modelo da cópia é independente do original.
     const copia = await page.evaluate(() => {

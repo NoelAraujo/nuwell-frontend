@@ -6,8 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { aguardarAssentar } from '../aguardar.mjs';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { aguardarAssentar } from '../lib/aguardar.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 // Três listas de tamanhos e alturas diferentes, como as desenhadas em "Meu Rascunho".
 const LIVRES = [

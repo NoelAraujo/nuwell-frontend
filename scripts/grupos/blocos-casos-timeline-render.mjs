@@ -6,8 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { aguardarAssentar, aguardarCondicao, aguardarFontes } from '../aguardar.mjs';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { aguardarAssentar, aguardarCondicao, aguardarFontes } from '../lib/aguardar.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 const eventos = [
   { quando: '1957', titulo: '\\textbf{Primeiro satélite}', texto: 'A órbita satisfaz $v^2 = GM/r$.' },

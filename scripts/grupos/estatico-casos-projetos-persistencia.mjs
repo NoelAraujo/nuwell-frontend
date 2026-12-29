@@ -8,9 +8,9 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
-import { abrirNavegador } from '../sessao-de-teste.mjs';
-import { aguardarCondicao } from '../aguardar.mjs';
-import { distEstatico } from '../site-estatico.mjs';
+import { abrirNavegador } from '../lib/sessao-de-teste.mjs';
+import { aguardarCondicao } from '../lib/aguardar.mjs';
+import { distEstatico } from '../ferramentas/site-estatico.mjs';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',

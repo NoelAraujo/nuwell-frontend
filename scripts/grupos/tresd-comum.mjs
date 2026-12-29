@@ -1,7 +1,7 @@
 // Apoio dos grupos 3D (ver tresd.test.mjs e tresd-blocos.test.mjs).
 import { basename, dirname } from 'node:path';
 import { chromium } from 'playwright';
-import { aguardarCondicao } from '../aguardar.mjs';
+import { aguardarCondicao } from '../lib/aguardar.mjs';
 
 // grupo.mjs abre o Chrome sem as opções de GPU que os testes 3D originais usam: acrescenta aqui.
 const lancar = chromium.launch.bind(chromium);

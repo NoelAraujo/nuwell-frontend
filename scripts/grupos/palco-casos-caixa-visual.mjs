@@ -1,7 +1,7 @@
 // Caso do grupo palco (veio de scripts/caixa-visual-browser.test.mjs).
 import assert from 'node:assert/strict';
 import { VISUAIS_CAIXA } from '../../src/lib/blocos/caixa/visual.ts';
-import { aguardarCondicao } from '../aguardar.mjs';
+import { aguardarCondicao } from '../lib/aguardar.mjs';
 
 // Moldura é o padrão; sublinhado e sombra dura são escolhas do estúdio, gravadas em `visual`.
 const records = [
@@ -115,13 +115,14 @@ export function registrar(caso, _grupo) {
     await dialog.waitFor();
     await dialog.locator('.studio-picker-trigger').click();
     await dialog.locator('[data-module-tool="boxStyle"], [data-options-open="boxStyle"]').click();
-    const escolhas = dialog.locator('button[data-choice=visual]');
-    assert.deepEqual((await escolhas.evaluateAll((botoes) => botoes.map((b) => b.dataset.v))).sort(), [...VISUAIS_CAIXA].sort());
-    assert.equal(
-      await dialog.locator('button[data-choice=visual][aria-pressed=true]').getAttribute('data-v'),
-      'moldura',
+    const seletorVisual = dialog.locator('select[data-k=visual]');
+    assert.deepEqual(
+      (await seletorVisual.locator('option').evaluateAll((opcoes) => opcoes.map((o) => o.value))).sort(),
+      [...VISUAIS_CAIXA].sort(),
     );
-    await dialog.locator('button[data-choice=visual][data-v=sombra]').click();
+    assert.equal(await seletorVisual.inputValue(), 'moldura');
+    await seletorVisual.selectOption('elevada');
+    await seletorVisual.selectOption('sombra');
     await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
     // Aplicar não fecha mais o estúdio (ajustes em série): fechar por Cancelar, que não desfaz o aplicado.
     await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();

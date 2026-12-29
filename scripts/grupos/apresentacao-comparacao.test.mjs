@@ -4,7 +4,7 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { criarGrupoIsolado, cenariosDe } from './diagramas-base.mjs';
 import { assert, aguardarCondicao, abrirMesa } from './grupo.mjs';
-import { aguardarAssentar } from '../aguardar.mjs';
+import { aguardarAssentar } from '../lib/aguardar.mjs';
 import { criarDadosComparacao } from '../../src/lib/blocos/comparacao/modelo.ts';
 
 // Pausas de AUSÊNCIA: confirmam que o automático NÃO iniciou nesses prazos (a duração é 1 s).

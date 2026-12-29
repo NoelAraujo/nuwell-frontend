@@ -1,4 +1,12 @@
-import type { EntornoArtigo, EstiloDestaqueArtigo } from './modelo.ts';
+import type { DispositivoArtigo, EntornoArtigo, EstiloDestaqueArtigo } from './modelo.ts';
+
+export const DISPOSITIVOS_ARTIGO: readonly DispositivoArtigo[] = [
+  'nenhum',
+  'celular',
+  'tablet',
+  'tablet-paisagem',
+  'notebook',
+];
 
 export const ESTILOS_DESTAQUE_ARTIGO: readonly EstiloDestaqueArtigo[] = [
   'lente',
@@ -43,6 +51,7 @@ export const LIMITES_ARTIGO = {
 export const PADROES_ARTIGO = {
   estilo: 'lente' as EstiloDestaqueArtigo,
   entorno: 'transparente' as EntornoArtigo,
+  dispositivo: 'nenhum' as DispositivoArtigo,
   zoom: 1,
   desfoque: 5,
   porEtapas: true,

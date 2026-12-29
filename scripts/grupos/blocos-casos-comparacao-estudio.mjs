@@ -8,7 +8,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { criarDadosComparacao } from '../../src/lib/blocos/comparacao/modelo.ts';
 import { paraNDJSON } from '../../src/lib/deck/ndjson.ts';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 const espera = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function launchBrowser() {

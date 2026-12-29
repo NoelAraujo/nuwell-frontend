@@ -556,6 +556,7 @@ const mensagens: Catálogo = {
   'opt.boxCorners': ['Cantoneiras', 'Corner brackets'],
   'opt.boxTonal': ['Tonal', 'Tonal card'],
   'opt.boxPill': ['Cápsula', 'Pill badge'],
+  'opt.boxElevated': ['Elevada com divisor', 'Elevated with divider'],
   'opt.boxTopRule': ['Régua superior', 'Top rule'],
   'field.alignment': ['Alinhamento', 'Alignment'],
   'field.verticalAlignment': ['Alinhamento vertical', 'Vertical alignment'],

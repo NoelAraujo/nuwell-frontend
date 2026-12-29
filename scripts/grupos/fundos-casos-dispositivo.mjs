@@ -2,7 +2,7 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { assert, aguardarCondicao } from './grupo.mjs';
-import { aguardarAssentar } from '../aguardar.mjs';
+import { aguardarAssentar } from '../lib/aguardar.mjs';
 import { EVIDENCIAS, preparar } from './fundos-comum.mjs';
 
 export async function estudioDoDispositivo(grupo, cenarios) {

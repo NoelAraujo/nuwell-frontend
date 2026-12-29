@@ -180,7 +180,8 @@ OPCOES += [
        _C + 'Visual', valores={
            'moldura': 'moldura', 'sublinhado': 'sublinhado', 'sombra': 'sombra',
            'faixa': 'faixa', 'cantoneiras': 'cantoneiras', 'tonal': 'tonal',
-           'capsula': 'capsula', 'regua': 'regua',
+           'capsula': 'capsula', 'elevada': 'elevada', 'elevada com divisor': 'elevada',
+           'regua': 'regua',
        }),
     _cor('caixa', 'fundo', 'cor de fundo da caixa', 'aparencia.corFundo',
          ['fundo da caixa', 'fundo na caixa', 'cor de fundo da caixa', 'cor do fundo da caixa'],

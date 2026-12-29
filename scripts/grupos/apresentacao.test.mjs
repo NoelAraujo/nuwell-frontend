@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { criarGrupoIsolado, cenariosDe } from './diagramas-base.mjs';
 import { assert, aguardarCondicao } from './grupo.mjs';
-import { aguardarAssentar } from '../aguardar.mjs';
+import { aguardarAssentar } from '../lib/aguardar.mjs';
 
 const TOLERANCIA_PARIDADE = 0.02;
 

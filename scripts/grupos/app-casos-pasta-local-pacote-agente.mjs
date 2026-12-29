@@ -4,7 +4,7 @@ import '../exigir-limite-memoria.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 test(
   'pasta do computador recebe deck.ndjson e o pacote do agente, sem sobrescrever o que já existe',

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { glbFixture } from '../fixtures/objeto3d.mjs';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 test('GLTFLoader decodifica GLB e compressões locais sem rede externa; cópia via API', { timeout: 90000 }, async () => {
   const root = await raizDaSessao(),

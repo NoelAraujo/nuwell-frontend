@@ -9,10 +9,10 @@ cd "$(dirname "$0")/.."
 export TEST_CONCURRENCY="${TEST_CONCURRENCY:-1}"
 
 unidade=() navegador=() sozinhos=()
-for arquivo in scripts/*.test.mjs; do
+for arquivo in scripts/testes/*.test.mjs; do
   case "$arquivo" in
     # Backend de verdade e salas de colaboração: longos, um por lote.
-    *-real.test.mjs | scripts/colaboracao-*) sozinhos+=("$arquivo") ;;
+    *-real.test.mjs | scripts/testes/colaboracao-*) sozinhos+=("$arquivo") ;;
     *browser*) navegador+=("$arquivo") ;;
     *) unidade+=("$arquivo") ;;
   esac

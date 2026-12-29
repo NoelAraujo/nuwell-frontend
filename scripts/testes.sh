@@ -28,7 +28,7 @@ for argumento in "$@"; do
   if [[ "$argumento" == *browser*.test.mjs ]]; then navegadores=$((navegadores + 1)); fi
 done
 if ((navegadores > 1)); then
-  compartilhado=(--test-global-setup=./scripts/servidor-compartilhado.mjs)
+  compartilhado=(--test-global-setup=./scripts/lib/servidor-compartilhado.mjs)
 fi
 exec bash scripts/teste-memoria-limitada.sh node \
   --import ./scripts/exigir-limite-memoria.mjs --test --test-concurrency="$concorrencia" "${compartilhado[@]}" "$@"

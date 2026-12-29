@@ -196,6 +196,22 @@ class ReplComandos(unittest.TestCase):
         self.assertIn('- MRU', md)
         self.assertIn('- MRUV', md)
 
+    def test_web_usa_wikipedia_quando_duckduckgo_pede_verificacao(self):
+        from harness import recursos
+
+        estado = {}
+        saida = io.StringIO()
+        resposta = '{"query":{"search":[{"title":"Óptica quântica","snippet":"<b>Luz</b> e matéria"}]}}'
+        with mock.patch.object(recursos, '_abrir_url', side_effect=[b'<form id="challenge-form">', resposta.encode()]) as abrir:
+            with redirect_stdout(saida):
+                cli.tratar_comando_slash('/web óptica quântica', None, None, None, None, [], [], estado)
+        self.assertIn('srsearch=%C3%B3ptica+qu%C3%A2ntica', abrir.call_args.args[0])
+        self.assertIn('Wikipédia', saida.getvalue())
+        self.assertIn('próximo pedido', saida.getvalue())
+        self.assertEqual(estado['anexo_nome'], 'web: óptica quântica')
+        self.assertIn('Luz e matéria', estado['anexo'])
+        self.assertIn('https://pt.wikipedia.org/wiki/%C3%93ptica_qu%C3%A2ntica', estado['anexo'])
+
     def test_buscar_na_web_extrai_trecho_e_bloqueia_redirecionamento_privado(self):
         from harness import recursos
 

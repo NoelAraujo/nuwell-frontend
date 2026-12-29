@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, unlink, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { subirEditor, abrirNavegador } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador } from '../lib/sessao-de-teste.mjs';
 
 const root = new URL('../../', import.meta.url).pathname;
 const fixture = `.equacao-corridas-${process.pid}`;

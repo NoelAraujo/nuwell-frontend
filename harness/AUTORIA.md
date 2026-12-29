@@ -1,5 +1,17 @@
 # Autoria de aulas com agentes
 
+## Sugestões no terminal
+
+Na pasta `harness/`, execute `python3 -m pip install -r requirements-cli.txt` e abra
+`python3 -m harness` sem passar um pedido. Digite `Crie uma a` para ver a continuação
+em cinza. **Tab** aceita a sugestão, **Enter** envia e **↑/↓** percorrem o histórico.
+Continue digitando para substituir a sugestão. Com `/anexar`, `/pdf` ou `/salvar`,
+use Tab para completar caminhos.
+
+As sugestões usam o histórico local, o título da apresentação e frases comuns.
+O CLI só envia o pedido ao provedor quando você confirma. Sem `prompt-toolkit`,
+a entrada simples continua disponível com o suporte do readline.
+
 Os padrões em `harness/autoria.py` descrevem como escolher a visualização e distribuir previsão, observação e interpretação. O assistente do editor oferece `padroes_de_autoria`, `criar_experimento` e `revisar_aula`. O experimento usa uma cena do catálogo e recebe do agente as três instruções. A abertura da cena mostra a observação pedida, sem o selo e os rótulos do catálogo, que costumam antecipar a resposta. A revisão aponta situações para conferir e a correção científica exige avaliação humana.
 
 ## Etapas com foco, zoom e fórmulas

@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { chromium } from 'playwright';
-import { aguardarCondicao, aguardarFontes } from '../aguardar.mjs';
-import { editorDeTeste } from '../editor-de-teste.mjs';
+import { aguardarCondicao, aguardarFontes } from '../lib/aguardar.mjs';
+import { editorDeTeste } from '../lib/editor-de-teste.mjs';
 
 /**
  * @param {string} nome nome curto do grupo

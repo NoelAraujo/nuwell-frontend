@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { criarGrupo, assert } from './grupo.mjs';
 import { naBancada, copiarProjeto } from './tikz-bancada.mjs';
-import { ensureTikzCore, tikzProjectText } from '../tikz-test-fixture.mjs';
+import { ensureTikzCore, tikzProjectText } from '../lib/tikz-test-fixture.mjs';
 
 const [, slideTikz, blocoTikz] = tikzProjectText()
   .trim()
@@ -30,7 +30,7 @@ const grupo = criarGrupo('tikz', {
 before(ensureTikzCore);
 
 const capturas = process.env.TIKZ_CAPTURAS || join(tmpdir(), 'tikz-estudio-capturas');
-const fixtureImagem = '/scripts/tikz-imagem-browser-fixture.html';
+const fixtureImagem = '/scripts/fixtures/tikz-imagem-browser-fixture.html';
 
 grupo.caso('TikZ compiles locally in Chrome, including package diagrams, cache and errors', async ({ abrir }) => {
   await abrir('diagrama');

@@ -7,6 +7,7 @@ export const VISUAIS_CAIXA = [
   'cantoneiras',
   'tonal',
   'capsula',
+  'elevada',
   'regua',
 ] as const;
 export type VisualCaixa = (typeof VISUAIS_CAIXA)[number];

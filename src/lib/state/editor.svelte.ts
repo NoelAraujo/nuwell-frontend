@@ -800,13 +800,18 @@ class Editor {
    * Cria um bloco livre no slide ativo com a posição `[x, y, w, h]` informada,
    * sem tocar em `slide.grid`. Blocos `texto` nascem vazios para digitação imediata.
    */
-  criarBlocoLivre(type: BlockType, pos: PosicaoLivre, dados?: Record<string, unknown>): BlockId | null {
+  criarBlocoLivre(
+    type: BlockType,
+    pos: PosicaoLivre,
+    dados?: Record<string, unknown>,
+    opcoes: OpcoesDeBloco = {},
+  ): BlockId | null {
     if (!this.slide) return null;
     const id = idLivre(
       this.slide.blocks.map((bloco) => bloco.id),
       type,
     );
-    const bloco = blocoNovo(type, id, {}, idioma.atual);
+    const bloco = blocoNovo(type, id, opcoes, idioma.atual);
     if (bloco.type === 'texto') {
       bloco.data = { texto: '' };
     } else if (bloco.type === 'dinamico') {
@@ -839,13 +844,13 @@ class Editor {
    * Converte um bloco existente para `novoTipo`, preservando `id`, `pos`, `pinned`,
    * `aparencia` e migrando o texto principal quando aplicável.
    */
-  converterTipoBloco(slideId: number, blockId: BlockId, novoTipo: BlockType): void {
+  converterTipoBloco(slideId: number, blockId: BlockId, novoTipo: BlockType, opcoes?: OpcoesDeBloco): void {
     const slide = this.slides.find((item) => item.id === slideId);
     if (!slide) return;
     const indice = slide.blocks.findIndex((item) => item.id === blockId);
     if (indice < 0) return;
     const bloco = slide.blocks[indice]!;
-    if (bloco.type === novoTipo) return;
+    if (bloco.type === novoTipo && !opcoes) return;
 
     let textoPrincipal: string;
     switch (bloco.type) {
@@ -875,7 +880,7 @@ class Editor {
         break;
     }
 
-    const novo = blocoNovo(novoTipo, bloco.id, {}, idioma.atual);
+    const novo = blocoNovo(novoTipo, bloco.id, opcoes ?? {}, idioma.atual);
     if (textoPrincipal.trim().length > 0) {
       switch (novo.type) {
         case 'titulo':

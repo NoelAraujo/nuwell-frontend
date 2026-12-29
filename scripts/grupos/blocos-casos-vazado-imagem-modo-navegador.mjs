@@ -2,7 +2,7 @@
 // MEMÓRIA: não remover este import. Execute via npm test -- scripts/vazado-imagem-modo-navegador-browser.test.mjs.
 // Site publicado: não há /api/projetos; a imagem do vazado vem do banco do navegador.
 import '../exigir-limite-memoria.mjs';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, rm } from 'node:fs/promises';

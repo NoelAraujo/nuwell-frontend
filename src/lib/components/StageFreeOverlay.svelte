@@ -11,7 +11,7 @@
     registrarRecenteBloco,
   } from './BlockCatalogPalette.svelte';
   import IconeBloco from '../estrutura/IconeBloco.svelte';
-  import { NOME_DO_TIPO } from '../deck/catalogo.ts';
+  import { NOME_DO_TIPO, type OpcoesDeBloco } from '../deck/catalogo.ts';
 
   interface Props {
     preview: HTMLElement | undefined;
@@ -21,7 +21,7 @@
     multiSelectedIds: BlockId[];
     editing?: boolean;
     ondividir: (blockId: BlockId, eixo: 'vertical' | 'horizontal', ratio: number) => void;
-    onconverter: (blockId: BlockId, novoTipo: BlockType) => void;
+    onconverter: (blockId: BlockId, novoTipo: BlockType, opcoes?: OpcoesDeBloco) => void;
     onpin: (blockId: BlockId) => void;
     onconfigurar: (blockId: BlockId) => void;
     onduplicar: (blockId: BlockId, posLivre?: PosicaoLivre) => BlockId | null;
@@ -267,11 +267,11 @@
     paletteAnchor = btnEl;
   }
 
-  function selecionarTipo(novoTipo: BlockType): void {
+  function selecionarTipo(novoTipo: BlockType, opcoes?: OpcoesDeBloco): void {
     paletteAnchor = null;
     recentes = registrarRecenteBloco(novoTipo);
-    if (novoTipo !== block.type) {
-      onconverter(block.id, novoTipo);
+    if (novoTipo !== block.type || opcoes) {
+      onconverter(block.id, novoTipo, opcoes);
     }
   }
 

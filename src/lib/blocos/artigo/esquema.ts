@@ -1,4 +1,5 @@
 import {
+  DISPOSITIVOS_ARTIGO,
   ENTORNOS_ARTIGO,
   ESTILOS_DESTAQUE_ARTIGO,
   LIMITES_ARTIGO as L,
@@ -74,6 +75,7 @@ export const ESQUEMA_DADOS_ARTIGO = {
     },
     estilo: { enum: [...ESTILOS_DESTAQUE_ARTIGO] },
     entorno: { enum: [...ENTORNOS_ARTIGO] },
+    dispositivo: { enum: [...DISPOSITIVOS_ARTIGO] },
     zoom: numero(L.zoomMin, L.zoomMax),
     desfoque: numero(L.desfoqueMin, L.desfoqueMax),
     porEtapas: { type: 'boolean' },

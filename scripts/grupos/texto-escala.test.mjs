@@ -5,7 +5,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { criarGrupo, assert, aguardarCondicao } from './grupo.mjs';
-import { aguardarAssentar } from '../aguardar.mjs';
+import { aguardarAssentar } from '../lib/aguardar.mjs';
 import { abrirLimpo } from './texto-comum.mjs';
 
 const block = (i, T, d) => ({ i, T, d });

@@ -9,8 +9,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { abrirNavegador } from '../sessao-de-teste.mjs';
-import { distEstatico, servidorEstatico, MIME } from '../site-estatico.mjs';
+import { abrirNavegador } from '../lib/sessao-de-teste.mjs';
+import { distEstatico, servidorEstatico, MIME } from '../ferramentas/site-estatico.mjs';
 
 // Ponta a ponta no NAVEGADOR (build estático, IndexedDB, sem backend): cada
 // formato entra pelo diálogo de importação e precisa abrir no editor. As fixtures

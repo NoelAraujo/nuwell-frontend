@@ -3,7 +3,7 @@
 // equacao-legenda e listaLatex. Uma página e um deck; cada cenário é um slide.
 import { criarGrupo, assert, aguardarCondicao, aguardarFontes } from './grupo.mjs';
 import test from 'node:test';
-import { aguardarAssentar } from '../aguardar.mjs';
+import { aguardarAssentar } from '../lib/aguardar.mjs';
 
 const LONG = String.raw`\sum_{k=1}^{n}\frac{\sqrt{a_k^2+b_k^2}}{1+\left|\frac{x_k-y_k}{x_k+y_k}\right|} = \prod_{j=1}^{m}\left(1+\frac{1}{j^2}\right)`;
 const SISTEMA = '\\begin{cases} 2x + y - z = 8 \\\\ -3x - y + 2z = -11 \\\\ -2x + y + 2z = -3 \\end{cases}';

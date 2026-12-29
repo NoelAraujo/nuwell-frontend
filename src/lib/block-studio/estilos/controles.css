@@ -227,6 +227,31 @@ input.studio-switch-input:disabled {
   color: var(--accent);
 }
 
+/* Botões semânticos de Estilo da caixa (Normal / Alerta / Exemplo): ponto e realce na cor da variação. */
+.studio-controls .studio-control-choice > button[data-choice='estilo'] {
+  --tom-caixa: var(--accent);
+}
+.studio-controls .studio-control-choice > button[data-choice='estilo'][data-v='alerta'] {
+  --tom-caixa: var(--danger);
+}
+.studio-controls .studio-control-choice > button[data-choice='estilo'][data-v='exemplo'] {
+  --tom-caixa: var(--success);
+}
+.studio-controls .studio-control-choice > button[data-choice='estilo']::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--tom-caixa);
+  flex: none;
+}
+.studio-controls .studio-control-choice > button[data-choice='estilo'][aria-pressed='true'] {
+  border-color: var(--tom-caixa);
+  background: color-mix(in srgb, var(--tom-caixa) 12%, var(--panel));
+  color: var(--tom-caixa);
+  font-weight: 600;
+}
+
 .studio-controls .studio-control-actions > button.primary {
   border-color: var(--accent);
   background: var(--accent);

@@ -6,8 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { aguardarCondicao } from '../aguardar.mjs';
-import { subirEditor, abrirNavegador, raizDaSessao } from '../sessao-de-teste.mjs';
+import { aguardarCondicao } from '../lib/aguardar.mjs';
+import { subirEditor, abrirNavegador, raizDaSessao } from '../lib/sessao-de-teste.mjs';
 
 // Intervalo que MEDE quantos quadros o aparelho desenha em 1 s (não é espera de efeito).
 const INTERVALO_MEDICAO_QUADROS_MS = 1000;

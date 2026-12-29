@@ -1,17 +1,17 @@
 # Como contribuir
 
-> Antes de propor uma mudança, leia a [visão do projeto](docs/VISAO.md): ela é o critério para decidir o que entra. Ao abrir uma issue ou PR, diga a qual princípio a mudança serve.
+> Antes de propor uma mudança, leia a [visão do projeto](docs/guias/VISAO.md): ela é o critério para decidir o que entra. Ao abrir uma issue ou PR, diga a qual princípio a mudança serve.
 
-Obrigado por querer ajudar. Este projeto é licenciado sob **AGPL-3.0-or-later** ([LICENSE](LICENSE)). Antes do primeiro pull request, leia e aceite o [Acordo de Licença de Contribuição (CLA)](CLA.md): você continua dono do que escreveu e dá ao mantenedor permissão para também licenciar o código sob outros termos. O nome e o logotipo do Nuwell seguem a [política de marca](TRADEMARKS.md).
+Obrigado por querer ajudar. Este projeto é licenciado sob **AGPL-3.0-or-later** ([LICENSE](LICENSE)). Antes do primeiro pull request, leia e aceite o [Acordo de Licença de Contribuição (CLA)](docs/legal/CLA.md): você continua dono do que escreveu e dá ao mantenedor permissão para também licenciar o código sob outros termos. O nome e o logotipo do Nuwell seguem a [política de marca](docs/legal/TRADEMARKS.md).
 
 ## Antes de começar
 
 - Node ≥ 24 (`.nvmrc`), instalação pelo lockfile: `npm ci`.
-- Leia o [README](README.md), o [padrão de código](docs/PADRAO-DE-CODIGO.md) e [docs/TESTES-E-MEMORIA.md](docs/TESTES-E-MEMORIA.md).
+- Leia o [README](README.md), o [padrão de código](docs/guias/PADRAO-DE-CODIGO.md) e [docs/guias/TESTES-E-MEMORIA.md](docs/guias/TESTES-E-MEMORIA.md).
 
 ## Testes: limite de memória obrigatório
 
-Rode **sempre** pelo limitador: `npm test -- scripts/arquivo.test.mjs` ou `./scripts/teste-memoria-limitada.sh <comando>`. Nunca use `node --test` direto nem aumente o teto de 4 GiB. A suíte inteira ainda não cabe no teto: rode por grupos, um de cada vez.
+Rode **sempre** pelo limitador: `npm test -- scripts/testes/arquivo.test.mjs` ou `./scripts/teste-memoria-limitada.sh <comando>`. Nunca use `node --test` direto nem aumente o teto de 4 GiB. A suíte inteira ainda não cabe no teto: rode por grupos, um de cada vez.
 
 ## Fluxo
 

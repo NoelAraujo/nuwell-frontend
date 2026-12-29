@@ -12,17 +12,17 @@ import { criarDadosGrafos } from '../blocos/grafos/modelo.ts';
 // `type` e `data` vão para o arquivo como estão.
 
 import type { Block, BlockId, BlockType } from '../types.ts';
-import { criarDadosAtividade } from '../blocos/atividade/modelo.ts';
+import { criarDadosAtividade, type ModalidadeAtividade } from '../blocos/atividade/modelo.ts';
 import { criarDadosFormas } from '../blocos/formas/modelo.ts';
 import { criarDadosMovimento } from '../blocos/movimento/modelo.ts';
 import { criarDadosTimeline } from '../blocos/timeline/modelo.ts';
 import { criarDadosVideo } from '../blocos/video/modelo.ts';
-import { criarDadosRelogio } from '../blocos/relogio/modelo.ts';
+import { criarDadosRelogio, type ModoRelogio } from '../blocos/relogio/modelo.ts';
 import { criarDadosComparacao } from '../blocos/comparacao/modelo.ts';
 import { criarDadosDinamico } from '../blocos/dinamico/modelo.ts';
 import { criarDadosVazado } from '../blocos/vazado/modelo.ts';
 import { criarDadosObjeto3d } from '../blocos/objeto3d/modelo.ts';
-import { criarDadosDispositivo } from '../blocos/dispositivo/modelo.ts';
+import { criarDadosDispositivo, type AparelhoDispositivo } from '../blocos/dispositivo/modelo.ts';
 import { criarDadosArtigo } from '../blocos/artigo/modelo.ts';
 
 /** A ordem do menu do "+" (painel Estrutura). É a mesma ordem do plano. */
@@ -194,6 +194,12 @@ export interface OpcoesDeBloco {
   tikzBibliotecas?: string[];
   /** Fonte Mermaid do bloco `figura` (diagrama renderizado no navegador). */
   mermaid?: string;
+  /** Modalidade inicial do bloco `atividade` (padrão `'quiz'`). */
+  modalidade?: ModalidadeAtividade;
+  /** Modo inicial do bloco `relogio` (padrão `'cronometro'`). */
+  modoRelogio?: ModoRelogio;
+  /** Aparelho inicial do bloco `dispositivo` (padrão `'celular'`). */
+  aparelho?: AparelhoDispositivo;
 }
 
 /**
@@ -253,7 +259,7 @@ export function blocoNovo(
   const ingles = idioma === 'en-US';
   switch (tipo) {
     case 'atividade':
-      return { id, type: 'atividade', data: criarDadosAtividade('quiz', idioma) };
+      return { id, type: 'atividade', data: criarDadosAtividade(opcoes.modalidade ?? 'quiz', idioma) };
     case 'grafos':
       return { id, type: 'grafos', data: criarDadosGrafos() };
     case 'cena3d':
@@ -266,8 +272,14 @@ export function blocoNovo(
       return { id, type: 'timeline', data: criarDadosTimeline(idioma) };
     case 'video':
       return { id, type: 'video', data: criarDadosVideo(idioma) };
-    case 'relogio':
-      return { id, type: 'relogio', data: criarDadosRelogio(idioma) };
+    case 'relogio': {
+      const dados = criarDadosRelogio(idioma);
+      if (opcoes.modoRelogio === 'relogio') {
+        dados.modo = 'relogio';
+        dados.titulo = ingles ? 'Clock' : 'Relógio';
+      }
+      return { id, type: 'relogio', data: dados };
+    }
     case 'objeto3d':
       return { id, type: 'objeto3d', data: criarDadosObjeto3d() };
     case 'comparacao':
@@ -276,8 +288,16 @@ export function blocoNovo(
       return { id, type: 'dinamico', data: criarDadosDinamico(idioma) };
     case 'vazado':
       return { id, type: 'vazado', data: criarDadosVazado(idioma) };
-    case 'dispositivo':
-      return { id, type: 'dispositivo', data: criarDadosDispositivo() };
+    case 'dispositivo': {
+      const dados = criarDadosDispositivo();
+      if (opcoes.aparelho) {
+        dados.aparelho = opcoes.aparelho;
+        if (opcoes.aparelho === 'conjunto') {
+          dados.telas.secundaria = { imagem: '', alt: '', ajuste: dados.telas.principal.ajuste };
+        }
+      }
+      return { id, type: 'dispositivo', data: dados };
+    }
     case 'artigo':
       return { id, type: 'artigo', data: criarDadosArtigo() };
     case 'titulo':

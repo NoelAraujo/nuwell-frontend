@@ -11,6 +11,7 @@ import {
   escolhas,
   nota,
   pilha,
+  seletor,
   seletorAgrupado,
 } from './controlesHtml';
 import {
@@ -260,7 +261,7 @@ export const RENDERIZADORES_FERRAMENTA: Record<string, RenderizadorFerramenta> =
         ['alerta', t('opt.alerta')],
         ['exemplo', t('opt.exemplo')],
       ]),
-      escolhas(t('field.boxVisual'), 'visual', String(d.visual ?? VISUAL_PADRAO_CAIXA), [
+      seletor(t('field.boxVisual'), 'visual', String(d.visual ?? VISUAL_PADRAO_CAIXA), [
         ['moldura', t('opt.boxFrame')],
         ['sublinhado', t('opt.boxUnderline')],
         ['sombra', t('opt.boxShadow')],
@@ -268,6 +269,7 @@ export const RENDERIZADORES_FERRAMENTA: Record<string, RenderizadorFerramenta> =
         ['cantoneiras', t('opt.boxCorners')],
         ['tonal', t('opt.boxTonal')],
         ['capsula', t('opt.boxPill')],
+        ['elevada', t('opt.boxElevated')],
         ['regua', t('opt.boxTopRule')],
       ]),
     ),

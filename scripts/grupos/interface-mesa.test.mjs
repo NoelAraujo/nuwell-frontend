@@ -3,7 +3,7 @@
  * Origem: editor-ux-cabecalho-estrutura, painel-markdown-scroll, mesaHandle, mesaArraste,
  * anotacaoRemoverSlide (scripts/*-browser.test.mjs).
  */
-import { abrirMesaDeSlides, aguardarAssentar, aguardarSalvo } from '../aguardar.mjs';
+import { abrirMesaDeSlides, aguardarAssentar, aguardarSalvo } from '../lib/aguardar.mjs';
 import { criarGrupoDeInterface, assert, aguardarCondicao } from './interface-base.mjs';
 
 const N = 12;

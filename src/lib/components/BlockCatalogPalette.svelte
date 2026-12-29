@@ -46,6 +46,12 @@
   import { tick } from 'svelte';
   import { prepararTikzColado, prepararMermaidColado, type OpcoesDeBloco } from '../deck/catalogo.ts';
   import { DESCRICAO_DO_TIPO, NOME_DO_TIPO } from '../deck/catalogo.ts';
+  import { slugDoTitulo } from '../deck/projetos.ts';
+  import { baseDeArquivo } from '../estrutura/painelEstruturaFigura.ts';
+  import { baixarImagemProjeto } from '../projetos/api.ts';
+  import { autossave } from '../projetos/autossave.svelte.ts';
+  import { pastaLocal } from '../projetos/pastaLocal.svelte.ts';
+  import { editor } from '../state/editor.svelte.ts';
   import Icon from './Icon.svelte';
   import IconeBloco from '../estrutura/IconeBloco.svelte';
 
@@ -63,7 +69,7 @@
     top?: number;
     armedType?: BlockType | null;
     onfigura?: (dados: OpcoesDeBloco) => void;
-    onselect: (type: BlockType) => void;
+    onselect: (type: BlockType, opcoes?: OpcoesDeBloco) => void;
     onclose: () => void;
   }
 
@@ -138,10 +144,42 @@
     return (familia?.tipos ?? []).filter((tipo) => tipo !== 'fonte' && TIPOS_INSERIVEIS.includes(tipo));
   });
 
+  type TipoComSubopcoes = 'figura' | 'atividade' | 'relogio' | 'dispositivo';
+
+  interface SubopcaoCatalogo {
+    id: string;
+    titulo: string;
+    descricao: string;
+    icone: BlockType | 'figura-url' | 'figura-tikz' | 'figura-mermaid';
+    acao: () => void;
+  }
+
+  const RESUMO_SUBOPCOES: Readonly<Record<TipoComSubopcoes, string>> = {
+    figura: 'Imagem, URL, TikZ, Mermaid',
+    atividade: 'Quiz, votação, aberta, grafo',
+    relogio: 'Cronômetro regressivo ou relógio',
+    dispositivo: 'Celular, tablet, notebook, conjunto',
+  };
+
+  const PALAVRAS_SUBOPCOES: Readonly<Record<TipoComSubopcoes, string>> = {
+    figura: 'tikz mermaid imagem url endereco gif',
+    atividade: 'quiz votacao enquete resposta aberta sequencia grafo',
+    relogio: 'relogio cronometro timer hora contagem regressiva',
+    dispositivo: 'celular smartphone tablet notebook computador conjunto',
+  };
+
+  function ehTipoComSubopcoes(tipo: BlockType): tipo is TipoComSubopcoes {
+    return tipo === 'figura' || tipo === 'atividade' || tipo === 'relogio' || tipo === 'dispositivo';
+  }
+
+  function descricaoNoCatalogo(tipo: BlockType): string {
+    return ehTipoComSubopcoes(tipo) ? RESUMO_SUBOPCOES[tipo] : DESCRICAO_DO_TIPO[tipo];
+  }
+
   const itensFiltrados = $derived.by((): readonly BlockType[] => {
     if (!buscaNormalizada) return tiposDaFamilia;
     return TODOS_OS_TIPOS.filter((tipo) => {
-      if (onfigura && tipo === 'figura' && 'tikz mermaid imagem'.includes(buscaNormalizada)) return true;
+      if (ehTipoComSubopcoes(tipo) && PALAVRAS_SUBOPCOES[tipo].includes(buscaNormalizada)) return true;
       const alvo = normalizarTexto(`${NOME_DO_TIPO[tipo]} ${DESCRICAO_DO_TIPO[tipo]} ${tipo}`);
       return alvo.includes(buscaNormalizada);
     });
@@ -209,25 +247,174 @@
     buscaEl?.focus();
   });
 
-  type Etapa = 'catalogo' | 'figura' | 'TikZ' | 'Mermaid';
+  type Etapa = 'catalogo' | 'figura' | 'URL' | 'TikZ' | 'Mermaid' | 'atividade' | 'relogio' | 'dispositivo';
   let etapa = $state<Etapa>('catalogo');
   let codigo = $state('');
+  let enderecoUrl = $state('');
+  let baixandoUrl = $state(false);
   let erro = $state('');
   let campo = $state<HTMLTextAreaElement>();
+  let campoUrl = $state<HTMLInputElement>();
   let primeiraOpcao = $state<HTMLButtonElement>();
+
+  const ehSubtelaOpcoes = $derived(
+    etapa === 'figura' || etapa === 'atividade' || etapa === 'relogio' || etapa === 'dispositivo',
+  );
+  const ehSubtelaFigura = $derived(etapa === 'URL' || etapa === 'TikZ' || etapa === 'Mermaid');
+
+  const TITULO_SUBTELA: Readonly<Record<TipoComSubopcoes, string>> = {
+    figura: 'Inserir figura',
+    atividade: 'Inserir atividade interativa',
+    relogio: 'Inserir cronômetro ou relógio',
+    dispositivo: 'Inserir dispositivo',
+  };
+
+  function confirmarSelecao(tipo: BlockType, opcoes?: OpcoesDeBloco) {
+    recentes = registrarRecenteBloco(tipo);
+    onselect(tipo, opcoes);
+  }
+
+  function entregarFigura(dados: OpcoesDeBloco) {
+    if (onfigura) {
+      onfigura(dados);
+    } else {
+      confirmarSelecao('figura', dados);
+    }
+  }
+
+  const subopcoesAtuais = $derived.by((): readonly SubopcaoCatalogo[] => {
+    if (etapa === 'figura') {
+      return [
+        {
+          id: 'imagem',
+          titulo: 'Imagem',
+          descricao: 'Enviar arquivo ou colar imagem',
+          icone: 'figura',
+          acao: () => confirmarSelecao('figura'),
+        },
+        {
+          id: 'url',
+          titulo: 'De um endereço (URL)',
+          descricao: 'Baixar imagem ou GIF da web',
+          icone: 'figura-url',
+          acao: () => void abrirEtapa('URL'),
+        },
+        {
+          id: 'tikz',
+          titulo: 'TikZ',
+          descricao: 'Colar código do desenho',
+          icone: 'figura-tikz',
+          acao: () => void abrirEtapa('TikZ'),
+        },
+        {
+          id: 'mermaid',
+          titulo: 'Mermaid',
+          descricao: 'Colar código do diagrama',
+          icone: 'figura-mermaid',
+          acao: () => void abrirEtapa('Mermaid'),
+        },
+      ];
+    }
+    if (etapa === 'atividade') {
+      return [
+        {
+          id: 'quiz',
+          titulo: 'Quiz',
+          descricao: 'Pergunta de múltipla escolha com gabarito',
+          icone: 'atividade',
+          acao: () => confirmarSelecao('atividade', { modalidade: 'quiz' }),
+        },
+        {
+          id: 'votacao',
+          titulo: 'Votação',
+          descricao: 'Enquete ao vivo com a turma, sem resposta certa',
+          icone: 'atividade',
+          acao: () => confirmarSelecao('atividade', { modalidade: 'votacao' }),
+        },
+        {
+          id: 'resposta-aberta',
+          titulo: 'Resposta aberta',
+          descricao: 'Alunos enviam texto ou foto pelo celular',
+          icone: 'atividade',
+          acao: () => confirmarSelecao('atividade', { modalidade: 'resposta-aberta' }),
+        },
+        {
+          id: 'sequencia-grafo',
+          titulo: 'Sequência no grafo',
+          descricao: 'Alunos clicam vértices do grafo na ordem certa',
+          icone: 'grafos',
+          acao: () => confirmarSelecao('atividade', { modalidade: 'sequencia-grafo' }),
+        },
+      ];
+    }
+    if (etapa === 'relogio') {
+      return [
+        {
+          id: 'cronometro',
+          titulo: 'Cronômetro',
+          descricao: 'Contagem regressiva para provas e atividades',
+          icone: 'relogio',
+          acao: () => confirmarSelecao('relogio', { modoRelogio: 'cronometro' }),
+        },
+        {
+          id: 'relogio',
+          titulo: 'Relógio ao vivo',
+          descricao: 'Mostra a hora e a data atuais no slide',
+          icone: 'relogio',
+          acao: () => confirmarSelecao('relogio', { modoRelogio: 'relogio' }),
+        },
+      ];
+    }
+    if (etapa === 'dispositivo') {
+      return [
+        {
+          id: 'celular',
+          titulo: 'Celular',
+          descricao: 'Moldura de smartphone com imagem na tela',
+          icone: 'dispositivo',
+          acao: () => confirmarSelecao('dispositivo', { aparelho: 'celular' }),
+        },
+        {
+          id: 'tablet',
+          titulo: 'Tablet',
+          descricao: 'Moldura de tablet com tela ampla',
+          icone: 'dispositivo',
+          acao: () => confirmarSelecao('dispositivo', { aparelho: 'tablet' }),
+        },
+        {
+          id: 'notebook',
+          titulo: 'Notebook',
+          descricao: 'Moldura de notebook para telas de computador',
+          icone: 'dispositivo',
+          acao: () => confirmarSelecao('dispositivo', { aparelho: 'notebook' }),
+        },
+        {
+          id: 'conjunto',
+          titulo: 'Conjunto',
+          descricao: 'Dois dispositivos lado a lado com telas próprias',
+          icone: 'dispositivo',
+          acao: () => confirmarSelecao('dispositivo', { aparelho: 'conjunto' }),
+        },
+      ];
+    }
+    return [];
+  });
 
   async function abrirEtapa(proxima: Etapa) {
     etapa = proxima;
     codigo = '';
+    enderecoUrl = '';
+    baixandoUrl = false;
     erro = '';
     await tick();
     atualizarPosicao();
-    (campo ?? primeiraOpcao ?? buscaEl)?.focus();
+    (campo ?? campoUrl ?? primeiraOpcao ?? buscaEl)?.focus();
   }
 
   function voltar() {
     if (etapa === 'catalogo') onclose();
-    else void abrirEtapa(etapa === 'figura' ? 'catalogo' : 'figura');
+    else if (ehSubtelaFigura) void abrirEtapa('figura');
+    else void abrirEtapa('catalogo');
   }
 
   function inserirCodigo(event: SubmitEvent) {
@@ -239,16 +426,47 @@
       erro = 'Cole um desenho com até 50 mil caracteres.';
       return;
     }
-    onfigura?.(dados);
+    entregarFigura(dados);
+  }
+
+  async function baixarUrl(event: SubmitEvent) {
+    event.preventDefault();
+    const endereco = enderecoUrl.trim();
+    if (baixandoUrl || !endereco) return;
+    baixandoUrl = true;
+    erro = '';
+    try {
+      const projeto = autossave.nome || slugDoTitulo(editor.title);
+      const { url, arquivo } = await baixarImagemProjeto(projeto, endereco, baseDeArquivo());
+      void fetch(url)
+        .then((resposta) => (resposta.ok ? resposta.blob() : null))
+        .then((blob) => (blob ? pastaLocal.espelharImagem(projeto, arquivo, blob) : undefined))
+        .catch(() => {});
+      entregarFigura({ imagem: url });
+    } catch (falha) {
+      baixandoUrl = false;
+      erro = (falha as Error).message || 'Não foi possível baixar a imagem.';
+    }
   }
 
   function selecionar(tipo: BlockType) {
-    if (tipo === 'figura' && onfigura) {
-      void abrirEtapa(buscaNormalizada === 'tikz' ? 'TikZ' : buscaNormalizada === 'mermaid' ? 'Mermaid' : 'figura');
+    if (tipo === 'figura') {
+      const alvo: Etapa =
+        buscaNormalizada === 'tikz'
+          ? 'TikZ'
+          : buscaNormalizada === 'mermaid'
+            ? 'Mermaid'
+            : buscaNormalizada === 'url'
+              ? 'URL'
+              : 'figura';
+      void abrirEtapa(alvo);
       return;
     }
-    recentes = registrarRecenteBloco(tipo);
-    onselect(tipo);
+    if (ehTipoComSubopcoes(tipo)) {
+      void abrirEtapa(tipo);
+      return;
+    }
+    confirmarSelecao(tipo);
   }
 
   function handleWindowPointerDown(event: PointerEvent) {
@@ -284,7 +502,6 @@
 
 <svelte:window onpointerdown={handleWindowPointerDown} onkeydown={handleWindowKeyDown} onresize={atualizarPosicao} />
 
-<!-- svelte-ignore a11y_click_events_have_key_events -->
 <div
   bind:this={paletteEl}
   class="block-catalog-palette"
@@ -300,19 +517,50 @@
   onclick={(event) => event.stopPropagation()}
 >
   {#if etapa !== 'catalogo'}
-    <div class="origem-figura">
-      <button type="button" class="voltar" onclick={voltar}>← {etapa === 'figura' ? 'Todos os blocos' : 'Figura'}</button>
-      {#if etapa === 'figura'}
-        <strong>Inserir figura</strong>
-        <button type="button" class="palette-card" bind:this={primeiraOpcao} onclick={() => onselect('figura')}>
-          <IconeBloco tipo="figura" /><span>Imagem</span>
-        </button>
-        {#each ['TikZ', 'Mermaid'] as formato}
-          <button type="button" class="palette-card" onclick={() => abrirEtapa(formato === 'TikZ' ? 'TikZ' : 'Mermaid')}>
-            <IconeBloco tipo={formato === 'TikZ' ? 'figura-tikz' : 'figura-mermaid'} />
-            <span class="palette-card-text"><b>{formato}</b><span class="palette-card-desc">Colar código do desenho</span></span>
-          </button>
+    <div class="origem-figura" class:opcoes-figura={ehSubtelaOpcoes}>
+      <button type="button" class="voltar" onclick={voltar}>← {ehSubtelaFigura ? 'Figura' : 'Todos os blocos'}</button>
+      {#if ehSubtelaOpcoes}
+        <strong>{TITULO_SUBTELA[etapa as TipoComSubopcoes]}</strong>
+        {#each subopcoesAtuais as opcao, i (opcao.id)}
+          {#if i === 0}
+            <button type="button" class="palette-card" bind:this={primeiraOpcao} onclick={opcao.acao}>
+              <IconeBloco tipo={opcao.icone} />
+              <span class="palette-card-text">
+                <b>{opcao.titulo}</b>
+                <span class="palette-card-desc">{opcao.descricao}</span>
+              </span>
+            </button>
+          {:else}
+            <button type="button" class="palette-card" onclick={opcao.acao}>
+              <IconeBloco tipo={opcao.icone} />
+              <span class="palette-card-text">
+                <b>{opcao.titulo}</b>
+                <span class="palette-card-desc">{opcao.descricao}</span>
+              </span>
+            </button>
+          {/if}
         {/each}
+      {:else if etapa === 'URL'}
+        <form onsubmit={baixarUrl}>
+          <label for="url-figura">Endereço da imagem ou do GIF</label>
+          <input
+            id="url-figura"
+            bind:this={campoUrl}
+            bind:value={enderecoUrl}
+            type="url"
+            inputmode="url"
+            placeholder="https://…"
+            required
+            autocomplete="off"
+            spellcheck="false"
+            disabled={baixandoUrl}
+            oninput={() => (erro = '')}
+          />
+          {#if erro}<small role="alert">{erro}</small>{/if}
+          <button type="submit" class="is-primary" disabled={baixandoUrl || !enderecoUrl.trim()}>
+            {baixandoUrl ? 'Baixando…' : 'Baixar e inserir'}
+          </button>
+        </form>
       {:else}
         <form onsubmit={inserirCodigo}>
           <label for="codigo-figura">Código {etapa}</label>
@@ -389,8 +637,8 @@
                 <IconeBloco {tipo} />
               </span>
               <span class="palette-card-text">
-                <span class="palette-card-name">{NOME_DO_TIPO[tipo]}{#if onfigura && tipo === 'figura'} <Icon name="chevron-right" />{/if}</span>
-                <span class="palette-card-desc">{onfigura && tipo === 'figura' ? 'Imagem, TikZ, Mermaid' : DESCRICAO_DO_TIPO[tipo]}</span>
+                <span class="palette-card-name">{NOME_DO_TIPO[tipo]}{#if ehTipoComSubopcoes(tipo)} <Icon name="chevron-right" />{/if}</span>
+                <span class="palette-card-desc">{descricaoNoCatalogo(tipo)}</span>
               </span>
             </button>
           {/each}
@@ -417,8 +665,8 @@
                 <IconeBloco {tipo} />
               </span>
               <span class="palette-card-text">
-                <span class="palette-card-name">{NOME_DO_TIPO[tipo]}{#if onfigura && tipo === 'figura'} <Icon name="chevron-right" />{/if}</span>
-                <span class="palette-card-desc">{onfigura && tipo === 'figura' ? 'Imagem, TikZ, Mermaid' : DESCRICAO_DO_TIPO[tipo]}</span>
+                <span class="palette-card-name">{NOME_DO_TIPO[tipo]}{#if ehTipoComSubopcoes(tipo)} <Icon name="chevron-right" />{/if}</span>
+                <span class="palette-card-desc">{descricaoNoCatalogo(tipo)}</span>
               </span>
             </button>
           {/each}
@@ -449,6 +697,12 @@
     gap: 10px;
   }
   .origem-figura { padding: 14px; overflow: auto; }
+  .origem-figura.opcoes-figura {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    grid-auto-rows: 1fr;
+  }
   .origem-figura .voltar {
     display: flex; justify-content: flex-start; text-align: left;
     border: 0; min-height: 28px; padding: 0; background: transparent; color: var(--accent);
@@ -457,6 +711,16 @@
   .origem-figura .palette-card :global(svg) { width: 24px; height: 24px; flex: none; }
   .palette-card-name :global(svg) { width: 14px; height: 14px; vertical-align: middle; }
   .origem-figura .palette-card > span { flex: 1; text-align: left; }
+  .origem-figura input[type='url'] {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--panel);
+    color: var(--ink);
+    font: var(--font-size-md)/1.4 var(--font-ui);
+  }
   .origem-figura textarea {
     box-sizing: border-box; width: 100%; min-height: min(220px, 32vh);
     font: 14px/1.5 monospace; padding: 10px; resize: vertical;
@@ -743,6 +1007,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .palette-grid .palette-card-desc {
+    min-height: 2lh;
   }
 
   .palette-card-desc {
