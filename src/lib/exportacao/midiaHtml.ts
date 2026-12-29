@@ -41,9 +41,22 @@ function base64(blob: Blob): Promise<string> {
 }
 
 /** Imagem estática para quem abre sem WebGL: a etapa já desenhada na preparação ou o pôster da cena pronta. */
-async function posterDaCena({ cena, montagem }: DadosCena3d, secao: HTMLElement): Promise<string | undefined> {
+async function posterDaCena(dados: DadosCena3d, secao: HTMLElement, projeto: string): Promise<string | undefined> {
+  const { cena, montagem } = dados;
   const desenhada = secao.querySelector<HTMLImageElement>('.cena3d img[src^="data:image/"]')?.src;
-  if (desenhada || montagem) return desenhada;
+  if (desenhada) return desenhada;
+  if (montagem) {
+    // O componente pode ainda não ter montado na captura fora de tela. O pôster
+    // do catálogo não representa uma montagem modificada pelo usuário.
+    const { obterInstantaneo } = await import('../blocos/cena3d/instantaneo');
+    const altura = secao.clientWidth && secao.clientHeight ? secao.clientHeight / secao.clientWidth : 9 / 16;
+    try {
+      return await obterInstantaneo(dados, dados.etapa, { largura: 1600, altura, cartao: 0 }, projeto);
+    } catch {
+      // A cena interativa continua disponível quando o navegador não oferece WebGL.
+      return undefined;
+    }
+  }
   try {
     const poster = await buscar(`${import.meta.env.BASE_URL}cenas3d/${cena}.webp`);
     return poster.type.startsWith('image/') ? `data:${poster.type};base64,${await base64(poster)}` : undefined;
@@ -124,7 +137,7 @@ export class MidiaHtml {
       }
       if (bloco?.type === 'cena3d') {
         const [poster, tikz, imagens] = await Promise.all([
-          posterDaCena(bloco.data, secao),
+          posterDaCena(bloco.data, secao, projeto),
           carregarLeiturasTikz(bloco.data).catch(() => []),
           imagensDaCena(bloco.data, projeto),
         ]);
