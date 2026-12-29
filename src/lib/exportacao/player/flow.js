@@ -82,6 +82,7 @@
       fromWrap.classList.remove('is-leaving');
     }
     if (signal) signal.addEventListener('abort', limpar, { once: true });
+    // Cancelar uma animação rejeita finished. A limpeza ainda precisa ocorrer.
     return Promise.all([a1.finished.catch(function () {}), a2.finished.catch(function () {})]).then(limpar);
   };
 })();

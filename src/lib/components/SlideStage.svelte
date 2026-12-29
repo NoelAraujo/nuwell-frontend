@@ -51,6 +51,13 @@
   import { clonarJson } from '../deck/clonarJson';
   import type { Block } from '../types';
   import { MIME_BLOCOS, deslocarGrupo, opcoesColagem, type Opcao, type Entrada } from '../deck/opcoesColagem';
+  import {
+    aplicarRedimensionamentoDaGrade,
+    caixasDoLaco,
+    moverPosicaoLivreComSeta,
+    posicaoDoBlocoCriado,
+    retanguloDoLaco,
+  } from './slideStageInteractions';
 
   // Componentes que aparecem só sob demanda (cronômetro,
   // card de anotações): o código de cada um baixa no primeiro uso.
@@ -480,19 +487,6 @@
     }
   }
 
-  function caixasDoLaco(el: HTMLElement): DOMRect[] {
-    const formula = el.querySelector('[data-equacao-latex] .latex-math');
-    if (formula) return [formula.getBoundingClientRect()];
-    const texto = el.querySelector(':scope > p, :scope > h1');
-    if (texto && (el.dataset.blockType === 'texto' || el.dataset.blockType === 'titulo')) {
-      const intervalo = document.createRange();
-      intervalo.selectNodeContents(texto);
-      const caixas = Array.from(intervalo.getClientRects()).filter((r) => r.width && r.height);
-      if (caixas.length) return caixas;
-    }
-    return [el.getBoundingClientRect()];
-  }
-
   function iniciarLacoOuCriacao(event: PointerEvent) {
     ignorarCliqueDoLaco = false;
     if (
@@ -554,15 +548,8 @@
         window.getSelection()?.removeAllRanges();
       }
       moveu = true;
-      const x0 = Math.max(0, Math.min(startX, ev.clientX) - pRect.left);
-      const y0 = Math.max(0, Math.min(startY, ev.clientY) - pRect.top);
-      const x1 = Math.min(pRect.width, Math.max(startX, ev.clientX) - pRect.left);
-      const y1 = Math.min(pRect.height, Math.max(startY, ev.clientY) - pRect.top);
       lacoVisual = {
-        x: x0,
-        y: y0,
-        w: x1 - x0,
-        h: y1 - y0,
+        ...retanguloDoLaco(startX, startY, ev.clientX, ev.clientY, pRect),
         criar,
         rotulo: tipoCriar ? `+ ${NOME_DO_TIPO[tipoCriar]}` : undefined,
       };
@@ -611,18 +598,15 @@
         if (!contentEl) return;
         const cRect = contentEl.getBoundingClientRect();
         const ehTextoDireto = tipoCriar === 'texto' || tipoCriar === 'titulo' || tipoCriar === 'citacao';
-        let pos: PosicaoLivre;
-        if (moveu && cRect.width > 0 && cRect.height > 0) {
-          const x = Math.max(0, Math.min(82, ((Math.min(startX, ev.clientX) - cRect.left) / cRect.width) * 100));
-          const y = Math.max(0, Math.min(86, ((Math.min(startY, ev.clientY) - cRect.top) / cRect.height) * 100));
-          const w = Math.max(18, Math.min(100 - x, (Math.abs(ev.clientX - startX) / cRect.width) * 100));
-          const h = Math.max(12, Math.min(96 - y, (Math.abs(ev.clientY - startY) / cRect.height) * 100));
-          pos = [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(w * 10) / 10, Math.round(h * 10) / 10];
-        } else {
-          const x = Math.max(2, Math.min(64, ((startX - cRect.left) / Math.max(1, cRect.width)) * 100));
-          const y = Math.max(2, Math.min(76, ((startY - cRect.top) / Math.max(1, cRect.height)) * 100));
-          pos = [Math.round(x * 10) / 10, Math.round(y * 10) / 10, 34, ehTextoDireto ? 14 : 28];
-        }
+        const pos = posicaoDoBlocoCriado(
+          startX,
+          startY,
+          ev.clientX,
+          ev.clientY,
+          cRect,
+          moveu,
+          ehTextoDireto,
+        );
         const novoId = editor.criarBlocoLivre(tipoCriar, pos);
         if (armedType && !ev.shiftKey) {
           armedType = null;
@@ -766,20 +750,10 @@
       document.querySelector<HTMLElement>(`#main-preview [data-block="${bloco.id}"]`)?.focus({ preventScroll: true });
       return true;
     }
-    const passo = event.shiftKey ? 5 : 1;
-    const delta: Record<string, [number, number]> = {
-      ArrowLeft: [-passo, 0],
-      ArrowRight: [passo, 0],
-      ArrowUp: [0, -passo],
-      ArrowDown: [0, passo],
-    };
-    const d = delta[event.key];
-    if (d && !ctrl && !event.altKey && bloco.pos) {
+    const novaPosicao = bloco.pos ? moverPosicaoLivreComSeta(bloco.pos, event.key, event.shiftKey ? 5 : 1) : null;
+    if (novaPosicao && !ctrl && !event.altKey) {
       event.preventDefault();
-      const [x, y, w, h] = bloco.pos;
-      const nx = Math.max(0, Math.min(100 - w, x + d[0]));
-      const ny = Math.max(0, Math.min(100 - h, y + d[1]));
-      editor.atualizarPosicoesLivres(editor.slide.id, { [bloco.id]: [nx, ny, w, h] }, true);
+      editor.atualizarPosicoesLivres(editor.slide.id, { [bloco.id]: novaPosicao }, true);
       return true;
     }
     return false;
@@ -1485,8 +1459,7 @@
 
   /** Arrasto das divisórias da grade: um passo de histórico por gesto, no editor. */
   function redimensionarGrade(acao: AcaoDeGrade) {
-    if (somenteLeitura) return;
-    editor.aplicarGestoDeGrade(acao);
+    aplicarRedimensionamentoDaGrade(somenteLeitura, acao, (gesto) => editor.aplicarGestoDeGrade(gesto));
   }
 
   function redistribuirTabela(linhas: number[]) {

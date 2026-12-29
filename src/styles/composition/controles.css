@@ -1,0 +1,182 @@
+/* Controles do lado direito: configurações e edição direta. */
+.slide-settings-trigger,
+.slide-edit-trigger {
+  position: absolute;
+  right: -44px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--n-700);
+}
+.slide-settings-trigger {
+  top: 0;
+}
+.slide-edit-trigger {
+  top: 44px;
+}
+.slide-settings-trigger:hover,
+.slide-edit-trigger:hover {
+  background: var(--panel);
+}
+.slide-edit-trigger[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+.slide-edit-trigger[aria-pressed='true']:hover {
+  background: var(--accent-hover);
+}
+.slide-swap-trigger[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink-inverse);
+}
+.slide-swap-trigger[aria-pressed='true']:hover {
+  background: var(--accent-hover);
+}
+/* O trilho ESQUERDO espelha o direito: mesmos 28px, mesmo passo de 36px, mesma
+   borda. Estrutura abre o painel flutuante; Inserir bloco abre o card de tipos. */
+.slide-estrutura-trigger,
+.slide-inserir-trigger {
+  position: absolute;
+  left: -44px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--n-700);
+}
+.slide-estrutura-trigger {
+  top: 0;
+}
+.slide-inserir-trigger {
+  top: 44px;
+}
+.slide-estrutura-trigger:hover,
+.slide-inserir-trigger:hover {
+  background: var(--panel);
+}
+.slide-estrutura-trigger[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+.slide-estrutura-trigger[aria-pressed='true']:hover {
+  background: var(--accent-hover);
+}
+.composition-stage .swap-mode .deck-content > * {
+  cursor: pointer;
+  outline: 1px dashed var(--n-500);
+  outline-offset: 2px;
+}
+.composition-stage .swap-mode .deck-content > *:hover,
+.composition-stage .swap-mode .deck-content > *:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.composition-stage .swap-mode .deck-content > .swap-source {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.composition-stage .swap-mode .deck-content > .swap-target {
+  outline: 3px dashed var(--accent);
+  outline-offset: 2px;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+/* Células mantêm containers para a geometria. A fonte por papel vem do slide. */
+.swapped-position {
+  container-type: size;
+}
+/* Estes blocos usam medidas e espaçamentos do slide. */
+.swapped-position:is(.d-code, .d-table, .d-box, .d-source) {
+  container-type: normal;
+}
+.d-title.swapped-position h1 {
+  font-size: var(--deck-font-titulo);
+  letter-spacing: -0.035em;
+}
+.d-title.swapped-position p {
+  font-size: var(--deck-font-subtitulo);
+  margin-top: 5cqh;
+}
+.d-intro.swapped-position p {
+  font-size: var(--deck-font-corpo);
+}
+.d-metric.swapped-position strong {
+  font-size: var(--deck-font-destaque);
+}
+.d-metric.swapped-position strong .metric-unit {
+  font-size: var(--deck-font-subtitulo);
+}
+.d-metric.swapped-position p {
+  font-size: var(--deck-font-secundario);
+  margin-top: 6cqh;
+}
+.d-list.swapped-position h2 {
+  font-size: var(--deck-font-subtitulo);
+}
+.d-list.swapped-position :is(ul, ol) {
+  font-size: var(--deck-font-corpo);
+}
+.d-quote.swapped-position {
+  font-size: var(--deck-font-corpo);
+}
+.d-quote.swapped-position cite {
+  font-size: var(--deck-font-secundario);
+}
+.d-equation.swapped-position > div,
+.d-equation.swapped-position > b {
+  font-size: var(--deck-font-destaque);
+}
+.d-equation.swapped-position p {
+  font-size: var(--deck-font-secundario);
+}
+.d-photo.swapped-position figcaption {
+  font-size: var(--deck-font-secundario);
+  padding: 5cqw;
+}
+.composition-stage .swap-mode .deck-content > * {
+  position: relative;
+}
+.composition-stage .swap-mode .deck-content > .swap-source::after,
+.composition-stage .swap-mode .deck-content > .swap-target::after {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: block;
+  padding: 4px 7px;
+  border-radius: var(--radius-xs);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-xs);
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+.composition-stage .swap-mode .deck-content > .swap-source::after {
+  content: 'Origem';
+  background: var(--accent);
+  color: var(--ink-inverse);
+  border: 1px solid var(--accent);
+}
+.composition-stage .swap-mode .deck-content > .swap-target::after {
+  content: 'Destino';
+  background: var(--panel);
+  color: var(--accent);
+  border: 1px dashed var(--accent);
+}

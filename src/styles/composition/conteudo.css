@@ -1,0 +1,439 @@
+/* --- Grade com rolagem (layout "Uma coluna") ---
+   Como a superfície do slide no nuwell-frontend (SlidesView.module.css, `.slide-surface`):
+   o slide mantém o 16:9, e a área de conteúdo rola na VERTICAL quando não cabe.
+   A horizontal é cortada, e a rolagem não vaza para a página (`overscroll-behavior`). */
+.deck-content[data-rolagem] {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  padding-right: 0.4cqw;
+}
+#presentation-dialog .deck-content[data-rolagem][data-sem-rolagem-visivel] {
+  overflow-y: hidden;
+  scrollbar-gutter: auto;
+}
+.deck-content[data-rolagem] > * {
+  min-height: 5cqw;
+}
+/* Na largura toda, cada bloco na escala de leitura de uma faixa (como o `stack`). */
+.deck-slide[data-layout='coluna'] .d-title {
+  padding: 0 0 0.6cqw;
+}
+/* O título mantém o papel tipográfico do slide também na coluna. */
+.deck-slide[data-layout='coluna'] .d-title h1 {
+  font-size: var(--deck-font-titulo);
+}
+.deck-slide[data-layout='coluna'] .d-title h1 br {
+  display: none;
+}
+.deck-slide[data-layout='coluna'] .d-title p {
+  margin-top: 1cqw;
+}
+.deck-slide[data-layout='coluna'] .d-metric {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 1.6cqw;
+}
+.deck-slide[data-layout='coluna'] .d-metric strong {
+  font-size: var(--deck-font-destaque);
+}
+.deck-slide[data-layout='coluna'] .d-metric p {
+  margin-top: 0;
+}
+.deck-slide[data-layout='coluna'] .d-metric p br {
+  display: none;
+}
+/* A foto não tem altura própria numa linha "auto": ganha uma faixa larga.
+   Com altura fixa a célula já tem altura: a faixa só cortaria a figura (o zoom
+   parava em 8/21 da largura). `:where` mantém a especificidade de antes. */
+.deck-slide[data-layout='coluna'] :where(.deck-content:not([data-altura-fixa])) > .d-photo:not([data-media-grow]) {
+  /* A faixa larga é um TETO de altura, não uma proporção fixa: figura vertical ou
+     quadrada mantém a proporção natural e é contida (contain) em vez de achatada
+     em 21:8. Com `data-media-grow` a altura acompanha o zoom slider. */
+  aspect-ratio: auto;
+  max-height: 60cqw;
+  min-height: 18cqw;
+}
+.deck-slide[data-layout='coluna']
+  :where(.deck-content:not([data-altura-fixa]))
+  > .d-photo:not([data-media-grow])
+  .figure-media
+  > img {
+  width: 100%;
+  height: auto;
+  max-height: 60cqw;
+  object-fit: contain;
+}
+.deck-slide .deck-content > .d-photo[data-media-grow] > .figure-media {
+  overflow-x: auto;
+}
+.deck-slide[data-layout='coluna'] .d-equation,
+.deck-content[data-rolagem] > .d-equation {
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.35cqw 0;
+  gap: 0.3cqw;
+}
+.deck-slide[data-layout='coluna'] .d-equation > p,
+.deck-content[data-rolagem] > .d-equation > p {
+  position: static;
+  margin: 0;
+}
+
+/* Tabelas importadas ficam legíveis na faixa rolável, sem depender do tema Beamer. */
+.deck-slide .d-table {
+  display: flex;
+  align-items: center;
+  overflow: auto;
+  padding: 0.6cqw 0.8cqw;
+}
+.deck-slide .d-table table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: var(--deck-font-corpo);
+  line-height: 1.4;
+  color: var(--deck-text);
+}
+.deck-slide .d-table th,
+.deck-slide .d-table td {
+  padding: 0.55em 0.7em;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line-soft);
+  overflow-wrap: anywhere;
+}
+.deck-slide .d-table thead th {
+  font-weight: 700;
+  color: var(--deck-ink);
+  border-bottom: 2px solid var(--line-mid);
+}
+.deck-slide .d-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--surface-sunken) 55%, transparent);
+}
+/* Estilo persistido pelo estúdio de tabela */
+.deck-slide .d-table.tbl-zebra tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--surface-sunken) 55%, transparent);
+}
+.deck-slide .d-table:not(.tbl-zebra) tbody tr:nth-child(even) {
+  background: transparent;
+}
+.deck-slide .d-table.tbl-bordas th,
+.deck-slide .d-table.tbl-bordas td {
+  border-bottom: 1px solid var(--line-soft);
+}
+.deck-slide .d-table:not(.tbl-bordas) th,
+.deck-slide .d-table:not(.tbl-bordas) td {
+  border-bottom: none;
+}
+.deck-slide .d-table.tbl-align-left th,
+.deck-slide .d-table.tbl-align-left td {
+  text-align: start;
+}
+.deck-slide .d-table tbody tr.is-highlighted {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.deck-slide .d-table.tbl-has-heat td {
+  background: color-mix(in srgb, var(--heat-color, var(--accent)) 22%, transparent);
+}
+.deck-slide[data-layout='coluna'] .d-table {
+  min-width: 0;
+  justify-content: stretch;
+}
+
+/* --- Menu de layouts agrupado pela forma da composição ---
+   As categorias são o vocabulário de quem procura ("duas colunas", "imagem
+   grande"): viraram os títulos dos grupos, sempre visíveis. Os chips de
+   categoria saíram — com 7 layouts eram um terceiro caminho para as mesmas 7
+   coisas, ao lado dos objetivos e da busca.
+   `.layout-library-tools` e a base da busca moram lá em cima, junto do resto do
+   bloco, para os @container deste fim de arquivo poderem sobrescrevê-las. */
+/* Título de grupo numa linha só, para não gastar a altura que falta à lista. */
+.layout-group-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--line);
+}
+.layout-group-heading:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.layout-group-heading h5 {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.layout-group-heading span {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.slide-estrutura-trigger,
+.slide-inserir-trigger,
+.slide-highlight-trigger,
+.slide-swap-trigger {
+  position: absolute;
+  left: -44px;
+  right: auto;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--n-700);
+}
+.slide-estrutura-trigger {
+  top: 0;
+}
+.slide-inserir-trigger {
+  top: 44px;
+}
+.slide-highlight-trigger {
+  top: 88px;
+}
+.slide-swap-trigger {
+  top: 132px;
+}
+.slide-estrutura-trigger svg,
+.slide-inserir-trigger svg,
+.slide-highlight-trigger svg,
+.slide-settings-trigger svg,
+.slide-edit-trigger svg,
+.slide-swap-trigger svg {
+  width: 19px;
+  height: 19px;
+  flex-basis: 19px;
+}
+.slide-estrutura-trigger:hover,
+.slide-inserir-trigger:hover,
+.slide-highlight-trigger:hover,
+.slide-swap-trigger:hover {
+  background: var(--panel);
+}
+.slide-estrutura-trigger[aria-pressed='true'],
+.slide-highlight-trigger[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink-inverse);
+}
+.slide-estrutura-trigger[aria-pressed='true']:hover,
+.slide-highlight-trigger[aria-pressed='true']:hover {
+  background: var(--accent-hover);
+}
+.composition-stage .main-preview .deck-content > .is-selectable {
+  cursor: pointer;
+}
+.composition-stage .main-preview .deck-content > *.is-selected {
+  outline-offset: -2px;
+  border-radius: 0 !important;
+}
+.composition-stage .main-preview .content-edit-mode .deck-content > * {
+  cursor: default;
+  outline: none !important;
+  outline-offset: 0;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.composition-stage .main-preview .content-edit-mode .deck-content > *.is-selected {
+  outline: none !important;
+  box-shadow: none !important;
+}
+.composition-stage .main-preview .content-edit-mode .deck-content > .d-equation {
+  overflow: visible;
+  flex-direction: column;
+  gap: 0.4cqw;
+  padding-bottom: 0.6cqw;
+}
+.composition-stage .main-preview .content-edit-mode .deck-content > .d-equation > div {
+  width: 100%;
+}
+.composition-stage .main-preview .content-edit-mode .deck-content > .d-equation > p {
+  position: static;
+  margin: 0;
+}
+.composition-stage .main-preview .content-edit-mode .deck-content > .d-photo .figure-media {
+  pointer-events: none;
+}
+.composition-stage .main-preview .content-edit-mode .inline-content-field {
+  display: inline-block;
+  min-width: 1.2em;
+  max-width: 100%;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  font: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+  user-select: text;
+}
+.composition-stage .main-preview .content-edit-mode .inline-content-field:hover {
+  border-bottom-color: var(--line-strong);
+}
+.composition-stage .main-preview .content-edit-mode .inline-content-field:focus {
+  border-bottom: 2px solid var(--accent);
+  outline: none;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+/* A moldura de manipulação já sinaliza a seleção. O texto fica limpo ao digitar. */
+.composition-stage .main-preview:has(.selection-box) .deck-content > .is-selected {
+  outline: none;
+}
+.composition-stage .main-preview .content-edit-mode .d-intro .inline-content-field {
+  border: 0;
+  background: transparent;
+  caret-color: var(--accent);
+}
+.composition-stage .main-preview .content-edit-mode .inline-content-field:empty::before {
+  content: 'Digite aqui';
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.composition-stage .main-preview .content-edit-mode .d-code .inline-content-field,
+.composition-stage .main-preview .content-edit-mode .d-source .inline-content-field,
+.composition-stage .main-preview .content-edit-mode .d-equation .inline-content-field {
+  display: block;
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: inherit;
+  line-height: inherit;
+}
+.composition-stage .main-preview .content-edit-mode .figure-inline-editor {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: var(--layer-slide-detail);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 8px;
+  align-items: center;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  border-top: 1px solid var(--accent);
+  font-size: calc(var(--deck-font-sm) * 0.9);
+}
+.composition-stage .main-preview .content-edit-mode .figure-inline-editor .figure-editor-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+.composition-stage .main-preview .content-edit-mode .figure-inline-editor .inline-content-field {
+  max-height: 5em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.composition-stage .main-preview .content-edit-mode .d-photo figcaption.editing {
+  top: 0;
+  bottom: auto;
+  z-index: var(--layer-slide-detail);
+  padding: 0.6cqw 0.8cqw;
+}
+/* A full formula needs a reading size rather than the old single-fraction size:
+   aligned/latex content reads like running text (1.4cqw), not the display fraction. */
+.d-equation.latex-equation > div {
+  font-size: var(--deck-font-destaque);
+}
+.d-equation.latex-equation.swapped-position > div {
+  font-size: var(--deck-font-destaque);
+}
+.deck-slide .math-display {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin-block: 0.25em;
+  text-align: center;
+}
+.deck-slide .d-intro > p:has(.math-display) {
+  width: 100%;
+  min-width: 0;
+}
+.deck-slide .d-intro:has(> .equation-morph-fragment),
+.deck-slide .d-intro.has-equation-morph {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+.deck-slide .d-intro:has(> .equation-morph-fragment) > p,
+.deck-slide .d-intro.has-equation-morph > p {
+  width: 100%;
+  margin: 0;
+}
+.deck-slide .d-intro > .equation-morph-fragment {
+  flex: 0 0 auto;
+}
+
+/* Dois corpos lado a lado, mantendo título e subtítulo visíveis. */
+.deck-slide[data-layout='columns'] .d-title {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.deck-slide[data-layout='columns'] .d-title h1 {
+  font-size: var(--deck-font-titulo);
+  line-height: 1.1;
+}
+.deck-slide[data-layout='columns'] .d-title p {
+  margin-top: 0.4cqw;
+  font-size: var(--deck-font-subtitulo);
+  line-height: 1.3;
+}
+.deck-slide[data-layout='columns'] .d-intro {
+  align-items: flex-start;
+}
+.global-settings .settings-choice.is-active {
+  box-shadow: none;
+}
+.filmstrip-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+.filmstrip-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.filmstrip-toggle {
+  justify-self: start;
+}
+.filmstrip-bar .content-scale-dock {
+  margin-inline: 0;
+  justify-self: center;
+}
+.filmstrip-nav {
+  justify-self: end;
+}
+.filmstrip-slide {
+  cursor: grab;
+}
+.filmstrip-slide.filmstrip-dragging {
+  cursor: grabbing;
+}
+.filmstrip-slide.filmstrip-drop-slot .thumb-preview {
+  opacity: 0.3;
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+.filmstrip-slide.filmstrip-dragging .thumb-preview {
+  border-color: var(--accent);
+}

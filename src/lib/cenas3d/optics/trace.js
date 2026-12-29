@@ -131,10 +131,13 @@ export function trace(placed, opts = {}) {
     const midE = pts.length >> 1,
       midR = (n - 1) >> 1,
       midL = lambdas.length >> 1;
-    let root = null;
-    const stack = [];
+    const { root, stack } = prepararRaiosDaFonte();
 
-    for (let e = 0; e < pts.length; e++)
+    function prepararRaiosDaFonte() {
+      let root = null;
+      const stack = [];
+
+      for (let e = 0; e < pts.length; e++)
       for (let i = 0; i < n; i++)
         for (let li = 0; li < lambdas.length; li++) {
           const rayPower = baseRay * weights[li];
@@ -193,6 +196,9 @@ export function trace(placed, opts = {}) {
           stack.push(ray);
         }
 
+      return { root, stack };
+    }
+
     /** Registra um evento na árvore do raio central (se for rastreado). */
     const note = (r, el, event, point, angle) => {
       if (!r.node) return;
@@ -219,9 +225,7 @@ export function trace(placed, opts = {}) {
     const clone = (r, extra) => ({ ...r, ...extra, depth: r.depth + 1 });
     const alive = (r) => r.power >= thr && r.depth <= maxDepth;
 
-    while (stack.length) {
-      const r = stack.pop();
-      // Interseção mais próxima.
+    function encontrarIntersecaoMaisProxima(r) {
       let best = Infinity,
         bi = -1,
         bf = null;
@@ -257,57 +261,186 @@ export function trace(placed, opts = {}) {
         bf = cf;
       }
 
-      const curEl = r.medium >= 0 ? els[r.medium] : null;
-      const cur = curEl
-        ? curEl.birefringent
-          ? r.biref === 'o'
-            ? indexOf(curEl.birefringent.no ?? 'calcita_o', r.lambda)
-            : (r.neff ?? indexOf(curEl.birefringent.no ?? 'calcita_o', r.lambda))
-          : indexOf(curEl.n, r.lambda)
-        : 1;
-      const len = bi < 0 ? escape : best;
-      const b = add(r.p, mul(r.d, len));
-      if (!src.hidden && segments.length < maxSeg)
-        segments.push({ a: r.p, b, wavelength: r.lambda, power: r.power, rgb: r.rgb, radius: src.beam ?? 1, ...base });
-      r.opl += len * cur;
-      r.dslit += len;
-      r.dev += len;
-      if (bi < 0) {
-        note(r, { object: id, element: null, type: 'escape' }, 'escape', b, 0);
-        continue;
+      return { distancia: best, indice: bi, face: bf };
+    }
+
+    function processarSolido(r, e, bp, cosd, angle, bi, nrm, after, next) {
+      const exit = r.medium === bi;
+      const nn = cosd < 0 ? nrm : mul(nrm, -1);
+      const cosi = Math.min(1, -dot(r.d, nn)),
+        sin2 = Math.max(0, 1 - cosi * cosi);
+      if (e.birefringent) {
+        const no = indexOf(e.birefringent.no ?? 'calcita_o', r.lambda);
+        const ne = indexOf(e.birefringent.ne ?? 'calcita_e', r.lambda);
+        const c = unit(e.birefringent.axis || [0, 0, 1]);
+        const dR = add(r.d, mul(nn, 2 * cosi));
+        if (!exit) {
+          let eo = cross(r.d, c);
+          eo = Math.hypot(...eo) < 1e-6 ? perp(r.d) : unit(eo);
+          const ee = unit(cross(eo, r.d));
+          let fo = 0.5,
+            fe = 0.5;
+          if (r.E) {
+            fo = cabs2(proj(r.E, eo));
+            fe = cabs2(proj(r.E, ee));
+          }
+          // Refletido parcial aproximado com índice médio.
+          const nAvg = (no + ne) / 2;
+          const etaAvg = 1 / nAvg;
+          const costAvg = Math.sqrt(Math.max(0, 1 - etaAvg * etaAvg * sin2));
+          const Favg = fresnel(cosi, costAvg, 1, nAvg, sin2);
+          const Ravg = (cabs2(Favg.rs) + cabs2(Favg.rp)) / 2;
+          const refl = next(clone(r, { d: dR, power: r.power * Ravg, E: fix(r.E, dR) }));
+          // Raio ordinário (o).
+          const etaO = 1 / no;
+          const costO = Math.sqrt(Math.max(0, 1 - etaO * etaO * sin2));
+          const dO = unit(add(mul(r.d, etaO), mul(nn, etaO * cosi - costO)));
+          const Fo = fresnel(cosi, costO, 1, no, sin2);
+          const Ro = (cabs2(Fo.rs) + cabs2(Fo.rp)) / 2;
+          const rayO = next(
+            clone(r, {
+              d: dO,
+              power: r.power * fo * (1 - Ro),
+              E: fix({ r: eo, i: [0, 0, 0] }, dO),
+              medium: bi,
+              biref: 'o',
+              waveDir: null,
+              neff: null,
+            }),
+          );
+          // Raio extraordinário (e): Snell autoconsistente + walk-off de Poynting.
+          let neff = no;
+          let dWave;
+          for (let it = 0; it < 5; it++) {
+            const etaE = 1 / neff;
+            const costE = Math.sqrt(Math.max(0, 1 - etaE * etaE * sin2));
+            dWave = unit(add(mul(r.d, etaE), mul(nn, etaE * cosi - costE)));
+            const cosG = dot(dWave, c);
+            const sin2G = Math.max(0, 1 - cosG * cosG);
+            neff = 1 / Math.sqrt((cosG * cosG) / (no * no) + sin2G / (ne * ne));
+          }
+          const etaE = 1 / neff;
+          const costE = Math.sqrt(Math.max(0, 1 - etaE * etaE * sin2));
+          dWave = unit(add(mul(r.d, etaE), mul(nn, etaE * cosi - costE)));
+          const rawCosG = dot(dWave, c);
+          const cDir = rawCosG >= 0 ? c : mul(c, -1);
+          const cosG = Math.min(1, Math.abs(rawCosG));
+          const sinG = Math.sqrt(Math.max(0, 1 - cosG * cosG));
+          const cPerp = sub(cDir, mul(dWave, cosG));
+          const cPerpLen = Math.hypot(...cPerp);
+          let dE = dWave;
+          if (cPerpLen > 1e-7) {
+            const uPerp = mul(cPerp, 1 / cPerpLen);
+            const tanA = ((no * no - ne * ne) * sinG * cosG) / (no * no * cosG * cosG + ne * ne * sinG * sinG);
+            const alpha = Math.atan(tanA);
+            dE = unit(sub(mul(dWave, Math.cos(alpha)), mul(uPerp, Math.sin(alpha))));
+          }
+          const Fe = fresnel(cosi, costE, 1, neff, sin2);
+          const Re = (cabs2(Fe.rs) + cabs2(Fe.rp)) / 2;
+          const rayE = next(
+            clone(r, {
+              d: dE,
+              power: r.power * fe * (1 - Re),
+              E: fix({ r: ee, i: [0, 0, 0] }, dE),
+              medium: bi,
+              biref: 'e',
+              waveDir: dWave,
+              neff,
+            }),
+          );
+          after(rayO, 'refract');
+          after(rayE, 'refract');
+          after(refl, 'reflect');
+        } else {
+          const isE = r.biref === 'e';
+          const dIn = isE && r.waveDir ? r.waveDir : r.d;
+          const n1 = isE ? (r.neff ?? ne) : no;
+          const cosiEx = Math.min(1, -dot(dIn, nn));
+          const sin2Ex = Math.max(0, 1 - cosiEx * cosiEx);
+          const st2 = n1 * n1 * sin2Ex;
+          const tir = st2 >= 1;
+          const cost = tir ? null : Math.sqrt(1 - st2);
+          const F = fresnel(cosiEx, cost, n1, 1, sin2Ex);
+          const Rp = (cabs2(F.rs) + cabs2(F.rp)) / 2;
+          const dWaveR = isE && r.waveDir ? add(r.waveDir, mul(nn, 2 * cosiEx)) : null;
+          const refl = next(clone(r, { d: dR, power: r.power * Rp, E: fix(r.E, dR), waveDir: dWaveR }));
+          if (tir) {
+            after(refl, 'tir');
+            return;
+          }
+          const dT = unit(add(mul(dIn, n1), mul(nn, n1 * cosiEx - cost)));
+          const tr = next(
+            clone(r, {
+              d: dT,
+              power: r.power * (1 - Rp),
+              E: fix(r.E, dT),
+              medium: -1,
+              biref: null,
+              waveDir: null,
+              neff: null,
+            }),
+          );
+          after(tr, 'refract');
+          after(refl, 'reflect');
+        }
+        return;
       }
-      const e = els[bi];
-      const bp = b;
-      const q = sub(bp, e.at);
-      let nrm = e.normal;
-      if (bf) nrm = faceNormal(bf, e.smooth, bp);
-      const cosd = dot(r.d, nrm);
-      const angle = (Math.acos(Math.min(1, Math.abs(cosd))) * 180) / Math.PI;
-      const hit = {
-        object: e.object,
-        element: e.element,
-        type: e.type,
-        point: bp,
-        local: [dot(q, e.side), dot(q, e.up)],
-        dir: r.d,
-        angle,
-        power: r.power,
-        wavelength: r.lambda,
-        rgb: r.rgb,
-        pol: polOf(r),
-        opl: r.opl,
-        ray: r.ray,
-        emitter: r.emitter,
-        pattern: r.pattern,
-        distance: r.dslit,
-        radius: src.beam ?? 1,
-        hidden: !!src.hidden,
-        side: e.side,
-        up: e.up,
-        jones: r.E,
-        ...base,
-      };
-      hits.push(hit);
+      const ng = indexOf(e.n, r.lambda),
+        n1 = exit ? ng : 1,
+        n2 = exit ? 1 : ng;
+      const eta = n1 / n2,
+        st2 = eta * eta * sin2;
+      const tir = st2 >= 1;
+      const cost = tir ? null : Math.sqrt(1 - st2);
+      const F = fresnel(cosi, cost, n1, n2, sin2);
+      let s = cross(r.d, nn);
+      s = Math.hypot(...s) < 1e-7 ? perp(r.d) : unit(s);
+      const dR = add(r.d, mul(nn, 2 * cosi));
+      const pI = cross(s, r.d),
+        pR = cross(s, dR);
+      const Es = r.E ? proj(r.E, s) : null,
+        Ep = r.E ? proj(r.E, pI) : null;
+      // Refletido (parcial ou total).
+      let Rp,
+        ER = null;
+      if (r.E) {
+        const a = cmul(F.rs, Es),
+          b2 = cmul(F.rp, Ep);
+        Rp = cabs2(a) + cabs2(b2);
+        if (Rp > 1e-12) {
+          ER = field(a, s, b2, pR);
+          const k = 1 / Math.sqrt(Rp);
+          ER = { r: mul(ER.r, k), i: mul(ER.i, k) };
+        }
+      } else Rp = (cabs2(F.rs) + cabs2(F.rp)) / 2;
+      const refl = next(clone(r, { d: dR, power: r.power * Rp, E: ER }));
+      if (tir) {
+        after(refl, 'tir');
+        return;
+      }
+      const dT = add(mul(r.d, eta), mul(nn, eta * cosi - cost));
+      const pT = cross(s, dT);
+      let Tp,
+        ET = null;
+      if (r.E) {
+        const ts = Math.sqrt(1 - cabs2(F.rs)),
+          tp = Math.sqrt(1 - cabs2(F.rp));
+        const a = [Es[0] * ts, Es[1] * ts],
+          b2 = [Ep[0] * tp, Ep[1] * tp];
+        Tp = cabs2(a) + cabs2(b2);
+        if (Tp > 1e-12) {
+          ET = field(a, s, b2, pT);
+          const k = 1 / Math.sqrt(Tp);
+          ET = { r: mul(ET.r, k), i: mul(ET.i, k) };
+        }
+      } else Tp = 1 - Rp;
+      const tr = next(clone(r, { d: dT, power: r.power * Tp, E: ET, medium: exit ? -1 : bi }));
+      after(tr, 'refract');
+      after(refl, 'reflect');
+      return;
+    }
+
+    function processarInteracao(r, e, bp, q, cosd, angle, bi, nrm) {
       const after = (c, event, ang = angle) => {
         note(c, e, event, bp, ang);
         if (alive(c)) stack.push(c);
@@ -380,178 +513,7 @@ export function trace(placed, opts = {}) {
           break;
         }
         case 'solid': {
-          const exit = r.medium === bi;
-          const nn = cosd < 0 ? nrm : mul(nrm, -1);
-          const cosi = Math.min(1, -dot(r.d, nn)),
-            sin2 = Math.max(0, 1 - cosi * cosi);
-          if (e.birefringent) {
-            const no = indexOf(e.birefringent.no ?? 'calcita_o', r.lambda);
-            const ne = indexOf(e.birefringent.ne ?? 'calcita_e', r.lambda);
-            const c = unit(e.birefringent.axis || [0, 0, 1]);
-            const dR = add(r.d, mul(nn, 2 * cosi));
-            if (!exit) {
-              let eo = cross(r.d, c);
-              eo = Math.hypot(...eo) < 1e-6 ? perp(r.d) : unit(eo);
-              const ee = unit(cross(eo, r.d));
-              let fo = 0.5,
-                fe = 0.5;
-              if (r.E) {
-                fo = cabs2(proj(r.E, eo));
-                fe = cabs2(proj(r.E, ee));
-              }
-              // Refletido parcial aproximado com índice médio.
-              const nAvg = (no + ne) / 2;
-              const etaAvg = 1 / nAvg;
-              const costAvg = Math.sqrt(Math.max(0, 1 - etaAvg * etaAvg * sin2));
-              const Favg = fresnel(cosi, costAvg, 1, nAvg, sin2);
-              const Ravg = (cabs2(Favg.rs) + cabs2(Favg.rp)) / 2;
-              const refl = next(clone(r, { d: dR, power: r.power * Ravg, E: fix(r.E, dR) }));
-              // Raio ordinário (o).
-              const etaO = 1 / no;
-              const costO = Math.sqrt(Math.max(0, 1 - etaO * etaO * sin2));
-              const dO = unit(add(mul(r.d, etaO), mul(nn, etaO * cosi - costO)));
-              const Fo = fresnel(cosi, costO, 1, no, sin2);
-              const Ro = (cabs2(Fo.rs) + cabs2(Fo.rp)) / 2;
-              const rayO = next(
-                clone(r, {
-                  d: dO,
-                  power: r.power * fo * (1 - Ro),
-                  E: fix({ r: eo, i: [0, 0, 0] }, dO),
-                  medium: bi,
-                  biref: 'o',
-                  waveDir: null,
-                  neff: null,
-                }),
-              );
-              // Raio extraordinário (e): Snell autoconsistente + walk-off de Poynting.
-              let neff = no;
-              let dWave;
-              for (let it = 0; it < 5; it++) {
-                const etaE = 1 / neff;
-                const costE = Math.sqrt(Math.max(0, 1 - etaE * etaE * sin2));
-                dWave = unit(add(mul(r.d, etaE), mul(nn, etaE * cosi - costE)));
-                const cosG = dot(dWave, c);
-                const sin2G = Math.max(0, 1 - cosG * cosG);
-                neff = 1 / Math.sqrt((cosG * cosG) / (no * no) + sin2G / (ne * ne));
-              }
-              const etaE = 1 / neff;
-              const costE = Math.sqrt(Math.max(0, 1 - etaE * etaE * sin2));
-              dWave = unit(add(mul(r.d, etaE), mul(nn, etaE * cosi - costE)));
-              const rawCosG = dot(dWave, c);
-              const cDir = rawCosG >= 0 ? c : mul(c, -1);
-              const cosG = Math.min(1, Math.abs(rawCosG));
-              const sinG = Math.sqrt(Math.max(0, 1 - cosG * cosG));
-              const cPerp = sub(cDir, mul(dWave, cosG));
-              const cPerpLen = Math.hypot(...cPerp);
-              let dE = dWave;
-              if (cPerpLen > 1e-7) {
-                const uPerp = mul(cPerp, 1 / cPerpLen);
-                const tanA = ((no * no - ne * ne) * sinG * cosG) / (no * no * cosG * cosG + ne * ne * sinG * sinG);
-                const alpha = Math.atan(tanA);
-                dE = unit(sub(mul(dWave, Math.cos(alpha)), mul(uPerp, Math.sin(alpha))));
-              }
-              const Fe = fresnel(cosi, costE, 1, neff, sin2);
-              const Re = (cabs2(Fe.rs) + cabs2(Fe.rp)) / 2;
-              const rayE = next(
-                clone(r, {
-                  d: dE,
-                  power: r.power * fe * (1 - Re),
-                  E: fix({ r: ee, i: [0, 0, 0] }, dE),
-                  medium: bi,
-                  biref: 'e',
-                  waveDir: dWave,
-                  neff,
-                }),
-              );
-              after(rayO, 'refract');
-              after(rayE, 'refract');
-              after(refl, 'reflect');
-            } else {
-              const isE = r.biref === 'e';
-              const dIn = isE && r.waveDir ? r.waveDir : r.d;
-              const n1 = isE ? (r.neff ?? ne) : no;
-              const cosiEx = Math.min(1, -dot(dIn, nn));
-              const sin2Ex = Math.max(0, 1 - cosiEx * cosiEx);
-              const st2 = n1 * n1 * sin2Ex;
-              const tir = st2 >= 1;
-              const cost = tir ? null : Math.sqrt(1 - st2);
-              const F = fresnel(cosiEx, cost, n1, 1, sin2Ex);
-              const Rp = (cabs2(F.rs) + cabs2(F.rp)) / 2;
-              const dWaveR = isE && r.waveDir ? add(r.waveDir, mul(nn, 2 * cosiEx)) : null;
-              const refl = next(clone(r, { d: dR, power: r.power * Rp, E: fix(r.E, dR), waveDir: dWaveR }));
-              if (tir) {
-                after(refl, 'tir');
-                break;
-              }
-              const dT = unit(add(mul(dIn, n1), mul(nn, n1 * cosiEx - cost)));
-              const tr = next(
-                clone(r, {
-                  d: dT,
-                  power: r.power * (1 - Rp),
-                  E: fix(r.E, dT),
-                  medium: -1,
-                  biref: null,
-                  waveDir: null,
-                  neff: null,
-                }),
-              );
-              after(tr, 'refract');
-              after(refl, 'reflect');
-            }
-            break;
-          }
-          const ng = indexOf(e.n, r.lambda),
-            n1 = exit ? ng : 1,
-            n2 = exit ? 1 : ng;
-          const eta = n1 / n2,
-            st2 = eta * eta * sin2;
-          const tir = st2 >= 1;
-          const cost = tir ? null : Math.sqrt(1 - st2);
-          const F = fresnel(cosi, cost, n1, n2, sin2);
-          let s = cross(r.d, nn);
-          s = Math.hypot(...s) < 1e-7 ? perp(r.d) : unit(s);
-          const dR = add(r.d, mul(nn, 2 * cosi));
-          const pI = cross(s, r.d),
-            pR = cross(s, dR);
-          const Es = r.E ? proj(r.E, s) : null,
-            Ep = r.E ? proj(r.E, pI) : null;
-          // Refletido (parcial ou total).
-          let Rp,
-            ER = null;
-          if (r.E) {
-            const a = cmul(F.rs, Es),
-              b2 = cmul(F.rp, Ep);
-            Rp = cabs2(a) + cabs2(b2);
-            if (Rp > 1e-12) {
-              ER = field(a, s, b2, pR);
-              const k = 1 / Math.sqrt(Rp);
-              ER = { r: mul(ER.r, k), i: mul(ER.i, k) };
-            }
-          } else Rp = (cabs2(F.rs) + cabs2(F.rp)) / 2;
-          const refl = next(clone(r, { d: dR, power: r.power * Rp, E: ER }));
-          if (tir) {
-            after(refl, 'tir');
-            break;
-          }
-          const dT = add(mul(r.d, eta), mul(nn, eta * cosi - cost));
-          const pT = cross(s, dT);
-          let Tp,
-            ET = null;
-          if (r.E) {
-            const ts = Math.sqrt(1 - cabs2(F.rs)),
-              tp = Math.sqrt(1 - cabs2(F.rp));
-            const a = [Es[0] * ts, Es[1] * ts],
-              b2 = [Ep[0] * tp, Ep[1] * tp];
-            Tp = cabs2(a) + cabs2(b2);
-            if (Tp > 1e-12) {
-              ET = field(a, s, b2, pT);
-              const k = 1 / Math.sqrt(Tp);
-              ET = { r: mul(ET.r, k), i: mul(ET.i, k) };
-            }
-          } else Tp = 1 - Rp;
-          const tr = next(clone(r, { d: dT, power: r.power * Tp, E: ET, medium: exit ? -1 : bi }));
-          after(tr, 'refract');
-          after(refl, 'reflect');
+          processarSolido(r, e, bp, cosd, angle, bi, nrm, after, next);
           break;
         }
         case 'grating': {
@@ -698,6 +660,63 @@ export function trace(placed, opts = {}) {
           note(c, e, 'absorb', bp, angle);
         }
       }
+    }
+
+    while (stack.length) {
+      const r = stack.pop();
+      const { distancia: best, indice: bi, face: bf } = encontrarIntersecaoMaisProxima(r);
+      const curEl = r.medium >= 0 ? els[r.medium] : null;
+      const cur = curEl
+        ? curEl.birefringent
+          ? r.biref === 'o'
+            ? indexOf(curEl.birefringent.no ?? 'calcita_o', r.lambda)
+            : (r.neff ?? indexOf(curEl.birefringent.no ?? 'calcita_o', r.lambda))
+          : indexOf(curEl.n, r.lambda)
+        : 1;
+      const len = bi < 0 ? escape : best;
+      const b = add(r.p, mul(r.d, len));
+      if (!src.hidden && segments.length < maxSeg)
+        segments.push({ a: r.p, b, wavelength: r.lambda, power: r.power, rgb: r.rgb, radius: src.beam ?? 1, ...base });
+      r.opl += len * cur;
+      r.dslit += len;
+      r.dev += len;
+      if (bi < 0) {
+        note(r, { object: id, element: null, type: 'escape' }, 'escape', b, 0);
+        continue;
+      }
+      const e = els[bi];
+      const bp = b;
+      const q = sub(bp, e.at);
+      let nrm = e.normal;
+      if (bf) nrm = faceNormal(bf, e.smooth, bp);
+      const cosd = dot(r.d, nrm);
+      const angle = (Math.acos(Math.min(1, Math.abs(cosd))) * 180) / Math.PI;
+      const hit = {
+        object: e.object,
+        element: e.element,
+        type: e.type,
+        point: bp,
+        local: [dot(q, e.side), dot(q, e.up)],
+        dir: r.d,
+        angle,
+        power: r.power,
+        wavelength: r.lambda,
+        rgb: r.rgb,
+        pol: polOf(r),
+        opl: r.opl,
+        ray: r.ray,
+        emitter: r.emitter,
+        pattern: r.pattern,
+        distance: r.dslit,
+        radius: src.beam ?? 1,
+        hidden: !!src.hidden,
+        side: e.side,
+        up: e.up,
+        jones: r.E,
+        ...base,
+      };
+      hits.push(hit);
+      processarInteracao(r, e, bp, q, cosd, angle, bi, nrm);
     }
 
     // Caminho: do raio central, o ramo de maior potência em cada bifurcação.

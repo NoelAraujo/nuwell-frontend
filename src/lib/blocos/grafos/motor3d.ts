@@ -103,93 +103,96 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
   const corDestaque = tema.ativo;
   const corVisitado = tema.visitado;
 
-  // Arestas
-  dados.arestas.forEach((e, i) => {
-    const aIdx = idxPorId.get(e.de);
-    const bIdx = idxPorId.get(e.para);
-    if (aIdx === undefined || bIdx === undefined) return;
-    if (hidden.has(aIdx) || hidden.has(bIdx)) return;
+  function construirArestas() {
+    // Arestas
+    dados.arestas.forEach((e, i) => {
+      const aIdx = idxPorId.get(e.de);
+      const bIdx = idxPorId.get(e.para);
+      if (aIdx === undefined || bIdx === undefined) return;
+      if (hidden.has(aIdx) || hidden.has(bIdx)) return;
 
-    const aBase = pontos[aIdx];
-    const bBase = pontos[bIdx];
-    const dir = bBase.clone().sub(aBase);
-    const dist = dir.length();
-    if (dist < 1e-4) return;
-    dir.divideScalar(dist);
+      const aBase = pontos[aIdx];
+      const bBase = pontos[bIdx];
+      const dir = bBase.clone().sub(aBase);
+      const dist = dir.length();
+      if (dist < 1e-4) return;
+      dir.divideScalar(dist);
 
-    // Deslocamento lateral para arestas dirigidas em sentidos opostos
-    const temOposta = dados.dirigido && pares.has(JSON.stringify([e.para, e.de]));
-    const desloc = new THREE.Vector3();
-    if (temOposta) {
-      const up = Math.abs(dir.z) < 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
-      desloc.crossVectors(dir, up).normalize().multiplyScalar(0.24);
-    }
-    const a = aBase.clone().add(desloc);
-    const b = bBase.clone().add(desloc);
+      // Deslocamento lateral para arestas dirigidas em sentidos opostos
+      const temOposta = dados.dirigido && pares.has(JSON.stringify([e.para, e.de]));
+      const desloc = new THREE.Vector3();
+      if (temOposta) {
+        const up = Math.abs(dir.z) < 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+        desloc.crossVectors(dir, up).normalize().multiplyScalar(0.24);
+      }
+      const a = aBase.clone().add(desloc);
+      const b = bBase.clone().add(desloc);
 
-    const ehAtiva = ativos.has(i) || opcoes.arestaSelecionada === i || Boolean(opcoes.visual?.edges?.[i]);
-    const cor =
-      opcoes.visual?.edges?.[i] ||
-      (ativos.has(i) || opcoes.arestaSelecionada === i
-        ? corDestaque
-        : percorridas.has(i)
-          ? corVisitado
-          : opcoes.quadro
-            ? apagar(corAresta(e, tema) || corArestaPadrao, tema, 0.3)
-            : corAresta(e, tema) || corArestaPadrao);
-    const forte = ehAtiva || percorridas.has(i) || Boolean(e.destaque && !opcoes.quadro);
-    const opacidade = dim.has(aIdx) || dim.has(bIdx) ? 0.18 : 1;
+      const ehAtiva = ativos.has(i) || opcoes.arestaSelecionada === i || Boolean(opcoes.visual?.edges?.[i]);
+      const cor =
+        opcoes.visual?.edges?.[i] ||
+        (ativos.has(i) || opcoes.arestaSelecionada === i
+          ? corDestaque
+          : percorridas.has(i)
+            ? corVisitado
+            : opcoes.quadro
+              ? apagar(corAresta(e, tema) || corArestaPadrao, tema, 0.3)
+              : corAresta(e, tema) || corArestaPadrao);
+      const forte = ehAtiva || percorridas.has(i) || Boolean(e.destaque && !opcoes.quadro);
+      const opacidade = dim.has(aIdx) || dim.has(bIdx) ? 0.18 : 1;
 
-    const geoLinha = new THREE.BufferGeometry().setFromPoints([a, b]);
-    const matLinha = new THREE.LineBasicMaterial({
-      color: cor,
-      transparent: opacidade < 1,
-      opacity: opacidade,
-    });
-    const linha = new THREE.Line(geoLinha, matLinha);
-    linha.userData.edge = i;
-    group.add(linha);
-    lines.push(linha);
-    recursos.push(geoLinha, matLinha);
-
-    if (forte) {
-      const grossura = opcoes.quadro ? 0.11 : 0.06;
-      const geoTubo = new THREE.CylinderGeometry(grossura, grossura, a.distanceTo(b), 8);
-      const matTubo = new THREE.MeshBasicMaterial({ color: cor, transparent: opacidade < 1, opacity: opacidade });
-      const tubo = new THREE.Mesh(geoTubo, matTubo);
-      tubo.position.copy(a).lerp(b, 0.5);
-      tubo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-      group.add(tubo);
-      recursos.push(geoTubo, matTubo);
-    }
-
-    if (dados.dirigido) {
-      const tamAlvo = dados.vertices[bIdx].tamanho ?? 1;
-      const ponta = b.clone().addScaledVector(dir, -0.58 * tamAlvo);
-      const seta = new THREE.ArrowHelper(dir, ponta, 0.08, cor, 0.44, 0.3);
-      // O bico cresce para o lado: para a frente entraria no vértice.
-      seta.setLength(0.08, 0.44, forte && opcoes.quadro ? 0.74 : 0.3);
-      (seta.cone.material as THREE.Material).transparent = true;
-      (seta.cone.material as THREE.Material).opacity = opacidade;
-      group.add(seta);
-      recursos.push(seta.line.geometry, seta.line.material as THREE.Material, seta.cone.geometry, seta.cone.material as THREE.Material);
-    }
-
-    const legenda = textoAresta(dados, e);
-    if (legenda && ((dados.pesos && (dados.arestas.length < 100 || ehAtiva)) || e.rotulo)) {
-      const meio = a.clone().lerp(b, 0.44);
-      if (temOposta) meio.addScaledVector(desloc, 0.9);
-      rotulos.push({
-        chave: `e:${i}`,
-        texto: legenda,
-        tipo: 'peso',
-        p: meio,
-        offset: 0,
-        opacidade,
-        destaque: ehAtiva,
+      const geoLinha = new THREE.BufferGeometry().setFromPoints([a, b]);
+      const matLinha = new THREE.LineBasicMaterial({
+        color: cor,
+        transparent: opacidade < 1,
+        opacity: opacidade,
       });
-    }
-  });
+      const linha = new THREE.Line(geoLinha, matLinha);
+      linha.userData.edge = i;
+      group.add(linha);
+      lines.push(linha);
+      recursos.push(geoLinha, matLinha);
+
+      if (forte) {
+        const grossura = opcoes.quadro ? 0.11 : 0.06;
+        const geoTubo = new THREE.CylinderGeometry(grossura, grossura, a.distanceTo(b), 8);
+        const matTubo = new THREE.MeshBasicMaterial({ color: cor, transparent: opacidade < 1, opacity: opacidade });
+        const tubo = new THREE.Mesh(geoTubo, matTubo);
+        tubo.position.copy(a).lerp(b, 0.5);
+        tubo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        group.add(tubo);
+        recursos.push(geoTubo, matTubo);
+      }
+
+      if (dados.dirigido) {
+        const tamAlvo = dados.vertices[bIdx].tamanho ?? 1;
+        const ponta = b.clone().addScaledVector(dir, -0.58 * tamAlvo);
+        const seta = new THREE.ArrowHelper(dir, ponta, 0.08, cor, 0.44, 0.3);
+        // O bico cresce para o lado: para a frente entraria no vértice.
+        seta.setLength(0.08, 0.44, forte && opcoes.quadro ? 0.74 : 0.3);
+        (seta.cone.material as THREE.Material).transparent = true;
+        (seta.cone.material as THREE.Material).opacity = opacidade;
+        group.add(seta);
+        recursos.push(seta.line.geometry, seta.line.material as THREE.Material, seta.cone.geometry, seta.cone.material as THREE.Material);
+      }
+
+      const legenda = textoAresta(dados, e);
+      if (legenda && ((dados.pesos && (dados.arestas.length < 100 || ehAtiva)) || e.rotulo)) {
+        const meio = a.clone().lerp(b, 0.44);
+        if (temOposta) meio.addScaledVector(desloc, 0.9);
+        rotulos.push({
+          chave: `e:${i}`,
+          texto: legenda,
+          tipo: 'peso',
+          p: meio,
+          offset: 0,
+          opacidade,
+          destaque: ehAtiva,
+        });
+      }
+    });
+  }
+  construirArestas();
 
   // Seta de volta, ao lado do caminho por onde a busca tinha ido
   const volta = opcoes.quadro?.volta;
@@ -221,136 +224,139 @@ export function construirGrupoGrafo(dados: DadosGrafos, opcoes: OpcoesGrupoGrafo
     }
   }
 
-  // Vértices
-  dados.vertices.forEach((n, i) => {
-    if (hidden.has(i)) return;
-    const p = pontos[i];
-    const cor =
-      opcoes.visual?.nodes?.[i] ||
-      (visitados.has(i) ? corVisitado : opcoes.quadro ? apagar(corVertice(n, tema), tema) : corVertice(n, tema));
-    const forma = n.forma || 'sphere';
-    const tam = n.tamanho ?? 1;
+  function construirVertices() {
+    // Vértices
+    dados.vertices.forEach((n, i) => {
+      if (hidden.has(i)) return;
+      const p = pontos[i];
+      const cor =
+        opcoes.visual?.nodes?.[i] ||
+        (visitados.has(i) ? corVisitado : opcoes.quadro ? apagar(corVertice(n, tema), tema) : corVertice(n, tema));
+      const forma = n.forma || 'sphere';
+      const tam = n.tamanho ?? 1;
 
-    const escala = 0.44 * tam * (selecionados.has(i) ? 1.14 : 1);
-    const modeloBase = n.modelo ? opcoes.modelos?.get(n.modelo) : undefined;
+      const escala = 0.44 * tam * (selecionados.has(i) ? 1.14 : 1);
+      const modeloBase = n.modelo ? opcoes.modelos?.get(n.modelo) : undefined;
 
-    if (modeloBase) {
-      const clone = modeloBase.clone(true);
-      const box = new THREE.Box3().setFromObject(clone);
-      const tamanhoBox = box.getSize(new THREE.Vector3());
-      const centroBox = box.getCenter(new THREE.Vector3());
-      const maior = Math.max(1e-4, tamanhoBox.x, tamanhoBox.y, tamanhoBox.z);
-      const fator = (escala * 2.9) / maior;
-      clone.scale.multiplyScalar(fator);
-      clone.position.set(
-        p.x - centroBox.x * fator,
-        p.y - centroBox.y * fator,
-        (flat ? 0.25 : p.z) - centroBox.z * fator,
-      );
-      clone.traverse((obj) => {
-        obj.userData.index = i;
-        if ((obj as THREE.Mesh).isMesh) {
-          meshes.push(obj);
-        }
-      });
-      group.add(clone);
-    } else if (n.icone) {
-      const tex = criarTexturaIcone(n.icone);
-      const matSprite = new THREE.SpriteMaterial({
-        map: tex,
-        transparent: true,
-        opacity: dim.has(i) ? 0.28 : 1,
-        depthTest: !flat,
-      });
-      const sprite = new THREE.Sprite(matSprite);
-      sprite.position.copy(p);
-      if (flat) sprite.position.z = 0.2;
-      const lado = escala * 2.55;
-      sprite.scale.set(lado, lado, 1);
-      sprite.userData.index = i;
-      group.add(sprite);
-      meshes.push(sprite);
-      recursos.push(tex, matSprite);
-    } else {
-      let geo: THREE.BufferGeometry;
-      if (flat) {
-        geo =
-          forma === 'cube'
-            ? new THREE.PlaneGeometry(1.75, 1.75)
-            : new THREE.CircleGeometry(1, forma === 'cylinder' ? 6 : 40);
-      } else if (forma === 'cube') {
-        geo = new THREE.BoxGeometry(1.5, 1.5, 1.5);
-      } else if (forma === 'cylinder') {
-        geo = new THREE.CylinderGeometry(0.75, 0.75, 1.5, 28);
-      } else if (forma === 'disc') {
-        geo = new THREE.CylinderGeometry(0.85, 0.85, 0.2, 36);
+      if (modeloBase) {
+        const clone = modeloBase.clone(true);
+        const box = new THREE.Box3().setFromObject(clone);
+        const tamanhoBox = box.getSize(new THREE.Vector3());
+        const centroBox = box.getCenter(new THREE.Vector3());
+        const maior = Math.max(1e-4, tamanhoBox.x, tamanhoBox.y, tamanhoBox.z);
+        const fator = (escala * 2.9) / maior;
+        clone.scale.multiplyScalar(fator);
+        clone.position.set(
+          p.x - centroBox.x * fator,
+          p.y - centroBox.y * fator,
+          (flat ? 0.25 : p.z) - centroBox.z * fator,
+        );
+        clone.traverse((obj) => {
+          obj.userData.index = i;
+          if ((obj as THREE.Mesh).isMesh) {
+            meshes.push(obj);
+          }
+        });
+        group.add(clone);
+      } else if (n.icone) {
+        const tex = criarTexturaIcone(n.icone);
+        const matSprite = new THREE.SpriteMaterial({
+          map: tex,
+          transparent: true,
+          opacity: dim.has(i) ? 0.28 : 1,
+          depthTest: !flat,
+        });
+        const sprite = new THREE.Sprite(matSprite);
+        sprite.position.copy(p);
+        if (flat) sprite.position.z = 0.2;
+        const lado = escala * 2.55;
+        sprite.scale.set(lado, lado, 1);
+        sprite.userData.index = i;
+        group.add(sprite);
+        meshes.push(sprite);
+        recursos.push(tex, matSprite);
       } else {
-        geo = new THREE.SphereGeometry(1, 28, 20);
+        let geo: THREE.BufferGeometry;
+        if (flat) {
+          geo =
+            forma === 'cube'
+              ? new THREE.PlaneGeometry(1.75, 1.75)
+              : new THREE.CircleGeometry(1, forma === 'cylinder' ? 6 : 40);
+        } else if (forma === 'cube') {
+          geo = new THREE.BoxGeometry(1.5, 1.5, 1.5);
+        } else if (forma === 'cylinder') {
+          geo = new THREE.CylinderGeometry(0.75, 0.75, 1.5, 28);
+        } else if (forma === 'disc') {
+          geo = new THREE.CylinderGeometry(0.85, 0.85, 0.2, 36);
+        } else {
+          geo = new THREE.SphereGeometry(1, 28, 20);
+        }
+        recursos.push(geo);
+
+        const mat = flat
+          ? new THREE.MeshBasicMaterial({ color: cor })
+          : new THREE.MeshStandardMaterial({ color: cor, roughness: 0.34, metalness: 0.06 });
+        if (dim.has(i)) {
+          mat.transparent = true;
+          mat.opacity = 0.22;
+        }
+        recursos.push(mat);
+
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(p);
+        if (flat) mesh.position.z = 0.15;
+        mesh.scale.setScalar(escala);
+        mesh.userData.index = i;
+        group.add(mesh);
+        meshes.push(mesh);
       }
-      recursos.push(geo);
 
-      const mat = flat
-        ? new THREE.MeshBasicMaterial({ color: cor })
-        : new THREE.MeshStandardMaterial({ color: cor, roughness: 0.34, metalness: 0.06 });
-      if (dim.has(i)) {
-        mat.transparent = true;
-        mat.opacity = 0.22;
+      // Anel visual apenas para formas geométricas nativas (ícones e modelos 3D ficam limpos, sem borda circular)
+      const ehOrigem = n.id === dados.origem;
+      const ehDestino = n.id === dados.destino && dados.destino !== dados.origem;
+      const semBolha = Boolean(modeloBase || n.icone);
+      const ehAtual = opcoes.quadro?.atual === i;
+      const recuado = Boolean(opcoes.quadro) && !visitados.has(i);
+      if (!semBolha && (selecionados.has(i) || ehOrigem || ehDestino || ehAtual || recuado)) {
+        const corAnel = ehAtual
+          ? tema.ativo
+          : selecionados.has(i) || ehOrigem
+            ? tema.vertice
+            : ehDestino
+              ? tema.ativo
+              : corArestaPadrao;
+        // O contorno do não visitado encosta no vértice; os demais anéis ficam em volta.
+        const raio = (ehAtual ? 0.55 : selecionados.has(i) ? 0.56 : ehOrigem || ehDestino ? 0.52 : 0.44) * tam;
+        const geoAnel = flat
+          ? new THREE.RingGeometry(raio - (ehAtual ? 0.1 : 0.06), raio + (ehAtual ? 0.06 : 0.02), 40)
+          : new THREE.TorusGeometry(raio, 0.045, 12, 36);
+        const matAnel = new THREE.MeshBasicMaterial({
+          color: corAnel,
+          transparent: true,
+          opacity: dim.has(i) ? 0.25 : 0.88,
+        });
+        const anel = new THREE.Mesh(geoAnel, matAnel);
+        anel.position.copy(p);
+        if (flat) anel.position.z = 0.18;
+        group.add(anel);
+        recursos.push(geoAnel, matAnel);
       }
-      recursos.push(mat);
 
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.copy(p);
-      if (flat) mesh.position.z = 0.15;
-      mesh.scale.setScalar(escala);
-      mesh.userData.index = i;
-      group.add(mesh);
-      meshes.push(mesh);
-    }
-
-    // Anel visual apenas para formas geométricas nativas (ícones e modelos 3D ficam limpos, sem borda circular)
-    const ehOrigem = n.id === dados.origem;
-    const ehDestino = n.id === dados.destino && dados.destino !== dados.origem;
-    const semBolha = Boolean(modeloBase || n.icone);
-    const ehAtual = opcoes.quadro?.atual === i;
-    const recuado = Boolean(opcoes.quadro) && !visitados.has(i);
-    if (!semBolha && (selecionados.has(i) || ehOrigem || ehDestino || ehAtual || recuado)) {
-      const corAnel = ehAtual
-        ? tema.ativo
-        : selecionados.has(i) || ehOrigem
-          ? tema.vertice
-          : ehDestino
-            ? tema.ativo
-            : corArestaPadrao;
-      // O contorno do não visitado encosta no vértice; os demais anéis ficam em volta.
-      const raio = (ehAtual ? 0.55 : selecionados.has(i) ? 0.56 : ehOrigem || ehDestino ? 0.52 : 0.44) * tam;
-      const geoAnel = flat
-        ? new THREE.RingGeometry(raio - (ehAtual ? 0.1 : 0.06), raio + (ehAtual ? 0.06 : 0.02), 40)
-        : new THREE.TorusGeometry(raio, 0.045, 12, 36);
-      const matAnel = new THREE.MeshBasicMaterial({
-        color: corAnel,
-        transparent: true,
-        opacity: dim.has(i) ? 0.25 : 0.88,
+      const texto = opcoes.visual?.labels?.[i] || nomeVertice(dados, n, i);
+      const interno = flat && !semBolha && texto.length <= 2;
+      if (texto) rotulos.push({
+        chave: `v:${n.id}`,
+        texto,
+        ...(interno ? {preenchimento: cor, raio: escala} : {}),
+        tipo: 'vertice',
+        p: p.clone(),
+        offset: interno ? 0 : modeloBase ? escala * 1.45 : escala,
+        opacidade: dim.has(i) ? 0.32 : 1,
+        destaque: selecionados.has(i) || visitados.has(i),
       });
-      const anel = new THREE.Mesh(geoAnel, matAnel);
-      anel.position.copy(p);
-      if (flat) anel.position.z = 0.18;
-      group.add(anel);
-      recursos.push(geoAnel, matAnel);
-    }
-
-    const texto = opcoes.visual?.labels?.[i] || nomeVertice(dados, n, i);
-    const interno = flat && !semBolha && texto.length <= 2;
-    if (texto) rotulos.push({
-      chave: `v:${n.id}`,
-      texto,
-      ...(interno ? {preenchimento: cor, raio: escala} : {}),
-      tipo: 'vertice',
-      p: p.clone(),
-      offset: interno ? 0 : modeloBase ? escala * 1.45 : escala,
-      opacidade: dim.has(i) ? 0.32 : 1,
-      destaque: selecionados.has(i) || visitados.has(i),
     });
-  });
+  }
+  construirVertices();
 
   if (flat) {
     const circulos = dados.vertices.map((v, i) => ({ x: pontos[i]!.x, y: pontos[i]!.y, r: 0.44 * (v.tamanho ?? 1) + 0.3 }));
@@ -723,221 +729,238 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
     return root.worldToLocal(out);
   }
 
-  function onDown(e: PointerEvent) {
-    if (!interativo || e.button !== 0) return;
-    e.stopPropagation();
-    cancelAnimationFrame(anim);
-    grabbed = editavel ? pick(e) : -1;
-    down = { x: e.clientX, y: e.clientY, moved: false };
-    try {
-      canvas.setPointerCapture(e.pointerId);
-    } catch {
-      /* synthetic events em testes podem não ter pointerId ativo */
-    }
-    if (editavel && grabbed < 0 && e.shiftKey) {
-      box = { x: e.clientX, y: e.clientY };
-      if (caixaSelecao) caixaSelecao.hidden = false;
-      return;
-    }
-    if (!editavel || grabbed < 0 || !dadosAtuais) return;
+  const eventosCanvas = registrarEventosDoCanvas();
 
-    if (porClique() && !e.shiftKey && !e.altKey) {
-      down.ligar = true;
-      return;
-    }
-
-    if (ferramenta === 'connect') {
-      if (connectFrom === -1) {
-        connectFrom = grabbed;
-        callbacks.onSelecionar?.(grabbed, false);
-      } else {
-        callbacks.onConectar?.(connectFrom, grabbed);
-        connectFrom = -1;
+  function registrarEventosDoCanvas() {
+    function onDown(e: PointerEvent) {
+      if (!interativo || e.button !== 0) return;
+      e.stopPropagation();
+      cancelAnimationFrame(anim);
+      grabbed = editavel ? pick(e) : -1;
+      down = { x: e.clientX, y: e.clientY, moved: false };
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        /* synthetic events em testes podem não ter pointerId ativo */
       }
-      return;
-    }
-
-    callbacks.onSelecionar?.(grabbed, e.shiftKey);
-    const v = dadosAtuais.vertices[grabbed];
-    if (v) {
-      const p = new THREE.Vector3(v.x, v.y, flat ? 0 : v.z);
-      down.z = root.localToWorld(p.clone()).z;
-      down.offset = p.clone().sub(localPoint(down.z));
-    }
-  }
-
-  function onMove(e: PointerEvent) {
-    if (!down) return;
-    e.stopPropagation();
-    const dx = e.clientX - down.x;
-    const dy = e.clientY - down.y;
-    if (!down.moved && Math.hypot(dx, dy) < 3) return;
-    down.moved = true;
-
-    if (down.ligar && dadosAtuais) {
-      const v = dadosAtuais.vertices[grabbed];
-      if (v && gestos) {
-        if (gestos.origem() !== v.id) gestos.abrir(v.id);
-        gestos.seguir(naTela(e));
+      if (editavel && grabbed < 0 && e.shiftKey) {
+        box = { x: e.clientX, y: e.clientY };
+        if (caixaSelecao) caixaSelecao.hidden = false;
+        return;
       }
-      return;
-    }
+      if (!editavel || grabbed < 0 || !dadosAtuais) return;
 
-    if (box && caixaSelecao) {
-      const rect = canvas.getBoundingClientRect();
-      caixaSelecao.style.left = `${Math.min(box.x, e.clientX) - rect.left}px`;
-      caixaSelecao.style.top = `${Math.min(box.y, e.clientY) - rect.top}px`;
-      caixaSelecao.style.width = `${Math.abs(e.clientX - box.x)}px`;
-      caixaSelecao.style.height = `${Math.abs(e.clientY - box.y)}px`;
-      return;
-    }
+      if (porClique() && !e.shiftKey && !e.altKey) {
+        down.ligar = true;
+        return;
+      }
 
-    if (editavel && grabbed >= 0 && down.offset && dadosAtuais) {
-      pick(e);
-      const novo = localPoint(down.z ?? 0).add(down.offset);
+      if (ferramenta === 'connect') {
+        if (connectFrom === -1) {
+          connectFrom = grabbed;
+          callbacks.onSelecionar?.(grabbed, false);
+        } else {
+          callbacks.onConectar?.(connectFrom, grabbed);
+          connectFrom = -1;
+        }
+        return;
+      }
+
+      callbacks.onSelecionar?.(grabbed, e.shiftKey);
       const v = dadosAtuais.vertices[grabbed];
       if (v) {
-        const pos: Posicao3D = {
-          x: Number(novo.x.toFixed(3)),
-          y: Number(novo.y.toFixed(3)),
-          z: flat ? v.z : Number(novo.z.toFixed(3)),
-        };
-        callbacks.onMoverVertice?.(grabbed, pos, false);
+        const p = new THREE.Vector3(v.x, v.y, flat ? 0 : v.z);
+        down.z = root.localToWorld(p.clone()).z;
+        down.offset = p.clone().sub(localPoint(down.z));
       }
-      return;
     }
 
-    if (grabbed < 0) {
-      if (flat) {
-        const fator = (2 * orthographic.top) / Math.max(1, canvas.clientHeight);
-        root.position.x += dx * fator;
-        root.position.y -= dy * fator;
-      } else {
-        root.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), dx * 0.008);
-        root.rotateOnWorldAxis(new THREE.Vector3(1, 0, 0), dy * 0.008);
-      }
-      down.x = e.clientX;
-      down.y = e.clientY;
-      desenhar();
-    }
-  }
+    function onMove(e: PointerEvent) {
+      if (!down) return;
+      e.stopPropagation();
+      const dx = e.clientX - down.x;
+      const dy = e.clientY - down.y;
+      if (!down.moved && Math.hypot(dx, dy) < 3) return;
+      down.moved = true;
 
-  function onUp(e: PointerEvent) {
-    if (!down) return;
-    e.stopPropagation();
-    if (down.ligar) {
-      const v = dadosAtuais?.vertices[grabbed];
-      const alvo = down.moved ? pick(e) : grabbed;
-      const origem = gestos?.origem() ?? null;
-      if (origem && alvo >= 0 && origem !== dadosAtuais?.vertices[alvo]?.id) {
-        concluirLigacao(origem, alvo);
-      } else {
-        const abrir = !down.moved && v && origem !== v.id;
-        gestos?.abrir(abrir ? v.id : null);
-        if (abrir) callbacks.onSelecionar?.(grabbed, false);
-        else callbacks.onLimparSelecao?.();
-      }
-    } else if (box) {
-      if (caixaSelecao) caixaSelecao.hidden = true;
-      if (grupoAtual) {
-        const r = canvas.getBoundingClientRect();
-        const ids: number[] = [];
-        for (const mesh of grupoAtual.meshes) {
-          const p = mesh.getWorldPosition(new THREE.Vector3()).project(camera);
-          const x = r.left + ((p.x + 1) * r.width) / 2;
-          const y = r.top + ((1 - p.y) * r.height) / 2;
-          if ((x - box.x) * (x - e.clientX) <= 0 && (y - box.y) * (y - e.clientY) <= 0) {
-            ids.push(mesh.userData.index as number);
-          }
-        }
-        callbacks.onSelecionarCaixa?.(ids);
-      }
-      box = null;
-    } else if (down.moved) {
-      if (editavel && grabbed >= 0 && down.offset && dadosAtuais) {
+      if (down.ligar && dadosAtuais) {
         const v = dadosAtuais.vertices[grabbed];
-        if (v) callbacks.onMoverVertice?.(grabbed, { x: v.x, y: v.y, z: v.z }, true);
-      } else if (grabbed < 0) {
-        callbacks.onCamera?.(lerCamera());
-      }
-    } else if (editavel && grabbed < 0) {
-      pick(e);
-      const k = edgeHit();
-      if (porClique()) {
-        const p = localPoint(0);
-        if (gestos?.origem()) {
-          gestos.abrir(null);
-          callbacks.onLimparSelecao?.();
-        } else if (k >= 0) {
-          const t = naTela(e);
-          callbacks.onSelecionarAresta?.(k);
-          callbacks.onTextoAresta?.(k, t.x, t.y);
-        } else {
-          callbacks.onLimparSelecao?.();
-          callbacks.onAdicionar?.({ x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), z: 0 });
+        if (v && gestos) {
+          if (gestos.origem() !== v.id) gestos.abrir(v.id);
+          gestos.seguir(naTela(e));
         }
-      } else if (ferramenta === 'add') {
+        return;
+      }
+
+      if (box && caixaSelecao) {
+        const rect = canvas.getBoundingClientRect();
+        caixaSelecao.style.left = `${Math.min(box.x, e.clientX) - rect.left}px`;
+        caixaSelecao.style.top = `${Math.min(box.y, e.clientY) - rect.top}px`;
+        caixaSelecao.style.width = `${Math.abs(e.clientX - box.x)}px`;
+        caixaSelecao.style.height = `${Math.abs(e.clientY - box.y)}px`;
+        return;
+      }
+
+      if (editavel && grabbed >= 0 && down.offset && dadosAtuais) {
+        pick(e);
+        const novo = localPoint(down.z ?? 0).add(down.offset);
+        const v = dadosAtuais.vertices[grabbed];
+        if (v) {
+          const pos: Posicao3D = {
+            x: Number(novo.x.toFixed(3)),
+            y: Number(novo.y.toFixed(3)),
+            z: flat ? v.z : Number(novo.z.toFixed(3)),
+          };
+          callbacks.onMoverVertice?.(grabbed, pos, false);
+        }
+        return;
+      }
+
+      if (grabbed < 0) {
+        if (flat) {
+          const fator = (2 * orthographic.top) / Math.max(1, canvas.clientHeight);
+          root.position.x += dx * fator;
+          root.position.y -= dy * fator;
+        } else {
+          root.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), dx * 0.008);
+          root.rotateOnWorldAxis(new THREE.Vector3(1, 0, 0), dy * 0.008);
+        }
+        down.x = e.clientX;
+        down.y = e.clientY;
+        desenhar();
+      }
+    }
+
+    function onUp(e: PointerEvent) {
+      if (!down) return;
+      e.stopPropagation();
+      if (down.ligar) {
+        const v = dadosAtuais?.vertices[grabbed];
+        const alvo = down.moved ? pick(e) : grabbed;
+        const origem = gestos?.origem() ?? null;
+        if (origem && alvo >= 0 && origem !== dadosAtuais?.vertices[alvo]?.id) {
+          concluirLigacao(origem, alvo);
+        } else {
+          const abrir = !down.moved && v && origem !== v.id;
+          gestos?.abrir(abrir ? v.id : null);
+          if (abrir) callbacks.onSelecionar?.(grabbed, false);
+          else callbacks.onLimparSelecao?.();
+        }
+      } else if (box) {
+        if (caixaSelecao) caixaSelecao.hidden = true;
+        if (grupoAtual) {
+          const r = canvas.getBoundingClientRect();
+          const ids: number[] = [];
+          for (const mesh of grupoAtual.meshes) {
+            const p = mesh.getWorldPosition(new THREE.Vector3()).project(camera);
+            const x = r.left + ((p.x + 1) * r.width) / 2;
+            const y = r.top + ((1 - p.y) * r.height) / 2;
+            if ((x - box.x) * (x - e.clientX) <= 0 && (y - box.y) * (y - e.clientY) <= 0) {
+              ids.push(mesh.userData.index as number);
+            }
+          }
+          callbacks.onSelecionarCaixa?.(ids);
+        }
+        box = null;
+      } else if (down.moved) {
+        if (editavel && grabbed >= 0 && down.offset && dadosAtuais) {
+          const v = dadosAtuais.vertices[grabbed];
+          if (v) callbacks.onMoverVertice?.(grabbed, { x: v.x, y: v.y, z: v.z }, true);
+        } else if (grabbed < 0) {
+          callbacks.onCamera?.(lerCamera());
+        }
+      } else if (editavel && grabbed < 0) {
+        pick(e);
+        const k = edgeHit();
+        if (porClique()) {
+          const p = localPoint(0);
+          if (gestos?.origem()) {
+            gestos.abrir(null);
+            callbacks.onLimparSelecao?.();
+          } else if (k >= 0) {
+            const t = naTela(e);
+            callbacks.onSelecionarAresta?.(k);
+            callbacks.onTextoAresta?.(k, t.x, t.y);
+          } else {
+            callbacks.onLimparSelecao?.();
+            callbacks.onAdicionar?.({ x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), z: 0 });
+          }
+        } else if (ferramenta === 'add') {
+          const p = localPoint(0);
+          callbacks.onAdicionar?.({ x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), z: flat ? 0 : Number(p.z.toFixed(3)) });
+        } else if (k >= 0) {
+          callbacks.onSelecionarAresta?.(k);
+        } else {
+          connectFrom = -1;
+          callbacks.onLimparSelecao?.();
+        }
+      }
+      down = null;
+      grabbed = -1;
+    }
+
+    function onCancel() {
+      down = null;
+      box = null;
+      grabbed = -1;
+      if (caixaSelecao) caixaSelecao.hidden = true;
+    }
+
+    function onDblClick(e: MouseEvent) {
+      if (!editavel || ferramenta !== 'select') return;
+      e.stopPropagation();
+      const i = pick(e);
+      const k = edgeHit();
+      if (i >= 0) callbacks.onEditarVertice?.(i);
+      else if (porClique()) return;
+      else if (k >= 0) callbacks.onEditarAresta?.(k);
+      else {
         const p = localPoint(0);
         callbacks.onAdicionar?.({ x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), z: flat ? 0 : Number(p.z.toFixed(3)) });
-      } else if (k >= 0) {
-        callbacks.onSelecionarAresta?.(k);
-      } else {
-        connectFrom = -1;
-        callbacks.onLimparSelecao?.();
       }
     }
-    down = null;
-    grabbed = -1;
-  }
 
-  function onCancel() {
-    down = null;
-    box = null;
-    grabbed = -1;
-    if (caixaSelecao) caixaSelecao.hidden = true;
-  }
-
-  function onDblClick(e: MouseEvent) {
-    if (!editavel || ferramenta !== 'select') return;
-    e.stopPropagation();
-    const i = pick(e);
-    const k = edgeHit();
-    if (i >= 0) callbacks.onEditarVertice?.(i);
-    else if (porClique()) return;
-    else if (k >= 0) callbacks.onEditarAresta?.(k);
-    else {
-      const p = localPoint(0);
-      callbacks.onAdicionar?.({ x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)), z: flat ? 0 : Number(p.z.toFixed(3)) });
+    function onContextMenu(e: MouseEvent) {
+      if (!editavel) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const i = pick(e);
+      callbacks.onMenuContexto?.(i, e.clientX, e.clientY);
     }
+
+    function onWheel(e: WheelEvent) {
+      if (!interativo) return;
+      e.preventDefault();
+      e.stopPropagation();
+      scale = Math.max(0.2, Math.min(4, scale + e.deltaY * 0.001));
+      desenhar();
+      callbacks.onCamera?.(lerCamera());
+    }
+
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onCancel);
+    canvas.addEventListener('dblclick', onDblClick);
+    canvas.addEventListener('contextmenu', onContextMenu);
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+
+    const resizeObserver = new ResizeObserver(() => desenhar());
+    resizeObserver.observe(canvas);
+    return {
+      desconectarRedimensionamento: () => resizeObserver.disconnect(),
+      removerListeners() {
+        canvas.removeEventListener('pointerdown', onDown);
+        canvas.removeEventListener('pointermove', onMove);
+        canvas.removeEventListener('pointerup', onUp);
+        canvas.removeEventListener('pointercancel', onCancel);
+        canvas.removeEventListener('dblclick', onDblClick);
+        canvas.removeEventListener('contextmenu', onContextMenu);
+        canvas.removeEventListener('wheel', onWheel);
+      },
+    };
+
   }
-
-  function onContextMenu(e: MouseEvent) {
-    if (!editavel) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const i = pick(e);
-    callbacks.onMenuContexto?.(i, e.clientX, e.clientY);
-  }
-
-  function onWheel(e: WheelEvent) {
-    if (!interativo) return;
-    e.preventDefault();
-    e.stopPropagation();
-    scale = Math.max(0.2, Math.min(4, scale + e.deltaY * 0.001));
-    desenhar();
-    callbacks.onCamera?.(lerCamera());
-  }
-
-  canvas.addEventListener('pointerdown', onDown);
-  canvas.addEventListener('pointermove', onMove);
-  canvas.addEventListener('pointerup', onUp);
-  canvas.addEventListener('pointercancel', onCancel);
-  canvas.addEventListener('dblclick', onDblClick);
-  canvas.addEventListener('contextmenu', onContextMenu);
-  canvas.addEventListener('wheel', onWheel, { passive: false });
-
-  const resizeObserver = new ResizeObserver(() => desenhar());
-  resizeObserver.observe(canvas);
 
   return {
     atualizar(dados, extras = {}) {
@@ -1048,15 +1071,9 @@ export function criarMotorGrafo3D(opcoes: OpcoesMotorGrafo): MotorGrafo3D {
     destruir() {
       destruido = true;
       cancelAnimationFrame(anim);
-      resizeObserver.disconnect();
+      eventosCanvas.desconectarRedimensionamento();
       gestos?.destruir();
-      canvas.removeEventListener('pointerdown', onDown);
-      canvas.removeEventListener('pointermove', onMove);
-      canvas.removeEventListener('pointerup', onUp);
-      canvas.removeEventListener('pointercancel', onCancel);
-      canvas.removeEventListener('dblclick', onDblClick);
-      canvas.removeEventListener('contextmenu', onContextMenu);
-      canvas.removeEventListener('wheel', onWheel);
+      eventosCanvas.removerListeners();
       if (grupoAtual) {
         root.remove(grupoAtual.group);
         grupoAtual.descartar();

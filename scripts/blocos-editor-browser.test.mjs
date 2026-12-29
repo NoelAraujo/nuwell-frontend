@@ -4,6 +4,8 @@ import './exigir-limite-memoria.mjs';
 // projeto sem recarregar. `abrir` desfaz o que o caso anterior deixou (estúdio, edição, zoom).
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { abrirMesa } from './grupos/grupo.mjs';
+import { VISUAIS_CAIXA } from '../src/lib/blocos/caixa/visual.ts';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -223,14 +225,15 @@ test('lista e texto: a mesma letra na mesma célula', { timeout: 120000 }, async
       .map((linha) => JSON.stringify(linha))
       .join('\n') + '\n';
   await abrir(DECK, { width: 1440, height: 1000 });
-  await page.locator('.filmstrip .deck-slide').nth(2).waitFor({ state: 'attached' });
+  await abrirMesa(page);
+  await page.locator('.filmstrip .deck-slide.slide-surface').nth(2).waitFor({ state: 'attached' });
   await aguardarFontes(page);
   // Espera as fontes e o zoom da tira estabilizarem em medições sucessivas (a tira
   // tem animação infinita de skeleton, então `aguardarAssentar` não se aplica).
   await aguardarCondicao(
     page,
     () => {
-      const medida = [...document.querySelectorAll('.filmstrip .deck-slide')]
+      const medida = [...document.querySelectorAll('.filmstrip .deck-slide.slide-surface')]
         .map((slide) => {
           const lista = slide.querySelector('.d-list li');
           const texto = slide.querySelector('[data-block-type="texto"] p');
@@ -248,7 +251,7 @@ test('lista e texto: a mesma letra na mesma célula', { timeout: 120000 }, async
   );
   // Tamanho efetivo (fonte × zoom do encaixe), por slide da tira.
   const medidas = await page.evaluate(() =>
-    [...document.querySelectorAll('.filmstrip .deck-slide')].map((slide) => {
+    [...document.querySelectorAll('.filmstrip .deck-slide.slide-surface')].map((slide) => {
       const medir = (seletor) => {
         const el = slide.querySelector(seletor);
         if (!el) return null;
@@ -378,7 +381,7 @@ test(
     await dialog.locator('.studio-picker-trigger').click();
     await dialog.locator('[data-module-tool="boxStyle"], [data-options-open="boxStyle"]').click();
     const escolhas = dialog.locator('button[data-choice=visual]');
-    assert.equal(await escolhas.count(), 3, 'três visuais para escolher');
+    assert.deepEqual((await escolhas.evaluateAll((botoes) => botoes.map((b) => b.dataset.v))).sort(), [...VISUAIS_CAIXA].sort());
     assert.equal(
       await dialog.locator('button[data-choice=visual][aria-pressed=true]').getAttribute('data-v'),
       'moldura',

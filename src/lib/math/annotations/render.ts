@@ -235,65 +235,90 @@ function analisarNiveis(fonte: string): Nivel {
 
   const comando = (i: number, limite: number): Elemento => {
     const nome = nomeEm(i);
-    if (nome === null) {
-      if (i + 1 >= limite) return { tipo: 'item', ini: i, fim: i + 1, filhos: [] };
-      if (fonte[i + 1] === '\\') {
-        // `\\` com `*` e `[2pt]` opcionais: tudo faz parte do separador
-        let fim = i + 2;
-        if (fonte[fim] === '*') fim++;
-        const k = pular(fim, limite);
-        if (fonte[k] === '[') {
-          const c = fimColchete(k, limite);
-          if (c >= 0) fim = c + 1;
-        }
-        return { tipo: 'sep', ini: i, fim, filhos: [] };
-      }
-      return { tipo: 'item', ini: i, fim: i + 1 + larguraPonto(i + 1), filhos: [] };
-    }
+    if (nome === null) return comandoDeCaractere(i, limite);
+
     let fim = i + 1 + nome.length;
     if (COM_ESTRELA.has(nome) && fonte[fim] === '*') fim++;
+    return comandoNomeado(nome, i, fim, limite);
+  };
+
+  const comandoDeCaractere = (i: number, limite: number): Elemento => {
+    if (i + 1 >= limite) return { tipo: 'item', ini: i, fim: i + 1, filhos: [] };
+    if (fonte[i + 1] !== '\\')
+      return { tipo: 'item', ini: i, fim: i + 1 + larguraPonto(i + 1), filhos: [] };
+
+    // `\\` com `*` e `[2pt]` opcionais: tudo faz parte do separador
+    let fim = i + 2;
+    if (fonte[fim] === '*') fim++;
+    const k = pular(fim, limite);
+    if (fonte[k] === '[') {
+      const c = fimColchete(k, limite);
+      if (c >= 0) fim = c + 1;
+    }
+    return { tipo: 'sep', ini: i, fim, filhos: [] };
+  };
+
+  const comandoNomeado = (nome: string, i: number, fim: number, limite: number): Elemento => {
     if (nome === 'begin') return ambiente(i, fim, limite);
     if (nome === 'left') return esquerdaDireita(i, fim, limite);
-    if (nome === 'end' || nome === 'right') {
-      const k = pular(fim, limite);
-      return {
-        tipo: 'sep',
-        ini: i,
-        fim:
-          nome === 'right'
-            ? fimToken(k, limite)
-            : fonte[k] === '{' && fimGrupo(k, limite) >= 0
-              ? fimGrupo(k, limite) + 1
-              : fim,
-        filhos: [],
-      };
-    }
+    if (nome === 'end' || nome === 'right') return fecharComando(nome, i, fim, limite);
     if (/^(?:big|Big|bigg|Bigg)[lrm]?$/.test(nome))
       return { tipo: 'item', ini: i, fim: Math.max(fim, fimToken(pular(fim, limite), limite)), filhos: [] };
     if (MODIFICADORES_LIMITES.has(nome)) return { tipo: 'item', ini: i, fim, filhos: [], modificador: true };
+
     const especificacao = ESPECIFICACOES.get(nome);
-    if (especificacao?.dimensao) {
-      DIMENSAO.lastIndex = fim;
-      const medida = DIMENSAO.exec(fonte);
-      return {
-        tipo: 'item',
-        ini: i,
-        fim: medida && fim + medida[0].length <= limite ? fim + medida[0].length : fim,
-        filhos: [],
-      };
-    }
-    if (especificacao) {
-      const argumentos = consumirArgumentos(especificacao, fim, limite);
-      return {
-        tipo: especificacao.barreira ? 'sep' : 'item',
-        ini: i,
-        fim: argumentos.fim,
-        filhos: argumentos.filhos,
-        ...(OPERADORES.has(nome) ? { operador: true } : {}),
-      };
-    }
+    if (especificacao?.dimensao) return comandoComDimensao(i, fim, limite);
+    if (especificacao) return comandoComArgumentos(nome, i, fim, limite, especificacao);
+    return comandoDesconhecido(nome, i, fim, limite);
+  };
+
+  const fecharComando = (nome: string, i: number, fim: number, limite: number): Elemento => {
+    const k = pular(fim, limite);
+    return {
+      tipo: 'sep',
+      ini: i,
+      fim:
+        nome === 'right'
+          ? fimToken(k, limite)
+          : fonte[k] === '{' && fimGrupo(k, limite) >= 0
+            ? fimGrupo(k, limite) + 1
+            : fim,
+      filhos: [],
+    };
+  };
+
+  const comandoComDimensao = (i: number, fim: number, limite: number): Elemento => {
+    DIMENSAO.lastIndex = fim;
+    const medida = DIMENSAO.exec(fonte);
+    return {
+      tipo: 'item',
+      ini: i,
+      fim: medida && fim + medida[0].length <= limite ? fim + medida[0].length : fim,
+      filhos: [],
+    };
+  };
+
+  const comandoComArgumentos = (
+    nome: string,
+    i: number,
+    fim: number,
+    limite: number,
+    especificacao: Especificacao,
+  ): Elemento => {
+    const argumentos = consumirArgumentos(especificacao, fim, limite);
+    return {
+      tipo: especificacao.barreira ? 'sep' : 'item',
+      ini: i,
+      fim: argumentos.fim,
+      filhos: argumentos.filhos,
+      ...(OPERADORES.has(nome) ? { operador: true } : {}),
+    };
+  };
+
+  const comandoDesconhecido = (nome: string, i: number, inicio: number, limite: number): Elemento => {
     // Comando desconhecido ou sem argumentos: grupos adjacentes podem ser argumentos de macro, então ficam juntos.
     const filhos: Nivel[] = [];
+    let fim = inicio;
     for (;;) {
       const k = pular(fim, limite);
       const f = fonte[k] === '{' ? fimGrupo(k, limite) : -1;

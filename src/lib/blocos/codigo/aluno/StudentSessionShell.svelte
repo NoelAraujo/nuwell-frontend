@@ -560,7 +560,9 @@
         },
         body,
         keepalive: true,
-      }).catch(() => {});
+      }).catch(() => {
+        // A página já está saindo e não há como repetir o aviso de desconexão.
+      });
     }
   }
 
@@ -767,6 +769,7 @@
                 sessionId={joinedSessionId}
                 {studentId}
                 token={authToken ?? ''}
+                {sessionPaused}
               />
             {/key}
           </div>

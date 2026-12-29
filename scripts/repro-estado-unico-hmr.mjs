@@ -27,7 +27,7 @@ const deck = (titulo) =>
   ]
     .map((linha) => JSON.stringify(linha))
     .join('\n') + '\n';
-const PEDACOS = ['/src/lib/components/BlockTools.svelte', '/src/lib/block-studio/BlockStudioDialog.svelte'];
+const PEDACOS = ['/src/lib/components/BlockQuickPill.svelte', '/src/lib/block-studio/BlockStudioDialog.svelte'];
 
 let servidor;
 try {
@@ -37,6 +37,7 @@ try {
     ),
   );
   await symlink(join(projeto, 'node_modules'), join(temporario, 'node_modules'), 'dir');
+  await symlink(join(projeto, 'mockups'), join(temporario, 'mockups'), 'dir');
   await mkdir(join(temporario, 'projetos', 'um'), { recursive: true });
   await writeFile(join(temporario, 'projetos', 'um', 'deck.ndjson'), deck('Um'));
   servidor = await createServer({

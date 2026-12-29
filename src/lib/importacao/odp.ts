@@ -7,19 +7,15 @@
 // (`presentation:notes`), e entrega o layout 2D ao motor compartilhado
 // `./geometriaSlide.ts` (o mesmo usado pelo importador `.pptx`).
 
-import { imagemOffice } from './previaOffice.ts';
-import { strFromU8, unzipSync } from 'fflate';
+import { abrirPacoteOffice, registrarImagemOffice, concluirOffice } from './pacoteOffice.ts';
+import { strFromU8 } from 'fflate';
 import type { Block, BlockAppearance, FundoSlide, Slide } from '../types.ts';
 import type { DiagnosticoImportacao } from './pacote.ts';
 import {
   criarBlocoFigura,
   decodificarEntidades,
-  extensaoDoCaminho,
-  extrairPrimeiroTitulo,
-  montarResultadoImportacao,
   normalizarMatrizTabela,
   resultadoErroImportacao,
-  tituloDoArquivo,
   type ResultadoImportacao,
 } from './comum.ts';
 import { resolverDiretivasEmBlocos } from './diretivasEmBlocos.ts';
@@ -273,23 +269,8 @@ function extrairAssetImagemOdp(
   const existente = ctx.assetsPorHref.get(href);
   if (existente) return { nomeAsset: existente, href };
 
-  const imgBytes = arquivos[href];
-  if (!imgBytes?.byteLength) return null;
-
-  const imagem = imagemOffice(href, imgBytes);
-  if (!imagem) {
-    const ext = extensaoDoCaminho(href);
-    ctx.diagnosticos.push({
-      nivel: 'aviso',
-      mensagem: `Imagem em formato "${ext || 'desconhecido'}" ignorada no slide ${indiceSlide}.`,
-      arquivo: ctx.filename,
-    });
-    return null;
-  }
-
-  ctx.contadorImagens += 1;
-  const nomeAsset = `odp-img-${ctx.contadorImagens}.${imagem.ext}`;
-  ctx.assetsExtraidos[nomeAsset] = imagem.bytes;
+  const nomeAsset = registrarImagemOffice(ctx, 'odp', href, indiceSlide, arquivos);
+  if (!nomeAsset) return null;
   ctx.assetsPorHref.set(href, nomeAsset);
   return { nomeAsset, href };
 }
@@ -554,18 +535,8 @@ export function converterOdp(
 ): ResultadoImportacao {
   const filename = opcoes.filename ?? 'apresentacao.odp';
 
-  // O importador do navegador já descompacta pelo `zipSeguro` (limite real) e
-  // entrega as entradas aqui; o serviço local continua usando `unzipSync`.
-  let arquivos: Record<string, Uint8Array>;
-  if (opcoes.arquivos) {
-    arquivos = opcoes.arquivos;
-  } else {
-    try {
-      arquivos = unzipSync(zipBytes);
-    } catch {
-      return resultadoErroImportacao(filename, 'O arquivo .odp não é um pacote ZIP válido.');
-    }
-  }
+  const arquivos = abrirPacoteOffice(zipBytes, opcoes.arquivos);
+  if (!arquivos) return resultadoErroImportacao(filename, 'O arquivo .odp não é um pacote ZIP válido.');
 
   const contentBytes = arquivos['content.xml'];
   if (!contentBytes) {
@@ -632,11 +603,5 @@ export function converterOdp(
     }
   }
 
-  const titulo = extrairPrimeiroTitulo(slides) || tituloDoArquivo(filename);
-  return montarResultadoImportacao({
-    titulo,
-    slides,
-    diagnosticos: ctx.diagnosticos,
-    assetsExtraidos: ctx.assetsExtraidos,
-  });
+  return concluirOffice(ctx, slides);
 }

@@ -306,7 +306,7 @@
       class:oculto={pronto}
       src={urlPoster}
       alt=""
-      loading="lazy"
+      loading={exportando ? 'eager' : 'lazy'}
       decoding="async"
       onload={() => (posterPronto = true)}
       onerror={() => (posterFalhou = true)}

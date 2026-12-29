@@ -15,10 +15,8 @@
    * linha volta ao lugar original ANTES de o estado mudar: quem a põe no lugar novo
    * é o Svelte.
    */
-  import { ligarSortable } from './sortable';
   import { animarTrocaDeSlide, cancelarTransicaoSlide, capturarSlideDoPalco } from './transicaoSlide';
   import { flushSync, tick, untrack } from 'svelte';
-  import type { Attachment } from 'svelte/attachments';
   import { SvelteSet } from 'svelte/reactivity';
   import Icon from '../components/Icon.svelte';
   import {
@@ -55,6 +53,7 @@
     type CategoriaDeInsercao,
   } from './insercao';
   import IconeBloco from './IconeBloco.svelte';
+  import PainelEstruturaItemBloco from './PainelEstruturaItemBloco.svelte';
   import { armazenamentoLocal } from '../windows/armazenamento';
   import { janela } from '../windows/janelas.svelte';
   import { encaixar, type Retangulo } from '../windows/retangulo';
@@ -70,7 +69,7 @@
     prenderNaJanela,
   } from './painelEstruturaMedidas';
   import { EXEMPLO_MERMAID, FORMATOS_ACEITOS, baseDeArquivo } from './painelEstruturaFigura';
-  import { COMUM, devolver, ordemDoDom } from './painelEstruturaArrasto';
+  import { criarArrastoDeBlocos, criarArrastoDeSlides, devolver, ordemDoDom } from './painelEstruturaArrasto';
   import { chaveDoBloco, chaveDoSlide, nomeDoLayout } from './painelEstruturaLinhas';
   import type { AlvoDaArvore, DestinoDeBloco, Props } from './painelEstruturaTipos';
   import './estrutura.css';
@@ -1232,108 +1231,75 @@
     alvo?.classList.add('alvo');
   }
 
-  /**
-   * A lista de blocos de um slide. Todas as listas são do mesmo grupo: o bloco passa
-   * de um slide para outro.
-   *
-   * Uma ligação por id, sempre a MESMA função: o Svelte refaz um `{@attach}` quando a
-   * função muda, e a prévia troca o objeto do slide a cada passo. Refazer destruiria
-   * o Sortable no meio do arrasto (era o que travava o arrasto entre slides).
-   */
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity -- cache de anexos por slide; não é estado reativo.
-  const ligacoes = new Map<number, Attachment<HTMLElement>>();
-  function arrastarBlocos(slideId: number): Attachment<HTMLElement> {
-    const pronta = ligacoes.get(slideId);
-    if (pronta) return pronta;
-    const ligacao: Attachment<HTMLElement> = (lista) => {
-      // O Sortable chega sob demanda (`sortable.ts`): a lista liga quando ele chegar.
-      return ligarSortable(lista, {
-        ...COMUM,
-        group: 'blocos',
-        draggable: '[data-bloco]',
-        onChoose: () => {
-          const slide = editor.slides[indiceDe(slideId)];
-          if (slide) selecionarSlide(slide);
-        },
-        onStart: (event) => {
-          fecharMenus();
-          // O arrasto se desfaz num passo: a fotografia é do deck ANTES da prévia mexer.
-          editor.registrarGesto();
-          gesto = {
-            base: fotografia(),
-            origem: slideId,
-            bloco: event.item.dataset.bloco as BlockId,
-            tocados: new Set(),
-            resultado: null,
-          };
-          congelarArvore();
-          abrirTudoAte(event.item);
-          arrastando = 'bloco';
-          editor.highlight = null;
-          editor.flash = null;
-          editor.dragBlock = gesto.bloco;
-          marcarAlvo(lista);
-        },
-        // O Sortable já moveu a linha quando emite `change`: o palco acompanha a
-        // árvore como ela está AGORA. A árvore em si não é redesenhada.
-        onChange: (event) => previa(event.item),
-        onEnd: (event) => {
-          previa(event.item);
-          const resultado = gesto?.resultado ?? null;
-          const mudou = event.from !== event.to || event.oldIndex !== event.newIndex;
-          devolver(event.item, event.from, event.oldDraggableIndex ?? event.oldIndex ?? 0);
-          terminar();
-          marcarAlvo(null);
-          editor.dragBlock = null;
-          gesto = null;
-          arvoreCongelada = null;
-          arrastando = null;
-          soltou();
-          // Soltou DE VERDADE: a árvore fica aberta e o bloco pisca; quem fecha é o
-          // mouse saindo do painel. Cancelou (mesma posição): fecha na hora.
-          if (mudou && resultado) {
-            editor.announcement =
-              event.from !== event.to ? `Bloco movido para o slide ${indiceDe(resultado.slide) + 1}.` : 'Bloco movido.';
-            piscar({ slide: resultado.slide, bloco: resultado.id });
-          } else {
-            // Soltou onde estava: não houve gesto, então não há o que desfazer.
-            editor.esquecerGesto();
-            fecharPousando();
-          }
-        },
-      });
-    };
-    ligacoes.set(slideId, ligacao);
-    return ligacao;
-  }
+  const arrastarBlocos = criarArrastoDeBlocos({
+    escolher(slideId) {
+      const slide = editor.slides[indiceDe(slideId)];
+      if (slide) selecionarSlide(slide);
+    },
+    iniciar(slideId, lista, item) {
+      fecharMenus();
+      // O arrasto se desfaz num passo: a fotografia é do deck ANTES da prévia mexer.
+      editor.registrarGesto();
+      gesto = {
+        base: fotografia(),
+        origem: slideId,
+        bloco: item.dataset.bloco as BlockId,
+        tocados: new Set(),
+        resultado: null,
+      };
+      congelarArvore();
+      abrirTudoAte(item);
+      arrastando = 'bloco';
+      editor.highlight = null;
+      editor.flash = null;
+      editor.dragBlock = gesto.bloco;
+      marcarAlvo(lista);
+    },
+    prever: previa,
+    soltar(event) {
+      previa(event.item);
+      const resultado = gesto?.resultado ?? null;
+      const mudou = event.from !== event.to || event.oldIndex !== event.newIndex;
+      devolver(event.item, event.from, event.oldDraggableIndex ?? event.oldIndex ?? 0);
+      terminar();
+      marcarAlvo(null);
+      editor.dragBlock = null;
+      gesto = null;
+      arvoreCongelada = null;
+      arrastando = null;
+      soltou();
+      // Soltou DE VERDADE: a árvore fica aberta e o bloco pisca; quem fecha é o
+      // mouse saindo do painel. Cancelou (mesma posição): fecha na hora.
+      if (mudou && resultado) {
+        editor.announcement =
+          event.from !== event.to ? `Bloco movido para o slide ${indiceDe(resultado.slide) + 1}.` : 'Bloco movido.';
+        piscar({ slide: resultado.slide, bloco: resultado.id });
+      } else {
+        // Soltou onde estava: não houve gesto, então não há o que desfazer.
+        editor.esquecerGesto();
+        fecharPousando();
+      }
+    },
+  });
 
-  const arrastarSlides: Attachment<HTMLElement> = (lista) => {
-    return ligarSortable(lista, {
-      ...COMUM,
-      group: { name: 'slides', pull: false, put: false },
-      draggable: '.estrutura-slide',
-      handle: '.estrutura-slide-topo > .estrutura-linha',
-      onStart: () => {
-        congelarArvore();
-        arrastando = 'slide';
-        hover.clear();
-        editor.highlight = null;
-      },
-      onEnd: (event) => {
-        const de = event.oldDraggableIndex ?? event.oldIndex ?? 0;
-        const para = event.newDraggableIndex ?? event.newIndex ?? 0;
-        devolver(event.item, lista, de);
-        terminar();
-        arvoreCongelada = null;
-        arrastando = null;
-        if (de === para) return;
-        const id = Number(event.item.dataset.slide);
-        editor.moveSlide(de, para);
-        editor.announcement = `Slide movido para a posição ${para + 1} de ${editor.slides.length}.`;
-        piscar({ slide: id, bloco: null });
-      },
-    });
-  };
+  const arrastarSlides = criarArrastoDeSlides(
+    () => {
+      congelarArvore();
+      arrastando = 'slide';
+      hover.clear();
+      editor.highlight = null;
+    },
+    (de, para, item) => {
+      terminar();
+      arvoreCongelada = null;
+      arrastando = null;
+      if (de === para) return;
+      const id = Number(item.dataset.slide);
+      editor.moveSlide(de, para);
+      editor.announcement = `Slide movido para a posição ${para + 1} de ${editor.slides.length}.`;
+      piscar({ slide: id, bloco: null });
+    },
+  );
 </script>
 
 <svelte:window
@@ -1759,61 +1725,29 @@
                     data-chave={chaveDoBloco(slide.id, bloco.id)}
                     class:destacado={destacado === chaveDoBloco(slide.id, bloco.id)}
                   >
-                    <button
-                      type="button"
-                      class="estrutura-linha"
-                      title={t('structure.dragMove')}
-                      aria-pressed={editor.selectedBlock?.slideId === slide.id &&
-                        editor.selectedBlock.blockId === bloco.id}
-                      onclick={() => selecionarBloco(slide, bloco.id)}
-                      onkeydown={(event) => teclaNoBloco(event, slide, bloco.id)}
-                      onpointerenter={() => realcar(slide, bloco.id)}
-                      onpointerleave={() => realcar(slide, null)}
-                      onfocus={() => realcar(slide, bloco.id)}
-                      onblur={() => realcar(slide, null)}
-                    >
-                      <span class="ord">{posicao + 1}</span>
-                      <span class="rot"><b>{bloco.nome}</b> <span>{bloco.resumo}</span></span>
-                    </button>
-                    <div class="estrutura-acoes">
-                      <button
-                        type="button"
-                        class="icon-control"
-                        title={idioma.atual === 'pt-BR' ? 'Ferramentas do bloco' : 'Block tools'}
-                        aria-label={`${idioma.atual === 'pt-BR' ? 'Ferramentas do bloco' : 'Block tools'} ${bloco.nome}`}
-                        onclick={() => abrirEstudioDoBloco(slide.id, bloco.id)}
-                      >
-                        <Icon name="sliders" />
-                      </button>
-                      <button
-                        type="button"
-                        class="icon-control"
-                        title={t('structure.insertAfter')}
-                        aria-label={`${t('structure.insertAfter')} ${bloco.nome}`}
-                        aria-expanded={menuAbertoEm(slide, bloco.id)}
-                        onclick={() => abrirMenu(slide, bloco.id)}
-                      >
-                        <Icon name="plus" />
-                      </button>
-                      <button
-                        type="button"
-                        class="icon-control"
-                        title={t('structure.duplicateBlock')}
-                        aria-label={`${t('structure.duplicateBlock')} ${bloco.nome}`}
-                        onclick={() => duplicarOBloco(slide, bloco.id)}
-                      >
-                        <Icon name="copy" />
-                      </button>
-                      <button
-                        type="button"
-                        class="icon-control"
-                        title={t('structure.deleteBlock')}
-                        aria-label={`${t('structure.deleteBlock')} ${bloco.nome}`}
-                        onclick={() => pedirApagarBloco(slide, bloco.id)}
-                      >
-                        <Icon name="trash" />
-                      </button>
-                    </div>
+                    <PainelEstruturaItemBloco
+                      slideId={slide.id}
+                      {bloco}
+                      {posicao}
+                      selecionado={Boolean(
+                        editor.selectedBlock?.slideId === slide.id && editor.selectedBlock.blockId === bloco.id,
+                      )}
+                      inserirExpandido={menuAbertoEm(slide, bloco.id)}
+                      rotulos={{
+                        arrastar: t('structure.dragMove'),
+                        ferramentas: idioma.atual === 'pt-BR' ? 'Ferramentas do bloco' : 'Block tools',
+                        inserirDepois: t('structure.insertAfter'),
+                        duplicar: t('structure.duplicateBlock'),
+                        apagar: t('structure.deleteBlock'),
+                      }}
+                      aoSelecionar={(_slideId, blocoId) => selecionarBloco(slide, blocoId)}
+                      aoTeclar={(event, _slideId, blocoId) => teclaNoBloco(event, slide, blocoId)}
+                      aoRealcar={(_slideId, blocoId) => realcar(slide, blocoId)}
+                      aoAbrirEstudio={abrirEstudioDoBloco}
+                      aoInserirDepois={(_slideId, blocoId) => abrirMenu(slide, blocoId)}
+                      aoDuplicar={(_slideId, blocoId) => duplicarOBloco(slide, blocoId)}
+                      aoApagar={(_slideId, blocoId) => pedirApagarBloco(slide, blocoId)}
+                    />
                     {#if menuAbertoEm(slide, bloco.id)}{@render menuDeTipos(slide, bloco.id)}{/if}
                     {#if confirmar?.tipo === 'bloco' && confirmar.slide === slide.id && confirmar.bloco === bloco.id}{@render confirmacao(
                         confirmar,

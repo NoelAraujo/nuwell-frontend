@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { indiceDigitado, aceitaAtalhoPasso } from '../navegacaoPassos';
   import { carregarMotor, mensagemErro } from '../graficos/index';
   import { ZOOM_DEFAULT, ZOOM_STEP } from '../../../zoom/zoomLimits';
   import { montarCramer } from './cramer';
@@ -86,14 +87,12 @@
     indices[metodo] = Math.max(0, Math.min(total - 1, destino));
   }
   function confirmarCampo() {
-    const numero = Number.parseInt(campoPasso, 10);
-    if (numero >= 1 && numero <= total) ir(numero - 1);
+    const destino = indiceDigitado(campoPasso, total);
+    if (destino !== null) ir(destino);
     else campoPasso = String(indice + 1);
   }
   function teclas(evento: KeyboardEvent) {
-    const alvo = evento.target as HTMLElement | null;
-    if (evento.ctrlKey || evento.metaKey || evento.altKey || alvo?.closest('input, textarea, [contenteditable]'))
-      return;
+    if (!aceitaAtalhoPasso(evento)) return;
     if (evento.key === 'ArrowRight') ir(indice + 1);
     else if (evento.key === 'ArrowLeft') ir(indice - 1);
     else if (evento.key === '+' || evento.key === '=') prefs.ajustarZoom(prefs.zoom + ZOOM_STEP);

@@ -166,6 +166,9 @@ test(
       });
       await writeFile(join(root, 'projetos', 'outro', 'deck.ndjson'), text);
       await page.goto(`${base}/?projeto=demo`, { waitUntil: 'networkidle' });
+      const mesa = page.locator('.mesa-title');
+      if ((await mesa.getAttribute('aria-expanded')) !== 'true') await mesa.click();
+      await page.locator('#filmstrip-items').waitFor({ state: 'visible' });
       await page.locator('.mesa-thumb-button').nth(3).waitFor({ state: 'attached' });
       await page.addStyleTag({ content: '.estrutura-flutuante{display:none!important}' });
       const current = page.locator('.main-preview .deck-slide').first();

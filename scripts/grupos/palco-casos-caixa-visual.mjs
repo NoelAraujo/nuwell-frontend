@@ -1,5 +1,6 @@
 // Caso do grupo palco (veio de scripts/caixa-visual-browser.test.mjs).
 import assert from 'node:assert/strict';
+import { VISUAIS_CAIXA } from '../../src/lib/blocos/caixa/visual.ts';
 import { aguardarCondicao } from '../aguardar.mjs';
 
 // Moldura é o padrão; sublinhado e sombra dura são escolhas do estúdio, gravadas em `visual`.
@@ -20,7 +21,7 @@ export const cenarios = {
   caixas: { d: records[1].d, g: records[1].g, blocos: records.slice(2) },
 };
 
-export function registrar(caso, grupo) {
+export function registrar(caso, _grupo) {
   caso('caixa: moldura por padrão, sublinhado e sombra dura, e escolha do visual no estúdio', async ({ carregar }) => {
     const { page, slide } = await carregar('caixas', { viewport: { width: 1440, height: 1000 }, tempoLimite: 10_000 });
     const caixa = (id) => page.locator(`.main-preview [data-block=${id}]`);
@@ -115,7 +116,7 @@ export function registrar(caso, grupo) {
     await dialog.locator('.studio-picker-trigger').click();
     await dialog.locator('[data-module-tool="boxStyle"], [data-options-open="boxStyle"]').click();
     const escolhas = dialog.locator('button[data-choice=visual]');
-    assert.equal(await escolhas.count(), 3, 'três visuais para escolher');
+    assert.deepEqual((await escolhas.evaluateAll((botoes) => botoes.map((b) => b.dataset.v))).sort(), [...VISUAIS_CAIXA].sort());
     assert.equal(
       await dialog.locator('button[data-choice=visual][aria-pressed=true]').getAttribute('data-v'),
       'moldura',

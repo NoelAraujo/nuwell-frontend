@@ -32,7 +32,9 @@ import { activeAccent, ratioText, unit } from './formatacaoPreview.js';
   try {
     const read = JSON.parse(storage.ler('nuwell-title-quick-pins'));
     if (Array.isArray(read)) pins = [...new Set(read.filter((id) => toolIds.has(id)))];
-  } catch {}
+  } catch {
+    // Sem uma lista válida, mantém os atalhos padrão.
+  }
   try {
     const read = JSON.parse(storage.ler('nuwell-title-quick-styles'));
     if (Array.isArray(read))
@@ -45,7 +47,9 @@ import { activeAccent, ratioText, unit } from './formatacaoPreview.js';
             validStyle(item.style),
         )
         .slice(0, 30);
-  } catch {}
+  } catch {
+    // Estilos salvos inválidos deixam a lista vazia.
+  }
 
   function rangeField(key, label, min, max, step, suffix = '') {
     return `<div class="range-heading"><label for="field-${key}">${label}</label><output data-output="${key}">${suffix ? unit(block()[key], suffix) : block()[key]}</output></div><input id="field-${key}" type="range" min="${min}" max="${max}" step="${step}" value="${block()[key]}" data-field="${key}" data-unit="${suffix}"/>`;

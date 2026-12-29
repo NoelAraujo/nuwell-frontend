@@ -3,7 +3,7 @@
 // Ver também figuras-foto, figuras-editor e figuras-equacao.test.mjs.
 import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { criarGrupo, assert } from './grupo.mjs';
+import { criarGrupo, assert, abrirMesa, fecharMesa } from './grupo.mjs';
 import { comCenario, fecharEstrutura } from './figuras-comum.mjs';
 
 // PNG 2×2 vermelho.
@@ -74,6 +74,7 @@ const abrirFerramentaDaFigura = async (page, busca, rotulo) => {
 // no deck, campo Fonte, troca de estilo pelo estúdio e o quadro "Substituir imagem".
 grupo.caso('figura: estilos de legenda, numeração, fonte e quadro de substituir imagem', () =>
   abrirCenario('legenda', {}, async (page, errors) => {
+    await abrirMesa(page);
     await porImagem(page, 'foto.webp', new URL('../../src/assets/img/terra-nasa.webp', import.meta.url), [
       'a',
       'b',
@@ -135,6 +136,7 @@ grupo.caso('figura: estilos de legenda, numeração, fonte e quadro de substitui
 
       // 3. Numeração no deck: só acadêmicas contam (c, no slide 2, é a FIGURA 2).
       assert.equal((await rotuloNaMesa(1, 'c')).replace(/\s+/g, ' ').trim(), 'Figura 2');
+      await fecharMesa(page);
 
       // 4. Estúdio: b passa a acadêmica com fonte; c vira FIGURA 3.
       await palco('b').click({ position: { x: 40, y: 30 } });
@@ -163,7 +165,9 @@ grupo.caso('figura: estilos de legenda, numeração, fonte e quadro de substitui
         (await palco('b').locator('[data-legenda-rotulo]').textContent()).replace(/\s+/g, ' ').trim(),
         'Figura 2',
       );
+      await abrirMesa(page);
       assert.equal((await rotuloNaMesa(1, 'c')).replace(/\s+/g, ' ').trim(), 'Figura 3');
+      await fecharMesa(page);
 
       // 5. Bloco novo: quadro de wireframe, sem foto de exemplo.
       const novo = await page.evaluate(async () => {

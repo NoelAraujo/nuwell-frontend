@@ -10,9 +10,10 @@
     sessionId: string;
     studentId: string;
     token: string;
+    sessionPaused: boolean;
   }
 
-  let { activity, sessionId, studentId, token }: Props = $props();
+  let { activity, sessionId, studentId, token, sessionPaused }: Props = $props();
 
   // Instância única do controlador. O pai entrega um novo objeto `activity` a
   // cada evento de progresso; criar o controlador em `$derived` o recriaria
@@ -33,6 +34,17 @@
 
   const linhas = $derived(Math.max(1, controlador.codigo.split('\n').length));
   const caracteres = $derived(Array.from(controlador.codigo).length);
+  let pausaAnterior = false;
+
+  // A pausa bloqueia a edição sem desmontar o editor. Ao retomar, busca o
+  // documento atual para cobrir qualquer evento de rascunho perdido nesse
+  // intervalo; o controlador preserva texto digitado enquanto o GET ocorre.
+  $effect(() => {
+    const pausada = sessionPaused;
+    const retomou = pausaAnterior && !pausada;
+    pausaAnterior = pausada;
+    if (retomou) untrack(() => void controlador.recarregarSeLimpo());
+  });
 
   function formatarAtualizacao(valor: number | string | null): string {
     if (valor === null) return '';

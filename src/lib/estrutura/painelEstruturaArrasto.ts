@@ -2,6 +2,9 @@
 // devolução da linha ao lugar de onde o Sortable a tirou e a leitura da ordem
 // que o DOM mostra na lista de blocos.
 
+import type { Attachment } from 'svelte/attachments';
+import type { SortableEvent } from 'sortablejs';
+import { ligarSortable } from './sortable';
 import type Sortable from 'sortablejs';
 import type { BlockId } from '../types';
 
@@ -36,3 +39,48 @@ export function devolver(item: HTMLElement, lista: HTMLElement, indice: number) 
 
 export const ordemDoDom = (lista: HTMLElement) =>
   [...lista.querySelectorAll<HTMLElement>(':scope > [data-bloco]')].map((li) => li.dataset.bloco as BlockId);
+
+/** A prévia substitui slides. Uma ligação estável por id mantém o arrasto ativo durante a troca. */
+export function criarArrastoDeBlocos(acoes: {
+  escolher: (slideId: number) => void;
+  iniciar: (slideId: number, lista: HTMLElement, item: HTMLElement) => void;
+  prever: (item: HTMLElement) => void;
+  soltar: (evento: SortableEvent) => void;
+}) {
+  const ligacoes = new Map<number, Attachment<HTMLElement>>();
+  return (slideId: number): Attachment<HTMLElement> => {
+    const pronta = ligacoes.get(slideId);
+    if (pronta) return pronta;
+    const ligar: Attachment<HTMLElement> = (lista) => ligarSortable(lista, {
+      ...COMUM,
+      group: 'blocos',
+      draggable: '[data-bloco]',
+      onChoose: () => acoes.escolher(slideId),
+      onStart: (evento) => acoes.iniciar(slideId, lista, evento.item),
+      // O Sortable já moveu a linha. A prévia lê a ordem atual do DOM.
+      onChange: (evento) => acoes.prever(evento.item),
+      onEnd: acoes.soltar,
+    });
+    ligacoes.set(slideId, ligar);
+    return ligar;
+  };
+}
+
+export function criarArrastoDeSlides(
+  iniciar: () => void,
+  soltar: (de: number, para: number, item: HTMLElement) => void,
+): Attachment<HTMLElement> {
+  return (lista) => ligarSortable(lista, {
+    ...COMUM,
+    group: { name: 'slides', pull: false, put: false },
+    draggable: '.estrutura-slide',
+    handle: '.estrutura-slide-topo > .estrutura-linha',
+    onStart: iniciar,
+    onEnd: (evento) => {
+      const de = evento.oldDraggableIndex ?? evento.oldIndex ?? 0;
+      const para = evento.newDraggableIndex ?? evento.newIndex ?? 0;
+      devolver(evento.item, lista, de);
+      soltar(de, para, evento.item);
+    },
+  });
+}

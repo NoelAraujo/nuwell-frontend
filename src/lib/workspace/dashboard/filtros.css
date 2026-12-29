@@ -1,0 +1,259 @@
+/* ── Filter Toolbar ───────────────────────────────────────────────────────── */
+.dash-root .dash-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--dash-line-soft);
+  background: var(--dash-n-50);
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.dash-root .dash-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 220px;
+  max-width: 390px;
+  height: 36px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--dash-line-mid);
+  border-radius: var(--dash-radius-md);
+  background: var(--dash-panel);
+  color: var(--dash-muted);
+  box-shadow: var(--dash-shadow-xs);
+  transition:
+    border-color var(--dash-motion-fast) var(--dash-ease-out),
+    box-shadow var(--dash-motion-fast) var(--dash-ease-out);
+}
+.dash-root .dash-search-box:focus-within {
+  border-color: var(--dash-accent);
+  box-shadow: 0 0 0 3px var(--dash-accent-ring);
+}
+.dash-root .dash-search-box input {
+  border: 0;
+  outline: 0;
+  background: transparent;
+  width: 100%;
+  font-size: var(--dash-fs-md);
+  color: var(--dash-ink);
+}
+.dash-root .dash-search-box input:focus-visible {
+  outline: 0;
+}
+
+.dash-root .dash-search-mode-btn {
+  min-height: 0;
+  border: 1px solid var(--dash-line-soft);
+  background: var(--dash-n-50);
+  color: var(--dash-muted);
+  border-radius: var(--dash-radius-xs);
+  font-size: var(--dash-fs-xs);
+  font-weight: 600;
+  padding: 3px 7px;
+  white-space: nowrap;
+  transition:
+    background var(--dash-motion-fast),
+    color var(--dash-motion-fast),
+    border-color var(--dash-motion-fast);
+}
+.dash-root .dash-search-mode-btn:hover:not(:disabled) {
+  background: var(--dash-n-150);
+  color: var(--dash-ink);
+}
+.dash-root .dash-search-mode-btn.exact,
+.dash-root .dash-search-mode-btn.exact:hover:not(:disabled) {
+  background: var(--dash-accent-soft);
+  color: var(--dash-accent);
+  border-color: var(--dash-accent-line);
+}
+
+.dash-root .dash-segmented {
+  display: inline-flex;
+  border: 1px solid var(--dash-line-mid);
+  border-radius: var(--dash-radius-md);
+  background: var(--dash-panel);
+  overflow: hidden;
+  margin-left: auto;
+  box-shadow: var(--dash-shadow-xs);
+}
+.dash-root .dash-segmented button {
+  height: 34px;
+  min-height: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dash-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--dash-fs-sm);
+  font-weight: 500;
+  transition:
+    background var(--dash-motion-fast) var(--dash-ease-out),
+    color var(--dash-motion-fast) var(--dash-ease-out);
+}
+.dash-root .dash-segmented button + button {
+  border-left: 1px solid var(--dash-line-soft);
+}
+.dash-root .dash-segmented button:hover:not(:disabled) {
+  color: var(--dash-ink);
+  background: var(--dash-n-50);
+}
+.dash-root .dash-segmented button.active,
+.dash-root .dash-segmented button.active:hover:not(:disabled) {
+  background: var(--dash-accent-soft);
+  color: var(--dash-accent);
+  font-weight: 600;
+}
+
+/* ── Bulk Selection Bar ───────────────────────────────────────────────────── */
+.dash-root .dash-bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 24px;
+  background: var(--dash-accent-soft);
+  border-bottom: 1px solid var(--dash-accent-line);
+  font-size: var(--dash-fs-md);
+  color: var(--dash-accent);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.dash-root .dash-bulk-bar.vazia {
+  background: transparent;
+  border-bottom-color: var(--dash-n-200, #e2e8ea);
+  color: var(--dash-n-500, #6b7a80);
+}
+.dash-root .dash-bulk-bar .dash-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.dash-root .dash-bulk-bar strong {
+  font-variant-numeric: tabular-nums;
+  margin-right: 4px;
+  /* Cabe o maior rótulo, para os botões não andarem quando a contagem muda. */
+  min-width: 13ch;
+}
+.dash-root .dash-bulk-bar .dash-bulk-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dash-accent);
+  background: var(--dash-panel);
+  border-color: var(--dash-accent-line);
+  font-weight: 600;
+}
+.dash-root .dash-bulk-bar .dash-bulk-clear:hover:not(:disabled) {
+  background: var(--dash-accent-soft);
+  border-color: var(--dash-accent);
+}
+.dash-root .dash-bulk-bar .dash-bulk-clear .dash-ico {
+  width: 14px;
+  height: 14px;
+  flex-basis: 14px;
+}
+.dash-root .dash-bulk-bar .spacer {
+  flex: 1;
+}
+
+/* ── Content Scroll Area ──────────────────────────────────────────────────── */
+.dash-root .dash-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px 32px;
+}
+
+.dash-root .dash-error-banner {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: var(--dash-radius-md);
+  background: var(--dash-danger-soft);
+  border: 1px solid var(--dash-danger-line);
+  color: var(--dash-danger);
+  font-size: var(--dash-fs-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dash-root .dash-continue-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--dash-accent-line);
+  border-radius: var(--dash-radius-md);
+  background: var(--dash-accent-soft);
+  color: var(--dash-ink);
+  text-align: left;
+}
+.dash-root .dash-continue-banner:hover {
+  border-color: var(--dash-accent);
+}
+.dash-root .dash-continue-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: var(--dash-radius-pill);
+  background: var(--dash-accent);
+  color: var(--dash-ink-inverse);
+}
+.dash-root .dash-continue-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.dash-root .dash-continue-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+.dash-root .dash-continue-copy small {
+  color: var(--dash-accent);
+  font-size: var(--dash-fs-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.dash-root .dash-continue-copy strong {
+  overflow: hidden;
+  color: var(--dash-ink);
+  font-size: var(--dash-fs-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-root .dash-continue-copy span {
+  color: var(--dash-muted);
+  font-size: var(--dash-fs-sm);
+}
+.dash-root .dash-continue-action {
+  flex: none;
+  color: var(--dash-accent);
+  font-size: var(--dash-fs-sm);
+  font-weight: 600;
+}
+
+.dash-root .dash-results-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: var(--dash-fs-sm);
+  color: var(--dash-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dash-root .dash-results-hint {
+  text-align: right;
+}

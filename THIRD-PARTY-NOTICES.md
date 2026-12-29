@@ -224,9 +224,9 @@ não-npm vendorizados no repositório. O projeto é licenciado sob
 - **Licença:** MIT
 - **Autor:** não declarado no package.json
 - **Copyright:** não declarado no pacote
-- **URL:** https://www.npmjs.com/package/@napi-rs/canvas-linux-x64-musl/v/1.2.1
-- **Texto da licença:** [LicenseRef--napi-rs-canvas-android-arm64](#licenca-licenseref-napi-rs-canvas-android-arm64)
-- **Observação:** Pacote não instalado neste ambiente; entrada lida apenas do lockfile.
+- **URL:** https://github.com/Brooooooklyn/canvas
+- **Texto da licença:** [MIT-6](#licenca-mit-6)
+- **Observação:** Licença declarada no pacote: MIT. O pacote não inclui arquivo de licença; o texto integral não está disponível localmente.
 
 ### @napi-rs/canvas-win32-arm64-msvc@1.2.1
 
@@ -1490,6 +1490,14 @@ limitations under the License.
 - **Autor:** Google Inc.
 - **Copyright:** Copyright (c) 2007 Cybozu Labs, Inc.; Copyright (c) 2012 Google Inc.
 - **URL:** https://github.com/google/wicked-good-xpath
+- **Texto da licença:** [MIT](#licenca-mit)
+
+### wmf-emf-renderer@0.2.1
+
+- **Licença:** MIT
+- **Autor:** congduan
+- **Copyright:** Copyright (c) 2026 WMF Viewer Contributors
+- **URL:** https://github.com/congduan/WmfEmfViewer/tree/master/packages/wmf-emf-renderer
 - **Texto da licença:** [MIT](#licenca-mit)
 
 ### ws@8.21.3

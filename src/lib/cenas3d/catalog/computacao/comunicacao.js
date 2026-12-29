@@ -59,7 +59,7 @@ function reta(ctx, x1, y1, x2, y2, cor, larg = 1, tracejado = false) {
   ctx.setLineDash([]);
 }
 /** Forma de onda digital. `valores` tem uma amostra por passo de `dx`; depois de `ate` fica apagada. */
-function onda(ctx, valores, x, base, alt, dx, ate, cor) {
+function onda(ctx, valores, { x, base, alt, dx, ate, cor }) {
   const tracar = (de, para, c, larg) => {
     ctx.strokeStyle = c;
     ctx.lineWidth = larg;
@@ -218,7 +218,7 @@ const pUart = {
           const nome = b.nome === 'INÍCIO' ? 'INI' : b.nome === 'PARADA' ? 'FIM' : b.nome;
           texto(ctx, nome, x + larg / 2, 28.8, Math.min(7.5, larg * 0.45), i <= t ? COR.tinta : '#9aa4b5', 'center');
         });
-        onda(ctx, linha, x0, 58, 18, larg / 16, Math.round((t + 1) * 16), COR.dado);
+        onda(ctx, linha, { x: x0, base: 58, alt: 18, dx: larg / 16, ate: Math.round((t + 1) * 16), cor: COR.dado });
         texto(ctx, 'RX lê', 6, 74, 8, COR.suave);
         for (const a of m.amostras) {
           const lida = a.t <= t;
@@ -326,7 +326,7 @@ const pSpi = {
         fios.forEach((f, i) => {
           const base = 34 + i * 22;
           texto(ctx, f.nome, 6, base - 6, 8.5, COR.suave);
-          onda(ctx, f.valores, x0, base, 13, dx, n, f.cor);
+          onda(ctx, f.valores, { x: x0, base, alt: 13, dx, ate: n, cor: f.cor });
         });
         for (const [amostras, base] of [
           [m.noEscravo, 78],
@@ -462,9 +462,9 @@ const pI2c = {
           if (visto && c.scl[1]) reta(ctx, x + dx / 2, 34, x + dx / 2, 86, '#c3cbda', 0.5, true);
         });
         texto(ctx, 'SCL', 6, 46, 8.5, COR.suave);
-        onda(ctx, m.scl, x0, 52, 13, dx / 4, n * 4, COR.controle);
+        onda(ctx, m.scl, { x: x0, base: 52, alt: 13, dx: dx / 4, ate: n * 4, cor: COR.controle });
         texto(ctx, 'SDA', 6, 74, 8.5, COR.suave);
-        onda(ctx, m.sda, x0, 80, 13, dx / 4, n * 4, COR.dado);
+        onda(ctx, m.sda, { x: x0, base: 80, alt: 13, dx: dx / 4, ate: n * 4, cor: COR.dado });
         const donos = { mestre: 'o mestre', escravo: 'o escravo', ninguem: 'ninguém (o pull-up deixa em 1)' };
         texto(ctx, `Agora: ${casa.nome} · quem comanda SDA: ${donos[casa.quem]}`, 8, 110, 9, COR.tinta);
         const fim = n >= 10;

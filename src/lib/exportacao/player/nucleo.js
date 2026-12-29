@@ -108,7 +108,7 @@
         try {
           activeFrag.scrollIntoView({ behavior: reduzirMovimento ? 'auto' : 'smooth', block: 'nearest' });
         } catch (_e) {
-          /* ignore */
+          /* A revelação continua mesmo sem rolagem automática. */
         }
       }
     }
@@ -406,6 +406,7 @@
     }
   }
 
+  // Se o navegador recusar a troca, a apresentação continua no modo atual.
   function toggleFullscreen() {
     if (!document.fullscreenElement) {
       if (root.requestFullscreen) root.requestFullscreen().catch(function () {});

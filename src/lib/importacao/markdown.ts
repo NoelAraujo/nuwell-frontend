@@ -584,7 +584,59 @@ export function converterMarkdown(fonte: string, opcoes: OpcoesMarkdown = {}): R
   const slides: Slide[] = [];
   let metadadosDeck: Deck['metadados'] | undefined;
 
-  for (const parte of partes) {
+  function finalizarSlideMarkdown(
+    parte: (typeof partes)[number],
+    blocosSlide: Block[],
+    categoriaSlide: string,
+    colunasSlide: number,
+  ) {
+    if (!blocosSlide.length) return;
+
+    const idSlide = slides.length + 1;
+    const temTituloNoSlide = blocosSlide.some((b) => b.type === 'titulo');
+    const categoriaFinal = categoriaSlide || (temTituloNoSlide ? '' : `${tituloDeck} · ${idSlide}`);
+    let areas: string[][];
+    let colunasGrade: number[];
+    let layoutSlide: Slide['layout'] = 'stack';
+    if (colunasSlide === 2 && blocosSlide.length >= 2) {
+      layoutSlide = 'columns';
+      colunasGrade = [1, 1];
+      areas = [];
+      let idxBloco = 0;
+      if (blocosSlide[0]?.type === 'titulo') {
+        areas.push([blocosSlide[0].id, blocosSlide[0].id]);
+        idxBloco = 1;
+      }
+      while (idxBloco < blocosSlide.length) {
+        const esq = blocosSlide[idxBloco]!.id;
+        const dir = blocosSlide[idxBloco + 1]?.id ?? esq;
+        areas.push([esq, dir]);
+        idxBloco += 2;
+      }
+    } else {
+      colunasGrade = [1];
+      areas = blocosSlide.map((b) => [b.id]);
+    }
+
+    slides.push({
+      id: idSlide,
+      origem: { arquivo, linha: parte.linhaInicial },
+      layout: layoutSlide,
+      ...(parte.subslide && slides.length > 0 ? { subslide: true } : {}),
+      square: false,
+      category: categoriaFinal || `Slide ${idSlide}`,
+      number: String(idSlide).padStart(2, '0'),
+      footer: '',
+      blocks: blocosSlide,
+      grid: {
+        colunas: colunasGrade,
+        linhas: areas.map((linhaAreas) => pesoLinhaMarkdown(linhaAreas, blocosSlide)),
+        areas,
+      },
+    });
+  }
+
+  function converterParteMarkdown(parte: (typeof partes)[number]) {
     const linhas = parte.texto.split('\n');
     const usados: string[] = [];
     const blocosSlide: Block[] = [];
@@ -892,51 +944,10 @@ export function converterMarkdown(fonte: string, opcoes: OpcoesMarkdown = {}): R
     }
 
     descarregarFora();
-    if (!blocosSlide.length) continue;
-
-    const idSlide = slides.length + 1;
-    const temTituloNoSlide = blocosSlide.some((b) => b.type === 'titulo');
-    const categoriaFinal = categoriaSlide || (temTituloNoSlide ? '' : `${tituloDeck} · ${idSlide}`);
-    let areas: string[][];
-    let colunasGrade: number[];
-    let layoutSlide: Slide['layout'] = 'stack';
-    if (colunasSlide === 2 && blocosSlide.length >= 2) {
-      layoutSlide = 'columns';
-      colunasGrade = [1, 1];
-      areas = [];
-      let idxBloco = 0;
-      if (blocosSlide[0]?.type === 'titulo') {
-        areas.push([blocosSlide[0].id, blocosSlide[0].id]);
-        idxBloco = 1;
-      }
-      while (idxBloco < blocosSlide.length) {
-        const esq = blocosSlide[idxBloco]!.id;
-        const dir = blocosSlide[idxBloco + 1]?.id ?? esq;
-        areas.push([esq, dir]);
-        idxBloco += 2;
-      }
-    } else {
-      colunasGrade = [1];
-      areas = blocosSlide.map((b) => [b.id]);
-    }
-
-    slides.push({
-      id: idSlide,
-      origem: { arquivo, linha: parte.linhaInicial },
-      layout: layoutSlide,
-      ...(parte.subslide && slides.length > 0 ? { subslide: true } : {}),
-      square: false,
-      category: categoriaFinal || `Slide ${idSlide}`,
-      number: String(idSlide).padStart(2, '0'),
-      footer: '',
-      blocks: blocosSlide,
-      grid: {
-        colunas: colunasGrade,
-        linhas: areas.map((linhaAreas) => pesoLinhaMarkdown(linhaAreas, blocosSlide)),
-        areas,
-      },
-    });
+    finalizarSlideMarkdown(parte, blocosSlide, categoriaSlide, colunasSlide);
   }
+
+  partes.forEach(converterParteMarkdown);
 
   const deck: Deck = {
     titulo: tituloDeck,

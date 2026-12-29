@@ -1,0 +1,370 @@
+/* ── Main Area ────────────────────────────────────────────────────────────── */
+.dash-root .dash-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--dash-panel);
+}
+
+.dash-root .dash-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--dash-line-soft);
+  flex-shrink: 0;
+}
+
+.dash-root .dash-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dash-root .dash-panel-toggle-btn {
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--dash-line-mid);
+  border-radius: var(--dash-radius-md);
+  background: var(--dash-panel);
+  color: var(--dash-muted);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: var(--dash-shadow-xs);
+  transition:
+    background var(--dash-motion-fast) var(--dash-ease-out),
+    border-color var(--dash-motion-fast) var(--dash-ease-out),
+    color var(--dash-motion-fast) var(--dash-ease-out);
+}
+.dash-root .dash-panel-toggle-btn:hover:not(:disabled) {
+  background: var(--dash-surface-hover);
+  color: var(--dash-ink);
+  border-color: var(--dash-n-300);
+}
+.dash-root .dash-panel-toggle-btn.active,
+.dash-root .dash-panel-toggle-btn.active:hover:not(:disabled) {
+  background: var(--dash-accent-soft);
+  border-color: var(--dash-accent-line);
+  color: var(--dash-accent);
+}
+
+.dash-root .dash-page-title {
+  margin: 0;
+  font-size: var(--dash-fs-title);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--dash-ink);
+  line-height: 1.25;
+}
+.dash-root .dash-page-subtitle {
+  margin: 2px 0 0;
+  font-size: var(--dash-fs-sm);
+  color: var(--dash-muted);
+}
+.dash-root .dash-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────────────── */
+.dash-root .dash-btn,
+.dash-modal .dash-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  min-height: 0;
+  padding: 0 12px;
+  border-radius: var(--dash-radius-md, 8px);
+  border: 1px solid var(--dash-line-mid, #dfe5e8);
+  background: var(--dash-panel, #ffffff);
+  color: var(--dash-ink, #26383f);
+  font-size: var(--dash-fs-md);
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: var(--dash-shadow-xs, 0 1px 2px rgba(38, 56, 63, 0.04));
+  transition:
+    background var(--dash-motion-fast, 130ms) var(--dash-ease-out),
+    border-color var(--dash-motion-fast, 130ms) var(--dash-ease-out),
+    color var(--dash-motion-fast, 130ms) var(--dash-ease-out),
+    transform var(--dash-motion-fast, 130ms) var(--dash-ease-out);
+}
+.dash-root .dash-btn:hover:not(:disabled),
+.dash-modal .dash-btn:hover:not(:disabled) {
+  background: var(--dash-surface-hover, #f4f6f7);
+  border-color: var(--dash-n-300, #cbd5da);
+}
+.dash-root .dash-btn:active:not(:disabled),
+.dash-modal .dash-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.dash-root .dash-btn.primary,
+.dash-modal .dash-btn.primary {
+  background: var(--dash-accent, #256779);
+  border-color: var(--dash-accent, #256779);
+  color: var(--dash-ink-inverse, #ffffff);
+  font-weight: 600;
+  box-shadow: none;
+}
+.dash-root .dash-btn.primary:hover:not(:disabled),
+.dash-modal .dash-btn.primary:hover:not(:disabled) {
+  background: var(--dash-accent-hover, #1d5262);
+  border-color: var(--dash-accent-hover, #1d5262);
+}
+.dash-root .dash-btn.danger,
+.dash-modal .dash-btn.danger {
+  color: var(--dash-danger, #a33131);
+  border-color: var(--dash-danger-line, #efd8d5);
+  background: var(--dash-panel, #ffffff);
+}
+.dash-root .dash-btn.danger:hover:not(:disabled),
+.dash-modal .dash-btn.danger:hover:not(:disabled) {
+  background: var(--dash-danger-soft, #fdf4f3);
+}
+.dash-root .dash-btn.danger-solid,
+.dash-modal .dash-btn.danger-solid {
+  background: var(--dash-danger, #a33131);
+  border-color: var(--dash-danger, #a33131);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: none;
+}
+.dash-root .dash-btn.danger-solid:hover:not(:disabled),
+.dash-modal .dash-btn.danger-solid:hover:not(:disabled) {
+  background: var(--dash-danger-hover, #872626);
+  border-color: var(--dash-danger-hover, #872626);
+}
+.dash-root .dash-btn.sm,
+.dash-modal .dash-btn.sm {
+  height: 28px;
+  min-height: 0;
+  padding: 0 10px;
+  font-size: var(--dash-fs-sm);
+  border-radius: var(--dash-radius-sm, 6px);
+}
+
+/* ── Custom Dropdown (DashboardSelect) ────────────────────────────────────── */
+.dash-root .dash-select,
+.dash-modal .dash-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 8px;
+  height: 36px;
+  min-height: 0;
+  min-width: 144px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--dash-line-mid, #dfe5e8);
+  border-radius: var(--dash-radius-md, 8px);
+  background: var(--dash-panel, #ffffff);
+  color: var(--dash-ink, #26383f);
+  font-size: var(--dash-fs-md);
+  font-weight: 500;
+  box-shadow: var(--dash-shadow-xs, 0 1px 2px rgba(38, 56, 63, 0.04));
+  transition:
+    border-color var(--dash-motion-fast, 130ms) var(--dash-ease-out),
+    background var(--dash-motion-fast, 130ms) var(--dash-ease-out),
+    box-shadow var(--dash-motion-fast, 130ms) var(--dash-ease-out);
+}
+.dash-root .dash-select:hover:not(:disabled),
+.dash-modal .dash-select:hover:not(:disabled) {
+  border-color: var(--dash-n-300, #cbd5da);
+  background: var(--dash-n-50, #f8fafb);
+}
+.dash-root .dash-select.open,
+.dash-modal .dash-select.open {
+  border-color: var(--dash-accent, #256779);
+  box-shadow: 0 0 0 3px var(--dash-accent-ring, rgba(37, 103, 121, 0.18));
+  background: var(--dash-panel, #ffffff);
+}
+.dash-root .dash-select.full,
+.dash-modal .dash-select.full {
+  width: 100%;
+  height: 36px;
+  font-size: var(--dash-fs-md);
+}
+.dash-root .dash-select.compact,
+.dash-modal .dash-select.compact {
+  width: 100%;
+  height: 32px;
+  font-size: var(--dash-fs-sm);
+  border-radius: var(--dash-radius-sm, 6px);
+}
+
+.dash-select-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.dash-select-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-select-prefix {
+  color: var(--dash-muted, #5d6a71);
+  font-weight: 400;
+  flex-shrink: 0;
+}
+.dash-select-chev {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--dash-muted, #5d6a71);
+  transition:
+    transform var(--dash-motion-base, 190ms) var(--dash-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+    color var(--dash-motion-fast, 130ms);
+}
+.dash-select.open .dash-select-chev {
+  transform: rotate(180deg);
+  color: var(--dash-accent, #256779);
+}
+
+/* Floating Dropdown Menu (escapes overflow & dialogs) */
+.dash-dropdown-menu {
+  position: fixed;
+  z-index: var(--layer-window);
+  min-width: 190px;
+  max-height: 288px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--dash-line-mid, #dfe5e8);
+  border-radius: 10px;
+  background: var(--dash-panel, #ffffff);
+  color: var(--dash-ink, #26383f);
+  box-shadow: var(--dash-shadow-menu, 0 14px 34px rgba(18, 35, 45, 0.16));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform-origin: top center;
+  animation: dashMenuReveal 140ms var(--dash-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.dash-dropdown-menu[data-placement='top'] {
+  transform-origin: bottom center;
+}
+
+.dash-dropdown-menu .dash-dropdown-option {
+  width: 100%;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--dash-radius-sm, 6px);
+  background: transparent;
+  color: var(--dash-ink, #26383f);
+  text-align: left;
+  font-size: var(--dash-fs-md);
+  font-weight: 400;
+  transition:
+    background var(--dash-motion-fast, 130ms) var(--dash-ease-out),
+    color var(--dash-motion-fast, 130ms) var(--dash-ease-out);
+}
+.dash-dropdown-menu .dash-dropdown-option:hover:not(:disabled),
+.dash-dropdown-menu .dash-dropdown-option.focused {
+  background: var(--dash-n-100, #f4f6f7);
+}
+.dash-dropdown-menu .dash-dropdown-option.selected,
+.dash-dropdown-menu .dash-dropdown-option.selected:hover:not(:disabled) {
+  background: var(--dash-accent-soft, #eef8fa);
+  color: var(--dash-accent, #256779);
+  font-weight: 600;
+}
+.dash-dropdown-menu .dash-dropdown-option .opt-text {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.dash-dropdown-menu .dash-dropdown-option .opt-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-dropdown-menu .dash-dropdown-option .opt-hint {
+  display: block;
+  font-size: var(--dash-fs-xs);
+  font-weight: 400;
+  color: var(--dash-muted, #5d6a71);
+  font-family: var(--dash-font-mono, monospace);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-dropdown-menu .dash-dropdown-option .opt-check {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--dash-accent, #256779);
+  opacity: 0;
+}
+.dash-dropdown-menu .dash-dropdown-option.selected .opt-check {
+  opacity: 1;
+}
+
+/* ── Custom Checkbox ──────────────────────────────────────────────────────── */
+.dash-root .dash-check-box,
+.dash-modal .dash-check-box {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  border-radius: 4px;
+  border: 1.5px solid var(--dash-n-300, #cbd5da);
+  background: var(--dash-panel, #ffffff);
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  gap: 0;
+  color: #ffffff;
+  flex-shrink: 0;
+  transition:
+    background var(--dash-motion-fast, 130ms),
+    border-color var(--dash-motion-fast, 130ms),
+    box-shadow var(--dash-motion-fast, 130ms),
+    transform var(--dash-motion-fast, 130ms);
+}
+.dash-root .dash-check-box:hover:not(:disabled),
+.dash-modal .dash-check-box:hover:not(:disabled) {
+  border-color: var(--dash-accent, #256779);
+  background: var(--dash-panel, #ffffff);
+}
+.dash-root .dash-check-box.checked,
+.dash-root .dash-check-box.checked:hover:not(:disabled),
+.dash-modal .dash-check-box.checked,
+.dash-modal .dash-check-box.checked:hover:not(:disabled) {
+  background: var(--dash-accent, #256779);
+  border-color: var(--dash-accent, #256779);
+}
+.dash-root .dash-check-box.indeterminate,
+.dash-root .dash-check-box.indeterminate:hover:not(:disabled) {
+  background: var(--dash-accent-soft, #eaf1fb);
+  border-color: var(--dash-accent, #256779);
+  color: var(--dash-accent, #256779);
+}
+.dash-root .dash-check-box svg,
+.dash-modal .dash-check-box svg {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  stroke-width: 2.4;
+}

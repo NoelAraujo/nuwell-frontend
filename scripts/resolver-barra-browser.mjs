@@ -28,7 +28,7 @@ try {
     `${root}${fixture}.svelte`,
     `<script lang="ts">
 import { onMount } from 'svelte';
-import BlockTools from '/src/lib/components/BlockTools.svelte';
+import BlockQuickPill from '/src/lib/components/BlockQuickPill.svelte';
 import ResolucaoHost from '/src/lib/block-studio/equacao/ResolucaoHost.svelte';
 import { editor } from '/src/lib/state/editor.svelte';
 const sourceSlide = editor.slides[0];
@@ -41,17 +41,18 @@ editor.active = 0;
 let alvo = $state('');
 let pronto = $state(false);
 onMount(() => { pronto = true; });
-window.escolher = (id) => { window.fechouBarra = false; alvo = id; };
-window.fechouBarra = false;
+window.escolher = (id) => { alvo = id; };
 const bloco = $derived(editor.slides[0].blocks.find((b) => b.id === alvo));
 </script>
 <div data-block="eq" id="a-eq" tabindex="-1" style="margin:80px 40px 0">bloco 1</div>
 <div data-block="eq2" id="a-eq2" tabindex="-1" style="margin:40px">bloco 2</div>
 <div data-block="eq3" id="a-eq3" tabindex="-1" style="margin:40px">bloco 3</div>
 {#if pronto && bloco}
-  {#key alvo}
-    <BlockTools block={bloco} anchor={document.getElementById('a-' + alvo)!} onclose={() => { window.fechouBarra = true; alvo = ''; }} onedit={() => {}} oninsert={() => {}} />
-  {/key}
+  <div style="position:relative; margin:80px 40px 0; min-height:40px">
+    {#key alvo}
+      <BlockQuickPill block={bloco} ondividir={() => {}} onpin={() => {}} onconfigurar={() => {}} onduplicar={() => {}} onexcluir={() => {}} />
+    {/key}
+  </div>
 {/if}
 <ResolucaoHost />`,
   );
@@ -99,8 +100,6 @@ const bloco = $derived(editor.slides[0].blocks.find((b) => b.id === alvo));
   const modal = page.locator('.eq-math-dialog[open]');
   await modal.locator('[data-produto-matricial] .pm-formula').waitFor();
   assert.equal(await modal.locator('.pm-tabela').count(), 3, 'A, B e C na tela');
-  assert.equal(await page.evaluate(() => window.fechouBarra), true, 'a barra fecha ao abrir a resolução');
-  assert.equal(await page.getByRole('toolbar').count(), 0);
 
   // anda um passo e fecha
   await modal.getByRole('button', { name: 'Próximo passo' }).click();

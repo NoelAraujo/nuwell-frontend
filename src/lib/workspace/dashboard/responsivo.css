@@ -1,0 +1,228 @@
+/* ── Responsive Breakpoints ───────────────────────────────────────────────── */
+@media (max-width: 1080px) {
+  .dash-root .dash-shell {
+    grid-template-columns: 242px minmax(0, 1fr);
+  }
+  .dash-root .dash-shell.left-hidden {
+    grid-template-columns: 0px minmax(0, 1fr);
+  }
+  .dash-root .dash-inspector {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: var(--layer-editor-mobile);
+    box-shadow: var(--dash-shadow-dialog);
+  }
+}
+
+@media (max-width: 780px) {
+  .dash-root .dash-results-meta {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .dash-root .dash-results-hint {
+    text-align: left;
+  }
+  .dash-root .dash-shell,
+  .dash-root .dash-shell.left-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dash-root .dash-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 272px;
+    z-index: var(--layer-slide-chrome);
+    transform: translateX(-100%);
+    transition: transform var(--dash-motion-base) var(--dash-ease-out);
+    box-shadow: var(--dash-shadow-dialog);
+    opacity: 1;
+    pointer-events: auto;
+    border-right-width: 1px;
+  }
+  .dash-root .dash-shell.left-hidden .dash-sidebar {
+    opacity: 1;
+    pointer-events: auto;
+    border-right-width: 1px;
+  }
+  .dash-root .dash-sidebar.open {
+    transform: translateX(0);
+  }
+  .dash-root .dash-topbar,
+  .dash-root .dash-toolbar,
+  .dash-root .dash-bulk-bar,
+  .dash-root .dash-content {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .dash-root .dash-storage-grid,
+  .dash-modal .dash-mode-choices {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-root .dash-shell,
+  .dash-root .dash-sidebar,
+  .dash-root .dash-card,
+  .dash-root .dash-btn,
+  .dash-root .dash-select-chev,
+  .dash-root .dash-inline-new-project,
+  .dash-root .dash-bulk-bar,
+  .dash-root .dash-card-check-wrap,
+  .dash-dropdown-menu,
+  .dash-ctx-menu,
+  dialog.dash-modal[open],
+  .dash-toast {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* ── Aliases e utilitários usados pelos componentes Svelte do Dashboard ───── */
+.dash-root .dash-nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  text-align: left;
+}
+.dash-root .dash-nav-count {
+  font-size: var(--dash-fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--dash-muted);
+  flex-shrink: 0;
+}
+.dash-root .dash-nav-item.active .dash-nav-count,
+.dash-root .dash-nav-row.active .dash-nav-count {
+  color: var(--dash-accent);
+}
+.dash-root .dash-inline-row {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.dash-root .dash-back-sub {
+  display: block;
+  font-weight: 400;
+  font-size: var(--dash-fs-xs);
+  color: var(--dash-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 184px;
+}
+.dash-root .dash-panel-toggle {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  gap: 0;
+  border: 1px solid var(--dash-line-mid);
+  border-radius: var(--dash-radius-md);
+  background: var(--dash-panel);
+  color: var(--dash-muted);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: var(--dash-shadow-xs);
+  transition:
+    background var(--dash-motion-fast) var(--dash-ease-out),
+    border-color var(--dash-motion-fast) var(--dash-ease-out),
+    color var(--dash-motion-fast) var(--dash-ease-out);
+}
+.dash-root .dash-panel-toggle:hover:not(:disabled) {
+  background: var(--dash-surface-hover);
+  color: var(--dash-ink);
+  border-color: var(--dash-n-300);
+}
+.dash-root .dash-panel-toggle.active,
+.dash-root .dash-panel-toggle.active:hover:not(:disabled) {
+  background: var(--dash-accent-soft);
+  border-color: var(--dash-accent-line);
+  color: var(--dash-accent);
+}
+.dash-root .dash-search-mode {
+  min-height: 0;
+  border: 1px solid var(--dash-line-soft);
+  background: var(--dash-n-50);
+  color: var(--dash-muted);
+  border-radius: var(--dash-radius-xs);
+  font-size: var(--dash-fs-xs);
+  font-weight: 500;
+  padding: 2px 8px;
+  white-space: nowrap;
+  transition:
+    background var(--dash-motion-fast) var(--dash-ease-out),
+    color var(--dash-motion-fast) var(--dash-ease-out),
+    border-color var(--dash-motion-fast) var(--dash-ease-out);
+}
+.dash-root .dash-search-mode:hover:not(:disabled) {
+  background: var(--dash-n-150);
+  color: var(--dash-ink);
+}
+.dash-root .dash-search-mode.exact,
+.dash-root .dash-search-mode.exact:hover:not(:disabled) {
+  background: var(--dash-accent-soft);
+  color: var(--dash-accent);
+  border-color: var(--dash-accent-line);
+}
+.dash-root .dash-spacer {
+  flex: 1;
+}
+.dash-root .dash-storage-sub {
+  margin-top: 4px;
+  font-size: var(--dash-fs-sm);
+  color: var(--dash-muted);
+  font-variant-numeric: tabular-nums;
+}
+.dash-root .dash-sep {
+  opacity: 0.45;
+}
+.dash-root .dash-table-wrap {
+  border: 1px solid var(--dash-line-mid);
+  border-radius: var(--dash-radius-lg);
+  overflow-x: auto;
+  background: var(--dash-panel);
+}
+.dash-root .dash-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dash-root .dash-pagination-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dash-root .dash-btn.dash-btn-primary,
+.dash-modal .dash-btn.dash-btn-primary {
+  background: var(--dash-accent);
+  border-color: var(--dash-accent);
+  color: var(--dash-ink-inverse);
+  font-weight: 600;
+  box-shadow: none;
+}
+.dash-root .dash-btn.dash-btn-primary:hover:not(:disabled),
+.dash-modal .dash-btn.dash-btn-primary:hover:not(:disabled) {
+  background: var(--dash-accent-hover);
+  border-color: var(--dash-accent-hover);
+}
+.dash-root .dash-btn.dash-btn-danger,
+.dash-modal .dash-btn.dash-btn-danger {
+  color: var(--dash-danger);
+  border-color: var(--dash-danger-line);
+  background: var(--dash-panel);
+}
+.dash-root .dash-btn.dash-btn-danger:hover:not(:disabled),
+.dash-modal .dash-btn.dash-btn-danger:hover:not(:disabled) {
+  background: var(--dash-danger-soft);
+}
+.dash-root .dash-theme-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

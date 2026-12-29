@@ -1,7 +1,7 @@
 // Grupo de diagramas: Mermaid, grafos 3D e reentrada do morph de equações.
 // TEST_CONCURRENCY=1 npm test -- scripts/grupos/diagramas.test.mjs
 import { criarGrupoIsolado } from './diagramas-base.mjs';
-import { assert, aguardarCondicao } from './grupo.mjs';
+import { assert, aguardarCondicao, abrirMesa } from './grupo.mjs';
 
 // Verificação de ausência: a página sem bloco Mermaid não pode buscar a biblioteca.
 // A pausa é a janela em que uma carga sob demanda atrasada apareceria.
@@ -86,6 +86,7 @@ grupo.caso(
       tempo: 30_000,
     });
     try {
+      await abrirMesa(page);
       const miniaturas = page.locator('.mesa-thumb-button');
       await miniaturas.nth(1).waitFor({ state: 'attached' });
       const prontas = (raiz) =>

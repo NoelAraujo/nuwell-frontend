@@ -278,7 +278,7 @@ function pacote(k) {
 }
 
 // ---------- GPU ----------
-function grade(ctx, x, y, w, h, colunas, linhas, cor) {
+function grade(ctx, { x, y, w, h, colunas, linhas, cor }) {
   const dx = w / colunas,
     dy = h / linhas;
   for (let j = 0; j < linhas; j++)
@@ -305,7 +305,7 @@ function gpuChip(k, v) {
       desenhar(ctx, W, H) {
         escrever(ctx, `GPC ${i}`, W / 2, H * 0.09, H * 0.11, W * 0.9);
         // 6 TPCs de 2 SMs cada.
-        grade(ctx, W * 0.06, H * 0.18, W * 0.88, H * 0.8, 2, 6, (c) => (Math.floor(c / 2) < n ? ROXO : CINZA));
+        grade(ctx, { x: W * 0.06, y: H * 0.18, w: W * 0.88, h: H * 0.8, colunas: 2, linhas: 6, cor: (c) => (Math.floor(c / 2) < n ? ROXO : CINZA) });
       },
     });
   });
@@ -388,8 +388,8 @@ function sm(k, v) {
           H * 0.11,
           W * 0.96,
         );
-        grade(ctx, W * 0.02, H * 0.52, W * 0.96, H * 0.12, 16, 1, faixa === null ? '#b9b2ee' : ROXO);
-        grade(ctx, W * 0.02, H * 0.65, W * 0.96, H * 0.12, 16, 1, '#b9b2ee');
+        grade(ctx, { x: W * 0.02, y: H * 0.52, w: W * 0.96, h: H * 0.12, colunas: 16, linhas: 1, cor: faixa === null ? '#b9b2ee' : ROXO });
+        grade(ctx, { x: W * 0.02, y: H * 0.65, w: W * 0.96, h: H * 0.12, colunas: 16, linhas: 1, cor: '#b9b2ee' });
         caixa('1 Tensor', W * 0.02, H * 0.8, W * 0.31, H * 0.17, ROXO, false);
         caixa('4 LSU', W * 0.345, H * 0.8, W * 0.31, H * 0.17, LARANJA, passo === 4);
         caixa('SFU', W * 0.67, H * 0.8, W * 0.31, H * 0.17, ROXO, false);

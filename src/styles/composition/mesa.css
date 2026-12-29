@@ -1,0 +1,434 @@
+/* A Mesa tem altura ajustável. O observador em App mede o espaço restante do
+   palco; a mesma conta vale com a faixa aberta, recolhida ou redimensionada. */
+body.composition {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.composition > .editor-header {
+  flex: none;
+}
+.composition > .composition-body {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.composition-body .composition-stage {
+  padding-inline: 72px;
+}
+.composition-body .composition-stage .slide-frame,
+.composition:has(.filmstrip.is-collapsed) .composition-stage .slide-frame {
+  width: var(--stage-frame-width, min(100%, calc(420px * var(--slide-ratio, 1.7777778))));
+}
+@media (max-width: 800px) {
+  .composition-body .composition-stage {
+    padding-inline: 54px;
+  }
+}
+.composition-stage .slide-frame.has-entropy {
+  margin-block-start: var(--stage-entropy-space, 36px);
+}
+.composition-stage .slide-frame.has-timer {
+  padding-block-end: var(--stage-timer-space, 40px);
+}
+.slide-frame.has-timer > .stage-timer-row {
+  inset-block-start: auto;
+  bottom: 0;
+  margin-top: 0;
+}
+
+/* Sem permissão de rolagem, nenhum conteúdo pode ampliar a área vertical do slide. */
+.deck-content[data-altura-fixa] {
+  overflow: hidden;
+  min-height: 0;
+}
+.deck-content[data-altura-fixa] > * {
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: hidden;
+}
+/* A fórmula precisa de folga vertical para os glifos da fração em zoom alto. */
+.deck-content[data-rolagem] > .d-equation.is-free-pos,
+.deck-content[data-altura-fixa] > .d-equation {
+  padding-block: 0.8cqw;
+}
+.deck-content[data-altura-fixa] > .d-equation {
+  flex-direction: column;
+  gap: 0.4cqw;
+}
+.deck-content[data-altura-fixa] > .d-equation > p {
+  position: static;
+  margin: 0;
+}
+.deck-content[data-altura-fixa] .box-equation {
+  overflow-y: hidden;
+}
+
+/* Escala dos controles e ícones do palco/editor em telas grandes (mantém --stage-slide-fit intacto). */
+@media (min-width: 1600px) {
+  .composition .editor-header {
+    padding: 0 24px;
+  }
+  .composition .file-menu-trigger,
+  .composition .editor-header .quiet-button,
+  .composition .settings-button,
+  .composition .present-button {
+    min-height: 40px;
+    padding-inline: 14px;
+  }
+  .composition .editor-header .icon-control {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+  .composition .editor-header svg,
+  .file-menu button > svg {
+    width: 18px;
+    height: 18px;
+    flex-basis: 18px;
+  }
+  .file-menu-trigger svg:last-child {
+    width: 14px;
+    height: 14px;
+    flex-basis: 14px;
+  }
+  .composition-body .composition-stage {
+    padding-inline: 88px;
+  }
+
+  /* Todos os botões dos trilhos esquerdo e direito com mesma largura, altura e passo (42px + 8px = 50px). */
+  .slide-frame .slide-estrutura-trigger,
+  .slide-frame .slide-inserir-trigger,
+  .slide-frame .slide-highlight-trigger,
+  .slide-frame .slide-swap-trigger {
+    left: -54px;
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+  }
+  .slide-frame .slide-settings-trigger,
+  .slide-frame .slide-edit-trigger,
+  .slide-frame .slide-notes-trigger {
+    right: -54px;
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+  }
+
+  .slide-frame .slide-estrutura-trigger,
+  .slide-frame .slide-settings-trigger {
+    top: 0;
+  }
+  .slide-frame .slide-inserir-trigger,
+  .slide-frame .slide-edit-trigger {
+    top: 50px;
+  }
+  .slide-frame .slide-highlight-trigger,
+  .slide-frame .slide-notes-trigger {
+    top: 100px;
+  }
+  .slide-frame .slide-swap-trigger {
+    top: 150px;
+  }
+
+  .slide-frame .slide-estrutura-trigger svg,
+  .slide-frame .slide-inserir-trigger svg,
+  .slide-frame .slide-highlight-trigger svg,
+  .slide-frame .slide-swap-trigger svg,
+  .slide-frame .slide-settings-trigger svg,
+  .slide-frame .slide-edit-trigger svg,
+  .slide-frame .slide-notes-trigger svg {
+    width: 20px;
+    height: 20px;
+    flex-basis: 20px;
+  }
+
+  .slide-frame .slide-stage-nav {
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+  }
+  .slide-frame .slide-stage-nav svg {
+    width: 20px;
+    height: 20px;
+    flex-basis: 20px;
+  }
+  .slide-frame .slide-stage-prev {
+    left: -54px;
+  }
+  .slide-frame .slide-stage-next {
+    right: -54px;
+  }
+
+  .filmstrip-bar {
+    height: 40px;
+    min-height: 40px;
+    padding: 0 24px;
+  }
+  .filmstrip-toggle svg,
+  .add-slide svg {
+    width: 16px;
+    height: 16px;
+    flex-basis: 16px;
+  }
+  .filmstrip-slide,
+  .filmstrip-items > .add-slide {
+    width: 172px;
+  }
+}
+
+@media (min-width: 2200px) {
+  .composition .editor-header {
+    padding: 0 28px;
+  }
+  .composition .file-menu-trigger,
+  .composition .editor-header .quiet-button,
+  .composition .settings-button,
+  .composition .present-button {
+    min-height: 44px;
+    padding-inline: 16px;
+  }
+  .composition .editor-header .icon-control {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+  .composition .editor-header svg,
+  .file-menu button > svg {
+    width: 20px;
+    height: 20px;
+    flex-basis: 20px;
+  }
+  .composition-body .composition-stage {
+    padding-inline: 104px;
+  }
+
+  /* Todos os botões dos trilhos esquerdo e direito com mesma largura, altura e passo (48px + 10px = 58px). */
+  .slide-frame .slide-estrutura-trigger,
+  .slide-frame .slide-inserir-trigger,
+  .slide-frame .slide-highlight-trigger,
+  .slide-frame .slide-swap-trigger {
+    left: -62px;
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+  .slide-frame .slide-settings-trigger,
+  .slide-frame .slide-edit-trigger,
+  .slide-frame .slide-notes-trigger {
+    right: -62px;
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+
+  .slide-frame .slide-estrutura-trigger,
+  .slide-frame .slide-settings-trigger {
+    top: 0;
+  }
+  .slide-frame .slide-inserir-trigger,
+  .slide-frame .slide-edit-trigger {
+    top: 58px;
+  }
+  .slide-frame .slide-highlight-trigger,
+  .slide-frame .slide-notes-trigger {
+    top: 116px;
+  }
+  .slide-frame .slide-swap-trigger {
+    top: 174px;
+  }
+
+  .slide-frame .slide-estrutura-trigger svg,
+  .slide-frame .slide-inserir-trigger svg,
+  .slide-frame .slide-highlight-trigger svg,
+  .slide-frame .slide-swap-trigger svg,
+  .slide-frame .slide-settings-trigger svg,
+  .slide-frame .slide-edit-trigger svg,
+  .slide-frame .slide-notes-trigger svg {
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
+  }
+
+  .slide-frame .slide-stage-nav {
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+  .slide-frame .slide-stage-nav svg {
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
+  }
+  .slide-frame .slide-stage-prev {
+    left: -62px;
+  }
+  .slide-frame .slide-stage-next {
+    right: -62px;
+  }
+
+  .filmstrip-bar {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 28px;
+  }
+  .filmstrip-toggle svg,
+  .add-slide svg {
+    width: 18px;
+    height: 18px;
+    flex-basis: 18px;
+  }
+  .filmstrip-slide,
+  .filmstrip-items > .add-slide {
+    width: 200px;
+  }
+}
+
+/* ── Pílula flutuante compacta em linha (Clara fosca) ancorada logo acima do slide ── */
+.composition-body .composition-stage {
+  padding-top: 72px;
+  padding-bottom: 52px;
+}
+.composition-body .composition-stage .slide-frame.has-entropy {
+  margin-block-start: 0;
+}
+.slide-frame .stage-floating-pill {
+  position: absolute;
+  top: auto;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--layer-editor);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: min(100%, calc(100vw - 24px));
+  padding: 4px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid color-mix(in srgb, var(--panel) 68%, var(--line));
+  box-shadow:
+    0 10px 26px rgb(4 10 22 / 28%),
+    0 0 0 1px rgb(15 29 52 / 8%);
+  overflow: visible;
+}
+.slide-frame .stage-floating-pill .icon-control,
+.slide-frame .stage-floating-pill .slide-notes-trigger {
+  position: relative;
+  left: auto;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  width: auto;
+  height: 32px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    transform 100ms var(--motion-ease);
+}
+.slide-frame .stage-floating-pill .icon-control svg,
+.slide-frame .stage-floating-pill .slide-notes-trigger svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+.stage-floating-pill .icon-control:hover:not(:disabled),
+.stage-floating-pill .slide-notes-trigger:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.stage-floating-pill .icon-control:active:not(:disabled),
+.stage-floating-pill .slide-notes-trigger:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.stage-floating-pill .icon-control.is-primary {
+  background: var(--accent);
+  color: var(--ink-inverse);
+  padding: 0 12px;
+}
+.stage-floating-pill .icon-control.is-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--ink-inverse);
+}
+.stage-floating-pill .icon-control[aria-pressed='true'],
+.stage-floating-pill .slide-notes-trigger[aria-expanded='true'] {
+  background: var(--selected);
+  color: var(--accent);
+  border-color: transparent;
+}
+.stage-floating-pill .icon-control[aria-pressed='true']:hover:not(:disabled),
+.stage-floating-pill .slide-notes-trigger[aria-expanded='true']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+  color: var(--accent-hover);
+}
+.stage-pill-label {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+.stage-floating-pill .icon-control.is-primary .stage-pill-label,
+.stage-floating-pill .icon-control[aria-pressed='true'] .stage-pill-label,
+.stage-floating-pill .slide-notes-trigger[aria-expanded='true'] .stage-pill-label {
+  font-weight: 600;
+}
+.stage-pill-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+.stage-floating-pill .slide-notes-dot {
+  top: 4px;
+  right: 4px;
+}
+@media (min-width: 1600px) {
+  .composition-body .composition-stage {
+    padding-top: 78px;
+    padding-bottom: 58px;
+  }
+  .slide-frame .stage-floating-pill .icon-control,
+  .slide-frame .stage-floating-pill .slide-notes-trigger {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 12px;
+    gap: 7px;
+  }
+  .slide-frame .stage-floating-pill .icon-control svg,
+  .slide-frame .stage-floating-pill .slide-notes-trigger svg {
+    width: 16px;
+    height: 16px;
+    flex-basis: 16px;
+  }
+  .stage-pill-label {
+    font-size: 13px;
+  }
+}
+@media (max-width: 720px) {
+  .stage-pill-label {
+    display: none;
+  }
+  .slide-frame .stage-floating-pill .icon-control,
+  .slide-frame .stage-floating-pill .slide-notes-trigger {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+  }
+}

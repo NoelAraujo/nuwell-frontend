@@ -92,6 +92,10 @@
         MathfieldElement.fontsDirectory = null;
         MathfieldElement.soundsDirectory = null;
         const mf = new MathfieldElement();
+        // O MathLive inicializa as opções, inclusive colorMap, ao conectar o campo ao DOM.
+        // eslint-disable-next-line svelte/no-dom-manipulating -- elemento gerenciado pelo MathLive
+        host.append(mf);
+        cleanup = () => mf.remove();
         const coresPadrao = mf.colorMap;
         mf.colorMap = (nome) => corDaRoda(nome) ?? coresPadrao?.(nome);
         mf.value = stripMathDelimiters(value);
@@ -121,9 +125,6 @@
         });
         mf.addEventListener('change', commit);
         mf.addEventListener('blur', blur);
-        // eslint-disable-next-line svelte/no-dom-manipulating -- elemento MathLive criado pela lib fora do Svelte; anexado manualmente ao host
-        host.append(mf);
-
         // MathLive hides the "Mode" menu item whenever `selectionIsCollapsed` is false
         // (for example when clicking the menu button directly or with a selection).
         // Override the "mode" menu item after mounting so "Mode -> Math / Text / LaTeX" is always visible.
@@ -156,7 +157,10 @@
       })
       .catch((erro) => {
         console.warn('[nuwell:mathlive] Falha ao carregar editor de equações:', erro);
-        if (!disposed) error = true;
+        if (!disposed) {
+          cleanup();
+          error = true;
+        }
       });
     return () => {
       disposed = true;

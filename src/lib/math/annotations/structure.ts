@@ -285,6 +285,146 @@ export function analisarEstruturaEquacao(latex: string): EstruturaEquacao {
     for (const no of nos) no.pai = composto.id;
   };
 
+  const processarAmbienteLatex = (envMatch: RegExpMatchArray, i: number, fim: number, pai: string): number => {
+    const bodyInicio = i + envMatch[0].length;
+    const env = encontrarFimAmbiente(envMatch[1], bodyInicio, fim);
+    if (env && ambientesMatriz.has(envMatch[1])) {
+      let inicioCorpo = bodyInicio;
+      if (envMatch[1] === 'array' || envMatch[1] === 'alignedat') {
+        if (envMatch[1] === 'array' && latex[inicioCorpo] === '[') {
+          const fimPosicao = latex.indexOf(']', inicioCorpo);
+          if (fimPosicao >= 0 && fimPosicao < env.fim) inicioCorpo = fimPosicao + 1;
+        }
+        const argumento = grupo(inicioCorpo, env.fim);
+        if (!argumento) {
+          return env.prox;
+        }
+        inicioCorpo = argumento.prox;
+      }
+      const matrizNo = add('matriz', i, env.prox, pai);
+      if (!matrizNo) return env.prox;
+      const matriz: MatrizEquacao = {
+        id: matrizNo.id,
+        inicio: matrizNo.inicio,
+        fim: matrizNo.fim,
+        latex: matrizNo.latex,
+        linhas: 0,
+        colunas: 0,
+        celulas: [],
+      };
+      matrizes.push(matriz);
+      const separadores: Array<{ pos: number; tipo: 'coluna' | 'linha'; fim: number }> = [];
+      let brace = 0,
+        nested = 0;
+      for (let j = inicioCorpo; j < env.fim;) {
+        if (latex[j] === '%') {
+          const newline = latex.indexOf('\n', j + 1);
+          j = newline < 0 || newline >= env.fim ? env.fim : newline + 1;
+          continue;
+        }
+        if (latex[j] === '\\') {
+          const nestedBegin = latex.slice(j, env.fim).match(/^\\begin\{([^}]+)\}/);
+          if (nestedBegin) {
+            nested++;
+            j += nestedBegin[0].length;
+            continue;
+          }
+          const nestedEnd = latex.slice(j, env.fim).match(/^\\end\{([^}]+)\}/);
+          if (nestedEnd) {
+            nested = Math.max(0, nested - 1);
+            j += nestedEnd[0].length;
+            continue;
+          }
+          if (nested === 0 && brace === 0 && latex.startsWith('\\\\', j)) {
+            let sepFim = j + 2;
+            let opcional = sepFim;
+            while (opcional < env.fim && /\s/.test(latex[opcional] ?? '')) opcional++;
+            const fimEspaco = consumirColchetes(opcional, env.fim);
+            if (fimEspaco !== undefined && fimEspaco > opcional) sepFim = fimEspaco;
+            separadores.push({ pos: j, tipo: 'linha', fim: sepFim });
+            j = sepFim;
+            continue;
+          }
+          j += Math.min(2, env.fim - j);
+          continue;
+        }
+        if (latex[j] === '{') brace++;
+        else if (latex[j] === '}') brace = Math.max(0, brace - 1);
+        else if (nested === 0 && brace === 0 && latex[j] === '&')
+          separadores.push({ pos: j, tipo: 'coluna', fim: j + 1 });
+        j++;
+      }
+      let cellStart = inicioCorpo,
+        row = 0,
+        col = 0;
+      const pushCell = (stop: number) => {
+        const cellNo = add('celula', cellStart, stop, matrizNo.id, {
+          matriz: matrizNo.id,
+          linha: row,
+          coluna: col,
+        });
+        if (cellNo) {
+          matriz.celulas.push({
+            linha: row,
+            coluna: col,
+            inicio: cellNo.inicio,
+            fim: cellNo.fim,
+            latex: cellNo.latex,
+          });
+          scan(cellStart, stop, cellNo.id);
+        } else matriz.celulas.push({ linha: row, coluna: col, inicio: cp(stop), fim: cp(stop), latex: '' });
+      };
+      for (const sep of separadores) {
+        pushCell(sep.pos);
+        if (sep.tipo === 'linha') {
+          row++;
+          col = 0;
+        } else col++;
+        cellStart = sep.fim;
+      }
+      const terminadorFinal = separadores.at(-1)?.tipo === 'linha' && latex.slice(cellStart, env.fim).trim() === '';
+      if (!terminadorFinal) pushCell(env.fim);
+      matriz.linhas = Math.max(1, terminadorFinal ? row : row + 1);
+      matriz.colunas = Math.max(1, ...matriz.celulas.map((c) => c.coluna + 1));
+      // Linhas vazias e linhas curtas continuam formando uma grade retangular.
+      for (let r = 0; r < matriz.linhas; r++) {
+        const destaLinha = matriz.celulas.filter((cell) => cell.linha === r);
+        const ponto = destaLinha.length ? Math.max(...destaLinha.map((cell) => cell.fim)) : cp(bodyInicio);
+        for (let c = 0; c < matriz.colunas; c++) {
+          if (!destaLinha.some((cell) => cell.coluna === c))
+            matriz.celulas.push({ linha: r, coluna: c, inicio: ponto, fim: ponto, latex: '' });
+        }
+      }
+      matriz.celulas.sort((a, b) => a.linha - b.linha || a.coluna - b.coluna);
+      for (let r = 0; r < matriz.linhas; r++) {
+        const faixa = matriz.celulas.filter((cell) => cell.linha === r);
+        if (faixa.length)
+          add(
+            'linha',
+            utf16(Math.min(...faixa.map((c) => c.inicio))),
+            utf16(Math.max(...faixa.map((c) => c.fim))),
+            matrizNo.id,
+            { matriz: matrizNo.id, linha: r },
+          );
+      }
+      for (let c = 0; c < matriz.colunas; c++) {
+        const faixa = matriz.celulas.filter((cell) => cell.coluna === c);
+        if (faixa.length)
+          add(
+            'coluna',
+            utf16(Math.min(...faixa.map((cell) => cell.inicio))),
+            utf16(Math.max(...faixa.map((cell) => cell.fim))),
+            matrizNo.id,
+            { matriz: matrizNo.id, coluna: c },
+          );
+      }
+      return env.prox;
+    }
+    // Ambientes não suportados são opacos: conteúdo interno não vira alvo fictício.
+    if (env) return env.prox;
+    return fim;
+  };
+
   const scan = (inicio: number, fim: number, pai: string): void => {
     for (let i = inicio; i < fim;) {
       if (latex[i] === '%') {
@@ -298,153 +438,10 @@ export function analisarEstruturaEquacao(latex: string): EstruturaEquacao {
       }
       const envMatch = latex.slice(i, fim).match(/^\\begin\{([^}]+)\}/);
       if (envMatch) {
-        const bodyInicio = i + envMatch[0].length;
-        const env = encontrarFimAmbiente(envMatch[1], bodyInicio, fim);
-        if (env && ambientesMatriz.has(envMatch[1])) {
-          let inicioCorpo = bodyInicio;
-          if (envMatch[1] === 'array' || envMatch[1] === 'alignedat') {
-            if (envMatch[1] === 'array' && latex[inicioCorpo] === '[') {
-              const fimPosicao = latex.indexOf(']', inicioCorpo);
-              if (fimPosicao >= 0 && fimPosicao < env.fim) inicioCorpo = fimPosicao + 1;
-            }
-            const argumento = grupo(inicioCorpo, env.fim);
-            if (!argumento) {
-              i = env.prox;
-              continue;
-            }
-            inicioCorpo = argumento.prox;
-          }
-          const matrizNo = add('matriz', i, env.prox, pai);
-          if (!matrizNo) {
-            i = env.prox;
-            continue;
-          }
-          const matriz: MatrizEquacao = {
-            id: matrizNo.id,
-            inicio: matrizNo.inicio,
-            fim: matrizNo.fim,
-            latex: matrizNo.latex,
-            linhas: 0,
-            colunas: 0,
-            celulas: [],
-          };
-          matrizes.push(matriz);
-          const separadores: Array<{ pos: number; tipo: 'coluna' | 'linha'; fim: number }> = [];
-          let brace = 0,
-            nested = 0;
-          for (let j = inicioCorpo; j < env.fim;) {
-            if (latex[j] === '%') {
-              const newline = latex.indexOf('\n', j + 1);
-              j = newline < 0 || newline >= env.fim ? env.fim : newline + 1;
-              continue;
-            }
-            if (latex[j] === '\\') {
-              const nestedBegin = latex.slice(j, env.fim).match(/^\\begin\{([^}]+)\}/);
-              if (nestedBegin) {
-                nested++;
-                j += nestedBegin[0].length;
-                continue;
-              }
-              const nestedEnd = latex.slice(j, env.fim).match(/^\\end\{([^}]+)\}/);
-              if (nestedEnd) {
-                nested = Math.max(0, nested - 1);
-                j += nestedEnd[0].length;
-                continue;
-              }
-              if (nested === 0 && brace === 0 && latex.startsWith('\\\\', j)) {
-                let sepFim = j + 2;
-                let opcional = sepFim;
-                while (opcional < env.fim && /\s/.test(latex[opcional] ?? '')) opcional++;
-                const fimEspaco = consumirColchetes(opcional, env.fim);
-                if (fimEspaco !== undefined && fimEspaco > opcional) sepFim = fimEspaco;
-                separadores.push({ pos: j, tipo: 'linha', fim: sepFim });
-                j = sepFim;
-                continue;
-              }
-              j += Math.min(2, env.fim - j);
-              continue;
-            }
-            if (latex[j] === '{') brace++;
-            else if (latex[j] === '}') brace = Math.max(0, brace - 1);
-            else if (nested === 0 && brace === 0 && latex[j] === '&')
-              separadores.push({ pos: j, tipo: 'coluna', fim: j + 1 });
-            j++;
-          }
-          let cellStart = inicioCorpo,
-            row = 0,
-            col = 0;
-          const pushCell = (stop: number) => {
-            const cellNo = add('celula', cellStart, stop, matrizNo.id, {
-              matriz: matrizNo.id,
-              linha: row,
-              coluna: col,
-            });
-            if (cellNo) {
-              matriz.celulas.push({
-                linha: row,
-                coluna: col,
-                inicio: cellNo.inicio,
-                fim: cellNo.fim,
-                latex: cellNo.latex,
-              });
-              scan(cellStart, stop, cellNo.id);
-            } else matriz.celulas.push({ linha: row, coluna: col, inicio: cp(stop), fim: cp(stop), latex: '' });
-          };
-          for (const sep of separadores) {
-            pushCell(sep.pos);
-            if (sep.tipo === 'linha') {
-              row++;
-              col = 0;
-            } else col++;
-            cellStart = sep.fim;
-          }
-          const terminadorFinal = separadores.at(-1)?.tipo === 'linha' && latex.slice(cellStart, env.fim).trim() === '';
-          if (!terminadorFinal) pushCell(env.fim);
-          matriz.linhas = Math.max(1, terminadorFinal ? row : row + 1);
-          matriz.colunas = Math.max(1, ...matriz.celulas.map((c) => c.coluna + 1));
-          // Linhas vazias e linhas curtas continuam formando uma grade retangular.
-          for (let r = 0; r < matriz.linhas; r++) {
-            const destaLinha = matriz.celulas.filter((cell) => cell.linha === r);
-            const ponto = destaLinha.length ? Math.max(...destaLinha.map((cell) => cell.fim)) : cp(bodyInicio);
-            for (let c = 0; c < matriz.colunas; c++) {
-              if (!destaLinha.some((cell) => cell.coluna === c))
-                matriz.celulas.push({ linha: r, coluna: c, inicio: ponto, fim: ponto, latex: '' });
-            }
-          }
-          matriz.celulas.sort((a, b) => a.linha - b.linha || a.coluna - b.coluna);
-          for (let r = 0; r < matriz.linhas; r++) {
-            const faixa = matriz.celulas.filter((cell) => cell.linha === r);
-            if (faixa.length)
-              add(
-                'linha',
-                utf16(Math.min(...faixa.map((c) => c.inicio))),
-                utf16(Math.max(...faixa.map((c) => c.fim))),
-                matrizNo.id,
-                { matriz: matrizNo.id, linha: r },
-              );
-          }
-          for (let c = 0; c < matriz.colunas; c++) {
-            const faixa = matriz.celulas.filter((cell) => cell.coluna === c);
-            if (faixa.length)
-              add(
-                'coluna',
-                utf16(Math.min(...faixa.map((cell) => cell.inicio))),
-                utf16(Math.max(...faixa.map((cell) => cell.fim))),
-                matrizNo.id,
-                { matriz: matrizNo.id, coluna: c },
-              );
-          }
-          i = env.prox;
-          continue;
-        }
-        // Ambientes não suportados são opacos: conteúdo interno não vira alvo fictício.
-        if (env) {
-          i = env.prox;
-          continue;
-        }
-        i = fim;
+        i = processarAmbienteLatex(envMatch, i, fim, pai);
         continue;
       }
+
       const comando = latex.slice(i, fim).match(/^\\([A-Za-z]+|.)/);
       if (comando) {
         const nome = comando[1],

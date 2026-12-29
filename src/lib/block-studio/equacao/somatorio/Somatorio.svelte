@@ -1,4 +1,5 @@
 <script lang="ts">
+  import '../layoutPassos.css';
   import LatexMath from '../../../components/LatexMath.svelte';
 
   interface SomatorioResultado {
@@ -114,14 +115,6 @@
   }
 
   /* ── barra superior ── */
-  .sm-barra {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--line-soft);
-    background: color-mix(in srgb, var(--panel) 92%, transparent);
-  }
 
   .sm-barra-info {
     display: flex;
@@ -149,33 +142,8 @@
   }
 
   /* ── área principal e cartão ── */
-  .sm-area {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: 24px 22px;
-  }
 
-  .sm-pilha {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    width: 100%;
-  }
 
-  .sm-cartao {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    width: min(100%, 880px);
-    padding: 22px;
-    border: 1px solid var(--line-soft);
-    border-radius: var(--radius-md);
-    background: var(--panel);
-    box-shadow: var(--shadow-tile);
-  }
 
   .sm-formula {
     display: flex;
@@ -196,19 +164,7 @@
     background: color-mix(in srgb, var(--accent) 7%, var(--panel));
   }
 
-  .sm-rotulo {
-    color: var(--muted);
-    font-size: var(--font-size-xs);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
 
-  .sm-latex {
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
 
   .sm-aviso {
     padding: 1rem;

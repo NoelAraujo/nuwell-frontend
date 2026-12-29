@@ -3,7 +3,7 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { criarGrupoIsolado, cenariosDe } from './diagramas-base.mjs';
-import { assert, aguardarCondicao } from './grupo.mjs';
+import { assert, aguardarCondicao, abrirMesa } from './grupo.mjs';
 import { aguardarAssentar } from '../aguardar.mjs';
 import { criarDadosComparacao } from '../../src/lib/blocos/comparacao/modelo.ts';
 
@@ -359,6 +359,7 @@ grupo.caso(
         });
       },
     });
+    await abrirMesa(page);
     const photos = process.env.COMPARACAO_FOTOS;
     await page.locator('.mesa-thumb-button').nth(3).waitFor({ state: 'attached' });
     await page.addStyleTag({ content: '.estrutura-flutuante{display:none!important}' });
