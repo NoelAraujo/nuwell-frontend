@@ -107,7 +107,7 @@ Executar em subcommits incrementais e sempre verificados.
   - Extrair CSS compartilhado e o editor base com syntax overlay / busca / sincronização de scroll para um componente reutilizável, e mover popovers/autocomplete de `PainelMarkdown.svelte` para subcomponentes.
   - Validar com `npm run check`, `scripts/markdown-editor-avancado.test.mjs` e `scripts/markdown-ao-vivo.test.mjs`.
 
-- [ ] **4.3 — Reduzir acoplamento de `src/lib/components/DeckSlide.svelte` (2.978L, 46 `$props()`, 50 branches)**
+- [x] **4.3 — Reduzir acoplamento de `src/lib/components/DeckSlide.svelte` (2.978L, 46 `$props()`, 50 branches)**
   - Mover os 668L de `<style>` para arquivo CSS próprio (verificando especificidade/escopo).
   - Extrair o despacho dos 25 tipos de bloco (`renderBloco`) para um componente/módulo dedicado (`DeckSlideBloco.svelte` ou mapa de renderizadores).
   - Onde seguro e sem quebrar chamadores externos, agrupar grupos coesos de props opcionais ou usar contexto interno entre `DeckSlide` e seus subcomponentes.

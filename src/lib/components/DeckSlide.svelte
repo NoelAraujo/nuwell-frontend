@@ -4,13 +4,13 @@
 </script>
 
 <script lang="ts">
+  import './deck-slide.css';
   import { abrirEspaco } from '../presentation/abrirEspaco';
   import { limitarConteudo } from '../actions/limitarConteudo';
   import { limitarAoRodape } from '../actions/limitarAoRodape';
   import { contrasteLegenda } from '../actions/contrasteLegenda';
   import { ajustarLegenda } from '../actions/ajustarLegenda';
   import { contentScale } from '../zoom/contentScale.svelte';
-  import { BLOCK_CLASS } from './deckSlideClasses';
   import {
     CodeBlockLoader,
     RunCodeOverlayLoader,
@@ -39,6 +39,13 @@
     pedirComponente,
   } from './deckSlideCarregamento';
   import { swapLabel, temComentariosOuAnotacoes } from './deckSlideConsultas';
+  import {
+    calcularClassesBloco,
+    calcularFundoSlide,
+    estiloAparenciaBloco,
+    estiloInlineBloco,
+    estiloPosicaoBloco,
+  } from './deckSlideEstilo';
   import type { Props } from './deckSlideTipos';
   import { idioma, t } from '../state/idioma.svelte';
   import MathEquationEditor from './MathEquationEditor.svelte';
@@ -47,7 +54,7 @@
   import '../../styles/figure-code.css';
   import '../../styles/sangria.css';
   import './block-appearance.css';
-  import { classesDaLista, estiloDaLista, inicioDaLista } from '../blocos/lista/opcoes';
+  import { inicioDaLista } from '../blocos/lista/opcoes';
   import './figure-caption.css';
   import SlideImage from './SlideImage.svelte';
   import MathText from './MathText.svelte';
@@ -55,16 +62,7 @@
   import { compilarMovimento3d } from '../blocos/movimento/modelo';
   import { accent } from '../state/accent.svelte';
   import { tema } from '../state/tema.svelte';
-  import {
-    compositeOver,
-    contrastRatio,
-    INK_CLARO,
-    INK_ESCURO,
-    melhorTomContraste,
-    palette,
-  } from '../block-studio/cores';
-  import { lerCorHarmonica } from '../coresHarmonicas';
-  import { corMediaConhecida, medirCorMedia, tomDoFundo } from '../deck/tomDaImagem';
+  import { corMediaConhecida, medirCorMedia } from '../deck/tomDaImagem';
   import { autoEmbed } from '../state/autoEmbed.svelte';
   import { detectarUrlSolta } from '../blocos/urlStandalone';
   import { recompoerFiguraHarmonica, temCorHarmonicaNaFigura } from '../blocos/figura/recompoerHarmonia';
@@ -72,7 +70,6 @@
   import TabelaBloco from '../blocos/tabela/TabelaBloco.svelte';
   import { liveActivityStore } from '../backend/liveActivityStore.svelte';
   import { agruparLinhasTimeline, localizarTrechoTimeline } from '../blocos/timeline/ligacao';
-  import { temEdicaoTitulo, estiloTitulo } from '../blocos/titulo/render';
   import '../blocos/titulo/render.css';
   import AlignedEquation from './AlignedEquation.svelte';
   import { deducaoAtiva } from '../block-studio/equacao/deducao/quadros';
@@ -719,15 +716,6 @@
     }
   }
 
-  function resolverCor(valor?: string): string | undefined {
-    if (!valor) return undefined;
-    void accent.value;
-    void tema.value;
-    const vinculo = lerCorHarmonica(valor);
-    if (vinculo) return palette(vinculo.tipo)[vinculo.indice]?.color ?? valor;
-    return valor;
-  }
-
   /** Cor média da imagem de fundo, medida depois que ela carrega (ver `tomDaImagem.ts`). */
   let corMediaDoFundo = $state<{ src: string; cor: string | null } | null>(null);
   $effect(() => {
@@ -745,184 +733,54 @@
 
   const fundoSlide = $derived.by(() => {
     void accent.value;
-    const f = slide.fundo;
-    if (!f) return null;
-    const cor = f.tipo === 'cor' ? resolverCor(f.cor) : undefined;
-    const imagem = f.tipo === 'imagem' && f.imagem?.trim() ? f.imagem.trim() : undefined;
-    if (!cor && !imagem) return null;
-    let tone: 'dark' | 'light' | undefined;
-    let medido: { tone: 'dark' | 'light'; backdrop: string } | undefined;
-    if (cor) {
-      const efetiva = compositeOver(cor, '#ffffff');
-      const autoTone = melhorTomContraste(cor, '#ffffff');
-      if (f.texto === 'claro' && contrastRatio(INK_CLARO, efetiva) >= 4.5) tone = 'dark';
-      else if (f.texto === 'escuro' && contrastRatio(INK_ESCURO, efetiva) >= 4.5) tone = 'light';
-      else tone = autoTone;
-    } else if (imagem) {
-      // Sem escolha explícita, o tom vem do que a imagem mostra (opacidade e véu inclusos);
-      // enquanto ela não foi medida, vale a regra antiga.
-      const media = corMediaDoFundo?.src === imagem ? corMediaDoFundo.cor : corMediaConhecida(imagem);
-      if (f.texto !== 'claro' && f.texto !== 'escuro' && media)
-        medido = tomDoFundo({ media, opacidade: f.opacidade, veu: f.veu });
-      if (f.texto === 'claro') tone = 'dark';
-      else if (f.texto === 'escuro') tone = 'light';
-      else if (medido) tone = medido.tone;
-      else if (f.veu?.cor === 'claro' && f.veu.intensidade >= 0.35) tone = 'light';
-      else tone = 'dark';
-    }
-    const backdrop = cor
-      ? compositeOver(cor, '#ffffff')
-      : (medido?.backdrop ?? (tone === 'light' ? '#ffffff' : '#0a1218'));
-    const veuIntensidade = f.veu?.intensidade ?? 0;
-    const veuBg =
-      veuIntensidade > 0
-        ? f.veu?.cor === 'claro'
-          ? `rgba(255, 255, 255, ${veuIntensidade})`
-          : `rgba(10, 18, 24, ${veuIntensidade})`
-        : undefined;
-    return {
-      cor,
-      imagem,
-      ajuste: f.ajuste ?? 'cover',
-      focoX: (f.foco?.x ?? 0.5) * 100,
-      focoY: (f.foco?.y ?? 0.5) * 100,
-      opacidade: f.opacidade ?? 1,
-      desfoque: f.desfoque ?? 0,
-      veuBg,
-      tone,
-      backdrop,
-    };
+    void tema.value;
+    return calcularFundoSlide(slide.fundo, corMediaDoFundo);
   });
 
   function appearanceStyle(block: Block): string {
-    const aparencia = block.aparencia;
-    if (!aparencia) return '';
-    // O vínculo com o destaque fica como variável: o CSS escolhe o tom pelo fundo do bloco.
-    const vinculada = (valor?: string) => (valor && lerCorHarmonica(valor) ? valor : resolverCor(valor));
-    const corTexto = vinculada(aparencia.corTexto);
-    const corSecundaria = vinculada(aparencia.corSecundaria);
-    const corFundo = resolverCor(aparencia.corFundo);
-    const borda = vinculada(aparencia.borda);
-    return [
-      corTexto !== undefined && `--blk-cor: ${corTexto}`,
-      corSecundaria !== undefined && `--blk-secundaria: ${corSecundaria}`,
-      corFundo !== undefined && `--blk-fundo: ${corFundo}`,
-      borda !== undefined && `--blk-borda: ${borda}`,
-      aparencia.alinhamento !== undefined && `--blk-align: ${aparencia.alinhamento}`,
-      aparencia.espaco !== undefined && `--blk-espaco: ${aparencia.espaco}em`,
-    ]
-      .filter(Boolean)
-      .join('; ');
+    void accent.value;
+    void tema.value;
+    return estiloAparenciaBloco(block);
   }
 
-  /** Classes do bloco: as do layout pronto mais os estados de interação do slide. */
   function classesDoBloco(block: Block, visivel: boolean): string[] {
-    const id = block.id;
-    const classes = [BLOCK_CLASS[block.type]];
-    if (temEdicaoTitulo(block)) classes.push('titulo-editado');
-    if (block.aparencia?.corTexto !== undefined) classes.push('blk-has-cor');
-    if (block.aparencia?.corSecundaria !== undefined) classes.push('blk-has-secundaria');
-    const backdrop = fundoSlide?.backdrop ?? '#ffffff';
-    let fundoEfetivo = backdrop;
-    if (block.aparencia?.corFundo !== undefined) {
-      classes.push('blk-has-fundo');
-      const corResolvida = resolverCor(block.aparencia.corFundo);
-      if (corResolvida) {
-        fundoEfetivo = compositeOver(corResolvida, backdrop);
-        const tom = melhorTomContraste(corResolvida, backdrop);
-        classes.push(tom === 'dark' ? 'blk-bg-dark' : 'blk-bg-light');
-      }
-    }
-    if (block.aparencia?.borda !== undefined) {
-      classes.push('blk-has-borda');
-      if (
-        block.type === 'caixa' &&
-        block.aparencia.corSecundaria === undefined &&
-        block.aparencia.corTexto === undefined
-      ) {
-        const bordaResolvida = resolverCor(block.aparencia.borda);
-        if (bordaResolvida) {
-          const bordaEfetiva = compositeOver(bordaResolvida, fundoEfetivo);
-          if (contrastRatio(bordaEfetiva, fundoEfetivo) < 4.5) {
-            classes.push('blk-borda-baixo-contraste');
-          }
-        }
-      }
-    }
-    if (block.aparencia?.alinhamento !== undefined) classes.push('blk-has-align');
-    if (block.aparencia?.alinhamento === 'center') classes.push('blk-align-center');
-    if (block.aparencia?.alinhamento === 'right') classes.push('blk-align-right');
-    if (block.aparencia?.alinhamentoVertical !== undefined) {
-      classes.push('blk-has-valign', `blk-valign-${block.aparencia.alinhamentoVertical}`);
-    }
-    if (block.type === 'lista') classes.push(...classesDaLista(block.data));
-    if (block.aparencia?.espaco !== undefined) classes.push('blk-has-espaco');
-    if (block.type === 'equacao' && (block.data.grafico?.ativo === true || block.data.heatmap?.ativo === true))
-      classes.push('has-equation-visualization');
-    if (block.type === 'equacao' && block.data.latex !== undefined) classes.push('latex-equation');
-    // Preserva a geometria de células fora da área original; a fonte vem do slide.
-    // Onde a linha acompanha o conteúdo não: medir a fonte pela célula (container de
-    // tamanho) faria a linha encolher a zero.
-    if (block.pos) classes.push('is-free-pos');
-    if (block.pinned) classes.push('is-fixado');
-    if (visivel && !sangria && !rolagem && !block.pos && !mesmaArea(areas.get(id), preset.get(id)))
-      classes.push('swapped-position');
-    if (swap?.source === id) classes.push('swap-source');
-    if (swap?.target === id) classes.push('swap-target');
-    if (highlight === id) classes.push('is-highlighted');
-    if (selecionadosNoPalco.includes(id)) classes.push('selecionado-no-palco');
-    else if (selected === id) classes.push('is-selected');
-    if (onblockselect && !swap && !editingBlock(block.id)) classes.push('is-selectable');
-    if (dragging === id) classes.push('is-dragging');
-    if (flashing === id) classes.push('is-flashing');
-    return classes;
+    void accent.value;
+    void tema.value;
+    return calcularClassesBloco(block, visivel, {
+      backdrop: fundoSlide?.backdrop ?? '#ffffff',
+      sangria: Boolean(sangria),
+      rolagem,
+      areas,
+      preset,
+      swap,
+      highlight,
+      selecionadosNoPalco,
+      selected,
+      selectable: Boolean(onblockselect && !swap && !editingBlock(block.id)),
+      dragging,
+      flashing,
+    });
   }
 
-  /** Posição inline do bloco: coordenadas absolutas em `%` quando `block.pos` está definido, ou área na grade. */
   function estiloPosicaoDoBloco(block: Block, sempreGrade = false): string {
-    if (block.pos && !sangria) {
-      const [x, y, w, h] = block.pos;
-      const alturaFixa = [
-        'figura',
-        'dinamico',
-        'vazado',
-        'video',
-        'cena3d',
-        'artigo',
-        'objeto3d',
-        'grafos',
-        'formas',
-        'dispositivo',
-      ].includes(block.type);
-      const regraAltura =
-        alturaFixa || !contentScale.conteudoPodePassar ? `height: ${h}%; min-height: 0` : `min-height: ${h}%`;
-      return `position: absolute; grid-area: auto; left: ${x}%; top: ${y}%; width: ${w}%; ${regraAltura}; z-index: var(--layer-stage-timer)`;
-    }
-    return !sangria || sempreGrade ? `grid-area: ${block.id}` : '';
+    return estiloPosicaoBloco(block, {
+      sangria: Boolean(sangria),
+      conteudoPodePassar: contentScale.conteudoPodePassar,
+      sempreGrade,
+    });
   }
 
-  /** Estilo inline do bloco: área na grade ou posição livre, aparência, título e formatação da equação. */
   function estiloDoBloco(block: Block): string {
-    const formatoEquacao = block.type === 'equacao' ? equationFormatting(block.data, block.aparencia) : null;
-    // O canvas de anotações também empilha a expressão e a legenda no eixo vertical.
-    const equacaoEmColuna =
-      slide.layout === 'coluna' || rolagem || editMode || inlineEditBlock !== null || temComentariosOuAnotacoes(block);
-    const equationAlignment =
-      formatoEquacao &&
-      block.type === 'equacao' &&
-      block.data.grafico?.ativo !== true &&
-      block.data.heatmap?.ativo !== true
-        ? `justify-content:${equacaoEmColuna ? formatoEquacao.posicaoVertical : formatoEquacao.posicao};align-items:${equacaoEmColuna ? 'stretch' : formatoEquacao.posicaoVertical};text-align:${formatoEquacao.alinhamento}`
-        : '';
-    return [
-      estiloPosicaoDoBloco(block),
-      appearanceStyle(block),
-      estiloTitulo(block),
-      equationAlignment,
-      block.type === 'lista' ? estiloDaLista(block.data) : '',
-    ]
-      .filter(Boolean)
-      .join('; ');
+    void accent.value;
+    void tema.value;
+    return estiloInlineBloco(block, {
+      layout: slide.layout,
+      sangria: Boolean(sangria),
+      rolagem,
+      editMode,
+      inlineEditBlock,
+      conteudoPodePassar: contentScale.conteudoPodePassar,
+    });
   }
 
   function blockAttributes(block: Block) {
@@ -2307,672 +2165,3 @@
     }}
   />
 {/if}
-
-<style>
-  .d-activity {
-    position: relative;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .d-grafos,
-  .d-cena3d,
-  .d-artigo,
-  .d-formas {
-    container-type: normal;
-    display: grid;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    align-self: stretch;
-    justify-self: stretch;
-    width: 100%;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    padding: 0;
-  }
-  .d-deducao {
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-  }
-  .d-deducao[data-deducao-grow] {
-    height: auto;
-    aspect-ratio: 2/1;
-  }
-  /* Com rolagem a linha tem a altura do conteúdo, e a cena não tem altura própria. */
-  .d-cena3d[data-cena3d-grow],
-  .d-artigo[data-artigo-grow] {
-    aspect-ratio: 16/9;
-  }
-  .d-timeline {
-    position: relative;
-    container-type: normal;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    padding: 0;
-  }
-  .d-timeline[data-timeline-grow] {
-    min-height: 32cqw;
-  }
-  .d-object3d {
-    position: relative;
-    container-type: normal;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    padding: 0;
-  }
-  .d-object3d[data-object3d-grow] {
-    aspect-ratio: 16/9;
-  }
-  .d-device {
-    position: relative;
-    container-type: normal;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    padding: 0;
-  }
-  .d-device[data-device-grow] {
-    aspect-ratio: 16/9;
-  }
-  .d-comparison {
-    position: relative;
-    container-type: normal;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .d-comparison[data-comparison-grow] {
-    aspect-ratio: 16/9;
-  }
-
-  .d-list,
-  .d-list ul,
-  .d-list ol {
-    font-size: var(--deck-font-corpo);
-    color: var(--deck-ink);
-  }
-  .d-list ul,
-  .d-list ol {
-    margin: 0;
-    padding-inline-start: 1.4em;
-    line-height: 1.45;
-  }
-  .d-list ul {
-    list-style: disc;
-  }
-  .d-list ol {
-    list-style: decimal;
-  }
-  .d-list li::before {
-    content: none;
-  }
-  .d-list li + li {
-    margin-top: var(--lista-espaco, 0.3em);
-  }
-  .box-equation {
-    font-size: var(--deck-font-destaque);
-    /* Só rola na horizontal. Integrais, frações e índices passam alguns pixels
-       da linha; o respiro os acomoda sem criar uma barra vertical por fórmula. */
-    overflow: auto hidden;
-    flex-shrink: 0;
-    padding-block: 0.25em;
-    margin-block: 0.35em;
-  }
-  .d-box :global(.math-display) {
-    text-align: var(--blk-align, left);
-  }
-  .d-code,
-  .d-table,
-  .d-box,
-  .d-source {
-    min-width: 0;
-    min-height: 0;
-    overflow: auto;
-    font-size: var(--deck-font-corpo);
-  }
-  .d-code pre,
-  .d-source pre {
-    margin: 0;
-    padding: 1em;
-    white-space: pre;
-    font:
-      var(--deck-font-corpo)/1.55 ui-monospace,
-      monospace;
-  }
-  .d-code {
-    background: color-mix(in srgb, currentColor 5%, transparent);
-    border-radius: var(--radius-sm);
-  }
-  /* Caixa (destaque do Beamer): a cor vem da variação; o visual (moldura, sublinhado, sombra) vem de `data-box-visual`. */
-  .d-box {
-    --caixa-cor: var(--accent);
-    --caixa-tinta: var(--harmonia-text-0, var(--accent));
-    --caixa-papel: var(--blk-fundo, var(--slide-bg-papel, var(--panel)));
-  }
-  .d-box[data-box-style='alerta'] {
-    --caixa-cor: var(--danger);
-    --caixa-tinta: var(--texto-alerta, var(--danger));
-  }
-  .d-box[data-box-style='exemplo'] {
-    --caixa-cor: var(--success);
-    --caixa-tinta: var(--texto-exemplo, var(--success));
-  }
-  .d-box h2 {
-    margin: 0;
-    line-height: 1.25;
-    font-weight: 600;
-    color: var(--caixa-tinta);
-  }
-  .d-box h2 > .caixa-titulo-texto {
-    display: inline-block;
-  }
-  .d-box p,
-  .d-box ul,
-  .d-box ol {
-    line-height: 1.45;
-  }
-
-  /* Moldura: o título "corta" o filete de cima. O filete é a borda do `.caixa-corpo`, um filho direto do bloco: assim ele recebe o
-     mesmo `zoom` do encaixe que o título e o texto (um pseudo-elemento do bloco não recebe e saía do lugar no zoom). */
-  .d-box[data-box-visual='moldura'] {
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-  }
-  .d-box[data-box-visual='moldura'] > h2 {
-    flex: none;
-    position: relative;
-    z-index: var(--layer-slide-detail);
-    display: block;
-    width: fit-content;
-    max-width: calc(100% - 1.4em);
-    margin: 0 0 0 0.7em;
-    padding: 0 0.4em;
-    background: var(--caixa-papel);
-    font-size: var(--deck-font-subtitulo);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .d-box[data-box-visual='moldura'] > .caixa-corpo {
-    flex: 1 1 auto;
-    min-height: 0;
-    border: max(1px, 0.04em) solid var(--caixa-cor);
-    padding: calc(var(--deck-font-subtitulo) * 0.625 * var(--caixa-razao-titulo, 1) + 0.1em) 0.7em 0.45em;
-    margin-top: calc(var(--deck-font-subtitulo) * -0.625 * var(--caixa-razao-titulo, 1));
-  }
-  .d-box[data-box-visual='moldura'] > .caixa-corpo:first-child {
-    margin-top: 0;
-    padding-top: 0.65em;
-  }
-
-  /* Sublinhado tipográfico: sem caixa, só o traço sob o título. */
-  .d-box[data-box-visual='sublinhado'] {
-    padding: 0.05em 0 0.1em;
-  }
-  .d-box[data-box-visual='sublinhado'] > h2 {
-    display: block;
-    width: fit-content;
-    margin-bottom: 0.3em;
-    padding-bottom: 0.08em;
-    border-bottom: max(2px, 0.09em) solid var(--caixa-cor);
-    font-size: var(--deck-font-subtitulo);
-  }
-
-  /* Sombra dura: borda grossa, fundo tingido e sombra deslocada sem desfoque. */
-  /* O espaço interno mora nos filhos (que recebem o `zoom` do encaixe): padding no próprio bloco cresce com a escala do texto e, no zoom máximo, não deixa sobrar lugar para o conteúdo. A borda e a sombra têm largura limitada pelo mesmo motivo. */
-  .d-box[data-box-visual='sombra'] {
-    --sombra: clamp(3px, 0.3em, 8px);
-    margin: 0 var(--sombra) var(--sombra) 0;
-    padding: 0;
-    border: clamp(1.5px, 0.06em, 3px) solid var(--deck-ink);
-    background: color-mix(in srgb, var(--caixa-cor) 9%, var(--panel));
-    box-shadow: var(--sombra) var(--sombra) 0 var(--caixa-cor);
-  }
-  .d-box[data-box-visual='sombra'] > .caixa-corpo {
-    padding: 0.3em 0.7em 0.55em;
-  }
-  .d-box[data-box-visual='sombra'] > h2 {
-    display: block;
-    width: fit-content;
-    margin: 0.45em 0.7em 0;
-    padding: 0.03em 0.4em;
-    background: var(--caixa-cor);
-    color: var(--ink-inverse);
-    font-size: calc(var(--deck-font-subtitulo) * 0.72);
-    letter-spacing: 0;
-  }
-
-  /* Faixa superior cheia (editorial / livro-texto). */
-  .d-box[data-box-visual='faixa'] {
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-    border: max(1px, 0.04em) solid color-mix(in srgb, var(--caixa-cor) 32%, var(--line));
-    border-radius: var(--radius-lg);
-    background: var(--caixa-papel);
-    overflow: hidden;
-  }
-  .d-box[data-box-visual='faixa'] > h2 {
-    flex: none;
-    padding: 0.42em 0.75em;
-    background: var(--caixa-cor);
-    color: var(--ink-inverse);
-    font-size: calc(var(--deck-font-subtitulo) * 0.88);
-  }
-  .d-box[data-box-visual='faixa'] > .caixa-corpo {
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 0.6em 0.75em;
-  }
-
-  /* Cantoneiras técnicas (blueprint / engenharia). */
-  .d-box[data-box-visual='cantoneiras'] {
-    --canto-comp: clamp(14px, 0.9em, 26px);
-    --canto-esp: max(2px, 0.07em);
-    display: flex;
-    flex-direction: column;
-    padding: 0.55em 0.8em;
-    background:
-      linear-gradient(var(--caixa-cor), var(--caixa-cor)) top left / var(--canto-comp) var(--canto-esp) no-repeat,
-      linear-gradient(var(--caixa-cor), var(--caixa-cor)) top left / var(--canto-esp) var(--canto-comp) no-repeat,
-      linear-gradient(var(--caixa-cor), var(--caixa-cor)) top right / var(--canto-comp) var(--canto-esp) no-repeat,
-      linear-gradient(var(--caixa-cor), var(--caixa-cor)) top right / var(--canto-esp) var(--canto-comp) no-repeat,
-      linear-gradient(var(--caixa-cor), var(--caixa-cor)) bottom left / var(--canto-comp) var(--canto-esp) no-repeat,
-      linear-gradient(var(--caixa-cor), var(--caixa-cor)) bottom left / var(--canto-esp) var(--canto-comp) no-repeat,
-      linear-gradient(var(--caixa-cor), var(--caixa-cor)) bottom right / var(--canto-comp) var(--canto-esp) no-repeat,
-      linear-gradient(var(--caixa-cor), var(--caixa-cor)) bottom right / var(--canto-esp) var(--canto-comp) no-repeat;
-  }
-  .d-box[data-box-visual='cantoneiras'] > h2 {
-    margin-bottom: 0.3em;
-    font-size: var(--deck-font-subtitulo);
-  }
-  .d-box[data-box-visual='cantoneiras'] > .caixa-corpo {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
-  /* Fundo tonal sem borda (cartão moderno). */
-  .d-box[data-box-visual='tonal'] {
-    display: flex;
-    flex-direction: column;
-    padding: 0.65em 0.85em;
-    border-radius: 12px;
-    background: color-mix(in srgb, var(--caixa-cor) 9%, var(--panel));
-  }
-  .d-box[data-box-visual='tonal'] > h2 {
-    margin-bottom: 0.3em;
-    font-size: var(--deck-font-subtitulo);
-  }
-  .d-box[data-box-visual='tonal'] > .caixa-corpo {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-
-  /* Cápsula flutuante (pill badge sobre borda arredondada). */
-  .d-box[data-box-visual='capsula'] {
-    display: flex;
-    flex-direction: column;
-    padding: 0;
-  }
-  .d-box[data-box-visual='capsula'] > h2 {
-    flex: none;
-    position: relative;
-    z-index: var(--layer-slide-detail);
-    display: block;
-    width: fit-content;
-    max-width: calc(100% - 1.6em);
-    margin: 0 0 0 0.8em;
-    padding: 0.22em 0.72em;
-    border-radius: 999px;
-    background: var(--caixa-cor);
-    color: var(--ink-inverse);
-    font-size: calc(var(--deck-font-subtitulo) * 0.72);
-    font-weight: 650;
-    letter-spacing: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .d-box[data-box-visual='capsula'] > .caixa-corpo {
-    flex: 1 1 auto;
-    min-height: 0;
-    border: max(1px, 0.045em) solid color-mix(in srgb, var(--caixa-cor) 35%, var(--line));
-    border-radius: 12px;
-    padding: calc(var(--deck-font-subtitulo) * 0.65 * var(--caixa-razao-titulo, 1) + 0.2em) 0.8em 0.55em;
-    margin-top: calc(var(--deck-font-subtitulo) * -0.56 * var(--caixa-razao-titulo, 1));
-    background: var(--caixa-papel);
-  }
-  .d-box[data-box-visual='capsula'] > .caixa-corpo:first-child {
-    margin-top: 0;
-    padding-top: 0.65em;
-  }
-
-  /* Régua superior pesada (estilo revista / Nature). */
-  .d-box[data-box-visual='regua'] {
-    display: flex;
-    flex-direction: column;
-    padding: 0.45em 0.1em 0.2em;
-    border-top: max(3px, 0.12em) solid var(--caixa-cor);
-  }
-  .d-box[data-box-visual='regua'] > h2 {
-    margin-bottom: 0.3em;
-    font-size: var(--deck-font-subtitulo);
-  }
-  .d-box[data-box-visual='regua'] > .caixa-corpo {
-    flex: 1 1 auto;
-    min-height: 0;
-  }
-  .d-source pre {
-    font-size: var(--deck-font-secundario);
-    height: auto;
-    flex: 1;
-  }
-  .d-source {
-    display: flex;
-    flex-direction: column;
-    border: 1px dashed currentColor;
-  }
-  .source-reason {
-    padding: 0.6em 1em;
-    font-size: var(--deck-font-secundario);
-    font-weight: 600;
-  }
-  .slide-ref-bar {
-    flex: 0 0 auto;
-    margin-top: 0.7cqw;
-    max-height: 7.5cqw;
-    overflow: auto;
-    border-top: 1px solid var(--deck-faint);
-    padding-top: 0.45cqw;
-    color: var(--deck-muted);
-    font-size: calc(var(--deck-font-secundario) * 0.62);
-    line-height: 1.35;
-  }
-  .ref-entry {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.5em;
-  }
-  .ref-entry strong {
-    color: var(--deck-ink);
-  }
-  .ref-entry--missing {
-    font-style: normal;
-    color: var(--danger);
-  }
-  /* Áreas reservadas da composição: só existem no palco do editor. */
-  .deck-vaga {
-    all: unset;
-    box-sizing: border-box;
-    min-width: 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.3cqw;
-    overflow: hidden;
-    border: 1px dashed color-mix(in srgb, var(--deck-ink) 28%, transparent);
-    border-radius: var(--deck-radius);
-    background: color-mix(in srgb, var(--deck-ink) 3%, transparent);
-    color: var(--deck-faint);
-    font-family: var(--font-ui);
-    font-size: clamp(10px, 1cqw, 13px);
-    line-height: 1.2;
-    letter-spacing: 0;
-    cursor: pointer;
-    transition:
-      border-color var(--motion-fast) var(--motion-ease),
-      background-color var(--motion-fast) var(--motion-ease),
-      color var(--motion-fast) var(--motion-ease);
-  }
-  .deck-vaga-mais {
-    font-size: 1.7em;
-    line-height: 1;
-    font-weight: 300;
-  }
-  .deck-vaga-nome {
-    max-width: 100%;
-    padding-inline: 0.4cqw;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .deck-vaga:hover,
-  .deck-vaga:focus-visible,
-  .deck-vaga.is-destino {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-    color: var(--accent);
-  }
-  .deck-vaga:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .deck-vaga {
-      transition: none;
-    }
-  }
-  .deck-slide[data-has-references]:not([data-sangria]) .deck-content {
-    height: calc(43cqw * (1.7777778 / var(--slide-ratio, 1.7777778)) + var(--deck-margin-gain-top));
-  }
-  .has-auto-embed {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .auto-embed-figura {
-    margin: 0;
-    width: 100%;
-    height: 100%;
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    border-radius: var(--deck-radius);
-  }
-  .auto-embed-figura img {
-    max-width: 100%;
-    max-height: 100%;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    border-radius: var(--deck-radius);
-    display: block;
-  }
-  .d-text.is-negrito p {
-    font-weight: 700;
-  }
-  .d-text.is-italico p {
-    font-style: italic;
-  }
-  .metric-progress {
-    width: 100%;
-    height: max(6px, 0.45cqw);
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--deck-ink, var(--ink)) 14%, transparent);
-    overflow: hidden;
-    margin-block: 0.45cqw;
-  }
-  .metric-progress > span {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--blk-secundaria, var(--deck-accent, var(--accent)));
-    transition: width 180ms ease;
-  }
-  blockquote[data-quote-style='sideBand'] {
-    border-inline-start: max(3px, 0.28cqw) solid var(--blk-secundaria, var(--deck-accent, var(--accent)));
-    padding-inline-start: 1.2cqw;
-  }
-  blockquote[data-quote-style='quoteDecorative']::before {
-    content: '“';
-    display: block;
-    font-family: Georgia, serif;
-    font-size: 3.2em;
-    line-height: 0.7;
-    color: var(--blk-secundaria, var(--deck-accent, var(--accent)));
-    opacity: 0.55;
-    margin-bottom: 0.15em;
-  }
-  .deck-content {
-    position: relative;
-  }
-  .deck-content :global(img) {
-    user-select: none;
-    -webkit-user-drag: none;
-  }
-
-  .deck-content:has(:global(.is-free-pos)) {
-    min-height: 100%;
-  }
-
-  .deck-content :global(.is-free-pos:not([hidden])) {
-    box-sizing: border-box;
-    position: absolute !important;
-    grid-column: auto !important;
-    grid-row: auto !important;
-    grid-area: auto !important;
-    align-self: auto !important;
-    justify-self: auto !important;
-    margin: 0 !important;
-    max-width: none !important;
-    display: flex !important;
-    flex-direction: column;
-  }
-  .deck-content :global(.d-dynamic.is-free-pos:not([hidden])) {
-    padding: 0;
-    overflow: hidden;
-    min-width: 0;
-    min-height: 0;
-  }
-  .deck-content :global(.d-dynamic.is-free-pos:not([hidden]) > .fundo-dinamico) {
-    flex: 1 1 auto;
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-  }
-  .deck-divisorias {
-    position: absolute;
-    z-index: var(--layer-slide-detail);
-    pointer-events: none;
-  }
-  .deck-divisoria {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    pointer-events: auto;
-    touch-action: none;
-  }
-  .deck-divisoria[hidden] {
-    display: none;
-  }
-  .deck-divisoria::before {
-    content: '';
-    position: absolute;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--accent) 72%, var(--panel));
-  }
-  .deck-divisoria:hover::before,
-  .deck-divisoria:focus-visible::before,
-  .deck-divisoria:active::before {
-    background: var(--accent);
-  }
-  .deck-divisoria:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-    border-radius: var(--radius-sm);
-  }
-  .deck-divisoria--coluna {
-    inset-block: 0;
-    width: 16px;
-    flex-direction: column;
-    transform: translateX(-50%);
-    cursor: col-resize;
-  }
-  .deck-divisoria--coluna::before {
-    inset-block: 8px;
-    width: 2px;
-  }
-  .deck-divisoria--linha {
-    inset-inline: 0;
-    height: 16px;
-    transform: translateY(-50%);
-    cursor: row-resize;
-  }
-  .deck-divisoria--linha::before {
-    inset-inline: 8px;
-    height: 2px;
-  }
-  .deck-divisoria-alca {
-    box-sizing: border-box;
-    flex: 0 0 auto;
-    width: 10px;
-    height: 10px;
-    margin: 3px;
-    border: 1.5px solid var(--accent-ink);
-    border-radius: 50%;
-    background: var(--panel);
-    pointer-events: none;
-  }
-  .deck-divisoria:hover .deck-divisoria-alca,
-  .deck-divisoria:focus-visible .deck-divisoria-alca,
-  .deck-divisoria:active .deck-divisoria-alca {
-    background: var(--accent-ink);
-  }
-  .deck-area-unificada {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-    border-radius: var(--deck-radius);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
-    gap: calc(var(--deck-gap) * 0.25);
-  }
-  .deck-area-unificada > :global([data-block]) {
-    flex: 1 1 0;
-    min-height: 0;
-    min-width: 0;
-    overflow: hidden;
-    margin: 0;
-  }
-  .deck-content[data-linhas-automaticas] .deck-area-unificada > :global([data-block]) {
-    flex-basis: auto;
-  }
-  .deck-content > .deck-selecao-experimental {
-    position: relative;
-    z-index: var(--layer-slide-detail);
-    align-self: stretch;
-    min-height: 0;
-    min-width: 0;
-    padding: 0;
-    background: transparent;
-    border: 1px dashed var(--accent);
-    border-radius: var(--deck-radius);
-    cursor: pointer;
-  }
-  .deck-content > .deck-selecao-experimental:hover,
-  .deck-content > .deck-selecao-experimental.marcada {
-    border-style: solid;
-    box-shadow: inset 0 0 0 2px var(--accent);
-    background: color-mix(in srgb, var(--accent) 16%, transparent);
-  }
-  .deck-vaga-previa {
-    min-height: 0;
-    min-width: 0;
-    border: 1px dashed var(--accent);
-    border-radius: var(--deck-radius);
-    pointer-events: none;
-  }
-</style>
