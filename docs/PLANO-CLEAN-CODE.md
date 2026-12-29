@@ -114,7 +114,7 @@ Executar em subcommits incrementais e sempre verificados.
   - Onde seguro e sem quebrar chamadores externos, agrupar grupos coesos de props opcionais ou usar contexto interno entre `DeckSlide` e seus subcomponentes.
   - Validar `npm run check` e testes de renderização/palco/mesa (`scripts/grupos/interface-mesa.test.mjs`, `scripts/grupos/tresd.test.mjs`).
 
-- [ ] **4.4 — Enxugar orquestradores de UI restantes**
+- [x] **4.4 — Enxugar orquestradores de UI restantes**
   - `src/lib/components/SlideStage.svelte` (2.211L, 64 funções, 12 `$effect`): extrair lógica pura de drag/resize/atalhos.
   - `src/lib/components/PresentationDialog.svelte` (2.031L, 44 funções): extrair controlador de navegação/fragmentos e controlador de sessão de atividades ao vivo.
   - `src/lib/estrutura/PainelEstrutura.svelte` (1.969L, 64 funções): extrair item de árvore e controlador de drag-and-drop.

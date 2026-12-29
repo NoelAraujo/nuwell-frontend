@@ -26,6 +26,8 @@
   import { salvarImagemProjeto } from '../projetos/api';
   import { pastaLocal } from '../projetos/pastaLocal.svelte';
   import type { Slide } from '../types';
+  import { destinoDaReordenacao, selecionarSlideNaMesa } from './filmstripSelection';
+  import { criarControladorAcoesDeContexto, todosComSinal as avaliarSinalDosSlides } from './filmstripContextActions';
 
   type Filtro = 'all' | 'marked' | 'hidden' | 'notes';
 
@@ -595,7 +597,6 @@
           },
           onEnd: (event) => {
             const slideId = Number(event.item.dataset.slideId);
-            const from = originalOrder.indexOf(slideId);
             const targetVisibleIndex = event.newDraggableIndex;
             // Quem reordena é o Svelte: o DOM volta ao estado de antes do arraste. Para o
             // último slide, o vizinho é o marcador de fim do {#each}, que fica ANTES do botão
@@ -606,15 +607,9 @@
             restoreBefore = null;
             dragging = false;
             sortableList?.option('disabled', reordenacaoDesabilitada);
-            if (
-              from < 0 ||
-              targetVisibleIndex === undefined ||
-              from === targetVisibleIndex ||
-              originalOrder.length !== editor.slides.length ||
-              originalOrder.some((id, index) => editor.slides[index]?.id !== id)
-            )
-              return;
-            reordered(slideId, from, Math.min(targetVisibleIndex, originalOrder.length - 1));
+            const destino = destinoDaReordenacao(originalOrder, editor.slides, slideId, targetVisibleIndex);
+            if (destino === null) return;
+            reordered(slideId, originalOrder.indexOf(slideId), destino);
           },
         });
       },
@@ -796,59 +791,37 @@
     }
   }
   function setSelected(index: number, event: MouseEvent | KeyboardEvent) {
-    const slide = editor.slides[index];
-    if (!slide) return;
-    const anchor = editor.slides.findIndex((item) => item.id === anchorId);
-    if (event.shiftKey && anchor >= 0) {
-      const start = Math.min(anchor, index),
-        end = Math.max(anchor, index);
-      selected = [...new Set([...selected, ...slides.slice(start, end + 1).map(({ slide }) => slide.id)])];
-      selecting = true;
-    } else if (event.ctrlKey || event.metaKey || selecting) {
-      selected = selected.includes(slide.id) ? selected.filter((id) => id !== slide.id) : [...selected, slide.id];
-      anchorId = slide.id;
-      selecting = true;
-    } else {
-      selected = [];
-      anchorId = slide.id;
-    }
+    const estado = selecionarSlideNaMesa(
+      { selecionados: selected, ancoraId: anchorId, modoSelecao: selecting },
+      slides,
+      index,
+      event,
+    );
+    if (!estado) return;
+    selected = estado.selecionados;
+    anchorId = estado.ancoraId;
+    selecting = estado.modoSelecao;
     onselectslide(index);
-  }
-  /** Todos os slides da lista têm o sinal ligado? É o que o menu usa para alternar o estado. */
-  function todosComSinal(ids: readonly (number | undefined)[], sinal: 'hidden' | 'marked' | 'subslide'): boolean {
-    return ids.every((id) => editor.slides.find((slide) => slide.id === id)?.[sinal]);
   }
   function openContext(event: MouseEvent, index: number) {
     event.preventDefault();
     context = { open: true, x: event.clientX, y: event.clientY, index };
   }
-  function actionContext(action: string, index: number, targetSection?: string) {
-    const slide = editor.slides[index];
-    const ids = selected.includes(slide?.id ?? -1) ? selected : slide ? [slide.id] : [];
-    context.open = false;
-    const indexes = ids.map((id) => editor.slides.findIndex((item) => item.id === id));
-    if (action === 'insert-before') insertBlank(Math.min(...indexes));
-    else if (action === 'insert-after') insertBlank(Math.max(...indexes) + 1);
-    else if (action === 'new-slide-before') insertNewSlide(Math.min(...indexes));
-    else if (action === 'new-slide-after') insertNewSlide(Math.max(...indexes) + 1);
-    else if (action === 'duplicate') {
-      duplicateSelection(ids);
-    } else if (action === 'delete') {
-      const ok = api.removeSlides(ids);
-      if (ok) selected = [];
-    } else if (action === 'back' || action === 'forward') {
-      const offset = action === 'back' ? -1 : 1;
-      api.moveSlidesBy(ids, offset);
-    } else if (action === 'section' && targetSection) api.moveSlidesToSection(ids, targetSection);
-    else if (action === 'hidden') api.setSlidesHidden(ids, !todosComSinal(ids, 'hidden'));
-    else if (action === 'marked') api.setSlidesMarked(ids, !todosComSinal(ids, 'marked'));
-    else if (action === 'subslide') api.setSlidesSubslide(ids, !todosComSinal(ids, 'subslide'));
-    else if (action === 'notes' && slide) {
-      onselectslide(index);
-      slideNotes.open();
-    }
-    if (action !== 'notes' && editor.slides.length) focusThumbnail(editor.slide.id);
-  }
+  const executarAcaoDeContexto = criarControladorAcoesDeContexto({
+    api,
+    obterSelecionados: () => selected,
+    definirSelecionados: (ids) => (selected = ids),
+    fecharMenu: () => (context.open = false),
+    inserirSlideEmBranco: insertBlank,
+    inserirSlideNovo: insertNewSlide,
+    duplicarSlides: (ids) => duplicateSelection(ids),
+    selecionarSlide: (index) => onselectslide(index),
+    abrirNotas: () => slideNotes.open(),
+    focarSlideAtivo: () => focusThumbnail(editor.slide.id),
+  });
+  const actionContext = executarAcaoDeContexto;
+  const todosComSinal = (ids: readonly (number | undefined)[], sinal: 'hidden' | 'marked' | 'subslide') =>
+    avaliarSinalDosSlides(ids, editor.slides, sinal);
   function openKeyboardMenu(event: KeyboardEvent, index: number) {
     if (!(event.shiftKey && event.key === 'F10') && event.key !== 'ContextMenu') return;
     event.preventDefault();

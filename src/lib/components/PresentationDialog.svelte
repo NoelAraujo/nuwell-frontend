@@ -23,7 +23,8 @@
   } from '../slides/presentationMotion.svelte';
   import { idioma, t } from '../state/idioma.svelte';
   import { collectSlideFragments } from '../slides/slideFragments';
-  import { scheduleFragments, fragmentStepCount } from '../slides/fragmentSchedule';
+  import { scheduleFragments } from '../slides/fragmentSchedule';
+  import { countSlideFragmentSteps, destinoApresentacao } from '../presentation/presentationFragments';
   import { numerarEquacoes } from '../math/equationNumbering';
   import { numerarFiguras } from '../deck/figuras';
   import { createFlowEngine, PRESETS } from '../slides/engine/index.ts';
@@ -32,7 +33,8 @@
   import type { SwiperDeckPreset } from '../slides/engine/swiperDeck';
   import { transicaoEntreSlidesTimeline } from '../blocos/timeline/ligacao';
   import { presentationTimer } from '../state/presentationTimer.svelte';
-  import { garantirSessaoProfessor } from '../backend/teacherSession';
+  import { temBackend } from '../backend/configuracao';
+  import { PresentationLiveSessionController } from '../presentation/presentationLiveSession.svelte';
   import { presentationNavigation } from '../presentation/presentationNavigation.svelte';
   import { visibleSlideScrollLimit } from '../presentation/visibleSlideScroll';
   import { fragmentPageScrollTop, fragmentScrollTop, positionFragment } from '../presentation/fragmentScroll';
@@ -57,7 +59,7 @@
   import { formatTimerClock } from '../presentation/formatTimerClock';
   import { codeActivityStore } from '../backend/codeActivityStore.svelte';
   import { iniciarAtividadeDoBloco } from '../blocos/codigo/atividades/sessaoAtividadeCodigo';
-  import type { Block, Slide } from '../types';
+  import type { Block } from '../types';
   import type { SlideTransition } from '../slides/presentationMotionConfig';
   import LiveActivityMonitor from '../blocos/atividade/LiveActivityMonitor.svelte';
   import { liveActivityStore } from '../backend/liveActivityStore.svelte';
@@ -68,13 +70,11 @@
   } from '../blocos/atividade/sessaoAtividade';
   import { estadoResolucao } from '../state/editorResolucao.svelte';
   import PresentationLoupeOverlay from './PresentationLoupeOverlay.svelte';
-  import { construirMapa2D, moverHorizontal, moverVertical, posicao2D } from '../presentation/navegacao2d';
+  import { construirMapa2D, posicao2D } from '../presentation/navegacao2d';
   import QrCode from './QrCode.svelte';
   import LazySlide from './LazySlide.svelte';
   import { formatarCodigoAcesso } from '../backend/codigoAcesso';
   import { sessionStore } from '../backend/sessionStore.svelte';
-  import { temBackend } from '../backend/configuracao';
-  import { ControlePausaSessao } from '../blocos/atividade/pausaSessao.svelte';
   import { atalhosDaAjuda } from '../state/shortcutsDialog.svelte';
 
   /** Presets aceitos pelo motor de fluxo: a preferência do usuário + os da timeline. */
@@ -122,8 +122,7 @@
   let gradeAberta = $state(false);
   let gradeFoco = $state(0);
   /** Painel projetável da sessão ao vivo com QR Code (Q). */
-  let sessaoAberta = $state(false);
-  const pausaDaSessao = new ControlePausaSessao();
+  const sessaoAoVivo = new PresentationLiveSessionController();
   const autoAdvanceEnabled = $derived(editor.timerEnabled && editor.timerAutoAdvance);
   let larguraJanela = $state(0);
   let alturaJanela = $state(0);
@@ -167,14 +166,7 @@
   const slideAnimation = $derived(resolveSlideAnimation(slide, presentationMotion.animation).animation);
   const slideTransition = $derived(resolveSlideTransition(slide, presentationMotion));
   const equationMorph = $derived(slideAnimation.equationMorph && slideAnimation.mode !== 'static');
-  /** Contagem de passos de um slide — a mesma fórmula para o slide ativo e para o destino do `goTo`. */
-  function countFragmentSteps(target: Slide | undefined): number {
-    if (!target) return 0;
-    const anim = resolveSlideAnimation(target, presentationMotion.animation).animation;
-    const morph = anim.equationMorph && anim.mode !== 'static';
-    return fragmentStepCount(scheduleFragments(collectSlideFragments(target, anim.granularity, morph)));
-  }
-  const stepCount = $derived(countFragmentSteps(slide));
+  const stepCount = $derived(countSlideFragmentSteps(slide, presentationMotion.animation));
   const currentStep = $derived(slideAnimation.mode === 'static' ? 0 : Math.min(step, Math.max(0, stepCount - 1)));
   const isThreeDimensional = $derived(slideTransition.transition === 'cube' || slideTransition.transition === 'flip');
   const deveRolarConteudo = $derived(contentScale.alturaAcompanha);
@@ -337,17 +329,8 @@
     };
   });
 
-  // O painel da sessão registra a sessão do professor no servidor (para alunos
-  // poderem entrar pelo QR/código antes da primeira atividade) e sincroniza a pausa.
   $effect(() => {
-    if (!sessaoAberta) return;
-    if (temBackend()) {
-      void garantirSessaoProfessor()
-        .then(() => pausaDaSessao.sincronizar())
-        .catch(() => {});
-    } else {
-      void pausaDaSessao.sincronizar();
-    }
+    sessaoAoVivo.sincronizar();
   });
 
   export async function open(startIndex = editor.active, requestBrowserFullscreen = false) {
@@ -853,7 +836,7 @@
     }
 
     slideIndex = nextIndex;
-    step = direction > 0 ? 0 : Math.max(0, countFragmentSteps(editor.slides[nextIndex]) - 1);
+    step = direction > 0 ? 0 : Math.max(0, countSlideFragmentSteps(editor.slides[nextIndex], presentationMotion.animation) - 1);
     timelineInitial = transicaoLinha ? false : visitedSlides.has(nextIndex);
     const usarTransicaoLinha = Boolean(transicaoLinha && preset !== 'none');
     if (usarTransicaoLinha && isThreeDimensional) destroySwiper();
@@ -925,46 +908,30 @@
   const mapa2d = $derived(construirMapa2D(visibleSlides));
   const pos2d = $derived(posicao2D(mapa2d, Math.max(0, visiblePosition)));
 
-  /** Muda um subpasso do slide ativo; `false` quando não há subpasso naquela direção. */
-  function changeFragmentStep(delta: -1 | 1): boolean {
-    if (slideAnimation.mode === 'static') return false;
-    if (delta === 1 ? step >= stepCount - 1 : step <= 0) return false;
-    void changeFragment(step + delta);
-    return true;
+  function navegar(delta: -1 | 1, eixo: 'linear' | 'horizontal' | 'vertical') {
+    if (fragmentScroll || transitioning) return;
+    const destino = destinoApresentacao(delta, eixo, {
+      step, stepCount, estatico: slideAnimation.mode === 'static',
+      mapa2d, visiblePosition, visibleIndexes, slideIndex,
+    });
+    if (destino?.tipo === 'fragmento') void changeFragment(destino.indice);
+    else if (destino) void goTo(destino.indice, delta);
   }
 
   function forward() {
-    if (fragmentScroll || transitioning) return;
-    if (changeFragmentStep(1)) return;
-    const nextIndex = neighbourVisibleIndex(visibleIndexes, slideIndex, 1);
-    if (nextIndex !== undefined) void goTo(nextIndex, 1);
+    navegar(1, 'linear');
   }
 
   function backward() {
-    if (fragmentScroll || transitioning) return;
-    if (changeFragmentStep(-1)) return;
-    const previousIndex = neighbourVisibleIndex(visibleIndexes, slideIndex, -1);
-    if (previousIndex !== undefined) void goTo(previousIndex, -1);
+    navegar(-1, 'linear');
   }
 
   function navigateHorizontal(delta: -1 | 1) {
-    if (fragmentScroll || transitioning) return;
-    if (changeFragmentStep(delta)) return;
-    const targetVisiblePos = moverHorizontal(mapa2d, Math.max(0, visiblePosition), delta);
-    const targetIndex = visibleIndexes[targetVisiblePos];
-    if (targetIndex !== undefined && targetIndex !== slideIndex) {
-      void goTo(targetIndex, delta);
-    }
+    navegar(delta, 'horizontal');
   }
 
   function navigateVertical(delta: -1 | 1) {
-    if (fragmentScroll || transitioning) return;
-    if (changeFragmentStep(delta)) return;
-    const targetVisiblePos = moverVertical(mapa2d, Math.max(0, visiblePosition), delta);
-    const targetIndex = visibleIndexes[targetVisiblePos];
-    if (targetIndex !== undefined && targetIndex !== slideIndex) {
-      void goTo(targetIndex, delta);
-    }
+    navegar(delta, 'vertical');
   }
 
   /**
@@ -1032,9 +999,9 @@
         gradeAberta = false;
         return;
       }
-      if (sessaoAberta) {
+      if (sessaoAoVivo.aberta) {
         event.preventDefault();
-        sessaoAberta = false;
+        sessaoAoVivo.close();
         return;
       }
       if (telaApagada) {
@@ -1102,7 +1069,7 @@
       }
       if (k === 'q' && podeMostrarSessao) {
         event.preventDefault();
-        sessaoAberta = !sessaoAberta;
+        sessaoAoVivo.toggle();
         return;
       }
       if (k === 'n' && notasDoSlide) {
@@ -1200,7 +1167,7 @@
     lupaAtiva = false;
     telaApagada = null;
     gradeAberta = false;
-    sessaoAberta = false;
+    sessaoAoVivo.close();
     estadoResolucao.fechar();
     if (document.fullscreenElement === document.documentElement) void document.exitFullscreen().catch(() => {});
     clearAutoAdvanceTimeout();
@@ -1456,11 +1423,11 @@
         <button
           type="button"
           class="present-tool-btn"
-          class:is-active={sessaoAberta}
-          aria-pressed={sessaoAberta}
+          class:is-active={sessaoAoVivo.aberta}
+          aria-pressed={sessaoAoVivo.aberta}
           aria-label={idioma.atual === 'pt-BR' ? 'Sessão ao vivo e QR Code (Q)' : 'Live session and QR Code (Q)'}
           title={idioma.atual === 'pt-BR' ? 'Sessão ao vivo e QR Code (Q)' : 'Live session and QR Code (Q)'}
-          onclick={() => (sessaoAberta = !sessaoAberta)}
+          onclick={() => (sessaoAoVivo.toggle())}
         >
           <Icon name="presentation" /><span>{idioma.atual === 'pt-BR' ? 'Sessão' : 'Live'}</span>
         </button>
@@ -1540,7 +1507,7 @@
       </p>
     </div>
   {/if}
-  {#if sessaoAberta && podeMostrarSessao}
+  {#if sessaoAoVivo.aberta && podeMostrarSessao}
     <div
       class="present-live-session"
       role="dialog"
@@ -1553,7 +1520,7 @@
           class="present-live-close"
           aria-label={idioma.atual === 'pt-BR' ? 'Fechar a sessão ao vivo (Esc)' : 'Close the live session (Esc)'}
           title={idioma.atual === 'pt-BR' ? 'Fechar (Esc)' : 'Close (Esc)'}
-          onclick={() => (sessaoAberta = false)}
+          onclick={() => (sessaoAoVivo.close())}
         >
           <Icon name="close" />
         </button>
@@ -1578,11 +1545,11 @@
         <button
           type="button"
           class="present-live-toggle"
-          class:is-paused={pausaDaSessao.pausada}
-          disabled={pausaDaSessao.ocupado}
-          onclick={() => void pausaDaSessao.alternar()}
+          class:is-paused={sessaoAoVivo.pausa.pausada}
+          disabled={sessaoAoVivo.pausa.ocupado}
+          onclick={() => void sessaoAoVivo.pausa.alternar()}
         >
-          {pausaDaSessao.pausada
+          {sessaoAoVivo.pausa.pausada
             ? idioma.atual === 'pt-BR'
               ? 'Retomar sessão'
               : 'Resume session'
@@ -1590,7 +1557,7 @@
               ? 'Pausar sessão'
               : 'Pause session'}
         </button>
-        {#if pausaDaSessao.erro}<p class="present-live-error" role="alert">{pausaDaSessao.erro}</p>{/if}
+        {#if sessaoAoVivo.pausa.erro}<p class="present-live-error" role="alert">{sessaoAoVivo.pausa.erro}</p>{/if}
       {:else}
         <p class="present-live-empty">
           {idioma.atual === 'pt-BR'
