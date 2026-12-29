@@ -1,6 +1,6 @@
 import { htmlDasPecas, htmlDoTexto } from './katex.ts';
 import { casar, fatiar, semAlvo, type Peca } from './pecas.ts';
-import { linhasDaConta, quadrosDeducao, type QuadroDeducao } from './quadros.ts';
+import { linhasDaConta, mesmaFormula, quadrosDeducao, type QuadroDeducao } from './quadros.ts';
 import type { DadosDeducao } from './tipos.ts';
 
 interface Caixa {
@@ -32,6 +32,8 @@ class Formula {
   private palco: PalcoDeducao;
   private y: number;
   private teto?: number;
+  /** Onde as peças vão parar: durante a entrada, medir na tela daria o ponto de partida. */
+  private repouso?: (Caixa | undefined)[];
   constructor(palco: PalcoDeducao, x: number, y: number, letra: number, teto?: number) {
     this.palco = palco;
     this.y = y;
@@ -60,9 +62,11 @@ class Formula {
     // Fórmula de várias linhas: desce o bastante para não cobrir o que está acima dela.
     if (this.teto !== undefined) this.no.style.top = `${Math.max(this.y, this.teto + this.no.offsetHeight / 2)}px`;
     this.focar(-1);
+    this.repouso = undefined;
     if (!anima || !antes.length) return;
     const nos = this.nos();
     const caixas = this.caixas();
+    this.repouso = caixas;
     const { de, trocas } = casar(antes, pecas);
     const mover = (i: number, origem: Caixa, opaca: boolean) => {
       const [no, c] = [nos[i], caixas[i]];
@@ -127,7 +131,7 @@ class Formula {
   /** Uma caixa por `\alvo{…}`; sem nenhum, a linha inteira. */
   alvos(): Caixa[] {
     const grupos = new Map<number, Caixa[]>();
-    this.caixas().forEach((c, i) => {
+    (this.repouso ?? this.caixas()).forEach((c, i) => {
       const { alvo } = this.pecas[i]!;
       if (c && alvo >= 0) grupos.set(alvo, [...(grupos.get(alvo) ?? []), c]);
     });
@@ -158,6 +162,8 @@ export class PalcoDeducao {
   private topo = 0;
   private atual = -1;
   private ritmo = 1;
+  /** Quando a fórmula chega no mesmo clique da nota, a chave e a nota esperam os termos pararem. */
+  private chegada = 0;
   private formula: Formula | null = null;
   private passoNaTela = -1;
   private linhas: Formula[] = [];
@@ -221,7 +227,7 @@ export class PalcoDeducao {
       ],
       420,
       'ease-out',
-      espera,
+      espera + this.chegada,
     );
   }
 
@@ -240,6 +246,7 @@ export class PalcoDeducao {
       }
     } else this.limpar(w, h);
     this.riscos.replaceChildren();
+    this.chegada = 0;
     this.atual = alvo;
     this.desenhar(this.quadros[alvo]!, seguinte);
   }
@@ -306,10 +313,13 @@ export class PalcoDeducao {
     this.animar(
       p,
       [
-        { strokeDasharray: l, strokeDashoffset: l },
-        { strokeDasharray: l, strokeDashoffset: 0 },
+        { strokeDasharray: l, strokeDashoffset: l, opacity: 0 },
+        { opacity: 1, offset: 0.05 },
+        { strokeDasharray: l, strokeDashoffset: 0, opacity: 1 },
       ],
       450,
+      'ease-out',
+      this.chegada,
     );
   }
   /** Chave sob o termo; devolve a ponta, de onde saem os riscos. */
@@ -377,7 +387,10 @@ export class PalcoDeducao {
   private linha(q: QuadroDeducao, anima: boolean, x: number, y: number, largura: number) {
     this.formula ??= new Formula(this, x, y, this.letra(largura, this.textos()), this.topo + (this.faixa ? 4 : 14));
     if (this.passoNaTela !== q.passo) {
-      this.formula.por(fatiar(this.dados.passos[q.passo]!.latex), anima, { origens: this.origens });
+      const { passos } = this.dados;
+      const antes = passos[this.passoNaTela]?.latex;
+      if (anima && antes !== undefined && !mesmaFormula(antes, passos[q.passo]!.latex)) this.chegada = 800;
+      this.formula.por(fatiar(passos[q.passo]!.latex), anima, { origens: this.origens });
       this.passoNaTela = q.passo;
     } else this.formula.focar(-1);
     this.origens = new Map();
@@ -448,6 +461,7 @@ export class PalcoDeducao {
     while (this.linhas.length <= q.passo) {
       const nova = new Formula(this, this.W / 2, y, letra);
       const antiga = this.linhas.at(-1);
+      if (anima && antiga && q.fase === 'nota') this.chegada = 800;
       nova.por(fatiar(this.dados.passos[this.linhas.length]!.latex), anima && !!antiga, antiga && { fonte: antiga });
       this.linhas.push(nova);
     }
