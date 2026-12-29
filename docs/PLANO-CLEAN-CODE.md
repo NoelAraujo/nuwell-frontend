@@ -68,7 +68,7 @@
 
 Substituir despachantes monolíticos por mapas tipados `Record<BlockType, Handler>` para que o compilador garanta exaustividade e cada tipo fique legível isoladamente.
 
-- [ ] **3.1 — Decompor `serializarBloco()` (760L, aninhamento 7) em `src/lib/markdown/serializar.ts` (1.141L)**
+- [x] **3.1 — Decompor `serializarBloco()` (760L, aninhamento 7) em `src/lib/markdown/serializar.ts` (1.141L)**
   - Trocar o switch/if-else gigante de 25 ramos por `Record<BlockType, SerializadorBloco>` dividido em módulos por família em `src/lib/markdown/serializadores/` (texto/estrutura, mídia/figura, código/tabela, matemática/ciência/3D).
   - Preservar saída byte-a-byte idêntica. Validar com `scripts/markdown-editor-avancado.test.mjs`, `scripts/markdown-ao-vivo.test.mjs` e demais testes de markdown/round-trip.
 
