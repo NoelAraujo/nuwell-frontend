@@ -149,6 +149,11 @@
 }
 
 /* Acadêmica (como o AcademicFigure do nuwell-frontend): FIGURA N, linha, texto, fonte. */
+/* Fração ou índice alto passa da linha para baixo. Isso cresce junto com a letra, então o encaixe encolheria
+   a figura até o mínimo sem nunca resolver: a folga recebe a sobra. */
+.deck-slide .d-photo:is([data-legenda='academica'], [data-legenda='simples']) figcaption:has(.latex-math) {
+  padding-bottom: 0.45em;
+}
 .deck-slide .d-photo[data-legenda='academica'] figcaption {
   display: flex;
   flex-direction: column;
