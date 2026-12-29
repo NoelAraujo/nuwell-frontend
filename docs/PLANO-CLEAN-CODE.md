@@ -54,7 +54,7 @@
   - Extrair cada seção (ou pares coesos muito pequenos) para `src/lib/components/settings/`, deixando `GlobalSettingsDialog.svelte` focado em busca, navegação lateral, ciclo de abertura/fechamento e shell (~250–350L).
   - Validar com `npm run check` e `scripts/grupos/interface-config.test.mjs`.
 
-- [ ] **2.3 — Separar `src/lib/components/EntropyBadge.svelte` (1.485L)**
+- [x] **2.3 — Separar `src/lib/components/EntropyBadge.svelte` (1.485L)**
   - Extrair os 690L de `<style>` para arquivo CSS dedicado e separar o botão/badge compacto do painel/popover detalhado de diagnóstico (`EntropyPopover.svelte` ou equivalente).
   - Validar com `npm run check`, `scripts/nuwell-entropy.test.mjs` e `scripts/entropia-tabela-browser.mjs`.
 
