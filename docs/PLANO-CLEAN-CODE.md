@@ -22,7 +22,7 @@
 
 ## Etapa 1 — Remoção de código morto / legado (~2.800 linhas)
 
-- [ ] **1.1 — Remover componentes 100% sem referências (~698L)**
+- [x] **1.1 — Remover componentes 100% sem referências (~698L)**
   - Confirmar com `rg` em `src/`, `vite/` e `scripts/` que há zero usos dinâmicos ou estáticos:
     - `src/lib/blocos/codigo/UnkernelDistroCard.svelte` (461L)
     - `src/lib/components/SlideBlockInserter.svelte` (237L)
