@@ -574,7 +574,7 @@ def main(argv=None):
     p.add_argument('--listar-modelos', action='store_true')
     p.add_argument('--pdf', type=Path, help='Converte este PDF de slides em aula.')
     p.add_argument('--modo-pdf', choices=pdfaula.MODOS, default='fiel', help='fiel: como o professor montou; melhorado: reorganiza; aula: reescreve em cartões; guiada: uma ideia por tela, com deduções passo a passo.')
-    p.add_argument('--provedor', choices=('local', 'openrouter', 'deepseek', 'claude', 'agy'),
+    p.add_argument('--provedor', choices=('local', 'openrouter', 'deepseek', 'claude', 'agy', 'codex'),
                    help='Com --pdf, usa este provedor só nesta execução.')
     p.add_argument('--paginas', type=faixas, help='Com --pdf, converte só estas páginas. Ex.: 3,8-10')
     args = p.parse_args(argv)
