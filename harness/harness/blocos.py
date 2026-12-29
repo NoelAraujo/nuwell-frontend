@@ -1205,6 +1205,8 @@ class Projeto:
         if tipo == 'artigo' and ('paginas' in dados or 'destaques' in dados):
             _erro('Páginas vêm do editor e destaques saem do texto: use destacar_no_artigo ou arrumar_destaques.')
         dados = converter(dados, RAMOS[tipo]['properties']['d'])
+        if tipo in ('texto', 'lista', 'caixa', 'titulo'):
+            dados = _negrito(dados)
         self._conferir_arquivos(dados)
         d = nuwell.mesclar(antes, dados, 'dados') if not novo else dados
         if tipo == 'lista':
@@ -1215,6 +1217,10 @@ class Projeto:
                     _limpar_itens(parte['estrutura'], parte.get('ordenada'))
         elif tipo == 'figura':
             d.setdefault('tipo', 'imagem')
+            if d.get('tikz') and dados.get('escalaImagem', 1) > 1:
+                _erro('Ampliar TikZ com escalaImagem faz a figura sumir. Use \\begin{tikzpicture}[scale=1.6, transform shape].')
+            if 'tikz' in dados and 'tikzMotor' not in d and _COR_TIKZ.search(d['tikz']):
+                d['tikzMotor'] = 'tex'  # o motor próprio troca as cores pelas do tema: vetores ficariam iguais
         elif tipo == 'fonte':
             d.setdefault('formato', 'latex')
         elif tipo == 'formas':
@@ -1289,6 +1295,38 @@ def _em_colunas(nomes, total):
     return linhas
 
 
+_COR_TIKZ = re.compile(r'\b(?:red|green|blue|cyan|magenta|yellow|orange|purple|violet|brown|teal|pink|olive|lime)\b'
+                      r'|\\definecolor|\\colorlet')
+
+
+def _negrito(valor):
+    """**assim** apareceria com os asteriscos. Fórmulas entre $ ficam como estão."""
+    if isinstance(valor, dict):
+        return {k: v if k in ('latex', 'tikz') else _negrito(v) for k, v in valor.items()}
+    if isinstance(valor, list):
+        return [_negrito(v) for v in valor]
+    if not isinstance(valor, str) or '**' not in valor:
+        return valor
+    partes = re.split(r'(\$\$.*?\$\$|\$[^$]*\$)', valor, flags=re.S)
+    formulas = partes[1::2]
+    texto = ''.join(p if i % 2 == 0 else '\0' for i, p in enumerate(partes))
+    texto = re.sub(r'\*\*(?=\S)(.+?)(?<=\S)\*\*', r'\\textbf{\1}', texto)
+    return re.sub('\0', lambda _: formulas.pop(0), texto)
+
+
+def _ajustar_titulo(slide, blocos):
+    """Título sozinho na primeira linha usa só a altura dele. Pesos escolhidos por alguém ficam."""
+    g = slide['g']
+    dono = g['areas'][0][0]
+    titulo = next((b for b in blocos if b['i'] == dono and b['T'] == 'titulo'), None)
+    if not titulo or len(g['linhas']) < 2 or any(n != dono for n in g['areas'][0]):
+        return
+    fator = 0.32 if titulo['d'].get('subtitulo') else 0.17
+    anterior = round(fator * sum(g['linhas'][1:-1]), 2)
+    if g['linhas'][0] in (1, anterior):
+        g['linhas'][0] = round(fator * sum(g['linhas'][1:]), 2)
+
+
 def _encaixar(slide, bloco):
     """Põe o bloco na primeira célula livre depois do último; sem vaga, abre uma linha. Sempre com rolagem."""
     g, nome, peso = slide['g'], bloco['i'], PESOS.get(bloco['T'], 1)
@@ -1308,6 +1346,7 @@ def _encaixar(slide, bloco):
     else:
         areas.append([nome] * len(g['colunas']))
         g['linhas'].append(peso)
+        _ajustar_titulo(slide, slide['blocos'])
 
 
 def _desencaixar(slide, nome):

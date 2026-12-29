@@ -7,7 +7,6 @@ import html
 import ipaddress
 import re
 import socket
-import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -35,6 +34,13 @@ def _limpar_html(bruto):
     return re.sub(r'\s+', ' ', texto).strip()
 
 
+def _ip_publico(endereco):
+    ip = ipaddress.ip_address(endereco)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_global
+
+
 def _validar_url_publica(url):
     parsed = urllib.parse.urlparse(url.strip())
     if parsed.scheme not in ('http', 'https') or not parsed.hostname:
@@ -45,12 +51,22 @@ def _validar_url_publica(url):
     try:
         infos = socket.getaddrinfo(host, None)
         for info in infos:
-            ip = ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            if not _ip_publico(info[4][0]):
                 raise ValueError('Por segurança, não é permitido acessar IPs privados ou locais.')
     except socket.gaierror:
         pass
     return url.strip()
+
+
+class _RedirecionamentoSeguro(urllib.request.HTTPRedirectHandler):
+    """Impede que um 30x redirecione para localhost ou rede privada."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validar_url_publica(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER_PUBLICO = urllib.request.build_opener(_RedirecionamentoSeguro())
 
 
 def buscar_na_web(consulta, limite=5):
@@ -60,21 +76,21 @@ def buscar_na_web(consulta, limite=5):
         return []
     url = 'https://html.duckduckgo.com/html/?q=' + urllib.parse.quote_plus(consulta)
     req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
-    with urllib.request.urlopen(req, timeout=TIMEOUT_WEB) as resp:
+    with _OPENER_PUBLICO.open(req, timeout=TIMEOUT_WEB) as resp:
         pagina = resp.read(MAX_BYTES_WEB).decode('utf-8', errors='replace')
     resultados = []
-    blocos = re.findall(
-        r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>.*?(?:class="result__snippet"[^>]*>(.*?)</(?:a|div)>)?',
-        pagina, flags=re.I | re.S,
-    )
-    for href, titulo_html, snippet_html in blocos:
-        link = html.unescape(href)
+    ancoras = list(re.finditer(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', pagina, flags=re.I | re.S))
+    for i, m in enumerate(ancoras):
+        fim = ancoras[i + 1].start() if i + 1 < len(ancoras) else len(pagina)
+        fatia = pagina[m.end():fim]
+        m_snip = re.search(r'class="result__snippet"[^>]*>(.*?)</(?:a|div)>', fatia, flags=re.I | re.S)
+        link = html.unescape(m.group(1))
         if 'uddg=' in link:
             qs = urllib.parse.parse_qs(urllib.parse.urlparse(link).query)
             if 'uddg' in qs:
                 link = qs['uddg'][0]
-        titulo = _limpar_html(titulo_html)
-        trecho = _limpar_html(snippet_html or '')
+        titulo = _limpar_html(m.group(2))
+        trecho = _limpar_html(m_snip.group(1)) if m_snip else ''
         if not titulo or not link.startswith(('http://', 'https://')):
             continue
         resultados.append({'titulo': titulo, 'url': link, 'trecho': trecho})
@@ -84,10 +100,10 @@ def buscar_na_web(consulta, limite=5):
 
 
 def ler_pagina_web(url, limite=4000):
-    """Baixa uma página pública e devolve texto simples limitado."""
+    """Baixa uma página pública (validando redirecionamentos) e devolve texto simples limitado."""
     alvo = _validar_url_publica(url)
     req = urllib.request.Request(alvo, headers={'User-Agent': USER_AGENT})
-    with urllib.request.urlopen(req, timeout=TIMEOUT_WEB) as resp:
+    with _OPENER_PUBLICO.open(req, timeout=TIMEOUT_WEB) as resp:
         tipo = resp.headers.get('Content-Type', '')
         if 'text/' not in tipo and 'json' not in tipo and 'xml' not in tipo and tipo:
             raise ValueError('Tipo de conteúdo não suportado: %s' % tipo)

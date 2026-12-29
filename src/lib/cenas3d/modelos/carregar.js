@@ -45,8 +45,14 @@ function prepararModelo(nome) {
   }
   return pedidos.get(nome);
 }
+/** No Node (o harness confere medidas e parâmetros) não há como abrir texturas: um substituto basta. */
+const semNavegador = typeof document === 'undefined' && typeof process !== 'undefined';
+function substituto(nome) {
+  if (nome !== 'carro' && nome !== 'satelite') return {};
+  return new T.Group().add(new T.Mesh(new T.BoxGeometry(60, 26, 20), new T.MeshStandardMaterial()));
+}
 function modeloPronto(nome) {
-  const modelo = prontos.get(nome);
+  const modelo = prontos.get(nome) ?? (semNavegador ? substituto(nome) : undefined);
   if (!modelo) throw new Error(`cena 3D: o modelo "${nome}" não foi aberto antes da montagem`);
   return modelo;
 }

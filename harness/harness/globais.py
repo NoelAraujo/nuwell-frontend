@@ -93,7 +93,7 @@ def interpretar(frase):
     if re.search(_SO_NESTE_SLIDE + r'|\b(num bloco|bloco|linha do tempo|timeline)\b', f):
         return None
     # Frase que cita um bloco trata do bloco, e quem cuida disso é o catálogo.
-    if re.search(r'\b(grafo|vertices?|arestas?|tabela|equacao|cena|objeto 3d|modelo 3d|camera|etapas?|quiz|votacao|atividade|video|figura|codigo|citacao)\b', f):
+    if re.search(r'\b(grafo|vertices?|arestas?|tabela|equacao|movimento|cena|objeto 3d|modelo 3d|camera|etapas?|quiz|votacao|atividade|video|figura|codigo|citacao)\b', f):
         return None
     cfg, ditos, raiz = {}, [], {}
     acao = bool(re.search('%s|%s' % (_LIGAR, _DESLIGAR), f))

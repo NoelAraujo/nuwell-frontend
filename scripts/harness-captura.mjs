@@ -125,34 +125,64 @@ try {
       { timeout: 25000 },
     )
     .catch(() => {});
-  const diagnostico = await pagina.evaluate(() => ({
-    cenas: [...document.querySelectorAll('.cena3d')]
-      .filter((e) => e.checkVisibility())
-      .map((e) => ({
-        etapa: Number(e.dataset.etapa) + 1,
-        pronta: e.dataset.pronto === 'true',
-      })),
-    figuras: [...document.querySelectorAll('.tikz-figure, .mermaid-figure')]
-      .filter((e) => e.checkVisibility())
-      .map((e) => ({
-        id: e.closest('[data-block]')?.dataset.block,
-        pronta: e.dataset.state === 'ready',
-        ...(e.dataset.state === 'error' && { erro: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 400) }),
-      })),
-    // Um cifrão visível indica LaTeX que o KaTeX recusou.
-    formulasPendentes: [...document.querySelectorAll('.cena3d-cartao, .cena3d-pin')]
-      .filter((e) => e.checkVisibility() && /\$|\\[([]/.test(e.textContent))
-      .map((e) => e.textContent.trim().slice(0, 160)),
-    cartoesCortados: [...document.querySelectorAll('.cena3d-cartao')].filter(
-      (e) => e.checkVisibility() && e.scrollHeight > e.clientHeight + 3,
-    ).length,
-    blocos: [...document.querySelectorAll('[data-block]:not([hidden])')]
-      .filter((e) => e.checkVisibility())
-      .map((e) => ({
+  const diagnostico = await pagina.evaluate(() => {
+    // Menor letra do bloco já com o encolhimento do encaixe, em px de um slide de 1200 px. Índices de fórmulas não contam.
+    const LETRA_MINIMA = 18;
+    const quadro = document.querySelector('.deck-slide');
+    const escala =
+      ((quadro.getBoundingClientRect().width / quadro.offsetWidth) * 1200) / quadro.getBoundingClientRect().width;
+    const letra = (bloco) => {
+      const tamanhos = [];
+      const medir = (e) => tamanhos.push(parseFloat(getComputedStyle(e).fontSize) * (e.currentCSSZoom ?? 1) * escala);
+      for (const e of bloco.querySelectorAll('.latex-math')) if (e.checkVisibility()) medir(e);
+      const textos = document.createTreeWalker(bloco, NodeFilter.SHOW_TEXT);
+      while (textos.nextNode()) {
+        const e = textos.currentNode.parentElement;
+        if (
+          textos.currentNode.data.trim() &&
+          !e.closest('.latex-math, .visually-hidden, svg, button, style, .cena3d') &&
+          e.checkVisibility()
+        )
+          medir(e);
+      }
+      return tamanhos.length ? Math.round(Math.min(...tamanhos)) : null;
+    };
+    const blocos = [...document.querySelectorAll('[data-block]:not([hidden])')].filter((e) => e.checkVisibility());
+    return {
+      letraPequena: blocos
+        .map((e) => ({ id: e.dataset.block, px: letra(e) }))
+        .filter((b) => b.px !== null && b.px < LETRA_MINIMA)
+        .map(
+          (b) =>
+            `${b.id}: letra de ${b.px} px, mínimo ${LETRA_MINIMA}. Dê mais altura ao bloco, junte equações ou divida o slide.`,
+        ),
+      cenas: [...document.querySelectorAll('.cena3d')]
+        .filter((e) => e.checkVisibility())
+        .map((e) => ({
+          etapa: Number(e.dataset.etapa) + 1,
+          pronta: e.dataset.pronto === 'true',
+        })),
+      figuras: [...document.querySelectorAll('.tikz-figure, .mermaid-figure')]
+        .filter((e) => e.checkVisibility())
+        .map((e) => ({
+          id: e.closest('[data-block]')?.dataset.block,
+          pronta: e.dataset.state === 'ready',
+          ...(e.dataset.state === 'error' && { erro: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 400) }),
+        })),
+      // Um cifrão visível indica LaTeX que o KaTeX recusou.
+      formulasPendentes: [...document.querySelectorAll('.cena3d-cartao, .cena3d-pin')]
+        .filter((e) => e.checkVisibility() && /\$|\\[([]/.test(e.textContent))
+        .map((e) => e.textContent.trim().slice(0, 160)),
+      cartoesCortados: [...document.querySelectorAll('.cena3d-cartao')].filter(
+        (e) => e.checkVisibility() && e.scrollHeight > e.clientHeight + 3,
+      ).length,
+      blocos: blocos.map((e) => ({
         id: e.dataset.block,
+        letra: letra(e),
         rolagem: e.scrollHeight > e.clientHeight + 3,
       })),
-  }));
+    };
+  });
   const imagem = await pagina.locator('.deck-slide').screenshot({ timeout: 15000 });
   // O flock do limitador escreve no mesmo stdout: as quebras isolam o JSON na linha dele.
   process.stdout.write(

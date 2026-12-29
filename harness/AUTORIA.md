@@ -58,3 +58,7 @@ Para conferir a instalação, crie uma atividade sintética pelo MCP e capture c
 ## Comparação de modelos
 
 Use o avaliador existente do harness com as tarefas sintéticas `experimento` e `aula`. Compare a taxa de sucesso e revise as capturas separadamente. Execute cada avaliação sob o limitador compartilhado conforme as regras de memória do projeto.
+
+`criar_deducao` monta um slide com a dedução inteira em um bloco alinhado, resultado em caixa, conferência e figura opcional. `criar_pergunta` monta um quiz cujo gabarito comentado aparece no clique seguinte. Prefira os dois a blocos avulsos: cada equação solta encolhe sozinha para caber na própria linha, e as letras ficam desiguais.
+
+`aplicar` avisa quando um slide passa de duas equações soltas ou de cinco blocos. `capturar` devolve a menor letra de cada bloco, em px de um slide de 1200 px de largura, e lista em `letraPequena` os que ficaram abaixo de 18. Texto dentro de figuras e cenas não entra nessa medida.

@@ -14,11 +14,12 @@ from pathlib import Path
 
 from .agente import MAX_VOLTAS, executar, executar_em_todos
 from . import pdfaula, recursos
+from .cli_config import configurar_por_pedido as _configurar_por_pedido
+from .cli_tela import CORES, Spinner, Tela, cor, formatar_markdown_linha, limpo
 from .conexao import Conexao
 from .blocos import Projeto
 from .ollama import Cancelamento, Cliente, ErroOllama
 
-CORES = sys.stdout.isatty() and 'NO_COLOR' not in os.environ
 COMANDOS_SLASH = (
     '/ajuda', '/status', '/modelo', '/provedor', '/slide', '/slides',
     '/diff', '/web', '/ler', '/arquivos', '/anexar', '/desfazer',
@@ -27,142 +28,6 @@ COMANDOS_SLASH = (
 MAX_HISTORICO_CLI = 500
 MAX_HISTORICO_CONVERSA = 12
 MAX_MATERIAL = 5000
-
-
-def cor(codigo, texto):
-    return '\033[%sm%s\033[0m' % (codigo, texto) if CORES else texto
-
-
-def limpo(texto):
-    """O texto vem do modelo: caracteres de controle poderiam comandar o terminal."""
-    return ''.join(c for c in str(texto) if c in '\n\t' or c.isprintable())
-
-
-def formatar_markdown_linha(linha):
-    """Destaque leve de markdown para o terminal (negrito e títulos)."""
-    if not CORES:
-        return linha
-    if linha.startswith('#'):
-        return cor('1;36', linha)
-    return re.sub(r'\*\*([^*\n]+)\*\*', lambda m: cor('1', m.group(1)), linha)
-
-
-class Spinner:
-    """Indicador animado discreto enquanto o modelo carrega ou pensa (só em TTY)."""
-
-    QUADROS = ('⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏')
-
-    def __init__(self, ativo):
-        self.ativo = ativo
-        self._parar = threading.Event()
-        self._thread = None
-        self._texto = ''
-        self._visivel = False
-
-    def iniciar(self, texto):
-        if not self.ativo:
-            return
-        self._texto = texto
-        if self._thread and self._thread.is_alive():
-            return
-        self._parar.clear()
-        self._thread = threading.Thread(daemon=True, target=self._rodar)
-        self._thread.start()
-
-    def _rodar(self):
-        i = 0
-        while not self._parar.is_set():
-            quadro = self.QUADROS[i % len(self.QUADROS)]
-            sys.stdout.write('\r\033[2K' + cor('2', '%s %s' % (quadro, self._texto)))
-            sys.stdout.flush()
-            self._visivel = True
-            i += 1
-            self._parar.wait(0.1)
-
-    def parar(self):
-        if not self.ativo:
-            return
-        self._parar.set()
-        if self._thread and self._thread.is_alive():
-            self._thread.join(0.3)
-        if self._visivel:
-            sys.stdout.write('\r\033[2K')
-            sys.stdout.flush()
-            self._visivel = False
-
-
-class Tela:
-    """Imprime os eventos do agente conforme chegam."""
-
-    def __init__(self, mostrar_pensamento, abertura=''):
-        self.abertura = abertura
-        self.mostrar_pensamento = mostrar_pensamento
-        self.trecho = None  # 'pensando' ou 'resposta' enquanto o texto chega aos pedaços
-        self.inicio = time.monotonic()
-        self.resposta = []
-        self.tokens = 0
-        self._buffer_linha = ''
-        self.spinner = Spinner(CORES)
-
-    def _despejar_linha_resposta(self, final=False):
-        if not self._buffer_linha:
-            return
-        sys.stdout.write(formatar_markdown_linha(self._buffer_linha))
-        if final:
-            sys.stdout.write('\n')
-        sys.stdout.flush()
-        self._buffer_linha = ''
-
-    def linha(self, texto=''):
-        self.spinner.parar()
-        if self.trecho == 'resposta':
-            self._despejar_linha_resposta(final=True)
-            self.trecho = None
-        elif self.trecho:
-            print()
-            self.trecho = None
-        print(texto, flush=True)
-
-    def __call__(self, tipo, **campos):
-        if tipo == 'inicio':
-            self.linha((self.abertura or 'Modelo %s.' % campos['modelo']) + ' Aperte Ctrl+C para cancelar.')
-            self.spinner.iniciar('Aguardando o modelo…')
-        elif tipo == 'pensando':
-            if not self.mostrar_pensamento:
-                self.spinner.iniciar('O modelo está pensando…')
-                return
-            self.spinner.parar()
-            if self.trecho != 'pensando':
-                self.linha(cor('2', 'O modelo está pensando…'))
-                self.trecho = 'pensando'
-            print(cor('2', limpo(campos['texto'])), end='', flush=True)
-        elif tipo == 'resposta':
-            self.spinner.parar()
-            texto = limpo(campos['texto'])
-            self.resposta.append(texto)
-            if self.trecho != 'resposta':
-                self.linha()
-                self.trecho = 'resposta'
-            if not CORES:
-                print(texto, end='', flush=True)
-                return
-            self._buffer_linha += texto
-            while '\n' in self._buffer_linha:
-                parte, self._buffer_linha = self._buffer_linha.split('\n', 1)
-                print(formatar_markdown_linha(parte), flush=True)
-        elif tipo == 'ferramenta':
-            args = ', '.join('%s=%s' % (k, v) for k, v in campos['args'].items())
-            self.linha('[%4.0fs] %s %s' % (time.monotonic() - self.inicio, limpo(campos['nome']), cor('2', limpo(args)[:100])))
-        elif tipo == 'resultado' and not campos['ok']:
-            self.linha(cor('31', '        ' + limpo(campos['texto'])[:300]))
-        elif tipo == 'tokens':
-            self.tokens = int(campos.get('total') or 0)
-        elif tipo == 'fim':
-            self.spinner.parar()
-            duracao = time.monotonic() - self.inicio
-            self.linha(cor('32' if campos['estado'] == 'concluido' else '33', limpo(campos['mensagem'])))
-            rodape = '%.1fs' % duracao + (' · %d tokens' % self.tokens if self.tokens else '')
-            self.linha(cor('2', '⏱ %s' % rodape))
 
 
 def configurar_readline():
@@ -319,11 +184,11 @@ def exportar_markdown(projeto, destino_md):
     for i, slide in enumerate(resumo['slides'], 1):
         partes.append('## Slide %d (%s)' % (i, slide['categoria'] or 'sem categoria'))
         for bloco in projeto.blocos_do_slide(slide['id']):
-            dados = bloco.get('data') or {}
+            dados = bloco.get('d') or bloco.get('data') or {}
             texto = dados.get('titulo') or dados.get('texto') or dados.get('pergunta') or ''
             if isinstance(texto, str) and texto.strip():
                 partes.append(texto.strip())
-            elif isinstance(dados.get('itens'), list):
+            if isinstance(dados.get('itens'), list):
                 for item in dados['itens']:
                     partes.append('- %s' % item)
         partes.append('')
@@ -485,120 +350,8 @@ def trocar_provedor_cli(nome, cliente, estado_repl):
         return False
 
 
-_PALAVRAS_IGNORADAS_MODELO = {
-    'barato', 'baratos', 'gratis', 'grátis', 'free', 'mais', 'local',
-    'openrouter', 'deepseek', 'ollama', 'de', 'do', 'da', 'dos', 'das',
-    'no', 'na', 'nos', 'nas', 'em', 'com', 'por', 'para', 'um', 'uma',
-    'o', 'a', 'os', 'as', 'que', 'esse', 'essa', 'este', 'esta', 'meu', 'seu',
-}
-
-
-_VERBO_CONFIG_INICIO = re.compile(
-    r'^(?:por favor,?\s*)?(?:mud[ae]|troqu?e|alter[ae]|us[ae]|volt[ae]|conect[ae]|'
-    r'defin[ae]|coloc[ae]|ajust[ae]|aument[ae]|diminu[ae]|desligu?e|desliga|desativ[ae]|'
-    r'ligu?e|liga|ativ[ae]|encontr[ae]|list[ae]|mostr[ae]|busqu?e)\b',
-    re.I,
-)
-
-
 def configurar_por_pedido(pedido, args, cliente, estado_repl):
-    """Permite pedir em linguagem natural mudanças nas configurações do próprio harness.
-
-    Só intercepta frases que começam com um verbo de comando explícito, para nunca
-    capturar pedidos de aula como "crie um slide sobre temperatura".
-    """
-    baixo = pedido.strip().lower()
-    if not _VERBO_CONFIG_INICIO.search(baixo):
-        return False
-    trocou_algo = False
-    # 1. Trocar provedor: "mude para deepseek", "troque para modelo de openrouter..."
-    m_prov = re.search(r'\b(mud[ae]|troqu?e|alter[ae]|us[ae]|volt[ae]|conect[ae])\b.*\b(openrouter|ollama|local)\b', baixo)
-    if not m_prov and 'modelo' not in baixo:
-        m_prov = re.search(r'\b(mud[ae]|troqu?e|alter[ae]|us[ae]|volt[ae]|conect[ae])\b.*\b(deepseek)\b', baixo)
-    if m_prov:
-        alvo = m_prov.group(2)
-        if not trocar_provedor_cli(alvo, cliente, estado_repl):
-            return True
-        trocou_algo = True
-    # 2. Buscar modelo barato / grátis
-    if re.search(r'\b(modelo|modelos)\b', baixo) and re.search(r'\b(barat[oa]s?|gr[aá]tis|gratuit[oa]s?|free|mais em conta)\b', baixo):
-        filtro = 'gratis' if re.search(r'\b(gr[aá]tis|gratuit[oa]s?|free)\b', baixo) else ''
-        listar_modelos_formatado(cliente, args, estado_repl, filtro=filtro, ordenar_preco=True)
-        print(cor('2', 'Use "/modelo <nome>" para ativar um deles.'))
-        return True
-    # 3. Trocar modelo por ID explícito (ex.: "google/gemini-2.5-flash" ou "qwen3:8b")
-    m_id = re.search(r'\b([a-z0-9._-]+/[a-z0-9._:-]+|[a-z0-9._-]+:[a-z0-9._-]+)\b', pedido.strip(), re.I)
-    if m_id and re.search(r'\b(mud[ae]|troqu?e|alter[ae]|us[ae]|defin[ae]|modelo)\b', baixo):
-        args.modelo = m_id.group(1)
-        print(cor('32', 'Modelo alterado para %s.' % args.modelo))
-        return True
-    # 4. Se pediu provedor com dica de modelo (ex.: "openrouter, com deepseek flash")
-    if trocou_algo and re.search(r'\bcom\s+([a-z0-9._\s-]+)', baixo):
-        dica = re.search(r'\bcom\s+([a-z0-9._\s-]+)', baixo).group(1)
-        termos = [t for t in re.split(r'[\s,;]+', dica.strip()) if t and t not in _PALAVRAS_IGNORADAS_MODELO]
-        if not termos and 'deepseek' in dica:
-            termos = ['deepseek']
-        if termos:
-            try:
-                disponiveis = [m['nome'] for m in cliente.modelos()]
-                achados = [n for n in disponiveis if all(t in n.lower() for t in termos)]
-                if not achados:
-                    achados = [n for n in disponiveis if any(t in n.lower() for t in termos)]
-                if len(achados) == 1:
-                    args.modelo = achados[0]
-                    print(cor('32', 'Modelo alterado para %s.' % args.modelo))
-                elif achados:
-                    print(cor('33', 'Modelos encontrados para "%s":' % ' '.join(termos)))
-                    for i, nome in enumerate(achados[:10], 1):
-                        print('  %2d. %s' % (i, nome))
-                    print(cor('2', 'Use "/modelo <nome>" para ativar um deles.'))
-            except ErroOllama as erro:
-                print(cor('31', str(erro)))
-        return True
-    if trocou_algo:
-        return True
-    # Temperatura
-    m_temp = re.search(r'\btemperatura\b.*?(\d+(?:[.,]\d+)?)', baixo)
-    if m_temp and re.search(r'\b(mud|troq|alter|defin|coloc|ajust|deix)', baixo):
-        args.temperatura = max(0.0, min(2.0, float(m_temp.group(1).replace(',', '.'))))
-        print(cor('32', 'Temperatura alterada para %.2f.' % args.temperatura))
-        return True
-    # Contexto
-    m_ctx = re.search(r'\bcontexto\b.*?(\d{3,6})', baixo)
-    if m_ctx and re.search(r'\b(mud|troq|alter|defin|coloc|ajust|deix|aument|diminu)', baixo):
-        args.contexto = int(m_ctx.group(1))
-        print(cor('32', 'Memória de contexto alterada para %d tokens.' % args.contexto))
-        return True
-    # Trocar modelo por nome simples (ignorando preposições e stopwords)
-    m_mod = re.search(r'\b(?:mud[ae]|troqu?e|alter[ae]|us[ae]|defin[ae])\b.*\bmodelo\s+(?:para\s+|o\s+)?([A-Za-z0-9._:/-]+)', pedido.strip(), re.I)
-    if m_mod and m_mod.group(1).lower() not in _PALAVRAS_IGNORADAS_MODELO:
-        args.modelo = m_mod.group(1)
-        print(cor('32', 'Modelo alterado para %s.' % args.modelo))
-        return True
-    # max_voltas
-    m_voltas = re.search(r'\b(?:max_voltas|voltas)\b.*?(\d{1,3})', baixo)
-    if m_voltas and re.search(r'\b(mud|troq|alter|defin|coloc|ajust|deix|aument|diminu|limit)', baixo):
-        args.max_voltas = max(1, min(100, int(m_voltas.group(1))))
-        print(cor('32', 'Limite de voltas alterado para %d.' % args.max_voltas))
-        return True
-    # modo_pdf
-    m_pdf = re.search(r'\bpdf\b.*\b(fiel|melhorado)\b', baixo)
-    if m_pdf and re.search(r'\b(mud|troq|alter|defin|coloc|us|modo)', baixo):
-        args.modo_pdf = m_pdf.group(1)
-        print(cor('32', 'Modo PDF alterado para %s.' % args.modo_pdf))
-        return True
-    # Pensamento
-    if re.search(r'\bpensamento\b|\bpensar\b', baixo):
-        if re.search(r'\b(deslig|desativ|sem\b)', baixo):
-            args.sem_pensar = True
-            print(cor('32', 'Modo de pensamento desligado (respostas mais rápidas).'))
-            return True
-        if re.search(r'\b(lig|ativ|com\b|mostr)', baixo):
-            args.sem_pensar = False
-            args.ver_pensamento = 'mostr' in baixo
-            print(cor('32', 'Modo de pensamento ativado.'))
-            return True
-    return False
+    return _configurar_por_pedido(pedido, args, cliente, estado_repl, trocar_provedor_cli, listar_modelos_formatado)
 
 
 def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilha_desfazer, estado_repl):
@@ -703,8 +456,9 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
             print(cor('2', 'Uso: /anexar <arquivo.txt|.md> ou /anexar limpar'))
             return True, projeto, destino, False
         caminho = Path(arg)
+        raiz_anexo = caminho.resolve().parent if caminho.is_absolute() else Path.cwd().resolve()
         try:
-            texto = recursos.ler_arquivo_local(arg, raiz=caminho.resolve().parent, limite=MAX_MATERIAL)
+            texto = recursos.ler_arquivo_local(arg, raiz=raiz_anexo, limite=MAX_MATERIAL)
         except (OSError, ValueError) as erro:
             print(cor('31', 'Não foi possível ler %s: %s' % (caminho, erro)))
             return True, projeto, destino, False
@@ -908,6 +662,8 @@ def main(argv=None):
         envio = pedido
         if estado_repl['anexo']:
             envio += '\n\nBaseie o conteúdo neste material de apoio:\n"""\n%s\n"""' % estado_repl['anexo']
+            estado_repl['anexo'] = ''
+            estado_repl['anexo_nome'] = ''
         snapshot_antes = projeto.ndjson()
         resumo_antes = projeto.resumo()
         estado, resposta = rodar(projeto, envio, args, cliente, historico=historico, todos=estado_repl['todos'])

@@ -42,6 +42,23 @@ class Cena3d(unittest.TestCase):
         self.assertIn('cena3d_montar(cena=', p.executar('cena3d_catalogo', {'peca': 'elx-cena-led'}))
         self.recusa(p, 'cena3d_montar', {'pecas': [FONTE, RESISTOR]}, 'cena3d_circuito')
 
+    def test_peca_com_textura_ou_modelo_monta_fora_do_navegador(self):
+        for cena, corpo in (('circular', 'esfera'), ('circular', 'satelite'), ('mru', 'carrinho'), ('pendulo', 'esfera'),
+                            ('plano-inclinado', 'caixa'), ('obliquo', 'esfera')):
+            with self.subTest(cena=cena, corpo=corpo):
+                novo().executar('cena3d_montar', {'pecas': [{'id': 'm', 'peca': 'fis-movimento',
+                                                             'params': {'cena': cena, 'corpo': corpo}}]})
+
+    def test_peca_sozinha_ocupa_o_palco_em_todas_as_etapas(self):
+        def tamanho(etapas):
+            p = novo()
+            p.executar('cena3d_montar', {'pecas': [{'id': 'm', 'peca': 'fis-lancamento', 'params': {'ang': 30}}], 'etapas': etapas})
+            return cena(p)['d']['montagem']['pecas'][0]['tamanho']
+        baixo = tamanho([{'nome': 'A'}])
+        alto = tamanho([{'nome': 'A'}, {'nome': 'B', 'params': {'m': {'ang': 85}}}])
+        self.assertGreater(baixo, 150)
+        self.assertLess(alto, baixo)
+
     def test_aula_vazia_ganha_slide(self):
         p = Projeto()
         p.executar('cena3d_circuito', {'componentes': [FONTE, RESISTOR, LED], 'ligacoes': LIGACOES})

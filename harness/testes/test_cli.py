@@ -175,5 +175,44 @@ class ReplComandos(unittest.TestCase):
             self.assertFalse(cli.configurar_por_pedido('troque para modelo de foo bar', args, None, est))
             self.assertFalse(cli.configurar_por_pedido('crie um slide sobre a temperatura do planeta', args, None, est))
             self.assertFalse(cli.configurar_por_pedido('monte uma aula explicando o modelo de dados', args, None, est))
+            self.assertFalse(cli.configurar_por_pedido('troque o modelo para 16:9 na tela', args, None, est))
+            self.assertFalse(cli.configurar_por_pedido('use o modelo com razao 1/2', args, None, est))
+            self.assertFalse(cli.configurar_por_pedido('mostre como pensar sobre grafos', args, None, est))
         self.assertEqual(args.modelo, 'qwen3:8b')
         self.assertAlmostEqual(args.temperatura, 0.5)
+        self.assertFalse(args.sem_pensar)
+
+    def test_exportar_markdown_le_campo_d_e_itens(self):
+        projeto = Projeto()
+        projeto._criar_slide('capa')
+        projeto.adicionar_bloco('titulo', {'titulo': 'Cinemática'})
+        projeto.adicionar_bloco('lista', {'titulo': 'Tópicos', 'itens': ['MRU', 'MRUV']})
+        with tempfile.TemporaryDirectory() as pasta:
+            saida = Path(pasta) / 'aula.md'
+            cli.exportar_markdown(projeto, saida)
+            md = saida.read_text(encoding='utf-8')
+        self.assertIn('Cinemática', md)
+        self.assertIn('Tópicos', md)
+        self.assertIn('- MRU', md)
+        self.assertIn('- MRUV', md)
+
+    def test_buscar_na_web_extrai_trecho_e_bloqueia_redirecionamento_privado(self):
+        from harness import recursos
+
+        html_ddg = (
+            '<div class="result">'
+            '<a class="result__a" href="https://example.org/fisica">Física Básica</a>'
+            '<a class="result__snippet">Resumo sobre <b>cinemática</b> vetorial.</a>'
+            '</div>'
+        )
+        with mock.patch.object(recursos, '_abrir_url', return_value=html_ddg.encode('utf-8')):
+            res = recursos.buscar_na_web('cinematica', limite=3)
+        self.assertEqual(len(res), 1)
+        self.assertEqual(res[0]['titulo'], 'Física Básica')
+        self.assertEqual(res[0]['url'], 'https://example.org/fisica')
+        self.assertEqual(res[0]['trecho'], 'Resumo sobre cinemática vetorial.')
+
+        handler = recursos._RedirecionamentoSeguro()
+        req = mock.MagicMock()
+        with self.assertRaises(ValueError):
+            handler.redirect_request(req, None, 302, 'Found', {}, 'http://127.0.0.1/interno')

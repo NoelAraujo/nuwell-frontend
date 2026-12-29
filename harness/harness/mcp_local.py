@@ -13,12 +13,12 @@ from .blocos import Projeto, _NOMES
 
 servidor = FastMCP('Nuwell')
 projeto = Projeto()
-ESPERA_DO_LOCK = 45
+ESPERA_DO_LOCK = 75
 RAIZ = Path(__file__).resolve().parents[2]
 COMANDOS = {'novo_slide', 'adicionar_titulo', 'adicionar_texto', 'adicionar_bloco',
             'adicionar_lista', 'alterar_bloco', 'configurar_slide',
             'cena3d_catalogo', 'cena3d_circuito', 'cena3d_circuitikz', 'cena3d_montar',
-            'cena3d_etapa', 'criar_experimento', 'descrever_bloco',
+            'cena3d_etapa', 'criar_experimento', 'criar_deducao', 'criar_pergunta', 'descrever_bloco',
             'remover_bloco', 'remover_slide', 'mover', 'configurar_aula', 'colorir', 'aparencia_bloco'}
 
 
@@ -52,9 +52,12 @@ def aplicar(comando: str, argumentos: dict) -> str:
         raise ValueError('Consulte os comandos disponíveis.')
     if comando == 'adicionar_titulo':
         comando, argumentos = 'adicionar_bloco', {'tipo': 'titulo', 'dados': argumentos}
+    antes = autoria.fragmentados(projeto)
     resposta = projeto.executar(comando, argumentos)
     salvar()
-    return resposta
+    # Quem não chama revisar também precisa saber, e na hora em que dá para juntar os blocos.
+    novos = [m for m in autoria.fragmentados(projeto) if m not in antes]
+    return '\n'.join([resposta, *('Atenção: ' + m for m in novos)])
 
 
 @servidor.tool()
@@ -85,7 +88,7 @@ def capturar(slide: int, passo: int | None = None) -> list:
     """Retorna PNG e diagnóstico. Passo zero mostra o estado inicial da apresentação.
 
     Sem passo, o slide aparece completo. O diagnóstico informa o último passo, fórmulas que não foram
-    convertidas, textos cortados e falhas de carregamento."""
+    convertidas, letra pequena demais, textos cortados e falhas de carregamento."""
     if not 1 <= slide <= len(projeto.slides) or (passo is not None and not 0 <= passo <= 500):
         raise ValueError('Informe um slide existente e um passo entre 0 e 500.')
     entrada = json.dumps({'deck': projeto.ndjson(), 'slide': slide, 'passo': passo})

@@ -14,6 +14,7 @@ const { connect } = await import(`${RAIZ}/cenas3d/circuits/netlist.js`);
 const { lerCircuitikz } = await import(`${RAIZ}/cenas3d/circuits/tikz.js`);
 const { buildPiece, createSim } = await import(`${RAIZ}/cenas3d/circuits/sim.js`);
 const { objectMatrix, place } = await import(`${RAIZ}/cenas3d/optics/space.js`);
+const { orientacao } = await import(`${RAIZ}/cenas3d/vista.js`);
 const { trace } = await import(`${RAIZ}/cenas3d/optics/trace.js`);
 
 // As peças pintam texturas em canvas; no Node basta um canvas que aceita tudo, pois só a geometria interessa.
@@ -793,6 +794,25 @@ function luz(pecas) {
     : '\nAtenção: a luz não chega a nenhuma peça. Ponha a fonte primeiro e use arranjo="linha".';
 }
 
+// Área livre do palco de referência (motor/enquadramento.ts), com folga para blocos estreitos.
+const PALCO = { largura: 620, altura: 360, escala: 0.825 };
+const TAMANHO_MAXIMO = 500;
+
+/** Uma peça sozinha é ampliada até ocupar o palco em todas as etapas. O zoom 100 passa a mostrá-la inteira. */
+function ampliarPecaUnica(item, etapas, vista) {
+  const atual = item.tamanho ?? item.def.size ?? 80;
+  const q = orientacao([0, vista.giro, vista.inclinacao, 100, 0, 0, 0, 0]);
+  let fator = Infinity;
+  for (const e of [{}, ...etapas]) {
+    const params = { ...item.params, ...valores(item.def, e?.params?.[item.id] ?? {}) };
+    const c = caixa(item.def, params, item.giro, atual);
+    const pontos = [c.x0, c.x1].flatMap((x) => [c.y0, c.y1].flatMap((y) => [0, c.z1].map((z) => new T.Vector3(x, y, z).applyQuaternion(q))));
+    const vao = (eixo) => Math.max(...pontos.map((v) => v[eixo])) - Math.min(...pontos.map((v) => v[eixo]));
+    fator = Math.min(fator, PALCO.largura / (vao('x') * PALCO.escala), PALCO.altura / (vao('y') * PALCO.escala));
+  }
+  if (Number.isFinite(fator) && fator > 1.1) item.tamanho = Math.min(TAMANHO_MAXIMO, Math.floor(atual * fator));
+}
+
 function montar(p) {
   if (p.cena) {
     const cena = cenas.get(String(p.cena).trim()) ?? recusar(`Cena pronta "${p.cena}" não existe. Use cena3d_catalogo.`);
@@ -854,6 +874,8 @@ function montar(p) {
   // Bancadas e placas de base ficam no centro, sob as outras.
   const base = itens.filter((i) => i.def.board || i.def.locked);
   const soltas = itens.filter((i) => !base.includes(i));
+  const vista = optica ? { giro: 0, inclinacao: 52, zoom: 100 } : { giro: -20, inclinacao: 58, zoom: 100 };
+  if (soltas.length === 1 && !base.length && !optica) ampliarPecaUnica(soltas[0], p.etapas ?? [], vista);
   const lugares = posicionar(soltas, arranjo);
   if (lugares.some((l) => Math.abs(l.x) > 600 || Math.abs(l.y) > 600 || (l.altura ?? 0) > 500))
     recusar('Peças demais para uma cena sem sobreposição. Divida em dois slides.');
@@ -883,7 +905,6 @@ function montar(p) {
       idaEVolta: !!f.idaEVolta,
     });
   }
-  const vista = optica ? { giro: 0, inclinacao: 52, zoom: 100 } : { giro: -20, inclinacao: 58, zoom: 100 };
   const etapas = (p.etapas?.length ? p.etapas : [{ nome: 'Visão geral' }]).map((e) => lerEtapa(e, pecas, vista));
   if (p.nota) etapas[0].nota = String(p.nota).slice(0, 400);
   const dados = { montagem: { pecas, marcas, etapas }, ...(p.titulo && { titulo: String(p.titulo).slice(0, 240) }) };

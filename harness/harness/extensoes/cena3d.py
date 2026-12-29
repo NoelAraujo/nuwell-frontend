@@ -29,7 +29,7 @@ _ETAPAS = {'type': 'array', 'description': (
     'Com vários equipamentos, identifique o alvo em foco e aproxime antes da leitura. '
     'Separe previsão, observação e resposta. Deixe as contas longas para outro slide.'), 'items': {'type': 'object', 'properties': {
     'nome': _S, 'nota': _S, 'destaque': _S, 'foco': {'type': 'array', 'items': _S},
-    'vista': {'type': 'object', 'description': 'Câmera opcional com giro, inclinacao, zoom (40 a 400), panX e panY.'},
+    'vista': {'type': 'object', 'description': 'Câmera opcional com giro, inclinacao, zoom (40 a 400), panX e panY (de -3 a 3; 1 desloca a cena cerca de um palco).'},
     'params': {'type': 'object', 'description': '{"id da peça": {parâmetro: valor}}'}}, 'required': ['nome']}}
 
 FERRAMENTAS = [
