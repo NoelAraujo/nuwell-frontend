@@ -49,7 +49,7 @@
   - Extrair um subcomponente dedicado por modal em `src/lib/workspace/dialogs/` (cada um dono do seu próprio estado e validação), mantendo `DashboardDialogs.svelte` como coordenador fino com a mesma API pública (`Props` e métodos exportados).
   - Validar com `npm run check` e testes de dashboard (`scripts/dashboard-projetos.test.mjs` e testes de browser do workspace).
 
-- [ ] **2.2 — Fatiar `src/lib/components/GlobalSettingsDialog.svelte` (2.016L)**
+- [x] **2.2 — Fatiar `src/lib/components/GlobalSettingsDialog.svelte` (2.016L)**
   - Contém 12 seções inline num único markup de 1.469 linhas (`advanced`, `animation`, `blocks`, `dimensions`, `labels`, `live`, `projection`, `surround`, `theme`, `timer`, `transition`, `workspace`).
   - Extrair cada seção (ou pares coesos muito pequenos) para `src/lib/components/settings/`, deixando `GlobalSettingsDialog.svelte` focado em busca, navegação lateral, ciclo de abertura/fechamento e shell (~250–350L).
   - Validar com `npm run check` e `scripts/grupos/interface-config.test.mjs`.
