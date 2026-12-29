@@ -28,7 +28,7 @@
     - `src/lib/components/SlideBlockInserter.svelte` (237L)
   - Remover ambos e validar `npm run check`.
 
-- [ ] **1.2 — Aposentar `BlockTools.svelte` (815L) e eliminar duplicação com `BlockQuickPopovers.svelte`**
+- [x] **1.2 — Aposentar `BlockTools.svelte` (815L) e eliminar duplicação com `BlockQuickPopovers.svelte`**
   - `src/lib/components/BlockTools.svelte` não é importado em `src/`, apenas em:
     - `scripts/resolver-barra-browser.mjs`
     - `scripts/repro-estado-unico-hmr.mjs`
