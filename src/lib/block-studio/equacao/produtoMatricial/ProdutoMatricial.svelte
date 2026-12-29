@@ -1,4 +1,6 @@
 <script lang="ts">
+  import '../layoutPassos.css';
+  import { indiceDigitado, aceitaAtalhoPasso } from '../navegacaoPassos';
   import LatexMath from '../../../components/LatexMath.svelte';
   import { ZOOM_DEFAULT, ZOOM_STEP } from '../../../zoom/zoomLimits';
   import { carregarMotor, mensagemErro } from '../graficos/index';
@@ -86,20 +88,12 @@
     prefs.modo = modo;
   }
   function confirmarCampo() {
-    const numero = Number.parseInt(campoPasso, 10);
-    if (numero >= 1 && numero <= passos.length) ir(numero - 1);
+    const destino = indiceDigitado(campoPasso, passos.length);
+    if (destino !== null) ir(destino);
     else campoPasso = String(indice + 1);
   }
   function teclas(evento: KeyboardEvent) {
-    const alvo = evento.target as HTMLElement | null;
-    if (
-      !produto ||
-      evento.ctrlKey ||
-      evento.metaKey ||
-      evento.altKey ||
-      alvo?.closest('input, textarea, [contenteditable]')
-    )
-      return;
+    if (!produto || !aceitaAtalhoPasso(evento)) return;
     if (evento.key === 'ArrowRight') ir(indice + 1);
     else if (evento.key === 'ArrowLeft') ir(indice - 1);
     else if (evento.key === '+' || evento.key === '=') prefs.ajustarZoom(prefs.zoom + ZOOM_STEP);
@@ -326,14 +320,6 @@
     overflow: hidden;
     background: linear-gradient(180deg, var(--surface-sunken), var(--panel));
   }
-  .pm-barra {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--line-soft);
-    background: color-mix(in srgb, var(--panel) 92%, transparent);
-  }
   .pm-grupo {
     display: inline-flex;
     gap: 2px;
@@ -367,16 +353,6 @@
     color: var(--accent);
     box-shadow: 0 1px 3px #0000000f;
   }
-  .pm-passos {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    margin-left: auto;
-    padding: 2px 4px;
-    border: 1px solid var(--line-soft);
-    border-radius: var(--radius-md);
-    background: var(--surface-sunken);
-  }
   .pm-passos button {
     display: inline-flex;
     align-items: center;
@@ -390,47 +366,8 @@
     font-size: var(--font-size-md);
     cursor: pointer;
   }
-  .pm-passos button:hover:not(:disabled) {
-    border-color: var(--line);
-    background: var(--panel);
-    color: var(--accent);
-  }
-  .pm-passos button:disabled {
-    opacity: 0.3;
-    cursor: default;
-  }
-  .pm-passos .pm-proximo {
-    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .pm-passos input {
-    width: 30px;
-    height: 24px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-    color: var(--ink);
-    font: 800 var(--font-size-md) var(--font-mono);
-    text-align: center;
-  }
-  .pm-passos input:focus {
-    outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent);
-    outline-offset: 0;
-  }
-  .pm-total {
-    color: var(--muted);
-    font: 700 var(--font-size-sm) var(--font-mono);
-    white-space: nowrap;
-  }
 
   /* ── Área com zoom (a barra de passos não escala) ── */
-  .pm-area {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: 24px 22px;
-  }
   .pm-cartao {
     display: flex;
     flex-direction: column;

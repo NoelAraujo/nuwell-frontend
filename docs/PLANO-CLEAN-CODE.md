@@ -131,7 +131,7 @@ Executar em subcommits incrementais e sempre verificados.
   - `comando()` (416L, aninhamento 7) em `src/lib/math/annotations/render.ts` e `analisarEstruturaEquacao()` (342L) em `src/lib/math/annotations/structure.ts`
   - `converterMarkdown()` (396L, aninhamento 8) em `src/lib/importacao/markdown.ts` e `parsear()` (302L) em `src/lib/importacao/beamer.ts`
 
-- [ ] **5.2 — Eliminar duplicação entre importadores e estúdios de equação**
+- [x] **5.2 — Eliminar duplicação entre importadores e estúdios de equação**
   - Extrair utilitários comuns entre `src/lib/importacao/odp.ts` e `src/lib/importacao/pptx.ts` (64 linhas compartilhadas / 18,3%).
   - Extrair controles/layout repetidos nos estúdios de equação (`Determinante`, `Limite`, `ProdutoMatricial`, `Somatorio`, `SistemaLinear`) onde houver >= 3 ocorrências idênticas.
 

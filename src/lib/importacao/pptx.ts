@@ -6,19 +6,15 @@
 // sobreposições (cards e legendas sobrepostas), títulos, listas, tabelas (`a:tbl`),
 // imagens (`p:pic` / `a:blipFill` → `ppt/media/*`) e notas do apresentador.
 
-import { imagemOffice } from './previaOffice.ts';
-import { strFromU8, unzipSync } from 'fflate';
+import { abrirPacoteOffice, registrarImagemOffice, concluirOffice } from './pacoteOffice.ts';
+import { strFromU8 } from 'fflate';
 import type { Block, BlockAppearance, FundoSlide, Slide } from '../types.ts';
 import type { DiagnosticoImportacao } from './pacote.ts';
 import {
   criarBlocoFigura,
   decodificarEntidades,
-  extensaoDoCaminho,
-  extrairPrimeiroTitulo,
-  montarResultadoImportacao,
   normalizarMatrizTabela,
   resultadoErroImportacao,
-  tituloDoArquivo,
   type ResultadoImportacao,
 } from './comum.ts';
 import { resolverDiretivasEmBlocos } from './diretivasEmBlocos.ts';
@@ -226,23 +222,8 @@ function extrairAssetDeBlip(
   const existente = ctx.assetsPorMedia.get(mediaPath);
   if (existente) return { nomeAsset: existente, mediaPath };
 
-  const mediaBytes = arquivos[mediaPath];
-  if (!mediaBytes?.byteLength) return null;
-
-  const imagem = imagemOffice(mediaPath, mediaBytes);
-  if (!imagem) {
-    const ext = extensaoDoCaminho(mediaPath);
-    ctx.diagnosticos.push({
-      nivel: 'aviso',
-      mensagem: `Imagem em formato "${ext || 'desconhecido'}" ignorada no slide ${indiceSlide}.`,
-      arquivo: ctx.filename,
-    });
-    return null;
-  }
-
-  ctx.contadorImagens += 1;
-  const nomeAsset = `pptx-img-${ctx.contadorImagens}.${imagem.ext}`;
-  ctx.assetsExtraidos[nomeAsset] = imagem.bytes;
+  const nomeAsset = registrarImagemOffice(ctx, 'pptx', mediaPath, indiceSlide, arquivos);
+  if (!nomeAsset) return null;
   ctx.assetsPorMedia.set(mediaPath, nomeAsset);
   return { nomeAsset, mediaPath };
 }
@@ -670,18 +651,8 @@ export function converterPptx(
 ): ResultadoImportacao {
   const filename = opcoes.filename ?? 'apresentacao.pptx';
 
-  // O importador do navegador já descompacta pelo `zipSeguro` (limite real) e
-  // entrega as entradas aqui; o serviço local continua usando `unzipSync`.
-  let arquivos: Record<string, Uint8Array>;
-  if (opcoes.arquivos) {
-    arquivos = opcoes.arquivos;
-  } else {
-    try {
-      arquivos = unzipSync(zipBytes);
-    } catch {
-      return resultadoErroImportacao(filename, 'O arquivo .pptx não é um pacote ZIP válido.');
-    }
-  }
+  const arquivos = abrirPacoteOffice(zipBytes, opcoes.arquivos);
+  if (!arquivos) return resultadoErroImportacao(filename, 'O arquivo .pptx não é um pacote ZIP válido.');
 
   const caminhosSlides = ordemSlidesPptx(arquivos);
   if (!caminhosSlides.length) {
@@ -762,11 +733,5 @@ export function converterPptx(
     }
   }
 
-  const titulo = extrairPrimeiroTitulo(slides) || tituloDoArquivo(filename);
-  return montarResultadoImportacao({
-    titulo,
-    slides,
-    diagnosticos: ctx.diagnosticos,
-    assetsExtraidos: ctx.assetsExtraidos,
-  });
+  return concluirOffice(ctx, slides);
 }

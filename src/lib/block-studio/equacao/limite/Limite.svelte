@@ -1,4 +1,6 @@
 <script lang="ts">
+  import '../layoutPassos.css';
+  import { indiceDigitado, aceitaAtalhoPasso } from '../navegacaoPassos';
   import LatexMath from '../../../components/LatexMath.svelte';
 
   interface LimitSide {
@@ -48,21 +50,13 @@
   }
 
   function confirmarCampo() {
-    const numero = Number.parseInt(campoPasso, 10);
-    if (numero >= 1 && numero <= total) ir(numero - 1);
+    const destino = indiceDigitado(campoPasso, total);
+    if (destino !== null) ir(destino);
     else campoPasso = String(indice + 1);
   }
 
   function teclas(evento: KeyboardEvent) {
-    const alvo = evento.target as HTMLElement | null;
-    if (
-      total <= 1 ||
-      evento.ctrlKey ||
-      evento.metaKey ||
-      evento.altKey ||
-      alvo?.closest('input, textarea, [contenteditable]')
-    )
-      return;
+    if (total <= 1 || !aceitaAtalhoPasso(evento)) return;
     if (evento.key === 'ArrowRight') ir(indice + 1);
     else if (evento.key === 'ArrowLeft') ir(indice - 1);
     else if (evento.key === 'Home') ir(0);
@@ -216,14 +210,6 @@
   }
 
   /* ── barra superior e navegação ── */
-  .lm-barra {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 10px;
-    border-bottom: 1px solid var(--line-soft);
-    background: color-mix(in srgb, var(--panel) 92%, transparent);
-  }
 
   .lm-barra-info {
     display: flex;
@@ -251,16 +237,6 @@
     font-family: var(--font-mono);
   }
 
-  .lm-passos {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    margin-left: auto;
-    padding: 2px 4px;
-    border: 1px solid var(--line-soft);
-    border-radius: var(--radius-md);
-    background: var(--surface-sunken);
-  }
 
   .lm-passos button {
     display: inline-flex;
@@ -277,73 +253,15 @@
     font-size: var(--font-size-md);
   }
 
-  .lm-passos button:hover:not(:disabled) {
-    border-color: var(--line);
-    background: var(--panel);
-    color: var(--accent);
-  }
 
-  .lm-passos button:disabled {
-    opacity: 0.3;
-    cursor: default;
-  }
 
-  .lm-passos .lm-proximo {
-    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
 
-  .lm-passos input {
-    width: 30px;
-    height: 24px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-    color: var(--ink);
-    font: 800 var(--font-size-md) var(--font-mono);
-    text-align: center;
-  }
 
-  .lm-passos input:focus {
-    outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent);
-    outline-offset: 0;
-  }
 
-  .lm-total {
-    color: var(--muted);
-    font: 700 var(--font-size-sm) var(--font-mono);
-    white-space: nowrap;
-  }
 
   /* ── área principal e cartão ── */
-  .lm-area {
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    padding: 24px 22px;
-  }
 
-  .lm-pilha {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    width: 100%;
-  }
 
-  .lm-cartao {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    width: min(100%, 880px);
-    padding: 22px;
-    border: 1px solid var(--line-soft);
-    border-radius: var(--radius-md);
-    background: var(--panel);
-    box-shadow: var(--shadow-tile);
-  }
 
   .lm-formula {
     display: flex;
@@ -364,19 +282,7 @@
     background: color-mix(in srgb, var(--accent) 7%, var(--panel));
   }
 
-  .lm-rotulo {
-    color: var(--muted);
-    font-size: var(--font-size-xs);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
 
-  .lm-latex {
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
 
   .lm-texto {
     margin: 0;
