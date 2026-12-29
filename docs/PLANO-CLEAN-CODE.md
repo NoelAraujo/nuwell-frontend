@@ -102,7 +102,7 @@ Executar em subcommits incrementais e sempre verificados.
     - persistência / sincronização de sala e assistente (`persistencia.ts`)
   - Validar `npm run check` e suítes relevantes do editor.
 
-- [ ] **4.2 — Unificar base compartilhada de `PainelMarkdown.svelte` (3.702L) e `FonteAoVivoView.svelte` (2.767L)**
+- [x] **4.2 — Unificar base compartilhada de `PainelMarkdown.svelte` (3.702L) e `FonteAoVivoView.svelte` (2.767L)**
   - Juntos somam 6.469L e duplicam 151 linhas de lógica + 98 linhas de CSS (24,9% do `<style>`).
   - Extrair CSS compartilhado e o editor base com syntax overlay / busca / sincronização de scroll para um componente reutilizável, e mover popovers/autocomplete de `PainelMarkdown.svelte` para subcomponentes.
   - Validar com `npm run check`, `scripts/markdown-editor-avancado.test.mjs` e `scripts/markdown-ao-vivo.test.mjs`.
