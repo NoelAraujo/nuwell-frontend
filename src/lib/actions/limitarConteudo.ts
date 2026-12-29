@@ -3,27 +3,6 @@ import { FLUTUANTES, medirTransbordo } from './encaixe/medidorDeTransbordo';
 import { alinharMoldura, encaixarBloco } from './encaixe/nucleo.js';
 
 const VARIAVEIS_ESCALA = ['--deck-content-scale', '--deck-slide-content-scale'];
-/** Orçamento de CPU por quadro para encaixe de miniaturas da mesa (mantém 60 fps ao abrir/rolar). */
-const ORCAMENTO_MINIATURA_MS = 5;
-
-const filaMiniaturas = new Set<() => void>();
-let quadroMiniaturas = 0;
-
-function processarFilaMiniaturas() {
-  quadroMiniaturas = 0;
-  const inicio = performance.now();
-  for (const tarefa of filaMiniaturas) {
-    filaMiniaturas.delete(tarefa);
-    tarefa();
-    if (performance.now() - inicio >= ORCAMENTO_MINIATURA_MS) break;
-  }
-  if (filaMiniaturas.size > 0) quadroMiniaturas = requestAnimationFrame(processarFilaMiniaturas);
-}
-
-function enfileirarMiniatura(tarefa: () => void) {
-  filaMiniaturas.add(tarefa);
-  if (!quadroMiniaturas) quadroMiniaturas = requestAnimationFrame(processarFilaMiniaturas);
-}
 
 // Compartilha uma única assinatura de fontes entre todos os blocos da página:
 // acessar `document.fonts.ready` em cada bloco montado forçava style/font recalc (~290 ms por navegação).
@@ -65,12 +44,19 @@ export function limitarConteudo(
     eixo?: 'ambos' | 'largura';
   },
 ) {
+  // Miniaturas da mesa/grade já escalam por `cqw` + `--deck-content-scale` com
+  // `overflow: hidden`: pular a busca iterativa evita observadores e reflows.
+  if (root.closest('.thumb-preview')) {
+    return {
+      update() {},
+      destroy() {},
+    };
+  }
+
   let options = initial;
   let frame = 0;
-  let naFilaMiniatura = false;
   let disposed = false;
   let observandoEscalas = false;
-  const ehMiniatura = Boolean(root.closest('.thumb-preview'));
   const oscilacao = criarControleDeOscilacao();
   /** `zoom` que cada filho tinha antes do encaixe, para restaurar. */
   const original = new Map<HTMLElement, string>();
@@ -80,20 +66,8 @@ export function limitarConteudo(
     original.clear();
     alinharMoldura(root);
   }
-  function executarNaFilaMiniatura() {
-    naFilaMiniatura = false;
-    if (!disposed) fit();
-  }
   function agendarMedicao() {
-    if (disposed) return;
-    if (ehMiniatura) {
-      if (!naFilaMiniatura) {
-        naFilaMiniatura = true;
-        enfileirarMiniatura(executarNaFilaMiniatura);
-      }
-      return;
-    }
-    if (!frame) frame = requestAnimationFrame(fit);
+    if (!disposed && !frame) frame = requestAnimationFrame(fit);
   }
   function schedule() {
     oscilacao.reiniciar();
@@ -104,10 +78,6 @@ export function limitarConteudo(
     if (frame) {
       cancelAnimationFrame(frame);
       frame = 0;
-    }
-    if (naFilaMiniatura) {
-      filaMiniaturas.delete(executarNaFilaMiniatura);
-      naFilaMiniatura = false;
     }
     oscilacao.reiniciar();
     fit();
@@ -214,10 +184,6 @@ export function limitarConteudo(
     destroy() {
       disposed = true;
       cancelAnimationFrame(frame);
-      if (naFilaMiniatura) {
-        filaMiniaturas.delete(executarNaFilaMiniatura);
-        naFilaMiniatura = false;
-      }
       resize.disconnect();
       mutation.disconnect();
       escalas.disconnect();

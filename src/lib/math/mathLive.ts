@@ -50,29 +50,39 @@ export function sanitizarComandosPerigosos(formula: string): string {
     .replace(/\\includegraphics\s*(?:\[[^\]]*\])?\s*\{[^{}]*\}/g, '');
 }
 
+/** Contexto Svelte indicando que o bloco está em uma miniatura (`aria-hidden`): pula MathML de leitor de tela. */
+export const CHAVE_CONTEXTO_MINIATURA = Symbol('nuwell-miniatura');
+
 /** Teto do cache: um deck grande cabe; uma sessão longa editando LaTeX não cresce sem fim. */
 const LIMITE_DO_CACHE = 500;
-const cache = new Map<string, { markup: string; mathml: string }>();
+const cache = new Map<string, { markup: string; mathml?: string }>();
 
 /**
  * A fórmula convertida, com cache. A mesma fórmula aparece na miniatura, no palco e
  * na apresentação, e o palco a reconvertia a cada troca de slide (medido: ~4,6 ms
  * por troca no deck de física). Quando enche, o mais antigo sai primeiro.
+ * Miniaturas (`incluirMathMl = false`) pulam a geração de MathML invisível.
  */
 export function converterFormula(
   mathLive: MathLive,
   formula: string,
   display: boolean,
+  incluirMathMl = true,
 ): { markup: string; mathml: string } {
   const chave = `${display ? 'D' : 'I'}${formula}`;
   const pronta = cache.get(chave);
-  if (pronta) return pronta;
+  if (pronta) {
+    if (incluirMathMl && pronta.mathml === undefined) {
+      pronta.mathml = mathLive.convertLatexToMathMl(sanitizarComandosPerigosos(formula));
+    }
+    return { markup: pronta.markup, mathml: pronta.mathml ?? '' };
+  }
   const seguro = sanitizarComandosPerigosos(formula);
-  const convertida = {
+  const entrada: { markup: string; mathml?: string } = {
     markup: mathLive.convertLatexToMarkup(seguro, { defaultMode: display ? 'math' : 'inline-math' }),
-    mathml: mathLive.convertLatexToMathMl(seguro),
+    ...(incluirMathMl ? { mathml: mathLive.convertLatexToMathMl(seguro) } : {}),
   };
   if (cache.size >= LIMITE_DO_CACHE) cache.delete(cache.keys().next().value!);
-  cache.set(chave, convertida);
-  return convertida;
+  cache.set(chave, entrada);
+  return { markup: entrada.markup, mathml: entrada.mathml ?? '' };
 }

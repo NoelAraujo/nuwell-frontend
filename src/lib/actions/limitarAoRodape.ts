@@ -5,6 +5,12 @@
  * sobra rola dentro do próprio bloco.
  */
 export function limitarAoRodape(root: HTMLElement, ativo = true) {
+  if (root.closest('.thumb-preview')) {
+    return {
+      update() {},
+      destroy() {},
+    };
+  }
   let ligado = ativo;
   let frame = 0;
   let disposed = false;

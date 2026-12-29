@@ -24,6 +24,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   contain: layout style;
+  will-change: opacity, translate;
   background: var(--surface-sunken);
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
@@ -383,6 +384,10 @@
   position: relative;
   display: block;
   min-width: 0;
+}
+.mesa-slides:not(.is-dragging) .mesa-item-wrap {
+  content-visibility: auto;
+  contain-intrinsic-size: 160px 100px;
 }
 .mesa-insert-between {
   position: absolute;

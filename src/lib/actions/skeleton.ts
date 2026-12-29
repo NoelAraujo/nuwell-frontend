@@ -77,22 +77,30 @@ function observadorDeTela(): IntersectionObserver | null {
  */
 let faseAgendada = false;
 
+function sincronizarFase() {
+  faseAgendada = false;
+  for (const animation of document.getAnimations()) {
+    // Pausada (fora da tela) fica como está: mexer no início a faria tocar.
+    if (
+      animation instanceof CSSAnimation &&
+      animation.animationName === 'skeleton-shimmer' &&
+      animation.playState === 'running' &&
+      animation.startTime !== 0
+    )
+      animation.startTime = 0;
+  }
+}
+
 function agendarFase() {
   if (faseAgendada) return;
   faseAgendada = true;
-  requestAnimationFrame(() => {
-    faseAgendada = false;
-    for (const animation of document.getAnimations()) {
-      // Pausada (fora da tela) fica como está: mexer no início a faria tocar.
-      if (
-        animation instanceof CSSAnimation &&
-        animation.animationName === 'skeleton-shimmer' &&
-        animation.playState === 'running' &&
-        animation.startTime !== 0
-      )
-        animation.startTime = 0;
-    }
-  });
+  // Roda no ócio (depois que a transição que ligou os skeletons pintou): chamar
+  // `document.getAnimations()` no rAF do clique forçava recálculo de estilo (~75 ms).
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(sincronizarFase, { timeout: 220 });
+  } else {
+    setTimeout(sincronizarFase, 180);
+  }
 }
 
 /** Mostra o skeleton enquanto a promessa não termina (com sucesso ou erro). */
