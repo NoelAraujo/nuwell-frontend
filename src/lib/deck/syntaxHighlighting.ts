@@ -25,6 +25,7 @@ const LANGUAGE_ALIASES: Readonly<Record<string, string>> = {
 let corePromise: Promise<HLJSApi> | null = null;
 let allLanguagesPromise: Promise<HLJSApi> | null = null;
 const languagePromises = new Map<string, Promise<void>>();
+const pendingHighlights = new Set<Promise<string>>();
 
 const LANGUAGE_LOADERS: Record<string, () => Promise<{ default: LanguageFn }>> = {
   bash: () => import('highlight.js/lib/languages/bash'),
@@ -157,23 +158,38 @@ export function getCachedHighlightedCode(code: string, language: string | null |
   return lerDoCache(chaveDeCache(normalizeHighlightLanguage(language), code));
 }
 
-export async function highlightCodeToHtml(code: string, language: string | null | undefined) {
+export function highlightCodeToHtml(code: string, language: string | null | undefined): Promise<string> {
   const normalizedLanguage = normalizeHighlightLanguage(language);
   const key = chaveDeCache(normalizedLanguage, code);
   const cached = lerDoCache(key);
-  if (cached !== null) return cached;
+  if (cached !== null) return Promise.resolve(cached);
 
-  const hljs = await loadCore();
-  const hasGrammar = await ensureLanguageLoaded(hljs, normalizedLanguage);
-  let html: string;
-  if (hasGrammar) {
-    html = hljs.highlight(code, { language: normalizedLanguage, ignoreIllegals: true }).value;
-  } else {
-    const full = await loadHighlighter();
-    html = full.highlightAuto(code).value;
+  const promessa = (async () => {
+    const hljs = await loadCore();
+    const hasGrammar = await ensureLanguageLoaded(hljs, normalizedLanguage);
+    let html: string;
+    if (hasGrammar) {
+      html = hljs.highlight(code, { language: normalizedLanguage, ignoreIllegals: true }).value;
+    } else {
+      const full = await loadHighlighter();
+      html = full.highlightAuto(code).value;
+    }
+    cacheHighlight(key, html);
+    return html;
+  })();
+
+  pendingHighlights.add(promessa);
+  promessa.then(
+    () => pendingHighlights.delete(promessa),
+    () => pendingHighlights.delete(promessa),
+  );
+  return promessa;
+}
+
+export async function aguardarRealcesCodigoPendentes(): Promise<void> {
+  while (pendingHighlights.size > 0) {
+    await Promise.allSettled([...pendingHighlights]);
   }
-  cacheHighlight(key, html);
-  return html;
 }
 
 export function escapeCodeHtml(code: string) {

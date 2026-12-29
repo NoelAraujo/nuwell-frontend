@@ -7,6 +7,8 @@
   import { idioma } from '../state/idioma.svelte';
   import { contentScale } from '../zoom/contentScale.svelte';
   import { prepararFigurasParaExportacao } from '../tikz/exportacao';
+  import { aguardarRealcesCodigoPendentes } from '../deck/syntaxHighlighting';
+  import { aguardarComponentesSlidePendentes } from './deckSlideCarregamento';
   import {
     presentationMotion,
     resolveSlideAnimation,
@@ -189,6 +191,8 @@
 
     try {
       if (!exportRoot) throw new Error(label('Falha ao preparar slides.', 'Failed to prepare slides.'));
+      await aguardarComponentesSlidePendentes();
+      await tick();
       await document.fonts.ready;
       try {
         await prepararFigurasParaExportacao(exportRoot, 30_000);
@@ -200,6 +204,8 @@
           .filter((image) => image.getAttribute('src'))
           .map((image) => image.decode().catch(() => {})),
       );
+      await aguardarRealcesCodigoPendentes();
+      await tick();
       exportRoot.querySelectorAll<HTMLElement>('[data-block]').forEach((block) => {
         block.dispatchEvent(new Event('contentgeometryfitnow'));
       });

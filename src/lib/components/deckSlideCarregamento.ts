@@ -93,7 +93,20 @@ export const AtividadeBlocoLoader = new SobDemanda<typeof AtividadeBlocoComponen
   () => import('../blocos/atividade/AtividadeBloco.svelte'),
 );
 
+const carregamentosPendentes = new Set<Promise<unknown>>();
+
 /** Dispara o carregamento sob demanda; falha vira aviso, nunca quebra o slide. */
 export function pedirComponente(loader: { pedir(): Promise<unknown> }, nome: string) {
-  void loader.pedir().catch((erro) => console.warn(`[nuwell:lazy] Falha ao carregar ${nome}:`, erro));
+  const promessa = loader.pedir().catch((erro) => console.warn(`[nuwell:lazy] Falha ao carregar ${nome}:`, erro));
+  carregamentosPendentes.add(promessa);
+  void promessa.then(() => {
+    carregamentosPendentes.delete(promessa);
+  });
+}
+
+/** Aguarda todos os componentes de slide já solicitados sob demanda. */
+export async function aguardarComponentesSlidePendentes(): Promise<void> {
+  while (carregamentosPendentes.size > 0) {
+    await Promise.allSettled([...carregamentosPendentes]);
+  }
 }
