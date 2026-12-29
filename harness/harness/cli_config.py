@@ -118,7 +118,7 @@ def configurar_por_pedido(pedido, args, cliente, estado_repl, trocar_provedor_fn
         return True
 
     # modo_pdf
-    m_pdf = re.search(r'\bpdf\b.*\b(fiel|melhorado)\b', baixo)
+    m_pdf = re.search(r'\bpdf\b.*\b(fiel|melhorado|guiada)\b', baixo)
     if m_pdf and re.search(r'\b(mud|troq|alter|defin|coloc|us|modo)', baixo):
         args.modo_pdf = m_pdf.group(1)
         print(cor('32', 'Modo PDF alterado para %s.' % args.modo_pdf))

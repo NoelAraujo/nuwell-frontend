@@ -245,8 +245,8 @@ function emBase64(arquivo: File): Promise<string> {
 class Assistente {
   /** PDF de uma aula a converter em slides; vai junto do próximo envio. */
   pdf = $state.raw<File | null>(null);
-  /** `fiel` repete a montagem do professor; `melhorado` reorganiza o slide. */
-  modoPdf = $state<'fiel' | 'melhorado'>('fiel');
+  /** `fiel` repete a montagem do professor; `melhorado` reorganiza o slide; `guiada` reescreve a aula, um passo por clique. */
+  modoPdf = $state<'fiel' | 'melhorado' | 'guiada'>('fiel');
   /** Flutua sobre o editor, sem bloquear: a pessoa vê o slide mudar. */
   readonly memoria = janela<{ opcoes: boolean }>('assistente-ia-flutuante', {
     largura: 440,

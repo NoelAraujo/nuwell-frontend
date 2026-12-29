@@ -22,6 +22,29 @@ Os padrões em `harness/autoria.py` descrevem como escolher a visualização e d
 
 Escreva uma tarefa curta por etapa. A revisão avisa sobre notas longas, `$` sem par, cliques que não percorrem as etapas, cartões ocultos e excesso de blocos ao lado da cena.
 
+## Aula guiada a partir de um PDF
+
+O modo `guiada` reescreve um PDF como aula para projetar: uma ideia por slide, dedução com conta à parte, um só destaque de cor. Fica em `harness/aulaguiada.py`.
+
+```sh
+cd harness
+python3 -m harness --pdf aula.pdf --modo-pdf guiada --provedor claude --modelo haiku -o aula.ndjson
+python3 -m harness --pdf aula.pdf --modo-pdf guiada --provedor openrouter --modelo qwen/qwen3.6-35b-a3b -o aula.ndjson
+```
+
+`--provedor claude` usa o Claude Code instalado e o login da pessoa, sem ferramentas e sem acesso ao projeto. No editor, a opção é "Aula guiada", com o provedor escolhido nas opções.
+
+O modelo escreve só conteúdo, em JSON. As etapas:
+
+1. Roteiro por trecho de páginas e errata, uma página por pedido, em paralelo. Com duas páginas no mesmo pedido, o modelo conserta o erro de cabeça e não avisa.
+2. Costura (ordem, títulos, repetições) e cobertura (inventário contra roteiro, figuras que faltam), ao mesmo tempo, sobre a mesma lista numerada.
+3. Escrita e revisão de cada trecho, em paralelo. Um pedido que demora mais de 60 s ganha uma cópia, e vale a que chegar primeiro.
+4. Captura das figuras, para o modelo olhar e corrigir, em até duas rodadas. Usa o navegador e o limitador de memória.
+
+O que dá para conferir sem modelo é script, não regra no prompt: `defeitos()` compila o LaTeX no KaTeX, mede linhas e notas, exige o alvo de cada conta e, em `sobreposicoes()`, acha rótulos do TikZ uns sobre os outros ou sobre retas. Cada defeito volta ao modelo na revisão. `_uniforme()` unifica seno e diferencial. Grade, cores, animação e câmera saem de `gravar()`.
+
+Exemplos nos prompts são de outros assuntos, para a aula não sair copiada deles. A referência de estilo é `projetos/cinematica-nova-opus`; não copie conteúdo dela para os prompts.
+
 ## Cliente MCP local
 
 Na raiz do repositório, prepare o ambiente opcional.

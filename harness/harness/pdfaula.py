@@ -13,7 +13,7 @@ import unicodedata
 from collections import Counter
 from pathlib import Path
 
-from . import pdfdesenho, pdfmat, pdfpassos
+from . import aulaguiada, pdfdesenho, pdfmat, pdfpassos
 from . import pdfrico
 from .ollama import Cancelado, ErroOllama
 
@@ -741,7 +741,7 @@ def _sem_inicio(trechos, n):
 
 
 # "fiel" repete a ordem e o empilhamento do professor; "melhorado" pode reorganizar e pôr o exemplo em caixa.
-MODOS = ('fiel', 'melhorado', 'aula')
+MODOS = ('fiel', 'melhorado', 'aula', 'guiada')
 
 
 def com_molduras(linhas, molduras, base, modo='melhorado'):
@@ -1211,6 +1211,18 @@ def _converter(projeto, pdf, pasta, modelo, emitir, modo='fiel', so=None):
                 interno.slides.remove(vazio)
             vazios = []
 
+    if modo == 'guiada':
+        roteiro, uso = aulaguiada.converter(interno, uteis, modelo, emitir, lambda n: desenhar(pdf, pasta, n, largura=1200))
+        with trava:
+            for vazio in vazios:
+                interno.slides.remove(vazio)
+        emitir('aula', resumo=projeto.resumo())
+        mensagem = 'Criei %d slides a partir do PDF. Tokens: %d de entrada, %d de saída; custo US$ %.4f.' % (
+            len(interno.slides), uso['prompt_tokens'], uso['completion_tokens'], uso['cost'])
+        if roteiro.get('erros_do_material'):
+            mensagem += ' Corrigi do material: %s' % ' '.join(roteiro['erros_do_material'])
+        emitir('resposta', texto=mensagem)
+        return mensagem
     # Na ordem das páginas: seguidas com texto de uma vez; escaneadas passam pelo modelo.
     if modo == 'aula':
         def reserva(p):

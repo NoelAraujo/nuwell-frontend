@@ -8,6 +8,8 @@ import os
 import threading
 from pathlib import Path
 
+from .agy_local import ClienteAgy
+from .claude_local import ClienteClaude
 from .externo import PROVEDORES, ClienteExterno
 from .ollama import Cliente, ErroOllama
 
@@ -83,6 +85,9 @@ class Conexao:
 
     def usar(self, provedor):
         """Só nesta execução, com a chave já guardada; a escolha salva não muda."""
+        if provedor in ('claude', 'agy'):
+            self.cliente, self.provedor = ClienteClaude() if provedor == 'claude' else ClienteAgy(), provedor
+            return
         porta, chave = self.porta, self.chaves.get(provedor)
         self.cliente, self.provedor = self._criar(provedor, porta, chave), provedor
 

@@ -242,6 +242,7 @@
           <legend>{txt('Como montar os slides', 'How to build the slides')}</legend>
           <label><input type="radio" name="modo-pdf" value="fiel" bind:group={assistente.modoPdf} /><span><strong>{txt('Fiel ao PDF', 'Faithful to the PDF')}</strong> {txt('Mesma ordem e montagem do professor.', 'Same order and arrangement as the original.')}</span></label>
           <label><input type="radio" name="modo-pdf" value="melhorado" bind:group={assistente.modoPdf} /><span><strong>{txt('Melhorado', 'Improved')}</strong> {txt('Texto ao lado do desenho e exemplos em caixa.', 'Text beside the drawing and examples in boxes.')}</span></label>
+          <label><input type="radio" name="modo-pdf" value="guiada" bind:group={assistente.modoPdf} /><span><strong>{txt('Aula guiada', 'Guided lesson')}</strong> {txt('Reescreve tudo: uma ideia por slide e contas passo a passo. Para física e matemática; leva alguns minutos.', 'Rewrites everything: one idea per slide, step-by-step derivations. For physics and math; takes a few minutes.')}</span></label>
         </fieldset>
       {/if}
       {#if provedorAtual !== 'local'}<p class="alerta">{txt(`A conversa vai para o ${NOME_DO_DESTINO[provedorAtual]}. O conteúdo sai do seu computador.`, `This conversation goes to ${NOME_DO_DESTINO[provedorAtual]}.`)}</p>{/if}
