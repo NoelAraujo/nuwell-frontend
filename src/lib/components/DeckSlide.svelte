@@ -20,6 +20,21 @@
     EquacaoGraficoLoader,
     EquacaoMapaCalorLoader,
     EquacaoAnotadaLoader,
+    Objeto3dLoader,
+    Cena3dLoader,
+    GraficoCurvasPlotlyLoader,
+    MovimentoLoader,
+    ArtigoLoader,
+    GrafosLoader,
+    FundoDinamicoLoader,
+    ComparacaoLoader,
+    DispositivoLoader,
+    TimelineLoader,
+    FormasLoader,
+    VazadoLoader,
+    VideoBlocoLoader,
+    RelogioBlocoLoader,
+    AtividadeBlocoLoader,
     pedirComponente,
   } from './deckSlideCarregamento';
   import { swapLabel, temComentariosOuAnotacoes } from './deckSlideConsultas';
@@ -36,19 +51,7 @@
   import SlideImage from './SlideImage.svelte';
   import MathText from './MathText.svelte';
   import RenderTitulo from '../blocos/titulo/RenderTitulo.svelte';
-  import Objeto3d from '../blocos/objeto3d/Objeto3d.svelte';
-  import Dispositivo from '../blocos/dispositivo/Dispositivo.svelte';
-  import FundoDinamico from '../blocos/dinamico/FundoDinamico.svelte';
-  import Comparacao from '../blocos/comparacao/Comparacao.svelte';
-  import Timeline from '../blocos/timeline/Timeline.svelte';
-  import Formas from '../blocos/formas/Formas.svelte';
-  import Movimento from '../blocos/movimento/Movimento.svelte';
   import { compilarMovimento3d } from '../blocos/movimento/modelo';
-  import Grafos from '../blocos/grafos/Grafos.svelte';
-  import Cena3d from '../blocos/cena3d/Cena3d.svelte';
-  import Artigo from '../blocos/artigo/Artigo.svelte';
-  import VideoBloco from '../blocos/video/VideoBloco.svelte';
-  import RelogioBloco from '../blocos/relogio/RelogioBloco.svelte';
   import { accent } from '../state/accent.svelte';
   import { tema } from '../state/tema.svelte';
   import {
@@ -64,13 +67,10 @@
   import { autoEmbed } from '../state/autoEmbed.svelte';
   import { detectarUrlSolta } from '../blocos/urlStandalone';
   import { recompoerFiguraHarmonica, temCorHarmonicaNaFigura } from '../blocos/figura/recompoerHarmonia';
-  import GraficoCurvasPlotly from '../blocos/figura/extratorCurvas/GraficoCurvasPlotly.svelte';
-  import AtividadeBloco from '../blocos/atividade/AtividadeBloco.svelte';
   import { tabNoCampoDeCodigo } from '../blocos/codigo/tabNoCodigo';
   import TabelaBloco from '../blocos/tabela/TabelaBloco.svelte';
   import { liveActivityStore } from '../backend/liveActivityStore.svelte';
   import { agruparLinhasTimeline, localizarTrechoTimeline } from '../blocos/timeline/ligacao';
-  import Vazado from '../blocos/vazado/Vazado.svelte';
   import { temEdicaoTitulo, estiloTitulo } from '../blocos/titulo/render';
   import '../blocos/titulo/render.css';
   import AlignedEquation from './AlignedEquation.svelte';
@@ -523,6 +523,61 @@
     if (slide.blocks.some((block) => block.type === 'equacao' && block.data.heatmap?.ativo === true))
       pedirComponente(EquacaoMapaCalorLoader, 'EquacaoMapaCalor');
     if (slide.blocks.some(temComentariosOuAnotacoes)) pedirComponente(EquacaoAnotadaLoader, 'EquacaoAnotada');
+    for (const block of slide.blocks) {
+      switch (block.type) {
+        case 'objeto3d':
+          pedirComponente(Objeto3dLoader, 'Objeto3d');
+          break;
+        case 'cena3d':
+          pedirComponente(Cena3dLoader, 'Cena3d');
+          break;
+        case 'movimento':
+          if (block.data.motor === 'formas3d') pedirComponente(Cena3dLoader, 'Cena3d');
+          else pedirComponente(MovimentoLoader, 'Movimento');
+          break;
+        case 'artigo':
+          pedirComponente(ArtigoLoader, 'Artigo');
+          break;
+        case 'grafos':
+          pedirComponente(GrafosLoader, 'Grafos');
+          break;
+        case 'dinamico':
+          pedirComponente(FundoDinamicoLoader, 'FundoDinamico');
+          break;
+        case 'comparacao':
+          pedirComponente(ComparacaoLoader, 'Comparacao');
+          break;
+        case 'dispositivo':
+          pedirComponente(DispositivoLoader, 'Dispositivo');
+          break;
+        case 'timeline':
+          pedirComponente(TimelineLoader, 'Timeline');
+          break;
+        case 'formas':
+          pedirComponente(FormasLoader, 'Formas');
+          break;
+        case 'vazado':
+          pedirComponente(VazadoLoader, 'Vazado');
+          break;
+        case 'video':
+          pedirComponente(VideoBlocoLoader, 'VideoBloco');
+          break;
+        case 'relogio':
+          pedirComponente(RelogioBlocoLoader, 'RelogioBloco');
+          break;
+        case 'atividade':
+          pedirComponente(AtividadeBlocoLoader, 'AtividadeBloco');
+          break;
+        case 'figura':
+          if (block.data.curvasExtraidas?.traces?.length)
+            pedirComponente(GraficoCurvasPlotlyLoader, 'GraficoCurvasPlotly');
+          break;
+        case 'texto':
+          if (autoEmbed.ativo && detectarUrlSolta(block.data.texto)?.tipo === 'video')
+            pedirComponente(VideoBlocoLoader, 'VideoBloco');
+          break;
+      }
+    }
   });
 
   function salvarCampoInline(element: HTMLElement) {
@@ -1175,7 +1230,9 @@
                 <img src={urlEmbutida.url} alt={urlEmbutida.alt} loading={imageLoading} decoding="async" />
               </figure>
             {:else if urlEmbutida?.tipo === 'video'}
-              <VideoBloco dados={{ url: urlEmbutida.url }} editavel={false} idioma={idioma.atual} />
+              {#if VideoBlocoLoader.componente}{@const VideoBloco = VideoBlocoLoader.componente}
+                <VideoBloco dados={{ url: urlEmbutida.url }} editavel={false} idioma={idioma.atual} />
+              {/if}
             {:else if presentation && hasMorphEquation}
               {#each groupTextMorphSegments(morphSegments) as segment (segment.key)}
                 {#if segment.type === 'equation'}
@@ -1286,7 +1343,7 @@
               : Math.min(eventoTimeline, Math.max(0, block.data.eventos.length - 1))}
           {@const posicao = fixado ?? etapa}
           <section {...blockAttributes(block)} data-timeline-grow={blocoCresce(block) || undefined}>
-            {#if temArea(block)}
+            {#if temArea(block) && TimelineLoader.componente}{@const Timeline = TimelineLoader.componente}
               <Timeline
                 dados={inteira
                   ? {
@@ -1319,7 +1376,7 @@
           </section>
         {:else if block.type === 'formas'}
           <section {...blockAttributes(block)}>
-            {#if temArea(block)}
+            {#if temArea(block) && FormasLoader.componente}{@const Formas = FormasLoader.componente}
               <Formas
                 dados={block.data}
                 etapa={etapaFormas(block)}
@@ -1333,18 +1390,20 @@
           <section {...blockAttributes(block)}>
             {#if temArea(block)}
               {#if block.data.motor === 'formas3d'}
-                <Cena3d
-                  dados={compilarMovimento3d(block.data)}
-                  {projeto}
-                  etapa={Math.max(0, Math.min(block.data.passos - 1, passosRevelados(block.id)))}
-                  estatico={ariaHidden ||
-                    Boolean(swap) ||
-                    Boolean(presentation && (presentation.mode === 'static' || presentation.active === false))}
-                  apresentacao={Boolean(
-                    presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
-                  )}
-                />
-              {:else}
+                {#if Cena3dLoader.componente}{@const Cena3d = Cena3dLoader.componente}
+                  <Cena3d
+                    dados={compilarMovimento3d(block.data)}
+                    {projeto}
+                    etapa={Math.max(0, Math.min(block.data.passos - 1, passosRevelados(block.id)))}
+                    estatico={ariaHidden ||
+                      Boolean(swap) ||
+                      Boolean(presentation && (presentation.mode === 'static' || presentation.active === false))}
+                    apresentacao={Boolean(
+                      presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
+                    )}
+                  />
+                {/if}
+              {:else if MovimentoLoader.componente}{@const Movimento = MovimentoLoader.componente}
                 <Movimento
                   dados={block.data}
                   controles={!ariaHidden && !swap && presentation?.mode !== 'static'}
@@ -1358,7 +1417,7 @@
           </section>
         {:else if block.type === 'grafos'}
           <section {...blockAttributes(block)}>
-            {#if temArea(block)}
+            {#if temArea(block) && GrafosLoader.componente}{@const Grafos = GrafosLoader.componente}
               <Grafos
                 dados={block.data}
                 {projeto}
@@ -1375,7 +1434,7 @@
           </section>
         {:else if block.type === 'cena3d'}
           <section {...blockAttributes(block)} data-cena3d-grow={blocoCresce(block) || undefined}>
-            {#if temArea(block)}
+            {#if temArea(block) && Cena3dLoader.componente}{@const Cena3d = Cena3dLoader.componente}
               <Cena3d
                 dados={block.data}
                 {projeto}
@@ -1392,7 +1451,7 @@
           </section>
         {:else if block.type === 'artigo'}
           <section {...blockAttributes(block)} data-artigo-grow={blocoCresce(block) || undefined}>
-            {#if temArea(block)}
+            {#if temArea(block) && ArtigoLoader.componente}{@const Artigo = ArtigoLoader.componente}
               <Artigo
                 dados={block.data}
                 {projeto}
@@ -1411,30 +1470,34 @@
           </section>
         {:else if block.type === 'video'}
           <section {...blockAttributes(block)}>
-            <VideoBloco
-              dados={block.data}
-              {projeto}
-              editavel={!presentation && !ariaHidden && !swap}
-              cresce={blocoCresce(block)}
-              idioma={idioma.atual}
-              onatualizar={(proximo) => {
-                const alvo = slide.blocks.find((b) => b.id === block.id && b.type === 'video');
-                if (alvo && alvo.type === 'video') alvo.data = proximo;
-              }}
-            />
+            {#if VideoBlocoLoader.componente}{@const VideoBloco = VideoBlocoLoader.componente}
+              <VideoBloco
+                dados={block.data}
+                {projeto}
+                editavel={!presentation && !ariaHidden && !swap}
+                cresce={blocoCresce(block)}
+                idioma={idioma.atual}
+                onatualizar={(proximo) => {
+                  const alvo = slide.blocks.find((b) => b.id === block.id && b.type === 'video');
+                  if (alvo && alvo.type === 'video') alvo.data = proximo;
+                }}
+              />
+            {/if}
           </section>
         {:else if block.type === 'relogio'}
           <section {...blockAttributes(block)}>
-            <RelogioBloco
-              dados={block.data}
-              interativo={!ariaHidden && !swap}
-              idioma={idioma.atual}
-              cresce={blocoCresce(block)}
-            />
+            {#if RelogioBlocoLoader.componente}{@const RelogioBloco = RelogioBlocoLoader.componente}
+              <RelogioBloco
+                dados={block.data}
+                interativo={!ariaHidden && !swap}
+                idioma={idioma.atual}
+                cresce={blocoCresce(block)}
+              />
+            {/if}
           </section>
         {:else if block.type === 'comparacao'}
           <section {...blockAttributes(block)} data-comparison-grow={blocoCresce(block) || undefined}>
-            {#if temArea(block)}<Comparacao
+            {#if temArea(block) && ComparacaoLoader.componente}{@const Comparacao = ComparacaoLoader.componente}<Comparacao
                 dados={block.data}
                 {projeto}
                 {imageLoading}
@@ -1451,7 +1514,7 @@
           </section>
         {:else if block.type === 'vazado'}
           <section {...blockAttributes(block)}>
-            {#if temArea(block)}<Vazado
+            {#if temArea(block) && VazadoLoader.componente}{@const Vazado = VazadoLoader.componente}<Vazado
                 dados={block.data}
                 {projeto}
                 {imageLoading}
@@ -1465,7 +1528,7 @@
           </section>
         {:else if block.type === 'objeto3d'}
           <section {...blockAttributes(block)} data-object3d-grow={blocoCresce(block) || undefined}>
-            {#if temArea(block)}<Objeto3d
+            {#if temArea(block) && Objeto3dLoader.componente}{@const Objeto3d = Objeto3dLoader.componente}<Objeto3d
                 dados={block.data}
                 {projeto}
                 estatico={ariaHidden ||
@@ -1480,7 +1543,7 @@
           </section>
         {:else if block.type === 'dispositivo'}
           <section {...blockAttributes(block)} data-device-grow={blocoCresce(block) || undefined}>
-            {#if temArea(block)}<Dispositivo
+            {#if temArea(block) && DispositivoLoader.componente}{@const Dispositivo = DispositivoLoader.componente}<Dispositivo
                 dados={block.data}
                 {projeto}
                 estatico={ariaHidden || Boolean(swap) || (!presentation && selected !== block.id)}
@@ -1501,7 +1564,7 @@
               conteudo: JSON.stringify([block, slide.contentScale, editMode, progressoDaAtividade?.summary]),
             }}
           >
-            {#if temArea(block)}
+            {#if temArea(block) && AtividadeBlocoLoader.componente}{@const AtividadeBloco = AtividadeBlocoLoader.componente}
               <AtividadeBloco
                 dados={block.data}
                 progresso={progressoDaAtividade}
@@ -1523,7 +1586,7 @@
           </section>
         {:else if block.type === 'dinamico'}
           <section {...blockAttributes(block)}>
-            {#if temArea(block)}{#snippet campoDinamico(
+            {#if temArea(block) && FundoDinamicoLoader.componente}{@const FundoDinamico = FundoDinamicoLoader.componente}{#snippet campoDinamico(
                 field: 'titulo' | 'subtitulo',
                 valor: string,
               )}{@render textField(block.id, field, valor, false)}{/snippet}
@@ -1647,10 +1710,12 @@
               </div>
             {:else if block.data.curvasExtraidas?.traces?.length}
               <div class="figure-media" {...fragmentAttributes(block.id, 'image:0')}>
-                <GraficoCurvasPlotly
-                  dados={block.data.curvasExtraidas}
-                  interativo={Boolean(presentation) || !ariaHidden}
-                />
+                {#if GraficoCurvasPlotlyLoader.componente}{@const GraficoCurvasPlotly = GraficoCurvasPlotlyLoader.componente}
+                  <GraficoCurvasPlotly
+                    dados={block.data.curvasExtraidas}
+                    interativo={Boolean(presentation) || !ariaHidden}
+                  />
+                {/if}
               </div>
             {:else if semImagem}
               <div class="figure-media figure-media--vazia" {...fragmentAttributes(block.id, 'image:0')}>
