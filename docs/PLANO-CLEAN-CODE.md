@@ -72,7 +72,7 @@ Substituir despachantes monolíticos por mapas tipados `Record<BlockType, Handle
   - Trocar o switch/if-else gigante de 25 ramos por `Record<BlockType, SerializadorBloco>` dividido em módulos por família em `src/lib/markdown/serializadores/` (texto/estrutura, mídia/figura, código/tabela, matemática/ciência/3D).
   - Preservar saída byte-a-byte idêntica. Validar com `scripts/markdown-editor-avancado.test.mjs`, `scripts/markdown-ao-vivo.test.mjs` e demais testes de markdown/round-trip.
 
-- [ ] **3.2 — Decompor `mesclarDadosBlocoLimpo()` (278L, 22 ramos) em `src/lib/markdown/reconciliar.ts` (904L)**
+- [x] **3.2 — Decompor `mesclarDadosBlocoLimpo()` (278L, 22 ramos) em `src/lib/markdown/reconciliar.ts` (904L)**
   - Aplicar o mesmo padrão de mapa tipado `Record<BlockType, MescladorBloco>` com helpers compartilhados para campos comuns.
   - Validar com os mesmos testes de markdown/reconciliação.
 
