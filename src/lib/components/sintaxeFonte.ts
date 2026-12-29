@@ -346,133 +346,216 @@ function destacarInlineMarkdown(texto: string): string {
   return out;
 }
 
+interface CacheLinhaMarkdown {
+  html: string;
+  diretiva: string | null;
+  cerca: { marca: string; lang: string } | null;
+  math: boolean;
+}
+
+const LIMITE_CACHE_LINHA_MD = 4000;
+const cacheLinhaMarkdown = new Map<string, CacheLinhaMarkdown>();
+
+function destacarLinhaMarkdownNuwell(
+  linha: string,
+  diretivaAtiva: string | null,
+  cercaAtiva: { marca: string; lang: string } | null,
+  mathAtiva: boolean,
+): CacheLinhaMarkdown {
+  const t = linha.trim();
+
+  // 1. Dentro de bloco cercado ``` ou ~~~
+  if (cercaAtiva) {
+    if (t.startsWith(cercaAtiva.marca) && t.replace(new RegExp(`^${cercaAtiva.marca[0]}+`), '').trim() === '') {
+      return {
+        html: `<span class="syn-fence">${escaparHtml(linha)}</span>`,
+        diretiva: diretivaAtiva,
+        cerca: null,
+        math: mathAtiva,
+      };
+    }
+    const html =
+      cercaAtiva.lang === 'json' || cercaAtiva.lang === 'ndjson'
+        ? destacarJsonLinha(linha)
+        : `<span class="syn-code">${escaparHtml(linha)}</span>`;
+    return { html, diretiva: diretivaAtiva, cerca: cercaAtiva, math: mathAtiva };
+  }
+
+  // Abertura de bloco cercado ```lang
+  const mCerca = /^(\s*)(`{3,}|~{3,})(.*)$/.exec(linha);
+  if (mCerca) {
+    const lang = mCerca[3]!.trim().toLowerCase().split(/\s+/)[0] ?? '';
+    return {
+      html: `${escaparHtml(mCerca[1]!)}<span class="syn-fence">${escaparHtml(mCerca[2]!)}${escaparHtml(mCerca[3]!)}</span>`,
+      diretiva: diretivaAtiva,
+      cerca: { marca: mCerca[2]!, lang },
+      math: mathAtiva,
+    };
+  }
+
+  // 2. Bloco matemático $$
+  if (mathAtiva) {
+    return {
+      html: `<span class="syn-math">${escaparHtml(linha)}</span>`,
+      diretiva: diretivaAtiva,
+      cerca: null,
+      math: !t.endsWith('$$'),
+    };
+  }
+  if (t.startsWith('$$')) {
+    return {
+      html: `<span class="syn-math">${escaparHtml(linha)}</span>`,
+      diretiva: diretivaAtiva,
+      cerca: null,
+      math: !(t.length >= 4 && t.endsWith('$$')),
+    };
+  }
+
+  // 3. Fechamento de diretiva nuwell :::
+  if (/^:::\s*(?:end)?\s*$/i.test(t)) {
+    return {
+      html: `<span class="syn-directive">${escaparHtml(linha)}</span>`,
+      diretiva: null,
+      cerca: null,
+      math: false,
+    };
+  }
+
+  // 4. Abertura de diretiva nuwell :::tipo #id resto
+  const mDir = /^(\s*)(:::\s*(?:(?:bloco|block)\s+)?[a-zA-ZÀ-ÿ0-9_-]+)(.*)$/i.exec(linha);
+  if (mDir) {
+    const nome = mDir[2]!.replace(/^:::\s*(?:(?:bloco|block)\s+)?/i, '').toLowerCase();
+    const resto = mDir[3]!;
+    let restoHtml = '';
+    let last = 0;
+    const reId = /(#[a-z][a-z0-9-]*|\bs\d{7}\b)/gi;
+    let match: RegExpExecArray | null;
+    while ((match = reId.exec(resto)) !== null) {
+      if (match.index > last)
+        restoHtml += `<span class="syn-env">${escaparHtml(resto.slice(last, match.index))}</span>`;
+      restoHtml += `<span class="syn-id">${escaparHtml(match[0])}</span>`;
+      last = match.index + match[0].length;
+    }
+    if (last < resto.length) restoHtml += `<span class="syn-env">${escaparHtml(resto.slice(last))}</span>`;
+    return {
+      html: `${escaparHtml(mDir[1]!)}<span class="syn-directive">${escaparHtml(mDir[2]!)}</span>${restoHtml}`,
+      diretiva: nome,
+      cerca: null,
+      math: false,
+    };
+  }
+
+  // 5. Dentro de diretiva nuwell
+  if (diretivaAtiva) {
+    // Eventos da timeline: `- 1961 | Título | Texto`
+    if (diretivaAtiva === 'timeline' || diretivaAtiva === 'linha-do-tempo') {
+      const mTl = /^(\s*)([-*]\s+)(.+)$/.exec(linha);
+      if (mTl && mTl[3]!.includes('|')) {
+        const partes = mTl[3]!.split('|');
+        const formatadas = partes.map((parte, idx) => {
+          if (idx === 0) return `<span class="syn-env">${escaparHtml(parte)}</span>`;
+          if (idx === 1) return `<span class="syn-heading">${destacarInlineMarkdown(parte)}</span>`;
+          return destacarInlineMarkdown(parte);
+        });
+        return {
+          html: `${escaparHtml(mTl[1]!)}<span class="syn-punct">${escaparHtml(mTl[2]!)}</span>${formatadas.join('<span class="syn-directive">|</span>')}`,
+          diretiva: diretivaAtiva,
+          cerca: null,
+          math: false,
+        };
+      }
+    }
+    // Linhas chave: valor dentro de diretivas (layout:, categoria:, estilo:, corFundo:, etc.)
+    const mKv = /^(\s*)([a-zA-ZÀ-ÿ][a-zA-ZÀ-ÿ0-9_-]{0,36})(:)(\s*)(.*)$/.exec(linha);
+    if (mKv) {
+      return {
+        html: `${escaparHtml(mKv[1]!)}<span class="syn-key">${escaparHtml(mKv[2]!)}</span><span class="syn-punct">${escaparHtml(mKv[3]!)}</span>${escaparHtml(mKv[4]!)}<span class="syn-str">${escaparHtml(mKv[5]!)}</span>`,
+        diretiva: diretivaAtiva,
+        cerca: null,
+        math: false,
+      };
+    }
+    return { html: destacarInlineMarkdown(linha), diretiva: diretivaAtiva, cerca: null, math: false };
+  }
+
+  // 6. Separador de slides --- ou --
+  if (/^(?:---|--)\s*$/.test(t)) {
+    return { html: `<span class="syn-sep">${escaparHtml(linha)}</span>`, diretiva: null, cerca: null, math: false };
+  }
+
+  // 7. Títulos Markdown # / ## / ###
+  const mHead = /^(\s*)(#{1,6}\s+)(.*)$/.exec(linha);
+  if (mHead) {
+    return {
+      html: `${escaparHtml(mHead[1]!)}<span class="syn-directive">${escaparHtml(mHead[2]!)}</span><span class="syn-heading">${destacarInlineMarkdown(mHead[3]!)}</span>`,
+      diretiva: null,
+      cerca: null,
+      math: false,
+    };
+  }
+
+  // 8. Citação >
+  const mQuote = /^(\s*)(>\s?)(.*)$/.exec(linha);
+  if (mQuote) {
+    return {
+      html: `${escaparHtml(mQuote[1]!)}<span class="syn-punct">${escaparHtml(mQuote[2]!)}</span><span class="syn-quote">${destacarInlineMarkdown(mQuote[3]!)}</span>`,
+      diretiva: null,
+      cerca: null,
+      math: false,
+    };
+  }
+
+  // 9. Tabela Markdown | a | b |
+  if (t.startsWith('|') && t.includes('|', 1)) {
+    return {
+      html: linha
+        .split('|')
+        .map((c) => destacarInlineMarkdown(c))
+        .join('<span class="syn-directive">|</span>'),
+      diretiva: null,
+      cerca: null,
+      math: false,
+    };
+  }
+
+  // 10. Itens de lista
+  const mList = /^(\s*)([-*+]|\d+\.)(\s+)(.*)$/.exec(linha);
+  if (mList) {
+    return {
+      html: `${escaparHtml(mList[1]!)}<span class="syn-punct">${escaparHtml(mList[2]!)}</span>${escaparHtml(mList[3]!)}${destacarInlineMarkdown(mList[4]!)}`,
+      diretiva: null,
+      cerca: null,
+      math: false,
+    };
+  }
+
+  return { html: destacarInlineMarkdown(linha), diretiva: null, cerca: null, math: false };
+}
+
 export function destacarMarkdownNuwell(texto: string, faixaAtiva?: FaixaLinhasAtiva | null): string {
   const linhas = texto.split('\n');
   let diretivaAtiva: string | null = null;
   let cercaAtiva: { marca: string; lang: string } | null = null;
   let mathAtiva = false;
 
-  const saida = linhas.map((linha) => {
-    const t = linha.trim();
-
-    // 1. Dentro de bloco cercado ``` ou ~~~
-    if (cercaAtiva) {
-      if (t.startsWith(cercaAtiva.marca) && t.replace(new RegExp(`^${cercaAtiva.marca[0]}+`), '').trim() === '') {
-        cercaAtiva = null;
-        return `<span class="syn-fence">${escaparHtml(linha)}</span>`;
+  const saida = new Array<string>(linhas.length);
+  for (let i = 0; i < linhas.length; i++) {
+    const linha = linhas[i]!;
+    const chave = `${diretivaAtiva ?? ''}\0${cercaAtiva?.marca ?? ''}\0${cercaAtiva?.lang ?? ''}\0${mathAtiva ? 1 : 0}\0${linha}`;
+    let resultado = cacheLinhaMarkdown.get(chave);
+    if (!resultado) {
+      resultado = destacarLinhaMarkdownNuwell(linha, diretivaAtiva, cercaAtiva, mathAtiva);
+      if (cacheLinhaMarkdown.size >= LIMITE_CACHE_LINHA_MD) {
+        const maisAntiga = cacheLinhaMarkdown.keys().next().value;
+        if (maisAntiga !== undefined) cacheLinhaMarkdown.delete(maisAntiga);
       }
-      if (cercaAtiva.lang === 'json' || cercaAtiva.lang === 'ndjson') {
-        return destacarJsonLinha(linha);
-      }
-      return `<span class="syn-code">${escaparHtml(linha)}</span>`;
+      cacheLinhaMarkdown.set(chave, resultado);
     }
-
-    // Abertura de bloco cercado ```lang
-    const mCerca = /^(\s*)(`{3,}|~{3,})(.*)$/.exec(linha);
-    if (mCerca) {
-      const lang = mCerca[3]!.trim().toLowerCase().split(/\s+/)[0] ?? '';
-      cercaAtiva = { marca: mCerca[2]!, lang };
-      return `${escaparHtml(mCerca[1]!)}<span class="syn-fence">${escaparHtml(mCerca[2]!)}${escaparHtml(mCerca[3]!)}</span>`;
-    }
-
-    // 2. Bloco matemático $$
-    if (mathAtiva) {
-      if (t.endsWith('$$')) mathAtiva = false;
-      return `<span class="syn-math">${escaparHtml(linha)}</span>`;
-    }
-    if (t.startsWith('$$')) {
-      if (!(t.length >= 4 && t.endsWith('$$'))) mathAtiva = true;
-      return `<span class="syn-math">${escaparHtml(linha)}</span>`;
-    }
-
-    // 3. Fechamento de diretiva nuwell :::
-    if (/^:::\s*(?:end)?\s*$/i.test(t)) {
-      diretivaAtiva = null;
-      return `<span class="syn-directive">${escaparHtml(linha)}</span>`;
-    }
-
-    // 4. Abertura de diretiva nuwell :::tipo #id resto
-    const mDir = /^(\s*)(:::\s*(?:(?:bloco|block)\s+)?[a-zA-ZÀ-ÿ0-9_-]+)(.*)$/i.exec(linha);
-    if (mDir) {
-      const nome = mDir[2]!.replace(/^:::\s*(?:(?:bloco|block)\s+)?/i, '').toLowerCase();
-      diretivaAtiva = nome;
-      const resto = mDir[3]!;
-      const restoDestacado = resto.replace(
-        /(#[a-z][a-z0-9-]*|\bs\d{7}\b)/gi,
-        (m) => `<span class="syn-id">${escaparHtml(m)}</span>`,
-      );
-      // Escapa partes não-capturadas do resto
-      let restoHtml = '';
-      let last = 0;
-      const reId = /(#[a-z][a-z0-9-]*|\bs\d{7}\b)/gi;
-      let match: RegExpExecArray | null;
-      while ((match = reId.exec(resto)) !== null) {
-        if (match.index > last)
-          restoHtml += `<span class="syn-env">${escaparHtml(resto.slice(last, match.index))}</span>`;
-        restoHtml += `<span class="syn-id">${escaparHtml(match[0])}</span>`;
-        last = match.index + match[0].length;
-      }
-      if (last < resto.length) restoHtml += `<span class="syn-env">${escaparHtml(resto.slice(last))}</span>`;
-      void restoDestacado;
-      return `${escaparHtml(mDir[1]!)}<span class="syn-directive">${escaparHtml(mDir[2]!)}</span>${restoHtml}`;
-    }
-
-    // 5. Dentro de diretiva nuwell
-    if (diretivaAtiva) {
-      // Eventos da timeline: `- 1961 | Título | Texto`
-      if (diretivaAtiva === 'timeline' || diretivaAtiva === 'linha-do-tempo') {
-        const mTl = /^(\s*)([-*]\s+)(.+)$/.exec(linha);
-        if (mTl && mTl[3]!.includes('|')) {
-          const partes = mTl[3]!.split('|');
-          const formatadas = partes.map((parte, idx) => {
-            if (idx === 0) return `<span class="syn-env">${escaparHtml(parte)}</span>`;
-            if (idx === 1) return `<span class="syn-heading">${destacarInlineMarkdown(parte)}</span>`;
-            return destacarInlineMarkdown(parte);
-          });
-          return `${escaparHtml(mTl[1]!)}<span class="syn-punct">${escaparHtml(mTl[2]!)}</span>${formatadas.join('<span class="syn-directive">|</span>')}`;
-        }
-      }
-      // Linhas chave: valor dentro de diretivas (layout:, categoria:, estilo:, corFundo:, etc.)
-      const mKv = /^(\s*)([a-zA-ZÀ-ÿ][a-zA-ZÀ-ÿ0-9_-]{0,36})(:)(\s*)(.*)$/.exec(linha);
-      if (mKv) {
-        return `${escaparHtml(mKv[1]!)}<span class="syn-key">${escaparHtml(mKv[2]!)}</span><span class="syn-punct">${escaparHtml(mKv[3]!)}</span>${escaparHtml(mKv[4]!)}<span class="syn-str">${escaparHtml(mKv[5]!)}</span>`;
-      }
-      return destacarInlineMarkdown(linha);
-    }
-
-    // 6. Separador de slides --- ou --
-    if (/^(?:---|--)\s*$/.test(t)) {
-      return `<span class="syn-sep">${escaparHtml(linha)}</span>`;
-    }
-
-    // 7. Títulos Markdown # / ## / ###
-    const mHead = /^(\s*)(#{1,6}\s+)(.*)$/.exec(linha);
-    if (mHead) {
-      return `${escaparHtml(mHead[1]!)}<span class="syn-directive">${escaparHtml(mHead[2]!)}</span><span class="syn-heading">${destacarInlineMarkdown(mHead[3]!)}</span>`;
-    }
-
-    // 8. Citação >
-    const mQuote = /^(\s*)(>\s?)(.*)$/.exec(linha);
-    if (mQuote) {
-      return `${escaparHtml(mQuote[1]!)}<span class="syn-punct">${escaparHtml(mQuote[2]!)}</span><span class="syn-quote">${destacarInlineMarkdown(mQuote[3]!)}</span>`;
-    }
-
-    // 9. Tabela Markdown | a | b |
-    if (t.startsWith('|') && t.includes('|', 1)) {
-      return linha
-        .split('|')
-        .map((c) => destacarInlineMarkdown(c))
-        .join('<span class="syn-directive">|</span>');
-    }
-
-    // 10. Itens de lista
-    const mList = /^(\s*)([-*+]|\d+\.)(\s+)(.*)$/.exec(linha);
-    if (mList) {
-      return `${escaparHtml(mList[1]!)}<span class="syn-punct">${escaparHtml(mList[2]!)}</span>${escaparHtml(mList[3]!)}${destacarInlineMarkdown(mList[4]!)}`;
-    }
-
-    return destacarInlineMarkdown(linha);
-  });
+    diretivaAtiva = resultado.diretiva;
+    cercaAtiva = resultado.cerca;
+    mathAtiva = resultado.math;
+    saida[i] = resultado.html;
+  }
 
   return aplicarFocoLinhas(saida, faixaAtiva);
 }

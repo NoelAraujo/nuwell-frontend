@@ -36,6 +36,7 @@
   import { pastaLocal } from '../projetos/pastaLocal.svelte';
   import { baixarImagemProjeto, salvarImagemProjeto } from '../projetos/api';
   import { ordemDeLeitura, type DirecaoInsercao } from '../deck/grade';
+  import { titleText } from '../data/slides';
   import { moverEntreSlides, reordenar } from '../deck/mover';
   import { editor } from '../state/editor.svelte';
   import { estadoEstudio } from '../state/editorStudio.svelte';
@@ -385,13 +386,13 @@
   const indiceDe = (id: number) => editor.slides.findIndex((slide) => slide.id === id);
   const fotografia = () => $state.snapshot(editor.slides) as Slide[];
 
-  /** O que a árvore desenha, por slide. Congela durante o arrasto (ver o comentário do topo). */
-  let arvore = $state(new Map<number, NoDeSlide>());
-  $effect(() => {
-    if (!aberta) return;
-    const nos = new Map(editor.slides.map((slide) => [slide.id, noDoSlide(slide, nomeDoTipo)]));
-    if (!arrastando) arvore = nos;
-  });
+  /** Fotografia congelada apenas durante o arrasto (ver o comentário do topo).
+   * Fora do arrasto cada slide calcula o próprio resumo sob demanda: slides fechados
+   * não percorrem a grade nem todos os blocos do deck a cada tecla digitada. */
+  let arvoreCongelada = $state.raw<Map<number, NoDeSlide> | null>(null);
+  function congelarArvore() {
+    arvoreCongelada = new Map(editor.slides.map((slide) => [slide.id, noDoSlide(slide, nomeDoTipo)]));
+  }
 
   // --- Abrir e fechar --------------------------------------------------------
 
@@ -1265,6 +1266,7 @@
             tocados: new Set(),
             resultado: null,
           };
+          congelarArvore();
           abrirTudoAte(event.item);
           arrastando = 'bloco';
           editor.highlight = null;
@@ -1284,6 +1286,7 @@
           marcarAlvo(null);
           editor.dragBlock = null;
           gesto = null;
+          arvoreCongelada = null;
           arrastando = null;
           soltou();
           // Soltou DE VERDADE: a árvore fica aberta e o bloco pisca; quem fecha é o
@@ -1311,6 +1314,7 @@
       draggable: '.estrutura-slide',
       handle: '.estrutura-slide-topo > .estrutura-linha',
       onStart: () => {
+        congelarArvore();
         arrastando = 'slide';
         hover.clear();
         editor.highlight = null;
@@ -1320,6 +1324,7 @@
         const para = event.newDraggableIndex ?? event.newIndex ?? 0;
         devolver(event.item, lista, de);
         terminar();
+        arvoreCongelada = null;
         arrastando = null;
         if (de === para) return;
         const id = Number(event.item.dataset.slide);
@@ -1644,7 +1649,8 @@
       {@attach arrastarSlides}
     >
       {#each editor.slides as slide, i (slide.id)}
-        {@const no = arvore.get(slide.id)}
+        {@const noCongelado = arvoreCongelada?.get(slide.id)}
+        {@const tituloSlide = noCongelado ? noCongelado.titulo : titleText(slide)}
         <li
           class="estrutura-slide"
           class:aberto={aberto(slide)}
@@ -1675,7 +1681,7 @@
               onkeydown={(event) => teclaNoSlide(event, slide)}
             >
               <span class="ord">{String(i + 1).padStart(2, '0')}</span>
-              <span class="rot"><b>{no?.titulo}</b> <span>{nomeDoLayout(slide)}</span></span>
+              <span class="rot"><b>{tituloSlide}</b> <span>{nomeDoLayout(slide)}</span></span>
             </button>
             <button
               type="button"
@@ -1740,6 +1746,7 @@
           <div class="filhos">
             <div>
               {#if aberto(slide) || assentando}
+              {@const no = noCongelado ?? noDoSlide(slide, nomeDoTipo)}
               <ol
                 class="estrutura-blocos"
                 data-slide={slide.id}

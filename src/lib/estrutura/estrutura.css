@@ -333,6 +333,11 @@
   border: 1px solid transparent;
   border-radius: var(--radius-md);
 }
+/* Em decks longos (50–200+ slides), pula layout/paint das linhas recolhidas fora da viewport. */
+.estrutura-slides:not(.arrastando-slides):not(.arrastando-blocos) > .estrutura-slide:not(.aberto) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 38px;
+}
 .estrutura-slide.atual {
   background: color-mix(in srgb, var(--selected) 70%, transparent);
   border-color: var(--line);
