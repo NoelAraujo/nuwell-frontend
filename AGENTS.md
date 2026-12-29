@@ -41,3 +41,7 @@ Paralelismo autorizado pelo usuário (2026-11-15): `TEST_CONCURRENCY=2 npm test 
 
 - **`src/styles/base.css`** aplica globalmente `button { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); min-height: 32px; }`. Por isso, **todo item de menu contextual, dropdown ou lista feito com `<button>` precisa declarar explicitamente `display: flex; justify-content: flex-start; text-align: left;`** (e `span { flex: 1; text-align: left; }`), além de resetar `border: 0` e `min-height` quando necessário — usar apenas `text-align: left` **não funciona** porque `justify-content: center` continua centralizando o conteúdo do flex.
 - **`src/lib/blocos/titulo/titulo.css`** aplica `.titulo-editor svg { width: 18px; height: 18px; }` a todo `<svg>` dentro do modal do estúdio (`BlockStudioDialog`). SVGs de gráficos ou ilustrações dentro do estúdio precisam definir `width`/`height` inline ou com seletor mais específico (`.titulo-editor ... svg`).
+
+## Build obrigatório após alterações no frontend
+
+- **Sempre rode `npm run build`** ao concluir alterações em arquivos servidos pelo frontend (`src/`, `index.html`, `public/`, `vendor/`, etc.). A aplicação costuma ser usada a partir de `dist/` (ex.: `npm run serve:local`), enquanto `npm run check` e `npm test` rodam sobre `src/` em modo dev e não atualizam `dist/`. Sem recompilar, o usuário continua vendo o bundle antigo no navegador.
