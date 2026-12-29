@@ -28,17 +28,14 @@
   import GrafosEstudio from './GrafosEstudio.svelte';
   import GrafosPalco from './grafos/GrafosPalco.svelte';
   import FormasControles from './formas/FormasControles.svelte';
+  import { validarBlocoDoEstudio } from './validacaoBloco';
   import FormasPalco from './formas/FormasPalco.svelte';
-  import { validarDadosGrafos } from '../blocos/grafos/modelo';
-  import { validarDadosFormas } from '../blocos/formas/modelo';
   import VideoEstudio from './video/VideoEstudio.svelte';
   import RelogioEstudio from './relogio/RelogioEstudio.svelte';
   import { BORDAS_JANELA, NOME_BORDA_JANELA, criarJanelaMonitor } from '../blocos/codigo/monitor/monitorJanela.svelte';
   import AtividadeEstudio from './atividade/AtividadeEstudio.svelte';
   import AtividadePreviaAluno from './atividade/AtividadePreviaAluno.svelte';
-  import { validarDadosAtividade } from '../blocos/atividade/modelo';
   import Timeline from '../blocos/timeline/Timeline.svelte';
-  import { validarDadosTimeline } from '../blocos/timeline/modelo';
   import { prepararAplicacaoReparticao, type PreviaReparticao } from '../blocos/timeline/repartir';
   import { uiComparacao } from './comparacao/ui.svelte';
   import { slugDoTitulo } from '../deck/projetos';
@@ -54,26 +51,21 @@
   import GaleriaObjeto3d from './objeto3d/GaleriaObjeto3d.svelte';
   import Objeto3d from '../blocos/objeto3d/Objeto3d.svelte';
   import { uiObjeto3d } from './objeto3d/ui.svelte';
-  import { validarDadosObjeto3d } from '../blocos/objeto3d/modelo';
   import { enviarAssetObjeto3d } from '../blocos/objeto3d/arquivos';
   import DispositivoEstudio from './dispositivo/DispositivoEstudio.svelte';
   import Dispositivo from '../blocos/dispositivo/Dispositivo.svelte';
   import { uiDispositivo } from './dispositivo/ui.svelte';
-  import { validarDadosDispositivo } from '../blocos/dispositivo/modelo';
   import { prepararImagemDispositivo } from '../blocos/dispositivo/assets';
   import { persistirAssetDispositivo } from '../blocos/dispositivo/arquivos';
   import DinamicoEstudio from './dinamico/DinamicoEstudio.svelte';
   import CodigoEstudio from './codigo/CodigoEstudio.svelte';
-  import { validarDadosDinamico } from '../blocos/dinamico/modelo';
   import FundoDinamico from '../blocos/dinamico/FundoDinamico.svelte';
   import VazadoEstudio from './vazado/VazadoEstudio.svelte';
   import Vazado from '../blocos/vazado/Vazado.svelte';
-  import { validarDadosVazado } from '../blocos/vazado/modelo';
   import type { ResultadoContrasteVazado } from '../blocos/vazado/contraste';
   import ArtigoEstudio from './artigo/ArtigoEstudio.svelte';
   import ArtigoPalco from './artigo/ArtigoPalco.svelte';
   import { uiArtigo } from './artigo/ui.svelte';
-  import { validarDadosArtigo } from '../blocos/artigo/modelo';
   import type EquacaoPreviaComponent from './equacao/EquacaoPrevia.svelte';
   import type EquacaoControlesComponent from './equacao/EquacaoControles.svelte';
   import type Formas3dJanelaComponent from './cena3d/Formas3dJanela.svelte';
@@ -409,6 +401,71 @@
     return { ok: true };
   }
 
+  async function capturarPosterObjeto3d(alvo: Extract<NonNullable<typeof bloco>, { type: 'objeto3d' }>): Promise<boolean> {
+    if (!alvo.data.modelo.arquivo) return true;
+    const endereco = sessaoEstudio.endereco;
+    uiObjeto3d.aplicando = true;
+    uiObjeto3d.erro = '';
+    try {
+      if (!uiObjeto3d.controle) throw new Error('Aguarde a prévia do modelo antes de aplicar.');
+      const celula = celulaVisivelDoBloco(alvo.id);
+      const rect = celula?.getBoundingClientRect();
+      const blob = await uiObjeto3d.controle.capturar(rect?.height ? rect.width / rect.height : undefined);
+      if (sessaoEstudio.endereco !== endereco) return false;
+      const imagem = await enviarAssetObjeto3d(projetoAtual, 'imagens', blob);
+      if (sessaoEstudio.endereco !== endereco) return false;
+      const bitmap = await createImageBitmap(blob);
+      const proporcao = bitmap.width / bitmap.height;
+      bitmap.close();
+      sessaoEstudio.atualizarDados({ poster: { imagem, proporcao } });
+      return true;
+    } catch (e) {
+      uiObjeto3d.erro = e instanceof Error ? e.message : String(e);
+      estadoEstudio.mensagem = uiObjeto3d.erro;
+      return false;
+    } finally {
+      uiObjeto3d.aplicando = false;
+    }
+  }
+
+  async function capturarPosterDispositivo(
+    alvo: Extract<NonNullable<typeof bloco>, { type: 'dispositivo' }>,
+  ): Promise<boolean> {
+    const endereco = sessaoEstudio.endereco;
+    const projetoDispositivo = projetoAtual;
+    const dadosDispositivo = JSON.parse(JSON.stringify(alvo.data)) as typeof alvo.data;
+    const atual = () => sessaoEstudio.endereco === endereco && projetoAtual === projetoDispositivo;
+    uiDispositivo.ocupado = true;
+    uiDispositivo.erro = '';
+    try {
+      if (!uiDispositivo.capturar) throw new Error('Aguarde a prévia antes de aplicar.');
+      const celula = celulaVisivelDoBloco(alvo.id);
+      const recipiente = alvo.data.sangria ? celula?.closest('.deck-slide') : celula;
+      const rect = recipiente?.getBoundingClientRect();
+      const blob = await uiDispositivo.capturar(rect && rect.height ? rect.width / rect.height : undefined);
+      if (!atual()) return false;
+      const preparado = await prepararImagemDispositivo(blob);
+      if (!atual()) return false;
+      const resultado = await persistirAssetDispositivo(
+        projetoDispositivo,
+        dadosDispositivo,
+        'poster',
+        preparado,
+        {},
+        preparado.largura / preparado.altura,
+      );
+      if (!atual()) return false;
+      sessaoEstudio.atualizarDados({ poster: resultado.dados.poster });
+      return true;
+    } catch (e) {
+      uiDispositivo.erro = e instanceof Error ? e.message : String(e);
+      estadoEstudio.mensagem = uiDispositivo.erro;
+      return false;
+    } finally {
+      uiDispositivo.ocupado = false;
+    }
+  }
+
   /** `fecharDepois`: "Aplicar e fechar" grava e fecha; "Aplicar" grava e segue ajustando. */
   async function aplicar(fecharDepois = false) {
     estadoEstudio.mensagem = '';
@@ -423,83 +480,6 @@
     if (ocupado) return;
     if (bloco?.type === 'objeto3d') {
       await tick(); // Confirma os campos sincronizados pelo último gesto antes de capturar o poster.
-      const erro = validarDadosObjeto3d(bloco.data);
-      if (erro) {
-        estadoEstudio.mensagem = erro;
-        return;
-      }
-      const credito = bloco.data.credito;
-      if (
-        bloco.data.modelo.arquivo &&
-        credito.exigeAtribuicao &&
-        (!credito.autor.trim() || !credito.licenca.trim() || !credito.fonte.trim())
-      ) {
-        estadoEstudio.mensagem = 'Preencha autor, licença e fonte do modelo.';
-        return;
-      }
-      if (bloco.data.modelo.arquivo) {
-        const endereco = sessaoEstudio.endereco;
-        uiObjeto3d.aplicando = true;
-        uiObjeto3d.erro = '';
-        try {
-          if (!uiObjeto3d.controle) throw new Error('Aguarde a prévia do modelo antes de aplicar.');
-          const celula = celulaVisivelDoBloco(bloco.id);
-          const rect = celula?.getBoundingClientRect();
-          const blob = await uiObjeto3d.controle.capturar(rect?.height ? rect.width / rect.height : undefined);
-          if (sessaoEstudio.endereco !== endereco) return;
-          const imagem = await enviarAssetObjeto3d(projetoAtual, 'imagens', blob);
-          if (sessaoEstudio.endereco !== endereco) return;
-          const bitmap = await createImageBitmap(blob);
-          const proporcao = bitmap.width / bitmap.height;
-          bitmap.close();
-          sessaoEstudio.atualizarDados({ poster: { imagem, proporcao } });
-        } catch (e) {
-          uiObjeto3d.erro = e instanceof Error ? e.message : String(e);
-          estadoEstudio.mensagem = uiObjeto3d.erro;
-          return;
-        } finally {
-          uiObjeto3d.aplicando = false;
-        }
-      }
-    }
-    if (bloco?.type === 'dispositivo') {
-      const erro = validarDadosDispositivo(bloco.data);
-      if (erro) {
-        estadoEstudio.mensagem = erro;
-        return;
-      }
-      const endereco = sessaoEstudio.endereco;
-      const projetoDispositivo = projetoAtual;
-      const dadosDispositivo = JSON.parse(JSON.stringify(bloco.data)) as typeof bloco.data;
-      const atual = () => sessaoEstudio.endereco === endereco && projetoAtual === projetoDispositivo;
-      uiDispositivo.ocupado = true;
-      uiDispositivo.erro = '';
-      try {
-        if (!uiDispositivo.capturar) throw new Error('Aguarde a prévia antes de aplicar.');
-        const celula = celulaVisivelDoBloco(bloco.id);
-        const alvo = bloco.data.sangria ? celula?.closest('.deck-slide') : celula;
-        const rect = alvo?.getBoundingClientRect();
-        const blob = await uiDispositivo.capturar(rect && rect.height ? rect.width / rect.height : undefined);
-        if (!atual()) return;
-        const preparado = await prepararImagemDispositivo(blob);
-        if (!atual()) return;
-        const resultado = await persistirAssetDispositivo(
-          projetoDispositivo,
-          dadosDispositivo,
-          'poster',
-          preparado,
-          {},
-          preparado.largura / preparado.altura,
-        );
-        if (!atual()) return;
-        sessaoEstudio.atualizarDados({ poster: resultado.dados.poster });
-      } catch (e) {
-        uiDispositivo.erro = e instanceof Error ? e.message : String(e);
-        estadoEstudio.mensagem = uiDispositivo.erro;
-        return;
-      } finally {
-        uiDispositivo.ocupado = false;
-      }
     }
     if (bloco?.type === 'comparacao') {
       const endereco = sessaoEstudio.endereco;
@@ -512,58 +492,16 @@
       fechar();
       return;
     }
+    const erroValidacao = validarBlocoDoEstudio(bloco);
+    if (erroValidacao) {
+      estadoEstudio.mensagem = erroValidacao;
+      return;
+    }
+    if (bloco?.type === 'objeto3d' && !(await capturarPosterObjeto3d(bloco))) return;
+    if (bloco?.type === 'dispositivo' && !(await capturarPosterDispositivo(bloco))) return;
     if (graficoAtivo && !uiEquacao.pronto) {
       estadoEstudio.mensagem = uiEquacao.erro || 'Aguarde a geração do gráfico antes de aplicar.';
       return;
-    }
-    if (bloco?.type === 'grafos') {
-      const erro = validarDadosGrafos(bloco.data);
-      if (erro) {
-        estadoEstudio.mensagem = erro;
-        return;
-      }
-    }
-    if (bloco?.type === 'formas') {
-      const erro = validarDadosFormas(bloco.data);
-      if (erro) {
-        estadoEstudio.mensagem = erro;
-        return;
-      }
-    }
-    if (bloco?.type === 'timeline') {
-      const erro = validarDadosTimeline(bloco.data);
-      if (erro) {
-        estadoEstudio.mensagem = erro;
-        return;
-      }
-    }
-    if (bloco?.type === 'atividade') {
-      const erro = validarDadosAtividade(bloco.data);
-      if (erro) {
-        estadoEstudio.mensagem = erro;
-        return;
-      }
-    }
-    if (bloco?.type === 'dinamico') {
-      const erro = validarDadosDinamico(bloco.data);
-      if (erro) {
-        estadoEstudio.mensagem = erro;
-        return;
-      }
-    }
-    if (bloco?.type === 'vazado') {
-      const erro = validarDadosVazado(bloco.data);
-      if (erro) {
-        estadoEstudio.mensagem = erro;
-        return;
-      }
-    }
-    if (bloco?.type === 'artigo') {
-      const erro = validarDadosArtigo(bloco.data);
-      if (erro) {
-        estadoEstudio.mensagem = erro;
-        return;
-      }
     }
     if (bloco?.type === 'equacao') acoesGrafico.atual?.guardarCamera();
     const resultado = sessaoEstudio.aplicar();

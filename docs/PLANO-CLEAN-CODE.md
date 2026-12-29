@@ -76,7 +76,7 @@ Substituir despachantes monolíticos por mapas tipados `Record<BlockType, Handle
   - Aplicar o mesmo padrão de mapa tipado `Record<BlockType, MescladorBloco>` com helpers compartilhados para campos comuns.
   - Validar com os mesmos testes de markdown/reconciliação.
 
-- [ ] **3.3 — Desacoplar `src/lib/block-studio/ferramentas.ts` (`renderizarFerramenta` 430L, 25 ramos) e `src/lib/block-studio/BlockStudioDialog.svelte` (1.550L, 81 imports)**
+- [x] **3.3 — Desacoplar `src/lib/block-studio/ferramentas.ts` (`renderizarFerramenta` 430L, 25 ramos) e `src/lib/block-studio/BlockStudioDialog.svelte` (1.550L, 81 imports)**
   - Quebrar `renderizarFerramenta()` em um registro tipado por tipo/categoria.
   - Em `BlockStudioDialog.svelte`, reduzir os 81 imports diretos via registro de editores/ferramentas e decompor `aplicar()` (~167L) em passos nomeados (validação, montagem do patch, persistência, fechamento).
   - Validar com `npm run check` e testes do estúdio de blocos.
