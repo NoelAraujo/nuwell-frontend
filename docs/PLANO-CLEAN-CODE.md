@@ -35,7 +35,7 @@
   - `BlockQuickPopovers.svelte` (584L) compartilha 67,6% (184 linhas) com `BlockTools.svelte`.
   - Verificar os dois scripts: migrar os testes para `BlockQuickPill.svelte` + `BlockQuickPopovers.svelte` (ou manter cobertura equivalente), remover `BlockTools.svelte` e validar os testes de barra/HMR.
 
-- [ ] **1.3 — Aposentar `ImportBeamerDialog.svelte` (1.289L)**
+- [x] **1.3 — Aposentar `ImportBeamerDialog.svelte` (1.289L)**
   - `src/lib/components/ImportBeamerDialog.svelte` não é importado em `src/`, apenas em `scripts/importacao-ui-browser.mjs`.
   - Confirmar se `DashboardDialogs.svelte` cobre 100% do fluxo de importação Beamer; se sim, migrar `scripts/importacao-ui-browser.mjs` para o fluxo atual (ou confirmar se o teste ainda é válido) e remover `ImportBeamerDialog.svelte`.
   - *Nota:* **não** remover `src/lib/components/WorkspacePreview.svelte` (247L) — é usado pelo harness `scripts/comparacao-render-browser.test.mjs`.
