@@ -15,7 +15,8 @@ test('dedução no estúdio: Enter cria passo e inserir após abre espaço', { t
     page.setDefaultTimeout(12000);
     await page.goto(editor.base + '/scripts/fixtures/deducao.html');
     await page.getByRole('switch', { name: 'Dedução animada' }).click();
-    const editar = page.getByRole('button', { name: 'Editar fórmula do passo 1' });
+    const centro = page.locator('.ded-previa');
+    const editar = centro.getByRole('button', { name: 'Editar fórmula do passo 1' });
     await editar.click();
     const formula = page.locator('textarea[data-formula]');
     await formula.fill('2x=6');
@@ -37,6 +38,14 @@ test('dedução no estúdio: Enter cria passo e inserir após abre espaço', { t
     assert.equal(await previa.innerText(), 'Clique 2 de 4');
     await editar.click();
     assert.equal(await previa.innerText(), 'Clique 1 de 4');
+    await editar.locator('[data-peca]').first().click();
+    assert.match(await formula.inputValue(), /\\alvo/);
+    await centro.getByRole('button', { name: 'Ver animação' }).click();
+    await centro.locator('.tela .deducao').waitFor();
+    await centro.getByRole('button', { name: 'Editar passos' }).click();
+    await centro.getByRole('button', { name: 'Mover passo 1' }).dragTo(centro.locator('.formula-passo').nth(1));
+    assert.equal(await centro.getByLabel('Justificativa do passo 2 para o 3').inputValue(), 'Dividir por dois');
+    assert.match(await formula.inputValue(), /\\alvo/);
   } finally {
     await browser?.close();
     await editor.fechar();

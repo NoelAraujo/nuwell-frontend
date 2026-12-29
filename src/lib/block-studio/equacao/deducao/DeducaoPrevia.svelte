@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { selecaoDeducao } from '../ui.svelte';
-  import { onDestroy, untrack } from 'svelte';
+  import DeducaoEditor from './DeducaoEditor.svelte';
+  import { onDestroy } from 'svelte';
   import { sessaoEstudio } from '../../sessao.svelte';
   import { equationFormatting } from '../../../math/equationFormatting';
   import Deducao from './Deducao.svelte';
@@ -31,40 +31,54 @@
     parar();
     quadro = Math.max(0, Math.min(total - 1, atual + passo));
   }
+  let animando = $state(false);
+  function mostrar(passo: number, nota = false) {
+    if (!deducao) return;
+    parar();
+    const quadros = quadrosDeducao(deducao);
+    const anotacao = quadros.findIndex((q) => q.passo === passo && q.fase !== 'limpa');
+    const inicio = quadros.findIndex((q) => q.passo >= passo);
+    if (nota && anotacao >= 0) quadro = anotacao;
+    else if (inicio < 0) quadro = quadros.length - 1;
+    else quadro = quadros[inicio]?.passo === passo ? inicio : Math.max(0, inicio - 1);
+  }
   $effect(() => {
-    const pedido = selecaoDeducao.atual;
-    if (compacto || !pedido) return;
-    untrack(() => {
-      if (!deducao) return;
-      parar();
-      const quadros = quadrosDeducao(deducao);
-      const nota = quadros.findIndex((q) => q.passo === pedido.passo && q.fase !== 'limpa');
-      // Fórmulas repetidas sem anotação podem compartilhar o quadro anterior.
-      const inicio = quadros.findIndex((q) => q.passo >= pedido.passo);
-      quadro =
-        pedido.nota && nota >= 0
-          ? nota
-          : inicio < 0
-            ? quadros.length - 1
-            : quadros[inicio]?.passo === pedido.passo
-              ? inicio
-              : Math.max(0, inicio - 1);
-    });
+    if (!deducao?.ativo) {
+      animando = false;
+      quadro = 0;
+      clearInterval(relogio);
+    }
   });
   onDestroy(parar);
 </script>
 
 {#if deducao?.ativo && compacto}
   <Deducao dados={deducao} escala={formato.escala} cor={formato.cor} />
-{:else if deducao?.ativo && deducao.passos.length}
+{:else if deducao?.ativo}
   <div class="ded-previa">
-    <div class="tela"><Deducao dados={deducao} quadro={atual} escala={formato.escala} cor={formato.cor} /></div>
     <div class="botoes">
-      <button type="button" disabled={atual === 0} onclick={() => andar(-1)}>Voltar</button>
-      <button type="button" disabled={atual >= total - 1} onclick={() => andar(1)}>Avançar</button>
-      <button type="button" onclick={tocar}>{relogio ? 'Pausar' : 'Tocar'}</button>
+      <button
+        type="button"
+        disabled={!deducao.passos.length}
+        onclick={() => {
+          parar();
+          animando = !animando;
+        }}
+      >
+        {animando ? 'Editar passos' : 'Ver animação'}
+      </button>
+      {#if animando}
+        <button type="button" disabled={atual === 0} onclick={() => andar(-1)}>Voltar</button>
+        <button type="button" disabled={atual >= total - 1} onclick={() => andar(1)}>Avançar</button>
+        <button type="button" onclick={tocar}>{relogio ? 'Pausar' : 'Tocar'}</button>
+      {/if}
       <output>Clique {atual + 1} de {total}</output>
     </div>
+    {#if animando && deducao.passos.length}
+      <div class="tela"><Deducao dados={deducao} quadro={atual} escala={formato.escala} cor={formato.cor} /></div>
+    {:else}
+      <DeducaoEditor {deducao} {mostrar} />
+    {/if}
   </div>
 {:else}
   <p class="eq-help">Ative a dedução no painel para ver a prévia.</p>
@@ -76,14 +90,15 @@
     flex-direction: column;
     gap: 12px;
     width: 100%;
-    height: 100%;
+    height: clamp(320px, calc(100dvh - 320px), 850px);
     min-height: 0;
-    padding: 20px;
+    padding: 8px;
     box-sizing: border-box;
   }
   .tela {
     position: relative;
-    aspect-ratio: 2/1;
+    flex: 1;
+    min-height: 0;
     padding: 16px;
     color: #1f2937;
     background: #fff;
@@ -97,6 +112,7 @@
     height: auto;
   }
   .botoes {
+    padding-inline: 14px;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
