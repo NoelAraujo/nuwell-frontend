@@ -4,6 +4,21 @@ import { alinharMoldura, encaixarBloco } from './encaixe/nucleo.js';
 
 const VARIAVEIS_ESCALA = ['--deck-content-scale', '--deck-slide-content-scale'];
 
+// Cache LRU dos fatores de zoom por (eixo, caixa, fonte, escala, conteúdo).
+// Quando um slide já visitado volta ao palco ou entra na apresentação (`fitNow`),
+// o fator calculado é reaplicado e conferido em 1 reflow em vez de 8–15 passos.
+const LIMITE_CACHE_ENCAIXE = 300;
+const cacheEncaixe = new Map<string, { fator: number; zooms: number[] }>();
+
+function guardarCacheEncaixe(chave: string, valor: { fator: number; zooms: number[] }) {
+  cacheEncaixe.delete(chave);
+  if (cacheEncaixe.size >= LIMITE_CACHE_ENCAIXE) {
+    const maisAntiga = cacheEncaixe.keys().next().value;
+    if (maisAntiga !== undefined) cacheEncaixe.delete(maisAntiga);
+  }
+  cacheEncaixe.set(chave, valor);
+}
+
 // Compartilha uma única assinatura de fontes entre todos os blocos da página:
 // acessar `document.fonts.ready` em cada bloco montado forçava style/font recalc (~290 ms por navegação).
 let fontesJaProntas = false;
@@ -12,6 +27,7 @@ const ouvintesFontes = new Set<() => void>();
 let listenerLoadingDoneLigado = false;
 
 function notificarFontes() {
+  cacheEncaixe.clear();
   for (const cb of ouvintesFontes) cb();
 }
 
@@ -44,9 +60,9 @@ export function limitarConteudo(
     eixo?: 'ambos' | 'largura';
   },
 ) {
-  // Miniaturas da mesa/grade já escalam por `cqw` + `--deck-content-scale` com
+  // Miniaturas da mesa/grade/dashboard já escalam por `cqw` + `--deck-content-scale` com
   // `overflow: hidden`: pular a busca iterativa evita observadores e reflows.
-  if (root.closest('.thumb-preview')) {
+  if (root.closest('.thumb-preview, .dash-thumb-slide')) {
     return {
       update() {},
       destroy() {},
@@ -57,9 +73,17 @@ export function limitarConteudo(
   let frame = 0;
   let disposed = false;
   let observandoEscalas = false;
+  let ultimaChaveCache: string | null = null;
   const oscilacao = criarControleDeOscilacao();
   /** `zoom` que cada filho tinha antes do encaixe, para restaurar. */
   const original = new Map<HTMLElement, string>();
+
+  function invalidarCacheLocal() {
+    if (ultimaChaveCache !== null) {
+      cacheEncaixe.delete(ultimaChaveCache);
+      ultimaChaveCache = null;
+    }
+  }
 
   function restore() {
     for (const [element, zoom] of original) element.style.zoom = zoom;
@@ -108,6 +132,37 @@ export function limitarConteudo(
       const { filhos } = medidor;
 
       const teto = oscilacao.teto();
+      const podeCachear =
+        teto === 1 &&
+        typeof options.conteudo === 'string' &&
+        filhos.length > 0 &&
+        !root.querySelector('.box-equation');
+      let chaveCache: string | null = null;
+      if (podeCachear) {
+        const estiloRaiz = getComputedStyle(root);
+        chaveCache = `${eixo}\0${Math.round(root.clientWidth)}x${Math.round(root.clientHeight)}\0${estiloRaiz.fontSize}\0${estiloRaiz.getPropertyValue('--deck-content-scale')}\0${estiloRaiz.getPropertyValue('--deck-slide-content-scale')}\0${options.escala}\0${root.dataset.boxVisual ?? ''}\0${options.conteudo}`;
+      }
+      if (chaveCache) {
+        const salvo = cacheEncaixe.get(chaveCache);
+        if (salvo && salvo.zooms.length === filhos.length) {
+          for (let i = 0; i < filhos.length; i++) {
+            const filho = filhos[i]!;
+            original.set(filho, filho.style.zoom);
+            if (filho.style.zoom) filho.dataset.encaixeBase = filho.style.zoom;
+            const base = Number(filho.style.zoom) || 1;
+            filho.style.zoom = String(salvo.zooms[i]! * base);
+          }
+          alinharMoldura(root);
+          if (medidor.cabe()) {
+            ultimaChaveCache = chaveCache;
+            oscilacao.lembrar(salvo.fator);
+            return;
+          }
+          restore();
+          cacheEncaixe.delete(chaveCache);
+        }
+      }
+
       if (teto === 1 && medidor.cabe()) {
         oscilacao.esquecerMenor();
         return;
@@ -123,6 +178,14 @@ export function limitarConteudo(
       // O conteúdo satura: encolhe o quanto for preciso para caber (docs/ENCAIXE-DE-CONTEUDO.md).
       const fator = encaixarBloco(root, { vertical: options.eixo !== 'largura', teto, originais, medidor });
       oscilacao.lembrar(fator);
+      if (chaveCache && fator < 1) {
+        const zooms = filhos.map((filho) => {
+          const base = originais.get(filho) ?? 1;
+          return (Number(filho.style.zoom) || base) / base;
+        });
+        ultimaChaveCache = chaveCache;
+        guardarCacheEncaixe(chaveCache, { fator, zooms });
+      }
     } finally {
       root.removeAttribute('data-encaixe-medindo');
     }
@@ -158,11 +221,18 @@ export function limitarConteudo(
         !noFlutuante(r.target) &&
         ![...r.addedNodes, ...r.removedNodes].every((no) => no instanceof Element && no.matches(FLUTUANTES)),
     );
-    if (relevante) schedule();
+    if (relevante) {
+      invalidarCacheLocal();
+      schedule();
+    }
   });
   mutation.observe(root, { childList: true, characterData: true, subtree: true });
-  root.addEventListener('load', schedule, true);
-  root.addEventListener('contentgeometrychange', schedule);
+  const aoCarregarMidia = () => {
+    invalidarCacheLocal();
+    schedule();
+  };
+  root.addEventListener('load', aoCarregarMidia, true);
+  root.addEventListener('contentgeometrychange', aoCarregarMidia);
   root.addEventListener('contentgeometryfitnow', fitNow);
   // Fontes pedidas depois (as da matemática chegam na primeira fórmula desenhada) mudam o tamanho do texto sem mudar o
   // bloco nem o DOM: sem medir de novo, o encaixe ficava preso no fator calculado com a fonte provisória (lista com
@@ -187,8 +257,8 @@ export function limitarConteudo(
       resize.disconnect();
       mutation.disconnect();
       escalas.disconnect();
-      root.removeEventListener('load', schedule, true);
-      root.removeEventListener('contentgeometrychange', schedule);
+      root.removeEventListener('load', aoCarregarMidia, true);
+      root.removeEventListener('contentgeometrychange', aoCarregarMidia);
       root.removeEventListener('contentgeometryfitnow', fitNow);
       cancelarFontes();
       restore();

@@ -5,7 +5,7 @@
  * sobra rola dentro do próprio bloco.
  */
 export function limitarAoRodape(root: HTMLElement, ativo = true) {
-  if (root.closest('.thumb-preview')) {
+  if (root.closest('.thumb-preview, .dash-thumb-slide')) {
     return {
       update() {},
       destroy() {},

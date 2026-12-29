@@ -21,7 +21,7 @@ function aoCarregarFontes(callback: () => void): () => void {
  * player do HTML também usa). Aqui fica só quando refazer: tamanho da figura, texto, fontes e imagem carregada.
  */
 export function ajustarLegenda(legenda: HTMLElement, inicial: { ativo: boolean; chave: string }) {
-  if (legenda.closest('.thumb-preview')) {
+  if (legenda.closest('.thumb-preview, .dash-thumb-slide')) {
     return {
       update() {},
       destroy() {},

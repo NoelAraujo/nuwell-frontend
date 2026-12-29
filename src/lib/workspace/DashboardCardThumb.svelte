@@ -23,11 +23,36 @@
 </script>
 
 <script lang="ts">
+  import { setContext } from 'svelte';
   import DeckSlide from '../components/DeckSlide.svelte';
   import { numerarFiguras } from '../deck/figuras';
   import { abrir } from '../deck/ndjson';
   import { numerarEquacoes } from '../math/equationNumbering';
+  import { CHAVE_CONTEXTO_MINIATURA } from '../math/mathLive';
   import { lerProjeto } from '../projetos/api';
+
+  setContext(CHAVE_CONTEXTO_MINIATURA, true);
+
+  /**
+   * Extrai apenas o cabeçalho e o 1º slide de um NDJSON para evitar validar e
+   * parsear 50–200 slides só para desenhar a miniatura da capa no Dashboard.
+   */
+  function recortarPrimeiroSlideNdjson(texto: string): string {
+    const linhas = texto.split('\n');
+    let slidesVistos = 0;
+    const saida: string[] = [];
+    for (let i = 0; i < linhas.length; i++) {
+      const linha = linhas[i]!;
+      const aparada = linha.trim();
+      if (!aparada) continue;
+      if (/"T"\s*:\s*"slide"/.test(aparada)) {
+        slidesVistos += 1;
+        if (slidesVistos >= 2) break;
+      }
+      saida.push(linha);
+    }
+    return slidesVistos >= 2 ? saida.join('\n') : texto;
+  }
 
   interface Props {
     id: string;
@@ -84,7 +109,9 @@
           if (!disk?.texto) {
             return { slide: null, equationNumbers: new Map(), figureNumbers: new Map() };
           }
-          const parsed = abrir(disk.texto);
+          const recorte = recortarPrimeiroSlideNdjson(disk.texto);
+          const tentativa = abrir(recorte);
+          const parsed = tentativa.ok ? tentativa : abrir(disk.texto);
           if (!parsed.ok || parsed.deck.slides.length === 0) {
             return { slide: null, equationNumbers: new Map(), figureNumbers: new Map() };
           }

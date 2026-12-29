@@ -1288,7 +1288,11 @@ export function t(key: keyof (typeof strings)['pt-BR'] | string, params: Record<
   return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) => String(params[name] ?? ''));
 }
 
+const LIMITE_CACHE_HIFENIZACAO = 1500;
+const cacheHifenizacao = new Map<string, string>();
+
 export function hifenizar(texto: string): string {
+  if (texto.length < 4) return texto;
   const locale = idioma.atual;
   // O dicionário chega num chunk sob demanda. Esta leitura existe só para
   // inscrever quem chama (um `$derived`) na revisão do padrão: quando
@@ -1299,5 +1303,13 @@ export function hifenizar(texto: string): string {
     void loadHyphenator(locale).catch(() => undefined);
     return texto;
   }
-  return hyphenator.hyphenateText(texto);
+  const chave = `${locale}\u0000${texto}`;
+  const pronto = cacheHifenizacao.get(chave);
+  if (pronto !== undefined) return pronto;
+  const resultado = hyphenator.hyphenateText(texto);
+  if (cacheHifenizacao.size >= LIMITE_CACHE_HIFENIZACAO) {
+    cacheHifenizacao.delete(cacheHifenizacao.keys().next().value!);
+  }
+  cacheHifenizacao.set(chave, resultado);
+  return resultado;
 }
