@@ -64,6 +64,26 @@ export interface ResultadoOratoriaDesign {
   resumoMotivo?: string;
 }
 
+interface AcumuladorOratoria {
+  palavrasTotais: number;
+  palavrasTextoLista: number;
+  celulasVisiveis: number;
+  linhasCodigo: number;
+  numEquacoes: number;
+  objetosSimultaneos: number;
+  creditoSinalizacaoBruto: number;
+  numCaixas: number;
+  numAlertas: number;
+  temMultiplasEtapasLista: boolean;
+  itemLongo?: BlockId;
+  temEvidenciaVisual: boolean;
+  tituloPrincipal: string;
+  conjuntosTextuais: Set<string>[];
+  legendasNorm: string[];
+  protagonistas: BlockId[];
+  coresDistintas: Set<string>;
+}
+
 function extrairPalavras(texto: string | undefined): string[] {
   if (!texto) return [];
   const semMath = texto.replace(/\$[^$]+\$/g, ' ');
@@ -81,6 +101,15 @@ function fraseNormalizada(texto: string | undefined): string {
   return extrairPalavras(texto).map(normalizarPalavraLexical).filter(Boolean).join(' ');
 }
 
+function registrarConjuntoLexical(texto: string | undefined, conjuntos: Set<string>[]): void {
+  const toks = new Set(
+    extrairPalavras(texto)
+      .map(normalizarPalavraLexical)
+      .filter((w) => w.length >= 4),
+  );
+  if (toks.size >= 4) conjuntos.push(toks);
+}
+
 function coletarTermosTitulo(slide: Slide): Set<string> {
   const termos = new Set<string>();
   for (const b of slide.blocks) {
@@ -94,33 +123,50 @@ function coletarTermosTitulo(slide: Slide): Set<string> {
   return termos;
 }
 
+function textoBrutoDoBlocoParaPeso(b: Block): string {
+  switch (b.type) {
+    case 'titulo':
+      return [b.data.titulo, b.data.subtitulo, b.data.descricao].filter(Boolean).join(' ');
+    case 'texto':
+      return b.data.texto ?? '';
+    case 'lista':
+      return [b.data.titulo, ...(b.data.itens ?? [])].filter(Boolean).join(' ');
+    case 'caixa':
+      return [b.data.titulo, b.data.texto].filter(Boolean).join(' ');
+    case 'citacao':
+      return [b.data.texto, b.data.fonte].filter(Boolean).join(' ');
+    case 'indicador':
+      return [b.data.valor, b.data.unidade, b.data.legenda].filter(Boolean).join(' ');
+    case 'equacao':
+      return b.data.legenda ?? '';
+    case 'codigo':
+      return b.data.titulo ?? '';
+    case 'figura':
+      return b.data.legenda ?? '';
+    case 'timeline':
+      return (b.data.eventos ?? []).map((e) => [e.quando, e.titulo, e.texto].filter(Boolean).join(' ')).join(' ');
+    case 'atividade':
+      return [b.data.titulo, b.data.pergunta, ...(b.data.opcoes ?? [])].filter(Boolean).join(' ');
+    case 'tabela': {
+      const graf = b.data.grafico;
+      const visaoGraf = graf?.ativo ? (graf.visao ?? 'grafico') : 'tabela';
+      if (visaoGraf === 'grafico') return [graf?.titulo, graf?.fonte].filter(Boolean).join(' ');
+      if (b.data.mapaCalor?.ativo && b.data.mapaCalor?.ocultarValores) return (b.data.cabecalhos ?? []).join(' ');
+      return [...(b.data.cabecalhos ?? []), ...(b.data.linhas ?? []).flat()].join(' ');
+    }
+    default:
+      return '';
+  }
+}
+
 function somarPalavrasPonderadas(slide: Slide, termosTitulo: ReadonlySet<string>): number {
   let soma = 0;
   for (const b of slide.blocks) {
-    let raw = '';
-    if (b.type === 'titulo') raw = [b.data.titulo, b.data.subtitulo, b.data.descricao].filter(Boolean).join(' ');
-    else if (b.type === 'texto') raw = b.data.texto ?? '';
-    else if (b.type === 'lista') raw = [b.data.titulo, ...(b.data.itens ?? [])].filter(Boolean).join(' ');
-    else if (b.type === 'caixa') raw = [b.data.titulo, b.data.texto].filter(Boolean).join(' ');
-    else if (b.type === 'citacao') raw = [b.data.texto, b.data.fonte].filter(Boolean).join(' ');
-    else if (b.type === 'indicador') raw = [b.data.valor, b.data.unidade, b.data.legenda].filter(Boolean).join(' ');
-    else if (b.type === 'equacao') raw = b.data.legenda ?? '';
-    else if (b.type === 'codigo') raw = b.data.titulo ?? '';
-    else if (b.type === 'figura') raw = b.data.legenda ?? '';
-    else if (b.type === 'timeline') {
-      raw = (b.data.eventos ?? []).map((e) => [e.quando, e.titulo, e.texto].filter(Boolean).join(' ')).join(' ');
-    } else if (b.type === 'atividade') {
-      raw = [b.data.titulo, b.data.pergunta, ...(b.data.opcoes ?? [])].filter(Boolean).join(' ');
-    } else if (b.type === 'tabela') {
-      const graf = b.data.grafico;
-      const visaoGraf = graf?.ativo ? (graf.visao ?? 'grafico') : 'tabela';
-      if (visaoGraf === 'grafico') raw = [graf?.titulo, graf?.fonte].filter(Boolean).join(' ');
-      else if (b.data.mapaCalor?.ativo && b.data.mapaCalor?.ocultarValores) raw = (b.data.cabecalhos ?? []).join(' ');
-      else raw = [...(b.data.cabecalhos ?? []), ...(b.data.linhas ?? []).flat()].join(' ');
-    }
+    const raw = textoBrutoDoBlocoParaPeso(b);
     if (!raw) continue;
+    const referencia = b.type === 'titulo' ? undefined : termosTitulo;
     for (const w of extrairPalavras(raw)) {
-      soma += pesoLexicalPalavra(w, b.type === 'titulo' ? undefined : termosTitulo);
+      soma += pesoLexicalPalavra(w, referencia);
     }
   }
   return soma;
@@ -132,16 +178,13 @@ function figuraEhDecorativa(block: Extract<Block, { type: 'figura' }>): boolean 
   );
   if (!temConteudoVisual) return true;
   // Foto em sangria sem diagrama/legenda atua como pano de fundo decorativo
-  if (
+  return (
     block.data.sangria === true &&
     !block.data.tikz?.trim() &&
     !block.data.mermaid?.trim() &&
     !block.data.figuraModelo &&
     !block.data.legenda?.trim()
-  ) {
-    return true;
-  }
-  return false;
+  );
 }
 
 function blocoEhProtagonista(block: Block): boolean {
@@ -161,6 +204,209 @@ function blocoEhProtagonista(block: Block): boolean {
     default:
       return false;
   }
+}
+
+function acumularTabelaOratoria(block: Extract<Block, { type: 'tabela' }>, acc: AcumuladorOratoria): void {
+  const graf = block.data.grafico;
+  const visaoGraf = graf?.ativo ? (graf.visao ?? 'grafico') : 'tabela';
+  if (visaoGraf === 'grafico') {
+    acc.palavrasTotais += contarPalavras([graf?.titulo, graf?.fonte].filter(Boolean).join(' '));
+    return;
+  }
+  const cabecalhos = block.data.cabecalhos ?? [];
+  const linhas = block.data.linhas ?? [];
+  const celulas = linhas.length * Math.max(cabecalhos.length, 1);
+  const ocultarValores = Boolean(block.data.mapaCalor?.ativo && block.data.mapaCalor?.ocultarValores);
+  if (ocultarValores) {
+    acc.celulasVisiveis += celulas * 0.35;
+    acc.palavrasTotais += contarPalavras(cabecalhos.join(' '));
+  } else {
+    acc.celulasVisiveis += celulas;
+    acc.palavrasTotais += contarPalavras([...cabecalhos, ...linhas.flat()].join(' '));
+  }
+  const destaques = block.data.destaques;
+  if (
+    linhas.length >= 3 &&
+    Array.isArray(destaques) &&
+    destaques.length >= 1 &&
+    destaques.length <= Math.ceil(linhas.length * 0.4)
+  ) {
+    acc.creditoSinalizacaoBruto += 12;
+  }
+}
+
+function acumularBlocoOratoria(block: Block, autoFrag: boolean, acc: AcumuladorOratoria): void {
+  const corFundo = block.aparencia?.corFundo?.trim().toLowerCase();
+  const corTexto = block.aparencia?.corTexto?.trim().toLowerCase();
+  if (corFundo) acc.coresDistintas.add(corFundo);
+  if (corTexto) acc.coresDistintas.add(corTexto);
+
+  if (block.type === 'figura' || block.type === 'tabela' || block.type === 'equacao' || block.type === 'indicador') {
+    acc.temEvidenciaVisual = true;
+  }
+  if (blocoEhProtagonista(block)) acc.protagonistas.push(block.id);
+  if (block.type !== 'titulo') acc.objetosSimultaneos += 1;
+
+  switch (block.type) {
+    case 'titulo':
+      if (!acc.tituloPrincipal && block.data.titulo?.trim()) acc.tituloPrincipal = block.data.titulo.trim();
+      acc.palavrasTotais += contarPalavras(
+        [block.data.titulo, block.data.subtitulo, block.data.descricao].filter(Boolean).join(' '),
+      );
+      break;
+    case 'texto': {
+      const pals = contarPalavras(block.data.texto);
+      acc.palavrasTotais += pals;
+      acc.palavrasTextoLista += pals;
+      registrarConjuntoLexical(block.data.texto, acc.conjuntosTextuais);
+      break;
+    }
+    case 'lista': {
+      const itens = block.data.itens ?? [];
+      const pals = contarPalavras([block.data.titulo, ...itens].filter(Boolean).join(' '));
+      acc.palavrasTotais += pals;
+      acc.palavrasTextoLista += pals;
+      if (itens.length >= 2) acc.temMultiplasEtapasLista = true;
+      if (itens.length === 1 && extrairPalavras(itens[0]).length > 25) acc.itemLongo ??= block.id;
+      if (!autoFrag) acc.objetosSimultaneos += Math.max(0, itens.length - 1);
+      break;
+    }
+    case 'caixa':
+      acc.numCaixas += 1;
+      if (block.data.estilo === 'alerta') acc.numAlertas += 1;
+      acc.palavrasTotais += contarPalavras([block.data.titulo, block.data.texto].filter(Boolean).join(' '));
+      break;
+    case 'citacao':
+      acc.palavrasTotais += contarPalavras([block.data.texto, block.data.fonte].filter(Boolean).join(' '));
+      break;
+    case 'indicador':
+      acc.palavrasTotais += contarPalavras(
+        [block.data.valor, block.data.unidade, block.data.legenda].filter(Boolean).join(' '),
+      );
+      break;
+    case 'equacao': {
+      acc.numEquacoes += 1;
+      acc.palavrasTotais += contarPalavras(block.data.legenda);
+      const frase = fraseNormalizada(block.data.legenda);
+      if (frase) acc.legendasNorm.push(frase);
+      registrarConjuntoLexical(block.data.legenda, acc.conjuntosTextuais);
+      break;
+    }
+    case 'codigo': {
+      acc.palavrasTotais += contarPalavras(block.data.titulo);
+      if (block.data.compacto) break;
+      const analise = analisarLinhasCodigo(block.data.codigo ?? '');
+      acc.linhasCodigo += analise.linhasEfetivas;
+      const destaques = block.data.linhasDestacadas;
+      if (
+        analise.linhasBrutas >= 3 &&
+        Array.isArray(destaques) &&
+        destaques.length >= 1 &&
+        destaques.length <= Math.ceil(analise.linhasBrutas * 0.45)
+      ) {
+        acc.creditoSinalizacaoBruto += 12;
+      }
+      break;
+    }
+    case 'tabela':
+      acumularTabelaOratoria(block, acc);
+      break;
+    case 'timeline': {
+      const eventos = block.data.eventos ?? [];
+      acc.palavrasTotais += contarPalavras(
+        eventos.map((e) => [e.quando, e.titulo, e.texto].filter(Boolean).join(' ')).join(' '),
+      );
+      if (block.data.revelacao !== 'um-a-um' && !autoFrag) {
+        acc.objetosSimultaneos += Math.max(0, eventos.length - 1);
+      }
+      break;
+    }
+    case 'atividade': {
+      const opcoes = block.data.opcoes ?? [];
+      acc.palavrasTotais += contarPalavras([block.data.titulo, block.data.pergunta, ...opcoes].filter(Boolean).join(' '));
+      acc.objetosSimultaneos += Math.max(0, opcoes.length - 2);
+      break;
+    }
+    case 'dinamico':
+      acc.palavrasTotais += contarPalavras([block.data.titulo, block.data.subtitulo].filter(Boolean).join(' '));
+      break;
+    case 'vazado':
+      acc.palavrasTotais += contarPalavras(block.data.texto);
+      break;
+    case 'figura': {
+      if (block.data.estiloLegenda !== 'nenhuma') {
+        acc.palavrasTotais += contarPalavras(block.data.legenda);
+        const frase = fraseNormalizada(block.data.legenda);
+        if (frase) acc.legendasNorm.push(frase);
+        registrarConjuntoLexical(block.data.legenda, acc.conjuntosTextuais);
+      }
+      break;
+    }
+    case 'objeto3d':
+      acc.palavrasTotais += contarPalavras(
+        (block.data.rotulos ?? [])
+          .map((r) => r.texto)
+          .filter(Boolean)
+          .join(' '),
+      );
+      break;
+    case 'comparacao':
+      acc.palavrasTotais += contarPalavras(
+        [
+          block.data.inicial?.nome,
+          block.data.inicial?.descricao,
+          block.data.revelada?.nome,
+          block.data.revelada?.descricao,
+          ...(block.data.anotacoes ?? []).map((a) => a.texto),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      );
+      break;
+    case 'fonte':
+      acc.linhasCodigo += (block.data.codigo ?? '').split('\n').filter((l) => l.trim().length > 0).length;
+      break;
+    default:
+      break;
+  }
+}
+
+function coletarMetricasOratoria(slide: Slide, autoFrag: boolean): AcumuladorOratoria {
+  const acc: AcumuladorOratoria = {
+    palavrasTotais: 0,
+    palavrasTextoLista: 0,
+    celulasVisiveis: 0,
+    linhasCodigo: 0,
+    numEquacoes: 0,
+    objetosSimultaneos: 0,
+    creditoSinalizacaoBruto: 0,
+    numCaixas: 0,
+    numAlertas: 0,
+    temMultiplasEtapasLista: false,
+    temEvidenciaVisual: false,
+    tituloPrincipal: '',
+    conjuntosTextuais: [],
+    legendasNorm: [],
+    protagonistas: [],
+    coresDistintas: new Set<string>(),
+  };
+  for (const block of slide.blocks) acumularBlocoOratoria(block, autoFrag, acc);
+  return acc;
+}
+
+function calcularMaiorJaccard(conjuntos: readonly Set<string>[]): number {
+  let maxJaccard = 0;
+  for (let i = 0; i < conjuntos.length; i++) {
+    for (let j = i + 1; j < conjuntos.length; j++) {
+      const a = conjuntos[i]!;
+      const b = conjuntos[j]!;
+      let inter = 0;
+      for (const w of a) if (b.has(w)) inter += 1;
+      const uniao = a.size + b.size - inter;
+      if (uniao > 0) maxJaccard = Math.max(maxJaccard, inter / uniao);
+    }
+  }
+  return maxJaccard;
 }
 
 function gerarResumoMotivo(
@@ -236,307 +482,57 @@ function gerarResumoMotivo(
  * - Sinalização seletiva (Mayer) e Coesão cromática (CRAP, Robin Williams)
  */
 export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' = 'pt-BR'): ResultadoOratoriaDesign {
-  let palavrasTotais = 0;
-  let palavrasTextoLista = 0;
-  let celulasVisiveis = 0;
-  let linhasCodigo = 0;
-  let numEquacoes = 0;
-  let objetosSimultaneos = 0;
-  let creditoSinalizacaoBruto = 0;
-  let numCaixas = 0;
-  let numAlertas = 0;
-  let temMultiplasEtapasLista = false;
-  let itemLongo: BlockId | undefined;
-  let temEvidenciaVisual = false;
-  let tituloPrincipal = '';
-  const conjuntosTextuais: Set<string>[] = [];
-  const legendasNorm: string[] = [];
-
-  const protagonistas: BlockId[] = [];
-  const coresDistintas = new Set<string>();
   const autoFrag = slide.autoFragment === true;
-
-  for (const block of slide.blocks) {
-    // Coesão cromática (CRAP)
-    const corFundo = block.aparencia?.corFundo?.trim().toLowerCase();
-    const corTexto = block.aparencia?.corTexto?.trim().toLowerCase();
-    if (corFundo) coresDistintas.add(corFundo);
-    if (corTexto) coresDistintas.add(corTexto);
-
-    if (block.type === 'figura' || block.type === 'tabela' || block.type === 'equacao' || block.type === 'indicador') {
-      temEvidenciaVisual = true;
-    }
-
-    // Protagonistas visuais
-    if (blocoEhProtagonista(block)) {
-      protagonistas.push(block.id);
-    }
-
-    // Objetos simultâneos (blocos não-título + sub-unidades visíveis)
-    if (block.type !== 'titulo') {
-      objetosSimultaneos += 1;
-    }
-
-    switch (block.type) {
-      case 'titulo': {
-        if (!tituloPrincipal && block.data.titulo?.trim()) tituloPrincipal = block.data.titulo.trim();
-        palavrasTotais += contarPalavras(
-          [block.data.titulo, block.data.subtitulo, block.data.descricao].filter(Boolean).join(' '),
-        );
-        break;
-      }
-
-      case 'texto': {
-        const pals = contarPalavras(block.data.texto);
-        palavrasTotais += pals;
-        palavrasTextoLista += pals;
-        const toks = new Set(
-          extrairPalavras(block.data.texto)
-            .map(normalizarPalavraLexical)
-            .filter((w) => w.length >= 4),
-        );
-        if (toks.size >= 4) conjuntosTextuais.push(toks);
-        break;
-      }
-
-      case 'lista': {
-        const itens = block.data.itens ?? [];
-        const pals = contarPalavras([block.data.titulo, ...itens].filter(Boolean).join(' '));
-        palavrasTotais += pals;
-        palavrasTextoLista += pals;
-        if (itens.length >= 2) temMultiplasEtapasLista = true;
-        if (itens.length === 1 && extrairPalavras(itens[0]).length > 25) itemLongo ??= block.id;
-        if (!autoFrag) {
-          objetosSimultaneos += Math.max(0, itens.length - 1);
-        }
-        break;
-      }
-
-      case 'caixa': {
-        numCaixas += 1;
-        if (block.data.estilo === 'alerta') numAlertas += 1;
-        palavrasTotais += contarPalavras([block.data.titulo, block.data.texto].filter(Boolean).join(' '));
-        break;
-      }
-
-      case 'citacao': {
-        palavrasTotais += contarPalavras([block.data.texto, block.data.fonte].filter(Boolean).join(' '));
-        break;
-      }
-
-      case 'indicador': {
-        palavrasTotais += contarPalavras(
-          [block.data.valor, block.data.unidade, block.data.legenda].filter(Boolean).join(' '),
-        );
-        break;
-      }
-
-      case 'equacao': {
-        numEquacoes += 1;
-        palavrasTotais += contarPalavras(block.data.legenda);
-        const frase = fraseNormalizada(block.data.legenda);
-        if (frase) legendasNorm.push(frase);
-        const toks = new Set(
-          extrairPalavras(block.data.legenda)
-            .map(normalizarPalavraLexical)
-            .filter((w) => w.length >= 4),
-        );
-        if (toks.size >= 4) conjuntosTextuais.push(toks);
-        break;
-      }
-
-      case 'codigo': {
-        palavrasTotais += contarPalavras(block.data.titulo);
-        if (block.data.compacto) break;
-        const analise = analisarLinhasCodigo(block.data.codigo ?? '');
-        linhasCodigo += analise.linhasEfetivas;
-        const destaques = block.data.linhasDestacadas;
-        if (
-          analise.linhasBrutas >= 3 &&
-          Array.isArray(destaques) &&
-          destaques.length >= 1 &&
-          destaques.length <= Math.ceil(analise.linhasBrutas * 0.45)
-        ) {
-          creditoSinalizacaoBruto += 12;
-        }
-        break;
-      }
-
-      case 'tabela': {
-        const graf = block.data.grafico;
-        const visaoGraf = graf?.ativo ? (graf.visao ?? 'grafico') : 'tabela';
-        if (visaoGraf === 'grafico') {
-          palavrasTotais += contarPalavras([graf?.titulo, graf?.fonte].filter(Boolean).join(' '));
-        } else {
-          const cabecalhos = block.data.cabecalhos ?? [];
-          const linhas = block.data.linhas ?? [];
-          const cols = cabecalhos.length;
-          const rows = linhas.length;
-          const celulas = rows * Math.max(cols, 1);
-          const ocultarValores = Boolean(block.data.mapaCalor?.ativo && block.data.mapaCalor?.ocultarValores);
-          if (ocultarValores) {
-            celulasVisiveis += celulas * 0.35;
-            palavrasTotais += contarPalavras(cabecalhos.join(' '));
-          } else {
-            celulasVisiveis += celulas;
-            palavrasTotais += contarPalavras([...cabecalhos, ...linhas.flat()].join(' '));
-          }
-          const destaques = block.data.destaques;
-          if (
-            rows >= 3 &&
-            Array.isArray(destaques) &&
-            destaques.length >= 1 &&
-            destaques.length <= Math.ceil(rows * 0.4)
-          ) {
-            creditoSinalizacaoBruto += 12;
-          }
-        }
-        break;
-      }
-
-      case 'timeline': {
-        const eventos = block.data.eventos ?? [];
-        palavrasTotais += contarPalavras(
-          eventos.map((e) => [e.quando, e.titulo, e.texto].filter(Boolean).join(' ')).join(' '),
-        );
-        if (block.data.revelacao !== 'um-a-um' && !autoFrag) {
-          objetosSimultaneos += Math.max(0, eventos.length - 1);
-        }
-        break;
-      }
-
-      case 'atividade': {
-        const opcoes = block.data.opcoes ?? [];
-        palavrasTotais += contarPalavras([block.data.titulo, block.data.pergunta, ...opcoes].filter(Boolean).join(' '));
-        objetosSimultaneos += Math.max(0, opcoes.length - 2);
-        break;
-      }
-
-      case 'dinamico': {
-        palavrasTotais += contarPalavras([block.data.titulo, block.data.subtitulo].filter(Boolean).join(' '));
-        break;
-      }
-
-      case 'vazado': {
-        palavrasTotais += contarPalavras(block.data.texto);
-        break;
-      }
-
-      case 'figura': {
-        if (block.data.estiloLegenda !== 'nenhuma') {
-          palavrasTotais += contarPalavras(block.data.legenda);
-          const frase = fraseNormalizada(block.data.legenda);
-          if (frase) legendasNorm.push(frase);
-          const toks = new Set(
-            extrairPalavras(block.data.legenda)
-              .map(normalizarPalavraLexical)
-              .filter((w) => w.length >= 4),
-          );
-          if (toks.size >= 4) conjuntosTextuais.push(toks);
-        }
-        break;
-      }
-
-      case 'objeto3d': {
-        palavrasTotais += contarPalavras(
-          (block.data.rotulos ?? [])
-            .map((r) => r.texto)
-            .filter(Boolean)
-            .join(' '),
-        );
-        break;
-      }
-
-      case 'comparacao': {
-        palavrasTotais += contarPalavras(
-          [
-            block.data.inicial?.nome,
-            block.data.inicial?.descricao,
-            block.data.revelada?.nome,
-            block.data.revelada?.descricao,
-            ...(block.data.anotacoes ?? []).map((a) => a.texto),
-          ]
-            .filter(Boolean)
-            .join(' '),
-        );
-        break;
-      }
-
-      case 'fonte': {
-        linhasCodigo += (block.data.codigo ?? '').split('\n').filter((l) => l.trim().length > 0).length;
-        break;
-      }
-
-      case 'dispositivo':
-      default:
-        break;
-    }
-  }
+  const acc = coletarMetricasOratoria(slide, autoFrag);
 
   // 1. Teste do Relance ponderado por frequência lexical (Duarte, Phillips, Rayner, Brysbaert)
-  const termosTitulo = coletarTermosTitulo(slide);
-  const palavrasPonderadas = somarPalavrasPonderadas(slide, termosTitulo);
-  const cargaVerbalTempo = palavrasPonderadas > 0 ? palavrasPonderadas : palavrasTotais;
+  const palavrasPonderadas = somarPalavrasPonderadas(slide, coletarTermosTitulo(slide));
+  const cargaVerbalTempo = palavrasPonderadas > 0 ? palavrasPonderadas : acc.palavrasTotais;
   const tempoVarreduraSeg = Number(
-    (cargaVerbalTempo / 3.8 + celulasVisiveis * 0.35 + linhasCodigo * 0.55 + numEquacoes * 1.8).toFixed(1),
+    (cargaVerbalTempo / 3.8 + acc.celulasVisiveis * 0.35 + acc.linhasCodigo * 0.55 + acc.numEquacoes * 1.8).toFixed(1),
   );
 
   // 2. Canal Verbal: Teleprompter / Slidument (Duarte)
-  const ehSlidument = palavrasTotais >= 75 || tempoVarreduraSeg >= 22;
-  const sugerirMoverParaNotas = palavrasTotais >= 75 && !slide.notes?.trim();
+  const ehSlidument = acc.palavrasTotais >= 75 || tempoVarreduraSeg >= 22;
+  const sugerirMoverParaNotas = acc.palavrasTotais >= 75 && !slide.notes?.trim();
   const bitsCanalVerbal =
-    palavrasTotais > 55 && !(autoFrag && temMultiplasEtapasLista)
-      ? Number(Math.min(55, (palavrasTotais - 55) * 0.65).toFixed(2))
+    acc.palavrasTotais > 55 && !(autoFrag && acc.temMultiplasEtapasLista)
+      ? Number(Math.min(55, (acc.palavrasTotais - 55) * 0.65).toFixed(2))
       : 0;
 
   // 3. Regra dos 4–6 Objetos Simultâneos (Phillips / Cowan)
-  const bitsExcessoObjetos = objetosSimultaneos > 6 ? Math.min(75, (objetosSimultaneos - 6) * 11) : 0;
+  const bitsExcessoObjetos = acc.objetosSimultaneos > 6 ? Math.min(75, (acc.objetosSimultaneos - 6) * 11) : 0;
 
   // 4. Guerra de Protagonistas (Alley Assertion-Evidence + Mayer Dual-Coding)
   let bitsGuerraProtagonistas = 0;
-  if (protagonistas.length >= 2 && !autoFrag) {
-    bitsGuerraProtagonistas = (protagonistas.length - 1) * 32;
-    if (palavrasTextoLista >= 35) {
-      bitsGuerraProtagonistas += 18;
-    }
+  if (acc.protagonistas.length >= 2 && !autoFrag) {
+    bitsGuerraProtagonistas = (acc.protagonistas.length - 1) * 32;
+    if (acc.palavrasTextoLista >= 35) bitsGuerraProtagonistas += 18;
   }
 
   // 5. Sinalização Seletiva (Mayer), Coesão Cromática (CRAP), Redundância Verbal e Título-Tese (Alley)
-  const creditoSinalizacao = Math.min(14, creditoSinalizacaoBruto);
+  const creditoSinalizacao = Math.min(14, acc.creditoSinalizacaoBruto);
   const bitsQuebraCoesao =
-    coresDistintas.size >= 3 || numCaixas >= 3
-      ? Math.max(0, coresDistintas.size - 2) * 14 + Math.max(0, numCaixas - 2) * 18
+    acc.coresDistintas.size >= 3 || acc.numCaixas >= 3
+      ? Math.max(0, acc.coresDistintas.size - 2) * 14 + Math.max(0, acc.numCaixas - 2) * 18
       : 0;
 
-  // Redundância verbal (Jaccard >= 0.60 entre texto e legenda no mesmo slide)
-  let maxJaccard = 0;
-  for (let i = 0; i < conjuntosTextuais.length; i++) {
-    for (let j = i + 1; j < conjuntosTextuais.length; j++) {
-      const a = conjuntosTextuais[i]!;
-      const b = conjuntosTextuais[j]!;
-      let inter = 0;
-      for (const w of a) if (b.has(w)) inter += 1;
-      const uniao = a.size + b.size - inter;
-      if (uniao > 0) maxJaccard = Math.max(maxJaccard, inter / uniao);
-    }
-  }
-  const fraseTitulo = fraseNormalizada(tituloPrincipal);
+  const fraseTitulo = fraseNormalizada(acc.tituloPrincipal);
   const redundanciaExata =
-    fraseTitulo.split(' ').filter(Boolean).length >= 3 && legendasNorm.some((legenda) => legenda === fraseTitulo);
-  const temRedundancia = maxJaccard >= 0.6 || redundanciaExata;
+    fraseTitulo.split(' ').filter(Boolean).length >= 3 && acc.legendasNorm.some((legenda) => legenda === fraseTitulo);
+  const temRedundancia = calcularMaiorJaccard(acc.conjuntosTextuais) >= 0.6 || redundanciaExata;
   const bitsRedundancia = temRedundancia ? 24 : 0;
 
   // Título vago de 1 palavra em slide com evidência (Alley Assertion-Evidence).
   // 56 bits, não 22: com o peso 0,65 da oratória, 22 deixava "Resultados" mais barato que a frase-tese.
-  const palavrasTitulo = extrairPalavras(tituloPrincipal);
+  const palavrasTitulo = extrairPalavras(acc.tituloPrincipal);
   const tituloVago =
-    temEvidenciaVisual &&
+    acc.temEvidenciaVisual &&
     palavrasTitulo.length === 1 &&
     TITULOS_VAGOS.has(normalizarPalavraLexical(palavrasTitulo[0]!));
-  const bitsTituloVago = tituloVago ? 56 : 0;
-  const bitsRedundanciaETitulo = bitsRedundancia + bitsTituloVago;
-  const alertasCompetindo = numAlertas >= 2;
-  const bitsAlertasCompetindo = alertasCompetindo ? (numAlertas - 1) * 28 : 0;
+  const bitsRedundanciaETitulo = bitsRedundancia + (tituloVago ? 56 : 0);
+  const alertasCompetindo = acc.numAlertas >= 2;
+  const bitsAlertasCompetindo = alertasCompetindo ? (acc.numAlertas - 1) * 28 : 0;
 
   const bitsOratoria = Number(
     (
@@ -558,9 +554,9 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
       bitsRedundanciaETitulo,
       bitsAlertasCompetindo,
       temRedundancia,
-      protagonistas: protagonistas.length,
-      objetosSimultaneos,
-      palavrasTotais,
+      protagonistas: acc.protagonistas.length,
+      objetosSimultaneos: acc.objetosSimultaneos,
+      palavrasTotais: acc.palavrasTotais,
       tempoVarreduraSeg,
       ehSlidument,
     },
@@ -569,9 +565,9 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
 
   return {
     tempoVarreduraSeg,
-    palavrasTotais,
-    objetosSimultaneos,
-    protagonistas,
+    palavrasTotais: acc.palavrasTotais,
+    objetosSimultaneos: acc.objetosSimultaneos,
+    protagonistas: acc.protagonistas,
     ehSlidument,
     sugerirMoverParaNotas,
     bitsOratoria,
@@ -584,9 +580,9 @@ export function avaliarOratoriaEDesign(slide: Slide, idioma: 'pt-BR' | 'en-US' =
     tituloVago,
     redundanciaExata,
     alertasCompetindo,
-    bulletParagrafo: itemLongo !== undefined,
-    itemLongo,
-    listaComEtapas: temMultiplasEtapasLista,
+    bulletParagrafo: acc.itemLongo !== undefined,
+    itemLongo: acc.itemLongo,
+    listaComEtapas: acc.temMultiplasEtapasLista,
     resumoMotivo,
   };
 }

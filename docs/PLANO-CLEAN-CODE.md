@@ -81,7 +81,7 @@ Substituir despachantes monolíticos por mapas tipados `Record<BlockType, Handle
   - Em `BlockStudioDialog.svelte`, reduzir os 81 imports diretos via registro de editores/ferramentas e decompor `aplicar()` (~167L) em passos nomeados (validação, montagem do patch, persistência, fechamento).
   - Validar com `npm run check` e testes do estúdio de blocos.
 
-- [ ] **3.4 — Decompor avaliadores de entropia**
+- [x] **3.4 — Decompor avaliadores de entropia**
   - `avaliarOratoriaEDesign()` (355L, 16 ramos) em `src/lib/deck/entropia/oratoria.ts`.
   - `avaliarEntropiaSlide()` (298L) em `src/lib/deck/entropia/index.ts`.
   - Quebrar em regras/critérios pequenos com nomes que revelem intenção, mantendo pontuação idêntica. Validar com `scripts/nuwell-entropy.test.mjs`.
