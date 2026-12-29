@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { estadoEstudio } from '../../../state/editorStudio.svelte';
   import DeducaoEditor from './DeducaoEditor.svelte';
   import { onDestroy } from 'svelte';
   import { sessaoEstudio } from '../../sessao.svelte';
@@ -75,9 +76,9 @@
       <output>Clique {atual + 1} de {total}</output>
     </div>
     {#if animando && deducao.passos.length}
-      <div class="tela"><Deducao dados={deducao} quadro={atual} escala={formato.escala} cor={formato.cor} /></div>
+      <div class="tela"><Deducao dados={deducao} quadro={atual} escala={formato.escala * estadoEstudio.zoom / 100} cor={formato.cor} /></div>
     {:else}
-      <DeducaoEditor {deducao} {mostrar} />
+      <DeducaoEditor {deducao} {mostrar} escala={formato.escala * estadoEstudio.zoom / 100} />
     {/if}
   </div>
 {:else}

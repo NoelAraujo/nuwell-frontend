@@ -11,8 +11,10 @@
   let {
     deducao,
     mostrar,
+    escala,
   }: {
     deducao: DadosDeducao;
+    escala: number;
     mostrar: (i: number, nota?: boolean) => void;
   } = $props();
   const modo = $derived(deducao.modo);
@@ -123,7 +125,7 @@
   </label>
 {/snippet}
 
-<div class="sequencia" bind:this={lista}>
+<div class="sequencia" bind:this={lista} style:--escala-formula={escala}>
   {#each deducao.passos as p, i (i)}
     {@const ultimo = i === deducao.passos.length - 1}
 
@@ -360,6 +362,7 @@
   }
   .passo .studio-control-field textarea[data-formula] {
     min-height: 60px;
+    font-size: calc(1rem * var(--escala-formula));
   }
   .passo .studio-control-actions {
     flex-wrap: wrap;
@@ -398,7 +401,7 @@
   }
   .expressao {
     text-align: center;
-    font-size: 1.45rem;
+    font-size: calc(1.45rem * var(--escala-formula));
   }
   .expressao small {
     font-size: var(--font-size-sm);

@@ -17,6 +17,13 @@ test('dedução no estúdio: Enter cria passo e inserir após abre espaço', { t
     await page.getByRole('switch', { name: 'Dedução animada' }).click();
     const centro = page.locator('.ded-previa');
     const editar = centro.getByRole('button', { name: 'Editar fórmula do passo 1' });
+    const expressao = editar.locator('.expressao');
+    const tamanho = () => expressao.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const inicial = await tamanho();
+    await page.getByRole('button', { name: 'Aumentar zoom' }).click();
+    assert.ok(await tamanho() > inicial);
+    await page.getByRole('button', { name: 'Diminuir zoom' }).click();
+    assert.equal(await tamanho(), inicial);
     await editar.click();
     const formula = page.locator('textarea[data-formula]');
     await formula.fill('2x=6');
