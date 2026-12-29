@@ -1,4 +1,5 @@
 import { hexReservado } from '../math/coresFormula.ts';
+import { etapasDaFigura, MACRO_ETAPA } from './etapas.ts';
 export interface PreparedTikzSource {
   source: string;
   libraries: string[];
@@ -81,7 +82,7 @@ export function prepareTikzSource(input: string, options: TikzSourceOptions = {}
   const cores = doTema.map((nome) => `\\definecolor{${nome}}{HTML}{${hexReservado(nome).toUpperCase()}}`).join('');
 
   return {
-    source: cores + source.trim(),
+    source: cores + (etapasDaFigura(source) ? MACRO_ETAPA : '') + source.trim(),
     libraries: [...libraries],
     packages: [...packages],
     ...(options.opcoesLatex === undefined ? {} : { opcoesLatex: options.opcoesLatex }),

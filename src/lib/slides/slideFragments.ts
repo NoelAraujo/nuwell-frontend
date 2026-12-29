@@ -4,6 +4,7 @@ import { ordemDeLeitura } from '../deck/grade.ts';
 import type { Block, Slide } from '../types';
 import type { FragmentGranularity } from './presentationMotion.svelte';
 import { equationMorphRows, textMorphSegments } from './equationMorph/equationMorphUtils.ts';
+import { etapasDaFigura } from '../tikz/etapas.ts';
 import { splitText } from './textFragments.ts';
 import { groupCodeLinesIntoBlocks, NOT_A_STEP } from './codeBlockGrouping.ts';
 export { splitText } from './textFragments.ts';
@@ -17,6 +18,12 @@ export interface SlideFragment {
 
 function textParts(text: string, granularity: FragmentGranularity['text']): number {
   return granularity === 'block' ? 1 : splitText(text, granularity).length;
+}
+
+/** Cliques que a figura TikZ do bloco pede; imagem, modelo e Mermaid têm prioridade sobre o código. */
+function etapasDoTikz(block: Block): number {
+  if (block.type !== 'figura' || block.data.figuraModelo || block.data.mermaid !== undefined) return 0;
+  return etapasDaFigura(block.data.tikz);
 }
 
 function blockParts(block: Block, granularity: FragmentGranularity, _equationMorph: boolean): string[] {
@@ -55,10 +62,7 @@ function blockParts(block: Block, granularity: FragmentGranularity, _equationMor
   if (block.type === 'movimento') {
     // Tocando sozinho não gasta cliques.
     if (block.data.reproducao !== 'passos') return ['$block'];
-    return [
-      '$block',
-      ...Array.from({ length: Math.max(0, block.data.passos - 1) }, (_, i) => `passo:${i + 1}`),
-    ];
+    return ['$block', ...Array.from({ length: Math.max(0, block.data.passos - 1) }, (_, i) => `passo:${i + 1}`)];
   }
   if (block.type === 'formas')
     return ['$block', ...Array.from({ length: block.data.passos - 1 }, (_, i) => `passo:${i + 1}`)];
@@ -67,6 +71,8 @@ function blockParts(block: Block, granularity: FragmentGranularity, _equationMor
   // O gráfico ou mapa de calor ocupa o lugar da fórmula e entra como uma única figura.
   if (block.type === 'equacao' && (block.data.grafico?.ativo === true || block.data.heatmap?.ativo === true))
     return ['$block'];
+  const etapas = etapasDoTikz(block);
+  if (etapas) return ['$block', ...Array.from({ length: etapas }, (_, i) => `passo:${i + 1}`)];
   // Os outros blocos com interação própria são atômicos para a fragmentação de texto.
   if (
     block.type === 'atividade' ||
@@ -244,6 +250,7 @@ export function collectSlideFragments(
     if (slide.autoFragment === false) {
       if (
         (block.type === 'formas' && block.data.passos > 1) ||
+        etapasDoTikz(block) > 0 ||
         ((block.type === 'grafos' || block.type === 'cena3d' || block.type === 'artigo') && block.data.porEtapas)
       )
         return blockParts(block, granularity, equationMorph).map(fragmento);

@@ -1699,6 +1699,10 @@
                     motor={block.data.tikzMotor ?? 'auto'}
                     libraries={block.data.tikzBibliotecas ?? []}
                     opcoesLatex={block.data.opcoesLatex}
+                    etapa={presentation && presentation.active !== false && presentation.mode !== 'static' && !swap
+                      ? passosRevelados(block.id)
+                      : undefined}
+                    atributosDaEtapa={(n) => fragmentAttributes(block.id, `passo:${n}`)}
                     interactive={(Boolean(presentation) || (Boolean(onblockselect) && !swap)) && !editMode}
                     editable={false}
                     compact

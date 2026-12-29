@@ -548,6 +548,10 @@
                     spellcheck="false"
                     autocapitalize="off"
                     bind:value={fonte}></textarea>
+                  <small>
+                    Para revelar por clique: <code>{'\\etapa{1}{…}'}</code> surge no 1º clique e esmaece no seguinte;
+                    <code>{'\\etapa{1-2}{…}'}</code> fica aceso até o 2º e sai. Dentro vale qualquer desenho, equação ou texto.
+                  </small>
                 </div>
                 <div class="studio-control-field">
                   <label for="tikz-libraries">Bibliotecas TikZ, separadas por vírgula</label><input

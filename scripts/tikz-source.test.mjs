@@ -4,6 +4,9 @@ import './exigir-limite-memoria.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareTikzSource } from '../src/lib/tikz/source.ts';
+import { etapasDaFigura } from '../src/lib/tikz/etapas.ts';
+import { collectSlideFragments } from '../src/lib/slides/slideFragments.ts';
+import { DEFAULT_ANIMATION_SETTINGS } from '../src/lib/slides/presentationMotionConfig.ts';
 
 test('TikZ commands are wrapped in a picture environment', () => {
   const prepared = prepareTikzSource('\\draw (0,0) -- (1,1);');
@@ -59,4 +62,20 @@ test('multiline declarations retain declared resources and remove comments safel
   assert.deepEqual(prepared.libraries, ['positioning', 'calc']);
   assert.deepEqual(prepared.packages, []);
   assert.doesNotMatch(prepared.source, /usetikzlibrary|% \\usepackage/);
+});
+
+test('\\etapa vira um clique por etapa e define a macro só quando é usada', () => {
+  const fonte = '\\draw (0,0)--(1,1);\n\\etapa{1}{\\node {A};}\n\\etapa{2-3}{\\node {B};}\n% \\etapa{9}{comentário}';
+  assert.equal(etapasDaFigura(fonte), 3);
+  assert.equal(etapasDaFigura('\\draw (0,0)--(1,1);'), 0);
+  assert.match(prepareTikzSource(fonte).source, /\\def\\etapa/);
+  assert.doesNotMatch(prepareTikzSource('\\draw (0,0)--(1,1);').source, /etapa/);
+  const slide = {
+    id: 's',
+    autoFragment: true,
+    blocks: [{ id: 'f', type: 'figura', data: { tipo: 'imagem', imagem: '', legenda: '', tikz: fonte } }],
+    grid: { colunas: [1], linhas: [1], areas: [['f']] },
+  };
+  const partes = collectSlideFragments(slide, DEFAULT_ANIMATION_SETTINGS.granularity).map((f) => f.part);
+  assert.deepEqual(partes, ['$block', 'passo:1', 'passo:2', 'passo:3']);
 });

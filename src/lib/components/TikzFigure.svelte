@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { etapasDaFigura, mostrarEtapa } from '../tikz/etapas';
   import { verticesTematicosTikz } from '../blocos/grafos/tikz';
   import { tick, untrack } from 'svelte';
   import { skeleton as skeletonAction } from '../actions/skeleton';
@@ -22,6 +23,9 @@
     source?: string;
     modelo?: Figura;
     motor?: TikzMotor;
+    /** Clique atual das `\etapa{n}` do código; ausente mostra a figura completa. */
+    etapa?: number;
+    atributosDaEtapa?: (etapa: number) => Record<string, string | number | boolean | undefined>;
     libraries?: string[];
     opcoesLatex?: string;
     interactive?: boolean;
@@ -36,9 +40,11 @@
   let {
     source = '',
     modelo,
-    motor,
+    motor: motorPedido,
     libraries,
     opcoesLatex,
+    etapa,
+    atributosDaEtapa,
     interactive = false,
     onsourcechange,
     editable = true,
@@ -47,6 +53,8 @@
     allowGrow = false,
     skeleton = true,
   }: Props = $props();
+  // Só o TeX marca as etapas no SVG.
+  const motor = $derived(etapasDaFigura(source) ? 'tex' : motorPedido);
 
   const initialCached = untrack(() => {
     if (modelo !== undefined) return '';
@@ -535,6 +543,32 @@
     };
   });
 
+  let svgComEtapa = '';
+  $effect(() => {
+    const [alvo, atual, figura] = [previewElement, etapa, svg];
+    if (!alvo || !figura || !figura.includes('data-etapa')) return;
+    const atributos = atributosDaEtapa;
+    void tick().then(() => {
+      // No HTML exportado (capturado no passo 0) quem revela é o player, pelos atributos de fragmento.
+      const exporta = Boolean(atributos && alvo.closest('.html-export-offscreen'));
+      // Só anima a troca de etapa; figura recém-desenhada já nasce no estado certo.
+      mostrarEtapa(
+        alvo,
+        exporta ? undefined : atual,
+        !exporta && svgComEtapa === figura && atual !== undefined ? 450 : 0,
+      );
+      svgComEtapa = figura;
+      if (!exporta || !atributos) return;
+      for (const no of alvo.querySelectorAll<SVGGElement>('g[data-etapa]')) {
+        if (no.style.opacity === '0') continue;
+        no.removeAttribute('style');
+        no.removeAttribute('aria-hidden');
+        for (const [nome, valor] of Object.entries(atributos(Number.parseInt(no.dataset.etapa!, 10))))
+          if (valor !== undefined) no.setAttribute(nome, String(valor));
+      }
+    });
+  });
+
   const showSkeleton = $derived(skeleton && status === 'compiling' && !svg && !imagemPropria);
 </script>
 
@@ -631,6 +665,10 @@
 </figure>
 
 <style>
+  /* HTML exportado: o player marca a etapa que passou (mesma opacidade de `mostrarEtapa`). */
+  :global(g[data-etapa][data-fragment-state='past']:not([data-etapa*='-'])) {
+    opacity: 0.22 !important;
+  }
   .tikz-figure {
     display: grid;
     gap: 0.7rem;

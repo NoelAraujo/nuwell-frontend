@@ -1,5 +1,6 @@
 import { prepareTikzSource, type PreparedTikzSource, type TikzSourceOptions } from './source.ts';
 import { CacheLru, chaveCompilacaoTikz } from './cache.ts';
+import { etapasDaFigura } from './etapas.ts';
 import { precisaDeTex, type MotivoTex } from './proprio/cobertura.ts';
 import { validarFiguraModelo, type Aviso, type Figura, type TikzMotor } from './proprio/modelo.ts';
 
@@ -137,7 +138,11 @@ export function criarCoordenadorTikz(dependencias: DependenciasCoordenadorTikz =
     if (!['auto', 'proprio', 'tex'].includes(motor)) throw new Error('Motor TikZ inválido.');
     const fonte = prepareTikzSource(source, opcoes);
     let motivo: MotivoTex | null =
-      motor === 'tex' ? { codigo: 'motor-forcado', mensagem: 'Motor TeX escolhido no bloco.' } : precisaDeTex(fonte);
+      motor === 'tex'
+        ? { codigo: 'motor-forcado', mensagem: 'Motor TeX escolhido no bloco.' }
+        : etapasDaFigura(source)
+          ? { codigo: 'nao-suportado', mensagem: 'Só o TeX desenha figuras com \\etapa.' }
+          : precisaDeTex(fonte);
 
     if (motor === 'proprio' && motivo) throw new ErroCompilacaoFigura('proprio', motivo);
     if (!motivo) {
