@@ -1,0 +1,174 @@
+/* --- Janelas de configurações: camada e menu responsivo ---
+   Portado do teste-UI-slides (FloatingWindow + SettingsWindow em src/app.css).
+   A janela do slide é um <dialog> não modal (show()): sem camada própria, os painéis
+   do editor (--layer-editor) a cobriam. Janelas globais ficam na faixa --layer-window. */
+/* A camada das janelas e o piso do arrasto vivem em lib/windows/janelas.css. */
+
+/* A adaptação acompanha a largura da janela (container), não o viewport. Abaixo de
+   560px o menu lateral vira o botão "Categorias", que alterna entre a lista e o conteúdo. */
+.settings-category-toggle {
+  display: none;
+}
+@container composition-settings (max-width:560px) {
+  .composition-settings-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 60px minmax(0, 1fr);
+  }
+  .settings-category-toggle {
+    display: flex;
+    grid-row: 1;
+    align-self: center;
+    width: calc(100% - 32px);
+    justify-self: stretch;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    margin: 0 16px;
+    min-height: 40px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    font-size: var(--font-size-lg);
+    text-align: start;
+  }
+  .settings-category-toggle:hover:not(:disabled) {
+    background: var(--surface-sunken);
+    color: var(--ink);
+  }
+  .settings-category-toggle svg {
+    width: 16px;
+    height: 16px;
+    flex-basis: 16px;
+  }
+  .composition-settings-body > nav {
+    display: none;
+    grid-row: 2;
+    border-inline-end: 0;
+    border-top: 1px solid var(--line);
+    padding: 16px;
+  }
+  .composition-settings-body.categories-open > nav {
+    display: block;
+  }
+  .composition-settings-body > .settings-panels {
+    grid-row: 2;
+    padding: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .composition-settings-body.categories-open > .settings-panels {
+    display: none;
+  }
+  .settings-nav-item {
+    min-height: 44px;
+    font-size: var(--font-size-lg);
+    gap: 9px;
+    padding: 9px;
+  }
+}
+@media (pointer: coarse) {
+  .settings-category-toggle {
+    min-height: 44px;
+  }
+}
+
+.slide-label-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 600px;
+  margin-inline: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.slide-label-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+.slide-label-field input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--font-size-md);
+  font-weight: 400;
+}
+.slide-label-field small {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  line-height: 1.45;
+}
+.slide-label-number {
+  width: 100%;
+  max-width: 600px;
+  margin: 14px auto 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.slide-label-number output {
+  color: var(--muted);
+  font-size: var(--font-size-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Configurações do slide em janela estreita ---
+   O piso do redimensionamento é declarado no shell (`minLargura`/`minAltura` em
+   `SlideSettingsDialog.svelte`, aplicados por `encaixar`), porque é o mesmo
+   número que o ARRASTO obedece — dois pisos divergiriam. O valor (600px de
+   altura) é o ponto em que o layout de duas colunas ainda é legível: abaixo dele
+   a janela troca sozinha para o layout compacto (ver @container mais abaixo). */
+
+@container composition-settings (max-width:360px) {
+  .settings-panels {
+    padding: 12px;
+  }
+  .settings-section-heading {
+    margin-bottom: 14px;
+  }
+  .settings-section-heading h3 {
+    font-size: 15px;
+  }
+  /* Um objetivo por linha: ícone e nome inteiros, sem corte. */
+  .layout-goals {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .layout-goals button {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .layout-goals button span {
+    white-space: normal;
+    overflow-wrap: normal;
+  }
+  /* Diagrama menor: o texto do card fica com a largura que sobra. */
+  .layout-candidate {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .layout-candidate-label strong {
+    overflow-wrap: normal;
+  }
+  .layout-candidate-label small {
+    overflow-wrap: normal;
+  }
+  .goal-picker-footer {
+    flex-wrap: wrap;
+  }
+}

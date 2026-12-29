@@ -1,0 +1,449 @@
+.deck-slide {
+  hyphens: manual;
+}
+.composition {
+  --canvas: var(--n-200);
+}
+.document-title {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+.composition-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: calc(100dvh - var(--editor-header-height));
+}
+.composition .editor-header {
+  position: relative;
+  z-index: var(--layer-menu-inline);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, auto) minmax(0, 1fr);
+  gap: 12px;
+  height: var(--editor-header-height);
+  padding: 0 16px;
+}
+/* Com um menu do cabeçalho aberto, ele passa à frente da janela Estrutura e da mesa. */
+.composition .editor-header:has([aria-expanded='true']) {
+  z-index: var(--layer-menu);
+}
+.header-start,
+.header-actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.header-start {
+  gap: 12px;
+}
+.composition .header-actions {
+  justify-self: end;
+  gap: 8px;
+  margin: 0;
+}
+.header-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.composition button.document-title {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  min-width: 0;
+  min-height: 32px;
+  overflow: hidden;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--font-size-lg);
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+.composition button.document-title:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.composition .document-title-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: min(100%, 620px);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
+}
+.document-title-form input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: var(--font-size-md);
+  text-align: center;
+}
+.document-title-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.composition .document-title-actions button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-color: transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+.composition .document-title-actions .title-save {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink-inverse);
+  font-weight: 600;
+}
+.composition .document-title-actions .title-save:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.file-menu-wrap {
+  position: relative;
+  flex: none;
+}
+/* Aba + menu projetam UMA sombra (drop-shadow segue o contorno da união). */
+.file-menu-wrap:has(> .file-menu) {
+  z-index: var(--layer-menu-inline);
+  filter: drop-shadow(var(--shadow-float));
+}
+.composition .file-menu-trigger {
+  min-height: 36px;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--font-size-md);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.composition .file-menu-trigger:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+/* Aberto, o botão vira a "aba" do menu: mesma superfície, sem borda inferior,
+   por cima da borda superior do menu, para os dois lerem como uma peça só. */
+.composition .file-menu-trigger[aria-expanded='true'],
+.composition .file-menu-trigger[aria-expanded='true']:hover:not(:disabled) {
+  position: relative;
+  z-index: calc(var(--layer-menu-inline) + 1);
+  border-bottom-color: transparent;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: var(--panel);
+}
+/* Curva côncava entre a lateral direita da aba e a borda superior do menu:
+   cobre o canto vivo e continua as duas linhas de borda num arco só. */
+.composition .file-menu-trigger[aria-expanded='true']::after {
+  content: '';
+  position: absolute;
+  right: -9px;
+  bottom: -1px;
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent 7.5px,
+    var(--line) 8px,
+    var(--line) 8.75px,
+    var(--panel) 9.25px
+  );
+  pointer-events: none;
+}
+.file-menu-trigger svg:last-child {
+  transition: transform 120ms ease-out;
+}
+.file-menu-trigger[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.file-menu-trigger svg:first-child {
+  width: 15px;
+  height: 15px;
+  flex-basis: 15px;
+}
+.file-menu-trigger svg:last-child {
+  width: 12px;
+  height: 12px;
+  flex-basis: 12px;
+  color: var(--muted);
+}
+.file-menu {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 0;
+  z-index: var(--layer-menu-inline);
+  display: flex;
+  flex-direction: column;
+  width: 288px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-window);
+  border-top-left-radius: 0;
+  background: var(--panel);
+}
+.file-menu-heading {
+  padding: 8px 8px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.composition .file-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--font-size-md);
+  text-align: left;
+}
+.composition .file-menu button:hover:not(:disabled),
+.composition .file-menu button:focus-visible {
+  background: var(--surface-hover);
+}
+.composition .file-menu button:focus-visible {
+  outline-offset: -2px;
+}
+.file-menu button > svg {
+  width: 18px;
+  height: 18px;
+  flex-basis: 18px;
+}
+.file-menu button > span {
+  flex: 1;
+  text-align: left;
+}
+.file-menu button small {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Atalho discreto, no mesmo tom dos rótulos de formato (ZIP, PDF): sem a
+   caixinha, para não empurrar o rótulo para duas linhas. */
+.file-menu button .file-menu-kbd {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.composition .file-menu button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.file-menu-separator {
+  height: 1px;
+  margin: 4px;
+  background: var(--line);
+}
+.composition .editor-header .icon-control {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  border-radius: var(--radius-control);
+}
+.composition .editor-header .quiet-button {
+  min-height: 36px;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  font-size: var(--font-size-md);
+  font-weight: 500;
+}
+.composition .editor-header .quiet-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.composition .settings-button {
+  min-height: 36px;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  font-size: var(--font-size-md);
+  font-weight: 500;
+}
+.composition .settings-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.composition .present-button {
+  min-height: 36px;
+  margin: 0;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-control);
+  font-weight: 600;
+}
+@media (max-width: 1180px) {
+  .composition .markdown-toggle-button,
+  .composition .assistente-botao,
+  .composition .settings-button {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    justify-content: center;
+    padding: 0;
+  }
+  .composition .markdown-toggle-button span,
+  .composition .assistente-botao span,
+  .composition .settings-button span {
+    display: none;
+  }
+  .composition .header-actions {
+    gap: 6px;
+  }
+}
+@media (max-width: 900px) {
+  .composition .editor-header {
+    grid-template-columns: minmax(0, 1fr) minmax(100px, auto) minmax(0, 1fr);
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .header-start {
+    gap: 8px;
+  }
+  .brand {
+    font-size: var(--font-size-md);
+  }
+  .composition .file-menu-trigger {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .composition button.document-title {
+    font-size: var(--font-size-md);
+  }
+  .composition .present-button {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 820px) {
+  .composition .header-back-projects {
+    width: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+  .composition .header-back-projects span,
+  .composition .file-menu-trigger > span {
+    display: none;
+  }
+}
+/* Celular: "Projetos" fica só com o ícone, para Refazer não cobrir a engrenagem. */
+@media (max-width: 440px) {
+  .composition .header-back-projects span {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .composition .editor-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 36px 28px;
+    gap: 4px 8px;
+    height: auto;
+    min-height: 76px;
+    padding: 8px 12px;
+  }
+  .composition .editor-header.is-editing-title {
+    grid-template-rows: 36px auto;
+    min-height: 112px;
+  }
+  .header-start {
+    grid-row: 1;
+    grid-column: 1;
+    gap: 8px;
+  }
+  .header-title {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .composition .header-actions {
+    grid-row: 1;
+    grid-column: 2;
+    gap: 4px;
+  }
+  .composition .brand-logo {
+    display: none;
+  }
+  .composition .brand-simbolo {
+    display: block;
+  }
+  .composition button.document-title {
+    min-height: 28px;
+    padding: 4px 8px;
+    font-size: var(--font-size-md);
+  }
+  .composition .settings-button {
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    justify-content: center;
+    padding: 4px;
+  }
+  .composition .settings-button span {
+    display: none;
+  }
+  .composition .present-button {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: var(--font-size-sm);
+  }
+  .composition .file-menu {
+    width: min(250px, calc(100vw - 24px));
+  }
+  .composition .header-title.is-editing {
+    grid-row: 2;
+    align-self: start;
+  }
+  .composition .header-title.is-editing .document-title-form {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .composition .header-title.is-editing .document-title-form input {
+    flex-basis: 100%;
+    min-height: 32px;
+    text-align: start;
+  }
+  .composition .header-title.is-editing .document-title-actions {
+    justify-content: flex-end;
+    width: 100%;
+  }
+}

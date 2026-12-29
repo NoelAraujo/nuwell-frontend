@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -75,7 +75,10 @@ const FILES = ['src/styles/base.css', 'src/styles/composition.css'];
 async function main() {
   const fix = process.argv.includes('--fix');
   let failures = 0;
-  for (const file of FILES.map((path) => resolve(path))) {
+  const partes = (await readdir('src/styles/composition'))
+    .filter((nome) => nome.endsWith('.css'))
+    .map((nome) => resolve('src/styles/composition', nome));
+  for (const file of [...FILES.map((path) => resolve(path)), ...partes]) {
     const css = await readFile(file, 'utf8');
     if (fix) {
       const fixed = scaleFontSizes(css);

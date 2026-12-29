@@ -1,0 +1,369 @@
+.titulo-editor {
+  font: 14px/1.45 var(--font-ui);
+  color: var(--ink);
+  background: var(--surface-sunken);
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+  font-synthesis: none;
+  --warning-ink: color-mix(in srgb, var(--warning) 82%, var(--ink));
+  --warning-bg: color-mix(in srgb, var(--warning) 12%, var(--panel));
+  --warning-line: color-mix(in srgb, var(--warning) 35%, var(--line));
+}
+.titulo-editor * {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--n-400) transparent;
+}
+.titulo-editor {
+  margin: 0;
+}
+.titulo-editor h1,
+.titulo-editor h2,
+.titulo-editor h3,
+.titulo-editor p {
+  margin: 0;
+}
+.titulo-editor button,
+.titulo-editor input,
+.titulo-editor select,
+.titulo-editor textarea {
+  font: inherit;
+  color: inherit;
+}
+.titulo-editor button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  cursor: pointer;
+  line-height: 1.3;
+}
+.titulo-editor button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.titulo-editor button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.titulo-editor button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink-inverse);
+  font-weight: 600;
+}
+.titulo-editor button.primary:hover {
+  background: var(--accent-hover);
+}
+.titulo-editor button.quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  padding-inline: 0;
+}
+.titulo-editor button.quiet:hover {
+  color: var(--accent);
+}
+.titulo-editor button.icon-button {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-color: transparent;
+  background: transparent;
+  flex-shrink: 0;
+}
+.titulo-editor svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+.titulo-editor input,
+.titulo-editor select,
+.titulo-editor textarea {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  min-width: 0;
+}
+.titulo-editor input::placeholder,
+.titulo-editor textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.titulo-editor input:not([type='range']):not([type='checkbox']):not([type='color']),
+.titulo-editor select,
+.titulo-editor textarea {
+  padding: 8px 12px;
+  font-size: 13px;
+}
+.titulo-editor :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.titulo-editor ::selection {
+  background: var(--selection);
+}
+.titulo-editor [hidden] {
+  display: none !important;
+}
+.titulo-editor .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.titulo-editor .muted {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.titulo-editor a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+.titulo-editor .lab-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 14px 28px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line-mid);
+  font-size: 12px;
+}
+.titulo-editor .brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+}
+.titulo-editor .brand > b {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: var(--rail);
+  color: var(--ink-inverse);
+  font-size: 23px;
+  border-radius: 4px;
+  line-height: 1;
+  padding-bottom: 4px;
+}
+.titulo-editor .brand span span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.titulo-editor .lab-main {
+  max-width: 1512px;
+  margin: auto;
+  padding: 22px 28px 16px;
+}
+.titulo-editor .lab-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 18px;
+}
+.titulo-editor .lab-intro h1 {
+  font-size: 23px;
+  line-height: 1.25;
+}
+.titulo-editor .lab-intro p {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.titulo-editor .lab-intro > span {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.titulo-editor .lab-stage {
+  background: var(--n-200);
+  padding: 22px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  min-height: 700px;
+}
+.titulo-editor .q-studio {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: 1300px;
+  height: min(790px, calc(100dvh - 210px));
+  min-height: 660px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: var(--shadow-dialog);
+  color: var(--ink);
+  overflow: hidden;
+}
+.titulo-editor .q-studio[open] {
+  display: flex;
+  flex-direction: column;
+}
+.titulo-editor .q-studio:not([open]) {
+  display: none;
+}
+.titulo-editor .studio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 72px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line-mid);
+  flex-shrink: 0;
+}
+.titulo-editor .identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.titulo-editor .type-symbol {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  color: var(--accent);
+  background: var(--selected);
+  border-radius: var(--radius-md);
+  font-size: 20px;
+}
+.titulo-editor .identity > div {
+  min-width: 0;
+}
+.titulo-editor .identity h2 {
+  font-size: 17px;
+  line-height: 1.2;
+}
+.titulo-editor .identity p {
+  max-width: 420px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.titulo-editor .header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.titulo-editor .header-actions > button:not(.icon-button) {
+  font-size: 12px;
+  margin-inline: 4px;
+}
+.titulo-editor .header-actions button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--selected);
+}
+.titulo-editor .divider {
+  height: 20px;
+  border-left: 1px solid var(--line-mid);
+  margin: 0 4px;
+}
+.titulo-editor .studio-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 410px;
+  flex: 1;
+  min-height: 0;
+}
+.titulo-editor .studio-footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line-mid);
+  flex-shrink: 0;
+  background: var(--panel);
+}
+.titulo-editor .studio-footer > button {
+  font-size: 12px;
+}
+.titulo-editor .studio-footer > div {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.titulo-editor .studio-footer > div button {
+  font-size: 13px;
+}
+.titulo-editor #edit-status {
+  color: var(--muted);
+  font-size: 12px;
+}
+.titulo-editor .lab-foot {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.titulo-editor .closed-state {
+  text-align: center;
+  padding: 40px;
+}
+.titulo-editor .closed-state p {
+  margin: 12px 0 24px;
+  color: var(--muted);
+}
+.titulo-editor .preview {
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface-hover);
+  display: flex;
+  flex-direction: column;
+}
+.titulo-editor .preview-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  flex-shrink: 0;
+}
+.titulo-editor .segments {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding: 4px;
+  gap: 4px;
+  background: var(--panel);
+}
+.titulo-editor .segments button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 4px 8px;
+  font-size: 12px;
+  min-height: 32px;
+}
+.titulo-editor .segments button[aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--selected);
+}
+.titulo-editor .view-switch button {
+  padding-inline: 12px;
+  white-space: nowrap;
+}

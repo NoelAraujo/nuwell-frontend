@@ -138,7 +138,7 @@ Executar em subcommits incrementais e sempre verificados.
 - [x] **5.3 — Auditar `catch {}` vazios no código de aplicação**
   - Revisar `StudentSessionShell.svelte`, `popoverTopo.ts`, `modoArmazenamento.svelte.ts`, `picocRuntime.ts`, `painelEditor.js`, `exportacao/player/flow.js` e `exportacao/player/nucleo.js`: ou tratar/reportar com contexto, ou documentar explicitamente o motivo de ignorar quando for fallback intencional.
 
-- [ ] **5.4 — Modularizar CSS monolítico preservando ordem de cascata**
+- [x] **5.4 — Modularizar CSS monolítico preservando ordem de cascata**
   - Fatiar por domínio (via `@import` na mesma ordem exata) `src/styles/composition.css` (3.507L), `src/lib/workspace/dashboard.css` (2.716L) e `src/lib/blocos/titulo/titulo.css` (1.750L).
   - Atenção especial às regras globais de `AGENTS.md` (`button` em `base.css` e `.titulo-editor svg` em `titulo.css`).
 

@@ -1,0 +1,274 @@
+/* ── Modal Dialogs ────────────────────────────────────────────────────────── */
+dialog.dash-modal {
+  width: min(520px, calc(100vw - 32px));
+  border: 1px solid var(--dash-line-mid, #dfe5e8);
+  border-radius: var(--dash-radius-lg, 10px);
+  padding: 0;
+  background: var(--dash-panel, #ffffff);
+  color: var(--dash-ink, #26383f);
+  box-shadow: var(--dash-shadow-dialog, 0 24px 64px rgba(18, 35, 45, 0.24));
+  overflow: visible;
+}
+dialog.dash-modal[open] {
+  animation: dashDialogReveal 170ms var(--dash-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+dialog.dash-modal::backdrop {
+  background: rgba(24, 38, 45, 0.34);
+  backdrop-filter: blur(2px);
+}
+.dash-modal .dash-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--dash-line-soft, #edf0f1);
+  border-radius: var(--dash-radius-lg, 12px) var(--dash-radius-lg, 12px) 0 0;
+  background: var(--dash-panel, #ffffff);
+}
+.dash-modal .dash-modal-head h2 {
+  margin: 0;
+  font-size: var(--dash-fs-xl);
+  font-weight: 600;
+  color: var(--dash-ink, #26383f);
+}
+.dash-modal .dash-modal-body {
+  padding: 20px;
+  display: grid;
+  gap: 16px;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+}
+.dash-modal .dash-modal-body p {
+  margin: 0;
+  font-size: var(--dash-fs-md);
+  color: var(--dash-muted, #5d6a71);
+  line-height: 1.5;
+}
+.dash-modal .dash-field {
+  display: grid;
+  gap: 6px;
+}
+.dash-modal .dash-field label,
+.dash-modal .dash-field > span,
+.dash-modal .dash-field-label {
+  font-size: var(--dash-fs-sm);
+  font-weight: 600;
+  color: var(--dash-n-800, #344a54);
+}
+.dash-modal .dash-field input[type='text'],
+.dash-modal .dash-field input:not([type]) {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--dash-line, #d5dde1);
+  border-radius: var(--dash-radius-md, 8px);
+  background: var(--dash-panel, #ffffff);
+  color: var(--dash-ink, #26383f);
+  font-size: var(--dash-fs-md);
+  transition:
+    border-color var(--dash-motion-fast, 130ms) var(--dash-ease-out),
+    box-shadow var(--dash-motion-fast, 130ms) var(--dash-ease-out);
+}
+.dash-modal .dash-field input:focus {
+  outline: none;
+  border-color: var(--dash-accent, #256779);
+  box-shadow: 0 0 0 3px var(--dash-accent-ring, rgba(37, 103, 121, 0.18));
+}
+.dash-modal .dash-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--dash-fs-sm);
+  color: var(--dash-n-800, #344a54);
+  cursor: pointer;
+  user-select: none;
+}
+.dash-modal .dash-check-row:hover:not(:disabled) {
+  background: transparent;
+}
+.dash-modal .dash-switch-track {
+  position: relative;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 20px;
+  border-radius: 20px;
+  background: var(--dash-n-300, #bcc8ce);
+  transition: background-color 140ms ease;
+}
+.dash-modal .dash-switch-track.checked {
+  background: var(--dash-accent, #256779);
+}
+.dash-modal .dash-switch-thumb {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 140ms ease;
+}
+.dash-modal .dash-switch-track.checked .dash-switch-thumb {
+  transform: translateX(12px);
+}
+
+.dash-modal .dash-path-preview {
+  padding: 9px 11px;
+  border-radius: var(--dash-radius-sm, 5px);
+  background: var(--dash-n-50, #f8fafb);
+  border: 1px solid var(--dash-line-soft, #edf0f1);
+  font-family: var(--dash-font-mono, monospace);
+  font-size: var(--dash-fs-xs);
+  color: var(--dash-n-700, #526871);
+  word-break: break-all;
+}
+
+.dash-modal .dash-dropzone {
+  border: 1.5px dashed var(--dash-accent-300, #8fbcc7);
+  border-radius: var(--dash-radius-md, 8px);
+  background: var(--dash-n-50, #f8fafb);
+  padding: 20px 16px;
+  text-align: center;
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  cursor: pointer;
+  transition:
+    border-color var(--dash-motion-fast, 130ms) var(--dash-ease-out),
+    background var(--dash-motion-fast, 130ms) var(--dash-ease-out);
+}
+.dash-modal .dash-dropzone:hover {
+  border-color: var(--dash-accent, #256779);
+}
+.dash-modal .dash-dropzone.dragging {
+  border-color: var(--dash-accent, #256779);
+  background: var(--dash-accent-soft, #eef8fa);
+}
+.dash-modal .dash-dropzone strong {
+  font-size: var(--dash-fs-md);
+  font-weight: 600;
+  color: var(--dash-ink, #26383f);
+}
+.dash-modal .dash-dropzone small,
+.dash-modal .dash-dropzone span {
+  font-size: var(--dash-fs-sm);
+  color: var(--dash-muted, #5d6a71);
+}
+
+.dash-modal .dash-mode-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.dash-modal .dash-mode-choice {
+  min-height: 0;
+  border: 1px solid var(--dash-line-mid, #dfe5e8);
+  border-radius: var(--dash-radius-md, 8px);
+  padding: 12px;
+  text-align: left;
+  background: var(--dash-panel, #ffffff);
+  color: var(--dash-ink, #26383f);
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 4px;
+  transition:
+    border-color var(--dash-motion-fast, 130ms) var(--dash-ease-out),
+    background var(--dash-motion-fast, 130ms) var(--dash-ease-out);
+}
+.dash-modal .dash-mode-choice:hover:not(:disabled) {
+  border-color: var(--dash-n-300, #cbd5da);
+  background: var(--dash-n-50, #f8fafb);
+}
+.dash-modal .dash-mode-choice strong {
+  font-size: var(--dash-fs-md);
+  font-weight: 600;
+}
+.dash-modal .dash-mode-choice small,
+.dash-modal .dash-mode-choice span {
+  font-size: var(--dash-fs-sm);
+  font-weight: 400;
+  color: var(--dash-muted, #5d6a71);
+  line-height: 1.4;
+}
+.dash-modal .dash-mode-choice.active,
+.dash-modal .dash-mode-choice.active:hover:not(:disabled) {
+  border-color: var(--dash-accent, #256779);
+  background: var(--dash-accent-soft, #eef8fa);
+}
+
+.dash-modal .dash-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--dash-line-soft, #edf0f1);
+  background: var(--dash-n-50, #f8fafb);
+  border-radius: 0 0 var(--dash-radius-lg, 12px) var(--dash-radius-lg, 12px);
+}
+.dash-modal .dash-modal-body .dash-modal-foot {
+  margin: 6px -20px -18px;
+}
+
+/* ── Toast ────────────────────────────────────────────────────────────────── */
+.dash-toast {
+  position: fixed;
+  bottom: 18px;
+  right: 22px;
+  padding: 10px 15px;
+  border-radius: var(--dash-radius-md, 7px);
+  background: var(--dash-n-900, #26383f);
+  color: var(--dash-n-0, #ffffff);
+  font-size: var(--dash-fs-sm);
+  box-shadow: var(--dash-shadow-menu, 0 14px 34px rgba(18, 35, 45, 0.16));
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition:
+    opacity var(--dash-motion-base, 190ms),
+    transform var(--dash-motion-base, 190ms) var(--dash-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+  z-index: var(--layer-notification);
+}
+.dash-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ── Animations ───────────────────────────────────────────────────────────── */
+@keyframes dashMenuReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes dashDialogReveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes dashPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
