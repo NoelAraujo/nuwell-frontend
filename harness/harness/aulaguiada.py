@@ -36,7 +36,7 @@ def _lista(itens):
     return {'type': 'array', 'items': itens}
 
 
-MOLDES = ('conta', 'pilha', 'figura', 'figura_formula', 'figuras', 'formula', 'trajetoria')
+MOLDES = ('conta', 'pilha', 'figura', 'figura_formula', 'figuras', 'formula', 'trajetoria', 'codigo', 'tabela')
 ESQUEMA_ROTEIRO = _obj(['inventario', 'slides'], notacao=_lista(_S),
                        inventario=_lista(_obj(['pagina', 'itens'], pagina={'type': 'integer'}, itens=_lista(_S))),
                        slides=_lista(_obj(['titulo', 'parte', 'molde', 'paginas', 'conteudo'], titulo=_S, parte=_S,
@@ -57,7 +57,8 @@ _CURVA = _obj(['nome', 'x', 'y', 'z', 't0', 't1'], nome=_S, x=_S, y=_S, z=_S, t0
 _ETAPA = _obj(['nome', 'nota', 'andamento'], nome=_S, nota=_S, andamento=_N, giro=_N, inclinacao=_N)
 ESQUEMA_SLIDES = _obj(['slides'], slides=_lista(_obj(
     ['titulo', 'parte', 'molde'], titulo=_S, parte=_S, molde={'type': 'string', 'enum': list(MOLDES)}, dados=_S, objetivo=_S,
-    passos=_lista(_PASSO), figuras=_lista(_FIGURA), formula=_S, frase=_S, curvas=_lista(_CURVA), etapas=_lista(_ETAPA))))
+    passos=_lista(_PASSO), figuras=_lista(_FIGURA), formula=_S, frase=_S, curvas=_lista(_CURVA), etapas=_lista(_ETAPA),
+    linguagem=_S, codigo=_S, linhas_destacadas=_lista({'type': 'integer'}), cabecalhos=_lista(_S), celulas=_lista(_lista(_S)))))
 
 ESTILO = r"""Você prepara aulas de ciências exatas para projetar em sala. O professor fala; a tela mostra só o que ele aponta.
 
@@ -83,6 +84,8 @@ Moldes (campo `molde`):
   ler o significado de um resultado importante.
 - trajetoria: cena 3D de um ponto que se move, a partir de x(t), y(t), z(t) com números. Só quando há movimento no espaço
   ou no plano cuja forma interessa.
+- codigo: um trecho de programa que está no material, com uma frase embaixo. Só para código do material.
+- tabela: valores em linhas e colunas: matriz de adjacência, vetor indexado, rastreio de um algoritmo, comparação de custos.
 """
 
 ROTEIRO = ESTILO + r"""
@@ -94,6 +97,8 @@ não planeje slides para elas.
 2. `notacao`: os símbolos do trecho e como escrevê-los em LaTeX.
 3. `slides`: a sequência. Todo item do inventário aparece em algum slide. De 2 a 3 slides por página com conteúdo;
    páginas repetidas contam uma vez. Capa, sumário e rodapé não viram slide.
+   Se o material já é uma apresentação, com pouca coisa por página, junte: páginas seguidas que só acrescentam um item, ou que
+   animam o mesmo exemplo, viram um slide só.
    - `conteudo`: o que o slide mostra, com as fórmulas de partida e de chegada em LaTeX e os passos do meio. Seja específico: outra
      pessoa vai escrever o slide só com isso e a página.
    - `parte`: a parte da aula ("Descarga do capacitor", "Exemplo 2 · (b)"). Slides seguidos do mesmo assunto têm a mesma parte.
@@ -169,6 +174,13 @@ TRAJETORIA — `curvas` (1 ou 2): x, y, z em função de t, em sintaxe simples (
   aula usa letras; t0 e t1 em segundos; aceleracao true para mostrar a seta. Movimento plano fica com a coordenada vertical em z. `etapas` (2 ou 3): {nome, nota, andamento em % do percurso (0 a 100),
   giro da câmera em graus (-60 a 60), inclinacao (30 a 75; 75 olha quase de lado)}. A primeira mostra a partida, com andamento 0. A nota diz o que observar, até 130 letras.
 
+CODIGO — `codigo`: o trecho do material sem mudar nomes nem lógica, indentado, uma instrução por linha, até 16 linhas de até 70 letras; método maior vira
+  dois slides. Explicação em prosa vai na `frase` (até 130 letras), nunca solta no meio do código. `linguagem`: "java", "python", "c"...
+  `linhas_destacadas`: os números das 1 a 3 linhas (a primeira é 1) de que a frase fala.
+
+TABELA — `cabecalhos` e `celulas` (uma lista por linha, todas com o mesmo número de colunas que os cabeçalhos; até 10 linhas e 10 colunas) e `frase`
+  que diz o que observar. Confira cada valor contra a imagem da página.
+
 LaTeX: fórmulas sem cifrões em latex e formula; em título, nota, frase, dados, objetivo e legenda, matemática sempre entre $...$. Vetor \vec v, versor \hat x, diferencial
 \mathrm dt, derivada \frac{\mathrm dv}{\mathrm dt}, decimal 1{,}5, unidade \text{m/s}. Linha principal com até 60 símbolos: se passar, dê nome a um pedaço ou divida. Não use \boxed,
 \color, \\, & nem ambientes. Cor só em \textcolor{destaque1}{...}, e só na formula ou na figura.
@@ -240,6 +252,9 @@ def _textos(s):
         yield 'etapa %d, nota' % i, e.get('nota') or ''
     for i, f in enumerate(s.get('figuras') or [], 1):
         yield 'figura %d, legenda' % i, f.get('legenda') or ''
+    for i, linha in enumerate([s.get('cabecalhos') or []] + (s.get('celulas') or [])):
+        for celula in linha:
+            yield 'tabela, linha %d' % i, str(celula)
 
 
 def _formulas(s):
@@ -416,6 +431,20 @@ def defeitos(slides):
             achado('faltam formula e frase')
         elif molde == 'formula' and not _RELACAO.search(s['formula']):
             achado('a formula não tem igualdade: mostre a expressão inteira, ou use outro molde')
+        if molde == 'codigo':
+            linhas = (s.get('codigo') or '').strip('\n').split('\n')
+            if not (s.get('codigo') or '').strip() or not s.get('frase'):
+                achado('faltam codigo e frase')
+            if len(linhas) > 18 or max(map(len, linhas)) > 76:
+                achado('o código tem %d linhas e até %d letras por linha; o máximo é 16 por 70' % (len(linhas), max(map(len, linhas))))
+        if molde == 'tabela':
+            colunas = len(s.get('cabecalhos') or [])
+            if not colunas or not s.get('celulas') or not s.get('frase'):
+                achado('faltam cabecalhos, celulas ou frase')
+            if any(len(linha) != colunas for linha in s.get('celulas') or []):
+                achado('há linha com número de células diferente do cabeçalho (%d)' % colunas)
+            if colunas > 11 or len(s.get('celulas') or []) > 12:
+                achado('a tabela é grande demais; o máximo é 10 linhas por 10 colunas')
         if molde == 'trajetoria' and not (s.get('curvas') and s.get('etapas')):
             achado('faltam curvas e etapas')
         for i, c in enumerate(s.get('curvas') or [], 1):
@@ -550,6 +579,17 @@ def gravar(projeto, s):
         frase = por('texto', {'texto': re.sub(r'\*\*(.+?)\*\*', r'\\textbf{\1}', s['frase'])}, abreEspaco=True, aparencia={
             'corFundo': 'var(--harmonia-background-0)', 'borda': 'var(--harmonia-background-2)', 'alinhamentoVertical': 'center'})
         areas, linhas = [[titulo], [formula], [frase]], [1.3, 6.5, 2.2]
+    elif molde in ('codigo', 'tabela'):
+        animacao['mode'] = 'grow'
+        if molde == 'codigo':
+            codigo = s['codigo'].strip('\n')
+            total = codigo.count('\n') + 1
+            principal = por('codigo', {'linguagem': (s.get('linguagem') or 'text').lower(), 'codigo': codigo, 'numeracao': True,
+                                       'linhasDestacadas': sorted({n for n in s.get('linhas_destacadas') or [] if 0 < n <= total})})
+        else:
+            principal = por('tabela', {'cabecalhos': [str(c) for c in s['cabecalhos']], 'linhas': [[str(c) for c in l] for l in s['celulas']]})
+        frase = por('texto', {'texto': re.sub(r'\*\*(.+?)\*\*', r'\\textbf{\1}', s['frase'])}, abreEspaco=True)
+        areas, linhas = [[titulo], [principal], [frase]], [1.3, 7.2, 1.5]
     elif molde == 'trajetoria':
         animacao['mode'] = 'grow'
         slide['d']['fragmentacaoAutomatica'] = False
@@ -563,7 +603,7 @@ def gravar(projeto, s):
 def capturar(ndjson, numeros):
     """{número do slide: (diagnóstico, png)}, tudo no mesmo navegador e dentro do limitador de memória."""
     entrada = json.dumps({'deck': ndjson, 'alvos': [{'slide': n} for n in numeros]})
-    for _ in range(120):
+    for _ in range(600):
         feito = subprocess.run([str(RAIZ / 'scripts/teste-memoria-limitada.sh'), 'node', 'scripts/harness-captura.mjs'], cwd=RAIZ,
                                input=entrada, capture_output=True, text=True, timeout=330)
         if feito.returncode != 75:  # 75: outra verificação está usando o limitador
@@ -579,7 +619,7 @@ def capturar(ndjson, numeros):
 
 def olhar(autor, projeto, slides, emitir, rodadas=2):
     """O modelo vê as figuras prontas e corrige o que ficou ilegível ou errado. Devolve os slides corrigidos."""
-    alvo = [i for i, s in enumerate(slides) if s['molde'] not in ('conta', 'pilha')]
+    alvo = [i for i, s in enumerate(slides) if s['molde'] not in ('conta', 'pilha', 'codigo', 'tabela')]
     boas = {}  # a última versão de cada slide que apareceu sem erro
     for rodada in range(rodadas + 1):  # a volta final só confere o que a anterior mudou
         if not alvo:
@@ -770,7 +810,7 @@ def costurar(autor, roteiro, slides):
 
 
 def cobrir(autor, roteiro, slides):
-    visuais = sum(s['molde'] not in ('conta', 'pilha', 'formula') for s in slides)
+    visuais = sum(s['molde'] not in ('conta', 'pilha', 'formula', 'codigo', 'tabela') for s in slides)
     return autor.pedir(COBERTURA, 'Inventário:\n%s\n\nRoteiro (%d slides, %d com figura ou cena, %d trajetorias):\n%s' % (
         '\n'.join('Página %s: %s' % (i.get('pagina'), '; '.join(i.get('itens') or [])) for i in roteiro['inventario']),
         len(slides), visuais, sum(s['molde'] == 'trajetoria' for s in slides), _numerada(slides)), [], ESQUEMA_COBERTURA, 'low')
