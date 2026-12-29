@@ -13,7 +13,7 @@
   import { slideNotes } from '../state/slideNotes.svelte';
   import { contentScale } from '../zoom/contentScale.svelte';
   import type { NivelAlertaEntropia } from '../deck/entropia/index';
-  import { criarAvaliadorDeNiveis } from '../deck/entropia/niveisDoDeck';
+  import { criarAvaliadorIncrementalDeNiveis } from '../deck/entropia/niveisDoDeck';
   import { numerarEquacoes } from '../math/equationNumbering';
   import { numerarFiguras } from '../deck/figuras';
   import './mesa-slides.css';
@@ -106,12 +106,35 @@
     }, 140);
     return () => clearTimeout(timer);
   });
-  const avaliarNiveis = criarAvaliadorDeNiveis();
-  const entropiaPorSlide = $derived(
-    editor.entropyEnabled && !editor.filmstripCollapsed
-      ? avaliarNiveis(editor.slides, { idioma: idioma.atual, escalaConteudo: escalaMesa })
-      : new Map<number, NivelAlertaEntropia>(),
-  );
+  const INTERVALO_ENTROPIA_BG_MS = 320;
+  const avaliadorIncremental = criarAvaliadorIncrementalDeNiveis();
+  let entropiaPorSlide = $state.raw<Map<number, NivelAlertaEntropia>>(new Map());
+  $effect(() => {
+    if (!editor.entropyEnabled) {
+      entropiaPorSlide = new Map();
+      return;
+    }
+    // Começa a calcular o S-Score em background assim que o deck abre (1 slide a
+    // cada ~320 ms, < 1 ms por passo), sem nunca travar a abertura da mesa.
+    const lista = editor.slides;
+    const lang = idioma.atual;
+    const escala = escalaMesa;
+    void editor.actionRevision;
+    entropiaPorSlide = avaliadorIncremental.preparar(lista, { idioma: lang, escalaConteudo: escala });
+    let cancelado = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const proximoPasso = () => {
+      if (cancelado) return;
+      const res = avaliadorIncremental.avancarUm();
+      if (res.mudou) entropiaPorSlide = res.niveis;
+      if (!res.terminou) timer = setTimeout(proximoPasso, INTERVALO_ENTROPIA_BG_MS);
+    };
+    timer = setTimeout(proximoPasso, 400);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+  });
   const numeracaoEquacoes = $derived(editor.filmstripCollapsed ? undefined : numerarEquacoes(editor.slides));
   const numeracaoFiguras = $derived(editor.filmstripCollapsed ? undefined : numerarFiguras(editor.slides));
   const visibleSlides = $derived.by(() => {
@@ -463,11 +486,21 @@
     const active = editor.active;
     jumpValue = String(active + 1);
     if (editor.filmstripCollapsed || dragging) return;
-    void tick().then(() =>
-      items
-        ?.querySelector<HTMLElement>(`.filmstrip-slide[data-index="${active}"]`)
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
-    );
+    // Slide 0 com rolagem no topo já está visível: evita reflow síncrono nos 200 cards.
+    const scroller = items?.parentElement;
+    if (active === 0 && scroller && scroller.scrollTop === 0) return;
+    let quadro2 = 0;
+    const quadro1 = requestAnimationFrame(() => {
+      quadro2 = requestAnimationFrame(() => {
+        items
+          ?.querySelector<HTMLElement>(`.filmstrip-slide[data-index="${active}"]`)
+          ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      });
+    });
+    return () => {
+      cancelAnimationFrame(quadro1);
+      cancelAnimationFrame(quadro2);
+    };
   });
   $effect(() => {
     const revision = editor.actionRevision;
@@ -883,6 +916,7 @@
   class="filmstrip mesa-slides"
   class:is-collapsed={editor.filmstripCollapsed}
   class:is-resizing={pointerStart !== null}
+  class:is-dragging={dragging}
   aria-label={label('Mesa de slides', 'Slide desk')}
   style={`--mesa-total-height:${effectiveHeight}px; --mesa-thumb-width:${prefs.thumbnailSize}px`}
   ondragover={aceitarArrasto}
