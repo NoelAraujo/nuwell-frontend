@@ -132,9 +132,20 @@ export default defineConfig(({ mode }) => {
     },
     optimizeDeps: {
       entries: ['index.html', 'homepage/index.html'],
-      // Importados só ao abrir a janela que os usa: sem isto o Vite os descobre no meio
-      // da sessão, reotimiza e recarrega a página.
-      include: ['swiper', 'swiper/modules'],
+      // Importados sob demanda ao abrir a mesa, janelas ou blocos pesados: sem isto o Vite
+      // pode descobri-los no meio da sessão, reotimizar e recarregar a página inteira.
+      include: [
+        'swiper',
+        'swiper/modules',
+        'sortablejs',
+        'three',
+        'katex',
+        'katex/contrib/auto-render',
+        'plotly.js-dist-min',
+        'pdfjs-dist',
+        'mermaid',
+        'highlight.js/lib/core',
+      ],
     },
     server: { host: '127.0.0.1', port: PORTA, strictPort: true, proxy: { ...proxyAssistente, ...proxyBackend } },
     preview: { host: '127.0.0.1', port: 5191, strictPort: true, proxy: proxyBackend },

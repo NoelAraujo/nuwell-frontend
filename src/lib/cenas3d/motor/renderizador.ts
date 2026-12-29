@@ -18,9 +18,10 @@ export interface Palco {
 
 /** Cria o renderizador transparente de uma cena. Lança se não houver WebGL 2. */
 export function criarPalco(canvas: HTMLCanvasElement, aoPerderContexto: () => void): Palco {
-  // Alguns drivers recusam o contexto com antialias ou a GPU de alto desempenho.
+  // Evita `powerPreference: 'high-performance'`: em notebooks híbridos (Intel + NVIDIA)
+  // forçar troca de GPU na 1ª miniatura 3D faz a janela inteira piscar em branco.
   const contexto =
-    canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' }) ??
+    canvas.getContext('webgl2', { antialias: true, alpha: true }) ??
     canvas.getContext('webgl2', { antialias: false, alpha: true });
   if (!contexto) throw new Error('WebGL 2 indisponível');
   const renderer = new T.WebGLRenderer({
@@ -28,7 +29,6 @@ export function criarPalco(canvas: HTMLCanvasElement, aoPerderContexto: () => vo
     context: contexto,
     antialias: true,
     alpha: true,
-    powerPreference: 'high-performance',
   });
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;
