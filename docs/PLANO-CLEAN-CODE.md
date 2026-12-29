@@ -44,7 +44,7 @@
 
 ## Etapa 2 — Quebra de dialogs e componentes multi-seção (alto impacto, baixo risco)
 
-- [ ] **2.1 — Fatiar `src/lib/workspace/DashboardDialogs.svelte` (1.764L)**
+- [x] **2.1 — Fatiar `src/lib/workspace/DashboardDialogs.svelte` (1.764L)**
   - Hoje empilha 6 modais independentes no mesmo arquivo com 22 `$state` resetados manualmente (`Nova apresentação`, `Importar`, `Mover`, `Renomear`, `Excluir`, `Nova pasta`).
   - Extrair um subcomponente dedicado por modal em `src/lib/workspace/dialogs/` (cada um dono do seu próprio estado e validação), mantendo `DashboardDialogs.svelte` como coordenador fino com a mesma API pública (`Props` e métodos exportados).
   - Validar com `npm run check` e testes de dashboard (`scripts/dashboard-projetos.test.mjs` e testes de browser do workspace).
