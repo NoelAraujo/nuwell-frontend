@@ -124,7 +124,7 @@ Executar em subcommits incrementais e sempre verificados.
 
 ## Etapa 5 — Funções monolíticas, duplicação residual, `catch {}` vazios e CSS
 
-- [ ] **5.1 — Decompor funções > 300 linhas com aninhamento profundo (Step-Down Rule + guard clauses)**
+- [x] **5.1 — Decompor funções > 300 linhas com aninhamento profundo (Step-Down Rule + guard clauses)**
   - `criarMotorGrafo3D()` (632L) e `construirGrupoGrafo()` (303L) em `src/lib/blocos/grafos/motor3d.ts`
   - `trace()` (609L, aninhamento 9) em `src/lib/cenas3d/optics/trace.js`
   - `montarEditorTitulo()` (556L) em `src/lib/blocos/titulo/controlador.js`

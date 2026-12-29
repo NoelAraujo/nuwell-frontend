@@ -134,6 +134,7 @@ export function montarEditorTitulo(root, options = {}) {
     applyStyleToOthers,
   });
   let auditFrame, toastTimer;
+  let observer;
   let fontRequest = 0;
   let fontLoading = false;
   function announce(message) {
@@ -291,266 +292,271 @@ export function montarEditorTitulo(root, options = {}) {
         : '';
     $('.preview-feedback').hidden = !$('#overflow-feedback').innerHTML;
   }
-  listen($('#search'), 'input', (event) => {
-    ui.query = event.target.value;
-    renderPanel();
-    $('#panel-content').scrollTop = 0;
-  });
-  listen($('#current-block'), 'change', (event) => {
-    ui.blockId = event.target.value;
-    ui.selection = null;
-    ui.pendingType = '';
-    ui.selectionTargets.clear();
-    ui.reveal = false;
-    store.endGroup();
-    renderPreview({ keepEditing: false });
-    renderPanel();
-    syncStatus();
-  });
-  listen($('.q-studio'), 'input', (event) => {
-    const input = event.target;
-    if (input.id === 'style-name') {
-      ui.styleName = input.value;
-      input.setCustomValidity('');
-      return;
-    }
-    if (input.matches('[data-text]')) {
-      if (event.isComposing) return;
-      const field = input.dataset.text,
-        value = input.textContent;
-      commit((data) => editText(data, field, value), {
-        group: `typing-${ui.blockId}-${field}`,
-        panel: false,
-      });
-      ui.selection = captureSelection();
-      syncSelection();
-      return;
-    }
-    if (input.matches('[data-selection-color], [data-selection-highlight]')) {
-      if (!selectionValid()) return;
-      const { field, start, end } = ui.selection;
-      const color = input.value;
-      const property = input.hasAttribute('data-selection-highlight') ? 'highlight' : 'color';
-      if (property === 'color') $('[data-selection-color-swatch]').style.backgroundColor = color;
-      else $('.selection-bar [data-mark="highlight"]').style.setProperty('--marker-color', color);
-      const selectedRuns = runsFor(block()[field], block().marks[field]).filter(
-        (run) => run.start < end && run.end > start,
-      );
-      if (selectedRuns.length && selectedRuns.every((run) => run[property] === color)) return;
-      commit((data) => toggleMark(data, field, start, end, property, color), {
-        group: `selection-${property}-${ui.blockId}-${field}`,
-        panel: false,
-      });
-      return;
-    }
-    if (!input.dataset.field) return;
-    const key = input.dataset.field,
-      value = input.type === 'checkbox' ? input.checked : input.type === 'range' ? Number(input.value) : input.value;
-    commit((data) => (data[key] = value), {
-      group: input.type === 'range' || input.type === 'color' ? `field-${key}` : '',
-      panel: false,
+  configurarEventosDoEditor();
+
+  function configurarEventosDoEditor() {
+    listen($('#search'), 'input', (event) => {
+      ui.query = event.target.value;
+      renderPanel();
+      $('#panel-content').scrollTop = 0;
     });
-    const output = $(`[data-output="${key}"]`);
-    if (output) output.textContent = input.dataset.unit ? unit(value, input.dataset.unit) : value;
-    if (input.type === 'color') {
-      const tool = input.closest('[data-tool]');
-      if (tool) {
-        $$('[data-color]', tool).forEach((button) =>
-          button.setAttribute('aria-pressed', String(button.dataset.color === value)),
-        );
-        const reset = $('[data-reset-color]', tool);
-        if (reset) reset.textContent = key === 'background' ? 'Remover fundo' : 'Usar cor do tema';
+    listen($('#current-block'), 'change', (event) => {
+      ui.blockId = event.target.value;
+      ui.selection = null;
+      ui.pendingType = '';
+      ui.selectionTargets.clear();
+      ui.reveal = false;
+      store.endGroup();
+      renderPreview({ keepEditing: false });
+      renderPanel();
+      syncStatus();
+    });
+    listen($('.q-studio'), 'input', (event) => {
+      const input = event.target;
+      if (input.id === 'style-name') {
+        ui.styleName = input.value;
+        input.setCustomValidity('');
+        return;
       }
-    }
-  });
-  listen($('.q-studio'), 'change', async (event) => {
-    const input = event.target;
-    if (input.matches('[data-selection-font]')) {
-      if (!selectionValid() || ui.compare || !fontFor(input.value)) return;
-      const selected = clone(ui.selection);
-      const fontId = input.value;
-      const request = ++fontRequest;
-      fontLoading = true;
-      syncSelection();
-      try {
-        await loadFont(fontId);
-        if (
-          request !== fontRequest ||
-          destroyed ||
-          ui.compare ||
-          ui.blockId !== selected.blockId ||
-          !selectionValid() ||
-          ui.selection.field !== selected.field ||
-          ui.selection.start !== selected.start ||
-          ui.selection.end !== selected.end ||
-          ui.selection.text !== selected.text
-        )
-          return;
-        const { field, start, end } = selected;
+      if (input.matches('[data-text]')) {
+        if (event.isComposing) return;
+        const field = input.dataset.text,
+          value = input.textContent;
+        commit((data) => editText(data, field, value), {
+          group: `typing-${ui.blockId}-${field}`,
+          panel: false,
+        });
+        ui.selection = captureSelection();
+        syncSelection();
+        return;
+      }
+      if (input.matches('[data-selection-color], [data-selection-highlight]')) {
+        if (!selectionValid()) return;
+        const { field, start, end } = ui.selection;
+        const color = input.value;
+        const property = input.hasAttribute('data-selection-highlight') ? 'highlight' : 'color';
+        if (property === 'color') $('[data-selection-color-swatch]').style.backgroundColor = color;
+        else $('.selection-bar [data-mark="highlight"]').style.setProperty('--marker-color', color);
         const selectedRuns = runsFor(block()[field], block().marks[field]).filter(
           (run) => run.start < end && run.end > start,
         );
-        if (!selectedRuns.every((run) => (run.font || '') === fontId)) {
-          store.endGroup();
-          commit((data) => toggleMark(data, field, start, end, 'font', fontId), {
-            panel: false,
-          });
-          renderPreview({ keepEditing: false });
-          selectOffsets(field, start, end);
-          scheduleAudit();
-        }
-      } catch {
-        if (request === fontRequest)
-          announce('Não foi possível carregar a fonte. Confira sua conexão e tente novamente.');
-      } finally {
-        if (request === fontRequest) {
-          fontLoading = false;
-          syncSelection();
-        }
-      }
-      return;
-    }
-    if (input.id === 'style-source') ui.source = input.value;
-    if (input.dataset.target) {
-      if (input.checked) ui.selectionTargets.add(input.dataset.target);
-      else ui.selectionTargets.delete(input.dataset.target);
-      const apply = $('[data-action="apply-others"]');
-      apply.disabled = !ui.selectionTargets.size;
-      apply.textContent = `Aplicar aos selecionados (${ui.selectionTargets.size})`;
-    }
-    if (input.type === 'range' || input.type === 'color') store.endGroup();
-  });
-  listen($('.q-studio'), 'compositionend', (event) => {
-    const input = event.target;
-    if (input.matches('[data-text]')) {
-      commit((data) => editText(data, input.dataset.text, input.textContent), {
-        group: `typing-${ui.blockId}-${input.dataset.text}`,
-        panel: false,
-      });
-      ui.selection = captureSelection();
-    }
-  });
-  listen($('.q-studio'), 'focusout', (event) => {
-    const element = event.target;
-    if (element.matches('[data-text]')) {
-      const selected = captureSelection();
-      if (selected) ui.selection = selected;
-      store.endGroup();
-      syncSelection();
-      scheduleAudit();
-    }
-  });
-  function insertPlainText(element, text) {
-    let selection = captureSelection();
-    if (!selection)
-      selection = {
-        start: block()[element.dataset.text].length,
-        end: block()[element.dataset.text].length,
-      };
-    const field = element.dataset.text,
-      previous = block()[field],
-      next = previous.slice(0, selection.start) + text + previous.slice(selection.end);
-    commit((data) => editText(data, field, next), {
-      group: `typing-${ui.blockId}-${field}`,
-      panel: false,
-    });
-    renderText(element, block(), field);
-    selectOffsets(field, selection.start + text.length, selection.start + text.length);
-    scheduleAudit();
-  }
-  listen($('.q-studio'), 'beforeinput', (event) => {
-    if (event.target.matches('[data-text]') && ['insertParagraph', 'insertLineBreak'].includes(event.inputType)) {
-      event.preventDefault();
-      insertPlainText(event.target, '\n');
-    }
-  });
-  listen($('.q-studio'), 'paste', (event) => {
-    if (event.target.matches('[data-text]')) {
-      event.preventDefault();
-      insertPlainText(event.target, event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n'));
-    }
-  });
-  listen(document, 'selectionchange', () => {
-    if (!root.contains(document.activeElement) || !document.activeElement?.closest('[data-text]')) return;
-    const selection = captureSelection();
-    if (selection) {
-      ui.selection = selection;
-      ui.floatingDismissed = false;
-      syncSelection();
-    }
-  });
-  listen(document, 'pointerdown', (event) => {
-    if (root.contains(event.target) && event.target.closest('.selection-bar, [data-text]')) return;
-    ui.floatingDismissed = true;
-    positionSelectionToolbar();
-  });
-  listen($('.selection-bar'), 'mousedown', (event) => {
-    if (event.target.closest('button')) event.preventDefault();
-  });
-  listen(window, 'resize', positionSelectionToolbar);
-  listen(document, 'scroll', positionSelectionToolbar, true);
-  listen(document, 'keydown', (event) => {
-    if (destroyed || !root.contains(event.target) || event.isComposing) return;
-    const editable = event.target.closest('[data-text]'),
-      form = event.target.matches('input,textarea,select');
-    if ((event.ctrlKey || event.metaKey) && !form && event.key.toLowerCase() === 'z') {
-      event.preventDefault();
-      $(`[data-action="${event.shiftKey ? 'redo' : 'undo'}"]`).click();
-      return;
-    }
-    if ((event.ctrlKey || event.metaKey) && editable && event.key.toLowerCase() === 'b') {
-      event.preventDefault();
-      applyFormatting('bold');
-      return;
-    }
-    if (event.key === '/' && !editable && !form) {
-      event.preventDefault();
-      $('#search').focus();
-    }
-    if (event.key === 'Escape') {
-      if (!$('.selection-bar').hidden) {
-        ui.floatingDismissed = true;
-        positionSelectionToolbar();
-        if (event.target.closest('.selection-bar') && selectionValid()) {
-          $(`[data-text="${ui.selection.field}"]`).focus({ preventScroll: true });
-        }
-        event.preventDefault();
+        if (selectedRuns.length && selectedRuns.every((run) => run[property] === color)) return;
+        commit((data) => toggleMark(data, field, start, end, property, color), {
+          group: `selection-${property}-${ui.blockId}-${field}`,
+          panel: false,
+        });
         return;
       }
-      if (ui.compare) {
-        ui.compare = false;
-        renderPreview();
-        syncStatus();
-      } else if (editable) editable.blur();
-      else if (ui.query) {
-        ui.query = '';
-        $('#search').value = '';
-        renderPanel();
-      } else closeEditor(false);
+      if (!input.dataset.field) return;
+      const key = input.dataset.field,
+        value = input.type === 'checkbox' ? input.checked : input.type === 'range' ? Number(input.value) : input.value;
+      commit((data) => (data[key] = value), {
+        group: input.type === 'range' || input.type === 'color' ? `field-${key}` : '',
+        panel: false,
+      });
+      const output = $(`[data-output="${key}"]`);
+      if (output) output.textContent = input.dataset.unit ? unit(value, input.dataset.unit) : value;
+      if (input.type === 'color') {
+        const tool = input.closest('[data-tool]');
+        if (tool) {
+          $$('[data-color]', tool).forEach((button) =>
+            button.setAttribute('aria-pressed', String(button.dataset.color === value)),
+          );
+          const reset = $('[data-reset-color]', tool);
+          if (reset) reset.textContent = key === 'background' ? 'Remover fundo' : 'Usar cor do tema';
+        }
+      }
+    });
+    listen($('.q-studio'), 'change', async (event) => {
+      const input = event.target;
+      if (input.matches('[data-selection-font]')) {
+        if (!selectionValid() || ui.compare || !fontFor(input.value)) return;
+        const selected = clone(ui.selection);
+        const fontId = input.value;
+        const request = ++fontRequest;
+        fontLoading = true;
+        syncSelection();
+        try {
+          await loadFont(fontId);
+          if (
+            request !== fontRequest ||
+            destroyed ||
+            ui.compare ||
+            ui.blockId !== selected.blockId ||
+            !selectionValid() ||
+            ui.selection.field !== selected.field ||
+            ui.selection.start !== selected.start ||
+            ui.selection.end !== selected.end ||
+            ui.selection.text !== selected.text
+          )
+            return;
+          const { field, start, end } = selected;
+          const selectedRuns = runsFor(block()[field], block().marks[field]).filter(
+            (run) => run.start < end && run.end > start,
+          );
+          if (!selectedRuns.every((run) => (run.font || '') === fontId)) {
+            store.endGroup();
+            commit((data) => toggleMark(data, field, start, end, 'font', fontId), {
+              panel: false,
+            });
+            renderPreview({ keepEditing: false });
+            selectOffsets(field, start, end);
+            scheduleAudit();
+          }
+        } catch {
+          if (request === fontRequest)
+            announce('Não foi possível carregar a fonte. Confira sua conexão e tente novamente.');
+        } finally {
+          if (request === fontRequest) {
+            fontLoading = false;
+            syncSelection();
+          }
+        }
+        return;
+      }
+      if (input.id === 'style-source') ui.source = input.value;
+      if (input.dataset.target) {
+        if (input.checked) ui.selectionTargets.add(input.dataset.target);
+        else ui.selectionTargets.delete(input.dataset.target);
+        const apply = $('[data-action="apply-others"]');
+        apply.disabled = !ui.selectionTargets.size;
+        apply.textContent = `Aplicar aos selecionados (${ui.selectionTargets.size})`;
+      }
+      if (input.type === 'range' || input.type === 'color') store.endGroup();
+    });
+    listen($('.q-studio'), 'compositionend', (event) => {
+      const input = event.target;
+      if (input.matches('[data-text]')) {
+        commit((data) => editText(data, input.dataset.text, input.textContent), {
+          group: `typing-${ui.blockId}-${input.dataset.text}`,
+          panel: false,
+        });
+        ui.selection = captureSelection();
+      }
+    });
+    listen($('.q-studio'), 'focusout', (event) => {
+      const element = event.target;
+      if (element.matches('[data-text]')) {
+        const selected = captureSelection();
+        if (selected) ui.selection = selected;
+        store.endGroup();
+        syncSelection();
+        scheduleAudit();
+      }
+    });
+    function insertPlainText(element, text) {
+      let selection = captureSelection();
+      if (!selection)
+        selection = {
+          start: block()[element.dataset.text].length,
+          end: block()[element.dataset.text].length,
+        };
+      const field = element.dataset.text,
+        previous = block()[field],
+        next = previous.slice(0, selection.start) + text + previous.slice(selection.end);
+      commit((data) => editText(data, field, next), {
+        group: `typing-${ui.blockId}-${field}`,
+        panel: false,
+      });
+      renderText(element, block(), field);
+      selectOffsets(field, selection.start + text.length, selection.start + text.length);
+      scheduleAudit();
     }
-  });
-  for (const [selector, name] of [
-    ['[data-action="undo"]', 'undo'],
-    ['[data-action="redo"]', 'redo'],
-    ['[data-action="zoom-out"]', 'minus'],
-    ['[data-action="zoom-in"]', 'plus'],
-    ['#search-icon', 'search'],
-    ['.selection-bar [data-mark="highlight"]', 'highlight'],
-    ['.selection-bar [data-action="clear-marks"]', 'clear'],
-  ])
-    $(selector).innerHTML = icon(name);
-  const observer = new ResizeObserver(() => {
-    fitPreview();
-    scheduleAudit();
-  });
-  $('.q-studio').append($('.selection-bar'));
-  $('[data-selection-font]').innerHTML =
-    fonts.map((font) => `<option value="${font.id}">${esc(font.name)}</option>`).join('') +
-    '<option value="__mixed" disabled>Fontes diferentes</option>';
-  observer.observe($('.preview-canvas'));
-  renderPreview();
-  renderPanel();
-  syncStatus();
+    listen($('.q-studio'), 'beforeinput', (event) => {
+      if (event.target.matches('[data-text]') && ['insertParagraph', 'insertLineBreak'].includes(event.inputType)) {
+        event.preventDefault();
+        insertPlainText(event.target, '\n');
+      }
+    });
+    listen($('.q-studio'), 'paste', (event) => {
+      if (event.target.matches('[data-text]')) {
+        event.preventDefault();
+        insertPlainText(event.target, event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n'));
+      }
+    });
+    listen(document, 'selectionchange', () => {
+      if (!root.contains(document.activeElement) || !document.activeElement?.closest('[data-text]')) return;
+      const selection = captureSelection();
+      if (selection) {
+        ui.selection = selection;
+        ui.floatingDismissed = false;
+        syncSelection();
+      }
+    });
+    listen(document, 'pointerdown', (event) => {
+      if (root.contains(event.target) && event.target.closest('.selection-bar, [data-text]')) return;
+      ui.floatingDismissed = true;
+      positionSelectionToolbar();
+    });
+    listen($('.selection-bar'), 'mousedown', (event) => {
+      if (event.target.closest('button')) event.preventDefault();
+    });
+    listen(window, 'resize', positionSelectionToolbar);
+    listen(document, 'scroll', positionSelectionToolbar, true);
+    listen(document, 'keydown', (event) => {
+      if (destroyed || !root.contains(event.target) || event.isComposing) return;
+      const editable = event.target.closest('[data-text]'),
+        form = event.target.matches('input,textarea,select');
+      if ((event.ctrlKey || event.metaKey) && !form && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        $(`[data-action="${event.shiftKey ? 'redo' : 'undo'}"]`).click();
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && editable && event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        applyFormatting('bold');
+        return;
+      }
+      if (event.key === '/' && !editable && !form) {
+        event.preventDefault();
+        $('#search').focus();
+      }
+      if (event.key === 'Escape') {
+        if (!$('.selection-bar').hidden) {
+          ui.floatingDismissed = true;
+          positionSelectionToolbar();
+          if (event.target.closest('.selection-bar') && selectionValid()) {
+            $(`[data-text="${ui.selection.field}"]`).focus({ preventScroll: true });
+          }
+          event.preventDefault();
+          return;
+        }
+        if (ui.compare) {
+          ui.compare = false;
+          renderPreview();
+          syncStatus();
+        } else if (editable) editable.blur();
+        else if (ui.query) {
+          ui.query = '';
+          $('#search').value = '';
+          renderPanel();
+        } else closeEditor(false);
+      }
+    });
+    for (const [selector, name] of [
+      ['[data-action="undo"]', 'undo'],
+      ['[data-action="redo"]', 'redo'],
+      ['[data-action="zoom-out"]', 'minus'],
+      ['[data-action="zoom-in"]', 'plus'],
+      ['#search-icon', 'search'],
+      ['.selection-bar [data-mark="highlight"]', 'highlight'],
+      ['.selection-bar [data-action="clear-marks"]', 'clear'],
+    ])
+      $(selector).innerHTML = icon(name);
+    observer = new ResizeObserver(() => {
+      fitPreview();
+      scheduleAudit();
+    });
+    $('.q-studio').append($('.selection-bar'));
+    $('[data-selection-font]').innerHTML =
+      fonts.map((font) => `<option value="${font.id}">${esc(font.name)}</option>`).join('') +
+      '<option value="__mixed" disabled>Fontes diferentes</option>';
+    observer.observe($('.preview-canvas'));
+    renderPreview();
+    renderPanel();
+    syncStatus();
+
+  }
 
   return {
     destroy() {

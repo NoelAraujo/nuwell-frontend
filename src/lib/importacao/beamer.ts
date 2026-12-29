@@ -725,6 +725,21 @@ export function converterBeamer(source: string, options: OpcoesBeamer = {}): Res
       ids.push(...parsear(corpoWrapper, profundidade + 1));
       return ids;
     }
+    function converterAmbiente(a: Ambiente, profundidade: number): string[] {
+      if (AMBIENTES_MATEMATICOS.test(a.nome)) return ambienteEquacao(a);
+      if (AMBIENTES_LISTA.test(a.nome)) return ambienteLista(a);
+      if (/^(block|alertblock|exampleblock)$/.test(a.nome) || a.nome in TITULOS_AMBIENTES_CAIXA)
+        return ambienteCaixa(a);
+      if (/^(verbatim|lstlisting|minted|mermaid)$/.test(a.nome)) return ambienteCodigo(a);
+      if (/^(tabular|tabular\*|tabularx)$/.test(a.nome)) return ambienteTabular(a);
+      if (AMBIENTE_TIKZ.test(a.nome)) return ambienteTikz(a);
+      if (/^(quote|quotation)$/.test(a.nome)) return ambienteCitacao(a);
+      if (a.nome === 'minipage') return ambienteMinipage(a, profundidade);
+      if (/^(figure\*?|center|table\*?|flushleft|flushright)$/.test(a.nome))
+        return ambienteWrapper(a, profundidade);
+      return [fallback(a.literal, `Ambiente ${a.nome} preservado como fonte.`)];
+    }
+
     function parsear(s: string, profundidade = 0): string[] {
       if (profundidade > 16) return [fallback(s, 'Aninhamento excede o limite suportado.')];
       if (/\\(?:only|uncover|visible|onslide|alt|temporal)\b|\\item</.test(s))
@@ -760,25 +775,7 @@ export function converterBeamer(source: string, options: OpcoesBeamer = {}): Res
             break;
           }
           p = a.fim;
-          if (AMBIENTES_MATEMATICOS.test(a.nome)) {
-            ids.push(...ambienteEquacao(a));
-          } else if (AMBIENTES_LISTA.test(a.nome)) {
-            ids.push(...ambienteLista(a));
-          } else if (/^(block|alertblock|exampleblock)$/.test(a.nome) || a.nome in TITULOS_AMBIENTES_CAIXA) {
-            ids.push(...ambienteCaixa(a));
-          } else if (/^(verbatim|lstlisting|minted|mermaid)$/.test(a.nome)) {
-            ids.push(...ambienteCodigo(a));
-          } else if (/^(tabular|tabular\*|tabularx)$/.test(a.nome)) {
-            ids.push(...ambienteTabular(a));
-          } else if (AMBIENTE_TIKZ.test(a.nome)) {
-            ids.push(...ambienteTikz(a));
-          } else if (/^(quote|quotation)$/.test(a.nome)) {
-            ids.push(...ambienteCitacao(a));
-          } else if (a.nome === 'minipage') {
-            ids.push(...ambienteMinipage(a, profundidade));
-          } else if (/^(figure\*?|center|table\*?|flushleft|flushright)$/.test(a.nome)) {
-            ids.push(...ambienteWrapper(a, profundidade));
-          } else ids.push(fallback(a.literal, `Ambiente ${a.nome} preservado como fonte.`));
+          ids.push(...converterAmbiente(a, profundidade));
           continue;
         }
         const tikzInline = /^\\tikz(?:\s*\[[^\]]*\])?\s*\\[a-zA-Z]+[^;]*;/.exec(s.slice(p));
