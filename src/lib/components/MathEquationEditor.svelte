@@ -6,6 +6,7 @@
   import { onMount, untrack } from 'svelte';
   import type { MathfieldElement } from 'mathlive';
   import { stripMathDelimiters } from '../math/equationLatex';
+  import { corDaRoda } from '../math/coresFormula';
   import { idioma } from '../state/idioma.svelte';
 
   let {
@@ -91,6 +92,8 @@
         MathfieldElement.fontsDirectory = null;
         MathfieldElement.soundsDirectory = null;
         const mf = new MathfieldElement();
+        const coresPadrao = mf.colorMap;
+        mf.colorMap = (nome) => corDaRoda(nome) ?? coresPadrao?.(nome);
         mf.value = stripMathDelimiters(value);
         committed = mf.value;
         mf.setAttribute('aria-label', label);

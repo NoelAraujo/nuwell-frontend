@@ -1,4 +1,5 @@
-import { lerCorHarmonica, referenciaCorHarmonica } from '../coresHarmonicas.ts';
+import { lerCorHarmonica, referenciaCorHarmonica, TIPOS_PALETA_HARMONICA } from '../coresHarmonicas.ts';
+import { tonsDaRoda } from './rodaDeCores.ts';
 /** Paletas derivadas do acento ativo e linha única de cor dos estúdios. */
 
 const FALLBACK_ACCENT = '#256779';
@@ -221,7 +222,7 @@ export function superficiesHarmonicas(base = accent()): SuperficieHarmonica[] {
   });
 }
 
-export type PaletteKind = 'text' | 'background' | 'annotation';
+export type PaletteKind = 'text' | 'background' | 'annotation' | 'wheel';
 
 /** Papel escuro do editor (`--panel` no tema escuro): a referência de contraste dos tons claros. */
 const PAPEL_ESCURO = '#171b20';
@@ -276,6 +277,16 @@ export function palette(
         { label: 'Destaque claro', color: mix(white, base, 0.45) },
         { label: 'Contraste', color: mix(base, contrastText(base), 0.18) },
       ];
+    case 'wheel': {
+      const papel = escuro ? PAPEL_ESCURO : white;
+      const tons = tonsDaRoda(parseColor(base) ?? parseColor(FALLBACK_ACCENT)!, escuro, (rgb) => {
+        return contrastRatio(toHex(rgb), papel) >= 4.8;
+      });
+      return [
+        { label: 'Destaque', color: palette('text', base, escuro)[0]!.color },
+        ...tons.map((rgb, i) => ({ label: ['Roda +90°', 'Complementar', 'Roda −90°'][i]!, color: toHex(rgb) })),
+      ];
+    }
     default:
       return [];
   }
@@ -390,7 +401,7 @@ export function atualizarCoresHarmonicas(): void {
  */
 export function declaracoesHarmonicas(base: string, escuro: boolean): Record<string, string> {
   const saida: Record<string, string> = {};
-  for (const tipo of ['text', 'background', 'annotation'] as const) {
+  for (const tipo of TIPOS_PALETA_HARMONICA) {
     for (const [i, item] of palette(tipo, base, escuro).entries()) saida[`--harmonia-${tipo}-${i}`] = item.color;
     if (tipo === 'background') continue;
     for (const [i, item] of palette(tipo, base, false).entries()) saida[`--harmonia-${tipo}-${i}-claro`] = item.color;

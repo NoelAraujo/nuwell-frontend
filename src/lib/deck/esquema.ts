@@ -28,7 +28,7 @@ import { LIMITES_ANOTACOES } from '../math/annotations/document.ts';
 import { ESQUEMA_FIGURA_MODELO } from '../tikz/proprio/schema.ts';
 const texto = { type: 'string' };
 /** Cor CSS aceita em `aparencia` (igual a `validarAparencia`) ou referência harmônica. */
-const COR_HARMONICA = 'var\\(--harmonia-(?:text|background|annotation)-[0-3]\\)';
+const COR_HARMONICA = 'var\\(--harmonia-(?:text|background|annotation|wheel)-[0-3]\\)';
 const corDeAparencia = {
   type: 'string',
   pattern: `^(?:\\s*(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(?:[rR][gG][bB]|[hH][sS][lL])[aA]?\\([0-9.,%\\s]+\\))\\s*|${COR_HARMONICA})$`,

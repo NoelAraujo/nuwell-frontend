@@ -44,7 +44,7 @@ export const PADROES_TIMELINE = {
 export const LIMITES_TIMELINE = { quando: 200, titulo: 500, texto: 4000, alt: 500 } as const;
 export const PADRAO_LINHA_TIMELINE = '^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}(?![\\s\\S])';
 export const PADRAO_COR_TIMELINE =
-  '^(?:#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?|var\\(--deck-ink\\)|var\\(--harmonia-(?:text|background|annotation)-[0-3]\\))(?![\\s\\S])';
+  '^(?:#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?|var\\(--deck-ink\\)|var\\(--harmonia-(?:text|background|annotation|wheel)-[0-3]\\))(?![\\s\\S])';
 
 /** Conteúdo de exemplo é exclusivo da criação; abrir um bloco vazio não inventa eventos. */
 export function criarDadosTimeline(idioma: 'pt-BR' | 'en-US' = 'pt-BR'): DadosTimeline {

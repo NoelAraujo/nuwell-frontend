@@ -28,7 +28,13 @@
   const suggestions = $derived.by(() => {
     void accent.value;
     if (customItems?.length) return customItems;
-    return linkHarmony || kind === 'annotation' ? palette(kind) : titlePalette(kind);
+    if (!linkHarmony) return kind === 'annotation' || kind === 'wheel' ? palette(kind) : titlePalette(kind);
+    // Depois dos tons do destaque, os outros três da roda, para o que precisa contrastar entre si.
+    const roda = kind === 'background' ? [] : palette('wheel').slice(1);
+    return [
+      ...palette(kind).map((item, i) => ({ ...item, value: referenciaCorHarmonica(kind, i) })),
+      ...roda.map((item, i) => ({ ...item, value: referenciaCorHarmonica('wheel', i + 1) })),
+    ];
   });
   // O DOM do input permanece estável enquanto a roda publica mudanças contínuas.
   const initialMarkup = untrack(() =>

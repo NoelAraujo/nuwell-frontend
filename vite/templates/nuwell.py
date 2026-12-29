@@ -801,7 +801,7 @@ OPCOES_LISTA = {
 PADROES_LISTA = {"estiloNumero": "1.", "inicio": 1, "marcador": "ponto", "tamanhoTitulo": "maior",
                  "disposicao": "vertical", "separador": "barra", "colunas": 1, "solucoes": "cada"}
 COR_CSS = re.compile(r"^(?:#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%]+\))$", re.I)
-COR_HARMONIA = re.compile(r"^var\(--harmonia-(?:text|background|annotation)-[0-3]\)$")
+COR_HARMONIA = re.compile(r"^var\(--harmonia-(?:text|background|annotation|wheel)-[0-3]\)$")
 MARCADOR_COLADO = re.compile(r"^(?:[-*+•–→✓▪◦]|\d{1,3}[.)]|[a-zA-Z][.)]|[ivxlcdmIVXLCDM]{1,6}[.)])\s+")
 TERMO = re.compile(r"^\[([^\]]*)\]\s*")
 SOLUCAO = re.compile(r"^>\s?")
@@ -1116,7 +1116,7 @@ def montar_timeline(args, dados=None):
     if "detalhe" in dados and type(dados["detalhe"]) is not bool:
         falhar("timeline.detalhe precisa ser booleano.")
     if "cor" in dados and (not isinstance(dados["cor"], str) or not re.fullmatch(
-            r"(?:#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?|var\(--deck-ink\)|var\(--harmonia-(?:text|background|annotation)-[0-3]\))", dados["cor"])):
+            r"(?:#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?|var\(--deck-ink\)|var\(--harmonia-(?:text|background|annotation|wheel)-[0-3]\))", dados["cor"])):
         falhar("timeline.cor precisa ser hexadecimal ou token de destaque do tema/harmonia.")
     destaque = dados.get("destaque", 0)
     if type(destaque) is not int or not 0 <= destaque <= max(0, len(eventos) - 1):
@@ -1405,6 +1405,7 @@ NOMES_COR_INLINE = {
     "green", "verde", "emerald", "teal", "cyan", "ciano", "blue", "azul", "indigo",
     "purple", "violet", "roxo", "magenta", "pink", "rosa", "brown", "marrom",
     "gray", "grey", "cinza", "black", "preto", "white", "branco",
+    "destaque1", "destaque2", "destaque3", "destaque4",
 }
 
 

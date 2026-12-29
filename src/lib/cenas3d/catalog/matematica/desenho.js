@@ -78,6 +78,45 @@ function eixos(k, { limites, base, lados: [w, d, h] }, nomes = ['x', 'y', 'z']) 
   });
 }
 
+/** Chão quadriculado e três setas que saem da origem (0, 0, 0), que precisa estar dentro dos limites. */
+function eixosDaOrigem(k, { limites, base, lados: [w, d, h], ponto }) {
+  const [x, y] = [w / 2, d / 2];
+  const grade = [];
+  for (let i = 0; i <= 8; i++) {
+    const f = i / 4 - 1;
+    grade.push([x * f, -y, base], [x * f, y, base], [-x, y * f, base], [x, y * f, base]);
+  }
+  k.line(grade, '#b9c4d6', { pairs: true });
+  const origem = ponto([0, 0, 0]);
+  const foras = [
+    [0, -10, 0],
+    [10, 0, 0],
+    [-10, 0, 0],
+  ];
+  ['x', 'y', 'z'].forEach((nome, i) => {
+    if ([w, d, h][i] < EIXO_MINIMO) return;
+    const em = (valor, sobra = 0) =>
+      ponto([0, 1, 2].map((j) => (j === i ? valor : 0))).map((v, j) => v + (j === i ? sobra : 0));
+    const [min, max] = limites[i];
+    if (min < 0) k.line([em(min), origem], TOM_DOS_EIXOS);
+    k.arrow(origem, em(max, 22), TOM_DOS_EIXOS, { r: 0.7 });
+    k.label(nome, em(max, 32), { size: 13, color: palette.black });
+    for (const valor of [min, max])
+      if (Math.abs(valor) > 1e-9)
+        k.label(
+          num(valor, 3),
+          em(valor).map((v, j) => v + foras[i][j]),
+          { size: 9, color: TOM_DOS_EIXOS, plate: false },
+        );
+  });
+  k.sphere(2.4, palette.black, { at: origem });
+  k.label(
+    'O',
+    origem.map((v, j) => v + [-9, -9, 0][j]),
+    { size: 12, color: palette.black, plate: false },
+  );
+}
+
 /** Cor de 0 a 1 em uma lista de cores. */
 function gradiente(k, cores = VIRIDIS) {
   const tons = cores.map((c) => new k.T.Color(c));
@@ -157,4 +196,4 @@ function tentar(calcular) {
   }
 }
 
-export { avisar, criarEscala, eixos, gradiente, lembrar, limitesDe, malha, mix, nuvem, tentar };
+export { avisar, criarEscala, eixos, eixosDaOrigem, gradiente, lembrar, limitesDe, malha, mix, nuvem, tentar };

@@ -1,12 +1,15 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import type { MotorCena3d } from '../../cenas3d/motor/contrato.ts';
+  import '../../cenas3d/anotacaoKatex.ts';
   import type { EtapaMotor } from '../../cenas3d/tipos.ts';
   import { idioma } from '../../state/idioma.svelte';
   import { exportacaoEmAndamento, registrarPreparacaoFigura } from '../../tikz/exportacao';
   import { carregarConteudo, carregarDisciplinas, carregarMontagem, carregarMotor, urlDoPoster } from './carga.ts';
   import CartaoEtapa from './CartaoEtapa.svelte';
   import PalcoMockup from './PalcoMockup.svelte';
+  import { accent } from '../../state/accent.svelte';
+  import { tema } from '../../state/tema.svelte';
   import { chaveDoInstantaneo, obterInstantaneo } from './instantaneo.ts';
   import { instrucoesDaCamera } from './instrucoes.ts';
   import { disciplinasDe, nomesDasEtapas, tituloDaCena3d, type DadosCena3d } from './modelo.ts';
@@ -89,7 +92,11 @@
   });
 
   // A imagem estática só vale se for da etapa e do conteúdo atuais.
-  const chaveAtual = $derived(chaveDoInstantaneo(dados, etapaAtual, formato, projeto));
+  /** Peças com "cores do tema" leem o destaque ao serem montadas: trocar a cor remonta a cena. */
+  const corDoTema = $derived(
+    dados.montagem?.pecas.some((p) => p.params?.coresDoTema === true) ? `|${accent.value}|${tema.value}` : '',
+  );
+  const chaveAtual = $derived(chaveDoInstantaneo(dados, etapaAtual, formato, projeto) + corDoTema);
   const imagemEstatica = $derived(instantaneo?.chave === chaveAtual ? instantaneo.url : null);
   const precisaDeInstantaneo = $derived(
     temCena && !vivo && (visivel || exportando) && (!!dados.montagem || etapaAtual !== 0 || posterFalhou),
@@ -157,6 +164,7 @@
   $effect(() => {
     const m = motor;
     if (!m) return;
+    void corDoTema;
     const [idDaCena, montada, doProjeto] = [cena, montagem, projeto];
     const inicial = untrack(() => etapaAtual);
     let cancelado = false;

@@ -38,6 +38,14 @@
 .cena3d-cartao-cabeca b {
   font-size: 1.1em;
 }
+/* No HTML exportado a fórmula é MathML: pede uma fonte matemática, se o sistema tiver. */
+.cena3d-cartao math {
+  font-family: 'Latin Modern Math', 'STIX Two Math', 'Cambria Math', math;
+}
+.cena3d-cartao .katex {
+  font-size: 1.12em;
+  white-space: nowrap;
+}
 .cena3d-cartao-selo {
   padding: 0.2em 0.7em;
   font-size: 0.8em;

@@ -1,3 +1,4 @@
+import { coresDoTemaNoHtml, coresDoTemaNoLatex } from '../coresFormula.ts';
 import katex from 'katex';
 import { analisarEstruturaEquacao } from './structure.ts';
 import type { EstruturaEquacao } from './structure.ts';
@@ -872,24 +873,24 @@ const confiarSomenteEmAnotacoes = (contexto: { command: string; attributes?: Rec
  */
 export function renderizarEquacaoAnotada(latex: string, documento: DocumentoAnotacoesEquacao): string {
   const fonteProjetada = projetarFonteParaKatex(latex).fonte;
-  const base = katex.renderToString(fonteProjetada, { ...OPCOES_KATEX, throwOnError: false });
+  const base = katex.renderToString(coresDoTemaNoLatex(fonteProjetada), { ...OPCOES_KATEX, throwOnError: false });
   // Um `\html...` escrito pelo usuário não pode se passar por anotação nossa.
   if (!/\\html[A-Za-z]/.test(latex)) {
     try {
       const anotada = montarFonteAnotada(latex, documento);
       if (anotada !== fonteProjetada) {
-        const htmlInstrumentado = katex.renderToString(anotada, {
+        const htmlInstrumentado = katex.renderToString(coresDoTemaNoLatex(anotada), {
           ...OPCOES_KATEX,
           throwOnError: true,
           trust: confiarSomenteEmAnotacoes,
         });
-        return preservarHtmlBase(base, htmlInstrumentado);
+        return coresDoTemaNoHtml(preservarHtmlBase(base, htmlInstrumentado));
       }
     } catch {
       /* cai na renderização sem anotações */
     }
   }
-  return base;
+  return coresDoTemaNoHtml(base);
 }
 
 // ──────────────────────────────── geometria ────────────────────────────────

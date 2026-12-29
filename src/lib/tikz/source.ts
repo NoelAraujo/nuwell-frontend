@@ -1,3 +1,4 @@
+import { hexReservado } from '../math/coresFormula.ts';
 export interface PreparedTikzSource {
   source: string;
   libraries: string[];
@@ -75,8 +76,12 @@ export function prepareTikzSource(input: string, options: TikzSourceOptions = {}
     source = `\\begin{tikzpicture}\n${source}\n\\end{tikzpicture}`;
   }
 
+  // As mesmas cores do tema das fórmulas: o TeX desenha com HEX reservados, trocados no SVG (`coresFormula.ts`).
+  const doTema = [...new Set(source.match(/\bdestaque[1-4]\b/g) ?? [])];
+  const cores = doTema.map((nome) => `\\definecolor{${nome}}{HTML}{${hexReservado(nome).toUpperCase()}}`).join('');
+
   return {
-    source: source.trim(),
+    source: cores + source.trim(),
     libraries: [...libraries],
     packages: [...packages],
     ...(options.opcoesLatex === undefined ? {} : { opcoesLatex: options.opcoesLatex }),

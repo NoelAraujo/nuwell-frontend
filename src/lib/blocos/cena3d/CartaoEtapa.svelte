@@ -2,6 +2,7 @@
   import { limitarConteudo } from '../../actions/limitarConteudo';
   import { contentScale } from '../../zoom/contentScale.svelte';
   import { idioma } from '../../state/idioma.svelte';
+  import '../../cenas3d/anotacaoKatex.ts';
   import { preencherCartao, type ConteudoDoCartao } from './cartao.ts';
 
   let {

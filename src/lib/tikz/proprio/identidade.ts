@@ -35,17 +35,19 @@ const naoVazio = (valor: string | undefined, fallback: string) => valor?.trim() 
 export function resolverIdentidadeFigura(contexto: ContextoIdentidadeFigura): IdentidadeFigura {
   const acento = naoVazio(contexto.acento, contexto.tinta);
   const variacoes = palette('annotation', acento);
+  // Azul, verde, vermelho e roxo precisam se distinguir: são os quatro tons da roda, na ordem de `destaque1` a `destaque4`.
+  const roda = palette('wheel', acento);
   const escala =
     (Number.isFinite(contexto.tamanhoTextoPx) && contexto.tamanhoTextoPx > 0 ? contexto.tamanhoTextoPx : 16) / 16;
   const derivadas = {
     cinza: naoVazio(contexto.coresPorPapel?.cinza, contexto.secundaria),
-    vermelho: naoVazio(contexto.coresPorPapel?.vermelho, variacoes[0]?.color ?? acento),
+    vermelho: naoVazio(contexto.coresPorPapel?.vermelho, roda[2]?.color ?? acento),
     laranja: naoVazio(contexto.coresPorPapel?.laranja, variacoes[1]?.color ?? acento),
     amarelo: naoVazio(contexto.coresPorPapel?.amarelo, variacoes[2]?.color ?? acento),
-    verde: naoVazio(contexto.coresPorPapel?.verde, variacoes[0]?.color ?? acento),
+    verde: naoVazio(contexto.coresPorPapel?.verde, roda[1]?.color ?? acento),
     ciano: naoVazio(contexto.coresPorPapel?.ciano, variacoes[1]?.color ?? acento),
-    azul: naoVazio(contexto.coresPorPapel?.azul, variacoes[2]?.color ?? acento),
-    roxo: naoVazio(contexto.coresPorPapel?.roxo, variacoes[0]?.color ?? acento),
+    azul: naoVazio(contexto.coresPorPapel?.azul, roda[0]?.color ?? acento),
+    roxo: naoVazio(contexto.coresPorPapel?.roxo, roda[3]?.color ?? acento),
     rosa: naoVazio(contexto.coresPorPapel?.rosa, variacoes[1]?.color ?? acento),
   };
   return {

@@ -50,6 +50,10 @@ html[data-theme='dark'] .deck-slide:not([data-slide-bg-tone='light']) {
   --harmonia-annotation-1: var(--harmonia-annotation-1-escuro);
   --harmonia-annotation-2: var(--harmonia-annotation-2-escuro);
   --harmonia-annotation-3: var(--harmonia-annotation-3-escuro);
+  --harmonia-wheel-0: var(--harmonia-wheel-0-escuro);
+  --harmonia-wheel-1: var(--harmonia-wheel-1-escuro);
+  --harmonia-wheel-2: var(--harmonia-wheel-2-escuro);
+  --harmonia-wheel-3: var(--harmonia-wheel-3-escuro);
   --texto-alerta: #f27c7c;
   --texto-exemplo: color-mix(in srgb, var(--success) 65%, #ffffff);
 }
@@ -63,6 +67,10 @@ html[data-theme='dark'] .deck-slide:not([data-slide-bg-tone='light']) {
   --harmonia-annotation-1: var(--harmonia-annotation-1-claro);
   --harmonia-annotation-2: var(--harmonia-annotation-2-claro);
   --harmonia-annotation-3: var(--harmonia-annotation-3-claro);
+  --harmonia-wheel-0: var(--harmonia-wheel-0-claro);
+  --harmonia-wheel-1: var(--harmonia-wheel-1-claro);
+  --harmonia-wheel-2: var(--harmonia-wheel-2-claro);
+  --harmonia-wheel-3: var(--harmonia-wheel-3-claro);
   --texto-alerta: #b42318;
   --texto-exemplo: var(--success);
 }

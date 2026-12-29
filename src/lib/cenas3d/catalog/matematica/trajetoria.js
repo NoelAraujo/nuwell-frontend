@@ -1,9 +1,14 @@
 import { num, palette } from '../kit.js';
-import { avisar, criarEscala, eixos, limitesDe } from './desenho.js';
+import { avisar, criarEscala, eixos, eixosDaOrigem, limitesDe } from './desenho.js';
 import { norma, resolver } from './movimento.js';
 
 const SETA_MAXIMA = { velocidade: 62, aceleracao: 48 };
 const COR_DA_SETA = { velocidade: palette.green, aceleracao: palette.red };
+/** Tom da roda do tema (0 = a cor de destaque), a mesma cor de `destaque1` nas fórmulas. */
+const corDoTema = (indice, padrao) =>
+  (typeof document !== 'undefined' &&
+    getComputedStyle(document.documentElement).getPropertyValue(`--harmonia-wheel-${indice}`).trim()) ||
+  padrao;
 const PAUSA_S = 0.8;
 const EXEMPLO = String.raw`\begin{tikzpicture}
 \draw[blue, thick] (0,0,0) .. controls (2,1,4) and (4,3,4) .. (6,4,0);
@@ -40,6 +45,8 @@ export default {
     { key: 'animar', label: 'Percorrer sem parar', value: false },
     { key: 'velocidade', label: 'Seta da velocidade', value: true },
     { key: 'aceleracao', label: 'Seta da aceleração', value: false },
+    { key: 'eixosNaOrigem', label: 'Eixos saindo da origem', value: false },
+    { key: 'coresDoTema', label: 'Cores do tema', value: false },
     { key: 'sombras', label: 'Sombras no chão e na parede', value: true },
   ],
   readings(v) {
@@ -68,6 +75,7 @@ export default {
       ...valor.pontos,
       ...valor.outras.flatMap((c) => c.pontos),
       ...valor.marcas.map((m) => m.ponto),
+      ...(v.eixosNaOrigem ? [[0, 0, 0]] : []),
     ]);
     // Setas que descem no trecho mais baixo levantam o desenho, e o chão junto.
     const semBase = criarEscala(limites);
@@ -80,9 +88,17 @@ export default {
       ),
     );
     const escala = criarEscala(limites, { base: -maisBaixo });
-    eixos(k, escala);
+    (v.eixosNaOrigem ? eixosDaOrigem : eixos)(k, escala);
     const curva = valor.pontos.map(escala.ponto);
-    k.tube(curva, 1.5, palette.blue, { look: 'glow' });
+    const cores = v.coresDoTema
+      ? {
+          // Um só destaque: a velocidade. O caminho e a aceleração ficam neutros.
+          curva: palette.steel,
+          velocidade: corDoTema(0, palette.blue),
+          aceleracao: palette.black,
+        }
+      : { curva: palette.blue, ...COR_DA_SETA };
+    k.tube(curva, 1.5, cores.curva, { look: 'glow' });
     for (const outra of valor.outras) k.line(outra.pontos.map(escala.ponto), outra.cor);
     for (const { ponto, texto } of valor.marcas) {
       const [px, py, pz] = escala.ponto(ponto);
@@ -108,7 +124,7 @@ export default {
         palette.steel,
         { pairs: true, dashed: true },
       );
-    const setas = mostradas.map((nome) => ({ nome, no: k.arrow([0, 0, 0], [0, 0, 1], COR_DA_SETA[nome]) }));
+    const setas = mostradas.map((nome) => ({ nome, no: k.arrow([0, 0, 0], [0, 0, 1], cores[nome]) }));
 
     function mostrar(t) {
       const p = escala.ponto(valor.em(t));

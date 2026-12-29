@@ -54,6 +54,11 @@ const NOMES_CORES_TEXTO: Record<string, string> = {
   accent: 'var(--accent, #256779)',
   acento: 'var(--accent, #256779)',
   primary: 'var(--accent, #256779)',
+  // Roda das cores a partir do destaque: as mesmas palavras valem nas fórmulas (`coresFormula.ts`).
+  destaque1: 'var(--harmonia-wheel-0)',
+  destaque2: 'var(--harmonia-wheel-1)',
+  destaque3: 'var(--harmonia-wheel-2)',
+  destaque4: 'var(--harmonia-wheel-3)',
   red: '#dc2626',
   vermelho: '#dc2626',
   crimson: '#be123c',

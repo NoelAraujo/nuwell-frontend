@@ -59,6 +59,7 @@
  * do nuwell-frontend.
  */
 
+import { coresDoTemaNoDom, coresDoTemaNoLatex } from '../../math/coresFormula.ts';
 import katex from 'katex';
 import { annotateTokens, type Token } from './tokenAnnotator';
 import { matchTokens, type MatchedPair, type MatchResult } from './tokenMatcher';
@@ -167,10 +168,11 @@ export class MorphEngine {
   renderInitial(latex: string, displayMode = true): void {
     this.generation++;
     this.current.innerHTML = '';
-    katex.render(latex, this.current, {
+    katex.render(coresDoTemaNoLatex(latex), this.current, {
       displayMode,
       throwOnError: false,
     });
+    coresDoTemaNoDom(this.current);
 
     try {
       this.lastTokens = annotateTokens(katexRootOf(this.current));
@@ -215,10 +217,11 @@ export class MorphEngine {
     wrap.style.pointerEvents = 'none';
     this.hidden.appendChild(wrap);
 
-    katex.render(toLatex, wrap, {
+    katex.render(coresDoTemaNoLatex(toLatex), wrap, {
       displayMode,
       throwOnError: false,
     });
+    coresDoTemaNoDom(wrap);
     const toRoot = katexRootOf(wrap);
 
     // Step 2: Annotate tokens of the destination AST

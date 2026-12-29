@@ -3,6 +3,7 @@
  * do bundle do editor, e deck sem fórmula nenhuma não precisa dele: a primeira
  * fórmula desenhada pede o módulo, as outras reaproveitam a mesma promessa.
  */
+import { coresDoTemaNoHtml, coresDoTemaNoLatex } from './coresFormula.ts';
 export type MathLive = typeof import('mathlive/ssr');
 
 let modulo: MathLive | null = null;
@@ -73,14 +74,16 @@ export function converterFormula(
   const pronta = cache.get(chave);
   if (pronta) {
     if (incluirMathMl && pronta.mathml === undefined) {
-      pronta.mathml = mathLive.convertLatexToMathMl(sanitizarComandosPerigosos(formula));
+      pronta.mathml = coresDoTemaNoHtml(
+        mathLive.convertLatexToMathMl(coresDoTemaNoLatex(sanitizarComandosPerigosos(formula))),
+      );
     }
     return { markup: pronta.markup, mathml: pronta.mathml ?? '' };
   }
-  const seguro = sanitizarComandosPerigosos(formula);
+  const seguro = coresDoTemaNoLatex(sanitizarComandosPerigosos(formula));
   const entrada: { markup: string; mathml?: string } = {
-    markup: mathLive.convertLatexToMarkup(seguro, { defaultMode: display ? 'math' : 'inline-math' }),
-    ...(incluirMathMl ? { mathml: mathLive.convertLatexToMathMl(seguro) } : {}),
+    markup: coresDoTemaNoHtml(mathLive.convertLatexToMarkup(seguro, { defaultMode: display ? 'math' : 'inline-math' })),
+    ...(incluirMathMl ? { mathml: coresDoTemaNoHtml(mathLive.convertLatexToMathMl(seguro)) } : {}),
   };
   if (cache.size >= LIMITE_DO_CACHE) cache.delete(cache.keys().next().value!);
   cache.set(chave, entrada);

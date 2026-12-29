@@ -1,3 +1,4 @@
+import { coresDoTemaNoHtml } from '../math/coresFormula.ts';
 import { prepareTikzSource, type PreparedTikzSource } from './source';
 import { CacheLru, chaveCompilacaoTikz } from './cache.ts';
 import { svgsEmDisco } from './disco.ts';
@@ -126,7 +127,7 @@ export function sanitizarSvgTikz(markup: string): string {
       }
     }
   });
-  return new XMLSerializer().serializeToString(root);
+  return coresDoTemaNoHtml(new XMLSerializer().serializeToString(root));
 }
 
 async function compileUncached(key: string, prepared: PreparedTikzSource): Promise<string> {
