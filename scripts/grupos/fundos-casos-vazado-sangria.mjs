@@ -1,7 +1,7 @@
 // Caso de vazado-sangria-browser, sobre o deck do grupo.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { assert, aguardarCondicao } from './grupo.mjs';
+import { assert, aguardarCondicao, abrirMesa } from './grupo.mjs';
 import { aguardarAssentar } from '../aguardar.mjs';
 import { EVIDENCIAS, preparar } from './fundos-comum.mjs';
 
@@ -15,6 +15,7 @@ export async function sangria(grupo, cenarios) {
     },
     tempoLimite: 12_000,
   });
+  await abrirMesa(page);
   const estrutura = page.locator('#slide-estrutura-trigger');
   const estruturaAntes = await estrutura.getAttribute('aria-pressed');
   const transicao = await page.evaluate(

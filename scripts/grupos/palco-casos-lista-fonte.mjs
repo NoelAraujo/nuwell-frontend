@@ -1,5 +1,6 @@
 // Caso do grupo palco (veio de scripts/listaFonte-browser.test.mjs).
 import assert from 'node:assert/strict';
+import { abrirMesa } from './grupo.mjs';
 import { aguardarCondicao, aguardarFontes } from '../aguardar.mjs';
 
 const lista = (id) => ({ i: id, T: 'lista', d: { itens: ['Primeiro item', 'Segundo item'] } });
@@ -23,17 +24,18 @@ export const cenarios = {
   },
 };
 
-export function registrar(caso, grupo) {
+export function registrar(caso, _grupo) {
   caso('lista e texto: a mesma letra na mesma célula', async ({ carregar }) => {
     const { page } = await carregar('listaSo', { viewport: { width: 1440, height: 1000 } });
-    await page.locator('.filmstrip .deck-slide').nth(2).waitFor({ state: 'attached' });
+    await abrirMesa(page);
+    await page.locator('.filmstrip .deck-slide.slide-surface').nth(2).waitFor({ state: 'attached' });
     await aguardarFontes(page);
     // Espera as fontes e o zoom da tira estabilizarem em medições sucessivas (a tira
     // tem animação infinita de skeleton, então `aguardarAssentar` não se aplica).
     await aguardarCondicao(
       page,
       () => {
-        const medida = [...document.querySelectorAll('.filmstrip .deck-slide')]
+        const medida = [...document.querySelectorAll('.filmstrip .deck-slide.slide-surface')]
           .map((slide) => {
             const lista = slide.querySelector('.d-list li');
             const texto = slide.querySelector('[data-block-type="texto"] p');
@@ -51,7 +53,7 @@ export function registrar(caso, grupo) {
     );
     // Tamanho efetivo (fonte × zoom do encaixe), por slide da tira.
     const medidas = await page.evaluate(() =>
-      [...document.querySelectorAll('.filmstrip .deck-slide')].map((slide) => {
+      [...document.querySelectorAll('.filmstrip .deck-slide.slide-surface')].map((slide) => {
         const medir = (seletor) => {
           const el = slide.querySelector(seletor);
           if (!el) return null;

@@ -120,3 +120,17 @@ export function criarGrupo(nome, cenarios) {
 }
 
 export { assert, aguardarCondicao, aguardarFontes };
+
+/** Abre a mesa antes dos testes que dependem de slides montados nas miniaturas. */
+export async function abrirMesa(page) {
+  const toggle = page.locator('.mesa-title');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await page.locator('#filmstrip-items').waitFor({ state: 'visible' });
+}
+
+/** Fecha a mesa para que a camada flutuante não intercepte interações no palco. */
+export async function fecharMesa(page) {
+  const toggle = page.locator('.mesa-title');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'false') await toggle.click();
+  await page.locator('#filmstrip-items').waitFor({ state: 'hidden' });
+}

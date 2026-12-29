@@ -172,7 +172,21 @@ test('cores pela barra, faixas sobrepostas ao mesmo tempo, e limpar', { timeout:
     String(estado.cores),
   );
   // Digitar antes não desloca a cor das letras.
-  await a.locator('.main-preview').click({ position: { x: 2, y: 2 } });
+  const previa = a.locator('.main-preview');
+  const pontoExposto = await previa.evaluate((elemento) => {
+    const caixa = elemento.getBoundingClientRect();
+    for (const fracao of [0.95, 0.85, 0.75, 0.65, 0.55]) {
+      const x = caixa.left + caixa.width * fracao;
+      const y = caixa.top + caixa.height * fracao;
+      const alvo = document.elementFromPoint(x, y);
+      if (alvo && elemento.contains(alvo)) return { x: x - caixa.left, y: y - caixa.top };
+    }
+    return null;
+  });
+  assert.ok(pontoExposto, 'o palco precisa ter uma área visível fora do painel flutuante');
+  // O painel de estrutura flutua sobre o palco. Clique em uma área exposta
+  // para fechar a barra de cores sem depender da posição inicial do painel.
+  await previa.click({ position: pontoExposto });
   await cursor(b, 0);
   await b.keyboard.type('Aqui: ');
   estado = await iguais();
