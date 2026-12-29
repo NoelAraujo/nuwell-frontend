@@ -58,7 +58,7 @@
   - Extrair os 690L de `<style>` para arquivo CSS dedicado e separar o botão/badge compacto do painel/popover detalhado de diagnóstico (`EntropyPopover.svelte` ou equivalente).
   - Validar com `npm run check`, `scripts/nuwell-entropy.test.mjs` e `scripts/entropia-tabela-browser.mjs`.
 
-- [ ] **2.4 — Limpar `src/lib/components/ImportarCodigoLoteDialog.svelte` (1.789L)**
+- [x] **2.4 — Limpar `src/lib/components/ImportarCodigoLoteDialog.svelte` (1.789L)**
   - Extrair os 838L de `<style>` para arquivo CSS próprio e separar a árvore/lista de arquivos selecionáveis da prévia de slides gerados.
   - Validar com `npm run check` e testes de importação de código.
 
