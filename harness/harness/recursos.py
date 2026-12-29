@@ -69,15 +69,19 @@ class _RedirecionamentoSeguro(urllib.request.HTTPRedirectHandler):
 _OPENER_PUBLICO = urllib.request.build_opener(_RedirecionamentoSeguro())
 
 
+def _abrir_url(url):
+    req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
+    with _OPENER_PUBLICO.open(req, timeout=TIMEOUT_WEB) as resp:
+        return resp.read(MAX_BYTES_WEB)
+
+
 def buscar_na_web(consulta, limite=5):
     """Busca no DuckDuckGo HTML e devolve lista de dicts {'titulo', 'url', 'trecho'}."""
     consulta = (consulta or '').strip()
     if not consulta:
         return []
     url = 'https://html.duckduckgo.com/html/?q=' + urllib.parse.quote_plus(consulta)
-    req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
-    with _OPENER_PUBLICO.open(req, timeout=TIMEOUT_WEB) as resp:
-        pagina = resp.read(MAX_BYTES_WEB).decode('utf-8', errors='replace')
+    pagina = _abrir_url(url).decode('utf-8', errors='replace')
     resultados = []
     ancoras = list(re.finditer(r'class="result__a"[^>]*href="([^"]+)"[^>]*>(.*?)</a>', pagina, flags=re.I | re.S))
     for i, m in enumerate(ancoras):

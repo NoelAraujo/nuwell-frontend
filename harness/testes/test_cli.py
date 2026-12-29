@@ -185,8 +185,8 @@ class ReplComandos(unittest.TestCase):
     def test_exportar_markdown_le_campo_d_e_itens(self):
         projeto = Projeto()
         projeto._criar_slide('capa')
-        projeto.adicionar_bloco('titulo', {'titulo': 'Cinemática'})
-        projeto.adicionar_bloco('lista', {'titulo': 'Tópicos', 'itens': ['MRU', 'MRUV']})
+        projeto._adicionar('titulo', {'titulo': 'Cinemática'})
+        projeto._adicionar('lista', {'titulo': 'Tópicos', 'itens': ['MRU', 'MRUV']})
         with tempfile.TemporaryDirectory() as pasta:
             saida = Path(pasta) / 'aula.md'
             cli.exportar_markdown(projeto, saida)

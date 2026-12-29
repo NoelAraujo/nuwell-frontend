@@ -105,7 +105,11 @@ def configurar_por_pedido(pedido, args, cliente, estado_repl, trocar_provedor_fn
         pedido.strip(),
         re.I,
     )
-    if m_mod and m_mod.group(1).lower() not in PALAVRAS_IGNORADAS_MODELO:
+    if (
+        m_mod
+        and m_mod.group(1).lower() not in PALAVRAS_IGNORADAS_MODELO
+        and re.search(r'[a-z]', m_mod.group(1), re.I)
+    ):
         args.modelo = m_mod.group(1)
         print(cor('32', 'Modelo alterado para %s.' % args.modelo))
         return True
