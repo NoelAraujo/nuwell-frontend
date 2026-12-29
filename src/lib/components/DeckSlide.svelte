@@ -20,6 +20,7 @@
     EquacaoGraficoLoader,
     EquacaoMapaCalorLoader,
     EquacaoAnotadaLoader,
+    DeducaoLoader,
     Objeto3dLoader,
     Cena3dLoader,
     GraficoCurvasPlotlyLoader,
@@ -74,6 +75,7 @@
   import { temEdicaoTitulo, estiloTitulo } from '../blocos/titulo/render';
   import '../blocos/titulo/render.css';
   import AlignedEquation from './AlignedEquation.svelte';
+  import { deducaoAtiva } from '../block-studio/equacao/deducao/quadros';
   import { equationMorphRows } from '../slides/equationMorph/equationMorphUtils';
   import { equationFormatting } from '../math/equationFormatting';
   import { numerarEquacoes } from '../math/equationNumbering';
@@ -482,7 +484,8 @@
   /** Opções do encaixe de conteúdo (`limitarConteudo`) do bloco, no regime de altura do slide. */
   function encaixeDoBloco(block: Block) {
     return {
-      ativo: true,
+      // O palco da dedução já se ajusta ao bloco; o encaixe levava o zoom dele a quase zero.
+      ativo: !(block.type === 'equacao' && deducaoAtiva(block.data)),
       // A rolagem de slides (padrão) solta a ALTURA: o conteúdo cresce para baixo. Na
       // largura o encaixe continua necessário — sem ele a equação longa transbordava a
       // coluna em qualquer escala, porque o fator ficava preso em 1.
@@ -522,6 +525,8 @@
       pedirComponente(EquacaoGraficoLoader, 'EquacaoGrafico');
     if (slide.blocks.some((block) => block.type === 'equacao' && block.data.heatmap?.ativo === true))
       pedirComponente(EquacaoMapaCalorLoader, 'EquacaoMapaCalor');
+    if (slide.blocks.some((block) => block.type === 'equacao' && deducaoAtiva(block.data)))
+      pedirComponente(DeducaoLoader, 'Deducao');
     if (slide.blocks.some(temComentariosOuAnotacoes)) pedirComponente(EquacaoAnotadaLoader, 'EquacaoAnotada');
     for (const block of slide.blocks) {
       switch (block.type) {
@@ -1497,7 +1502,8 @@
           </section>
         {:else if block.type === 'comparacao'}
           <section {...blockAttributes(block)} data-comparison-grow={blocoCresce(block) || undefined}>
-            {#if temArea(block) && ComparacaoLoader.componente}{@const Comparacao = ComparacaoLoader.componente}<Comparacao
+            {#if temArea(block) && ComparacaoLoader.componente}{@const Comparacao =
+                ComparacaoLoader.componente}<Comparacao
                 dados={block.data}
                 {projeto}
                 {imageLoading}
@@ -1543,7 +1549,8 @@
           </section>
         {:else if block.type === 'dispositivo'}
           <section {...blockAttributes(block)} data-device-grow={blocoCresce(block) || undefined}>
-            {#if temArea(block) && DispositivoLoader.componente}{@const Dispositivo = DispositivoLoader.componente}<Dispositivo
+            {#if temArea(block) && DispositivoLoader.componente}{@const Dispositivo =
+                DispositivoLoader.componente}<Dispositivo
                 dados={block.data}
                 {projeto}
                 estatico={ariaHidden || Boolean(swap) || (!presentation && selected !== block.id)}
@@ -1564,7 +1571,8 @@
               conteudo: JSON.stringify([block, slide.contentScale, editMode, progressoDaAtividade?.summary]),
             }}
           >
-            {#if temArea(block) && AtividadeBlocoLoader.componente}{@const AtividadeBloco = AtividadeBlocoLoader.componente}
+            {#if temArea(block) && AtividadeBlocoLoader.componente}{@const AtividadeBloco =
+                AtividadeBlocoLoader.componente}
               <AtividadeBloco
                 dados={block.data}
                 progresso={progressoDaAtividade}
@@ -1586,7 +1594,8 @@
           </section>
         {:else if block.type === 'dinamico'}
           <section {...blockAttributes(block)}>
-            {#if temArea(block) && FundoDinamicoLoader.componente}{@const FundoDinamico = FundoDinamicoLoader.componente}{#snippet campoDinamico(
+            {#if temArea(block) && FundoDinamicoLoader.componente}{@const FundoDinamico =
+                FundoDinamicoLoader.componente}{#snippet campoDinamico(
                 field: 'titulo' | 'subtitulo',
                 valor: string,
               )}{@render textField(block.id, field, valor, false)}{/snippet}
@@ -1714,7 +1723,8 @@
               </div>
             {:else if block.data.curvasExtraidas?.traces?.length}
               <div class="figure-media" {...fragmentAttributes(block.id, 'image:0')}>
-                {#if GraficoCurvasPlotlyLoader.componente}{@const GraficoCurvasPlotly = GraficoCurvasPlotlyLoader.componente}
+                {#if GraficoCurvasPlotlyLoader.componente}{@const GraficoCurvasPlotly =
+                    GraficoCurvasPlotlyLoader.componente}
                   <GraficoCurvasPlotly
                     dados={block.data.curvasExtraidas}
                     interativo={Boolean(presentation) || !ariaHidden}
@@ -1882,6 +1892,21 @@
                   isSlide
                 />
               {:else}<div class="equation-slide-visualization eq-plot" use:skeletonAction={skeleton}></div>{/if}
+            {:else if deducaoAtiva(block.data)}
+              <div class="d-deducao" data-deducao-grow={blocoCresce(block) || undefined}>
+                {#if DeducaoLoader.componente}{@const Deducao = DeducaoLoader.componente}
+                  <Deducao
+                    dados={deducaoAtiva(block.data)!}
+                    quadro={presentation && presentation.active !== false && presentation.mode !== 'static' && !swap
+                      ? passosRevelados(block.id)
+                      : undefined}
+                    escala={formato.escala}
+                    cor={formato.cor}
+                    velocidade={presentation?.speed ?? 1}
+                    atributos={(q) => (q > 0 ? fragmentAttributes(block.id, `passo:${q}`) : {})}
+                  />
+                {/if}
+              </div>
             {:else if temComentariosOuAnotacoes(block)}
               {#if EquacaoAnotadaLoader.componente}{@const EquacaoAnotadaC = EquacaoAnotadaLoader.componente}
                 <EquacaoAnotadaC
@@ -2304,6 +2329,15 @@
     min-height: 0;
     overflow: hidden;
     padding: 0;
+  }
+  .d-deducao {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+  .d-deducao[data-deducao-grow] {
+    height: auto;
+    aspect-ratio: 2/1;
   }
   /* Com rolagem a linha tem a altura do conteúdo, e a cena não tem altura própria. */
   .d-cena3d[data-cena3d-grow],

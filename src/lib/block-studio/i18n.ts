@@ -468,6 +468,7 @@ const mensagens: Catálogo = {
   'tool.heatmap': ['Mapa de calor', 'Heatmap'],
   'tool.latex': ['Editar LaTeX', 'Edit LaTeX'],
   'tool.annotate': ['Anotar', 'Annotate'],
+  'tool.deducao': ['Dedução animada', 'Animated derivation'],
   'tool.steps': ['Revelação por linhas', 'Line reveal'],
   'tool.caption': ['Legenda e acessibilidade', 'Caption and accessibility'],
   'tool.background': ['Remover fundo', 'Remove background'],

@@ -3,6 +3,7 @@
   import { idioma } from '../../state/idioma.svelte';
   import SettingsDisclosure from '../SettingsDisclosure.svelte';
   import type { FerramentaEquacao } from './ui.svelte';
+  import DeducaoConfig from './deducao/DeducaoConfig.svelte';
   import EquacaoAcoes from './EquacaoAcoes.svelte';
   import EquacaoConfig from './EquacaoConfig.svelte';
   import EquacaoEdicao from './EquacaoEdicao.svelte';
@@ -16,6 +17,8 @@
 {#if ferramenta === 'latex' || ferramenta === 'steps'}
   <EquacaoEdicao {ferramenta} />
   {#if ferramenta === 'latex'}<EquacaoFerramentas />{/if}
+{:else if ferramenta === 'deducao'}
+  <DeducaoConfig />
 {:else if ferramenta === 'plot'}
   <EquacaoConfig />
   <SettingsDisclosure title={idioma.atual === 'en-US' ? 'Generate and export' : 'Gerar e exportar'}>

@@ -4,6 +4,7 @@ import { ordemDeLeitura } from '../deck/grade.ts';
 import type { Block, Slide } from '../types';
 import type { FragmentGranularity } from './presentationMotion.svelte';
 import { equationMorphRows, textMorphSegments } from './equationMorph/equationMorphUtils.ts';
+import { deducaoAtiva, quadrosDeducao } from '../block-studio/equacao/deducao/quadros.ts';
 import { etapasDaFigura } from '../tikz/etapas.ts';
 import { splitText } from './textFragments.ts';
 import { groupCodeLinesIntoBlocks, NOT_A_STEP } from './codeBlockGrouping.ts';
@@ -71,6 +72,9 @@ function blockParts(block: Block, granularity: FragmentGranularity, _equationMor
   // O gráfico ou mapa de calor ocupa o lugar da fórmula e entra como uma única figura.
   if (block.type === 'equacao' && (block.data.grafico?.ativo === true || block.data.heatmap?.ativo === true))
     return ['$block'];
+  const deducao = block.type === 'equacao' ? deducaoAtiva(block.data) : undefined;
+  if (deducao)
+    return ['$block', ...Array.from({ length: quadrosDeducao(deducao).length - 1 }, (_, i) => `passo:${i + 1}`)];
   const etapas = etapasDoTikz(block);
   if (etapas) return ['$block', ...Array.from({ length: etapas }, (_, i) => `passo:${i + 1}`)];
   // Os outros blocos com interação própria são atômicos para a fragmentação de texto.
@@ -250,6 +254,7 @@ export function collectSlideFragments(
     if (slide.autoFragment === false) {
       if (
         (block.type === 'formas' && block.data.passos > 1) ||
+        (block.type === 'equacao' && deducaoAtiva(block.data)) ||
         etapasDoTikz(block) > 0 ||
         ((block.type === 'grafos' || block.type === 'cena3d' || block.type === 'artigo') && block.data.porEtapas)
       )

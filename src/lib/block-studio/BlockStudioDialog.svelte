@@ -5,6 +5,7 @@
   import { idioma } from '../state/idioma.svelte';
   import { estadoEstudio, type VistaEstudio } from '../state/editorStudio.svelte';
   import { editor } from '../state/editor.svelte';
+  import { deducaoAtiva } from './equacao/deducao/quadros';
   import { sessaoEstudio } from './sessao.svelte';
   import { catalogoDoTipo, ferramentasDoTipo } from './catalogo';
   import { renderizarFerramenta, ligarControles } from './ferramentas';
@@ -155,6 +156,7 @@
   const graficoAtivo = $derived(bloco?.type === 'equacao' && graficoEquacaoAtivo());
   const heatmapAtivo = $derived(bloco?.type === 'equacao' && heatmapEquacaoAtivo());
   const visualizacaoAtiva = $derived(graficoAtivo || heatmapAtivo);
+  const deducaoLigada = $derived(!visualizacaoAtiva && bloco?.type === 'equacao' && Boolean(deducaoAtiva(bloco.data)));
   const blocoPreview = $derived(estadoEstudio.comparar ? sessaoEstudio.base : bloco);
   const latexEquacao = $derived(bloco?.type === 'equacao' ? equationLatex(bloco.data) : '');
   /** Escolher o modelo do objeto 3D usa a área principal para a galeria, no lugar da prévia. */
@@ -163,7 +165,11 @@
   );
   const ferramentaLista = $derived(FERRAMENTAS_LISTA.find((id) => id === estadoEstudio.ferramentaAtiva));
   function ferramentaBloqueada(id: string) {
-    return visualizacaoAtiva && FERRAMENTAS_BLOQUEADAS_COM_VISUALIZACAO.includes(id);
+    return (
+      (visualizacaoAtiva && FERRAMENTAS_BLOQUEADAS_COM_VISUALIZACAO.includes(id)) ||
+      // O slide mostra os passos da dedução: editar a expressão ali não mudaria nada.
+      (deducaoLigada && id !== 'deducao' && FERRAMENTAS_BLOQUEADAS_COM_VISUALIZACAO.includes(id))
+    );
   }
   /** Célula real do bloco no palco (fora do diálogo, com largura) — alvo da captura de pôster. */
   function celulaVisivelDoBloco(id: string): HTMLElement | undefined {
@@ -313,6 +319,7 @@
     if (!lista.some((tool) => tool.id === estadoEstudio.ferramentaAtiva)) {
       estadoEstudio.ferramentaAtiva = lista[0]!.id;
     }
+    if (deducaoLigada && ferramentaBloqueada(estadoEstudio.ferramentaAtiva)) estadoEstudio.ferramentaAtiva = 'deducao';
   });
 
   /** Slide temporário com o rascunho isolado — prévia real do produto. */
@@ -1267,7 +1274,11 @@
                               data-module-tool={tool.id}
                               data-options-open={tool.id}
                               disabled={ferramentaBloqueada(tool.id)}
-                              title={ferramentaBloqueada(tool.id) ? MOTIVO_FERRAMENTA_BLOQUEADA : t(tool.label)}
+                              title={ferramentaBloqueada(tool.id)
+                                ? deducaoLigada
+                                  ? 'Desligue a dedução animada para editar a expressão'
+                                  : MOTIVO_FERRAMENTA_BLOQUEADA
+                                : t(tool.label)}
                               onclick={() => escolherFerramentaNoPicker(tool.id)}
                             >
                               <span class="studio-picker-item-label">

@@ -649,6 +649,59 @@ export const ESQUEMA_REGISTROS = {
         properties.label = texto;
         properties.numerada = { type: 'boolean' };
         properties.linhasVisiveis = { type: 'integer', minimum: 1 };
+        properties.deducao = {
+          type: 'object',
+          properties: {
+            ativo: { type: 'boolean' },
+            modo: { enum: ['anota', 'encaixa', 'pilha', 'mapa', 'conta'] },
+            nota: { enum: ['termo', 'margem', 'faixa'] },
+            dados: texto,
+            objetivo: texto,
+            independentes: { type: 'boolean' },
+            passos: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 20,
+              items: {
+                type: 'object',
+                properties: {
+                  latex: { type: 'string', maxLength: 4000 },
+                  nome: texto,
+                  nota: texto,
+                  conta: {
+                    type: 'array',
+                    maxItems: 12,
+                    items: {
+                      anyOf: [
+                        { type: 'string', maxLength: 4000 },
+                        {
+                          type: 'object',
+                          properties: { latex: { type: 'string', maxLength: 4000 }, nota: texto },
+                          required: ['latex'],
+                          additionalProperties: false,
+                        },
+                      ],
+                    },
+                  },
+                  regras: {
+                    type: 'array',
+                    maxItems: 4,
+                    items: {
+                      type: 'object',
+                      properties: { nome: texto, latex: { type: 'string', maxLength: 4000 } },
+                      required: ['latex'],
+                      additionalProperties: false,
+                    },
+                  },
+                },
+                required: ['latex'],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ['ativo', 'modo', 'passos'],
+          additionalProperties: false,
+        };
         properties.grafico = {
           type: 'object',
           properties: {
@@ -838,47 +891,47 @@ export const ESQUEMA_REGISTROS = {
                   : tipo === 'movimento'
                     ? ESQUEMA_DADOS_MOVIMENTO
                     : tipo === 'atividade'
-                    ? ESQUEMA_DADOS_ATIVIDADE
-                    : tipo === 'timeline'
-                      ? ESQUEMA_DADOS_TIMELINE
-                      : tipo === 'video'
-                        ? ESQUEMA_DADOS_VIDEO
-                        : tipo === 'relogio'
-                          ? ESQUEMA_DADOS_RELOGIO
-                          : tipo === 'objeto3d'
-                            ? { ...ESQUEMA_DADOS_OBJETO3D, 'x-nuwell-camera': criarDadosObjeto3d().camera }
-                            : tipo === 'vazado'
-                              ? ESQUEMA_DADOS_VAZADO
-                              : tipo === 'dispositivo'
-                                ? ESQUEMA_DADOS_DISPOSITIVO
-                                : tipo === 'artigo'
-                                  ? ESQUEMA_DADOS_ARTIGO
-                                  : tipo === 'comparacao'
-                                  ? ESQUEMA_DADOS_COMPARACAO
-                                  : tipo === 'dinamico'
-                                    ? {
-                                        ...ESQUEMA_DADOS_DINAMICO,
-                                        'x-nuwell-paletas': Object.fromEntries(
-                                          PALETAS_DINAMICO.filter((nome) => nome !== 'custom').map((nome) => [
-                                            nome,
-                                            coresDaPaleta(nome as PaletaNomeadaDinamico),
-                                          ]),
-                                        ),
-                                      }
-                                    : {
-                                        type: 'object',
-                                        properties:
-                                          tipo === 'titulo'
-                                            ? {
-                                                ...properties,
-                                                titulo: titleRich,
-                                                subtitulo: titleRich,
-                                                descricao: texto,
-                                                tipoVisual: { enum: ['Título', 'Texto', 'Caixa'] },
-                                              }
-                                            : properties,
-                                        additionalProperties: true,
-                                      },
+                      ? ESQUEMA_DADOS_ATIVIDADE
+                      : tipo === 'timeline'
+                        ? ESQUEMA_DADOS_TIMELINE
+                        : tipo === 'video'
+                          ? ESQUEMA_DADOS_VIDEO
+                          : tipo === 'relogio'
+                            ? ESQUEMA_DADOS_RELOGIO
+                            : tipo === 'objeto3d'
+                              ? { ...ESQUEMA_DADOS_OBJETO3D, 'x-nuwell-camera': criarDadosObjeto3d().camera }
+                              : tipo === 'vazado'
+                                ? ESQUEMA_DADOS_VAZADO
+                                : tipo === 'dispositivo'
+                                  ? ESQUEMA_DADOS_DISPOSITIVO
+                                  : tipo === 'artigo'
+                                    ? ESQUEMA_DADOS_ARTIGO
+                                    : tipo === 'comparacao'
+                                      ? ESQUEMA_DADOS_COMPARACAO
+                                      : tipo === 'dinamico'
+                                        ? {
+                                            ...ESQUEMA_DADOS_DINAMICO,
+                                            'x-nuwell-paletas': Object.fromEntries(
+                                              PALETAS_DINAMICO.filter((nome) => nome !== 'custom').map((nome) => [
+                                                nome,
+                                                coresDaPaleta(nome as PaletaNomeadaDinamico),
+                                              ]),
+                                            ),
+                                          }
+                                        : {
+                                            type: 'object',
+                                            properties:
+                                              tipo === 'titulo'
+                                                ? {
+                                                    ...properties,
+                                                    titulo: titleRich,
+                                                    subtitulo: titleRich,
+                                                    descricao: texto,
+                                                    tipoVisual: { enum: ['Título', 'Texto', 'Caixa'] },
+                                                  }
+                                                : properties,
+                                            additionalProperties: true,
+                                          },
           aparencia,
           pos,
           pinned: { type: 'boolean' },

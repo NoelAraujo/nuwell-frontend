@@ -603,7 +603,7 @@ const catalogos: Record<BlockType, StudioCatalogEntry> = {
     type: 'equacao',
     label: 'type.equacao',
     subtitle: 'tool.latex',
-    quickTools: ['latex', 'plot', 'equationHeatmap', 'annotate', 'steps'],
+    quickTools: ['latex', 'plot', 'equationHeatmap', 'annotate', 'deducao', 'steps'],
     tools: [
       tool(
         'latex',
@@ -636,6 +636,14 @@ const catalogos: Record<BlockType, StudioCatalogEntry> = {
         true,
         'heatmap',
         'matriz mapa de calor escala magnitude matrix heatmap',
+      ),
+      tool(
+        'deducao',
+        'tool.deducao',
+        'apresentacao',
+        true,
+        'equation',
+        'dedução derivação passos anotação transformar pilha mapa conta regra derivation proof steps annotate transform',
       ),
       tool('steps', 'tool.steps', 'apresentacao', true, 'items', 'revelar linhas etapas reveal lines aligned'),
     ],

@@ -4,7 +4,7 @@ import type { GraficoCapacidades, GraficoSerie, VisualizacaoHandle } from './gra
 import { graficoEquacaoAtivo, heatmapEquacaoAtivo } from './estadoVisualizacao';
 
 /** Ferramentas do estúdio de equação (catálogo) e modos da prévia. */
-export type FerramentaEquacao = 'latex' | 'annotate' | 'plot' | 'equationHeatmap' | 'steps';
+export type FerramentaEquacao = 'latex' | 'annotate' | 'plot' | 'equationHeatmap' | 'steps' | 'deducao';
 
 const CAPACIDADES_VAZIAS: GraficoCapacidades = {
   plotly: false,

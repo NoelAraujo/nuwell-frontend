@@ -3,7 +3,7 @@
  * BlockStudioDialog.svelte. Só valores fixos e funções puras — sem estado reativo.
  */
 
-export const FERRAMENTAS_BLOQUEADAS_COM_VISUALIZACAO = ['latex', 'annotate', 'steps'];
+export const FERRAMENTAS_BLOQUEADAS_COM_VISUALIZACAO = ['latex', 'annotate', 'steps', 'deducao'];
 export const MOTIVO_FERRAMENTA_BLOQUEADA = 'Desative a visualização para editar a expressão';
 export const ZOOM_MIN = 40;
 export const ZOOM_MAX = 200;

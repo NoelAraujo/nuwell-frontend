@@ -10,6 +10,7 @@ import type MorphEquationComponent from '../slides/equationMorph/MorphEquation.s
 import type EquacaoGraficoComponent from '../block-studio/equacao/EquacaoGrafico.svelte';
 import type EquacaoMapaCalorComponent from '../block-studio/equacao/EquacaoMapaCalor.svelte';
 import type EquacaoAnotadaComponent from '../block-studio/equacao/EquacaoAnotada.svelte';
+import type DeducaoComponent from '../block-studio/equacao/deducao/Deducao.svelte';
 import type Objeto3dComponent from '../blocos/objeto3d/Objeto3d.svelte';
 import type Cena3dComponent from '../blocos/cena3d/Cena3d.svelte';
 import type GraficoCurvasPlotlyComponent from '../blocos/figura/extratorCurvas/GraficoCurvasPlotly.svelte';
@@ -50,6 +51,9 @@ export const EquacaoMapaCalorLoader = new SobDemanda<typeof EquacaoMapaCalorComp
 );
 export const EquacaoAnotadaLoader = new SobDemanda<typeof EquacaoAnotadaComponent>(
   () => import('../block-studio/equacao/EquacaoAnotada.svelte'),
+);
+export const DeducaoLoader = new SobDemanda<typeof DeducaoComponent>(
+  () => import('../block-studio/equacao/deducao/Deducao.svelte'),
 );
 // Blocos especializados/pesados (Three.js, Plotly, shaders, vídeo, grafos, etc.):
 // decks de texto, listas, figuras e equações não baixam nem avaliam esses módulos.

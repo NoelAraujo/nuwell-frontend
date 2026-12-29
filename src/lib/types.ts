@@ -183,6 +183,8 @@ export interface BlockData {
     grafico?: import('./block-studio/equacao/graficos/tipos').EquacaoGrafico;
     heatmap?: import('./block-studio/equacao/heatmap/tipos').EquacaoHeatmap;
     linhasVisiveis?: number;
+    /** Dedução animada: passos, anotações e o modo de exibi-los. */
+    deducao?: import('./block-studio/equacao/deducao/tipos').DadosDeducao;
     matriz?: string;
     vetor?: string;
     funcao?: string;
