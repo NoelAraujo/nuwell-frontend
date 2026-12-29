@@ -4,19 +4,21 @@
   --ded-suave: color-mix(in srgb, currentColor 58%, transparent);
   --ded-fio: color-mix(in srgb, currentColor 18%, transparent);
   position: relative;
-  width: 100%;
-  height: 100%;
   min-height: 0;
-  overflow: hidden;
   font-family: var(--font-ui);
   text-align: left;
+}
+.deducao--viva {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
 }
 .ded-cena {
   position: absolute;
   top: 0;
   left: 0;
   transform-origin: 0 0;
-  font-size: 22px;
+  font-size: calc(22px * var(--ded-escala, 1));
   line-height: 1.35;
 }
 .ded-cena .katex {
@@ -76,7 +78,8 @@
   display: flex;
   gap: 32px;
   align-items: center;
-  height: 48px;
+  min-height: calc(48px * min(1, var(--ded-escala, 1)));
+  padding-block: 6px;
   color: var(--ded-suave);
   white-space: nowrap;
   border-bottom: 1px solid var(--ded-fio);
@@ -119,14 +122,14 @@
 }
 .ded-regra {
   flex: none;
-  font-size: 26px;
+  font-size: calc(26px * var(--ded-escala, 1));
   text-align: center;
   white-space: nowrap;
 }
 .ded-regra small,
 .ded-painel small {
   display: block;
-  font-size: 18px;
+  font-size: calc(18px * var(--ded-escala, 1));
   color: var(--ded-nota);
 }
 .ded-painel {
@@ -136,7 +139,7 @@
   transform-origin: 50% 0;
 }
 .ded-operacao {
-  font-size: 19px;
+  font-size: calc(19px * var(--ded-escala, 1));
   color: var(--ded-nota);
   white-space: nowrap;
   translate: 0 -50%;
@@ -147,7 +150,7 @@
   left: 0;
   display: flex;
   gap: 6px;
-  font-size: 17px;
+  font-size: calc(17px * clamp(0.5, var(--ded-escala, 1), 1.6));
 }
 .ded-trilha span:not(.katex span) {
   flex: 1;
@@ -175,7 +178,7 @@
   flex: 1;
   min-height: 0;
   padding: 6px 12px 0;
-  font-size: 15px;
+  font-size: calc(15px * clamp(0.5, var(--ded-escala, 1), 1.6));
   border-left: 4px solid transparent;
   opacity: 0.7;
   transition: opacity 0.4s;
@@ -201,32 +204,38 @@
 
 /* Fora da apresentação: a dedução inteira, uma linha por passo. */
 .ded-lista {
-  position: absolute;
-  top: 0;
-  left: 0;
   display: grid;
   grid-template-columns: max-content max-content;
-  gap: 14px 36px;
+  gap: 0.42em 1.05em;
   align-items: center;
-  padding: 4px;
-  transform-origin: 0 0;
+  padding: 0.12em;
+  font-size: calc(0.9em * var(--ded-escala, 1));
+  line-height: 1.25;
 }
-.ded-lista > p {
+.ded-lista--sem-notas {
+  grid-template-columns: max-content;
+}
+.deducao .ded-lista > p {
   display: contents;
+  position: static;
+  font: inherit;
+  color: inherit;
 }
 .ded-lista .katex {
   font-size: 1em;
 }
 .ded-lista span[data-nota] {
-  max-width: 420px;
-  font-size: 20px;
+  max-width: 21em;
+  font-size: 0.59em;
   line-height: 1.3;
   color: var(--ded-nota);
+  text-align: left;
 }
 .ded-lista span[data-nota] b {
   display: block;
 }
 .ded-lista [data-linha] {
-  font-size: 34px;
+  font-size: 1em;
   white-space: nowrap;
+  text-align: left;
 }

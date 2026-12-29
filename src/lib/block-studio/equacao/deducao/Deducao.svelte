@@ -28,12 +28,10 @@
 
   let raiz = $state<HTMLElement>();
   let area = $state<HTMLElement>();
-  let lista = $state<HTMLElement>();
   let largura = $state(0);
   let altura = $state(0);
   let naExportacao = $state(false);
   let fontes = $state(false);
-  let ajuste = $state({ s: 1, x: 0, y: 0 });
   const vivo = $derived(quadro !== undefined && !naExportacao);
   const quadros = $derived(quadrosDeducao(dados));
   // O conteúdo decide quando refazer o palco; um objeto novo com os mesmos dados não.
@@ -52,6 +50,7 @@
 
   /** Na lista, ao lado de cada linha: o que levou até ela ou, em linhas independentes, a explicação dela. */
   const notaDaLinha = (i: number) => dados.passos[dados.independentes ? i : i - 1]?.nota ?? '';
+  const temNotas = $derived(dados.passos.some((p, i) => Boolean(p.nome?.trim() || notaDaLinha(i).trim())));
 
   let palco: PalcoDeducao | null = null;
   let feito = '';
@@ -68,42 +67,32 @@
     }
     palco!.ir(quadro ?? 0, !novo, velocidade);
   });
-
-  $effect(() => {
-    void chave;
-    void fontes;
-    if (vivo || !lista || !largura || !altura) return;
-    const s = Math.min(1.6, largura / lista.offsetWidth, altura / lista.offsetHeight);
-    ajuste = { s, x: (largura - lista.offsetWidth * s) / 2, y: (altura - lista.offsetHeight * s) / 2 };
-  });
 </script>
 
 <div
   class="deducao"
+  class:deducao--viva={vivo}
   role="group"
   aria-label={dados.passos.map((p) => semAlvo(p.latex)).join('; ')}
   bind:this={raiz}
-  bind:clientWidth={largura}
-  bind:clientHeight={altura}
+  style:--ded-escala={escala}
   style:color={cor}
 >
   {#if vivo}
-    <div class="ded-area" bind:this={area}></div>
+    <div class="ded-area" bind:this={area} bind:clientWidth={largura} bind:clientHeight={altura}></div>
   {:else}
-    <div
-      class="ded-lista"
-      bind:this={lista}
-      style:transform={`translate(${ajuste.x}px,${ajuste.y}px) scale(${ajuste.s})`}
-    >
+    <div class="ded-lista" class:ded-lista--sem-notas={!temNotas}>
       {#each dados.passos as passo, i (i)}
         {@const visivel = quadros.findIndex((q) => q.passo === i)}
         <p>
           <!-- eslint-disable svelte/no-at-html-tags -- KaTeX com `trust` restrito a data-peca; o texto comum é escapado -->
           <span data-linha {...atributos(visivel)}>{@html htmlDaLinha(passo.latex)}</span>
-          <span data-nota {...atributos(visivel)}>
-            {#if passo.nome}<b>{@html htmlDoTexto(passo.nome)}</b>{/if}
-            {@html htmlDoTexto(notaDaLinha(i))}
-          </span>
+          {#if temNotas}
+            <span data-nota {...atributos(visivel)}>
+              {#if passo.nome}<b>{@html htmlDoTexto(passo.nome)}</b>{/if}
+              {@html htmlDoTexto(notaDaLinha(i))}
+            </span>
+          {/if}
           <!-- eslint-enable svelte/no-at-html-tags -->
         </p>
       {/each}

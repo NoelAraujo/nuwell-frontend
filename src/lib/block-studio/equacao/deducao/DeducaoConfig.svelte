@@ -79,6 +79,15 @@
           </button>
         {/each}
       </div>
+      {#if modo === 'conta'}
+        <p class="dica-modo">
+          Clique em <b>+ Conta à parte</b> entre dois passos à esquerda. O trecho que muda é marcado automaticamente e você pode ajustar os termos e adicionar etapas.
+        </p>
+      {:else if modo === 'encaixa'}
+        <p class="dica-modo">
+          Clique em <b>+ Cartão de regra</b> entre dois passos à esquerda para definir os cartões que encaixam na fórmula.
+        </p>
+      {/if}
       {#if usaNota}
         <div class="studio-control-field">
           <span>Onde fica a anotação</span>
@@ -114,6 +123,11 @@
     display: flex;
     gap: 8px;
     align-items: center;
+    font-size: var(--font-size-sm);
+    color: var(--ink);
+  }
+  .independentes input[type='checkbox'] {
+    accent-color: var(--accent);
   }
   .modos {
     display: grid;
@@ -124,21 +138,45 @@
   .modos button {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     justify-content: flex-start;
     align-items: flex-start;
     padding: 9px 10px;
     text-align: left;
-    background: transparent;
+    background: var(--panel);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-control);
+    transition:
+      background-color var(--motion-base) var(--motion-ease),
+      border-color var(--motion-base) var(--motion-ease);
+  }
+  .modos button:hover:not(:disabled) {
+    background: var(--surface-hover);
+    border-color: var(--line-strong);
   }
   .modos button[aria-checked='true'] {
     background: var(--selected);
     border-color: var(--accent);
   }
+  .modos button[aria-checked='true'] b {
+    color: var(--accent-ink);
+  }
   .modos small {
-    line-height: 1.3;
-    opacity: 0.75;
+    line-height: 1.35;
+    color: var(--muted);
+    font-size: var(--font-size-xs);
+  }
+  .dica-modo {
+    margin: 4px 0 8px;
+    padding: 10px 12px;
+    font-size: var(--font-size-sm);
+    line-height: 1.45;
+    color: var(--ink);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-strong);
+    border-radius: var(--radius-lg);
+  }
+  .dica-modo b {
+    color: var(--accent-ink);
   }
 </style>

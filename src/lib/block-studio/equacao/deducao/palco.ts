@@ -258,6 +258,7 @@ export class PalcoDeducao {
     this.W = w / s;
     this.H = h / s;
     this.cena.replaceChildren();
+    this.cena.style.setProperty('--ded-escala', String(this.formato.escala));
     Object.assign(this.cena.style, {
       width: `${this.W}px`,
       height: `${this.H}px`,
@@ -271,9 +272,9 @@ export class PalcoDeducao {
     this.linhas = [];
     this.passoNaTela = -1;
     this.origens = new Map();
-    this.topo = dados?.trim() || objetivo?.trim() ? 58 : 0;
-    if (this.topo)
-      this.por(
+    this.topo = 0;
+    if (dados?.trim() || objetivo?.trim()) {
+      const topo = this.por(
         'ded-topo',
         [
           dados && `<span>Sabemos: ${htmlDoTexto(dados)}</span>`,
@@ -282,20 +283,47 @@ export class PalcoDeducao {
           .filter(Boolean)
           .join(''),
       );
+      if (topo.scrollWidth > this.W) {
+        const atual = parseFloat(getComputedStyle(topo).fontSize) || 22;
+        topo.style.fontSize = `${Math.max(11, atual * (this.W / topo.scrollWidth))}px`;
+      }
+      this.topo = Math.ceil(this.caixa(topo).h) + 10;
+    }
   }
 
   /** A maior letra em que todas as linhas cabem: o tamanho não muda durante a dedução. */
-  private letra(largura: number, textos: string[]) {
+  private letra(largura: number, textos: string[], alturaMax?: number) {
     const letra = LETRA * this.formato.escala;
     const prova = new Formula(this, 0, 0, letra);
     prova.no.style.visibility = 'hidden';
     let maior = 1;
+    let maiorH = 1;
     for (const t of textos) {
       prova.no.innerHTML = htmlDasPecas(fatiar(t));
-      maior = Math.max(maior, this.caixa(prova.no).w);
+      const c = this.caixa(prova.no);
+      maior = Math.max(maior, c.w);
+      maiorH = Math.max(maiorH, c.h);
     }
     prova.no.remove();
-    return letra * Math.min(1, largura / maior);
+    return letra * Math.min(1, largura / maior, alturaMax ? alturaMax / maiorH : 1);
+  }
+  private alturaRodape() {
+    const trilha = this.cena.querySelector<HTMLElement>('.ded-trilha');
+    if (trilha) return Math.ceil(this.caixa(trilha).h) + 8;
+    return this.faixa || this.dados.modo === 'pilha' || this.dados.modo === 'mapa' || this.dados.modo === 'conta'
+      ? 0
+      : Math.round(48 * Math.min(1.6, Math.max(0.5, this.formato.escala)));
+  }
+  private caberNota(no: HTMLElement, disponivel: number) {
+    if (disponivel <= 16) return;
+    for (let tentativa = 0; tentativa < 2; tentativa++) {
+      const c = this.caixa(no);
+      if (c.h <= disponivel) return;
+      const atual = parseFloat(getComputedStyle(no).fontSize) || 22;
+      const proximo = Math.max(11, atual * Math.sqrt(disponivel / c.h));
+      if (proximo >= atual - 0.5) return;
+      no.style.fontSize = `${proximo}px`;
+    }
   }
   private textos() {
     return this.dados.passos.map((p) => p.latex);
@@ -346,13 +374,15 @@ export class PalcoDeducao {
     const lugar = this.dados.nota ?? 'termo';
     const area = unir(alvos);
     const base = Math.max(...pontas.map((p) => p.y));
+    const rodape = this.alturaRodape();
     let no: HTMLElement;
     if (lugar === 'faixa')
-      no = this.por('ded-nota ded-faixa ded-passageira', html, { left: `${esquerda}px`, bottom: '52px' });
+      no = this.por('ded-nota ded-faixa ded-passageira', html, { left: `${esquerda}px`, bottom: `${rodape + 4}px` });
     else if (lugar === 'margem') {
+      const larguraMargem = Math.min(Math.round(290 * Math.max(1, Math.min(1.4, this.formato.escala))), this.W * 0.45);
       no = this.por('ded-nota ded-caixa ded-passageira', html, {
-        width: '290px',
-        left: `${this.W - 290}px`,
+        width: `${larguraMargem}px`,
+        left: `${this.W - larguraMargem}px`,
         top: `${base + 40}px`,
       });
       const c = this.caixa(no);
@@ -364,7 +394,10 @@ export class PalcoDeducao {
       if (pontas.at(-1)!.x > c.x) no.style.top = `${base + 14}px`;
       if (pontas.at(-1)!.x > c.x) this.riscos.lastElementChild?.remove();
     } else {
-      const largura = Math.min(this.faixa ? 860 : 520, this.W - esquerda);
+      const largura = Math.min(
+        this.faixa ? 860 : Math.round(520 * Math.max(1, Math.min(1.6, this.formato.escala))),
+        this.W - esquerda,
+      );
       no = this.por('ded-nota ded-passageira', html, {
         width: `${largura}px`,
         textAlign: 'center',
@@ -372,6 +405,7 @@ export class PalcoDeducao {
       });
       no.style.left = `${Math.max(esquerda, Math.min(this.W - largura, meio(area) - largura / 2))}px`;
     }
+    this.caberNota(no, lugar === 'faixa' ? this.H - base - rodape - 12 : this.H - rodape - this.caixa(no).y - 6);
     if (anima) this.surgir(no, 200);
   }
   private trilha(i: number) {
@@ -384,8 +418,14 @@ export class PalcoDeducao {
     );
   }
   /** A fórmula única dos modos que não empilham. */
-  private linha(q: QuadroDeducao, anima: boolean, x: number, y: number, largura: number) {
-    this.formula ??= new Formula(this, x, y, this.letra(largura, this.textos()), this.topo + (this.faixa ? 4 : 14));
+  private linha(q: QuadroDeducao, anima: boolean, x: number, y: number, largura: number, alturaMax?: number) {
+    this.formula ??= new Formula(
+      this,
+      x,
+      y,
+      this.letra(largura, this.textos(), alturaMax),
+      this.topo + (this.faixa ? 4 : 14),
+    );
     if (this.passoNaTela !== q.passo) {
       const { passos } = this.dados;
       const antes = passos[this.passoNaTela]?.latex;
@@ -401,9 +441,17 @@ export class PalcoDeducao {
     if (this.dados.modo === 'pilha') return this.pilha(q, anima);
     if (this.dados.modo === 'mapa') return this.mapa(q, anima);
     if (this.dados.modo === 'conta') return this.contaAParte(q, anima);
-    const livre = this.H - this.topo - (this.faixa ? 0 : 48);
+    const rodape = this.alturaRodape();
+    const livre = this.H - this.topo - rodape;
     const encaixa = this.dados.modo === 'encaixa';
-    const f = this.linha(q, anima, this.W / 2, this.topo + livre * (encaixa || this.faixa ? 0.25 : 0.33), this.W - 40);
+    const f = this.linha(
+      q,
+      anima,
+      this.W / 2,
+      this.topo + livre * (encaixa || this.faixa ? 0.25 : 0.33),
+      this.W - 40,
+      livre * (this.faixa ? 0.55 : encaixa ? 0.4 : 0.48),
+    );
     if (!this.faixa) this.trilha(q.passo);
     if (q.fase !== 'nota') return;
     if (encaixa && this.regras(q.passo, f, anima)) return;
@@ -415,7 +463,8 @@ export class PalcoDeducao {
     if (!regras.length) return false;
     f.focar('todos');
     const alvos = f.alvos();
-    const topo = this.topo + (this.H - this.topo - 48) * 0.6;
+    const rodape = this.alturaRodape();
+    const topo = this.topo + (this.H - this.topo - rodape) * 0.6;
     const fileira = this.por('ded-regras ded-passageira', '', { top: `${topo}px` });
     const cartoes = regras.map((r) => {
       const no = document.createElement('div');
@@ -427,7 +476,10 @@ export class PalcoDeducao {
     });
     const sobra = this.caixa(fileira);
     const total = cartoes.reduce((soma, { no }) => soma + this.caixa(no).w, 24 * (cartoes.length - 1));
-    if (total > sobra.w) fileira.style.scale = String(sobra.w / total);
+    const maiorAltura = Math.max(...cartoes.map(({ no }) => this.caixa(no).h), 1);
+    const disponivelH = Math.max(40, this.H - rodape - topo - 8);
+    const escalaFileira = Math.min(1, sobra.w / total, disponivelH / maiorAltura);
+    if (escalaFileira < 1) fileira.style.scale = String(escalaFileira);
     cartoes.forEach(({ no, pecas }, j) => {
       const c = this.caixa(no);
       const ponta = alvos.length === 1 && j > 0 ? null : this.chave(alvos[Math.min(j, alvos.length - 1)]!, anima);
@@ -452,11 +504,11 @@ export class PalcoDeducao {
   private pilha(q: QuadroDeducao, anima: boolean) {
     const total = this.dados.passos.length;
     const livre = this.H - this.topo;
-    const altura = Math.min(64, (livre * 0.5) / Math.max(1, total - 1));
+    const altura = Math.min(64 * this.formato.escala, (livre * 0.5) / Math.max(1, total - 1));
     const y = this.topo + altura * (total - 1) + (livre - altura * (total - 1)) * 0.27;
     const letra = this.linhas[0]
       ? parseFloat(this.linhas[0].no.style.fontSize)
-      : this.letra(this.W - 40, this.textos());
+      : this.letra(this.W - 40, this.textos(), (livre - altura * (total - 1)) * 0.45);
     const mini = Math.min(0.54, altura / (letra * 2.5), (this.W - 260) / this.W);
     while (this.linhas.length <= q.passo) {
       const nova = new Formula(this, this.W / 2, y, letra);
@@ -493,6 +545,12 @@ export class PalcoDeducao {
           top: `${this.topo + altura * (j + 0.5)}px`,
         },
       );
+      const disponivel = this.W - x - 12;
+      const larguraOp = this.caixa(o).w;
+      if (disponivel > 40 && larguraOp > disponivel) {
+        const atual = parseFloat(getComputedStyle(o).fontSize) || 19;
+        o.style.fontSize = `${Math.max(10, atual * (disponivel / larguraOp))}px`;
+      }
       if (anima && q.fase === 'limpa' && j === q.passo - 1)
         this.animar(o, [{ opacity: 0 }, { opacity: 1 }], 400, 'ease-out', 500);
     });
@@ -514,15 +572,24 @@ export class PalcoDeducao {
         { top: `${this.topo}px`, width: `${largura}px` },
       );
       const spans = [...mapa.querySelectorAll<HTMLElement>('.ded-mini')];
-      for (const s of spans) s.style.fontSize = '19px';
+      const baseMini = 19 * this.formato.escala;
+      for (const s of spans) s.style.fontSize = `${baseMini}px`;
       const maior = Math.max(...spans.map((s) => this.caixa(s.firstElementChild ?? s).w), 1);
       const altura = (this.H - this.topo) / n;
-      const letra = 19 * Math.min(1, (largura - 34) / maior, altura / 74);
+      const escalaMapa = Math.min(1.6, Math.max(0.5, this.formato.escala));
+      const letra = baseMini * Math.min(1, (largura - 34) / maior, altura / (74 * escalaMapa));
       for (const s of spans) s.style.fontSize = `${Math.max(9, letra)}px`;
     }
     [...mapa.children].forEach((no, i) => (no.className = i === q.passo ? 'atual' : i > q.passo ? 'falta' : ''));
     const resto = this.W - largura - 30;
-    const f = this.linha(q, anima, largura + 30 + resto / 2, this.topo + (this.H - this.topo) * 0.36, resto);
+    const f = this.linha(
+      q,
+      anima,
+      largura + 30 + resto / 2,
+      this.topo + (this.H - this.topo) * 0.36,
+      resto,
+      (this.H - this.topo) * 0.48,
+    );
     if (q.fase === 'nota') this.anotar(f, q.passo, anima, largura + 30);
   }
 
@@ -536,7 +603,7 @@ export class PalcoDeducao {
       else this.painel?.remove();
       this.conta = this.painel = null;
     }
-    const f = this.linha(q, anima, this.W / 2, this.topo + livre * 0.2, this.W - 40);
+    const f = this.linha(q, anima, this.W / 2, this.topo + livre * 0.2, this.W - 40, livre * 0.34);
     if (q.fase === 'nota') return this.anotar(f, q.passo, anima);
     if (q.fase !== 'conta') return;
     f.focar('todos');
@@ -563,6 +630,7 @@ export class PalcoDeducao {
       const letra = this.letra(
         this.W - 120,
         linhas.map((l) => l.map((p) => p.tex).join(' ')),
+        livre * 0.24,
       );
       this.conta = new Formula(this, this.W / 2, topo + livre * 0.2, Math.min(letra, parseFloat(f.no.style.fontSize)));
     }
@@ -580,6 +648,7 @@ export class PalcoDeducao {
         textAlign: 'center',
         top: `${topo + livre * 0.36 + 12}px`,
       });
+      this.caberNota(no, this.H - (topo + livre * 0.36 + 12) - 6);
       if (anima) this.surgir(no, 250);
     }
   }

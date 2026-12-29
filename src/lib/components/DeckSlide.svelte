@@ -480,9 +480,14 @@
 
   /** Opções do encaixe de conteúdo (`limitarConteudo`) do bloco, no regime de altura do slide. */
   function encaixeDoBloco(block: Block) {
+    const deducaoAnimada =
+      block.type === 'equacao' &&
+      Boolean(deducaoAtiva(block.data)) &&
+      Boolean(presentation && presentation.active !== false && presentation.mode !== 'static' && !swap);
     return {
-      // O palco da dedução já se ajusta ao bloco; o encaixe levava o zoom dele a quase zero.
-      ativo: !(block.type === 'equacao' && deducaoAtiva(block.data)),
+      // O palco animado da dedução já se ajusta ao bloco; na lista estática o encaixe
+      // garante a saturação no zoom alto como nos outros blocos de texto e equação.
+      ativo: !deducaoAnimada,
       // A rolagem de slides (padrão) solta a ALTURA: o conteúdo cresce para baixo. Na
       // largura o encaixe continua necessário — sem ele a equação longa transbordava a
       // coluna em qualquer escala, porque o fator ficava preso em 1.
@@ -1751,14 +1756,19 @@
                 />
               {:else}<div class="equation-slide-visualization eq-plot" use:skeletonAction={skeleton}></div>{/if}
             {:else if deducaoAtiva(block.data)}
-              <div class="d-deducao" data-deducao-grow={blocoCresce(block) || undefined}>
+              {@const deducaoViva = Boolean(
+                presentation && presentation.active !== false && presentation.mode !== 'static' && !swap,
+              )}
+              <div
+                class="d-deducao"
+                data-deducao-grow={blocoCresce(block) || undefined}
+                data-deducao-vivo={deducaoViva || undefined}
+              >
                 {#if DeducaoLoader.componente}{@const Deducao = DeducaoLoader.componente}
                   <Deducao
                     dados={deducaoAtiva(block.data)!}
-                    quadro={presentation && presentation.active !== false && presentation.mode !== 'static' && !swap
-                      ? passosRevelados(block.id)
-                      : undefined}
-                    escala={formato.escala}
+                    quadro={deducaoViva ? passosRevelados(block.id) : undefined}
+                    escala={formato.escala * (deducaoViva ? escalaEfetiva * (slide.contentScale ?? 1) : 1)}
                     cor={formato.cor}
                     velocidade={presentation?.speed ?? 1}
                     atributos={(q) => (q > 0 ? fragmentAttributes(block.id, `passo:${q}`) : {})}

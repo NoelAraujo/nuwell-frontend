@@ -104,7 +104,7 @@
     color: #1f2937;
     background: #fff;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-lg);
   }
   .tela > :global(.deducao) {
     position: absolute;
@@ -121,5 +121,6 @@
   }
   .botoes button {
     padding: 6px 12px;
+    border-radius: var(--radius-control);
   }
 </style>
