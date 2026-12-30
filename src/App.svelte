@@ -36,11 +36,7 @@
     STAGE_TIMER_SPACE_PX,
     type StageSize,
   } from '$lib/presentation/stageGeometry';
-  import {
-    animarTrocaDeSlide,
-    cancelarTransicaoSlide,
-    capturarSlideDoPalco,
-  } from '$lib/estrutura/transicaoSlide';
+  import { animarTrocaDeSlide, cancelarTransicaoSlide, capturarSlideDoPalco } from '$lib/estrutura/transicaoSlide';
   import { idioma, t } from '$lib/state/idioma.svelte';
   import { autossave } from '$lib/projetos/autossave.svelte';
   import { recarregarSeVersaoNova } from '$lib/versaoDoApp';
@@ -57,6 +53,7 @@
   import type DashboardProjetosComponent from '$lib/workspace/DashboardProjetos.svelte';
   import type FonteAoVivoViewComponent from '$lib/components/FonteAoVivoView.svelte';
   import type PainelMarkdownComponent from '$lib/components/PainelMarkdown.svelte';
+  import type MaterialAlunoViewComponent from '$lib/material/MaterialAlunoView.svelte';
   import type { ModoMarkdown } from '$lib/markdown';
   import { armazenamentoLocal } from '$lib/windows/armazenamento';
   import { tick } from 'svelte';
@@ -131,6 +128,9 @@
   const PainelMarkdown = new SobDemanda<typeof PainelMarkdownComponent>(
     () => import('$lib/components/PainelMarkdown.svelte'),
   );
+  const MaterialAlunoView = new SobDemanda<typeof MaterialAlunoViewComponent>(
+    () => import('$lib/material/MaterialAlunoView.svelte'),
+  );
   const DeckMetadataDialog = new SobDemanda<typeof DeckMetadataDialogComponent>(
     () => import('$lib/components/DeckMetadataDialog.svelte'),
   );
@@ -138,12 +138,40 @@
     () => import('$lib/components/CommandPalette.svelte'),
   );
 
+  import { fonteInterface } from './lib/state/fonteInterface.svelte';
+  fonteInterface.restaurar();
   const armazenamentoMd = armazenamentoLocal();
   const CHAVE_MD_ABERTO = 'nuwell-markdown:aberto';
   const CHAVE_MD_MODO = 'nuwell-markdown:modo';
   const CHAVE_MD_SPLIT = 'nuwell-markdown:split';
   let markdownAberto = $state(armazenamentoMd.ler(CHAVE_MD_ABERTO) === 'true');
+  let modoTrabalho = $state<'slides' | 'material'>('slides');
   let modoMarkdown = $state<ModoMarkdown>(armazenamentoMd.ler(CHAVE_MD_MODO) === 'completo' ? 'completo' : 'limpo');
+
+  const chaveModo = $derived('nuwell:modo:' + autossave.nome);
+  $effect(() => {
+    if (!autossave.pronto) return;
+    modoTrabalho = armazenamentoMd.ler(chaveModo) === 'material' ? 'material' : 'slides';
+    if (modoTrabalho === 'material') void pronto(MaterialAlunoView, 'o material do aluno');
+  });
+
+  function alterarModoTrabalho(novo: 'slides' | 'material') {
+    if (modoTrabalho === novo) return;
+    armazenamentoMd.gravar(chaveModo, novo);
+    modoTrabalho = novo;
+    if (novo === 'material') void pronto(MaterialAlunoView, 'o material do aluno');
+  }
+
+  function irDoMaterialParaSlide(slideIndex: number, blockId?: BlockId) {
+    alterarModoTrabalho('slides');
+    if (slideIndex >= 0 && slideIndex < editor.slides.length) {
+      editor.selectSlide(slideIndex);
+      if (blockId) {
+        const alvo = editor.slides[slideIndex];
+        if (alvo) editor.selectedBlock = { slideId: alvo.id, blockId };
+      }
+    }
+  }
   let markdownSplit = $state(
     (() => {
       const n = Number(armazenamentoMd.ler(CHAVE_MD_SPLIT));
@@ -392,6 +420,7 @@
     void FonteAoVivoView.componente;
     void markdownAberto;
     void PainelMarkdown.componente;
+    void modoTrabalho;
     const stage = document.querySelector<HTMLElement>('.composition-stage');
     const header = document.querySelector<HTMLElement>('.editor-header, .fonte-header');
     if (!stage) return;
@@ -413,6 +442,7 @@
     if (header) observer.observe(header);
     return () => {
       observer.disconnect();
+      document.documentElement.style.removeProperty('--editor-header-height');
       if (stageElement === stage) stageElement = undefined;
     };
   });
@@ -717,62 +747,75 @@
     {markdownAberto}
     {modoMarkdown}
     ontogglemarkdown={alternarMarkdown}
+    {modoTrabalho}
+    onchangemodo={alterarModoTrabalho}
     onexportpdf={exportarPdf}
     onexporthtml={exportarHtml}
   />
   <EditorActionNotice />
-  <div
-    class="editor-split-shell"
-    class:is-markdown-open={markdownAberto}
-    class:is-resizing={arrastandoDivisorMd}
-    style:--md-split={`${markdownSplit}%`}
-    bind:this={workspaceSplitEl}
-  >
-    {#if markdownAberto}
-      <div class="editor-markdown-pane">
-        {#if PainelMarkdown.componente}
-          {@const PainelMd = PainelMarkdown.componente}
-          <PainelMd
-            modo={modoMarkdown}
-            onchangemodo={definirModoMarkdown}
-            onclose={alternarMarkdown}
-            onselectslide={navegarParaSlide}
-            onopensettings={openSlideSettings}
-          />
-        {:else}
-          <div style="padding:16px;font-family:var(--font-ui);color:var(--muted)" role="status">
-            Carregando Markdown…
-          </div>
-        {/if}
+  {#if modoTrabalho === 'material'}
+    {#if MaterialAlunoView.componente}
+      {@const VistaMaterial = MaterialAlunoView.componente}
+      {#key chaveModo}<VistaMaterial onirparaslide={irDoMaterialParaSlide} />{/key}
+    {:else}
+      <div style="padding:24px;font-family:var(--font-ui);color:var(--muted)" role="status">
+        Carregando material do aluno…
       </div>
-      <div
-        class="editor-split-divider"
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Redimensionar painel Markdown"
-        onpointerdown={iniciarArrastoDivisorMd}
-      ></div>
     {/if}
-    <div class="composition-body">
-      <SlideStage
-        bind:this={palco}
-        onsettings={openSlideSettings}
-        onswap={toggleSwap}
-        onestrutura={toggleEstrutura}
-        oninserir={abrirInserir}
-        onselectblock={selecionarBlocoNoPalco}
-        oninlineedit={editarCampoNoPalco}
-        onselectslide={navegarParaSlide}
-        {estruturaAberta}
-        previaExperimental={previaExperimental?.slideId === editor.slide.id ? previaExperimental.grade : null}
-        {selecaoExperimental}
-        {ajustandoDivisorias}
-        onconcluirdivisorias={concluirDivisorias}
-      />
-      <Filmstrip onselectslide={navegarParaSlide} oncodigodrop={abrirCodigoLoteEditor} />
+  {:else}
+    <div
+      class="editor-split-shell"
+      class:is-markdown-open={markdownAberto}
+      class:is-resizing={arrastandoDivisorMd}
+      style:--md-split={`${markdownSplit}%`}
+      bind:this={workspaceSplitEl}
+    >
+      {#if markdownAberto}
+        <div class="editor-markdown-pane">
+          {#if PainelMarkdown.componente}
+            {@const PainelMd = PainelMarkdown.componente}
+            <PainelMd
+              modo={modoMarkdown}
+              onchangemodo={definirModoMarkdown}
+              onclose={alternarMarkdown}
+              onselectslide={navegarParaSlide}
+              onopensettings={openSlideSettings}
+            />
+          {:else}
+            <div style="padding:16px;font-family:var(--font-ui);color:var(--muted)" role="status">
+              Carregando Markdown…
+            </div>
+          {/if}
+        </div>
+        <div
+          class="editor-split-divider"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Redimensionar painel Markdown"
+          onpointerdown={iniciarArrastoDivisorMd}
+        ></div>
+      {/if}
+      <div class="composition-body">
+        <SlideStage
+          bind:this={palco}
+          onsettings={openSlideSettings}
+          onswap={toggleSwap}
+          onestrutura={toggleEstrutura}
+          oninserir={abrirInserir}
+          onselectblock={selecionarBlocoNoPalco}
+          oninlineedit={editarCampoNoPalco}
+          onselectslide={navegarParaSlide}
+          {estruturaAberta}
+          previaExperimental={previaExperimental?.slideId === editor.slide.id ? previaExperimental.grade : null}
+          {selecaoExperimental}
+          {ajustandoDivisorias}
+          onconcluirdivisorias={concluirDivisorias}
+        />
+        <Filmstrip onselectslide={navegarParaSlide} oncodigodrop={abrirCodigoLoteEditor} />
+      </div>
     </div>
-  </div>
-  <PainelEstrutura bind:this={estrutura} bind:aberta={estruturaAberta} />
+    <PainelEstrutura bind:this={estrutura} bind:aberta={estruturaAberta} />
+  {/if}
   <!-- Edição em grupo (experimental): desligada sem a flag de build. -->
   {#if import.meta.env.VITE_COLAB === 'true' && temBackend()}
     {#await import('$lib/colaboracao/PainelColab.svelte') then { default: PainelColab }}<PainelColab />{/await}

@@ -119,19 +119,29 @@ export function prepararReparticao(
   for (const [id, slide] of alterados) {
     const original = porId.get(id)!;
     // Slides com conteúdo ou notas próprios permanecem no deck.
-    const { id: _id, number: _numero, blocks: _blocos, grid: _grade, notes: _notasOrig, ...propriedades } = original;
+    const {
+      id: _id,
+      number: _numero,
+      blocks: _blocos,
+      grid: _grade,
+      notes: _notasOrig,
+      material: _materialOrig,
+      ...propriedades
+    } = original;
     const {
       id: _baseId,
       number: _baseNumero,
       blocks: _baseBlocos,
       grid: _baseGrade,
       notes: _notasBase,
+      material: _materialBase,
       ...propriedadesBase
     } = base;
     if (
       id !== base.id &&
       !slide.blocks.length &&
       !original.notes &&
+      !original.material?.length &&
       JSON.stringify(propriedades) === JSON.stringify(propriedadesBase)
     ) {
       ops.push({ op: 'remove-slide', s: idDeSlide(id) });
@@ -143,7 +153,7 @@ export function prepararReparticao(
     if (idNovo > 9999999) throw Error('O deck não tem IDs livres para os novos slides.');
     ocupados.add(idNovo);
     const trecho = copiarTrecho(bloco, eventos);
-    const { notes: _notas, ...modelo } = copiar(base);
+    const { notes: _notas, material: _material, ...modelo } = copiar(base);
     const tituloBase = base.blocks
       .find((b): b is Extract<Block, { type: 'titulo' }> => b.type === 'titulo')
       ?.data.titulo?.trim();

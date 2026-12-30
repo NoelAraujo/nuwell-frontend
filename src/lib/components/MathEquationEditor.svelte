@@ -18,6 +18,7 @@
     size,
     oninput,
     oncommit,
+    focar = false,
   }: {
     value: string;
     label: string;
@@ -28,6 +29,7 @@
     size?: number | string;
     oninput?: (latex: string) => void;
     oncommit?: (latex: string) => void;
+    focar?: boolean;
   } = $props();
 
   let host: HTMLDivElement;
@@ -146,6 +148,7 @@
         }
 
         field = mf;
+        if (focar) mf.focus();
         cleanup = () => {
           if (keyboardOwner === mf) {
             keyboardOwner = null;

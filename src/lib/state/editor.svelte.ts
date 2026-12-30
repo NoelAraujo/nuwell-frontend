@@ -1,4 +1,5 @@
 import { aplicarAcaoGrafo, type AcaoGrafo } from '../deck/acoesGrafo';
+import { referencias } from '../material/figuras';
 import type { Opcao } from '../deck/opcoesColagem';
 import { posicaoParaColagem } from '../deck/classificarColagem';
 import { validar as validarColagem } from '../deck/ndjson';
@@ -31,6 +32,7 @@ import {
 } from '../deck/grade';
 import { sangriaDoSlide } from '../deck/sangria';
 import { calcularPesosProporcionais, comporAutomatico, gradeDoLayout, paresDeLeitura } from '../deck/presets';
+import type { CategoriaComentarioMaterial } from '../types';
 import type { ResultadoAplicacaoDivisao } from '../deck/dividir';
 import { dividirBlocoEmPartes } from '../deck/dividirBloco';
 import { otimizarDeckGuloso, type ResultadoOtimizacaoDeck } from '../deck/entropia/otimizadorGuloso';
@@ -52,13 +54,7 @@ import {
 import { clonarJson } from '../deck/clonarJson';
 import { transacao, type Operacao } from '../deck/operacoes';
 import { slugDoTitulo } from '../deck/projetos';
-import {
-  desfazerPasso,
-  limitarIndice,
-  refazerPasso,
-  registrarPasso,
-  type SnapshotEditor,
-} from './editor/historico';
+import { desfazerPasso, limitarIndice, refazerPasso, registrarPasso, type SnapshotEditor } from './editor/historico';
 import { aplicarDadosIniciais, posicionarCopiaLivre } from './editor/blocos';
 import { posicaoNaGrade } from './editor/grade';
 import { indiceDoUltimoSlide, reutilizarSlidesSemAlteracao } from './editor/persistencia';
@@ -215,10 +211,17 @@ class Editor {
   // resultado com muito mais código para manter.
 
   #registrar() {
-    registrarPasso(this, this.#historico, this.#refazer, () => this.#fotografar(), LIMITE_DO_HISTORICO, () => {
-      this.ultimaOrigemAlteracao = 'visual';
-      this.#ultimaEdicaoMarkdownEm = 0;
-    });
+    registrarPasso(
+      this,
+      this.#historico,
+      this.#refazer,
+      () => this.#fotografar(),
+      LIMITE_DO_HISTORICO,
+      () => {
+        this.ultimaOrigemAlteracao = 'visual';
+        this.#ultimaEdicaoMarkdownEm = 0;
+      },
+    );
   }
 
   /** A fotografia de agora, com as configurações se o passo que vai voltar também as tiver. */
@@ -549,6 +552,20 @@ class Editor {
           ? t('editor.blockDeletedEmpty')
           : t('editor.blockDeleted');
     return ficouSemBlocos;
+  }
+
+  /** Cria um bloco em qualquer slide (usado pelo modo Material do aluno ao inserir um bloco sincronizado). */
+  addBlockToSlide(slideId: number, tipo: BlockType): BlockId | null {
+    const alvo = this.slides.find((item) => item.id === slideId);
+    if (!alvo) return null;
+    this.#registrar();
+    const { slide, id } = criarBloco(alvo, tipo, null, {}, idioma.atual);
+    this.replaceSlides([slide]);
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? `Bloco "${NOME_DO_TIPO[tipo]}" adicionado ao slide.`
+        : t('editor.blockCreated', { name: t(`structure.type.${CHAVE_I18N_DO_TIPO[tipo]}`) });
+    return id;
   }
 
   mergeEquations(id: BlockId, otherId: BlockId): boolean {
@@ -1287,12 +1304,213 @@ class Editor {
           : 'Promoted to main slide.';
   }
 
-  setSlideNotes(slideId: number, notes: string): void {
+  setSlideNotes(slideId: number, notes: string, digitando = false): void {
     const slide = this.slides.find((item) => item.id === slideId);
     if (!slide || (slide.notes ?? '') === notes) return;
-    this.#registrar();
+    if (digitando) this.#registrarDigitacaoMaterial('fala-' + slideId);
+    else this.#registrar();
     slide.notes = notes === '' ? undefined : notes;
     this.announcement = idioma.atual === 'pt-BR' ? 'Anotações atualizadas no editor.' : t('editor.notesUpdated');
+  }
+
+  adicionarComentarioMaterial(
+    slideId: number,
+    opcoes: {
+      blockId?: BlockId;
+      cat?: CategoriaComentarioMaterial;
+      texto?: string;
+      depoisDeId?: string | null;
+    } = {},
+  ): string | null {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide) return null;
+    this.#registrar();
+    const id = `mat-${slideId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const novo = {
+      id,
+      ...(opcoes.blockId ? { blockId: opcoes.blockId } : {}),
+      cat: opcoes.cat ?? 'explicacao',
+      texto: opcoes.texto ?? '',
+    };
+    const lista = [...(slide.material ?? [])];
+    if (opcoes.depoisDeId) {
+      const idx = lista.findIndex((item) => item.id === opcoes.depoisDeId);
+      if (idx >= 0) lista.splice(idx + 1, 0, novo);
+      else lista.push(novo);
+    } else {
+      lista.push(novo);
+    }
+    slide.material = lista;
+    return id;
+  }
+
+  /** A prosa do slide tem uma só fonte. Notas de blocos continuam independentes. */
+  escreverMaterial(slideId: number, texto: string, comando = false) {
+    const slide = this.slides.find(s => s.id === slideId);
+    if (!slide) return;
+    const vinculadas = (slide.material ?? []).filter(n => n.blockId && slide.blocks.some(b => b.id === n.blockId));
+    const livre = slide.material?.find(n => !vinculadas.includes(n));
+    if (comando) this.#registrar();
+    else this.#registrarDigitacaoMaterial('prosa-' + slideId);
+    if (texto) vinculadas.push({
+      id: livre?.id ?? 'mat-' + slideId + '-' + Date.now().toString(36),
+      cat: 'explicacao',
+      texto,
+    });
+    slide.material = vinculadas.length ? vinculadas : undefined;
+  }
+
+  /** Insere uma sequência de notas livres como um único gesto de desfazer. */
+  inserirSequenciaMaterial(
+    slideId: number,
+    itens: readonly { cat: CategoriaComentarioMaterial; texto: string }[],
+    depoisDeId?: string,
+    substituir = false,
+  ): string[] {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide || itens.length === 0) return [];
+
+    const lista = [...(slide.material ?? [])];
+    let ancoraIdx = substituir && depoisDeId ? lista.findIndex((item) => item.id === depoisDeId) : -1;
+    if (ancoraIdx >= 0 && lista[ancoraIdx]!.blockId !== undefined) ancoraIdx = -1;
+    this.#registrar();
+    const ids: string[] = [];
+    let insercaoIdx: number;
+    if (ancoraIdx >= 0) {
+      const ancora = lista[ancoraIdx]!;
+      lista[ancoraIdx] = { id: ancora.id, cat: itens[0]!.cat, texto: itens[0]!.texto };
+      ids.push(ancora.id);
+      insercaoIdx = ancoraIdx + 1;
+    } else {
+      const depoisIdx = depoisDeId ? lista.findIndex((item) => item.id === depoisDeId) : -1;
+      insercaoIdx = depoisIdx >= 0 ? depoisIdx + 1 : lista.length;
+    }
+
+    const novos = itens.slice(ids.length).map((item) => {
+      const id = `mat-${slideId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      ids.push(id);
+      return { id, cat: item.cat, texto: item.texto };
+    });
+    lista.splice(insercaoIdx, 0, ...novos);
+    slide.material = lista;
+    return ids;
+  }
+
+  /** Última digitação numa nota do material: letras seguidas na mesma nota são um passo só. */
+  #digitacaoMaterial = { id: '', em: 0, revisao: -1 };
+  /** O próximo texto do material abre um passo novo de desfazer, mesmo logo depois de digitar. */
+  separarDigitacaoMaterial(): void {
+    this.#digitacaoMaterial = { id: '', em: 0, revisao: -1 };
+  }
+
+
+  /** Abre um passo de desfazer, ou continua o da digitação em curso (até 1,8 s entre letras). */
+  #registrarDigitacaoMaterial(id: string) {
+    const ultima = this.#digitacaoMaterial;
+    const agora = Date.now();
+    // Qualquer outro gesto (inclusive desfazer) muda a revisão e encerra a digitação.
+    if (ultima.id !== id || ultima.revisao !== this.actionRevision || agora - ultima.em >= 1800) this.#registrar();
+    this.#digitacaoMaterial = { id, em: agora, revisao: this.actionRevision };
+  }
+
+  atualizarComentarioMaterial(
+    slideId: number,
+    comentarioId: string,
+    patch: { texto?: string; cat?: CategoriaComentarioMaterial; blockId?: BlockId | null },
+    registrarHistorico = false,
+  ): void {
+    const slide = this.slides.find((item) => item.id === slideId);
+    const lista = slide?.material;
+    if (!slide || !lista) return;
+    const idx = lista.findIndex((item) => item.id === comentarioId);
+    if (idx < 0) return;
+    const atual = lista[idx]!;
+    const proximo = {
+      id: atual.id,
+      ...(patch.blockId === null
+        ? {}
+        : patch.blockId !== undefined
+          ? { blockId: patch.blockId }
+          : atual.blockId !== undefined
+            ? { blockId: atual.blockId }
+            : {}),
+      cat: patch.cat ?? atual.cat,
+      texto: patch.texto ?? atual.texto,
+    };
+    if (atual.texto === proximo.texto && atual.cat === proximo.cat && atual.blockId === proximo.blockId) return;
+    if (registrarHistorico) this.#registrar();
+    else this.#registrarDigitacaoMaterial(comentarioId);
+    const copia = [...lista];
+    copia[idx] = proximo;
+    slide.material = copia;
+  }
+
+  /** Figura recém-inserida cujo campo deve abrir pedindo a legenda. */
+  legendaPedida = $state('');
+  pedirLegenda(linha: string): void {
+    this.legendaPedida = linha;
+  }
+
+  /** Troca `@fig:antigo` e `\\ref{fig:antigo}` em todo o material. Segue o passo de desfazer já aberto. */
+  renomearFiguraMaterial(antigo: string, novo: string): void {
+    for (const slide of this.slides) {
+      if (!slide.material?.some((c) => c.texto.includes(`fig:${antigo}`))) continue;
+      slide.material = slide.material.map((c) => ({
+        ...c,
+        texto: c.texto.replace(referencias(), (inteiro, a?: string, b?: string) =>
+          (a ?? b) === antigo ? inteiro.replace(`fig:${antigo}`, `fig:${novo}`) : inteiro,
+        ),
+      }));
+    }
+  }
+
+  /** Junta `origemId` no fim de `destinoId`, num passo só. Devolve onde os dois textos se encontram. */
+  juntarComentariosMaterial(slideId: number, destinoId: string, origemId: string): number | null {
+    const slide = this.slides.find((item) => item.id === slideId);
+    const destino = slide?.material?.find((item) => item.id === destinoId);
+    const origem = slide?.material?.find((item) => item.id === origemId);
+    if (!slide?.material || !destino || !origem || destino === origem) return null;
+    const emenda = destino.texto.length;
+    const texto = destino.texto + origem.texto;
+    this.#registrar();
+    slide.material = slide.material
+      .filter((item) => item.id !== origemId)
+      .map((item) => (item.id === destinoId ? { ...item, texto } : item));
+    return emenda;
+  }
+
+  /** Apagar ou recortar em vários campos conta como um único gesto. */
+  apagarSelecaoMaterial(mudancas: { slideId: number; id: string; original: string; restante: string }[]) {
+    const porSlide = new Map<number, Map<string, string>>();
+    for (const {slideId, id, original, restante} of mudancas) {
+      const slide = this.slides.find(s => s.id === slideId);
+      if (slide?.material?.find(n => n.id === id)?.texto !== original) return false;
+      const notas = porSlide.get(slideId) ?? new Map<string, string>();
+      notas.set(id, restante);
+      porSlide.set(slideId, notas);
+    }
+    if (!porSlide.size) return false;
+    this.#registrar();
+    for (const slide of this.slides) {
+      const notas = porSlide.get(slide.id);
+      if (!notas || !slide.material) continue;
+      const itens = slide.material.flatMap(nota => {
+        const texto = notas.get(nota.id);
+        if (texto === undefined) return [nota];
+        return texto ? [{...nota, texto}] : [];
+      });
+      slide.material = itens.length ? itens : undefined;
+    }
+    return true;
+  }
+
+  removerComentarioMaterial(slideId: number, comentarioId: string): void {
+    const slide = this.slides.find((item) => item.id === slideId);
+    if (!slide?.material?.length) return;
+    const restante = slide.material.filter((item) => item.id !== comentarioId);
+    if (restante.length === slide.material.length) return;
+    this.#registrar();
+    slide.material = restante.length ? restante : undefined;
   }
 
   // --- Dividir, derivar e reinserir blocos -----------------------------------
@@ -2138,13 +2356,15 @@ class Editor {
   }
 
   /** UI e agente usam a mesma aplicação atômica, validada antes do histórico. */
-  aplicarOperacoes(ops: readonly Operacao[]): { ok: true } | { ok: false; erro: string } {
+  aplicarOperacoes(ops: readonly Operacao[], digitacao?: string): { ok: true } | { ok: false; erro: string } {
     const before = abrirDocumento(this.documentoAtual());
     if (!before.ok) return before;
     const result = transacao(before.deck, ops);
     if (!result.ok) return result;
     const activeId = this.slide.id;
-    this.#registrar();
+    // Letras seguidas no mesmo campo são um passo só de desfazer.
+    if (digitacao) this.#registrarDigitacaoMaterial(digitacao);
+    else this.#registrar();
     this.#trocarSoOsAlterados(before.deck.slides, result.deck.slides);
     this.#adotarDocumento(result.deck, activeId);
     return { ok: true };
@@ -2184,6 +2404,7 @@ class Editor {
     slideId: number,
     blockId: BlockId,
     data: Record<string, unknown>,
+    digitacao?: string,
   ): { ok: true } | { ok: false; erro: string } {
     const block = this.slides.find((slide) => slide.id === slideId)?.blocks.find((block) => block.id === blockId);
     if (!block) return { ok: false, erro: 'O bloco não existe mais.' };
@@ -2191,15 +2412,18 @@ class Editor {
       block.type === 'codigo'
         ? reconciliarLinhasDestacadasCodigo(block.data as unknown as Record<string, unknown>, data)
         : { dados: data, removidas: [] };
-    const result = this.aplicarOperacoes([
-      {
-        op: 'set',
-        s: idDeSlide(slideId),
-        i: blockId,
-        d: reconciliado.dados,
-        unset: Object.keys(block.data).filter((key) => !(key in reconciliado.dados)),
-      },
-    ]);
+    const result = this.aplicarOperacoes(
+      [
+        {
+          op: 'set',
+          s: idDeSlide(slideId),
+          i: blockId,
+          d: reconciliado.dados,
+          unset: Object.keys(block.data).filter((key) => !(key in reconciliado.dados)),
+        },
+      ],
+      digitacao,
+    );
     if (result.ok)
       this.announcement = reconciliado.removidas.length
         ? idioma.atual === 'pt-BR'

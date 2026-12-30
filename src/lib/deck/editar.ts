@@ -23,7 +23,7 @@ import {
 } from './grade.ts';
 import { blocoNovo, type OpcoesDeBloco } from './catalogo.ts';
 import { idsDeSala, sufixoDeBloco } from '../colaboracao/ids.ts';
-import type { BlockId, BlockType, Slide } from '../types.ts';
+import type { Block, BlockId, BlockType, Slide } from '../types.ts';
 
 export const padNumber = (number: number) => String(number).padStart(2, '0');
 
@@ -139,6 +139,25 @@ export function duplicarBloco(slide: Slide, id: BlockId): BlocoInserido | null {
 }
 
 /**
+ * Comentários do Material do aluno depois de uma mudança nos blocos: a nota de um bloco
+ * que sumiu continua no slide como texto livre. Devolve um pedaço para espalhar no slide.
+ */
+export function materialSemVinculosOrfaos(
+  material: Slide['material'],
+  blocks: readonly Block[],
+): Pick<Slide, 'material'> {
+  if (!material?.length) return {};
+  const ids = new Set(blocks.map((bloco) => bloco.id));
+  return {
+    material: material.map((item) => {
+      if (item.blockId === undefined || ids.has(item.blockId)) return item;
+      const { blockId: _sumiu, ...livre } = item;
+      return livre;
+    }),
+  };
+}
+
+/**
  * Tira o bloco do slide (da lista E da grade). Apagar o ÚLTIMO é permitido: o
  * slide fica só com a célula vazia, que é uma grade válida. Quem avisa é a
  * interface — o gesto em si não tem opinião.
@@ -152,6 +171,7 @@ export function apagarBloco(slide: Slide, id: BlockId): { slide: Slide; ficouSem
   return {
     slide: {
       ...slide,
+      ...materialSemVinculosOrfaos(slide.material, blocks),
       blocks,
       grid: ficouSemBlocos && !slide.grid.vagas ? gradeDeUmaCelula(VAZIO) : remover(slide.grid, id),
     },

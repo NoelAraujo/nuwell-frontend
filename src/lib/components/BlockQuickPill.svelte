@@ -3,6 +3,7 @@
   import type { Block } from '../types.ts';
   import { NOME_DO_TIPO } from '../deck/catalogo.ts';
   import { editor } from '../state/editor.svelte';
+  import { slideNotes } from '../state/slideNotes.svelte';
   import { idioma } from '../state/idioma.svelte';
   import { accent } from '../state/accent.svelte';
   import { estadoResolucao } from '../state/editorResolucao.svelte';
@@ -69,6 +70,9 @@
 
   const nomeTipo = $derived(NOME_DO_TIPO[block.type] ?? block.type);
   const pinned = $derived(Boolean(block.pinned));
+  const qtdNotasMaterial = $derived(
+    (editor.slide.material ?? []).filter((item) => item.blockId === block.id).length,
+  );
   const isCutting = $derived(cuttingAxis !== null);
   const aceitaCor = $derived(!TIPOS_SEM_POPOVER_DE_COR.has(block.type));
   const isOpen = $derived(paletteOpen || popoverAtivo !== null || editing);
@@ -195,6 +199,12 @@
     e.stopPropagation();
     fecharPopover();
     onpin();
+  }
+
+  function handleComentar(e: MouseEvent) {
+    e.stopPropagation();
+    fecharPopover();
+    slideNotes.openForBlock(block.id);
   }
 
   function handleConfigurar(e: MouseEvent) {
@@ -534,6 +544,25 @@
 
     <button
       type="button"
+      class="pill-action-btn pill-btn-comment"
+      class:has-notes={qtdNotasMaterial > 0}
+      title={label(
+        'Adicionar ou editar comentário deste bloco (Material do aluno)',
+        'Add or edit note for this block (Student material)',
+      )}
+      onpointerdown={pararAcao}
+      onclick={handleComentar}
+    >
+      <Icon name="comment" strokeWidth={1.65} />
+      <span>
+        {qtdNotasMaterial > 0
+          ? label(`Nota (${qtdNotasMaterial})`, `Note (${qtdNotasMaterial})`)
+          : label('Comentar', 'Comment')}
+      </span>
+    </button>
+
+    <button
+      type="button"
       class="pill-icon-btn"
       title={label('Configurar bloco', 'Configure block')}
       aria-label={label('Configurar bloco', 'Configure block')}
@@ -865,6 +894,20 @@
   .pill-action-btn.pill-btn-primary:hover:not(:disabled) {
     background: var(--accent-hover);
     color: var(--ink-inverse);
+  }
+
+  .pill-action-btn.pill-btn-comment {
+    color: var(--accent-deep);
+  }
+
+  .pill-action-btn.pill-btn-comment.has-notes {
+    background: var(--accent-soft);
+    color: var(--accent-deep);
+  }
+
+  .pill-action-btn.pill-btn-comment:hover:not(:disabled) {
+    background: var(--teal-100);
+    color: var(--teal-800);
   }
 
   .pill-numeric {

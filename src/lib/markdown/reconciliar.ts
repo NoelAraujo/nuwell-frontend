@@ -10,7 +10,7 @@
  */
 import { completarPadroes, idDeSlide, validar, type Deck } from '../deck/ndjson.ts';
 import { diferenciarDecks, transacao } from '../deck/operacoes.ts';
-import { idLivre, renumerar } from '../deck/editar.ts';
+import { idLivre, materialSemVinculosOrfaos, renumerar } from '../deck/editar.ts';
 import {
   PESO_INTRINSECO_BLOCO,
   VAZIO,
@@ -299,6 +299,7 @@ function reconciliarSlideLimpo(anterior: Slide | null, parseado: SlideParseado, 
 
   return {
     ...base,
+    ...materialSemVinculosOrfaos(base.material, blocosFinais),
     id: idSlide,
     blocks: blocosFinais,
     grid: novaGrade,
@@ -381,6 +382,8 @@ function reconciliarSlideCompleto(anterior: Slide | null, parseado: SlideParsead
     ...(parseado.autoFragment !== undefined ? { autoFragment: parseado.autoFragment } : {}),
     ...(parseado.semRotulos ? { semRotulos: true } : {}),
     ...(parseado.notes !== undefined ? { notes: parseado.notes } : {}),
+    // O Markdown não mostra os comentários do Material do aluno: eles ficam como estão.
+    ...materialSemVinculosOrfaos(anterior?.material && clonar(anterior.material), blocos),
     ...(parseado.hidden !== undefined ? { hidden: parseado.hidden } : {}),
     ...(parseado.marked !== undefined ? { marked: parseado.marked } : {}),
     ...(parseado.subslide ? { subslide: true } : {}),
@@ -527,7 +530,12 @@ export function reconciliarMarkdownNoDeck(
     if (!slideAntes || slideAntes.blocks.length !== slideFinal.blocks.length) continue;
     const mudouPosOuPinned = slideFinal.blocks.some((b, idx) => {
       const ant = slideAntes.blocks[idx]!;
-      return JSON.stringify(ant.pos) !== JSON.stringify(b.pos) || ant.pinned !== b.pinned || ant.grupo !== b.grupo || ant.abreEspaco !== b.abreEspaco;
+      return (
+        JSON.stringify(ant.pos) !== JSON.stringify(b.pos) ||
+        ant.pinned !== b.pinned ||
+        ant.grupo !== b.grupo ||
+        ant.abreEspaco !== b.abreEspaco
+      );
     });
     if (mudouPosOuPinned) {
       ops = [

@@ -548,6 +548,20 @@ export const ESQUEMA_REGISTROS = {
             },
             semRotulos: { type: 'boolean' },
             notes: texto,
+            material: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['id', 'cat', 'texto'],
+                properties: {
+                  id: texto,
+                  blockId: texto,
+                  cat: { enum: ['explicacao', 'exemplo', 'erro', 'cabecalho', 'exercicio', 'solucao'] },
+                  texto,
+                },
+                additionalProperties: false,
+              },
+            },
             hidden: { type: 'boolean' },
             marked: { type: 'boolean' },
             subslide: { type: 'boolean' },

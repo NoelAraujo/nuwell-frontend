@@ -178,6 +178,7 @@ export interface DadosDoSlide {
   fragmentacaoAutomatica?: boolean;
   semRotulos?: boolean;
   notes?: string;
+  material?: Slide['material'];
   hidden?: boolean;
   marked?: boolean;
   subslide?: boolean;
@@ -424,6 +425,16 @@ const dadosDoSlide = (slide: Slide): DadosDoSlide => ({
   ...(slide.autoFragment !== undefined && { fragmentacaoAutomatica: slide.autoFragment }),
   ...(slide.semRotulos && { semRotulos: true }),
   ...(slide.notes !== undefined && { notes: slide.notes }),
+  ...(slide.material && slide.material.length > 0
+    ? {
+        material: slide.material.map((item) => ({
+          id: item.id,
+          ...(item.blockId !== undefined && { blockId: item.blockId }),
+          cat: item.cat,
+          texto: item.texto,
+        })),
+      }
+    : {}),
   ...(slide.hidden !== undefined && { hidden: slide.hidden }),
   ...(slide.marked !== undefined && { marked: slide.marked }),
   ...(slide.subslide && { subslide: true }),
@@ -759,6 +770,7 @@ const CAMPOS_DOS_DADOS_DO_SLIDE_V3 = [
   'fragmentacaoAutomatica',
   'semRotulos',
   'notes',
+  'material',
   'hidden',
   'marked',
   'subslide',
@@ -838,6 +850,21 @@ function erroDoSlideV3(d: Record<string, unknown>, g: Record<string, unknown>, n
   if (d.semRotulos !== undefined && typeof d.semRotulos !== 'boolean')
     return `Linha ${numero}: semRotulos precisa ser booleano.`;
   if (d.notes !== undefined && typeof d.notes !== 'string') return `Linha ${numero}: notes precisa ser texto.`;
+  if (d.material !== undefined) {
+    if (
+      !Array.isArray(d.material) ||
+      !d.material.every(
+        (item) =>
+          objeto(item) &&
+          typeof item.id === 'string' &&
+          (item.blockId === undefined || typeof item.blockId === 'string') &&
+          typeof item.cat === 'string' &&
+          ['explicacao', 'exemplo', 'erro', 'cabecalho', 'exercicio', 'solucao'].includes(item.cat) &&
+          typeof item.texto === 'string',
+      )
+    )
+      return `Linha ${numero}: material inválido.`;
+  }
   for (const campo of ['hidden', 'marked', 'subslide'] as const)
     if (d[campo] !== undefined && typeof d[campo] !== 'boolean')
       return `Linha ${numero}: ${campo} precisa ser booleano.`;
@@ -877,6 +904,9 @@ function slideDoItem(id: number, d: Record<string, unknown>, bruto: GradeDoArqui
     ...(d.semRotulos === true && { semRotulos: true }),
     ...(motion && { motion }),
     ...(typeof d.notes === 'string' && { notes: d.notes }),
+    ...(Array.isArray(d.material) && d.material.length > 0
+      ? { material: structuredClone(d.material) as Slide['material'] }
+      : {}),
     ...(typeof d.hidden === 'boolean' && { hidden: d.hidden }),
     ...(typeof d.marked === 'boolean' && { marked: d.marked }),
     ...(d.subslide === true && { subslide: true }),
@@ -1155,6 +1185,20 @@ export function validar(deck: Deck): { ok: boolean; erros: string[] } {
     if (slide.semRotulos !== undefined && typeof slide.semRotulos !== 'boolean')
       erros.push(`${onde}: semRotulos precisa ser booleano.`);
     if (slide.notes !== undefined && typeof slide.notes !== 'string') erros.push(`${onde}: notes precisa ser texto.`);
+    if (
+      slide.material !== undefined &&
+      (!Array.isArray(slide.material) ||
+        !slide.material.every(
+          (item) =>
+            objeto(item) &&
+            typeof item.id === 'string' &&
+            (item.blockId === undefined || typeof item.blockId === 'string') &&
+            typeof item.cat === 'string' &&
+            ['explicacao', 'exemplo', 'erro', 'cabecalho', 'exercicio', 'solucao'].includes(item.cat) &&
+            typeof item.texto === 'string',
+        ))
+    )
+      erros.push(`${onde}: material inválido.`);
     for (const campo of ['hidden', 'marked', 'subslide'] as const)
       if (slide[campo] !== undefined && typeof slide[campo] !== 'boolean')
         erros.push(`${onde}: ${campo} precisa ser booleano.`);

@@ -2,7 +2,7 @@
 import { CAMPOS_DE_APARENCIA, idDeSlide, validar, validarAparencia, type Deck } from './ndjson.ts';
 import { clonarJson as clone } from './clonarJson.ts';
 import { limparReferenciasAtividade } from '../blocos/atividade/ligacao.ts';
-import { renumerar } from './editar.ts';
+import { materialSemVinculosOrfaos, renumerar } from './editar.ts';
 import { remover, type Grade } from './grade.ts';
 import { ajustarFormatacao } from '../blocos/titulo/texto.ts';
 import type { Block, BlockAppearance, Slide } from '../types.ts';
@@ -32,6 +32,7 @@ const CAMPOS_EDITAVEIS_DO_SLIDE = [
   'autoFragment',
   'semRotulos',
   'notes',
+  'material',
   'hidden',
   'marked',
   'subslide',
@@ -176,6 +177,7 @@ export function transacao(original: Deck, operacoes: readonly Operacao[]): Resul
           else {
             slide.blocks = limparReferenciasAtividade(slide.blocks, op.i);
             slide.grid = remover(slide.grid, op.i);
+            Object.assign(slide, materialSemVinculosOrfaos(slide.material, slide.blocks));
           }
         } else if (op.op === 'remove-slide' || op.op === 'move-slide') {
           if (op.op === 'move-slide' && op.depois === op.s) throw Error('Destino igual à origem.');
@@ -272,7 +274,14 @@ export function diferenciarDecks(before: Deck, after: Deck): Operacao[] {
     }
     // Posição livre, fixação e grupo de revelação não têm operação própria: sem reenviar o slide, a
     // mudança não chegaria ao arquivo.
-    const forma = (b: Block) => [b.id, b.type, b.pos ?? null, b.pinned === true, b.grupo ?? null, b.abreEspaco === true];
+    const forma = (b: Block) => [
+      b.id,
+      b.type,
+      b.pos ?? null,
+      b.pinned === true,
+      b.grupo ?? null,
+      b.abreEspaco === true,
+    ];
     const structural = !iguais(previous.blocks.map(forma), slide.blocks.map(forma));
     if (structural) {
       ops.push({ op: 'replace-slide', s, slide: clone(slide) });

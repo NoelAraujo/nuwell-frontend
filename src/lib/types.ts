@@ -258,6 +258,16 @@ export interface FundoSlide {
   texto?: 'auto' | 'claro' | 'escuro';
 }
 
+export type CategoriaComentarioMaterial = 'explicacao' | 'exemplo' | 'erro' | 'cabecalho' | 'exercicio' | 'solucao';
+
+export interface ComentarioMaterial {
+  id: string;
+  /** Quando definido, vincula a nota a um bloco específico deste slide. */
+  blockId?: BlockId;
+  cat: CategoriaComentarioMaterial;
+  texto: string;
+}
+
 export interface Slide {
   id: number;
   secao?: string;
@@ -279,6 +289,8 @@ export interface Slide {
   motion?: SlideMotionOverride;
   /** Anotações individuais do slide, salvas junto ao deck. */
   notes?: string;
+  /** Comentários estruturados (ligados a blocos ou livres) do Material do aluno. */
+  material?: ComentarioMaterial[];
   /** Oculta este slide durante a apresentação, sem removê-lo do editor. */
   hidden?: boolean;
   /** Marca este slide para localizar e organizar na mesa. */

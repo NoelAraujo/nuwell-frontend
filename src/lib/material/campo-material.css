@@ -1,0 +1,540 @@
+/* Campo do Material do aluno: texto pronto parado, fonte + prévia com o foco. */
+.campo-material {
+  position: relative;
+  min-width: 0;
+}
+
+.campo-material-fonte {
+  min-height: 1.5em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.campo-material-fonte:focus {
+  outline: none;
+}
+
+.campo-material-fonte:empty::before {
+  content: attr(data-placeholder);
+  color: var(--n-400);
+  pointer-events: none;
+}
+
+.campo-material.is-slide .campo-material-fonte:empty::before {
+  color: inherit;
+  opacity: 0.55;
+}
+
+/* Continua na página (e no Tab), só não aparece nem ocupa lugar. */
+.campo-material.is-pronto > .campo-material-fonte {
+  position: absolute;
+  inset: 0;
+  max-height: 100%;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.campo-material-pronto {
+  cursor: text;
+  overflow-wrap: anywhere;
+}
+
+.campo-material :is(.campo-formula, [data-equacao-latex]) {
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.campo-material :is(.campo-formula, [data-equacao-latex]):hover {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+/* A fonte, já com a cara do resultado. */
+.campo-material-fonte .marca {
+  opacity: 0.38;
+}
+
+/* Mantém as posições da seleção no Markdown sem ocupar espaço na linha. */
+.campo-material-fonte .delimitador-inline {
+  font-size: 0;
+  letter-spacing: 0;
+  line-height: 0;
+  color: transparent;
+}
+
+.campo-material-fonte .campo-embutido {
+  display: block;
+  max-width: 100%;
+  white-space: normal;
+  cursor: default;
+}
+
+.campo-material-fonte .negrito {
+  font-weight: 700;
+}
+
+.campo-material-fonte .italico {
+  font-style: italic;
+}
+
+.campo-material-fonte .sublinhado {
+  text-decoration: underline;
+}
+
+.campo-material-fonte .riscado {
+  text-decoration: line-through;
+}
+
+.campo-material-fonte .codigo {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}
+
+.campo-material-fonte .latex-aberto {
+  padding: 1px 3px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent-deep) 10%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}
+
+.campo-material-fonte :is(.titulo-1, .titulo-2, .titulo-3) {
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+
+.campo-material-fonte .titulo-1 {
+  font-size: 1.45em;
+}
+
+.campo-material-fonte .titulo-2 {
+  font-size: 1.22em;
+}
+
+.campo-material-visual {
+  position: absolute;
+  inset-inline: 0;
+  z-index: var(--layer-menu);
+  padding: 12px;
+  border: 1px solid var(--n-250);
+  border-radius: var(--radius-lg);
+  background: var(--n-0);
+  box-shadow: var(--shadow-elevated);
+  color: var(--n-900);
+  font-family: var(--font-ui);
+}
+
+.campo-material-visual-pe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.campo-material-visual-pe code {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--n-600);
+  font: 400 var(--font-size-sm)/1.4 var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.campo-material-visual-pe button {
+  flex: none;
+  min-height: 28px;
+  font-size: var(--font-size-md);
+}
+
+.campo-material-aviso {
+  margin: 2px 0 6px;
+  font: 400 var(--font-size-sm)/1.4 var(--font-ui);
+  color: var(--red-700);
+}
+
+.campo-material.is-slide .campo-material-aviso {
+  color: var(--danger);
+}
+
+.campo-material ul,
+.campo-material ol {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.campo-material .math-display {
+  display: block;
+  margin: 0.5em 0;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.campo-material-sugestoes {
+  position: absolute;
+  z-index: var(--layer-menu);
+  width: 280px;
+  padding: 4px;
+  border: 1px solid var(--n-250);
+  border-radius: var(--radius-lg);
+  background: var(--n-0);
+  box-shadow: var(--shadow-dialog);
+  color: var(--n-900);
+  font: 400 var(--font-size-md)/1.3 var(--font-ui);
+}
+
+.campo-material-sugestoes [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.campo-material-sugestoes [role='option']:hover {
+  background: var(--n-100);
+}
+
+.campo-material-sugestoes .is-ativo {
+  background: var(--accent-soft);
+}
+
+.campo-material-glifo {
+  flex: 0 0 26px;
+  text-align: center;
+  font: 400 var(--material-corpo)/1 var(--font-serif);
+}
+
+.campo-material-sugestoes code {
+  font: 400 var(--font-size-sm)/1.3 var(--font-mono);
+}
+
+.campo-material-sugestoes small {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--n-600);
+  font-size: var(--font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Texto pronto ─────────────────────────────────────────────────────── */
+.texto-material > :first-child {
+  margin-top: 0;
+}
+
+.texto-material > :last-child {
+  margin-bottom: 0;
+}
+
+.texto-material p,
+.texto-material blockquote,
+.texto-material pre,
+.texto-material-tabela {
+  margin: 0 0 0.6em;
+}
+
+.texto-material :is(h3, h4, h5, h6) {
+  margin: 0.9em 0 0.35em;
+  color: var(--n-900);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.texto-material .nivel-1 {
+  font-size: 1.45em;
+}
+
+.texto-material .nivel-2 {
+  font-size: 1.22em;
+}
+
+.texto-material .nivel-3 {
+  font-size: 1.05em;
+}
+
+.texto-material :is(ul, ol) {
+  margin-bottom: 0.6em;
+}
+
+.texto-material li > :is(ul, ol) {
+  margin-bottom: 0;
+}
+
+.texto-material ul {
+  list-style: disc;
+}
+
+.texto-material ol {
+  list-style: decimal;
+}
+
+.texto-material .is-tarefa {
+  list-style: none;
+  margin-left: -1.2em;
+}
+
+.texto-material blockquote {
+  padding: 0.7em 1em;
+  border: 1px solid var(--n-250);
+  border-radius: var(--radius-lg);
+}
+
+.texto-material blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.texto-material a {
+  color: var(--accent-deep);
+  text-decoration: underline;
+}
+
+.texto-material hr {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid var(--n-300);
+}
+
+.texto-material code {
+  padding: 0.1em 0.3em;
+  border-radius: 3px;
+  background: var(--n-100);
+  font: 400 0.86em/1.5 var(--font-mono);
+}
+
+.texto-material pre {
+  padding: 10px 12px;
+  border: 1px solid var(--n-200);
+  border-radius: var(--radius-md);
+  background: var(--n-100);
+  overflow-x: auto;
+}
+
+.texto-material pre code {
+  padding: 0;
+  background: none;
+}
+
+.texto-material-tabela {
+  overflow-x: auto;
+}
+
+.texto-material table {
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+
+.texto-material :is(th, td) {
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--n-250);
+}
+
+.texto-material th {
+  border-bottom-color: var(--n-400);
+  font-weight: 600;
+}
+
+/* Sair do painel e o parágrafo seguinte: a folga fica fora da figura, não entre ela e a legenda. */
+.texto-material > .figura-material {
+  margin-bottom: 0.9em;
+}
+
+/* ── Figuras ──────────────────────────────────────────────────────────── */
+.figura-material {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0.4em 0 0;
+  cursor: pointer;
+}
+
+.figura-material img {
+  max-width: 100%;
+  max-height: 60vh;
+  border-radius: var(--radius-sm);
+}
+
+.figura-material-legenda {
+  max-width: 60ch;
+  color: var(--n-700);
+  font-family: var(--font-ui);
+  font-size: 0.8em;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.figura-material-legenda b {
+  color: var(--n-900);
+  font-weight: 600;
+}
+
+.figura-material-legenda i {
+  color: var(--n-600);
+}
+
+.figura-material-falta {
+  padding: 28px;
+  border: 1px dashed var(--n-300);
+  border-radius: var(--radius-md);
+  color: var(--n-600);
+  font-family: var(--font-ui);
+  font-size: 0.8em;
+}
+
+.campo-formula:has(.figura-material) {
+  display: block;
+}
+
+.texto-material .ref-figura {
+  text-decoration: none;
+}
+
+.texto-material .ref-figura:hover {
+  text-decoration: underline;
+}
+
+.texto-material .ref-figura.is-perdida {
+  color: var(--danger);
+}
+
+.campo-material-fonte .referencia {
+  color: var(--accent-deep);
+}
+
+.campo-material-figura {
+  display: grid;
+  gap: 8px;
+}
+
+.campo-material-figura > label {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  color: var(--n-700);
+  font-size: var(--font-size-sm);
+}
+
+.campo-material-figura > label > input {
+  width: 100%;
+  min-width: 0;
+  height: 2.6em;
+  padding: 0 0.7em;
+  border: 1px solid var(--n-300);
+  border-radius: var(--radius-md);
+  background: var(--n-0);
+  color: var(--n-900);
+  font: inherit;
+}
+
+.campo-material-figura > label > input:focus {
+  border-color: var(--accent-deep);
+  outline: 2px solid color-mix(in srgb, var(--accent-deep) 30%, transparent);
+  outline-offset: 0;
+}
+
+.campo-material-figura > label > input::placeholder {
+  color: var(--n-600);
+}
+
+.campo-material-figura .campo-material-visual-pe {
+  flex-wrap: wrap;
+  padding-top: 0;
+}
+
+.campo-material-figura .campo-material-visual-pe > :first-child {
+  flex: 1;
+}
+
+.campo-material-figura [role='alert'] {
+  color: var(--danger);
+  font-size: var(--font-size-xs);
+}
+
+.campo-material-trocar {
+  color: var(--accent-deep);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.campo-material-trocar:focus-within {
+  outline: 2px solid var(--accent-deep);
+  outline-offset: 2px;
+}
+
+.campo-material-figura .campo-material-excluir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--danger);
+}
+
+.campo-material-excluir svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Clicar no vazio embaixo do texto continua o documento, como numa folha. */
+.material-prose-row .campo-material-pronto {
+  padding-bottom: 4lh;
+}
+
+.campo-material .realce,
+.campo-material-pronto mark {
+  color: inherit;
+  background: color-mix(in srgb, var(--warning) 27%, transparent);
+}
+
+.material-formatar {
+  --largura: min(14em, 100%);
+  position: absolute;
+  z-index: var(--layer-menu);
+  left: clamp(0px, calc(var(--centro) - var(--largura) / 2), calc(100% - var(--largura)));
+  width: var(--largura);
+  transform: translateY(-100%);
+  display: flex;
+  padding: 0.25em;
+  gap: 0.1em;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
+  font: 500 var(--font-size-lg)/1 var(--font-ui);
+}
+.material-formatar.abaixo {
+  transform: none;
+}
+.material-formatar button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  height: 2.15em;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  cursor: pointer;
+}
+.material-formatar button:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+}
+.material-formatar [data-formatar='**'] {
+  font-weight: 800;
+}
+.material-formatar [data-formatar='*'] {
+  font: italic 600 1.1em var(--font-serif);
+}
+.material-formatar [data-formatar='=='] {
+  text-decoration: underline 0.22em var(--warning);
+  text-underline-offset: 0.1em;
+}
+.material-formatar [data-formatar='$'] {
+  font-family: var(--font-serif);
+}

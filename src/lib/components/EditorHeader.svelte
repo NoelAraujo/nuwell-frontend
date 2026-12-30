@@ -68,6 +68,8 @@
     markdownAberto = false,
     modoMarkdown = 'limpo',
     ontogglemarkdown,
+    modoTrabalho = 'slides',
+    onchangemodo,
   }: {
     onsettings: () => void;
     onpresent: () => void;
@@ -80,6 +82,8 @@
     markdownAberto?: boolean;
     modoMarkdown?: ModoMarkdown;
     ontogglemarkdown?: () => void;
+    modoTrabalho?: 'slides' | 'material';
+    onchangemodo?: (modo: 'slides' | 'material') => void;
   } = $props();
 
   async function startTitleEdit() {
@@ -664,6 +668,50 @@
         <span class="group-files-spinner" aria-hidden="true"></span>{grupoUi.arquivos}
       </span>
     {/if}
+    <div class="header-title-inline" class:is-editing={editingTitle}>
+      {#if editingTitle}
+        <form
+          class="document-title-form"
+          onsubmit={(event) => {
+            event.preventDefault();
+            void finishTitleEdit(true);
+          }}
+        >
+          <input
+            bind:this={titleInput}
+            bind:value={titleDraft}
+            type="text"
+            maxlength={MAX_TITLE_LENGTH}
+            aria-label={label('Nome do arquivo', 'File name')}
+            required
+            onkeydown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                void finishTitleEdit(false);
+              }
+            }}
+          />
+          <div class="document-title-actions">
+            <button type="button" class="title-cancel" onclick={() => finishTitleEdit(false)}>
+              {label('Cancelar', 'Cancel')}
+            </button>
+            <button type="submit" class="title-save">{label('Salvar', 'Save')}</button>
+          </div>
+        </form>
+      {:else}
+        <button
+          type="button"
+          class="document-title"
+          id="document-title"
+          onclick={startTitleEdit}
+          aria-label={`${label('Editar nome do arquivo', 'Edit file name')}: ${editor.title}`}
+          title={label('Clique para editar o nome do arquivo', 'Click to edit file name')}
+        >
+          {editor.title}
+        </button>
+      {/if}
+    </div>
     <div class="header-history" role="group" aria-label={label('Histórico de edição', 'Editing history')}>
       <button
         type="button"
@@ -688,50 +736,26 @@
     </div>
   </div>
 
-  <div class="header-title" class:is-editing={editingTitle}>
-    {#if editingTitle}
-      <form
-        class="document-title-form"
-        onsubmit={(event) => {
-          event.preventDefault();
-          void finishTitleEdit(true);
-        }}
-      >
-        <input
-          bind:this={titleInput}
-          bind:value={titleDraft}
-          type="text"
-          maxlength={MAX_TITLE_LENGTH}
-          aria-label={label('Nome do arquivo', 'File name')}
-          required
-          onkeydown={(event) => {
-            if (event.key === 'Escape') {
-              event.preventDefault();
-              event.stopPropagation();
-              void finishTitleEdit(false);
-            }
-          }}
-        />
-        <div class="document-title-actions">
-          <button type="button" class="title-cancel" onclick={() => finishTitleEdit(false)}>
-            {label('Cancelar', 'Cancel')}
-          </button>
-          <button type="submit" class="title-save">{label('Salvar', 'Save')}</button>
-        </div>
-      </form>
-    {:else}
-      <button
-        type="button"
-        class="document-title"
-        id="document-title"
-        onclick={startTitleEdit}
-        aria-label={`${label('Editar nome do arquivo', 'Edit file name')}: ${editor.title}`}
-        title={label('Clique para editar o nome do arquivo', 'Click to edit file name')}
-      >
-        {editor.title}
-      </button>
-    {/if}
-  </div>
+  <nav class="header-mode-switch" aria-label={label('Modo de trabalho', 'Workspace mode')}>
+    <button
+      type="button"
+      class="header-mode-tab"
+      class:is-active={modoTrabalho === 'slides'}
+      aria-current={modoTrabalho === 'slides' ? 'page' : undefined}
+      onclick={() => onchangemodo?.('slides')}
+    >
+      {label('Slides', 'Slides')}
+    </button>
+    <button
+      type="button"
+      class="header-mode-tab"
+      class:is-active={modoTrabalho === 'material'}
+      aria-current={modoTrabalho === 'material' ? 'page' : undefined}
+      onclick={() => onchangemodo?.('material')}
+    >
+      {label('Material do aluno', 'Student material')}
+    </button>
+  </nav>
 
   <div class="header-actions">
     {#if liveChipVisible}
@@ -794,12 +818,18 @@
         {/if}
       </div>
     {/if}
-    {#if autossave.mensagem && autossave.estado !== 'salvo'}
-      <span class="save-state" role="status" aria-live="polite" title={autossave.problema || autossave.caminho || undefined}>
-        <span>{autossave.mensagem}</span>
+    {#if autossave.mensagem}
+      <span
+        class="save-state"
+        class:is-saved={autossave.estado === 'salvo'}
+        role="status"
+        aria-live="polite"
+        title={autossave.problema || autossave.caminho || undefined}
+      >
+        <span>{autossave.estado === 'salvo' ? label('Salvo', 'Saved') : autossave.mensagem}</span>
       </span>
     {/if}
-    {#if ontogglemarkdown}
+    {#if ontogglemarkdown && modoTrabalho === 'slides'}
       <button
         type="button"
         class="quiet-button markdown-toggle-button"
@@ -812,12 +842,17 @@
         <Icon name="code" /><span>{t('markdown.toggle')}</span>
       </button>
     {/if}
-    {#if import.meta.env.DEV}<AssistenteIA />{/if}
+    {#if import.meta.env.DEV && modoTrabalho === 'slides'}<AssistenteIA />{/if}
     <button class="quiet-button settings-button" id="settings-trigger" onclick={onsettings}>
       <Icon name="settings" /><span>{t('header.settings')}</span>
     </button>
-    <button class="present-button" id="present-trigger" onclick={onpresent}>
-      <Icon name="play" /><span>{t('header.present')}</span>
+    <button
+      class="present-button"
+      id="present-trigger"
+      onclick={onpresent}
+      title={label('Apresentar slides em tela cheia', 'Present slides in fullscreen')}
+    >
+      <Icon name="fit" /><span>{label('Tela cheia', 'Fullscreen')}</span>
     </button>
   </div>
 </header>
