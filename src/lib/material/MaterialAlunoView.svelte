@@ -36,6 +36,19 @@
   type SubModo = 'documento' | 'slide';
   const memoria = armazenamentoLocal();
   const chave = untrack(() => 'nuwell:material:' + autossave.nome + ':');
+  const CHAVE_FONTE = 'nuwell:material:escala-texto';
+  const FONTE_MIN = 80;
+  const FONTE_MAX = 220;
+  const FONTE_PASSO = 10;
+  const lerEscalaTexto = () => {
+    const v = Number(memoria.ler(CHAVE_FONTE));
+    return Number.isFinite(v) && v >= FONTE_MIN && v <= FONTE_MAX ? Math.round(v) : 100;
+  };
+  let escalaTexto = $state(lerEscalaTexto());
+  function alterarEscalaTexto(novo: number) {
+    escalaTexto = Math.max(FONTE_MIN, Math.min(FONTE_MAX, Math.round(novo)));
+    memoria.gravar(CHAVE_FONTE, String(escalaTexto));
+  }
   let subModo = $state<SubModo>(memoria.ler(chave + 'aba') === 'slide' ? 'slide' : 'documento');
   let iniciado = $state(false);
   onMount(() => {
@@ -784,33 +797,77 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="material-wrap" use:selecaoMaterial onclick={() => (slashTarget = null)} onkeydown={() => {}}>
+<div
+  class="material-wrap"
+  style:--material-escala={escalaTexto / 100}
+  use:selecaoMaterial
+  onclick={() => (slashTarget = null)}
+  onkeydown={() => {}}
+>
   <div class="material-subbar">
-    <div class="material-seg" role="tablist" aria-label={label('Formato do material', 'Material view')}>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={subModo === 'documento'}
-        class:is-active={subModo === 'documento'}
-        onclick={() => {
-          subModo = 'documento';
-          slashTarget = null;
-        }}
-      >
-        {label('Documento', 'Document')}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={subModo === 'slide'}
-        class:is-active={subModo === 'slide'}
-        onclick={() => {
-          subModo = 'slide';
-          slashTarget = null;
-        }}
-      >
-        {label('Por slide', 'Per slide')}
-      </button>
+    <div class="material-subbar-tools">
+      <div class="material-seg" role="tablist" aria-label={label('Formato do material', 'Material view')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subModo === 'documento'}
+          class:is-active={subModo === 'documento'}
+          onclick={() => {
+            subModo = 'documento';
+            slashTarget = null;
+          }}
+        >
+          {label('Documento', 'Document')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subModo === 'slide'}
+          class:is-active={subModo === 'slide'}
+          onclick={() => {
+            subModo = 'slide';
+            slashTarget = null;
+          }}
+        >
+          {label('Por slide', 'Per slide')}
+        </button>
+      </div>
+
+      <div class="material-font-ctrl" role="group" aria-label={label('Tamanho da fonte do material', 'Material font size')}>
+        <button
+          type="button"
+          class="material-font-btn"
+          data-material-fonte="menos"
+          disabled={escalaTexto <= FONTE_MIN}
+          aria-label={label('Diminuir fonte do texto', 'Decrease text font size')}
+          title={label('Diminuir fonte do texto', 'Decrease text font size')}
+          onclick={() => alterarEscalaTexto(escalaTexto - FONTE_PASSO)}
+        >
+          A−
+        </button>
+        <button
+          type="button"
+          class="material-font-pct"
+          data-material-fonte="reset"
+          disabled={escalaTexto === 100}
+          aria-label={label(`Tamanho da fonte ${escalaTexto}%. Clique para restaurar 100%`, `Font size ${escalaTexto}%. Click to reset to 100%`)}
+          title={label('Restaurar tamanho padrão (100%)', 'Reset to default size (100%)')}
+          onclick={() => alterarEscalaTexto(100)}
+        >
+          {escalaTexto}%
+        </button>
+        <button
+          type="button"
+          class="material-font-btn"
+          data-material-fonte="mais"
+          disabled={escalaTexto >= FONTE_MAX}
+          aria-label={label('Aumentar fonte do texto', 'Increase text font size')}
+          title={label('Aumentar fonte do texto', 'Increase text font size')}
+          onclick={() => alterarEscalaTexto(escalaTexto + FONTE_PASSO)}
+        >
+          A+
+        </button>
+      </div>
     </div>
 
     <div class="material-legend" aria-label={label('Legenda do material', 'Material legend')}>

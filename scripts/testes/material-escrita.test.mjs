@@ -425,3 +425,34 @@ test('tela: digitar no bloco do slide é um passo só de desfazer', { timeout: 6
   await page.keyboard.type(' sempre');
   assert.equal(await passos(), antes + 1);
 });
+
+test('tela: botões A- e A+ aumentam, diminuem, restauram e salvam o tamanho da fonte no material', { timeout: 60000 }, async () => {
+  const menos = page.locator('[data-material-fonte="menos"]');
+  const mais = page.locator('[data-material-fonte="mais"]');
+  const reset = page.locator('[data-material-fonte="reset"]');
+  const tamanhoCorpo = () =>
+    page.locator('.material-prose-input').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+
+  assert.equal((await reset.textContent()).trim(), '100%');
+  assert.equal(await reset.isDisabled(), true);
+  const base = await tamanhoCorpo();
+
+  await mais.click();
+  await mais.click();
+  await mais.click();
+  assert.equal((await reset.textContent()).trim(), '130%');
+  assert.equal(await reset.isDisabled(), false);
+  const maior = await tamanhoCorpo();
+  assert.ok(maior > base * 1.25, `esperava fonte > ${base * 1.25}, veio ${maior}`);
+  assert.equal(await page.evaluate(() => localStorage.getItem('nuwell:material:escala-texto')), '130');
+
+  await menos.click();
+  assert.equal((await reset.textContent()).trim(), '120%');
+  const medio = await tamanhoCorpo();
+  assert.ok(medio < maior && medio > base, `esperava ${base} < ${medio} < ${maior}`);
+
+  await reset.click();
+  assert.equal((await reset.textContent()).trim(), '100%');
+  assert.equal(await reset.isDisabled(), true);
+  assert.ok(Math.abs((await tamanhoCorpo()) - base) < 0.5);
+});

@@ -3,7 +3,7 @@
  * continua o mesmo cartão em branco; o texto livre não tem caixa. Azul só no que se clica.
  */
 .material-wrap {
-  --material-corpo: calc(var(--font-size-lg) + 3px * var(--escala-fonte-ui, 1));
+  --material-corpo: calc((var(--font-size-lg) + 3px * var(--escala-fonte-ui, 1)) * var(--material-escala, 1));
   --material-titulo: calc(var(--material-corpo) * 1.3125);
   --material-linha: var(--n-250);
   --material-slide-bg: var(--n-100);
@@ -44,6 +44,13 @@
   gap: 10px;
 }
 
+.material-subbar-tools {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .material-seg {
   display: inline-flex;
   align-items: center;
@@ -74,6 +81,62 @@
   color: var(--n-900);
   font-weight: 500;
   box-shadow: var(--shadow-control);
+}
+
+.material-font-ctrl {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 1px;
+  border-radius: var(--radius-control);
+  background: var(--n-150);
+  border: 1px solid var(--n-200);
+}
+
+.material-font-ctrl button {
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--n-700);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 140ms var(--motion-ease),
+    color 140ms var(--motion-ease);
+}
+
+.material-font-btn {
+  min-width: 34px;
+  padding: 0 8px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.material-font-pct {
+  min-width: 44px;
+  padding: 0 6px;
+  font: 500 var(--font-size-xs)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--n-600);
+}
+
+.material-font-ctrl button:hover:not(:disabled) {
+  background: var(--n-0);
+  color: var(--n-900);
+  box-shadow: var(--shadow-control);
+}
+
+.material-font-ctrl button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.material-font-pct:disabled {
+  opacity: 0.85;
 }
 
 .material-legend {
@@ -164,7 +227,7 @@
 
 .material-doc-sub {
   margin: 0;
-  font-size: var(--font-size-lg);
+  font-size: calc(var(--material-corpo) * 0.85);
   line-height: 1.5;
   color: var(--n-600);
 }
@@ -322,7 +385,7 @@
   overflow: hidden;
   padding: 0;
   margin: 0;
-  font-size: var(--font-size-lg);
+  font-size: calc(var(--material-corpo) * 0.88);
   line-height: 1.45;
   color: var(--material-slide-muted);
   caret-color: var(--material-azul);
@@ -362,7 +425,7 @@
   background: var(--n-0);
   border: 1px solid var(--material-linha);
   color: var(--material-slide-ink);
-  font: 400 var(--font-size-sm)/1.5 var(--font-mono);
+  font: 400 calc(var(--material-corpo) * 0.82)/1.5 var(--font-mono);
   overflow-x: auto;
   max-height: 180px;
 }
@@ -379,7 +442,7 @@
   align-items: center;
   gap: 12px;
   padding: 4px 0 2px;
-  font-size: var(--font-size-lg);
+  font-size: calc(var(--material-corpo) * 0.88);
   color: var(--material-slide-ink);
 }
 
@@ -401,7 +464,7 @@
 .material-slide-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--font-size-sm);
+  font-size: calc(var(--material-corpo) * 0.82);
   color: var(--material-slide-ink);
 }
 
@@ -848,7 +911,7 @@
 }
 
 .material-split-inner {
-  max-width: 620px;
+  max-width: max(620px, calc(var(--material-corpo) * 38));
   margin: 0 auto;
   padding-left: 28px;
   display: flex;
@@ -904,10 +967,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 14px;
   min-width: 0;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .material-stage-badge {
@@ -932,7 +995,7 @@
 
 .material-live-slide-frame {
   width: 100%;
-  max-width: 580px;
+  flex-shrink: 0;
   aspect-ratio: 16 / 9;
   position: relative;
   border-radius: var(--radius-lg);
