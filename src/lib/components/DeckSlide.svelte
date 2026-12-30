@@ -948,6 +948,7 @@
 <div
   bind:this={slideElement}
   class="deck-slide slide-surface {className}"
+  data-slide-id={slide.id}
   class:square={slide.square}
   class:swap-mode={Boolean(swap)}
   class:content-edit-mode={editMode || inlineEditBlock !== null}

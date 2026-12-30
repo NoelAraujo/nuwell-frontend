@@ -146,6 +146,8 @@
   const CHAVE_MD_SPLIT = 'nuwell-markdown:split';
   let markdownAberto = $state(armazenamentoMd.ler(CHAVE_MD_ABERTO) === 'true');
   let modoTrabalho = $state<'slides' | 'material'>('slides');
+  let transicaoModoToken = 0;
+  let transicaoModo: ViewTransition | undefined;
   let modoMarkdown = $state<ModoMarkdown>(armazenamentoMd.ler(CHAVE_MD_MODO) === 'completo' ? 'completo' : 'limpo');
 
   const chaveModo = $derived('nuwell:modo:' + autossave.nome);
@@ -155,11 +157,54 @@
     if (modoTrabalho === 'material') void pronto(MaterialAlunoView, 'o material do aluno');
   });
 
-  function alterarModoTrabalho(novo: 'slides' | 'material') {
+  // A transição do navegador anima as duas superfícies já compostas. Nunca clonamos
+  // o DeckSlide nem alteramos suas dimensões durante o movimento.
+  function superficieModo(modo: 'slides' | 'material') {
+    return document.querySelector<HTMLElement>(
+      modo === 'slides' ? '#main-preview > .slide-surface' : '.material-live-slide-frame .slide-surface',
+    );
+  }
+
+  async function alterarModoTrabalho(novo: 'slides' | 'material') {
+    const token = ++transicaoModoToken;
+    transicaoModo?.skipTransition();
     if (modoTrabalho === novo) return;
-    armazenamentoMd.gravar(chaveModo, novo);
-    modoTrabalho = novo;
-    if (novo === 'material') void pronto(MaterialAlunoView, 'o material do aluno');
+    if (novo === 'material' && !(await pronto(MaterialAlunoView, 'o material do aluno'))) return;
+    if (token !== transicaoModoToken) return;
+
+    const trocar = () => {
+      armazenamentoMd.gravar(chaveModo, novo);
+      modoTrabalho = novo;
+    };
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      trocar();
+      return;
+    }
+
+    const origem = superficieModo(modoTrabalho);
+    const id = origem?.dataset.slideId;
+    // Aguarde a limpeza da transição anterior antes de reutilizar o nome.
+    const nome = 'nuwell-slide';
+    const anterior = transicaoModo;
+    if (anterior) await anterior.finished.catch(() => {});
+    if (token !== transicaoModoToken) return;
+    if (origem && id) origem.style.viewTransitionName = nome;
+    const animacao = document.startViewTransition(async () => {
+      if (token !== transicaoModoToken) return;
+      trocar();
+      await tick();
+      if (token !== transicaoModoToken) return;
+      const destino = superficieModo(novo);
+      if (destino && id && destino.dataset.slideId === id) destino.style.viewTransitionName = nome;
+    });
+    transicaoModo = animacao;
+    try {
+      await animacao.finished;
+    } finally {
+      if (origem) origem.style.removeProperty('view-transition-name');
+      superficieModo(novo)?.style.removeProperty('view-transition-name');
+      if (transicaoModo === animacao) transicaoModo = undefined;
+    }
   }
 
   function irDoMaterialParaSlide(slideIndex: number, blockId?: BlockId) {
@@ -924,6 +969,24 @@
 {/if}
 
 <style>
+  :global(::view-transition-group(nuwell-slide)) {
+    animation-duration: 450ms;
+    animation-timing-function: cubic-bezier(.22,.78,.22,1);
+    z-index: 1;
+  }
+
+  :global(::view-transition-old(nuwell-slide)),
+  :global(::view-transition-new(nuwell-slide)) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    animation-duration: 450ms;
+  }
+
+  :global(::view-transition) {
+    pointer-events: none;
+  }
+
   .editor-split-shell {
     flex: 1;
     min-height: 0;
