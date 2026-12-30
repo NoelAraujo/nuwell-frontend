@@ -481,8 +481,14 @@
 }
 
 /* Clicar no vazio embaixo do texto continua o documento, como numa folha. */
-.material-prose-row .campo-material-pronto {
-  padding-bottom: 4lh;
+.material-prose-row .campo-material-pronto,
+.material-prose-row .campo-material-fonte[data-quick-slide] {
+  padding-bottom: 2lh;
+}
+
+/* A linha vazia entre parágrafos ocupa a mesma altura na fonte e na prévia. */
+.campo-material-pronto .texto-material > p + p {
+  margin-top: 1lh;
 }
 
 .campo-material .realce,

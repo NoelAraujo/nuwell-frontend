@@ -270,6 +270,52 @@ test('tela: clicar na fórmula abre o MathLive junto dela e a troca fica no text
   assert.equal(await texto(), 'Se **massa** é $y=7$!, então **vale**.');
 });
 
+test('tela: a palavra após tau mantém a linha ao entrar na edição', async () => {
+  await comecar('No SI, $\\omega$ tem unidade $s^{-1}$ (ou rad/s) e $\\tau$ tem unidade s.');
+  await page.locator('.material-doc-title').click();
+  const pronto = linhaDoc().locator('.campo-material-pronto');
+  await pronto.locator('.latex-math').last().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const medir = (el) => {
+    const texto = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (texto.nextNode()) {
+      const no = texto.currentNode;
+      const i = no.data.indexOf('tem unidade s.');
+      if (i < 0) continue;
+      const intervalo = document.createRange();
+      intervalo.setStart(no, i);
+      intervalo.setEnd(no, i + 3);
+      const caixa = intervalo.getBoundingClientRect();
+      return { fim: caixa.right - el.getBoundingClientRect().left, y: caixa.top - el.getBoundingClientRect().top };
+    }
+  };
+  const largura = await pronto.evaluate(medir);
+  await linhaDoc().evaluate((el, fim) => (el.style.width = Math.ceil(fim + 1) + 'px'), largura.fim);
+  try {
+    const antes = await pronto.evaluate(medir);
+    await doc().focus();
+    const depois = await doc().evaluate(medir);
+    assert.ok(Math.abs(antes.y - depois.y) < 2, JSON.stringify({ antes, depois }));
+  } finally {
+    await linhaDoc().evaluate((el) => el.style.removeProperty('width'));
+  }
+});
+
+test('tela: clicar na prosa mantém a posição do parágrafo seguinte e a altura do campo', async () => {
+  await comecar('Funções como $x$ são adimensionais.\nCarga constante.\n\n**Erro comum**\nEsquecer a unidade.');
+  await page.locator('.material-doc-title').click();
+  const pronto = linhaDoc().locator('.campo-material-pronto');
+  await pronto.locator('strong').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const antes = await pronto.boundingBox();
+  const titulo = await pronto.locator('strong').boundingBox();
+  await pronto.locator('p').first().click();
+  const depois = await doc().boundingBox();
+  const destaque = await doc().getByText('Erro comum', { exact: true }).first().boundingBox();
+  assert.ok(Math.abs(titulo.y - antes.y - (destaque.y - depois.y)) < 2);
+  assert.ok(Math.abs(antes.height - depois.height) < 2);
+});
+
 test('tela: editar uma fórmula no texto pronto preserva a posição do parágrafo seguinte', async () => {
   await comecar('Antes $x+1$\n\n**Depois**');
   await page.locator('.material-doc-title').click();

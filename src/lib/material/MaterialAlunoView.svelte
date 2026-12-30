@@ -979,24 +979,24 @@
     {#if quickSlash}
       {@render menuSlash(slide.id, slideIndex)}
     {/if}
-  </div>
-  <div class="material-modelos">
-    <button
-      type="button"
-      class="material-mini-cat"
-      onclick={() =>
-        complementar(
-          slide,
-          label(
-            '## Aprofundamento\n\n' +
-              CURSOR +
-              '\n\n**Em que condições vale?**\n\n**Caso particular**\n\n**Conexão com outro conceito**',
-            '## Further study\n\n' + CURSOR + '\n\n**When does this hold?**\n\n**Special case**\n\n**Related concept**',
-          ),
-        )}
-    >
-      {label('+ Aprofundamento', '+ Further study')}
-    </button>
+    <div class="material-modelos material-aprofundamento">
+      <button
+        type="button"
+        class="material-mini-cat"
+        onclick={() =>
+          complementar(
+            slide,
+            label(
+              '## Aprofundamento\n\n' +
+                CURSOR +
+                '\n\n**Em que condições vale?**\n\n**Caso particular**\n\n**Conexão com outro conceito**',
+              '## Further study\n\n' + CURSOR + '\n\n**When does this hold?**\n\n**Special case**\n\n**Related concept**',
+            ),
+          )}
+      >
+        {label('+ Aprofundamento', '+ Further study')}
+      </button>
+    </div>
   </div>
   {#if subModo === 'documento' && livres.some(notaDePratica)}
     <Exercicios {slide} compacto />
@@ -1222,13 +1222,10 @@
     <div class="material-split">
       <section class="material-split-left" use:rolagem={subModo}>
         <div class="material-split-inner" data-secao-material={slideAtual.id}>
-          <div class="material-slide-pager">
-            <span class="material-section-meta">
-              Slide {editor.active + 1}
-              {label('de', 'of')}
-              {editor.slides.length}
-              {#if slideAtual.category}<span>· <MathText text={slideAtual.category} /></span>{/if}
-            </span>
+          <nav class="material-slide-pager" aria-label={label('Navegação de slides', 'Slide navigation')}>
+            {#if slideAtual.category}
+              <span class="material-section-meta"><MathText text={slideAtual.category} /></span>
+            {/if}
             <div class="material-slide-pager-btns">
               <button
                 type="button"
@@ -1238,18 +1235,23 @@
                 onclick={() => editor.selectSlide(editor.active - 1)}
               >
                 <Icon name="chevron-left" />
+                <span>{label('Anterior', 'Previous')}</span>
               </button>
+              <span class="material-slide-count" role="status">
+                {editor.active + 1} {label('de', 'of')} {editor.slides.length}
+              </span>
               <button
                 type="button"
-                class="material-pager-btn"
+                class="material-pager-btn material-pager-next"
                 disabled={editor.active >= editor.slides.length - 1}
                 aria-label={label('Próximo slide', 'Next slide')}
                 onclick={() => editor.selectSlide(editor.active + 1)}
               >
+                <span>{label('Próximo', 'Next')}</span>
                 <Icon name="chevron-right" />
               </button>
             </div>
-          </div>
+          </nav>
           {@render corpoDaSecao(slideAtual, editor.active)}
         </div>
       </section>
