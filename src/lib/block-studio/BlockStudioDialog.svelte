@@ -374,7 +374,7 @@
 
   function abrirFerramenta(id: string) {
     if (ferramentaBloqueada(id)) return;
-    estadoEstudio.ferramentaAtiva = id;
+    estadoEstudio.escolherFerramenta(id);
   }
 
   function selecionarEventoTimeline(indice: number) {

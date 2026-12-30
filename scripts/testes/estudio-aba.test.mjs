@@ -7,7 +7,18 @@ import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
-let server, editor, estadoEstudio;
+let server, editor, estadoEstudio, catalogoDoTipo;
+
+// O armazenamento é lido na carga do módulo: precisa existir antes dela.
+const guardado = new Map();
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: {
+    getItem: (chave) => guardado.get(chave) ?? null,
+    setItem: (chave, valor) => guardado.set(chave, String(valor)),
+    removeItem: (chave) => guardado.delete(chave),
+  },
+});
 
 before(async () => {
   server = await createServer({
@@ -22,6 +33,7 @@ before(async () => {
   });
   ({ editor } = await server.ssrLoadModule('/src/lib/state/editor.svelte.ts'));
   ({ estadoEstudio } = await server.ssrLoadModule('/src/lib/state/editorStudio.svelte.ts'));
+  ({ catalogoDoTipo } = await server.ssrLoadModule('/src/lib/block-studio/catalogo.ts'));
 });
 
 after(async () => {
@@ -75,4 +87,27 @@ test('estúdio reabre no bloco certo na última aba usada', () => {
   // E o primeiro bloco continua lembrando a aba dele.
   assert.equal(estadoEstudio.abrir(slideId, 'a'), true);
   assert.equal(estadoEstudio.ferramentaAtiva, 'object3dAnimation');
+});
+
+test('fundo dinâmico: a seção escolhida vale para o outro fundo e fica guardada para depois de recarregar', () => {
+  const linhas = [
+    { f: 'nuwell/deck/1', v: 3, t: 'Dois fundos' },
+    { i: 's0000001', T: 'slide', d: {}, g: { base: 'coluna', colunas: [1], linhas: [1, 1], areas: [['d1'], ['d2']] } },
+    { i: 'd1', T: 'dinamico', d: { estilo: 'vetores' } },
+    { i: 'd2', T: 'dinamico', d: { estilo: 'vetores' } },
+  ];
+  assert.equal(editor.abrirNDJSON(linhas.map((l) => JSON.stringify(l)).join('\n') + '\n').ok, true);
+  const slideId = editor.slides[0].id;
+  estadoEstudio.abrir(slideId, 'd1');
+  const primeira = estadoEstudio.ferramentaAtiva;
+  const texto = catalogoDoTipo('dinamico')
+    .tools.map((t) => t.id)
+    .find((id) => id !== primeira);
+  estadoEstudio.escolherFerramenta(texto);
+  // Guardado já na escolha, sem precisar fechar o estúdio.
+  assert.ok([...guardado.values()].some((valor) => valor.includes(texto)));
+  estadoEstudio.fechar();
+  estadoEstudio.abrir(slideId, 'd2');
+  assert.equal(estadoEstudio.ferramentaAtiva, texto);
+  estadoEstudio.fechar();
 });
