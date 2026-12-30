@@ -4,6 +4,8 @@
   import Icon from '../components/Icon.svelte';
   import LatexMath from '../components/LatexMath.svelte';
   import { temNotacaoDeSlide } from './notacao';
+  import TextoMaterial from './TextoMaterial.svelte';
+  import { parseRichText } from '../math/mathText';
   import MathText from '../components/MathText.svelte';
   import { equationLatex } from '../math/equationLatex';
   import { editor } from '../state/editor.svelte';
@@ -377,7 +379,145 @@
     return true;
   }
 
+  type DestinoBusca = { slideId?: number; seletor: string; pratica?: string };
+  type EntradaBusca = DestinoBusca & { texto: string; tipo: string };
+  type ResultadoBusca = DestinoBusca & { trecho: string; tipo: string; inicio?: number; fim?: number };
+  let buscaAberta = $state(false);
+  let mostrarResultados = $state(false);
+  let consulta = $state('');
+  let campoBusca = $state<HTMLInputElement>();
+  let botaoBusca = $state<HTMLButtonElement>();
+  let buscaPratica = $state<{ slideId: number; id: string; inicio?: number; fim?: number }>();
+  const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+  const indiceBusca = $derived.by(() => {
+    const entradas: EntradaBusca[] = [];
+    if (!buscaAberta) return entradas;
+    const titulo = { seletor: '.material-doc-title', tipo: label('Material', 'Material') };
+    entradas.push({ ...titulo, texto: editor.title });
+    for (const [i, slide] of editor.slides.entries()) {
+      const slideId = slide.id;
+      const tipo = 'Slide ' + (i + 1);
+      for (const bloco of blocosDoSlideEmOrdem(slide)) {
+        const seletor = `[data-sync-block="${CSS.escape(bloco.id)}"]`;
+        if (bloco.type === 'titulo' || bloco.type === 'dinamico') {
+          const alvo = { slideId, seletor: seletor + ' .material-slide-input-title', tipo };
+          entradas.push({ ...alvo, texto: bloco.data.titulo });
+        } else if (bloco.type === 'texto') {
+          entradas.push({ slideId, seletor: seletor + ' .material-slide-input-body', tipo, texto: bloco.data.texto });
+        }
+      }
+      const prosaAlvo = { slideId, seletor: `[data-quick-slide="${slideId}"]`, tipo };
+      const fonte = prosa(prosaDoSlide(slide));
+      entradas.push({ ...prosaAlvo, texto: fonte });
+      const blocos = new Set(slide.blocks.map((bloco) => bloco.id));
+      for (const nota of slide.material ?? []) {
+        const categoria = CATEGORIAS_COMENTARIO[nota.cat];
+        const rotulo = tipo + ' · ' + (pt ? categoria.pt : categoria.en);
+        const id = CSS.escape(nota.id);
+        if (notaDePratica(nota)) {
+          entradas.push({ slideId, tipo: rotulo, texto: nota.texto, pratica: nota.id, seletor: '' });
+        } else if (nota.blockId && blocos.has(nota.blockId)) {
+          const alvo = { slideId, tipo: rotulo, seletor: `[data-mat-id="${id}"]` };
+          entradas.push({ ...alvo, texto: nota.texto });
+        }
+      }
+    }
+    return entradas;
+  });
+  const termo = $derived(normalizar(consulta.trim()));
+  const resultados = $derived.by(() => {
+    if (!termo) return [];
+    const encontrados: ResultadoBusca[] = [];
+    for (const { texto, ...alvo } of indiceBusca) {
+      const normalizado = normalizar(texto);
+      const indice = normalizado.indexOf(termo);
+      if (indice < 0) continue;
+      // Converte o deslocamento normalizado de volta para a fonte, inclusive acentos combinados.
+      let inicio = 0;
+      let fim = 0;
+      let offset = 0;
+      for (const unidade of new Intl.Segmenter().segment(texto)) {
+        if (offset <= indice) inicio = unidade.index;
+        offset += normalizar(unidade.segment).length;
+        fim = unidade.index + unidade.segment.length;
+        if (offset >= indice + termo.length) break;
+      }
+      let de = Math.max(0, inicio - 38);
+      let ate = Math.min(texto.length, fim + 60);
+      const incluirInteiro = (inicioTrecho: number, fimTrecho: number) => {
+        if (inicioTrecho < de && de < fimTrecho) de = inicioTrecho;
+        if (inicioTrecho < ate && ate < fimTrecho) ate = fimTrecho;
+      };
+      for (const marca of texto.matchAll(/(\*\*|__|~~|`)[^\n]+?\1/g)) {
+        incluirInteiro(marca.index, marca.index + marca[0].length);
+      }
+      let posicao = 0;
+      for (const parte of parseRichText(texto)) {
+        const limite = posicao + parte.text.length;
+        if ('formato' in parte || parte.latex !== undefined) incluirInteiro(posicao, limite);
+        posicao = limite;
+      }
+      const trecho = (de ? '…' : '') + texto.slice(de, ate) + (ate < texto.length ? '…' : '');
+      encontrados.push({ ...alvo, trecho, inicio, fim });
+    }
+    return encontrados;
+  });
+
+  async function abrirBusca() {
+    buscaAberta = true;
+    mostrarResultados = true;
+    slashTarget = null;
+    await tick();
+    campoBusca?.focus();
+    campoBusca?.select();
+  }
+
+  async function fecharBusca() {
+    consulta = '';
+    buscaAberta = false;
+    mostrarResultados = false;
+    await tick();
+    botaoBusca?.focus();
+  }
+
+  async function irAoResultado(resultado: ResultadoBusca) {
+    mostrarResultados = false;
+    slashTarget = null;
+    if (resultado.pratica && resultado.slideId !== undefined) {
+      const indice = editor.slides.findIndex((slide) => slide.id === resultado.slideId);
+      if (indice < 0) return;
+      subModo = 'slide';
+      painel = 'exercicios';
+      editor.selectSlide(indice);
+      buscaPratica = { slideId: resultado.slideId, id: resultado.pratica, inicio: resultado.inicio, fim: resultado.fim };
+      return;
+    }
+    if (resultado.slideId === undefined) subModo = 'documento';
+    else if (subModo === 'slide') {
+      const indice = editor.slides.findIndex((slide) => slide.id === resultado.slideId);
+      if (indice < 0) return;
+      editor.selectSlide(indice);
+    }
+    await tick();
+    const escopo = resultado.slideId === undefined
+      ? raizMaterial
+      : raizMaterial?.querySelector(`[data-secao-material="${resultado.slideId}"]`);
+    const alvo = escopo?.querySelector<HTMLElement>(resultado.seletor);
+    if (alvo instanceof HTMLInputElement) {
+      alvo.focus();
+      if (resultado.inicio !== undefined) alvo.setSelectionRange(resultado.inicio, resultado.fim ?? resultado.inicio);
+    } else {
+      campoDe(alvo)?.focar(resultado.inicio ?? 0, resultado.fim);
+    }
+  }
+
   function onWindowKeydown(event: KeyboardEvent) {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey &&
+        event.key.toLowerCase() === 'f' && raizMaterial?.getClientRects().length &&
+        !event.defaultPrevented && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      void abrirBusca();
+    }
     if (event.key === 'Escape' && slashTarget) {
       event.preventDefault();
       slashTarget = null;
@@ -874,6 +1014,51 @@
 >
   <div class="material-subbar">
     <div class="material-subbar-tools">
+      <div class="material-find-control" class:is-open={buscaAberta}>
+        {#if buscaAberta}
+          <div class="material-find-field">
+            <Icon name="search" />
+            <input
+              type="search"
+              bind:this={campoBusca}
+              bind:value={consulta}
+              onfocus={() => (mostrarResultados = true)}
+              oninput={() => (mostrarResultados = true)}
+              placeholder={label('Buscar no material…', 'Find in material…')}
+              aria-label={label('Buscar no material', 'Find in material')}
+              onkeydown={(e) => {
+                if (e.key === 'Enter' && resultados[0] && !e.isComposing) {
+                  e.preventDefault();
+                  void irAoResultado(resultados[0]);
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  void fecharBusca();
+                }
+              }}
+            />
+            <button
+              type="button"
+              class="material-find-close"
+              aria-label={label('Fechar busca', 'Close search')}
+              title={label('Fechar busca', 'Close search')}
+              onclick={() => void fecharBusca()}
+            >
+              <Icon name="close" />
+            </button>
+          </div>
+        {:else}
+          <button
+            type="button"
+            class="material-find-toggle"
+            bind:this={botaoBusca}
+            onclick={() => void abrirBusca()}
+          >
+            <Icon name="search" />{label('Buscar no material', 'Find in material')}
+          </button>
+        {/if}
+      </div>
       <div class="material-seg" role="tablist" aria-label={label('Formato do material', 'Material view')}>
         <button
           type="button"
@@ -972,6 +1157,24 @@
         {label('próxima lacuna', 'next slot')}
       </span>
     </div>
+    {#if buscaAberta && mostrarResultados && termo}
+      <section class="material-find" aria-label={label('Buscar no material', 'Find in material')}>
+        <div role="status">
+          {label(`Resultados: ${resultados.length}`, `Results: ${resultados.length}`)}
+        </div>
+        {#if resultados.length}
+          <ul>
+            {#each resultados as resultado}
+              <li>
+                <button type="button" onclick={() => void irAoResultado(resultado)}>
+                  <small>{resultado.tipo}</small><span class="material-find-preview"><TextoMaterial texto={resultado.trecho} previa /></span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    {/if}
   </div>
 
   {#if subModo === 'documento'}
@@ -1107,7 +1310,7 @@
                 {label('Editar layout no palco de slides', 'Edit layout on slide stage')}
               </button>
             {:else}
-              <Exercicios slide={slideAtual} />
+              <Exercicios slide={slideAtual} destinoBusca={buscaPratica} />
             {/if}
           </div>
         {/key}

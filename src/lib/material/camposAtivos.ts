@@ -3,7 +3,7 @@ export interface ApiCampo {
   readonly valor: string;
   readonly inicio: number;
   readonly fim: number;
-  focar(posicao?: number): void;
+  focar(posicao?: number, fim?: number): void;
   limpar(): void;
 }
 const campos = new WeakMap<Element, ApiCampo>();

@@ -5,7 +5,7 @@
  * senão `x_1 + y_1` viraria itálico e `\\` perderia uma barra. Depois o `marked` lê o resto
  * e os marcadores voltam a ser fórmulas na hora de desenhar. Nada aqui gera HTML.
  */
-import { marked, type Token } from 'marked';
+import { Lexer, marked, type Token } from 'marked';
 import { parseRichText } from '../math/mathText.ts';
 import { linhasDeFigura } from './figuras.ts';
 
@@ -63,7 +63,7 @@ function estruturaLatexParaMarkdown(texto: string): string {
   return saida.join('\n');
 }
 
-export function lerMaterial(fonte: string): DocumentoMaterial {
+export function lerMaterial(fonte: string, emLinha = false): DocumentoMaterial {
   const formulas: string[] = [];
   const guardar = (latex: string) => `${ABRE}${formulas.push(latex) - 1}${FECHA}`;
   // Os marcadores são nossos: se o texto colado já trouxer esses caracteres, eles saem.
@@ -88,7 +88,10 @@ export function lerMaterial(fonte: string): DocumentoMaterial {
     fim = codigo.index + codigo[0].length;
   }
   texto += semCodigo(limpo.slice(fim));
-  return { tokens: marked.lexer(texto, { gfm: true, breaks: true }), formulas };
+  return {
+    tokens: emLinha ? Lexer.lexInline(texto, { gfm: true, breaks: true }) : marked.lexer(texto, { gfm: true, breaks: true }),
+    formulas,
+  };
 }
 
 /** Separa o texto de um token em pedaços comuns e fórmulas. */

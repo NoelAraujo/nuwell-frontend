@@ -32,6 +32,7 @@
 }
 
 .material-subbar {
+  position: relative;
   min-height: 44px;
   flex: none;
   padding: 6px 20px;
@@ -40,14 +41,16 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 10px;
 }
 
 .material-subbar-tools {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex: none;
+  max-width: 100%;
+  min-width: 0;
   gap: 8px;
 }
 
@@ -142,7 +145,9 @@
 .material-legend {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
+  min-width: 0;
+  white-space: nowrap;
+  overflow-x: auto;
   gap: 14px;
   font-size: var(--font-size-sm);
   color: var(--n-600);
@@ -1207,4 +1212,199 @@
 }
 .material-recurso button {
   border-radius: var(--radius-sm);
+}
+
+.material-find-control {
+  width: 11rem;
+  height: 34px;
+  min-width: 0;
+  transition: width 220ms ease;
+}
+
+.material-find-control.is-open {
+  width: 24rem;
+}
+
+.material-find-toggle {
+  width: 100%;
+  height: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--n-0);
+  color: var(--material-slide-ink);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.material-find-toggle:hover {
+  background: var(--n-100);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .material-find-control {
+    transition: none;
+  }
+}
+
+.material-find-toggle svg,
+.material-find-field svg {
+  width: 16px;
+  height: 16px;
+}
+
+.material-find {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  width: min(52rem, 100%);
+  box-sizing: border-box;
+  max-height: 45dvh;
+  overflow: auto;
+  display: grid;
+  gap: 4px;
+  padding: 8px 20px;
+  background: var(--n-50);
+  border: 1px solid var(--n-250);
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
+  font-size: var(--font-size-sm);
+}
+
+.material-find-field {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  gap: 8px;
+  padding: 0 5px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--n-0);
+}
+
+.material-find-field:focus-within {
+  border-color: var(--material-azul);
+  outline: 2px solid var(--material-azul);
+  outline-offset: 1px;
+}
+
+.material-find-field > svg {
+  flex: none;
+}
+
+.material-find-field input,
+.material-find-field input:focus {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.material-find ul {
+  max-height: min(38dvh, 20rem);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.material-find li button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--n-200);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.material-find li button:hover,
+.material-find li button:focus-visible {
+  background: var(--n-150);
+}
+
+.material-find li button small {
+  color: var(--material-slide-ink);
+  font-size: calc(var(--font-size-md) * var(--material-escala, 1));
+  font-weight: 600;
+}
+
+.material-find li button .material-find-preview {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--material-corpo);
+  line-height: 1.5;
+  text-align: left;
+}
+
+.material-find-close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+}
+
+.material-find-close:hover {
+  background: var(--n-150);
+}
+
+.material-subbar-tools > :is(.material-seg, .material-font-ctrl) {
+  flex: none;
+}
+
+@media (max-width: 740px) {
+  .material-subbar-tools {
+    flex: 1;
+    overflow-x: auto;
+    padding: 3px;
+  }
+
+  .material-find-control {
+    flex: none;
+    width: 9rem;
+  }
+
+  .material-find-control.is-open {
+    width: clamp(13rem, calc(100% - 305px), 24rem);
+  }
+
+  .material-legend {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .material-subbar {
+    padding-inline: 8px;
+  }
+
+  .material-subbar-tools {
+    gap: 4px;
+  }
+
+  .material-find-toggle,
+  .material-find-field {
+    padding-inline-start: 5px;
+    gap: 4px;
+  }
 }

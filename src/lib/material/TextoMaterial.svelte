@@ -7,8 +7,8 @@
   import { figuras } from './figurasVivas.svelte';
   import { lerMaterial, linkSeguro, pedacos } from './notacao';
 
-  let { texto }: { texto: string } = $props();
-  const doc = $derived(lerMaterial(texto));
+  let { texto, previa = false }: { texto: string; previa?: boolean } = $props();
+  const doc = $derived(lerMaterial(texto, previa));
   /** Marcadores de fórmula dentro de código voltam a ser o que foi digitado. */
   const cru = (s: string) =>
     pedacos(s, doc.formulas)
@@ -36,13 +36,13 @@
 </script>
 
 <!-- prettier-ignore -->
-{#snippet emLinha(tokens: Token[] | undefined, reserva: string)}{#if !tokens}{@render simples(reserva)}{:else}{#each tokens as t, i (i)}{#if t.type === 'strong'}<strong>{@render emLinha(t.tokens, t.text)}</strong>{:else if t.type === 'em'}<em>{@render emLinha(t.tokens, t.text)}</em>{:else if t.type === 'del'}<del>{@render emLinha(t.tokens, t.text)}</del>{:else if t.type === 'codespan'}<code>{cru(t.text)}</code>{:else if t.type === 'br'}<br />{:else if t.type === 'link' && linkSeguro(t.href)}<a href={linkSeguro(t.href)} target="_blank" rel="noopener noreferrer">{@render emLinha(t.tokens, t.text)}</a>{:else if t.type === 'text' && t.tokens}{@render emLinha(t.tokens, t.text)}{:else if t.type === 'text' || t.type === 'escape'}{@render simples(t.text)}{:else}{@render simples(t.raw)}{/if}{/each}{/if}{/snippet}
+{#snippet emLinha(tokens: Token[] | undefined, reserva: string)}{#if !tokens}{@render simples(reserva)}{:else}{#each tokens as t, i (i)}{#if t.type === 'strong'}<strong>{@render emLinha(t.tokens, t.text)}</strong>{:else if t.type === 'em'}<em>{@render emLinha(t.tokens, t.text)}</em>{:else if t.type === 'del'}<del>{@render emLinha(t.tokens, t.text)}</del>{:else if t.type === 'codespan'}<code>{cru(t.text)}</code>{:else if t.type === 'br'}<br />{:else if previa && (t.type === 'link' || t.type === 'image')}{@render emLinha(t.tokens, t.text)}{:else if t.type === 'link' && linkSeguro(t.href)}<a href={linkSeguro(t.href)} target="_blank" rel="noopener noreferrer">{@render emLinha(t.tokens, t.text)}</a>{:else if t.type === 'text' && t.tokens}{@render emLinha(t.tokens, t.text)}{:else if t.type === 'text' || t.type === 'escape'}{@render simples(t.text)}{:else}{@render simples(t.raw)}{/if}{/each}{/if}{/snippet}
 
 <!-- prettier-ignore -->
 {#snippet simples(s: string)}{#each s.split(/(==(?=\S)[^\n]*?\S==)/g) as parte, indice (indice)}{#if indice % 2}<mark>{@render conteudo(parte.slice(2,-2))}</mark>{:else}{@render conteudo(parte)}{/if}{/each}{/snippet}
 
 <!-- prettier-ignore -->
-{#snippet conteudo(s: string)}{#each pedacos(s, doc.formulas) as p, i (i)}{#if 'latex' in p}<MathText text={p.latex} />{:else}{#each comReferencias(p.texto) as r, j (j)}{#if 'ref' in r}{@const n = figuras.numero(r.ref)}<a class="ref-figura" class:is-perdida={!n} href="#fig-{r.ref}" title={n ? `fig:${r.ref}` : pt ? `Nenhuma figura se chama fig:${r.ref}` : `No figure is named fig:${r.ref}`} onclick={(e) => irParaFigura(e, r.ref)}>{pt ? 'Figura' : 'Figure'} {n ?? '??'}</a>{:else}{r.texto}{/if}{/each}{/if}{/each}{/snippet}
+{#snippet conteudo(s: string)}{#each pedacos(s, doc.formulas) as p, i (i)}{#if 'latex' in p}<MathText text={p.latex} />{:else}{#each comReferencias(p.texto) as r, j (j)}{#if 'ref' in r}{@const n = figuras.numero(r.ref)}{#if previa}{pt ? 'Figura' : 'Figure'} {n ?? '??'}{:else}<a class="ref-figura" class:is-perdida={!n} href="#fig-{r.ref}" title={n ? `fig:${r.ref}` : pt ? `Nenhuma figura se chama fig:${r.ref}` : `No figure is named fig:${r.ref}`} onclick={(e) => irParaFigura(e, r.ref)}>{pt ? 'Figura' : 'Figure'} {n ?? '??'}</a>{/if}{:else}{r.texto}{/if}{/each}{/if}{/each}{/snippet}
 
 {#snippet blocos(tokens: Token[])}
   {#each tokens as t, i (i)}
@@ -101,4 +101,8 @@
   {/each}
 {/snippet}
 
-<div class="texto-material">{@render blocos(doc.tokens)}</div>
+{#if previa}
+  {@render emLinha(doc.tokens, texto)}
+{:else}
+  <div class="texto-material">{@render blocos(doc.tokens)}</div>
+{/if}

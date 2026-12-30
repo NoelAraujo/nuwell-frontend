@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import CampoMaterial from './CampoMaterial.svelte';
   import { campoDe } from './camposAtivos';
   import { organizarPratica, type Questao } from './pratica';
@@ -10,7 +10,11 @@
   import MathText from '../components/MathText.svelte';
   import TextoMaterial from './TextoMaterial.svelte';
 
-  let { slide, compacto = false }: { slide: Slide; compacto?: boolean } = $props();
+  let { slide, compacto = false, destinoBusca }: {
+    slide: Slide;
+    compacto?: boolean;
+    destinoBusca?: { slideId: number; id: string; inicio?: number; fim?: number };
+  } = $props();
   const pt = $derived(idioma.atual === 'pt-BR');
   const t = (br: string, en: string) => (pt ? br : en);
   const pratica = $derived(organizarPratica(slide.material ?? []));
@@ -106,6 +110,23 @@
     campoDe(el)?.focar();
     el?.closest('li')?.scrollIntoView({ block: 'nearest' });
   }
+  $effect(() => {
+    const destino = destinoBusca;
+    if (!destino || destino.slideId !== slide.id) return;
+    untrack(() => {
+      aluno = false;
+      const questao = visiveis.find((q) => q.resposta?.id === destino.id);
+      if (questao && !abertos.includes(questao.enunciado.id)) {
+        abertos = [...abertos, questao.enunciado.id];
+      }
+      void tick().then(() => {
+        if (destinoBusca !== destino) return;
+        const campo = raiz?.querySelector(`[data-pratica="${CSS.escape(destino.id)}"]`);
+        campoDe(campo)?.focar(destino.inicio, destino.fim);
+      });
+    });
+  });
+
   function salvar(questoes: Questao[], avulsas = pratica.avulsas) {
     excluir = '';
     editor.salvarPratica(slide.id, questoes, avulsas);

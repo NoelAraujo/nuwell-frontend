@@ -306,7 +306,7 @@
     get fim() {
       return selecao().fim;
     },
-    focar(p = valor.length) {
+    focar(p = valor.length, fim = p) {
       const tabela = embutidos.find(({ el }) => {
         const inicio = Number(el.dataset.inicio);
         return inicio < p && p < inicio + (el.dataset.fonte?.length ?? 0);
@@ -318,7 +318,9 @@
       editando = true;
       campo.focus({ preventScroll: true });
       desenhar(p);
-      selecionar(p);
+      selecionar(p, fim);
+      selecaoDaBusca = p !== fim ? selecao() : undefined;
+      if (selecaoDaBusca) barra = null;
       if (campo.hasAttribute('data-quick-slide')) {
         const r = window.getSelection()?.getRangeAt(0).getBoundingClientRect();
         const painel = campo.closest('.material-doc-scroll, .material-split-left');
@@ -430,6 +432,7 @@
     return fonteDe(r.cloneContents()).length;
   }
 
+  let selecaoDaBusca: ReturnType<typeof selecao> | undefined;
   let barra = $state<{ inicio: number; fim: number; x: number; y: number; abaixo: boolean } | null>(null);
   function atualizarBarra(inicio: number, fim: number) {
     const sel = window.getSelection();
@@ -506,6 +509,8 @@
   function moverSelecao() {
     if (!editando || compondo || document.activeElement !== campo) return;
     const { inicio, fim } = selecao();
+    if (selecaoDaBusca?.inicio === inicio && selecaoDaBusca.fim === fim) return;
+    selecaoDaBusca = undefined;
     atualizarBarra(inicio, fim);
     if (inicio === fim) {
       const dentro = desenhados.find((s) => s.formula && s.inicio < inicio && inicio < s.fim)?.inicio ?? -1;
@@ -907,6 +912,7 @@
   });
 
   function clicarCampo(e: PointerEvent) {
+    selecaoDaBusca = undefined;
     const el = (e.target as Element).closest<HTMLElement>('.campo-formula');
     if (!el || e.button !== 0) return;
     e.preventDefault();
@@ -932,6 +938,7 @@
   }
 
   function encerrar() {
+    selecaoDaBusca = undefined;
     if (!editando) return;
     gatilho = gatilhoFigura = null;
     if (figura) gravarNome();
