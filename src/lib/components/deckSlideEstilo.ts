@@ -11,6 +11,8 @@ import { corMediaConhecida, tomDoFundo } from '../deck/tomDaImagem';
 import { estiloTitulo, temEdicaoTitulo } from '../blocos/titulo/render';
 import { lerCorHarmonica } from '../coresHarmonicas';
 import { mesmaArea, type Retangulo } from '../deck/grade';
+import { contrasteDoTexto } from '../blocos/dinamico/contraste';
+import { completarDadosDinamico, coresVisiveis, type DadosDinamico } from '../blocos/dinamico/modelo';
 import { BLOCK_CLASS } from './deckSlideClasses';
 import { temComentariosOuAnotacoes } from './deckSlideConsultas';
 import { equationFormatting } from '../math/equationFormatting';
@@ -39,6 +41,7 @@ export function resolverCorHarmonicaOuValor(valor?: string): string | undefined 
 export interface FundoSlideResolvido {
   cor?: string;
   imagem?: string;
+  dinamico?: DadosDinamico;
   ajuste: NonNullable<NonNullable<Slide['fundo']>['ajuste']>;
   focoX: number;
   focoY: number;
@@ -54,13 +57,24 @@ export function calcularFundoSlide(
   corMediaDoFundo: { src: string; cor: string | null } | null,
 ): FundoSlideResolvido | null {
   if (!fundo) return null;
-  const cor = fundo.tipo === 'cor' ? resolverCorHarmonicaOuValor(fundo.cor) : undefined;
+  const dinamico =
+    fundo.tipo === 'dinamico' ? (completarDadosDinamico({ ...fundo.dinamico }) as unknown as DadosDinamico) : undefined;
+  const cor = dinamico
+    ? coresVisiveis(dinamico).fundo
+    : fundo.tipo === 'cor'
+      ? resolverCorHarmonicaOuValor(fundo.cor)
+      : undefined;
   const imagem = fundo.tipo === 'imagem' && fundo.imagem?.trim() ? fundo.imagem.trim() : undefined;
   if (!cor && !imagem) return null;
 
   let tone: 'dark' | 'light' | undefined;
   let medido: { tone: 'dark' | 'light'; backdrop: string } | undefined;
-  if (cor) {
+  if (dinamico) {
+    // As manchas também passam atrás do texto: vale o pior caso da paleta, como no bloco.
+    if (fundo.texto === 'claro') tone = 'dark';
+    else if (fundo.texto === 'escuro') tone = 'light';
+    else tone = contrasteDoTexto(dinamico).cor === '#ffffff' ? 'dark' : 'light';
+  } else if (cor) {
     const efetiva = compositeOver(cor, '#ffffff');
     const autoTone = melhorTomContraste(cor, '#ffffff');
     if (fundo.texto === 'claro' && contrastRatio(INK_CLARO, efetiva) >= 4.5) tone = 'dark';
@@ -94,6 +108,7 @@ export function calcularFundoSlide(
   return {
     cor,
     imagem,
+    dinamico,
     ajuste: fundo.ajuste ?? 'cover',
     focoX: (fundo.foco?.x ?? 0.5) * 100,
     focoY: (fundo.foco?.y ?? 0.5) * 100,

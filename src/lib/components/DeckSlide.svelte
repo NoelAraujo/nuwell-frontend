@@ -498,6 +498,7 @@
   }
 
   $effect(() => {
+    if (slide.fundo?.tipo === 'dinamico') pedirComponente(FundoDinamicoLoader, 'FundoDinamico');
     if (slide.blocks.some((block) => block.type === 'figura' && block.data.tikz !== undefined))
       pedirComponente(TikzFigureLoader, 'TikzFigure');
     if (slide.blocks.some((block) => block.type === 'figura' && block.data.figuraModelo !== undefined))
@@ -959,6 +960,7 @@
   data-spacing={slide.aparencia?.espaco === undefined ? slide.spacing : undefined}
   data-labels-hidden={!labelsVisible || undefined}
   data-slide-bg-tone={fundoSlide?.tone}
+  data-fundo-dinamico={fundoSlide?.dinamico?.estilo}
   style:background-color={fundoSlide?.cor}
   style:--slide-bg-papel={fundoSlide?.cor}
   style:--deck-slide-content-scale={slide.contentScale ?? 1}
@@ -985,6 +987,17 @@
         style:opacity={fundoSlide.opacidade}
         style:filter={fundoSlide.desfoque > 0 ? `blur(${fundoSlide.desfoque}px)` : undefined}
         style:transform={fundoSlide.desfoque > 0 ? 'scale(1.06)' : undefined}
+      />
+      {#if fundoSlide.veuBg}<div class="deck-slide-scrim" style:background={fundoSlide.veuBg}></div>{/if}
+    </div>
+  {:else if fundoSlide?.dinamico && FundoDinamicoLoader.componente}
+    {@const FundoDinamico = FundoDinamicoLoader.componente}
+    <div class="deck-slide-bg" aria-hidden="true">
+      <FundoDinamico
+        dados={fundoSlide.dinamico}
+        areaTexto={slide.fundo?.areaTexto}
+        animar={presentation ? presentation.active !== false : animarBlocos}
+        idioma={idioma.atual}
       />
       {#if fundoSlide.veuBg}<div class="deck-slide-scrim" style:background={fundoSlide.veuBg}></div>{/if}
     </div>

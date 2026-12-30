@@ -10,6 +10,8 @@
     constelacoes,
     voo,
     estilo,
+    alinhamentoTexto,
+    areaLivre,
     cores,
     ativo = false,
     pausado = false,
@@ -20,6 +22,8 @@
     constelacoes?: DadosDinamico['constelacoes'];
     voo?: DadosDinamico['voo'];
     estilo: EstiloCientifico;
+    alinhamentoTexto?: DadosDinamico['alinhamento'];
+    areaLivre?: DadosDinamico['alinhamento'];
     cores: CoresDinamico;
     ativo?: boolean;
     pausado?: boolean;
@@ -99,6 +103,8 @@
       imagem = foto,
       paleta = cores;
     const idiomaAtual = idioma;
+    const alinhamento = alinhamentoTexto;
+    const livre = areaLivre;
     const movimento = ativo && !imprimindo,
       pausa = pausado,
       taxa = velocidade;
@@ -123,7 +129,7 @@
     el.height = Math.max(1, Math.round(h * ratio));
     // Canvas limitado a 1920×1080 inclusive em 4K. O modelo nunca armazena quadros.
     // Cenas fixas usam recorte central. O voo recompõe o céu na área visível.
-    const adaptar = estilo === 'estrelas' && variante;
+    const adaptar = estilo === 'vetores' || (estilo === 'estrelas' && variante);
     const escala = adaptar ? Math.max(el.width, el.height) / 1000 : Math.max(el.width / 1000, el.height / 600);
     const largura = adaptar ? el.width / escala : 1000;
     const altura = adaptar ? el.height / escala : 600;
@@ -157,6 +163,8 @@
         voo: variante,
         constelacoes: visiveis,
         idioma: idiomaAtual,
+        alinhamentoTexto: alinhamento,
+        areaLivre: livre,
       });
       ctx.restore();
     };

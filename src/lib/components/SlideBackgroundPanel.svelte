@@ -9,6 +9,8 @@
   import { pastaLocal } from '../projetos/pastaLocal.svelte';
   import { salvarImagemProjeto } from '../projetos/api';
   import { slugDoTitulo } from '../deck/projetos';
+  import DinamicoEstudio from '../block-studio/dinamico/DinamicoEstudio.svelte';
+  import { completarDadosDinamico, dadosDeFundoDinamico, type DadosDinamico } from '../blocos/dinamico/modelo';
   import ColorControl from './ColorControl.svelte';
   import SettingsSlider from './SettingsSlider.svelte';
   import Icon from './Icon.svelte';
@@ -22,7 +24,8 @@
   let erroUpload = $state('');
   let fileInput = $state<HTMLInputElement>();
 
-  const modo = $derived<'padrao' | 'cor' | 'imagem'>(!slide.fundo ? 'padrao' : slide.fundo.tipo);
+  type Modo = 'padrao' | FundoSlide['tipo'];
+  const modo = $derived<Modo>(!slide.fundo ? 'padrao' : slide.fundo.tipo);
 
   const presetsCor = $derived.by(() => {
     void accent.value;
@@ -43,7 +46,7 @@
     editor.setSlideFundo(slide.id, proximo);
   }
 
-  function escolherModo(proximoModo: 'padrao' | 'cor' | 'imagem') {
+  function escolherModo(proximoModo: Modo) {
     erroUpload = '';
     if (proximoModo === 'padrao') {
       atualizarFundo(undefined);
@@ -57,6 +60,14 @@
       });
       return;
     }
+    if (proximoModo === 'dinamico') {
+      if (modo === 'dinamico') return;
+      // O slide já tem o bloco: ele passa para trás em vez de surgir um segundo fundo.
+      const bloco = slide.blocks.find((item) => item.type === 'dinamico');
+      if (bloco) editor.usarDinamicoComoFundo(slide.id, bloco.id);
+      else atualizarFundo({ tipo: 'dinamico', dinamico: { estilo: 'vetores', paleta: 'grafite' } });
+      return;
+    }
     if (slide.fundo?.imagem) {
       atualizarFundo({
         ...slide.fundo,
@@ -66,6 +77,21 @@
     } else {
       fileInput?.click();
     }
+  }
+
+  const dadosDinamico = $derived(
+    completarDadosDinamico({ ...slide.fundo?.dinamico, titulo: '', subtitulo: '' }) as unknown as DadosDinamico,
+  );
+  function atualizarDinamico(patch: Record<string, unknown>, unset: string[] = []) {
+    if (slide.fundo?.tipo !== 'dinamico') return;
+    const dados: Record<string, unknown> = { ...dadosDinamico, ...patch };
+    for (const campo of unset) delete dados[campo];
+    atualizarFundo({ ...slide.fundo, dinamico: dadosDeFundoDinamico(dados) });
+  }
+  function escolherAreaTexto(valor: string) {
+    if (slide.fundo?.tipo !== 'dinamico') return;
+    const { areaTexto: _atual, ...fundo } = slide.fundo;
+    atualizarFundo(valor ? { ...fundo, areaTexto: valor as DadosDinamico['alinhamento'] } : fundo);
   }
 
   function atualizarCampoImagem(patch: Partial<FundoSlide>) {
@@ -151,6 +177,15 @@
       >
         <Icon name="image" />
         {txt('Imagem', 'Image')}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={modo === 'dinamico'}
+        class:is-active={modo === 'dinamico'}
+        onclick={() => escolherModo('dinamico')}
+      >
+        {txt('Animado', 'Animated')}
       </button>
     </div>
   </section>
@@ -327,6 +362,31 @@
         />
       </div>
     </section>
+  {:else if modo === 'dinamico' && slide.fundo}
+    <section class="slide-bg-card studio-controls">
+      <h4>{txt('Estilo e cores', 'Style and colors')}</h4>
+      <DinamicoEstudio dados={dadosDinamico} atualizar={atualizarDinamico} ferramenta="dynamicStyle" comoFundo />
+      {#if dadosDinamico.estilo === 'vetores'}
+        <div class="studio-control-field">
+          <label for="slide-bg-area-texto"><b>{txt('Lado livre para o texto', 'Side kept clear for text')}</b></label>
+          <select
+            id="slide-bg-area-texto"
+            class="settings-choice"
+            value={slide.fundo.areaTexto ?? ''}
+            onchange={(event) => escolherAreaTexto(event.currentTarget.value)}
+          >
+            <option value="">{txt('Nenhum', 'None')}</option>
+            <option value="esquerda">{txt('Esquerda', 'Left')}</option>
+            <option value="centro">{txt('Centro', 'Center')}</option>
+            <option value="direita">{txt('Direita', 'Right')}</option>
+          </select>
+        </div>
+      {/if}
+    </section>
+    <section class="slide-bg-card studio-controls">
+      <h4>{txt('Movimento', 'Motion')}</h4>
+      <DinamicoEstudio dados={dadosDinamico} atualizar={atualizarDinamico} ferramenta="dynamicMotion" comoFundo />
+    </section>
   {:else if modo === 'imagem'}
     <section class="slide-bg-card slide-bg-empty">
       <p>
@@ -404,7 +464,7 @@
   }
   .slide-bg-modes {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     padding: 3px;
     border: 1px solid var(--line);

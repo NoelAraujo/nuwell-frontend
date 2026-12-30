@@ -5,6 +5,11 @@ O Nuwell lança uma versão nova a cada um ou dois meses, reunindo o que mudou n
 ## Não lançado
 
 - **Texto sempre cabe no bloco:** ao aumentar o zoom, o texto cresce só até encher o bloco, sem cortar nem cobrir os vizinhos, em blocos livres, fundo dinâmico, relógio, vídeo, texto vazado, linha do tempo e cenas 3D. Para liberar o crescimento, use "Texto pode passar do tamanho do bloco" em Configurações globais → Projeção.
+- **Fundo dinâmico atrás dos blocos:** agora também é fundo do slide (Configurações do slide → Fundo → Animado). Inserir um bloco num slide ocupado por ele o leva para trás sozinho.
+- **Campo vetorial** do fundo dinâmico redesenhado, com duas variantes: fundo preto (padrão) e fundo branco em papel milimetrado.
+- **Texto do fundo dinâmico:** no campo vetorial, só as setas em volta do texto se apagam; o título alinhado à base não encolhe mais.
+- **Estúdio do bloco** reabre na última seção usada, mesmo depois de recarregar a página.
+- **Desfazer** logo ao abrir um projeto não traz mais o conteúdo do deck anterior.
 - **Formas em posição livre** voltam a ocupar o bloco inteiro.
 
 ## 0.1.0 — 30 de novembro de 2026

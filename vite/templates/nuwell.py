@@ -765,6 +765,9 @@ def validar_offline(texto, conhecidos=None):
             onde = "Linha %d, slide %s, bloco \"%s\"" % (numero, slides[-1]["i"], ident)
         exigir(conferir_valores(item, "item") or erro_do_esquema(item, por_tipo[tipo], esquema, "item"), onde)
         if tipo == "slide":
+            dinamico = item.get("d", {}).get("fundo", {}).get("dinamico", {})
+            if "cores" in dinamico and dinamico.get("paleta") != "custom":
+                falhar(onde + ", campo d.fundo.dinamico: cores só é aceito com a paleta \"custom\".")
             slides.append({"i": ident, "g": item["g"], "onde": onde, "blocos": set()})
             continue
         if ident in slides[-1]["blocos"]:

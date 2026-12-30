@@ -245,9 +245,13 @@ export interface SlideReference {
   ausente?: boolean;
 }
 
-/** Fundo opcional do slide: cor sólida (ou harmônica) ou imagem com véu de legibilidade. */
+/** Fundo opcional do slide: cor sólida (ou harmônica), imagem ou fundo dinâmico, os dois últimos com véu de legibilidade. */
 export interface FundoSlide {
-  tipo: 'cor' | 'imagem';
+  tipo: 'cor' | 'imagem' | 'dinamico';
+  /** Só os campos visuais de `CAMPOS_DO_FUNDO_DINAMICO`, sem padrões. Ausente = fundo dinâmico padrão. */
+  dinamico?: Partial<DadosDinamico>;
+  /** Campo vetorial: lado que o desenho deixa livre para o texto. */
+  areaTexto?: DadosDinamico['alinhamento'];
   cor?: string;
   imagem?: string;
   ajuste?: 'cover' | 'contain';

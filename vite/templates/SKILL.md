@@ -112,6 +112,7 @@ python3 nuwell.py slide --slide s0000002 --transicao global --animacao-modo glob
 | `secao` / `subsecao` | `--secao` / `--subsecao` | agrupamento na mesa |
 | `transicao` | `--transicao`, `--velocidade-transicao` | `{transition: none\|fade\|editorial\|morph\|proof-scroll\|parallax\|burn\|cube\|flip, speed: 0.5..2}`; `--transicao global` remove |
 | `animacao` | `--animacao-modo`, `--animacao-aparicao`, `--animacao-destaque`, `--animacao-velocidade`, `--animacao-morph`, `--animacao-morph-estilo`, `--animacao-morph-fim`, `--animacao-arquivo` | `{mode: static\|reveal\|spotlight\|grow, appearStyle, spotlightStyle, speed: 0.5..2, equationMorph, equationMorphStyle, equationMorphCompletionView: all\|last, granularity: {block, table, code, text, list}}`; `--animacao-modo global` remove |
+| `fundo` | via `alterar` | `{"tipo":"cor","cor"}`, `{"tipo":"imagem","imagem"}` ou `{"tipo":"dinamico","dinamico":{"estilo":"vetores","paleta":"grafite"}}`: o fundo animado fica atrás de **todos** os blocos (prefira ao bloco `dinamico` quando houver outros blocos). `dinamico` aceita só `estilo`, `paleta`, `cores` (com `custom`), `velocidade`, `animacao`, `suavidade`, `grao`, `voo`, `constelacoes` e `fotoCeleste`. No estilo `vetores`, `paleta: "papel"` é o fundo branco e `areaTexto` (`esquerda`\|`centro`\|`direita`) deixa um lado livre para o texto. `veu` (`{cor, intensidade}`) suaviza imagem e fundo animado |
 | `origem` | via `alterar` | `{"arquivo":"...","linha":12}` |
 | `referencias` | via `alterar` | `[{"chave","rotulo","texto","ausente"?}]` |
 

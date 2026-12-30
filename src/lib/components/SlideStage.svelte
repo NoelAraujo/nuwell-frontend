@@ -508,12 +508,16 @@
 
   function iniciarLacoOuCriacao(event: PointerEvent) {
     ignorarCliqueDoLaco = false;
+    // Em tela cheia não há onde desenhar, salvo sobre o Fundo dinâmico: o bloco novo o leva para trás.
+    const tipoNovo = armedType ?? (event.shiftKey ? 'texto' : null);
+    const criaSobreDinamico =
+      tipoNovo !== null && tipoNovo !== 'dinamico' && editor.slide.blocks[0]?.type === 'dinamico';
     if (
       somenteLeitura ||
       editMode ||
       editor.swapActive ||
       ajustandoDivisorias ||
-      emSangria ||
+      (emSangria && !criaSobreDinamico) ||
       event.button !== 0 ||
       !preview
     ) {

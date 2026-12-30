@@ -515,6 +515,14 @@
     if (fecharDepois) fechar();
   }
 
+  /** Grava os ajustes do Fundo dinâmico, fecha o estúdio e passa o bloco para trás do slide. */
+  async function usarComoFundo() {
+    const endereco = sessaoEstudio.endereco;
+    if (!endereco || bloco?.type !== 'dinamico') return;
+    await aplicar(true);
+    if (!estadoEstudio.mensagem) editor.usarDinamicoComoFundo(endereco.slideId, endereco.blockId);
+  }
+
   function fechar() {
     if (ocupado) return;
     const foco = devolverFoco;
@@ -1358,6 +1366,7 @@
                               dados={bloco.data}
                               ferramenta={estadoEstudio.ferramentaAtiva}
                               atualizar={(patch, unset = []) => sessaoEstudio.atualizarDados(patch, unset)}
+                              {usarComoFundo}
                             />{/key}
                         {:else if bloco.type === 'codigo'}
                           <CodigoEstudio

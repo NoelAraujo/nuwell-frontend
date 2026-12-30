@@ -32,6 +32,24 @@
   color: var(--deck-ink);
 }
 
+/* Sobre o campo vetorial, o halo da cor do fundo apaga as setas só em volta das letras. */
+.deck-slide[data-fundo-dinamico='vetores']
+  [data-block]:is(
+    [data-block-type='titulo'],
+    [data-block-type='texto'],
+    [data-block-type='lista'],
+    [data-block-type='equacao'],
+    [data-block-type='citacao']
+  ):not(.blk-has-fundo) {
+  text-shadow:
+    0 0 0.12em var(--slide-bg-papel),
+    0 0 0.12em var(--slide-bg-papel),
+    0 0 0.3em var(--slide-bg-papel),
+    0 0 0.3em var(--slide-bg-papel),
+    0 0 0.6em var(--slide-bg-papel),
+    0 0 0.6em var(--slide-bg-papel);
+}
+
 /* As cores de destaque do texto seguem o fundo real: do tema, do slide ou do próprio bloco. */
 .deck-slide {
   --texto-alerta: var(--danger);

@@ -9,13 +9,13 @@ import { ESQUEMA_DADOS_VIDEO } from '../blocos/video/modelo.ts';
 import { ESQUEMA_DADOS_RELOGIO } from '../blocos/relogio/modelo.ts';
 import { VISUAIS_CAIXA } from '../blocos/caixa/visual.ts';
 import { ESQUEMA_DADOS_COMPARACAO } from '../blocos/comparacao/esquema.ts';
-import { ESQUEMA_DADOS_DINAMICO } from '../blocos/dinamico/esquema.ts';
+import { ESQUEMA_DADOS_DINAMICO, ESQUEMA_FUNDO_DINAMICO } from '../blocos/dinamico/esquema.ts';
 import { ESQUEMA_DADOS_VAZADO } from '../blocos/vazado/esquema.ts';
 import { ESQUEMA_DADOS_OBJETO3D } from '../blocos/objeto3d/esquema.ts';
 import { ESQUEMA_DADOS_DISPOSITIVO } from '../blocos/dispositivo/esquema.ts';
 import { ESQUEMA_DADOS_ARTIGO } from '../blocos/artigo/esquema.ts';
 import { LAYOUTS } from '../data/layouts.ts';
-import { coresDaPaleta, PALETAS_DINAMICO, type PaletaNomeadaDinamico } from '../blocos/dinamico/modelo.ts';
+import { ALINHAMENTOS_DINAMICO, coresDaPaleta, PALETAS_DINAMICO, type PaletaNomeadaDinamico } from '../blocos/dinamico/modelo.ts';
 import { criarDadosObjeto3d } from '../blocos/objeto3d/modelo.ts';
 import { TRANSITIONS } from '../slides/presentationMotionConfig.ts';
 import { ZOOM_MAX, ZOOM_MIN } from '../zoom/zoomLimits.ts';
@@ -577,7 +577,9 @@ export const ESQUEMA_REGISTROS = {
               type: 'object',
               required: ['tipo'],
               properties: {
-                tipo: { enum: ['cor', 'imagem'] },
+                tipo: { enum: ['cor', 'imagem', 'dinamico'] },
+                dinamico: ESQUEMA_FUNDO_DINAMICO,
+                areaTexto: { enum: [...ALINHAMENTOS_DINAMICO] },
                 cor: texto,
                 imagem: texto,
                 ajuste: { enum: ['cover', 'contain'] },

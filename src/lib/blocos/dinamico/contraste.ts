@@ -1,9 +1,12 @@
 import { luminanciaHex, razaoContraste } from '../figura/contraste.ts';
-import { vooComTexto, type DadosDinamico } from './modelo.ts';
+import { coresVisiveis, vooComTexto, type DadosDinamico } from './modelo.ts';
 
 /** Contraste contra o que está de fato atrás do texto: a paleta, ou a placa preta do voo estelar. */
 export function contrasteDoTexto(dados: DadosDinamico) {
-  return contrasteDaPaleta(vooComTexto(dados) ? { fundo: '#000000', manchas: [] } : dados.cores, dados.corTexto);
+  const cores = coresVisiveis(dados);
+  if (vooComTexto(dados)) return contrasteDaPaleta({ fundo: '#000000', manchas: [] }, dados.corTexto);
+  if (dados.estilo === 'vetores') return contrasteDaPaleta({ fundo: cores.fundo, manchas: [] }, dados.corTexto);
+  return contrasteDaPaleta(cores, dados.corTexto);
 }
 export function contrasteDaPaleta(cores: { fundo: string; manchas: readonly string[] }, escolhida?: string) {
   const luminancias = [cores.fundo, ...cores.manchas].map(luminanciaHex);

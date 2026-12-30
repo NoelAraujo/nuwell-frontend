@@ -55,7 +55,15 @@ import { ordenarBlocosVisualmente } from './layoutLivre.ts';
 import { TIPOS } from './catalogo.ts';
 import { completarDadosComparacao, validarDadosComparacao } from '../blocos/comparacao/modelo.ts';
 import { VISUAIS_CAIXA, VISUAL_PADRAO_CAIXA, ehVisualCaixa } from '../blocos/caixa/visual.ts';
-import { completarDadosDinamico, tirarPadroesDinamico, validarDadosDinamico } from '../blocos/dinamico/modelo.ts';
+import {
+  ALINHAMENTOS_DINAMICO,
+  completarDadosDinamico,
+  dadosDeFundoDinamico,
+  tirarPadroesDinamico,
+  validarDadosDinamico,
+  validarFundoDinamico,
+  type AlinhamentoDinamico,
+} from '../blocos/dinamico/modelo.ts';
 import { completarDadosVazado, tirarPadroesVazado, validarDadosVazado } from '../blocos/vazado/modelo.ts';
 import { completarDadosObjeto3d, validarDadosObjeto3d } from '../blocos/objeto3d/modelo.ts';
 import {
@@ -689,6 +697,8 @@ const CAMPOS_DO_FUNDO_SLIDE = [
   'tipo',
   'cor',
   'imagem',
+  'dinamico',
+  'areaTexto',
   'ajuste',
   'foco',
   'opacidade',
@@ -701,7 +711,14 @@ function validarFundoSlide(valor: unknown): string | null {
   if (!objeto(valor)) return 'fundo precisa ser um objeto.';
   const extra = primeiraChaveExtra(valor, [...CAMPOS_DO_FUNDO_SLIDE]);
   if (extra) return `campo de fundo não previsto: "${extra}".`;
-  if (valor.tipo !== 'cor' && valor.tipo !== 'imagem') return 'fundo.tipo deve ser "cor" ou "imagem".';
+  if (valor.tipo !== 'cor' && valor.tipo !== 'imagem' && valor.tipo !== 'dinamico')
+    return 'fundo.tipo deve ser "cor", "imagem" ou "dinamico".';
+  if (valor.dinamico !== undefined) {
+    const erroDinamico = validarFundoDinamico(valor.dinamico);
+    if (erroDinamico) return erroDinamico;
+  }
+  if (valor.areaTexto !== undefined && !ALINHAMENTOS_DINAMICO.includes(valor.areaTexto as AlinhamentoDinamico))
+    return 'fundo.areaTexto deve ser "esquerda", "centro" ou "direita".';
   if (valor.cor !== undefined && typeof valor.cor !== 'string') return 'fundo.cor precisa ser texto.';
   if (valor.imagem !== undefined && typeof valor.imagem !== 'string') return 'fundo.imagem precisa ser texto.';
   if (valor.ajuste !== undefined && valor.ajuste !== 'cover' && valor.ajuste !== 'contain')
@@ -739,8 +756,12 @@ function fundoDoArquivo(fundo?: FundoSlide): FundoSlide | undefined {
   if (!fundo) return undefined;
   if (fundo.tipo === 'cor' && !fundo.cor?.trim()) return undefined;
   if (fundo.tipo === 'imagem' && !fundo.imagem?.trim()) return undefined;
+  const dinamico =
+    fundo.tipo === 'dinamico' ? dadosDeFundoDinamico({ ...fundo.dinamico } as Record<string, unknown>) : {};
   return {
     tipo: fundo.tipo,
+    ...(Object.keys(dinamico).length ? { dinamico } : {}),
+    ...(fundo.tipo === 'dinamico' && fundo.areaTexto ? { areaTexto: fundo.areaTexto } : {}),
     ...(fundo.tipo === 'cor' && fundo.cor?.trim() ? { cor: fundo.cor.trim() } : {}),
     ...(fundo.tipo === 'imagem' && fundo.imagem?.trim() ? { imagem: fundo.imagem.trim() } : {}),
     ...(fundo.tipo === 'imagem' && fundo.ajuste && fundo.ajuste !== 'cover' ? { ajuste: fundo.ajuste } : {}),
@@ -750,7 +771,7 @@ function fundoDoArquivo(fundo?: FundoSlide): FundoSlide | undefined {
     ...(fundo.tipo === 'imagem' && fundo.opacidade !== undefined && fundo.opacidade !== 1
       ? { opacidade: fundo.opacidade }
       : {}),
-    ...(fundo.tipo === 'imagem' && fundo.veu && fundo.veu.intensidade > 0
+    ...(fundo.tipo !== 'cor' && fundo.veu && fundo.veu.intensidade > 0
       ? { veu: { cor: fundo.veu.cor, intensidade: fundo.veu.intensidade } }
       : {}),
     ...(fundo.tipo === 'imagem' && fundo.desfoque !== undefined && fundo.desfoque > 0

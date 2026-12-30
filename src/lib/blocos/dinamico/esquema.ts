@@ -1,4 +1,5 @@
 import {
+  CAMPOS_DO_FUNDO_DINAMICO,
   ALINHAMENTOS_DINAMICO,
   ALINHAMENTOS_VERTICAIS_DINAMICO,
   ESTILOS_DINAMICO,
@@ -57,3 +58,11 @@ export const ESQUEMA_DADOS_DINAMICO = {
   if: { properties: { paleta: { const: 'custom' } }, required: ['paleta'] },
   then: { required: ['cores'] },
 } as const;
+
+/** `slide.fundo.dinamico`: os campos visuais do bloco, com a mesma regra da paleta `custom`. */
+export const ESQUEMA_FUNDO_DINAMICO = {
+  ...ESQUEMA_DADOS_DINAMICO,
+  properties: Object.fromEntries(
+    CAMPOS_DO_FUNDO_DINAMICO.map((campo) => [campo, ESQUEMA_DADOS_DINAMICO.properties[campo]]),
+  ),
+};

@@ -184,6 +184,20 @@ export function coresDaPaleta(paleta: PaletaNomeadaDinamico): CoresDinamico {
   return { fundo, manchas: [...manchas] as CoresDinamico['manchas'] };
 }
 
+export function paletaVisivel(estilo: EstiloDinamico, paleta: PaletaDinamico): PaletaDinamico {
+  return estilo === 'vetores' && paleta !== 'papel' && paleta !== 'custom' ? 'grafite' : paleta;
+}
+
+/** Papel e Grafite têm versões próprias no campo vetorial. IDs antigos continuam válidos. */
+export function coresVisiveis(dados: Pick<DadosDinamico, 'estilo' | 'paleta' | 'cores'>): CoresDinamico {
+  if (dados.estilo === 'vetores' && dados.paleta !== 'custom') {
+    return dados.paleta === 'papel'
+      ? { fundo: '#ffffff', manchas: ['#5d647f', '#4547b0', '#b32973', '#b64120'] }
+      : { fundo: '#000000', manchas: ['#70a4db', '#4bcbf0', '#51e6ba', '#f8ee92'] };
+  }
+  return dados.cores ?? coresDaPaleta(PADROES_DINAMICO.paleta);
+}
+
 /** Forma canônica de cor (`#rrggbb`), compartilhada com o JSON Schema (`esquema.ts`). */
 export const PADRAO_HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -349,6 +363,38 @@ export function tirarPadroesDinamico(dados: Record<string, unknown>): Record<str
     else delete saida.tela;
   }
   return saida;
+}
+
+/** O que o fundo dinâmico guarda quando é fundo do slide: só aparência e movimento, sem texto nem tela. */
+export const CAMPOS_DO_FUNDO_DINAMICO = [
+  'estilo',
+  'paleta',
+  'cores',
+  'fotoCeleste',
+  'constelacoes',
+  'voo',
+  'velocidade',
+  'animacao',
+  'suavidade',
+  'grao',
+] as const;
+
+/** Forma canônica para `slide.fundo.dinamico`: campos visuais, sem padrões e com `cores` só em `custom`. */
+export function dadosDeFundoDinamico(dados: Record<string, unknown>): Partial<DadosDinamico> {
+  const visuais = CAMPOS_DO_FUNDO_DINAMICO.filter((campo) => dados[campo] !== undefined).map((campo) => [
+    campo,
+    dados[campo],
+  ]);
+  return tirarPadroesDinamico(JSON.parse(JSON.stringify(Object.fromEntries(visuais)))) as Partial<DadosDinamico>;
+}
+
+export function validarFundoDinamico(valor: unknown): string | null {
+  if (!objeto(valor)) return 'fundo.dinamico precisa ser objeto.';
+  const extra = erroDeCampoDesconhecido(valor, CAMPOS_DO_FUNDO_DINAMICO, 'fundo.dinamico');
+  if (extra) return extra;
+  if (valor.cores !== undefined && valor.paleta !== 'custom')
+    return 'fundo.dinamico.cores só é aceito com a paleta "custom".';
+  return validarDadosDinamico(valor);
 }
 
 /** Voo estelar com texto visível: o céu fica preto e o texto ganha uma placa preta por trás. */

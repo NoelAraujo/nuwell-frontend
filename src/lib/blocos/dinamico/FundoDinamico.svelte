@@ -5,7 +5,7 @@
   import { limitarConteudo } from '../../actions/limitarConteudo';
   import { contentScale } from '../../zoom/contentScale.svelte';
   import MathText from '../../components/MathText.svelte';
-  import { completarDadosDinamico, coresDaPaleta, vooComTexto, type DadosDinamico } from './modelo';
+  import { completarDadosDinamico, coresVisiveis, vooComTexto, type DadosDinamico } from './modelo';
   import { contrasteDoTexto, MANCHAS } from './contraste';
   import { reservarMovimento } from './movimento';
   /** `campo`: quando a edição direta está ativa, o dono desenha o campo editável do título/subtítulo no lugar do texto. */
@@ -14,10 +14,13 @@
     animar = false,
     idioma = 'pt-BR',
     campo,
+    areaTexto,
   }: {
     dados?: Partial<DadosDinamico>;
     animar?: boolean;
     idioma?: string;
+    /** Como fundo do slide o texto fica nos blocos por cima: diz qual lado deixar livre. */
+    areaTexto?: DadosDinamico['alinhamento'];
     campo?: Snippet<[field: 'titulo' | 'subtitulo', valor: string]>;
   } = $props();
   // O navegador rasteriza o pequeno ladrilho uma vez; não recalcula ruído em 4K por quadro.
@@ -29,7 +32,7 @@
   const modelo = $derived(completarDadosDinamico(dados) as unknown as DadosDinamico);
   const comTextoNoVoo = $derived(vooComTexto(modelo));
   const cores = $derived(
-    comTextoNoVoo ? { ...modelo.cores, fundo: '#000000' } : (modelo.cores ?? coresDaPaleta('aurora')),
+    comTextoNoVoo ? { ...modelo.cores, fundo: '#000000' } : coresVisiveis(modelo),
   );
   const contraste = $derived(contrasteDoTexto({ ...modelo, cores }));
   const titulo = $derived(modelo.tituloVisivel !== false ? modelo.titulo : '');
@@ -97,6 +100,7 @@
   data-alinhamento={modelo.alinhamento}
   data-alinhamento-vertical={modelo.alinhamentoVertical}
   style:background={cores.fundo}
+  style:--dinamico-fundo={cores.fundo}
   style:color={contraste.cor}
   style:--dinamico-suavidade={`${modelo.suavidade}cqw`}
   style:--dinamico-velocidade={modelo.velocidade}
@@ -109,6 +113,8 @@
       fotoCeleste={modelo.estilo === 'estrelas' ? modelo.fotoCeleste : undefined}
       voo={modelo.voo}
       estilo={modelo.estilo}
+      alinhamentoTexto={titulo || subtitulo ? modelo.alinhamento : undefined}
+      areaLivre={areaTexto}
       {cores}
       ativo={movendo}
       velocidade={modelo.velocidade}
@@ -250,6 +256,14 @@
   .dinamico-campo {
     min-height: 1.2em;
   }
+  /* A letra passa um pouco da linha (1.08). Encostada na base, essa sobra contava como transbordo e o
+     encaixe encolhia o texto; no topo e no centro, não. A folga é igual nas pontas para manter o centro. */
+  .dinamico-texto > :first-child {
+    padding-top: 0.2em;
+  }
+  .dinamico-texto > :last-child {
+    padding-bottom: 0.2em;
+  }
   .dinamico-texto h1 {
     margin: 0;
     font-size: calc(
@@ -269,6 +283,46 @@
     );
     line-height: 1.4;
     text-wrap: pretty;
+  }
+  [data-estilo='vetores'][data-alinhamento='esquerda'] .dinamico-texto {
+    inset-inline: 9% 55%;
+  }
+  [data-estilo='vetores'][data-alinhamento='direita'] .dinamico-texto {
+    inset-inline: 55% 9%;
+  }
+  [data-estilo='vetores'][data-alinhamento='centro'] .dinamico-texto {
+    inset-inline: 15%;
+  }
+  /* Campo vetorial: cada texto apaga só as setas ao redor dele, não a coluna inteira. */
+  [data-estilo='vetores'] .dinamico-texto {
+    isolation: isolate;
+    align-items: flex-start;
+  }
+  [data-estilo='vetores'][data-alinhamento='centro'] .dinamico-texto {
+    align-items: center;
+  }
+  [data-estilo='vetores'][data-alinhamento='direita'] .dinamico-texto {
+    align-items: flex-end;
+  }
+  [data-estilo='vetores'] .dinamico-texto :is(h1, p) {
+    position: relative;
+    max-width: 100%;
+  }
+  [data-estilo='vetores'] .dinamico-campo {
+    min-width: min(6em, 100%);
+  }
+  [data-estilo='vetores'] .dinamico-texto :is(h1, p)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: var(--layer-dynamic-text-backplate);
+    border-radius: 0.4em;
+    background: var(--dinamico-fundo);
+    /* Só a sombra ultrapassa a caixa, sem aumentar a largura medida pelo encaixe. */
+    box-shadow:
+      0 0 0.35em 0.2em var(--dinamico-fundo),
+      0 0 0.9em 0.45em var(--dinamico-fundo);
+    pointer-events: none;
   }
   [data-alinhamento='centro'] .dinamico-texto {
     text-align: center;

@@ -31,6 +31,7 @@ import {
   type DirecaoInsercao,
 } from '../deck/grade';
 import { sangriaDoSlide } from '../deck/sangria';
+import { abrirEspacoSobreDinamico, dinamicoComoFundo } from '../deck/fundoDinamico';
 import { calcularPesosProporcionais, comporAutomatico, gradeDoLayout, paresDeLeitura } from '../deck/presets';
 import { notaDePratica, reunirPratica, type Questao } from '../material/pratica';
 import type { CategoriaComentarioMaterial } from '../types';
@@ -403,7 +404,6 @@ class Editor {
     this.#registrar();
   }
 
-  /** O gesto não mudou nada (arrasto devolvido ao lugar): descarta a fotografia. */
   /**
    * Outro projeto entrou na tela. As fotografias são do anterior: desfazer até elas
    * poria o conteúdo dele no arquivo deste, e o autosave gravaria por cima.
@@ -415,6 +415,7 @@ class Editor {
     this.passosRefazer = 0;
   }
 
+  /** O gesto não mudou nada (arrasto devolvido ao lugar): descarta a fotografia. */
   esquecerGesto() {
     this.#historico.pop();
     this.passos = this.#historico.length;
@@ -505,7 +506,8 @@ class Editor {
     direcao?: DirecaoInsercao,
   ): BlockId {
     this.#registrar();
-    const { slide, id } = criarBloco(this.slide, tipo, depois, opcoes, idioma.atual, vaga, direcao);
+    const base = abrirEspacoSobreDinamico(this.slide, tipo);
+    const { slide, id } = criarBloco(base, tipo, depois, opcoes, idioma.atual, vaga, direcao);
     this.replaceSlides([slide]);
     const tipoName = t(`structure.type.${CHAVE_I18N_DO_TIPO[tipo]}`);
     this.announcement =
@@ -524,7 +526,8 @@ class Editor {
     vaga?: number,
   ): BlockId | null {
     this.#registrar();
-    const { slide, id } = criarBloco(this.slide, tipo, depois, {}, idioma.atual, vaga);
+    const base = abrirEspacoSobreDinamico(this.slide, tipo);
+    const { slide, id } = criarBloco(base, tipo, depois, {}, idioma.atual, vaga);
     const bloco = slide.blocks.find((item) => item.id === id);
     if (!bloco) return null;
     aplicarDadosIniciais(bloco, dados);
@@ -571,7 +574,7 @@ class Editor {
     const alvo = this.slides.find((item) => item.id === slideId);
     if (!alvo) return null;
     this.#registrar();
-    const { slide, id } = criarBloco(alvo, tipo, null, {}, idioma.atual);
+    const { slide, id } = criarBloco(abrirEspacoSobreDinamico(alvo, tipo), tipo, null, {}, idioma.atual);
     this.replaceSlides([slide]);
     this.announcement =
       idioma.atual === 'pt-BR'
@@ -852,6 +855,8 @@ class Editor {
     bloco.pos = [pos[0], pos[1], pos[2], pos[3]];
 
     this.#registrar();
+    const base = abrirEspacoSobreDinamico(this.slide, type);
+    if (base !== this.slide) this.replaceSlides([base]);
     this.slide.blocks.push(bloco);
     this.selectedBlock = { slideId: this.slide.id, blockId: id };
     this.clearSwapSource();
@@ -2517,6 +2522,21 @@ class Editor {
     this.#registrar();
     if (next) slide.fundo = next;
     else delete slide.fundo;
+  }
+
+  /** Põe o bloco Fundo dinâmico atrás de todos os outros, como fundo do slide. Um passo de desfazer. */
+  usarDinamicoComoFundo(slideId: number, blockId: BlockId): boolean {
+    const alvo = this.slides.find((item) => item.id === slideId);
+    const slide = alvo && dinamicoComoFundo(alvo, blockId);
+    if (!slide) return false;
+    this.#registrar();
+    this.replaceSlides([slide]);
+    this.#descartarSelecaoOrfa();
+    this.announcement =
+      idioma.atual === 'pt-BR'
+        ? 'Fundo dinâmico aplicado ao slide. Os blocos ficam por cima dele.'
+        : 'Dynamic background applied to the slide. Blocks stay on top of it.';
+    return true;
   }
 
   applySlideFundoToAll(fundo: Slide['fundo']) {

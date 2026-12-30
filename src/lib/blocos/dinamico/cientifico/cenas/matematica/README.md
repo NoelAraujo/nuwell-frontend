@@ -5,8 +5,11 @@
 - **cartesiano** — grade, eixos com setas, círculo trigonométrico na origem gerando seno
   (contínuo) e cosseno (tracejado) na faixa inferior; soma de Riemann com reta tangente
   móvel na faixa superior; rosácea polar (canto superior esquerdo); Lissajous à direita.
-- **vetores** — quatro vórtices (⊙/⊗) em órbita lenta + deriva; 52 setas em grade
-  (miolo vazio) e 10 traçadores que seguem linhas de corrente com cauda esmaecida.
+- **vetores** (`vetores.ts`) — setas sobre malha cartesiana, coloridas pela magnitude, com
+  onda radial de brilho a cada 3 s e giro do campo em ciclo de 6 s. Fundo escuro: espiral
+  linear com um zero deslocado. Fundo claro: papel milimetrado e campo quadrático com dois
+  zeros. A luminância de `cores.fundo` escolhe o campo; o texto do bloco leva um halo próprio (`FundoDinamico.svelte`)
+  e `areaLivre` apaga um lado inteiro só quando pedido.
 - **grafo** — 22 nós na periferia, 35 arestas, sinais em ~2/3 das arestas (3,6–6,8 s por
   travessia) e anéis suaves na chegada; nós de grau ≥ 4 têm anel tracejado girando.
 - **tesselacao** — favo hexagonal (70 células) em que cada célula é um cubo isométrico;
@@ -16,7 +19,7 @@
 
 Notas:
 
-- Cor só de `cores.manchas` e `cores.fundo` (fundo usado para ocultar a trilha sob
+- Cor só de `cores.manchas` e `cores.fundo`, exceto a malha e os zeros de `vetores` (fundo usado para ocultar a trilha sob
   glifos e o interior dos nós). Transparência via `globalAlpha`.
 - `pesoCentro` reduz a opacidade para 0,28 no miolo (20–80 % × 30–70 %).
 - Pseudoaleatório por `ruido` (`cenas/comum.ts`, seno), sem `Math.random`; nenhum estado entre quadros.
