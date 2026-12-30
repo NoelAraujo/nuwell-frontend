@@ -1323,9 +1323,11 @@
         class="filmstrip-toggle mesa-title"
         aria-expanded={!editor.filmstripCollapsed}
         aria-controls="mesa-body"
+        aria-label={label('Mesa de slides', 'Slide desk')}
+        title={label('Mesa de slides', 'Slide desk')}
         onclick={toggleCollapsed}
       >
-        <Icon name="down" /><span>{label('Mesa de slides', 'Slide desk')}</span>
+        <Icon name="down" /><span>Slides</span>
       </button>
 
       <form

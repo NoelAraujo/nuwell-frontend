@@ -625,7 +625,7 @@
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  width: min(780px, 100%);
+  width: min(100%, max(var(--largura-docks, 780px), var(--largura-barra-palco, 0px)));
   height: auto;
   min-height: 56px;
   margin-inline: auto;
@@ -644,19 +644,17 @@
 .mesa-page-number {
   display: flex;
   align-items: center;
-  gap: 5px;
-  border-inline-start: 1px solid var(--line);
-  padding-inline-start: 8px;
+  gap: 2px;
   color: var(--muted);
   font-size: var(--font-size-sm);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .mesa-page-number input {
-  width: 5ch;
+  width: 4ch;
   min-width: 0;
   padding: 3px;
-  text-align: center;
+  text-align: end;
   border: 1px solid transparent;
   border-radius: 5px;
   color: var(--ink);
@@ -685,9 +683,19 @@
   transform: rotate(180deg);
 }
 .filmstrip.mesa-slides .mesa-bar .content-scale-dock {
+  display: grid;
+  /* O controle deslizante fica no centro da barra: a coluna vazia da esquerda compensa a do valor. */
+  grid-template-columns: 4em auto auto auto 4em;
+  align-items: center;
   justify-self: center;
   margin: 0;
   transform: none;
+}
+.filmstrip.mesa-slides .mesa-bar .content-scale-button:first-child {
+  grid-column: 2;
+}
+.filmstrip.mesa-slides .mesa-bar .content-scale-value {
+  justify-self: start;
 }
 .filmstrip.mesa-slides .mesa-bar .content-scale-slider {
   display: block;
@@ -799,9 +807,6 @@
   .mesa-title {
     font-size: var(--font-size-xs);
     gap: 2px;
-  }
-  .mesa-page-number {
-    padding-inline-start: 2px;
   }
   .mesa-actions .mesa-action.mesa-add-action {
     width: 32px;

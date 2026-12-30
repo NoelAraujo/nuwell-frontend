@@ -34,15 +34,6 @@
   />
   <button
     type="button"
-    class="content-scale-value"
-    onclick={() => contentScale.reset()}
-    title={t('content.reset')}
-    aria-label={t('content.resetAria', { percent })}
-  >
-    <span aria-live="polite">{percent}%</span>
-  </button>
-  <button
-    type="button"
     class="content-scale-button"
     onclick={() => contentScale.zoomIn()}
     disabled={percent >= maxPercent}
@@ -50,5 +41,14 @@
     title={t('content.increase')}
   >
     <Icon name="zoom-in" />
+  </button>
+  <button
+    type="button"
+    class="content-scale-value"
+    onclick={() => contentScale.reset()}
+    title={t('content.reset')}
+    aria-label={t('content.resetAria', { percent })}
+  >
+    <span aria-live="polite">{percent}%</span>
   </button>
 </div>

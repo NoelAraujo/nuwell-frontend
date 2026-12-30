@@ -66,22 +66,6 @@ body.composition {
 
 /* Escala dos controles e ícones do palco/editor em telas grandes (mantém --stage-slide-fit intacto). */
 @media (min-width: 1600px) {
-  .composition .editor-header {
-    padding: 0 24px;
-  }
-  .composition .file-menu-trigger,
-  .composition .editor-header .quiet-button,
-  .composition .settings-button,
-  .composition .present-button {
-    min-height: 40px;
-    padding-inline: 14px;
-  }
-  .composition .editor-header .icon-control {
-    width: 36px;
-    height: 36px;
-    min-height: 36px;
-  }
-  .composition .editor-header svg,
   .file-menu button > svg {
     width: 18px;
     height: 18px;
@@ -178,27 +162,6 @@ body.composition {
 }
 
 @media (min-width: 2200px) {
-  .composition .editor-header {
-    padding: 0 28px;
-  }
-  .composition .file-menu-trigger,
-  .composition .editor-header .quiet-button,
-  .composition .settings-button,
-  .composition .present-button {
-    min-height: 44px;
-    padding-inline: 16px;
-  }
-  .composition .editor-header .icon-control {
-    width: 40px;
-    height: 40px;
-    min-height: 40px;
-  }
-  .composition .editor-header svg,
-  .file-menu button > svg {
-    width: 20px;
-    height: 20px;
-    flex-basis: 20px;
-  }
   .composition-body .composition-stage {
     padding-inline: 104px;
   }
@@ -292,7 +255,15 @@ body.composition {
 .composition-body .composition-stage .slide-frame.has-entropy {
   margin-block-start: 0;
 }
+.composition-body {
+  --largura-docks: 780px;
+}
+.slide-frame .stage-floating-pill[role='toolbar']:not(.is-compact) {
+  min-width: min(var(--largura-docks), 100%, calc(100vw - 24px));
+  justify-content: space-between;
+}
 .slide-frame .stage-floating-pill {
+  width: max-content;
   position: absolute;
   top: auto;
   bottom: calc(100% + 10px);
@@ -377,7 +348,7 @@ body.composition {
   color: var(--accent-hover);
 }
 .stage-pill-label {
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -416,9 +387,7 @@ body.composition {
     height: 16px;
     flex-basis: 16px;
   }
-  .stage-pill-label {
-    font-size: 13px;
-  }
+
 }
 @media (max-width: 720px) {
   .stage-pill-label {
@@ -431,4 +400,13 @@ body.composition {
     min-height: 34px;
     padding: 0;
   }
+}
+
+.slide-frame .stage-floating-pill.is-compact .stage-pill-label {
+  display: none;
+}
+
+.slide-frame .stage-floating-pill.is-compact .icon-control {
+  width: 34px;
+  padding-inline: 0;
 }

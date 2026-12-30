@@ -27,7 +27,7 @@
   box-shadow: none;
   backdrop-filter: none;
   transform: none;
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   font-weight: 500;
 }
 
@@ -36,8 +36,6 @@
 .entropy-pill.is-inline[aria-expanded='true'] {
   transform: none;
   box-shadow: none;
-  max-width: 180px;
-  padding: 0 9px;
   background: var(--surface-hover);
   border-color: var(--line);
 }
@@ -92,8 +90,16 @@
     height: 36px;
     min-height: 36px;
     padding: 0 11px;
-    font-size: 13px;
+    font-size: var(--font-size-lg);
   }
+}
+
+:where(.stage-floating-pill.is-short) .entropy-pill.is-inline {
+  width: 34px;
+  padding-inline: 0;
+}
+.stage-floating-pill.is-short .entropy-reason {
+  display: none;
 }
 
 @media (max-width: 720px) {
@@ -133,9 +139,7 @@
     max-width 200ms ease;
 }
 
-.entropy-pill:hover,
-.entropy-pill:focus-visible,
-.entropy-pill[aria-expanded='true'] {
+.entropy-pill:not(.is-inline):is(:hover, :focus-visible, [aria-expanded='true']) {
   background: var(--panel);
   max-width: min(440px, 88vw);
   padding: 5px 13px;
@@ -143,7 +147,7 @@
   box-shadow: var(--shadow-elevated);
 }
 
-.entropy-pill[data-nivel='simples'] {
+.entropy-pill:not(.is-inline)[data-nivel='simples'] {
   border-color: color-mix(in srgb, #3b82f6 38%, transparent);
   background: color-mix(in srgb, #eff6ff 84%, var(--panel, #fff));
 }

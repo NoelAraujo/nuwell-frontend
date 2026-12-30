@@ -126,6 +126,23 @@
   let inlineEditBlock = $state<BlockId | null>(null);
   /** Largura da área de prévia do slide (o selo de entropia usa para a prévia da redistribuição). */
   let larguraPrevia = $state(0);
+
+  // A largura natural varia com a fonte, o idioma e o indicador de densidade.
+  function alinharBarraDaMesa(barra: HTMLElement) {
+    const mesa = barra.closest<HTMLElement>('.composition-body');
+    if (!mesa) return;
+    const observador = new ResizeObserver(([entrada]) => {
+      const largura = entrada?.borderBoxSize[0]?.inlineSize ?? barra.offsetWidth;
+      mesa.style.setProperty('--largura-barra-palco', largura + 'px');
+    });
+    observador.observe(barra, { box: 'border-box' });
+    return {
+      destroy() {
+        observador.disconnect();
+        mesa.style.removeProperty('--largura-barra-palco');
+      },
+    };
+  }
   let preview = $state<HTMLDivElement>();
   let slideView: DeckSlide;
   let toolTarget = $state<{ slideId: number; blockId: BlockId; anchor: HTMLElement } | null>(null);
@@ -1728,6 +1745,9 @@
     {:else if !somenteLeitura}
       <div
         class="stage-floating-pill"
+        use:alinharBarraDaMesa
+        class:is-compact={larguraPrevia < 740}
+        class:is-short={larguraPrevia < 860}
         role="toolbar"
         aria-label={idioma.atual === 'pt-BR' ? 'Ferramentas do slide' : 'Slide tools'}
       >

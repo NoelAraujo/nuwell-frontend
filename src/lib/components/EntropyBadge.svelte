@@ -336,6 +336,7 @@
   <button
     type="button"
     class="entropy-pill"
+    aria-label={inline ? (pt ? 'Densidade do slide' : 'Slide density') + ' · ' + motivoCurto : undefined}
     class:is-inline={inline}
     data-nivel={resultado.nivel}
     aria-expanded={aberto}
