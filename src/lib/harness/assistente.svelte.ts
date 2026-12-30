@@ -549,6 +549,8 @@ class Assistente {
       modelo: modelo.nome,
       pensar: modelo.pensa && this.ajustes.pensar,
       todos,
+      // O harness só escreve o Material do aluno com esta opção ligada (ou se o pedido pedir com todas as letras).
+      material_aluno: this.opcoes.materialAluno,
     };
     for (const [campo, valor] of [
       ['temperatura', this.ajustes.temperatura],

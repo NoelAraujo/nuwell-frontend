@@ -215,7 +215,8 @@ def rodar(projeto, pedido, args, cliente, historico=(), todos=False, arquivo_sai
     trabalho = threading.Thread(daemon=True, target=lambda: fim.update(estado=funcao(
         projeto, pedido, args.modelo, tela, cancelamento, cliente, pensar=not args.sem_pensar,
         temperatura=args.temperatura, contexto=args.contexto, max_voltas=args.max_voltas,
-        historico=historico, arquivo_saida=arquivo_saida, memoria=memoria)))
+        historico=historico, arquivo_saida=arquivo_saida, memoria=memoria,
+        material=getattr(args, 'material', False))))
     trabalho.start()
     while trabalho.is_alive():
         try:
@@ -838,6 +839,7 @@ def main(argv=None):
     p.add_argument('--temperatura', type=float, default=0.5)
     p.add_argument('--contexto', type=int, default=8192)
     p.add_argument('--max-voltas', type=int, default=MAX_VOLTAS)
+    p.add_argument('--material', action='store_true', help='Escreve também o Material do aluno (notas de estudo, exercícios resolvidos e propostos). Sem isto, só slides, a menos que o pedido peça material explicitamente.')
     p.add_argument('--listar-modelos', action='store_true')
     p.add_argument('--pdf', type=Path, help='Converte este PDF de slides em aula.')
     p.add_argument('--modo-pdf', choices=pdfaula.MODOS, default='fiel', help='fiel: como o professor montou; melhorado: reorganiza; aula: reescreve em cartões; guiada: uma ideia por tela, com deduções passo a passo.')

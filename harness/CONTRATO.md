@@ -68,6 +68,7 @@ Rodar sozinho: `npm run harness`. Testes: `npm run test:harness`.
 - `GET /api/conexao` devolve `{provedor: local|openrouter|deepseek, porta, chaves: {openrouter, deepseek}}` (`chaves` só diz se há uma guardada).
 - `POST /api/conexao` com `{provedor, porta?, chave?}` testa e, se der certo, troca; `{esquecer: provedor}` apaga a chave. Recusado (409) com pedido em andamento. O Ollama é sempre `127.0.0.1`. Fica em `~/.config/nuwell-harness/conexao.json` (modo 600); `NUWELL_CONFIG` muda o arquivo.
 - `POST /api/execucoes` aceita `todos: true`: o pedido é feito em cada slide, um de cada vez.
+- `POST /api/execucoes` aceita `material_aluno: true`: liga o Material do aluno (`d.material`). Sem ele, e sem pedido explícito, só slides; ver [MATERIAL.md](MATERIAL.md).
 - Eventos novos: `etapa {nome: entendendo|lendo|preparando|aplicando|conferindo}`, `tokens {total}` (pedaços escritos pelo modelo; nos provedores externos, só as respostas completas) e `slide {slide, de, situacao: analisando|alterado|igual|falhou}`.
 
 ## Conversa, propostas e consultas

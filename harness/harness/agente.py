@@ -3,7 +3,7 @@ import json
 import re
 import time
 
-from . import consultas, extensoes, globais, precisao, recursos, tarefas, verificador
+from . import consultas, extensoes, globais, material as material_aluno, precisao, recursos, tarefas, verificador
 from .ollama import Cancelado, ErroOllama, sem_ferramentas
 
 MAX_VOLTAS = 20
@@ -298,13 +298,18 @@ def executar_em_todos(projeto, pedido, modelo, emitir, cancelamento, cliente, **
 
 def executar(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar=False, temperatura=0.5,
              contexto=8192, max_voltas=MAX_VOLTAS, conversa=False, historico=(), termometro=(),
-             arquivo_saida=None, memoria=None, verificar_ao_final=True):
-    """Roda uma execução completa. `emitir(tipo, **campos)` recebe os eventos; o último é sempre `fim`."""
+             arquivo_saida=None, memoria=None, verificar_ao_final=True, material=False):
+    """Roda uma execução completa. `emitir(tipo, **campos)` recebe os eventos; o último é sempre `fim`.
+
+    `material`: opção "Material do aluno" ligada. Sem ela e sem pedido explícito, o professor recebe só slides."""
     emitir('inicio', modelo=modelo, pedido=pedido)
+    liberado = material_aluno.liberado(precisao.frase_do_professor(pedido), material)
+    if hasattr(projeto, 'definir_material'):
+        projeto.definir_material(liberado)
     inicio_t = time.monotonic()
     cliente = _Contador(cliente, emitir)
     foto_inicio = _foto(projeto)
-    rastro = {'ferramentas': [], 'erros': [], 'diagnostico': None, 'consulta_memoria': False}
+    rastro = {'ferramentas': [], 'erros': [], 'diagnostico': None, 'consulta_memoria': False, 'material': liberado}
     try:
         estado, mensagem = _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar,
                                   temperatura, contexto, max_voltas, conversa, list(historico),
@@ -585,7 +590,8 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
     if projeto.resumo().get('slides'):
         conteudo = ('Aula atual (continue a partir dela, sem recriar o que já existe):\n%s\n\nPedido: %s'
                     % (descrever_aula(projeto.resumo()), pedido))
-    sistema = projeto.prompt_sistema() + '\nData e hora atuais: ' + recursos.data_hora_atual() + '.'
+    sistema = (projeto.prompt_sistema() + material_aluno.instrucoes(rastro.get('material'))
+               + '\nData e hora atuais: ' + recursos.data_hora_atual() + '.')
     if memoria is not None:
         fatos_mem = memoria.resumo_para_prompt(projeto)
         if fatos_mem:

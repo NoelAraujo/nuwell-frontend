@@ -64,6 +64,8 @@ $('pensar').addEventListener('change', () => {
   gravar('pensar', querPensar ? 'sim' : 'nao');
 });
 $('pedido').value = ler('rascunho') || '';
+$('material-aluno').checked = ler('material-aluno') === 'sim';
+$('material-aluno').addEventListener('change', () => gravar('material-aluno', $('material-aluno').checked ? 'sim' : 'nao'));
 $('pedido').addEventListener('input', () => { gravar('rascunho', $('pedido').value); atualizarControles(); });
 $('avancado').addEventListener('toggle', () => {
   $('avancado').querySelector('summary').textContent =
@@ -518,7 +520,8 @@ $('formulario').addEventListener('submit', async (e) => {
   e.preventDefault();
   if ($('enviar').disabled) return;
   $('erro-pedido').textContent = '';
-  const corpo = { pedido: $('pedido').value.trim(), modelo: $('modelo').value, pensar: $('pensar').checked };
+  const corpo = { pedido: $('pedido').value.trim(), modelo: $('modelo').value, pensar: $('pensar').checked,
+    material_aluno: $('material-aluno').checked };
   for (const [campo, id] of [['temperatura', 'temperatura'], ['contexto', 'contexto'], ['max_voltas', 'voltas']]) {
     const entrada = $(id);
     if (!entrada.checkValidity()) {

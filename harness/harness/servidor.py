@@ -429,7 +429,9 @@ def _opcoes(corpo):
         extra = {'pdf': _pdf(corpo['pdf']), 'modo_pdf': corpo.get('modo_pdf', 'fiel')}
         if extra['modo_pdf'] not in pdfaula.MODOS:
             raise ErroHTTP(400, 'modo_pdf precisa ser %s.' % ' ou '.join(pdfaula.MODOS))
+    # `material_aluno`: opção do assistente gráfico; sem ela (e sem pedido explícito) o professor recebe só slides.
     return {**extra, 'pedido': pedido.strip(), 'modelo': modelo.strip(), 'pensar': corpo.get('pensar') is True,
+            'material': corpo.get('material_aluno') is True,
             'temperatura': _numero(corpo, 'temperatura', 0.5, 0, 2, float),
             'contexto': _numero(corpo, 'contexto', 8192, 2048, 131072, int),
             'max_voltas': _numero(corpo, 'max_voltas', agente.MAX_VOLTAS, 1, 100, int)}

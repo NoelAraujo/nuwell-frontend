@@ -150,6 +150,8 @@
   <summary>{txt('Criação de slides', 'Creating slides')}</summary>
   <p class="ajuda">{txt('Valem quando você pede para criar slides.', 'Used when you ask for new slides.')}</p>
   {@render chaveLigada(t('assistant.alwaysEditAuto'), assistente.ajustes.aplicarAutomatico, (v) => ajustar('aplicarAutomatico', v))}
+  {@render chaveLigada(txt('Escrever também o material do aluno', 'Also write the student material'), opcoes.materialAluno, (v) => mudar('materialAluno', v))}
+  <p class="ajuda">{txt('Desligado, você recebe só os slides. Ligado, cada slide ganha notas de estudo, exercícios resolvidos e propostos com solução, que aparecem no modo Material. Também vale se você pedir isso por escrito.', 'Off, you get slides only. On, each slide also gets study notes plus worked and proposed exercises with solutions, shown in Material mode. It also applies if you ask for it in writing.')}</p>
   {@render lista(txt('Quantos slides', 'How many slides'), opcoes.slides, txt('O modelo decide', 'The model decides'), ['1', '3', '5', '8', '12', '15'].map((v) => [v, v] as const), (v) => mudar('slides', v))}
   {@render lista(txt('Duração da aula', 'Lesson length'), opcoes.duracao, txt('Sem duração definida', 'Not set'), ['15', '30', '50', '90'].map((v) => [v, txt(`${v} minutos`, `${v} minutes`)] as const), (v) => mudar('duracao', v))}
   {@render lista(txt('Para quem é a aula', 'Audience'), opcoes.publico, txt('Não informado', 'Not set'), PUBLICOS.map(([v, pt, en]) => [v, txt(pt, en)] as const), (v) => mudar('publico', v))}

@@ -15,7 +15,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
-from . import estilos, extensoes, precisao
+from . import estilos, extensoes, material, precisao
 
 PROJETO = Path(__file__).resolve().parents[2]
 ESQUEMA_GERADO = PROJETO / 'harness' / 'deck.schema.json'
@@ -336,6 +336,10 @@ FERRAMENTAS = [
     _f('mudar_transicao', 'Transição do slide atual.',
        {'transicao': {'type': 'string', 'enum': ['nenhuma', 'esmaecer', 'deslizar', 'cubo', 'virar']}}, ['transicao']),
     _f('configurar_aula', 'Título, tema, cores, tamanho, margens, autor.', {'config': _O}, ['config']),
+    _f('adicionar_material', 'Nota do Material do aluno (texto de estudo fora do slide). Só existe com o material ligado.',
+       {'slide': _SLIDE, 'categoria': {'type': 'string', 'enum': list(material.CATEGORIAS)}, 'texto': _S,
+        'bloco': {'type': 'string', 'description': 'id do bloco explicado; vazio = texto livre do slide'}},
+       ['categoria', 'texto']),
 ]
 ESTILOS = estilos.dos_blocos(RAMOS, TIPOS)
 FERRAMENTAS_DE_ESTILO = estilos.ferramentas(ESTILOS)
@@ -366,6 +370,7 @@ class Projeto:
         self.trava = None  # id do único slide que pode mudar
         self.alvo = None   # tipo de bloco que o pedido citou
         self.frase = ''    # o que o professor pediu no ajuste fino
+        self.material_liberado = False  # Material do aluno: só com a opção ligada ou pedido explícito
         if texto_ndjson and texto_ndjson.strip():
             nuwell.validar_offline(texto_ndjson)
             itens = [json.loads(linha) for linha in texto_ndjson.lstrip('\ufeff').split('\n') if linha.strip()]
@@ -460,6 +465,10 @@ class Projeto:
         """Com a trava, só o slide atual pode mudar."""
         self.trava = (self.atual or self.slides[-1]['i']) if ligar and self.slides else None
 
+    def definir_material(self, ligar):
+        """Liga ou desliga o Material do aluno para a execução em curso (ver material.py)."""
+        self.material_liberado = bool(ligar)
+
     def definir_alvo(self, tipo):
         """Tipo de bloco que o pedido citou; os ajustes finos agem nele."""
         self.alvo = tipo
@@ -511,7 +520,8 @@ class Projeto:
         """Os estilos por tipo só entram para os blocos que o slide atual tem, para a lista ficar curta."""
         atual = [s for s in self.slides if s['i'] == self.atual] or self.slides[-1:]
         presentes = {'estilo_' + b['T'] for s in atual for b in s['blocos']}
-        return copy.deepcopy(FERRAMENTAS + [f for f in FERRAMENTAS_DE_ESTILO
+        base = [f for f in FERRAMENTAS if self.material_liberado or f['function']['name'] != 'adicionar_material']
+        return copy.deepcopy(base + [f for f in FERRAMENTAS_DE_ESTILO
                                             if not f['function']['name'].startswith('estilo_')
                                             or f['function']['name'] in presentes | {'estilo_da_caixa'}]
                              + extensoes.pertinentes(pedido, {b['T'] for s in atual for b in s['blocos']}))
@@ -768,6 +778,9 @@ class Projeto:
         if estranhas:
             _erro('Configuração de slide desconhecida: %s. Aceitas: %s.'
                   % (', '.join(estranhas), ', '.join(CHAVES_SLIDE + CHAVES_GRADE)))
+        if 'material' in config and not self.material_liberado:
+            _erro('O Material do aluno está desligado nesta execução: o professor recebe só os slides. '
+                  'Não escreva o campo material.')
         if not config:
             _erro('Informe o que mudar. Veja descrever_bloco("slide").')
         dados = {k: v for k, v in config.items() if k in CHAVES_SLIDE}
@@ -821,6 +834,20 @@ class Projeto:
         if linhas is not None:
             g['linhas'] = converter(linhas, {'type': 'array', 'items': {'type': 'number'}})
         g.update(converter(pedido, RAMOS['slide']['properties']['g']))
+
+    def _cmd_adicionar_material(self, args):
+        if not self.material_liberado:
+            _erro('O Material do aluno está desligado nesta execução: o professor recebe só os slides. '
+                  'Não use adicionar_material.')
+        slide = self._slide(args.get('slide'))
+        usados = {m['id'] for s in self.slides for m in s['d'].get('material') or []}
+        try:
+            nota = material.conferir_nota(slide, args.get('categoria', 'explicacao'), args.get('texto'),
+                                          args.get('bloco'), usados)
+        except ValueError as problema:
+            _erro(str(problema))
+        slide['d'].setdefault('material', []).append(nota)
+        return 'Nota "%s" (%s) adicionada ao material do slide %s.' % (nota['id'], nota['cat'], slide['i'])
 
     def _cmd_configurar_aula(self, args):
         config = _talvez_json(args.pop('config', {}))

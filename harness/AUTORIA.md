@@ -57,6 +57,10 @@ O que dá para conferir sem modelo é script, não regra no prompt: `defeitos()`
 
 Exemplos nos prompts são de outros assuntos, para a aula não sair copiada deles. A referência de estilo é `projetos/cinematica-nova-opus`; não copie conteúdo dela para os prompts.
 
+## Material do aluno (só quando pedido)
+
+O deck tem `d.material` por slide (texto de estudo, exercícios resolvidos e propostos). O harness **só o escreve** com a opção *Material do aluno* ligada (`material_aluno` no pedido, `--material` no terminal) ou se o professor pedir isso explicitamente; do contrário entrega só slides. Regras e categorias em [MATERIAL.md](MATERIAL.md).
+
 ## Cliente MCP local
 
 Na raiz do repositório, prepare o ambiente opcional.
