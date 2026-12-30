@@ -404,6 +404,17 @@ class Editor {
   }
 
   /** O gesto não mudou nada (arrasto devolvido ao lugar): descarta a fotografia. */
+  /**
+   * Outro projeto entrou na tela. As fotografias são do anterior: desfazer até elas
+   * poria o conteúdo dele no arquivo deste, e o autosave gravaria por cima.
+   */
+  esquecerHistorico() {
+    this.#historico.length = 0;
+    this.#refazer.length = 0;
+    this.passos = 0;
+    this.passosRefazer = 0;
+  }
+
   esquecerGesto() {
     this.#historico.pop();
     this.passos = this.#historico.length;

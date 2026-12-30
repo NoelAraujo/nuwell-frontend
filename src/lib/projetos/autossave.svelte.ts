@@ -241,6 +241,8 @@ class Autossave {
       this.#avisar('erro', `O arquivo não abre e a tela ficou como estava — ${resultado.erro}`);
       return false;
     }
+    // Recarregar o MESMO projeto continua desfazível; entrar em outro, não.
+    if (this.nome !== nome) editor.esquecerHistorico();
     this.nome = nome;
     this.#definirProjetoAtivo(nome);
     // "Salvo" ao LER do disco: a base é o texto RE-SERIALIZADO pelo editor (não o
@@ -265,6 +267,7 @@ class Autossave {
     const result = editor.abrirNDJSON(projeto.texto);
     if (!result.ok) throw new Error(result.erro);
     editor.active = 0;
+    if (this.nome !== projeto.nome) editor.esquecerHistorico();
     this.nome = projeto.nome;
     this.#definirProjetoAtivo(projeto.nome);
     // "Salvo" ao ADOTAR uma importação já gravada: além do básico, libera o autosave
@@ -359,6 +362,7 @@ class Autossave {
         if (!salvo.ok) return { ok: false, erro: salvo.erro };
         revisao = salvo.revisao;
       }
+      editor.esquecerHistorico();
       this.nome = slug;
       this.#definirProjetoAtivo(slug);
       // "Salvo" ao CRIAR: a base é o `texto` enviado (acabou de ser gravado) e `em` é
@@ -445,6 +449,7 @@ class Autossave {
     this.#definirProjetoAtivo(null);
     this.#revisao = null;
     editor.newBlankDeck(idioma.atual === 'pt-BR' ? 'Nova apresentação' : 'New presentation');
+    editor.esquecerHistorico();
     this.#ultimoSalvo = editor.paraNDJSON();
     this.estado = 'inicial';
     this.problema = '';
@@ -550,6 +555,7 @@ class Autossave {
           // a sala carrega. O slide em branco só vira projeto se a pessoa escrever nele.
           if (urlAtual.searchParams.has('sala') && !nomePedido) {
             editor.newBlankDeck(idioma.atual === 'pt-BR' ? 'Grupo de edição' : 'Editing group');
+            editor.esquecerHistorico();
             this.#ultimoSalvo = editor.paraNDJSON();
             return;
           }

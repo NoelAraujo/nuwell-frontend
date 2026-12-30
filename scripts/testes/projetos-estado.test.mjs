@@ -194,6 +194,44 @@ test('autossave: nenhum PUT órfão dispara depois de trocar de projeto', async 
   assert.equal(puts.length, antes, 'timer órfão gravou depois da troca');
 });
 
+test('desfazer nunca atravessa projetos: abrir ou importar outro zera o histórico', async () => {
+  const fetchAnterior = globalThis.fetch;
+  const nomeAnterior = autossave.nome;
+  globalThis.fetch = async (url) => {
+    const nome = /projetos\/([^/?]+)/.exec(String(url))?.[1];
+    return new Response(JSON.stringify({ nome, texto: DECK(nome), revisao: `r-${nome}` }), {
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  try {
+    editor.addSlide();
+    assert.ok(editor.passos > 0);
+    assert.equal(await autossave.aplicarDoDisco('aula-a', 'inicial'), true);
+    assert.equal(editor.title, 'aula-a');
+    assert.equal(editor.passos, 0);
+    assert.equal(editor.desfazer(), false);
+    assert.equal(editor.title, 'aula-a');
+
+    // Recarregar o mesmo projeto continua sendo um passo desfazível.
+    editor.addSlide();
+    await autossave.aplicarDoDisco('aula-a', 'evento');
+    assert.equal(editor.slides.length, 1);
+    assert.equal(editor.desfazer(), true);
+    assert.equal(editor.slides.length, 2);
+
+    autossave.adotarImportacao({ nome: 'aula-b', texto: DECK('aula-b'), revisao: 'r-b' });
+    assert.equal(editor.passos, 0);
+    assert.equal(editor.passosRefazer, 0);
+    assert.equal(editor.desfazer(), false);
+    assert.equal(editor.title, 'aula-b');
+  } finally {
+    autossave.pronto = false;
+    await dormir(20);
+    autossave.nome = nomeAnterior;
+    globalThis.fetch = fetchAnterior;
+  }
+});
+
 // --- (5)(6) editor --------------------------------------------------------------
 test('editor: documento remoto não deixa swapSource/realces apontando para bloco que sumiu', () => {
   assert.ok(editor.abrirNDJSON(DECK('D', ['a', 'b', 'c'])).ok);
