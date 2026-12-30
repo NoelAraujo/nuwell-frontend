@@ -3,6 +3,8 @@
   import DeckSlide from '../components/DeckSlide.svelte';
   import Icon from '../components/Icon.svelte';
   import LatexMath from '../components/LatexMath.svelte';
+  import { temNotacaoDeSlide } from './notacao';
+  import MathText from '../components/MathText.svelte';
   import { equationLatex } from '../math/equationLatex';
   import { editor } from '../state/editor.svelte';
   import { estadoEstudio } from '../state/editorStudio.svelte';
@@ -25,7 +27,33 @@
   import { campoDe, type ApiCampo } from './camposAtivos';
   import { montarAula, CURSOR, filtrarItensInserir, filtroDoMenu, type ItemInserir } from './escrita';
   import { novaFigura, TIPOS_DE_IMAGEM } from './figurasVivas.svelte';
+  import { notaDePratica } from './pratica';
+  import Exercicios from './Exercicios.svelte';
+  import AcoesFormula from './AcoesFormula.svelte';
   import './material-aluno.css';
+
+  const abas = [
+    ['slide', 'Slide', 'Slide'],
+    ['exercicios', 'Exercícios', 'Exercises'],
+  ] as const;
+  let painel = $state<(typeof abas)[number][0]>('slide');
+  function navegarAbas(e: KeyboardEvent, i: number) {
+    const alvo = ({ ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: abas.length - 1 } as Record<string, number>)[
+      e.key
+    ];
+    if (typeof alvo !== 'number') return;
+    e.preventDefault();
+    const indice = (alvo + abas.length) % abas.length;
+    painel = abas[indice]![0];
+    (e.currentTarget as HTMLElement).parentElement?.querySelectorAll('button')[indice]?.focus();
+  }
+  function complementar(slide: Slide, texto: string) {
+    const fonte = prosa(prosaDoSlide(slide));
+    return inserirTexto({ slideId: slide.id, fonte, de: fonte.length, ate: fonte.length }, texto);
+  }
+  function prosaDoSlide(slide: Slide) {
+    return comentariosLivresDoSlide(slide).filter((n) => !notaDePratica(n));
+  }
 
   let {
     onirparaslide,
@@ -33,6 +61,7 @@
     onirparaslide: (slideIndex: number, blockId?: BlockId) => void;
   } = $props();
 
+  let raizMaterial = $state<HTMLDivElement>();
   type SubModo = 'documento' | 'slide';
   const memoria = armazenamentoLocal();
   const chave = untrack(() => 'nuwell:material:' + autossave.nome + ':');
@@ -114,7 +143,10 @@
 
   $effect(() => {
     const el = liveFrameEl;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el) return;
+    // O primeiro quadro da transição já precisa da largura final da prévia.
+    if (el.clientWidth > 0) liveFrameWidth = el.clientWidth;
+    if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width;
       if (w && w > 0) liveFrameWidth = w;
@@ -164,8 +196,7 @@
       const ponto = cursor?.height ? cursor : linha;
       const topo = menu.closest('.material-doc-scroll, .material-split-left')?.getBoundingClientRect().top ?? 0;
       // Só abre para cima se couber inteiro; senão abre para baixo e a página rola até ele.
-      menuAcima =
-        innerHeight - ponto.bottom < menu.offsetHeight + 12 && ponto.top - topo > menu.offsetHeight + 12;
+      menuAcima = innerHeight - ponto.bottom < menu.offsetHeight + 12 && ponto.top - topo > menu.offsetHeight + 12;
       menu.style.top = menuAcima ? 'auto' : ponto.bottom - linha.top + 4 + 'px';
       menu.style.bottom = menuAcima ? linha.bottom - ponto.top + 4 + 'px' : 'auto';
     }
@@ -191,7 +222,7 @@
     await tick();
     const slide = editor.slides.find((s) => s.id === local.slideId);
     if (!slide) return;
-    const fonte = prosa(comentariosLivresDoSlide(slide));
+    const fonte = prosa(prosaDoSlide(slide));
     if (fonte !== local.fonte) {
       if (texto) await inserirTexto({ slideId: slide.id, fonte, de: fonte.length, ate: fonte.length }, texto);
       return;
@@ -242,7 +273,7 @@
     const texto = await novaFigura(arquivo);
     const slide = editor.slides.find((s) => s.id === local.slideId);
     if (!texto || !slide) return;
-    const fonte = prosa(comentariosLivresDoSlide(slide));
+    const fonte = prosa(prosaDoSlide(slide));
     await inserirTexto(
       fonte === local.fonte ? local : { slideId: slide.id, fonte, de: fonte.length, ate: fonte.length },
       texto,
@@ -254,7 +285,7 @@
     const local = slashTarget?.slideId === slideId ? slashTarget.local : destino(slideId);
     slashTarget = null;
     const atual = editor.slides.find((s) => s.id === slideId);
-    if (!atual || prosa(comentariosLivresDoSlide(atual)) !== local.fonte) return;
+    if (!atual || prosa(prosaDoSlide(atual)) !== local.fonte) return;
     const { acao } = item;
     if ('passo' in acao) return abrirPassos(local);
     if ('figura' in acao) {
@@ -454,7 +485,7 @@
   </div>
 {/snippet}
 
-{#snippet blocoDoSlide(slide: Slide, slideIndex: number, block: Block)}
+{#snippet blocoDoSlide(slide: Slide, slideIndex: number, block: Block, entreBlocos: boolean)}
   {@const notas = comentariosDoBloco(slide, block.id)}
   {@const estiloCaixa = block.type === 'caixa' ? block.data.estilo : ''}
   {@const visual = ehBlocoVisual(block)}
@@ -601,26 +632,30 @@
       {:else if block.type === 'indicador'}
         <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
           <span style="font-size:calc(var(--material-corpo) * 1.5);font-weight:600;color:var(--material-slide-ink)">
-            {block.data.posicaoUnidade === 'before'
-              ? `${block.data.unidade}${block.data.valor}`
-              : `${block.data.valor}${block.data.unidade}`}
+            {#if block.data.posicaoUnidade === 'before'}
+              <MathText text={block.data.unidade} /><MathText text={block.data.valor} />
+            {:else}
+              <MathText text={block.data.valor} /><MathText text={block.data.unidade} />
+            {/if}
           </span>
-          <span style="font-size:var(--font-size-lg);color:var(--material-slide-muted)">{block.data.legenda}</span>
+          <span style="font-size:var(--font-size-lg);color:var(--material-slide-muted)">
+            <MathText text={block.data.legenda} />
+          </span>
         </div>
       {:else if block.type === 'equacao'}
         {@const formula = equationLatex(block.data)}
         {#if formula}
-          <div class="material-slide-math">
+          <div class="material-slide-math" data-equacao-latex={formula}>
             <LatexMath latex={formula} display={true} />
           </div>
         {/if}
         {#if block.data.legenda}
-          <div class="material-slide-input-sub">{block.data.legenda}</div>
+          <div class="material-slide-input-sub"><MathText text={block.data.legenda} /></div>
         {/if}
       {:else if block.type === 'codigo'}
         {#if block.data.titulo || block.data.linguagem}
           <div class="material-slide-input-sub" style="font-family:var(--font-mono);font-size:var(--font-size-xs)">
-            {block.data.titulo || block.data.linguagem}
+            <MathText text={block.data.titulo || block.data.linguagem} />
           </div>
         {/if}
         <pre class="material-slide-code"><code>{block.data.codigo}</code></pre>
@@ -630,7 +665,7 @@
             <thead>
               <tr>
                 {#each block.data.cabecalhos as col, hIdx (hIdx)}
-                  <th>{col}</th>
+                  <th><MathText text={col} /></th>
                 {/each}
               </tr>
             </thead>
@@ -638,7 +673,7 @@
               {#each block.data.linhas as linha, rIdx (rIdx)}
                 <tr>
                   {#each linha as cel, cIdx (cIdx)}
-                    <td>{cel}</td>
+                    <td><MathText text={cel} /></td>
                   {/each}
                 </tr>
               {/each}
@@ -654,11 +689,11 @@
               alt={block.data.alt || block.data.legenda || ''}
             />
           {/if}
-          <span>{descricaoBlocoVisual(block)}</span>
+          <span><MathText text={descricaoBlocoVisual(block)} /></span>
         </div>
       {:else}
         <div class="material-slide-visual-summary">
-          <span>{descricaoBlocoVisual(block)}</span>
+          <span><MathText text={descricaoBlocoVisual(block)} /></span>
         </div>
       {/if}
     </div>
@@ -713,6 +748,17 @@
         {/each}
       </div>
     {/if}
+    {#if entreBlocos}
+      <button
+        type="button"
+        class="material-inserir-entre"
+        title={label('Escrever abaixo deste bloco apenas no material do aluno', 'Write below this block in the student material only')}
+        onclick={() => void adicionarNotaNoBloco(slide.id, block.id)}
+      >
+        <Icon name="plus" />
+        {label('Inserir texto aqui', 'Insert text here')}
+      </button>
+    {/if}
   </div>
 {/snippet}
 
@@ -758,11 +804,11 @@
       </button>
     {/if}
   </details>
-  {#each blocos as block (block.id)}
-    {@render blocoDoSlide(slide, slideIndex, block)}
+  {#each blocos as block, i (block.id)}
+    {@render blocoDoSlide(slide, slideIndex, block, i + 1 < blocos.length)}
   {/each}
 
-  {@const documento = prosa(livres)}
+  {@const documento = prosa(livres.filter((n) => !notaDePratica(n)))}
   {#if !documento}
     <div class="material-modelos" role="group" aria-label={label('Modelos de aula', 'Lesson templates')}>
       {#each modelosAula as modelo (modelo.id)}
@@ -794,6 +840,27 @@
       {@render menuSlash(slide.id, slideIndex)}
     {/if}
   </div>
+  <div class="material-modelos">
+    <button
+      type="button"
+      class="material-mini-cat"
+      onclick={() =>
+        complementar(
+          slide,
+          label(
+            '## Aprofundamento\n\n' +
+              CURSOR +
+              '\n\n**Em que condições vale?**\n\n**Caso particular**\n\n**Conexão com outro conceito**',
+            '## Further study\n\n' + CURSOR + '\n\n**When does this hold?**\n\n**Special case**\n\n**Related concept**',
+          ),
+        )}
+    >
+      {label('+ Aprofundamento', '+ Further study')}
+    </button>
+  </div>
+  {#if subModo === 'documento' && livres.some(notaDePratica)}
+    <Exercicios {slide} compacto />
+  {/if}
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -801,6 +868,7 @@
   class="material-wrap"
   style:--material-escala={escalaTexto / 100}
   use:selecaoMaterial
+  bind:this={raizMaterial}
   onclick={() => (slashTarget = null)}
   onkeydown={() => {}}
 >
@@ -833,7 +901,11 @@
         </button>
       </div>
 
-      <div class="material-font-ctrl" role="group" aria-label={label('Tamanho da fonte do material', 'Material font size')}>
+      <div
+        class="material-font-ctrl"
+        role="group"
+        aria-label={label('Tamanho da fonte do material', 'Material font size')}
+      >
         <button
           type="button"
           class="material-font-btn"
@@ -850,7 +922,10 @@
           class="material-font-pct"
           data-material-fonte="reset"
           disabled={escalaTexto === 100}
-          aria-label={label(`Tamanho da fonte ${escalaTexto}%. Clique para restaurar 100%`, `Font size ${escalaTexto}%. Click to reset to 100%`)}
+          aria-label={label(
+            `Tamanho da fonte ${escalaTexto}%. Clique para restaurar 100%`,
+            `Font size ${escalaTexto}%. Click to reset to 100%`,
+          )}
           title={label('Restaurar tamanho padrão (100%)', 'Reset to default size (100%)')}
           onclick={() => alterarEscalaTexto(100)}
         >
@@ -903,16 +978,21 @@
     <div class="material-doc-scroll" use:rolagem={subModo}>
       <article class="material-doc-article">
         <header class="material-doc-cover">
-          <input
-            class="material-doc-title"
-            type="text"
-            value={editor.title}
-            aria-label={label('Título do material', 'Material title')}
-            oninput={(e) => {
-              const v = e.currentTarget.value;
-              if (v.trim()) editor.title = v;
-            }}
-          />
+          <label class="material-doc-heading">
+            <input
+              class="material-doc-title"
+              type="text"
+              value={editor.title}
+              aria-label={label('Título do material', 'Material title')}
+              oninput={(e) => {
+                const v = e.currentTarget.value;
+                if (v.trim()) editor.title = v;
+              }}
+            />
+            {#if temNotacaoDeSlide(editor.title)}
+              <span class="material-doc-title material-title-preview" aria-hidden="true"><MathText text={editor.title} /></span>
+            {/if}
+          </label>
           <p class="material-doc-sub">
             {label(
               'Os cartões cinza são o que aparece no slide, e editar aqui muda lá. As notas embaixo deles e o texto sem caixa só existem no material.',
@@ -924,7 +1004,7 @@
         {#each editor.slides as slide, idx (slide.id)}
           <section class="material-section" data-secao-material={slide.id}>
             <div class="material-section-meta">
-              <span>Slide {idx + 1}{slide.category ? ` · ${slide.category}` : ''}</span>
+              <span>Slide {idx + 1}{#if slide.category} · <MathText text={slide.category} />{/if}</span>
               <button type="button" class="material-section-jump" onclick={() => irParaBloco(idx)}>
                 <Icon name="presentation" />
                 <span>{label(`Abrir slide ${idx + 1}`, `Open slide ${idx + 1}`)}</span>
@@ -944,7 +1024,7 @@
               Slide {editor.active + 1}
               {label('de', 'of')}
               {editor.slides.length}
-              {slideAtual.category ? ` · ${slideAtual.category}` : ''}
+              {#if slideAtual.category}<span>· <MathText text={slideAtual.category} /></span>{/if}
             </span>
             <div class="material-slide-pager-btns">
               <button
@@ -971,32 +1051,69 @@
         </div>
       </section>
 
-      <aside class="material-split-right" aria-label={label('Prévia ao vivo do slide', 'Live slide preview')}>
-        <span class="material-stage-badge">
-          <Icon name="presentation" />
-          <span>
-            {label(`Slide ${editor.active + 1} · Prévia ao vivo`, `Slide ${editor.active + 1} · Live preview`)}
-          </span>
-        </span>
-        <div class="material-live-slide-frame" bind:this={liveFrameEl} style:aspect-ratio={`${slideW} / ${slideH}`}>
-          <div
-            class="material-live-slide-scaler"
-            style:width={`${slideW}px`}
-            style:height={`${slideH}px`}
-            style:transform={`scale(${liveScale})`}
-          >
-            <DeckSlide slide={slideAtual} />
-          </div>
+      <aside class="material-painel" aria-label={label('Estudo por slide', 'Study by slide')}>
+        <div class="material-abas" role="tablist" aria-label={label('Recursos de estudo', 'Study tools')}>
+          {#each abas as aba, i}
+            <button
+              type="button"
+              role="tab"
+              id={'mat-aba-' + aba[0]}
+              aria-selected={painel === aba[0]}
+              aria-controls="mat-painel"
+              tabindex={painel === aba[0] ? 0 : -1}
+              onclick={() => (painel = aba[0])}
+              onkeydown={(e) => navegarAbas(e, i)}
+            >
+              {aba[pt ? 1 : 2]}
+            </button>
+          {/each}
         </div>
-        <button
-          type="button"
-          class="material-on-slide-btn"
-          style="height:28px;padding:0 12px"
-          onclick={() => irParaBloco(editor.active)}
-        >
-          {label('Editar layout no palco de slides', 'Edit layout on slide stage')}
-        </button>
+        {#key slideAtual.id + '-' + painel}
+          <div
+            id="mat-painel"
+            role="tabpanel"
+            tabindex="0"
+            aria-labelledby={'mat-aba-' + painel}
+            class:material-split-right={painel === 'slide'}
+            class:material-recurso={painel !== 'slide'}
+          >
+            {#if painel === 'slide'}
+              <span class="material-stage-badge">
+                <Icon name="presentation" />
+                <span>
+                  {label(`Slide ${editor.active + 1} · Prévia ao vivo`, `Slide ${editor.active + 1} · Live preview`)}
+                </span>
+              </span>
+              <div
+                class="material-live-slide-frame"
+                bind:this={liveFrameEl}
+                style:aspect-ratio={`${slideW} / ${slideH}`}
+              >
+                <div
+                  class="material-live-slide-scaler"
+                  style:width={`${slideW}px`}
+                  style:height={`${slideH}px`}
+                  style:transform={`scale(${liveScale})`}
+                >
+                  <DeckSlide slide={slideAtual} />
+                </div>
+              </div>
+              <button
+                type="button"
+                class="material-on-slide-btn"
+                style="height:28px;padding:0 12px"
+                onclick={() => irParaBloco(editor.active)}
+              >
+                {label('Editar layout no palco de slides', 'Edit layout on slide stage')}
+              </button>
+            {:else}
+              <Exercicios slide={slideAtual} />
+            {/if}
+          </div>
+        {/key}
       </aside>
     </div>
   {/if}
 </div>
+
+{#if raizMaterial}<AcoesFormula raiz={raizMaterial} />{/if}

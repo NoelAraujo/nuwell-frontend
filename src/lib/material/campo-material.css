@@ -538,3 +538,22 @@
 .material-formatar [data-formatar='$'] {
   font-family: var(--font-serif);
 }
+
+/* Editor de fórmula flutua sobre o texto sem aumentar o campo ou ser recortado. */
+.campo-material-visual.material-math-editor {
+  position: fixed;
+  box-sizing: border-box;
+  inset-inline: auto;
+  inset-block: auto;
+  margin: 0;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.campo-material-visual.material-math-editor .campo-material-visual-pe {
+  position: sticky;
+  bottom: 0;
+  background: var(--n-0);
+}

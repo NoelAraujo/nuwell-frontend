@@ -32,6 +32,7 @@ import {
 } from '../deck/grade';
 import { sangriaDoSlide } from '../deck/sangria';
 import { calcularPesosProporcionais, comporAutomatico, gradeDoLayout, paresDeLeitura } from '../deck/presets';
+import { notaDePratica, reunirPratica, type Questao } from '../material/pratica';
 import type { CategoriaComentarioMaterial } from '../types';
 import type { ResultadoAplicacaoDivisao } from '../deck/dividir';
 import { dividirBlocoEmPartes } from '../deck/dividirBloco';
@@ -1348,7 +1349,7 @@ class Editor {
   escreverMaterial(slideId: number, texto: string, comando = false) {
     const slide = this.slides.find(s => s.id === slideId);
     if (!slide) return;
-    const vinculadas = (slide.material ?? []).filter(n => n.blockId && slide.blocks.some(b => b.id === n.blockId));
+    const vinculadas = (slide.material ?? []).filter(n => notaDePratica(n) || (n.blockId && slide.blocks.some(b => b.id === n.blockId)));
     const livre = slide.material?.find(n => !vinculadas.includes(n));
     if (comando) this.#registrar();
     else this.#registrarDigitacaoMaterial('prosa-' + slideId);
@@ -1358,6 +1359,14 @@ class Editor {
       texto,
     });
     slide.material = vinculadas.length ? vinculadas : undefined;
+  }
+
+  salvarPratica(slideId: number, questoes: Questao[], avulsas: Questao['enunciado'][]) {
+    const slide = this.slides.find(s => s.id === slideId);
+    if (!slide) return;
+    const notas = reunirPratica(slide.material ?? [], questoes, avulsas);
+    this.#registrar();
+    slide.material = notas.length ? notas : undefined;
   }
 
   /** Insere uma sequência de notas livres como um único gesto de desfazer. */

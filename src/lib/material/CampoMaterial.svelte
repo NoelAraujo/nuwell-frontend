@@ -68,7 +68,7 @@
   let gatilho = $state<GatilhoComando | null>(null);
   let indice = $state(0);
   let posicao = $state({ x: 0, y: 0 });
-  let visual = $state<{ inicio: number; abre: number; fecha: number; latex: string; valor: string } | null>(null);
+  let visual = $state<{ inicio: number; abre: number; fecha: number; latex: string; valor: string; indicePronto?: number } | null>(null);
   const idLista = $props.id();
 
   let valor = untrack(() => texto);
@@ -81,7 +81,7 @@
   const pt = $derived(idioma.atual === 'pt-BR');
   const formatado = $derived(modo === 'slide' ? temNotacaoDeSlide(texto) : temNotacao(texto));
   let comEmbutido = $state(false);
-  const pronto = $derived(formatado && !editando && !comEmbutido);
+  const pronto = $derived(formatado && (!editando || visual?.indicePronto !== undefined) && !comEmbutido);
   let embutidos: { el: HTMLElement; app: ReturnType<typeof mount> }[] = [];
 
   function atualizarEmbutido(el: HTMLElement, nova: string) {
@@ -250,6 +250,7 @@
         viva.el.className = ['campo-formula', s.formula?.display ? 'math-display' : '', ...s.classes].join(' ').trim();
         if (s.figura) Object.assign(viva.props, s.figura);
         viva.el.dataset.fonte = s.fonte;
+        if (s.formula) viva.el.dataset.materialLatex = s.formula.latex;
         viva.el.dataset.inicio = String(s.inicio);
         formulasVivas.push(viva);
         filhos.push(viva.el);
@@ -650,9 +651,9 @@
   }
 
   // --- Clique -----------------------------------------------------------------
-  function abrirVisual(s: Segmento) {
+  function abrirVisual(s: Segmento, indicePronto?: number) {
     const { abre, latex } = s.formula!;
-    visual = { inicio: s.inicio, abre, fecha: s.fonte.length - abre - latex.length, latex, valor: latex };
+    visual = { indicePronto, inicio: s.inicio, abre, fecha: s.fonte.length - abre - latex.length, latex, valor: latex };
     gatilho = null;
   }
   function mudarVisual(latex: string) {
@@ -681,6 +682,10 @@
       valor = valor.slice(0, inicio) + valor.slice(p);
       p = inicio;
       onmudar(valor, api);
+    }
+    if (visual.indicePronto !== undefined) {
+      encerrar();
+      return;
     }
     // O foco sai do MathLive antes de ele sair da página: o `blur` dele ainda grava estado.
     api.focar(p);
@@ -717,7 +722,7 @@
       const s = desenhados.filter((x) => x.formula)[todas.indexOf(formula)];
       if (s) {
         editando = true;
-        abrirVisual(s);
+        abrirVisual(s, todas.indexOf(formula));
         return;
       }
     }
@@ -726,21 +731,53 @@
     await tick();
     api.focar(p);
   }
-  /** Prende o painel logo abaixo do que ele edita. A figura abre espaço; a fórmula fica por baixo. */
-  function ancorar(painel: HTMLElement, alvo: { inicio: number; abrirEspaco: boolean }) {
+  /** A figura reserva espaço. O editor de fórmulas flutua na camada superior do navegador. */
+  function ancorar(painel: HTMLElement, alvo: { inicio: number; abrirEspaco: boolean; indicePronto?: number; latex?: string }) {
     let atual = alvo;
-    let ancora: HTMLElement | null = null;
+    let ancora: HTMLElement | undefined;
+    const coluna = raiz.closest<HTMLElement>('.material-split-left, .material-recurso, .material-doc-scroll');
     const posicionarPainel = () => {
-      const nova = campo.querySelector<HTMLElement>(`.campo-formula[data-inicio="${atual.inicio}"]`);
-      if (ancora && ancora !== nova) ancora.style.marginBottom = '';
-      ancora = nova;
-      if (!ancora) return;
-      painel.style.top = `${ancora.getBoundingClientRect().bottom - raiz.getBoundingClientRect().top + 8}px`;
-      if (atual.abrirEspaco) ancora.style.marginBottom = `${painel.offsetHeight + 20}px`;
+      const nova = atual.indicePronto === undefined
+        ? campo.querySelector<HTMLElement>(`.campo-formula[data-inicio="${atual.inicio}"]`)
+        : raiz.querySelectorAll<HTMLElement>('.campo-material-pronto [data-equacao-latex]')[atual.indicePronto];
+      if (!nova) return;
+      if (atual.abrirEspaco) {
+        if (ancora && ancora !== nova) ancora.style.marginBottom = '';
+        ancora = nova;
+        painel.style.top = `${nova.getBoundingClientRect().bottom - raiz.getBoundingClientRect().top + 8}px`;
+        nova.style.marginBottom = `${painel.offsetHeight + 20}px`;
+        return;
+      }
+      // A linha de uma equação em destaque ocupa a coluna inteira. Só a expressão mede o conteúdo.
+      const formula = nova.querySelector<HTMLElement>('.latex-math') ?? nova;
+      if (ancora !== formula) {
+        if (ancora) observador.unobserve(ancora);
+        ancora = formula;
+        observador.observe(formula);
+      }
+      const caixa = formula.getBoundingClientRect();
+      const limites = coluna?.getBoundingClientRect();
+      const esquerda = Math.max(0, limites?.left ?? 0) + 12;
+      const direita = Math.min(window.innerWidth, limites?.right ?? window.innerWidth) - 12;
+      // Reserva para teclado, menu, cursor e margens. O rodapé trunca o LaTeX longo.
+      const largura = Math.min(direita - esquerda, Math.max(300, Math.ceil(caixa.width) + 144));
+      const centro = caixa.left + caixa.width / 2;
+      painel.style.width = `${largura}px`;
+      painel.style.left = `${Math.max(esquerda, Math.min(centro - largura / 2, direita - largura))}px`;
+      const altura = painel.offsetHeight;
+      const acima = caixa.top - altura - 8;
+      const abaixo = caixa.bottom + 8;
+      const topo = acima >= (limites?.top ?? 0) + 8 ? acima : abaixo;
+      painel.style.top = `${Math.max(12, Math.min(topo, window.innerHeight - altura - 12))}px`;
     };
     const observador = new ResizeObserver(posicionarPainel);
     observador.observe(painel);
-    observador.observe(campo);
+    observador.observe(raiz);
+    if (!atual.abrirEspaco) {
+      painel.showPopover();
+      window.addEventListener('scroll', posicionarPainel, true);
+      window.addEventListener('resize', posicionarPainel);
+    }
     posicionarPainel();
     return {
       update(novo: typeof alvo) {
@@ -749,7 +786,9 @@
       },
       destroy() {
         observador.disconnect();
-        if (ancora) ancora.style.marginBottom = '';
+        window.removeEventListener('scroll', posicionarPainel, true);
+        window.removeEventListener('resize', posicionarPainel);
+        if (atual.abrirEspaco && ancora) ancora.style.marginBottom = '';
       },
     };
   }
@@ -1011,7 +1050,8 @@
   {#if visual}
     <div
       class="campo-material-visual material-math-editor"
-      use:ancorar={{ inicio: visual.inicio, abrirEspaco: false }}
+      popover="manual"
+      use:ancorar={{ inicio: visual.inicio, abrirEspaco: false, indicePronto: visual.indicePronto, latex: visual.valor }}
       role="group"
       aria-label={pt ? 'Editar fórmula' : 'Edit formula'}
     >

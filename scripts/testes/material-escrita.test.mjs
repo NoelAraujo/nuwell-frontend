@@ -137,6 +137,11 @@ before(async () => {
   editor = await editorDeTeste('nuwell-escrita-');
   const bloco = blocoNovo('texto', 'txt');
   bloco.data.texto = 'Energia $E = mc^2$';
+  const figura = blocoNovo('figura', 'cicloide');
+  figura.data.legenda = String.raw`$x(t)=R(\omega t+\sin\omega t)$: inflexão horizontal em $\pi/\omega$`;
+  const tabela = blocoNovo('tabela', 'dimensoes');
+  tabela.data.cabecalhos = ['Grandeza $A$', 'Papel'];
+  tabela.data.linhas = [[String.raw`$y_0$`, String.raw`Multiplica $\sin(\omega t)$ em $x(t)$`]];
   await writeFile(
     join(editor.pasta, 'deck.ndjson'),
     paraNDJSON({
@@ -150,8 +155,8 @@ before(async () => {
           credit: '',
           square: false,
           layout: 'coluna',
-          grid: { colunas: [1], linhas: [1], areas: [['txt']] },
-          blocks: [bloco],
+          grid: { colunas: [1], linhas: [1, 1, 1], areas: [['txt'], ['dimensoes'], ['cicloide']] },
+          blocks: [bloco, tabela, figura],
           material: [{ id: 'm1', cat: 'explicacao', texto: 'Se **massa** é $m_1$, então **vale**.' }],
         },
       ],
@@ -193,6 +198,34 @@ const comecar = async (conteudo) => {
   await page.keyboard.press('Control+End');
 };
 
+test('tela: inserir texto entre os blocos cria uma nota vinculada ao primeiro', async () => {
+  const grupo = page.locator('[data-sync-block="txt"]');
+  await grupo.getByRole('button', { name: 'Inserir texto aqui' }).click();
+  await page.waitForFunction(() => document.activeElement?.hasAttribute('data-mat-id'));
+  await page.keyboard.insertText('Comentário entre blocos');
+  const nota = grupo.locator('[data-linked-note]');
+  assert.equal(await nota.locator('[data-mat-id]').textContent(), 'Comentário entre blocos');
+  const tabela = page.locator('[data-sync-block="dimensoes"]');
+  assert.ok((await nota.boundingBox()).y < (await tabela.boundingBox()).y);
+  await nota.getByRole('button', { name: 'Remover nota' }).click();
+  await nota.waitFor({ state: 'detached' });
+});
+
+test('tela: a legenda da figura intercala fórmulas e texto', async () => {
+  const legenda = page.locator('[data-sync-block="cicloide"] .material-slide-visual-summary');
+  await legenda.locator('.latex-math').first().waitFor();
+  assert.equal(await legenda.locator('.latex-math').count(), 2);
+  assert.match(await legenda.textContent(), /inflexão horizontal em/);
+  assert.doesNotMatch(await legenda.textContent(), /\$/);
+});
+
+test('tela: a tabela do slide renderiza fórmulas no cabeçalho e nas células', async () => {
+  const tabela = page.locator('[data-sync-block="dimensoes"] table');
+  await tabela.locator('th .latex-math').waitFor();
+  assert.equal(await tabela.locator('td .latex-math').count(), 3);
+  assert.match(await tabela.locator('td').last().textContent(), /Multiplica/);
+});
+
 test('tela: a fórmula fica dentro do texto, parada ou editando', { timeout: 60000 }, async () => {
   await linhaDoc().locator('.campo-material-pronto .latex-math').waitFor();
   assert.equal(await linhaDoc().locator('.campo-material-pronto strong').first().textContent(), 'massa');
@@ -207,13 +240,27 @@ test('tela: a fórmula fica dentro do texto, parada ou editando', { timeout: 600
 });
 
 test('tela: clicar na fórmula abre o MathLive junto dela e a troca fica no texto', { timeout: 60000 }, async () => {
-  await doc().locator('.campo-formula').click();
+  const formula = doc().locator('.campo-formula');
+  await formula.scrollIntoViewIfNeeded();
+  const medidas = () => page.evaluate(() => {
+    const rolagem = document.querySelector('.material-doc-scroll');
+    const linha = document.querySelector('.material-prose-row');
+    return [rolagem.scrollTop, rolagem.scrollHeight, linha.getBoundingClientRect().bottom];
+  });
+  const antes = await medidas();
+  await formula.click();
   await page.waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD');
-  const distancia = await page.evaluate(
-    () =>
-      document.querySelector('.material-math-editor').getBoundingClientRect().top -
-      document.querySelector('[data-quick-slide] .campo-formula').getBoundingClientRect().bottom,
-  );
+  const caixa = await page.locator('.material-math-editor').boundingBox();
+  const coluna = await page.locator('.material-doc-scroll').boundingBox();
+  assert.ok(caixa.width < 400, 'fórmula curta deve abrir um editor compacto');
+  assert.ok(caixa.x >= coluna.x && caixa.x + caixa.width <= coluna.x + coluna.width);
+  const depois = await medidas();
+  assert.ok(antes.every((n, i) => Math.abs(n - depois[i]) < 2), `layout mudou de ${antes} para ${depois}`);
+  const distancia = await page.evaluate(() => {
+    const painel = document.querySelector('.material-math-editor').getBoundingClientRect();
+    const ancora = document.querySelector('[data-quick-slide] .campo-formula').getBoundingClientRect();
+    return Math.max(painel.top - ancora.bottom, ancora.top - painel.bottom);
+  });
   assert.ok(distancia >= 0 && distancia < 24, `painel a ${distancia}px da fórmula`);
   await page.keyboard.press('Control+a');
   await page.keyboard.type('y=7');
@@ -221,6 +268,21 @@ test('tela: clicar na fórmula abre o MathLive junto dela e a troca fica no text
   await page.waitForFunction(() => document.activeElement?.matches('[data-quick-slide]'));
   await page.keyboard.type('!');
   assert.equal(await texto(), 'Se **massa** é $y=7$!, então **vale**.');
+});
+
+test('tela: editar uma fórmula no texto pronto preserva a posição do parágrafo seguinte', async () => {
+  await comecar('Antes $x+1$\n\n**Depois**');
+  await page.locator('.material-doc-title').click();
+  const pronto = linhaDoc().locator('.campo-material-pronto');
+  const formula = pronto.locator('[data-equacao-latex]');
+  await formula.scrollIntoViewIfNeeded();
+  const antes = await pronto.locator('strong').boundingBox();
+  await formula.click();
+  await page.waitForFunction(() => document.activeElement?.tagName === 'MATH-FIELD');
+  const depois = await pronto.locator('strong').boundingBox();
+  assert.ok(Math.abs(antes.y - depois.y) < 2);
+  await page.locator('.material-math-editor').getByRole('button', {name: 'Concluir'}).click();
+  await page.locator('.material-math-editor').waitFor({state: 'detached'});
 });
 
 test('tela: escrever fórmula só pelo teclado', { timeout: 60000 }, async () => {
@@ -456,3 +518,97 @@ test('tela: botões A- e A+ aumentam, diminuem, restauram e salvam o tamanho da 
   assert.equal(await reset.isDisabled(), true);
   assert.ok(Math.abs((await tamanhoCorpo()) - base) < 0.5);
 });
+
+test('tela: matemática nos títulos, indicadores e sugestões preserva o código literal', async () => {
+  const original = await page.evaluate(async () => {
+    const { editor } = await import('/src/lib/state/editor.svelte.ts');
+    const slide = editor.slides[0];
+    const antes = { titulo: editor.title, categoria: slide.category };
+    editor.title = 'Energia $E$';
+    slide.category = 'Cinemática $v_0$';
+    slide.blocks.push(
+      { id: 'medida', type: 'indicador', data: { valor: '$v_0$', unidade: '$m/s$', legenda: 'Rapidez' } },
+      { id: 'fonte-literal', type: 'codigo', data: { titulo: 'Variável $x$', linguagem: 'python', codigo: 'print("$x$")' } },
+    );
+    return antes;
+  });
+  try {
+    await page.locator('.material-title-preview .latex-math').waitFor();
+    const titulo = page.getByRole('textbox', { name: 'Título do material' });
+    await titulo.focus();
+    assert.equal(await titulo.inputValue(), 'Energia $E$');
+    await titulo.blur();
+    await page.locator('.material-section-meta .latex-math').waitFor();
+    assert.equal(await page.locator('[data-sync-block="medida"] .latex-math').count(), 2);
+    const codigo = page.locator('[data-sync-block="fonte-literal"]');
+    await codigo.locator('.material-slide-input-sub .latex-math').waitFor();
+    assert.equal(await codigo.locator('pre').textContent(), 'print("$x$")');
+    await page.getByRole('tab', { name: 'Por slide' }).click();
+    await page.locator('.material-slide-pager .latex-math').waitFor();
+    await page.getByRole('tab', { name: 'Exercícios' }).click();
+    await page.getByRole('button', { name: 'Exercícios sugeridos' }).click();
+    await page.locator('.template .latex-math').first().waitFor();
+    await page.getByRole('tab', { name: 'Slide', exact: true }).click();
+    await page.getByRole('tab', { name: 'Documento' }).click();
+  } finally {
+    await page.evaluate(async ({ titulo, categoria }) => {
+      const { editor } = await import('/src/lib/state/editor.svelte.ts');
+      editor.title = titulo;
+      const slide = editor.slides[0];
+      slide.category = categoria;
+      slide.blocks = slide.blocks.filter(b => !['medida', 'fonte-literal'].includes(b.id));
+    }, original);
+  }
+});
+
+test(
+  'material por slide preserva a prática e abre a calculadora de produto matricial',
+  { timeout: 60000 },
+  async () => {
+    await page.getByRole('tab', { name: 'Por slide' }).click();
+    const abas = page.locator('.material-abas');
+    assert.deepEqual(await abas.getByRole('tab').allTextContents().then((itens) => itens.map((s) => s.trim())), ['Slide', 'Exercícios']);
+    await abas.getByRole('tab', { name: 'Exercícios' }).click();
+    await page.getByRole('button', { name: /Novo exercício/ }).click();
+    const campo = page.getByLabel('Enunciado do exercício 1');
+    await campo.focus();
+    await page.keyboard.insertText('Calcule o produto AB.');
+    await campo.blur();
+    const enunciado = page.locator('.exercise-list .exercise-text').first();
+    await enunciado.waitFor();
+    for (const width of [1280, 2200]) {
+      await page.setViewportSize({ width, height: 900 });
+      const proporcao = await enunciado.evaluate((el) => el.clientWidth / el.closest('li').clientWidth);
+      assert.ok(proporcao > 0.85, `Enunciado ocupa apenas ${proporcao * 100}% do exercício`);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const painel = page.locator('#mat-painel');
+    await painel.getByRole('button', { name: /Gabarito/ }).click();
+    await painel.getByLabel('Resposta 1').click();
+    await page.keyboard.type('Gabarito reservado');
+    await painel.getByRole('button', { name: 'Duplicar exercício' }).click();
+    const itens = painel.locator('.exercise-list > li');
+    assert.equal(await itens.count(), 2);
+    await page.keyboard.insertText(' Segunda questão.');
+    await itens.last().getByRole('button', { name: 'Mover para cima' }).click();
+    assert.ok((await material()).filter(n=>n.cat==='exercicio')[0].texto.endsWith('Segunda questão.'));
+    await itens.first().getByRole('button', { name: 'Excluir exercício' }).click();
+    await itens.first().getByRole('button', { name: 'Excluir', exact: true }).click();
+    assert.equal((await material()).filter(n=>n.cat==='solucao').length, 1);
+    await painel.getByRole('button', { name: 'Ver como aluno' }).click();
+    assert.equal(await painel.getByRole('textbox').count(), 0);
+    await page.evaluate(async () => {
+      const { editor } = await import('/src/lib/state/editor.svelte.ts');
+      const id = editor.slides[0].id;
+      editor.escreverMaterial(id, String.raw`Produto $\begin{bmatrix}1&2\end{bmatrix}\cdot\begin{bmatrix}3\\4\end{bmatrix}$`);
+    });
+    const notas = await material();
+    assert.ok(notas.some((n) => n.cat === 'exercicio' && n.texto === 'Calcule o produto AB.'));
+    assert.ok(notas.some((n) => n.cat === 'solucao' && n.texto === 'Gabarito reservado'));
+    assert.ok(!(await page.locator('#mat-painel').textContent()).includes('Gabarito reservado'));
+    await page.locator('.material-prose-row [data-equacao-latex]').first().hover();
+    await page.locator('.acoes-formula').getByRole('button', { name: 'Calcular', exact: true }).click();
+    await page.locator('[data-produto-matricial]').waitFor();
+    assert.equal(JSON.stringify(await material()), JSON.stringify(notas));
+  },
+);
