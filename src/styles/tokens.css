@@ -69,14 +69,15 @@
   --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
 
   /* ── Escala tipográfica do trabalho do editor (chrome de UI) ─────────── */
-  --font-size-2xs: 11px;
-  --font-size-xs: 11px;
-  --font-size-sm: 12px;
-  --font-size-md: 12px;
-  --font-size-lg: 13px;
+  --font-size-2xs: calc(11px * var(--escala-fonte-ui, 1));
+  --font-size-xs: calc(11px * var(--escala-fonte-ui, 1));
+  --font-size-sm: calc(12px * var(--escala-fonte-ui, 1));
+  --font-size-md: calc(12px * var(--escala-fonte-ui, 1));
+  --font-size-lg: calc(13px * var(--escala-fonte-ui, 1));
 
   /* ── Layout do editor ────────────────────────────────────────────────── */
-  --editor-header-height: 60px;
+  --editor-header-size: 56px;
+  --editor-header-height: var(--editor-header-size);
 
   /* ── Raios ───────────────────────────────────────────────────────────── */
   --radius-2xs: 2px;
@@ -334,22 +335,20 @@ html[data-theme='dark'] {
 /* ── Escala de interface do editor em telas grandes (1440p / 4K) ─────────── */
 @media (min-width: 1600px) {
   :root {
-    --font-size-2xs: 12px;
-    --font-size-xs: 12px;
-    --font-size-sm: 13px;
-    --font-size-md: 14px;
-    --font-size-lg: 15px;
-    --editor-header-height: 64px;
+    --font-size-2xs: calc(12px * var(--escala-fonte-ui, 1));
+    --font-size-xs: calc(12px * var(--escala-fonte-ui, 1));
+    --font-size-sm: calc(13px * var(--escala-fonte-ui, 1));
+    --font-size-md: calc(14px * var(--escala-fonte-ui, 1));
+    --font-size-lg: calc(15px * var(--escala-fonte-ui, 1));
   }
 }
 
 @media (min-width: 2200px) {
   :root {
-    --font-size-2xs: 13px;
-    --font-size-xs: 13px;
-    --font-size-sm: 14px;
-    --font-size-md: 15px;
-    --font-size-lg: 16px;
-    --editor-header-height: 68px;
+    --font-size-2xs: calc(13px * var(--escala-fonte-ui, 1));
+    --font-size-xs: calc(13px * var(--escala-fonte-ui, 1));
+    --font-size-sm: calc(14px * var(--escala-fonte-ui, 1));
+    --font-size-md: calc(15px * var(--escala-fonte-ui, 1));
+    --font-size-lg: calc(16px * var(--escala-fonte-ui, 1));
   }
 }

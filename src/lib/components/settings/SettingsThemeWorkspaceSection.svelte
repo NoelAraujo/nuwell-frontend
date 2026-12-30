@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fonteInterface } from '../../state/fonteInterface.svelte';
   import { autossave } from '../../projetos/autossave.svelte';
   import { accent } from '../../state/accent.svelte';
   import { editor } from '../../state/editor.svelte';
@@ -81,6 +82,24 @@
         </span>
       </button>
     </div>
+  </fieldset>
+  <fieldset class="settings-subsection">
+    <legend>Interface</legend>
+    <SettingsSlider
+      id="global-font-scale"
+      label={idioma.atual === 'pt-BR' ? 'Tamanho da fonte da interface' : 'Interface font size'}
+      help={idioma.atual === 'pt-BR'
+        ? 'Ajusta a interface e o Material do aluno. Em 100%, acompanha a resolução da tela. Os slides projetados mantêm o tamanho original.'
+        : 'Adjusts the interface and student material. At 100%, sizing follows the screen resolution. Projected slides keep their original size.'}
+      min={fonteInterface.minimo}
+      max={fonteInterface.maximo}
+      step={5}
+      value={fonteInterface.percentual}
+      format={(valor) => valor + '%'}
+      oninput={(valor) => fonteInterface.aplicar(valor)}
+      onreset={() => fonteInterface.aplicar(100)}
+      resetLabel={idioma.atual === 'pt-BR' ? 'Automático' : 'Automatic'}
+    />
   </fieldset>
   <fieldset class="settings-subsection">
     <legend>{t('settings.accent')}</legend>

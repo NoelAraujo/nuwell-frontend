@@ -13,7 +13,7 @@ dialog.janela-flutuante.global-settings .janela-alca {
   color: var(--ink);
 }
 dialog.janela-flutuante.global-settings .janela-titulo {
-  font-size: 14px;
+  font-size: calc(14px * var(--escala-fonte-ui, 1));
   font-weight: 700;
 }
 dialog.janela-flutuante.global-settings .janela-acoes {
@@ -192,7 +192,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
   padding: 4px 10px;
   margin-bottom: 0;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--font-size-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -215,7 +215,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
   border-radius: 8px;
   background: transparent;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--font-size-lg);
   font-weight: 500;
   line-height: 1.2;
   text-align: start;
@@ -229,7 +229,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
 .global-settings .settings-nav-count {
   flex: 0 0 auto;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 10.5px;
+  font-size: var(--font-size-xs);
   color: var(--muted);
 }
 .global-settings .settings-nav-item:hover:not(:disabled) {
@@ -297,7 +297,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
 }
 .global-settings .settings-section-heading h3 {
   color: var(--ink);
-  font-size: 16px;
+  font-size: calc(16px * var(--escala-fonte-ui, 1));
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.015em;
@@ -305,7 +305,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
 .global-settings .settings-section-heading p {
   margin-top: 3px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--font-size-sm);
   line-height: 1.45;
 }
 .global-settings .appearance-panel > .settings-section-heading h3 {
@@ -536,7 +536,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
   min-height: 32px;
   padding: 6px 12px;
   border-radius: 6px;
-  font-size: 12.5px;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -589,7 +589,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
   border-radius: 6px;
   background: var(--ink);
   color: var(--panel);
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
@@ -607,7 +607,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
 }
 .global-settings .settings-card-help {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-size-sm);
   line-height: 1.4;
 }
 .global-settings .timer-mode-choices {
@@ -669,7 +669,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
   margin: 0 0 4px;
   padding: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -732,7 +732,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
 }
 .global-settings .timer-countdown-row output {
   color: var(--ink);
-  font-size: 17px;
+  font-size: calc(17px * var(--escala-fonte-ui, 1));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.03em;
@@ -757,7 +757,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
   min-width: 0;
 }
 .composition-settings .settings-slider-row label {
-  font-size: 12.5px;
+  font-size: var(--font-size-sm);
   font-weight: 600;
   color: var(--ink);
 }
@@ -768,7 +768,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
   align-items: center;
   gap: 8px;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--font-size-lg);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -1088,7 +1088,7 @@ dialog.janela-flutuante.global-settings .janela-conteudo {
     min-height: 42px;
   }
   .global-settings .settings-section-heading h3 {
-    font-size: 19px;
+    font-size: calc(19px * var(--escala-fonte-ui, 1));
   }
   .global-settings .timer-end-time-row input {
     width: 100%;

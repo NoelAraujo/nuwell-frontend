@@ -477,6 +477,12 @@ export function buildSearchIndex({
       target: 'global-theme-light',
       terms: 'tema theme claro escuro light dark aparência',
     },
+    {
+      section: 'theme',
+      label: language === 'pt-BR' ? 'Tamanho da fonte da interface' : 'Interface font size',
+      target: 'global-font-scale',
+      terms: 'fonte tamanho letras texto escala interface resolução font size scale',
+    },
     ...ACENTO_OPCOES.map((opcao) => ({
       section: 'theme' as Section,
       label: language === 'pt-BR' ? opcao.rotulo : t(`accent.${opcao.value}`),
