@@ -7,6 +7,14 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
+# Alguns atalhos abrem o script sem carregar o perfil do shell, então o Node
+# instalado pelo nvm pode não estar no PATH. Prefira a versão do projeto.
+if [ -s "${NVM_DIR:-$HOME/.nvm}/nvm.sh" ]; then
+  # shellcheck disable=SC1090
+  . "${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+  nvm use --silent >/dev/null 2>&1 || true
+fi
+
 PORT="${PORT:-5190}"
 URL="http://127.0.0.1:${PORT}/"
 
