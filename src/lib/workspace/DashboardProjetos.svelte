@@ -285,6 +285,15 @@
   function menuDaApresentacao(deck: WorkspacePresentation): CtxItem[] {
     return [
       {
+        id: 'open-new-tab',
+        label: txt('Abrir em nova aba', 'Open in new tab'),
+        action: () => {
+          const url = new URL('/', window.location.origin);
+          url.searchParams.set('projeto', deck.id);
+          window.open(url, '_blank', 'noopener,noreferrer');
+        },
+      },
+      {
         id: 'open',
         label: txt('Abrir no editor', 'Open in editor'),
         kbd: 'Enter',
