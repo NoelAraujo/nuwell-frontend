@@ -7,17 +7,26 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { armazenamentoDeSessao, armazenamentoLocal } from '../windows/armazenamento';
 import { aplicarPreferencia } from './preferencias';
+import { paraNDJSON } from '../deck/ndjson';
 import { idioma } from '../state/idioma.svelte';
 import { editor } from '../state/editor.svelte';
 import { janela } from '../windows/janelas.svelte';
 import { apresentacaoAberta, aplicarMudancas, Edicao, prepararEdicao } from './aplicar';
 import { montarPedido, OPCOES_PADRAO, type Opcoes, LIMITE_DO_PEDIDO } from './opcoes';
 import { lerTermometro } from './termometro';
+import {
+  compactarConferencia,
+  conferir,
+  extrair,
+  instantaneo,
+  lerConferenciaSalva,
+  type Conferencia,
+} from './conferenciaSympy';
 
-export type Provedor = 'local' | 'openrouter' | 'deepseek';
+export type Provedor = 'local' | 'strata' | 'openrouter' | 'deepseek';
 export type Etapa = 'entendendo' | 'lendo' | 'preparando' | 'aplicando' | 'conferindo';
 export type SituacaoDoSlide = 'analisando' | 'alterado' | 'igual' | 'falhou';
-export interface Destino { provedor: Provedor; porta: number; chaves: Record<Exclude<Provedor, 'local'>, boolean> }
+export interface Destino { provedor: Provedor; porta: number; chaves: Record<Exclude<Provedor, 'local' | 'strata'>, boolean> }
 export type Conexao = 'verificando' | 'sem-harness' | 'sem-ollama' | 'sem-modelo' | 'pronto';
 export interface Modelo { nome: string; tamanho?: number; ferramentas: boolean; pensa: boolean }
 export interface ResumoDaAula {
@@ -149,11 +158,17 @@ function lerOpcoes(): Opcoes {
   return opcoes as unknown as Opcoes;
 }
 
-/** Só o texto do que foi dito: nada de propostas, slides ou passos. */
+/** Só o texto do que foi dito, mais o resultado local da conferência. */
+export interface FalaGuardada {
+  p: string;
+  r: string;
+  id?: number;
+  c?: Conferencia;
+}
 export interface Conversa {
   id: string;
   data: number;
-  falas: { p: string; r: string }[];
+  falas: FalaGuardada[];
 }
 interface Guardadas {
   /** Vazio: a pessoa abriu uma conversa nova e ainda não falou nada. */
@@ -167,8 +182,19 @@ function lerConversas(): Record<string, Guardadas> {
     Object.entries(lido as Record<string, Partial<Guardadas> | null>).flatMap(([projeto, g]) => {
       if (!g || !Array.isArray(g.lista)) return [];
       const lista = g.lista
-        .filter((c) => typeof c?.id === 'string' && typeof c.data === 'number' && Array.isArray(c.falas))
-        .map((c) => ({ ...c, falas: c.falas.filter((f) => typeof f?.p === 'string' && typeof f.r === 'string') }))
+        .filter((c) => typeof c?.id === 'string' && typeof c?.data === 'number' && Array.isArray(c?.falas))
+        .map((c) => {
+          const falas: FalaGuardada[] = [];
+          for (const bruta of c.falas as unknown[]) {
+            if (!bruta || typeof bruta !== 'object') continue;
+            const f = bruta as Partial<FalaGuardada>;
+            if (typeof f.p !== 'string' || typeof f.r !== 'string') continue;
+            const id = typeof f.id === 'number' && Number.isInteger(f.id) && f.id > 0 ? f.id : undefined;
+            const conferencia = lerConferenciaSalva(f.c);
+            falas.push({ p: f.p, r: f.r, ...(id !== undefined ? { id } : {}), ...(conferencia ? { c: conferencia } : {}) });
+          }
+          return { id: c.id, data: c.data, falas };
+        })
         .filter((c) => c.falas.length);
       return [[projeto, { atual: typeof g.atual === 'string' ? g.atual : '', lista }]];
     }),
@@ -193,6 +219,8 @@ export interface Turno {
   mudou: boolean;
   /** Veio de uma conversa guardada: só o texto, sem desfazer nem aplicar. */
   guardado?: boolean;
+  /** Resultado da conferência algébrica local, exibido e restaurado com o turno. */
+  conferencia?: Conferencia;
 }
 
 /** O andamento de UMA apresentação. Cada uma tem a sua execução e a sua conexão. */
@@ -243,6 +271,7 @@ function emBase64(arquivo: File): Promise<string> {
 }
 
 class Assistente {
+  exportar?: (formato: 'html' | 'pdf') => Promise<boolean>;
   /** PDF de uma aula a converter em slides; vai junto do próximo envio. */
   pdf = $state.raw<File | null>(null);
   /** `fiel` repete a montagem do professor; `melhorado` reorganiza o slide; `guiada` reescreve a aula, um passo por clique. */
@@ -265,6 +294,8 @@ class Assistente {
   pedido = $state('');
   opcoes = $state<Opcoes>(lerOpcoes());
   #guardadas = $state.raw<Record<string, Guardadas>>(lerConversas());
+  #antesDaConferencia = new WeakMap<Execucao, Map<string, string> | null>();
+  #conferenciaIniciada = new WeakSet<Execucao>();
   enviando = $state(false);
   #turno = 0;
   #temporizador: ReturnType<typeof setTimeout> | undefined;
@@ -335,9 +366,22 @@ class Assistente {
 
   #mostrar(sessao: Sessao, conversa: Conversa) {
     sessao.conversa = conversa.id;
-    sessao.turnos = conversa.falas.map(({ p, r }) => ({
-      id: ++this.#turno, pergunta: p, execucao: null, fala: r, mudou: false, guardado: true,
-    }));
+    const usados: number[] = [];
+    sessao.turnos = conversa.falas.map((f) => {
+      let id = f.id && f.id > 0 && !usados.includes(f.id) ? f.id : 0;
+      if (!id) id = ++this.#turno;
+      if (id > this.#turno) this.#turno = id;
+      usados.push(id);
+      return {
+        id,
+        pergunta: f.p,
+        execucao: null,
+        fala: f.r,
+        mudou: false,
+        guardado: true,
+        ...(f.c ? { conferencia: f.c } : {}),
+      };
+    });
   }
 
   #gravarConversas(projeto: string, guardadas: Guardadas) {
@@ -349,9 +393,12 @@ class Assistente {
 
   #guardar(sessao: Sessao) {
     if (!sessao.turnos.length) return;
-    const falas = sessao.turnos
-      .slice(-MAX_FALAS)
-      .map((t) => ({ p: t.pergunta.slice(0, MAX_TEXTO), r: respostaDe(t).slice(0, MAX_TEXTO) }));
+    const falas: FalaGuardada[] = sessao.turnos.slice(-MAX_FALAS).map((t) => ({
+      p: t.pergunta.slice(0, MAX_TEXTO),
+      r: respostaDe(t).slice(0, MAX_TEXTO),
+      id: t.id,
+      ...(t.conferencia && t.conferencia.fase !== 'conferindo' ? { c: compactarConferencia(t.conferencia) } : {}),
+    }));
     const outras = (this.#guardadas[sessao.id]?.lista ?? []).filter((c) => c.id !== sessao.conversa);
     this.#gravarConversas(sessao.id, {
       atual: sessao.conversa,
@@ -492,6 +539,21 @@ class Assistente {
       this.pedido = '';
       return true;
     };
+    const baixar = /^(?:por favor,? )?(?:exporte|exportar|baixe|baixar|salve|salvar|gere|gerar) (?:(?:a |o |os )?(?:apresentacao|aula|slides|projeto|arquivo) )?(?:(?:em|como|para|um|o) )?(pdf|html)$/.exec(f);
+    if (baixar) {
+      const formato = baixar[1] === 'pdf' ? 'pdf' : 'html';
+      this.enviando = true;
+      try {
+        if (await this.exportar?.(formato)) {
+          return responder(`Iniciei a exportação em ${formato.toUpperCase()}.`);
+        }
+        return responder('Não consegui exportar. Verifique se há slides visíveis e tente novamente.');
+      } catch {
+        return responder('Falha na exportação. Tente pelo menu Arquivo.');
+      } finally {
+        this.enviando = false;
+      }
+    }
     // O idioma dos menus é preferência do editor, não da apresentação: a tela troca sozinha.
     // Só uma ordem curta e que não fale do conteúdo: "uma aula sobre um programa, em inglês" é um pedido.
     const sobreConteudo = f.length > 80 || /\b(slide|aula|apresentacao|bloco|sobre|texto|conteudo)\b/.test(f);
@@ -524,7 +586,7 @@ class Assistente {
     if (!pdf && (await this.#semModelo(sessao, digitado))) return;
     if (!modelo) return;
     const falado = digitado;
-    const f = semAcento(digitado);
+    const f = semAcento(digitado.replace(/["“][^"”]*["”]/g, ' '));
     // "Faça o mesmo no próximo": repete o último pedido que mudou a apresentação, no slide citado.
     // "Igual" no meio de uma frase ("um título igual ao do livro") não repete nada.
     const repetir = /\b(faca|faz|fazer|repita|repete) (o mesmo|a mesma coisa|igual)\b(?! (a|ao|aos|as|que)\b)|^((agora|e|tambem) )*(o mesmo|a mesma coisa)\b/.test(f);
@@ -535,7 +597,8 @@ class Assistente {
       ? Number(citado[1]) - 1
       : /\bproximo\b/.test(f) ? editor.active + 1 : /\b(slide anterior|no anterior)\b/.test(f) ? editor.active - 1 : -1;
     if (alvo >= 0 && alvo < editor.slides.length) editor.selectSlide(alvo);
-    const todos = !pdf && editor.slides.length > 1 && /\b(todos os slides|todos os outros|nos outros slides|em todos(?! os\b)|na apresentacao (toda|inteira))\b/.test(f);
+    const criarSerie = /\b(?:crie|criar|gere|gerar|monte|faca) (?:\d+|doze|todos os) slides\b/.test(f);
+    const todos = !pdf && !criarSerie && editor.slides.length > 1 && /\b(todos os slides|todos os outros|nos outros slides|em todos(?! os\b)|na apresentacao (toda|inteira))\b/.test(f);
     if (repetir && anterior) {
       digitado = anterior.pergunta.replace(/\b(n[oe] )?slide \d+\b/gi, '').trim();
     }
@@ -562,6 +625,14 @@ class Assistente {
     try {
       sessao.falhaAoAplicar = '';
       await prepararEdicao(sessao.edicao, chamarHarness);
+      let conferenciaAntes: Map<string, string> | null | undefined;
+      if (this.opcoes.conferirContas) {
+        try {
+          conferenciaAntes = sessao.edicao.base ? instantaneo(paraNDJSON(sessao.edicao.base)) : null;
+        } catch {
+          conferenciaAntes = null;
+        }
+      }
       const { id } = await chamarHarness<{ id: string }>('/execucoes', {
         ...corpo,
         ...(pdf ? { pedido: digitado.slice(0, LIMITE_DO_PEDIDO), pdf: await emBase64(pdf), modo_pdf: this.modoPdf } : {}),
@@ -569,7 +640,7 @@ class Assistente {
         historico: historicoDe(sessao.turnos),
         termometro: lerTermometro(),
       });
-      this.#acompanhar(sessao, id);
+      this.#acompanhar(sessao, id, conferenciaAntes);
       if (sessao.execucao) sessao.execucao.pergunta = digitado;
       sessao.turnos.push({ id: ++this.#turno, pergunta: falado, execucao: sessao.execucao, fala: '', mudou: false });
       this.pedido = '';
@@ -660,16 +731,21 @@ class Assistente {
     sessao.edicao.esquecer(); // nada de reaplicar o que a pessoa acabou de desfazer
   }
 
-  #acompanhar(sessao: Sessao, id: string) {
+  #acompanhar(sessao: Sessao, id: string, conferenciaAntes?: Map<string, string> | null) {
     sessao.fonte?.close();
     clearTimeout(sessao.religar);
     sessao.falhas = 0;
-    sessao.execucao = {
+    const execucao: Execucao = {
       id, seq: 0, fim: null, mensagem: '', pedido: '', modelo: '', passos: [],
       atividade: { tipo: 'esperando' }, inicio: Date.now(), ultimo: Date.now(), duracao: 0,
       caiu: false, cancelando: false, falhaAoCancelar: false,
       etapa: null, tokens: 0, slides: [], slide: 0, pergunta: '', propostas: [], dialogo: false,
     };
+    sessao.execucao = execucao;
+    // `sessao.execucao` é o proxy reativo; o restante do fluxo recebe esse proxy.
+    if (conferenciaAntes !== undefined && sessao.execucao) {
+      this.#antesDaConferencia.set(sessao.execucao, conferenciaAntes);
+    }
     armazenamentoDeSessao().gravar(CHAVE_RODANDO, id);
     this.#conectar(sessao, id);
   }
@@ -770,6 +846,20 @@ class Assistente {
       case 'tokens':
         execucao.tokens = Number(evento.total);
         break;
+      case 'etapa_plano': {
+        const n = Number(evento.indice);
+        const total = Number(evento.total);
+        if (execucao.slides.length !== total) execucao.slides = Array<null>(total).fill(null);
+        execucao.slide = n;
+        if (evento.situacao === 'executando') {
+          execucao.passos = [];
+          execucao.slides[n - 1] = 'analisando';
+          execucao.atividade = { tipo: 'carregando' };
+        } else {
+          execucao.slides[n - 1] = evento.situacao === 'concluido' ? 'alterado' : 'falhou';
+        }
+        break;
+      }
       case 'slide': {
         const n = Number(evento.slide);
         if (execucao.slides.length !== Number(evento.de)) execucao.slides = Array<null>(Number(evento.de)).fill(null);
@@ -807,10 +897,117 @@ class Assistente {
     if (sessao.turnos.some((t) => t.execucao === execucao)) this.#guardar(sessao);
     if (!this.algumaRodando) armazenamentoDeSessao().remover(CHAVE_RODANDO);
     this.#aplicar(sessao);
-    if (fim === 'concluido' && this.ajustes.aplicarAutomatico && execucao.propostas.length && sessao.edicao.aberta) {
-      void this.aplicarProposta();
+    const turno = sessao.turnos.find((t) => t.execucao === execucao);
+    const autoAplicar =
+      fim === 'concluido' && this.ajustes.aplicarAutomatico && execucao.propostas.length > 0 && sessao.edicao.aberta;
+    const aplicacao = (autoAplicar ? this.aplicarProposta() : Promise.resolve()).catch(() => {});
+    if (turno && this.#antesDaConferencia.has(execucao)) {
+      void this.#iniciarConferencia(sessao, execucao, turno, sessao.conversa, aplicacao);
     }
     void this.consultar();
+  }
+
+  async #iniciarConferencia(
+    sessao: Sessao,
+    execucao: Execucao,
+    turno: Turno,
+    conversaId: string,
+    aplicacao: Promise<void>,
+  ): Promise<void> {
+    const turnoId = turno.id;
+    try {
+      if (this.#conferenciaIniciada.has(execucao)) return;
+      this.#conferenciaIniciada.add(execucao);
+      if (execucao.dialogo) return;
+      const antes = this.#antesDaConferencia.get(execucao);
+      if (antes === undefined) return;
+      if (antes === null) {
+        this.#anotarConferencia(sessao, conversaId, turnoId, { fase: 'indisponivel', itens: [] });
+        return;
+      }
+      if (sessao.conversa === conversaId) {
+        const atual = sessao.turnos.find((t) => t.id === turnoId);
+        if (atual) atual.conferencia = { fase: 'conferindo', itens: [] };
+      }
+      await aplicacao;
+      await sessao.fila;
+      if (this.#outraExecucao(sessao, execucao)) {
+        this.#anotarConferencia(sessao, conversaId, turnoId, {
+          fase: 'indisponivel',
+          itens: [],
+          problema: 'outra-execucao',
+        });
+        return;
+      }
+      const { ndjson } = await chamarHarness<{ ndjson: string }>(`/aula?sessao=${encodeURIComponent(sessao.id)}`);
+      if (this.#outraExecucao(sessao, execucao)) {
+        this.#anotarConferencia(sessao, conversaId, turnoId, {
+          fase: 'indisponivel',
+          itens: [],
+          problema: 'outra-execucao',
+        });
+        return;
+      }
+      const extracao = extrair(ndjson, antes);
+      if (!extracao.itens.length) {
+        this.#anotarConferencia(sessao, conversaId, turnoId, { fase: 'sem-itens', itens: [] });
+        return;
+      }
+      const resultado = await conferir(extracao.itens);
+      const falhou = resultado.problema === 'motor' && resultado.itens.every((item) => item.estado === 'não verificado');
+      this.#anotarConferencia(sessao, conversaId, turnoId, {
+        fase: falhou ? 'falhou' : 'concluida',
+        itens: resultado.itens,
+        ...(resultado.problema ? { problema: resultado.problema } : {}),
+        ...(extracao.truncada ? { truncada: true } : {}),
+      });
+    } catch {
+      this.#anotarConferencia(sessao, conversaId, turnoId, { fase: 'falhou', itens: [], problema: 'desconhecido' });
+    }
+  }
+
+  #outraExecucao(sessao: Sessao, execucao: Execucao): boolean {
+    return Boolean(sessao.execucao && sessao.execucao.id !== execucao.id);
+  }
+
+  #anotarConferencia(sessao: Sessao, conversaId: string, turnoId: number, conferencia: Conferencia): void {
+    let salvou = false;
+    if (sessao.conversa === conversaId) {
+      const turno = sessao.turnos.find((t) => t.id === turnoId);
+      if (turno) {
+        turno.conferencia = conferencia;
+        salvou = true;
+        try {
+          this.#guardar(sessao);
+        } catch {
+          /* memória cheia: o resultado continua na tela e na próxima gravação tenta de novo */
+        }
+      }
+    }
+    if (!salvou) {
+      try {
+        this.#atualizarFalaGuardada(sessao.id, conversaId, turnoId, conferencia);
+      } catch {
+        /* memória cheia: não há o que fazer além de manter a conversa atual */
+      }
+    }
+  }
+
+  #atualizarFalaGuardada(projeto: string, conversaId: string, turnoId: number, conferencia: Conferencia): void {
+    const guardadas = this.#guardadas[projeto];
+    if (!guardadas) return;
+    let mudou = false;
+    const lista = guardadas.lista.map((c) => {
+      if (c.id !== conversaId) return c;
+      const falas = c.falas.map((f) => {
+        if (f.id !== turnoId) return f;
+        mudou = true;
+        return { ...f, c: compactarConferencia(conferencia) };
+      });
+      return { ...c, falas };
+    });
+    if (!mudou) return;
+    this.#gravarConversas(projeto, { ...guardadas, lista });
   }
 }
 

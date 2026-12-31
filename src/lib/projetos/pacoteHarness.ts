@@ -24,7 +24,7 @@ Como usar com o seu projeto (inclusive com o site hospedado online):
 
 Dicas dentro do REPL:
 - /ajuda     lista todos os comandos
-- /provedor  troca entre local (Ollama), openrouter e deepseek
+- /provedor  troca entre local (Ollama), strata, openrouter e deepseek
 - /slide N   foca em um slide específico (ou /slide todos)
 - /diff      mostra o que mudou no último turno
 - /desfazer  reverte a última alteração

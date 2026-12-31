@@ -115,7 +115,7 @@ start_redis() {
 
   local antigo
   antigo="$(pid_de "$REDIS_PID_FILE")"
-  if pid_vivo "$antigo" && parece_redis "$antigo"; then
+  if [[ -z "${SEM_ENCERRAR_PID_ANTIGO:-}" ]] && pid_vivo "$antigo" && parece_redis "$antigo"; then
     encerrar "$antigo"
     sleep 0.2
   fi
@@ -165,7 +165,7 @@ start_backend() {
 
   local antigo
   antigo="$(pid_de "$BACKEND_PID_FILE")"
-  if pid_vivo "$antigo" && parece_backend "$antigo"; then
+  if [[ -z "${SEM_ENCERRAR_PID_ANTIGO:-}" ]] && pid_vivo "$antigo" && parece_backend "$antigo"; then
     encerrar "$antigo"
     sleep 0.2
   fi
@@ -389,6 +389,7 @@ show_status() {
 
 case "${1:-start}" in
   start) start ;;
+  start-backend) SEM_ENCERRAR_PID_ANTIGO=1; start_redis; start_backend ;;
   stop) stop ;;
   restart) stop; start ;;
   status) show_status ;;

@@ -49,4 +49,10 @@
   --layer-artigo-3: 3;
   --layer-artigo-4: 4;
   --layer-artigo-5: 5;
+  /* Locais ao modo material do aluno: paginação, busca e ações de fórmula. */
+  --layer-material-pager: 5;
+  --layer-material-find: 20;
+  --layer-material-formula-actions: 1000;
+  /* Local ao view transition do slide do editor (nome nuwell-slide). */
+  --layer-view-transition-slide: 1;
 }

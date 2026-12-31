@@ -48,6 +48,12 @@ instalados em `node_modules/`, com as lacunas marcadas como **não verificado**.
   do TikZ. Permanecem como **não verificados** apenas os itens de licença
   individual das fontes CM/Euler, os 30 TeX sem cabeçalho e a cobertura do
   `core.dump.gz`/`tex.wasm.gz`.
+- **Atualização 2026-12-30:** `public/sympy-verificacao/` (Pyodide 0.27.7,
+  SymPy 1.13.3, mpmath 1.3.0) foi incluído com MPL-2.0 (Pyodide), BSD-3-Clause
+  (SymPy e mpmath), PSF (CPython embutido) e MIT (Emscripten). Licenças, hashes
+  e origem estão em `public/sympy-verificacao/VERSAO.md`, e os avisos entraram
+  no `THIRD-PARTY-NOTICES.md` gerado. CPython/PSF e Emscripten/MIT não têm
+  texto local dedicado.
 
 Modelos 3D do bloco Movimento (um deles CC BY 4.0, com crédito obrigatório): ver [MODELOS-3D.md](MODELOS-3D.md).
 
@@ -240,8 +246,9 @@ Notas:
 
 ## 4. `public/`
 
-`public/` tem 455 arquivos: 12 em `decoders/`, 27 em `figure-studio/` e 416 em
-`vendor/` (todos em `vendor/tikzjax/`).
+Nesta seção, os diretórios inventariados somam 455 arquivos: 12 em `decoders/`,
+27 em `figure-studio/` e 416 em `vendor/` (todos em `vendor/tikzjax/`). A
+pasta `sympy-verificacao/` tem 13 arquivos (ver 4.5).
 
 ### 4.1 `public/decoders/` (12 arquivos)
 
@@ -331,6 +338,43 @@ pacote npm é a única referência.
 Não há outros modelos, fontes ou imagens em `public/` além dos itens acima e dos
 decodificadores `.wasm` (que não são modelos).
 
+### 4.5 `public/sympy-verificacao/` (13 arquivos)
+
+| componente | origem | autor | licença | arquivo de licença presente? | compatibilidade/risco | ação |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pyodide.js`, `pyodide.asm.js`, `pyodide.asm.wasm`, `python_stdlib.zip`, `pyodide-lock.json` | Pyodide 0.27.7 (release oficial); CPython 3.12.7, ABI 2024_0, Emscripten 3.1.58 | Projeto Pyodide / CPython / Emscripten | MPL-2.0 (Pyodide), PSF (CPython embutido), MIT (Emscripten) | sim para Pyodide: `LICENSE-PYODIDE.txt`; PSF e Emscripten/MIT sem texto local dedicado | MPL-2.0 é copyleft fraco por arquivo; PSF e MIT são permissivas | manter avisos e o fonte dos arquivos MPL; conferir os hashes |
+| `sympy-1.13.3-py3-none-any.whl` | SymPy 1.13.3, pacote fixado no repositório do Pyodide; SHA-256 no `pyodide-lock.json` | SymPy Development Team e outros | BSD-3-Clause | sim: `LICENSE-SYMPY.txt`, extraído de `sympy-1.13.3.dist-info/LICENSE` | permissiva; o texto inclui avisos adicionais (Diofant, PyDy, latex2sympy, multipledispatch) | manter o texto integral e o hash |
+| `mpmath-1.3.0-py3-none-any.whl` | mpmath 1.3.0, pacote fixado no repositório do Pyodide; SHA-256 no `pyodide-lock.json` | Fredrik Johansson e colaboradores | BSD-3-Clause | sim: `LICENSE-MPMATH.txt`, extraído de `mpmath-1.3.0.dist-info/LICENSE` | permissiva | manter o texto e o hash |
+| `worker.js`, `motor.py` | código do projeto | Nuwell | AGPL-3.0-or-later (licença do projeto) | não se aplica | carregam o Pyodide localmente e executam a conferência restrita; não são terceiros | manter os hashes em `VERSAO.md` |
+| `LICENSE-PYODIDE.txt`, `LICENSE-SYMPY.txt`, `LICENSE-MPMATH.txt` | textos de licença | — | MPL-2.0 / BSD-3-Clause | sim | — | manter junto dos arquivos |
+| `VERSAO.md` | inventário local | Nuwell | — | — | registra versões, origem, licenças e SHA-256 | manter ao atualizar |
+
+Os nove arquivos de execução (os cinco do Pyodide, os dois wheels, `worker.js` e
+`motor.py`) somam 18.393.876 bytes (≈ 17,5 MiB). `pyodide-lock.json` fixa
+Pyodide 0.27.7, CPython 3.12.7, ABI 2024_0, plataforma `emscripten_3_1_58` e o
+SHA-256 de SymPy e mpmath; os hashes locais dos wheels conferem (2026-12-30).
+`VERSAO.md` registra origem, data da cópia, consumo local e os SHA-256 dos nove
+arquivos de execução e dos três textos de licença.
+
+Os arquivos são servidos localmente em `/sympy-verificacao/` e não há CDN em
+tempo de execução. `src/lib/harness/conferenciaSympy.ts` cria
+`new Worker('/sympy-verificacao/worker.js')` quando a conferência é pedida; o
+worker usa `importScripts` no `pyodide.js` local, `loadPyodide({ indexURL: base })`,
+`loadPackage('sympy')` e busca `motor.py` na própria pasta, lendo os wheels e a
+biblioteca padrão dali. O `python_stdlib.zip` tem 554 entradas e **não** contém
+`LICENSE`, `COPYING` ou `NOTICE`.
+
+O gerador `scripts/build/gerar-avisos-terceiros.mjs` passou a incluir a pasta no
+`THIRD-PARTY-NOTICES.md` (textos `MPL-2.0`, `BSD-3-Clause-4` e
+`BSD-3-Clause-5`), com as URLs oficiais de CPython/PSF e Emscripten/MIT. Como
+não há texto local dessas duas licenças embutidas, a pendência fica registrada
+aqui: obter e guardar `LICENSE-PSF.txt` e `LICENSE-EMSCRIPTEN.txt`, ou declarar
+que as URLs oficiais bastam para a política do projeto.
+
+Ação: manter os três `LICENSE-*.txt`, `VERSAO.md` e os avisos; ao atualizar o
+Pyodide, repetir a extração dos textos dos wheels, conferir os SHA-256 contra o
+lockfile e regenerar o `THIRD-PARTY-NOTICES.md`.
+
 ---
 
 ## 5. Implicações para a licença do projeto (4.2)
@@ -347,6 +391,7 @@ decodificadores `.wasm` (que não são modelos).
 | `unkernel` | `MIT AND GPL-2.0-only` no `package.json`; `THIRD-PARTY.md` diz `GPL-2.0-or-later` | `import('unkernel/web')` sob demanda em `src/lib/blocos/codigo/execucao/unkernelRuntime.ts`; o wasm inclui Linux e BusyBox GPL | fonte correspondente e avisos; a divergência “only/or-later” precisa ser resolvida; há incompatibilidade conhecida entre GPL-2.0-only e Apache-2.0 no mesmo trabalho combinado, o que exige análise da fronteira |
 | `public/figure-studio/figura/remocao-fundo/` | AGPL-3.0 | `<script>` sob demanda quando o estúdio abre; `import()` do bundle `background-removal.mjs` quando a ferramenta de IA é usada | se o código for modificado e usado por rede, oferecer a fonte correspondente aos usuários; distribuir avisos e licença; em regra, o conjunto não pode ser distribuído como proprietário sem cumprir a AGPL |
 | `figure-studio/comum` e `figure-studio/figura` (demais arquivos) | não declarada | `<script>` sob demanda | se forem derivados de legado AGPL, o copyleft pode alcançar esses arquivos; a origem citada nos comentários é `nuwell-frontend`, mas a licença do legado não está nos arquivos |
+| `public/sympy-verificacao/` (Pyodide 0.27.7) | MPL-2.0 (copyleft fraco, por arquivo) | worker `worker.js` carregado sob demanda em `src/lib/harness/conferenciaSympy.ts`; Pyodide/SymPy/mpmath locais, sem CDN | manter avisos e oferecer o código-fonte dos arquivos MPL; a MPL-2.0 pode ser combinada como obra maior sob AGPL-3.0-or-later, com as obrigações da MPL restritas aos arquivos cobertos |
 
 ### 5.2 Itens permissivos ou de atenção
 
@@ -373,6 +418,9 @@ decodificadores `.wasm` (que não são modelos).
 - **Script/worker isolado, carregado sob demanda**: TikZJax e seus arquivos TeX
   e fontes; `figure-studio` e o bundle AGPL de remoção de fundo.
 - **Wasm carregado sob demanda**: decodificadores Draco/Basis.
+- **Worker isolado, carregado sob demanda**: `public/sympy-verificacao/`
+  (Pyodide, SymPy, mpmath) por `new Worker('/sympy-verificacao/worker.js')`
+  em `src/lib/harness/conferenciaSympy.ts`.
 - Estar “sob demanda” reduz o acoplamento técnico, mas **não elimina** as
   obrigações de licença de um arquivo que é distribuído ao usuário.
 
@@ -446,7 +494,7 @@ insuficiente, não que a licença seja inexistente.
 - `vendor/tikz-editor/README.md`, `provenance.json`,
   `TIKZ-EDITOR-LICENSE.txt`, `nuwell-eixo-z.patch`,
   `tikz-core.entry.ts.txt` e `scripts/build-tikz-core.mjs`.
-- `package.json`, `package-lock.json`, `scripts/gerar-avisos-terceiros.mjs`,
+- `package.json`, `package-lock.json`, `scripts/build/gerar-avisos-terceiros.mjs`,
   `vendor/equation-engine/README.md` e `node_modules/<pacote>/package.json`
   (e arquivos de licença dos pacotes citados).
 - `public/decoders/` (READMEs, `LICENSE`, `LICENSE-THREE`, `draco/VERSAO.md` e
@@ -454,7 +502,11 @@ insuficiente, não que a licença seja inexistente.
   `public/figure-studio/` (incluindo `LICENSE.md`,
   `ThirdPartyLicenses.json` e `background-removal.mjs`) e
   `public/vendor/tikzjax/` (incluindo `LICENSE`, `NUWELL-PATCH.md`,
-  `run-tex.js.LICENSE.txt` e os `.gz` de `tex_files/`).
+  `run-tex.js.LICENSE.txt` e os `.gz` de `tex_files/`) e
+  `public/sympy-verificacao/` (incluindo `VERSAO.md`, os três `LICENSE-*.txt`,
+  os wheels, `pyodide-lock.json`, `python_stdlib.zip`, `worker.js` e `motor.py`).
+- `src/lib/harness/conferenciaSympy.ts` e
+  `scripts/build/gerar-avisos-terceiros.mjs`.
 - `docs/PROCEDENCIA-CODIGO-PORTADO.md`, `docs/AUDITORIA-CONTEUDO.md`,
   `PLANO-PUBLICACAO.md` e `src/lib/blocos/objeto3d/carregador.ts`,
   `src/lib/block-studio/figura/FiguraImagemEstudio.svelte`,
@@ -525,7 +577,7 @@ O projeto (frontend e backend) será publicado sob **GPL-3.0-or-later** (`LICENS
 ## Avisos gerados (item 4.2)
 
 Em 2026-11-29 foi criado `THIRD-PARTY-NOTICES.md` na raiz, gerado por
-`scripts/gerar-avisos-terceiros.mjs` a partir do `package-lock.json`
+`scripts/build/gerar-avisos-terceiros.mjs` a partir do `package-lock.json`
 (entradas de produção, não `dev`), dos arquivos de licença em `node_modules/`
 e dos componentes não-npm. O arquivo cobre as **43 entradas de produção**, os
 componentes vendorizados e a seção **“TeX/fontes do TikZJax”** (245 `.gz` e 152

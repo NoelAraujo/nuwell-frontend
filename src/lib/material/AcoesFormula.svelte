@@ -72,7 +72,7 @@
 {#if atual}
   {@const { opcoes, latex } = atual}
   <div class="acoes-formula" bind:this={barra} role="group" aria-label={pt ? 'Ações da fórmula' : 'Formula actions'}>
-    {#each opcoes.ferramentas as ferramenta}
+    {#each opcoes.ferramentas as ferramenta, i (i)}
       <button
         type="button"
         title={rotuloDaFerramenta(ferramenta)}
@@ -88,7 +88,7 @@
           : rotuloDaFerramenta(ferramenta)}
       </button>
     {/each}
-    {#each opcoes.figuras as figura}
+    {#each opcoes.figuras as figura, i (i)}
       <button
         type="button"
         onclick={() => {
@@ -105,7 +105,7 @@
 <style>
   .acoes-formula {
     position: fixed;
-    z-index: 1000;
+    z-index: var(--layer-material-formula-actions);
     display: flex;
     flex-wrap: wrap;
     max-width: calc(100vw - 12px);

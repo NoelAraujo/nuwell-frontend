@@ -274,6 +274,16 @@
   let deckMetadata = $state<DeckMetadataDialogComponent>();
   let commandPaletteOpen = $state(false);
 
+  $effect(() => {
+    assistente.exportar = async (formato) => {
+      if (formato === 'pdf') {
+        return (await pronto(PdfExport, 'a exportação de PDF')) && !!(await pdfExport?.open());
+      }
+      return (await pronto(HtmlExport, 'a exportação de HTML')) && !!(await htmlExport?.baixarPeloAssistente());
+    };
+    return () => { assistente.exportar = undefined; };
+  });
+
   async function exportarPdf() {
     if (await pronto(PdfExport, 'a exportação de PDF')) {
       await pdfExport?.open();
@@ -894,7 +904,6 @@
       bind:this={deckMetadata}
     />{/if}
   {#snippet studioLoadingOverlay(rotulo: string, aoFechar: () => void)}
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
       class="studio-loading-overlay"
       role="dialog"
@@ -972,7 +981,7 @@
   :global(::view-transition-group(nuwell-slide)) {
     animation-duration: 450ms;
     animation-timing-function: cubic-bezier(.22,.78,.22,1);
-    z-index: 1;
+    z-index: var(--layer-view-transition-slide);
   }
 
   :global(::view-transition-old(nuwell-slide)),

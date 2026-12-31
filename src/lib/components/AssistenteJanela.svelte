@@ -43,8 +43,16 @@
     if (fio) noFim = fio.scrollHeight - fio.scrollTop - fio.clientHeight < 40;
   }
   $effect(() => {
-    const ultimo = turnos.at(-1)?.execucao;
-    void [ultimo?.passos.map((p) => (p.tipo === 'ferramenta' ? p.pronta : p.texto)), ultimo?.fim, ultimo?.propostas.length, ultimo?.slides.join()];
+    const ultimoTurno = turnos.at(-1);
+    const ultimo = ultimoTurno?.execucao;
+    void [
+      ultimo?.passos.map((p) => (p.tipo === 'ferramenta' ? p.pronta : p.texto)),
+      ultimo?.fim,
+      ultimo?.propostas.length,
+      ultimo?.slides.join(),
+      ultimoTurno?.conferencia?.fase,
+      ultimoTurno?.conferencia?.itens.length,
+    ];
     const caixa = fio;
     const total = turnos.length;
     if (!caixa) return;
@@ -148,6 +156,9 @@
 <JanelaFlutuante {memoria} redimensionarPorBordas titulo={txt('Assistente de IA', 'AI assistant')} className="global-settings assistente-janela">
   {#snippet acoes()}
     <span class="selo" title={assistente.modelo?.nome}>{assistente.modelo?.nome ?? ''}</span>
+    {#if assistente.modelo?.pensa === false}
+      <span class="selo selo-sem-pensamento" title={txt('Este modelo responde sem pensar antes.', 'This model answers without thinking first.')}>{txt('sem raciocínio', 'no reasoning')}</span>
+    {/if}
     <button type="button" class="botao-opcoes" disabled={rodando} aria-label={txt('Nova conversa', 'New conversation')} title={txt('Nova conversa', 'New conversation')} onclick={novaConversa}>
       <Icon name="plus" />
     </button>
@@ -214,7 +225,15 @@
     {:else}
       <div class="fio" bind:this={fio} onscroll={aoRolar}>
         {#if !turnos.length}
-          <p class="fala">{txt('Oi! Diga o que você quer fazer com os slides. Eu posso mudar o visual, criar atividades, corrigir o português, contar o que há na aula e conversar antes de mexer.', 'Hi! Tell me what you want to do with the slides.')}</p>
+          <div class="mensagem">
+            <div class="mensagem-topo">
+              <span class="mensagem-avatar" aria-hidden="true"><Icon name="robot" /></span>
+              <span class="mensagem-autor">{txt('Assistente', 'Assistant')}</span>
+            </div>
+            <div class="balao">
+              <p class="fala">{txt('Oi! Diga o que você quer fazer com os slides. Eu posso mudar o visual, criar atividades, corrigir o português, contar o que há na aula e conversar antes de mexer.', 'Hi! Tell me what you want to do with the slides.')}</p>
+            </div>
+          </div>
           <div class="sugestoes">
             {#each [txt('Tem algum slide ruim?', 'Is any slide bad?'), txt('Faça um resumo deste slide.', 'Summarize this slide.'), txt('Crie um quiz sobre este slide.', 'Create a quiz about this slide.'), txt('Corrija o português deste slide.', 'Fix the grammar on this slide.')] as sugestao (sugestao)}
               <button type="button" onclick={() => preencher(sugestao)}>{sugestao}</button>
@@ -245,7 +264,7 @@
           <label><input type="radio" name="modo-pdf" value="guiada" bind:group={assistente.modoPdf} /><span><strong>{txt('Aula guiada', 'Guided lesson')}</strong> {txt('Reescreve tudo: uma ideia por slide e contas passo a passo. Para física e matemática; leva alguns minutos.', 'Rewrites everything: one idea per slide, step-by-step derivations. For physics and math; takes a few minutes.')}</span></label>
         </fieldset>
       {/if}
-      {#if provedorAtual !== 'local'}<p class="alerta">{txt(`A conversa vai para o ${NOME_DO_DESTINO[provedorAtual]}. O conteúdo sai do seu computador.`, `This conversation goes to ${NOME_DO_DESTINO[provedorAtual]}.`)}</p>{/if}
+      {#if provedorAtual !== 'local' && provedorAtual !== 'strata'}<p class="alerta">{txt(`A conversa vai para o ${NOME_DO_DESTINO[provedorAtual]}. O conteúdo sai do seu computador.`, `This conversation goes to ${NOME_DO_DESTINO[provedorAtual]}.`)}</p>{/if}
       {#if turnos.length > 0 && !rodando}
         <div class="acoes-rapidas" aria-label={t('assistant.quickActions')}>
           {#each [
@@ -311,6 +330,12 @@
     line-height: 1;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .selo-sem-pensamento {
+    max-width: none;
+    border-style: dashed;
+    background: transparent;
+    opacity: 0.8;
   }
   .busca-conversa {
     width: 100%;

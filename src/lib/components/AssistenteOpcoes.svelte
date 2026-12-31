@@ -2,7 +2,7 @@
   import { assistente, ErroDoHarness, type Provedor } from '../harness/assistente.svelte';
   import { ATIVIDADES, BLOCOS, ESTILOS, PUBLICOS, type Opcoes } from '../harness/opcoes';
 
-  export const NOME_DO_DESTINO: Record<Provedor, string> = { local: '', openrouter: 'OpenRouter', deepseek: 'DeepSeek' };
+  export const NOME_DO_DESTINO: Record<Provedor, string> = { local: '', strata: 'Strata', openrouter: 'OpenRouter', deepseek: 'DeepSeek' };
 
   export function mudar<K extends keyof Opcoes>(chave: K, valor: Opcoes[K]) {
     assistente.opcoes[chave] = valor;
@@ -24,6 +24,7 @@
   ];
   const DESTINOS: readonly (readonly [Provedor, string, string])[] = [
     ['local', 'Neste computador', 'On this computer'],
+    ['strata', 'Strata (local)', 'Strata (local)'],
     ['openrouter', 'OpenRouter', 'OpenRouter'],
     ['deepseek', 'DeepSeek', 'DeepSeek'],
   ];
@@ -56,7 +57,7 @@
   let verChave = $state(false);
   let testando = $state(false);
   let situacao = $state<{ ok: boolean; texto: string } | null>(null);
-  const temChave = $derived(destino !== 'local' && !!assistente.destino?.chaves[destino]);
+  const temChave = $derived(destino !== 'local' && destino !== 'strata' && !!assistente.destino?.chaves[destino]);
 
   function escolherDestino(provedor: Provedor) {
     destinoEscolhido = provedor;
@@ -66,13 +67,17 @@
   }
   async function conectar() {
     // O Enter nos campos chega aqui mesmo com o botão desabilitado.
-    if (testando || rodando || (destino !== 'local' && !chave && !temChave)) return;
+    if (testando || rodando || (destino !== 'local' && destino !== 'strata' && !chave && !temChave)) return;
     testando = true;
     situacao = null;
     try {
       const numero = porta ? Number(porta) : undefined;
       const modelos = await assistente.conectar(
-        destino === 'local' ? { provedor: destino, porta: numero } : { provedor: destino, chave: chave || undefined },
+        destino === 'local'
+          ? { provedor: destino, porta: numero }
+          : destino === 'strata'
+            ? { provedor: destino }
+            : { provedor: destino, chave: chave || undefined },
       );
       chave = '';
       situacao = { ok: true, texto: txt(`Conectado. Há ${modelos} modelo(s) disponível(is).`, `Connected. ${modelos} model(s) available.`) };
@@ -84,7 +89,7 @@
     }
   }
   async function esquecerChave() {
-    if (destino === 'local') return;
+    if (destino === 'local' || destino === 'strata') return;
     try {
       await assistente.conectar({ esquecer: destino });
       situacao = { ok: true, texto: txt('A chave foi apagada deste computador.', 'The key was removed from this computer.') };
@@ -94,10 +99,10 @@
   }
 </script>
 
-{#snippet chaveLigada(rotulo: string, ligado: boolean | 'mixed', aoMudar: (v: boolean) => void)}
+{#snippet chaveLigada(rotulo: string, ligado: boolean | 'mixed', aoMudar: (v: boolean) => void, ajuda?: string)}
   <div class="linha-opcao">
     <span>{rotulo}</span>
-    <button class="settings-switch" type="button" role="switch" aria-label={rotulo} aria-checked={ligado} onclick={() => aoMudar(ligado !== true)}><span></span></button>
+    <button class="settings-switch" type="button" role="switch" aria-label={rotulo} aria-checked={ligado} aria-describedby={ajuda} onclick={() => aoMudar(ligado !== true)}><span></span></button>
   </div>
 {/snippet}
 {#snippet lista(rotulo: string, valor: string, vazio: string, itens: readonly (readonly [string, string])[], aoMudar: (v: string) => void)}
@@ -126,6 +131,13 @@
         onkeydown={(e) => e.key === 'Enter' && void conectar()} />
       <button type="button" class="quiet-button" disabled={testando || rodando} onclick={conectar}>{txt('Testar e usar', 'Test and use')}</button>
     </div>
+  {:else if destino === 'strata'}
+    <p class="rotulo">{txt('Servidor local do Strata', 'Local Strata server')}</p>
+    <div class="endereco">
+      <span>http://127.0.0.1:8080</span>
+      <button type="button" class="quiet-button" disabled={testando || rodando} onclick={conectar}>{txt('Testar e usar', 'Test and use')}</button>
+    </div>
+    <p class="ajuda">{txt('O endereço pode ser trocado pela variável NUWELL_STRATA_URL.', 'Set NUWELL_STRATA_URL to use another address.')}</p>
   {:else}
     <label class="rotulo" for="assistente-chave">{txt('Sua chave de API', 'Your API key')}</label>
     <div class="endereco">
@@ -148,8 +160,10 @@
 
 <details>
   <summary>{txt('Criação de slides', 'Creating slides')}</summary>
-  <p class="ajuda">{txt('Valem quando você pede para criar slides.', 'Used when you ask for new slides.')}</p>
+  <p class="ajuda">{txt('Valem quando você pede para criar ou editar slides.', 'Used when you ask to create or edit slides.')}</p>
   {@render chaveLigada(t('assistant.alwaysEditAuto'), assistente.ajustes.aplicarAutomatico, (v) => ajustar('aplicarAutomatico', v))}
+  {@render chaveLigada(txt('Conferir contas com SymPy', 'Check calculations with SymPy'), opcoes.conferirContas, (v) => mudar('conferirContas', v), 'assistente-conferir-ajuda')}
+  <p class="ajuda" id="assistente-conferir-ajuda">{txt('Vale para os pedidos enviados com a opção ligada. A conferência roda em segundo plano e pode demorar; não altera os slides. Verifica apenas igualdades algébricas simples criadas ou alteradas no pedido. Não confere unidades, hipóteses nem explicações em linguagem natural; o que estiver fora do formato suportado aparece como não verificado.', 'Applies to requests sent while this option is on. The check runs in the background and may take a while; it does not change the slides. It covers only simple algebraic equalities created or changed by the request. It does not check units, assumptions, or natural-language explanations; anything outside the supported format appears as not verified.')}</p>
   {@render chaveLigada(txt('Escrever também o material do aluno', 'Also write the student material'), opcoes.materialAluno, (v) => mudar('materialAluno', v))}
   <p class="ajuda">{txt('Desligado, você recebe só os slides. Ligado, cada slide ganha notas de estudo, exercícios resolvidos e propostos com solução, que aparecem no modo Material. Também vale se você pedir isso por escrito.', 'Off, you get slides only. On, each slide also gets study notes plus worked and proposed exercises with solutions, shown in Material mode. It also applies if you ask for it in writing.')}</p>
   {@render lista(txt('Quantos slides', 'How many slides'), opcoes.slides, txt('O modelo decide', 'The model decides'), ['1', '3', '5', '8', '12', '15'].map((v) => [v, v] as const), (v) => mudar('slides', v))}

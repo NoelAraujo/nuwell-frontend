@@ -183,8 +183,16 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  export async function baixarPeloAssistente() {
+    if (exporting || dialogEl?.open) return false;
+    formato = 'html';
+    incluirNotas = false;
+    embutirFontesOffline = recursosPrevios.temMatematica;
+    return executarExportacao();
+  }
+
   async function executarExportacao() {
-    if (exporting || !visibleSlides.length) return;
+    if (exporting || !visibleSlides.length) return false;
     exporting = true;
     capturing = true;
     await tick();
@@ -311,11 +319,13 @@
       }
 
       if (dialogEl?.open) dialogEl.close();
+      return true;
     } catch (erro) {
       console.error('[nuwell:html] Falha ao exportar HTML:', erro);
       editor.notificar(
         erro instanceof Error ? erro.message : label('Não foi possível exportar o HTML da apresentação.', 'Could not export the presentation HTML.'),
       );
+      return false;
     } finally {
       capturing = false;
       exporting = false;

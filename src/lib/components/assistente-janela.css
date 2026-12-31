@@ -30,6 +30,108 @@
 .assistente-janela .fala {
   white-space: pre-wrap;
 }
+.assistente-janela .mensagem {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 7px;
+}
+.assistente-janela .mensagem-topo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.2;
+}
+.assistente-janela .mensagem-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  color: var(--muted);
+}
+.assistente-janela .mensagem-avatar svg {
+  width: 11px;
+  height: 11px;
+}
+.assistente-janela .mensagem-autor {
+  font-weight: 600;
+}
+.assistente-janela .mensagem-estado {
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.assistente-janela .balao {
+  align-self: flex-start;
+  max-width: 92%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px 14px 14px 14px;
+  background: var(--surface-sunken);
+  color: var(--ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.assistente-janela .balao .fala,
+.assistente-janela .balao .digitando {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--font-size-md);
+  line-height: 1.5;
+}
+.assistente-janela .balao .digitando {
+  color: var(--muted);
+}
+.assistente-janela .balao[data-estado='erro'] {
+  border-color: var(--danger-line);
+  background: var(--danger-soft);
+}
+.assistente-janela .balao[data-estado='erro'] .fala {
+  color: var(--danger);
+}
+.assistente-janela .mensagem-nota {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.assistente-janela .mensagem-fim {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+}
+.assistente-janela .mensagem-fim .fim {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.assistente-janela .mensagem-fim .fim svg {
+  width: 14px;
+  height: 14px;
+  color: var(--success);
+}
+.assistente-janela .mensagem-fim .botao-copiar {
+  margin-inline-start: auto;
+}
 .assistente-janela .primario {
   padding: 7px 16px;
   border: 0;

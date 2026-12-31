@@ -4,8 +4,8 @@
 // componentes não-npm vendorizados no repositório.
 //
 // Uso:
-//   node scripts/gerar-avisos-terceiros.mjs          # grava o arquivo
-//   node scripts/gerar-avisos-terceiros.mjs --check  # falha se estiver desatualizado
+//   node scripts/build/gerar-avisos-terceiros.mjs          # grava o arquivo
+//   node scripts/build/gerar-avisos-terceiros.mjs --check  # falha se estiver desatualizado
 //
 // Os textos padrão de MIT, BSD-3-Clause, Apache-2.0, LPPL e do aviso de
 // hyph-en-us ficam em docs/AVISOS-TEXTOS-DE-LICENCA/ para não repetir o mesmo
@@ -42,6 +42,19 @@ const BASIS_UNIVERSAL = {
   arquivos: {
     'basis_transcoder.js': '8478b5b6d6b74e7d3082b89f6417321d8d1dc0307f2b30d4484bb11b441696a1',
     'basis_transcoder.wasm': '6cf17dc889352c42e9acf8897107978d127005fe3386c36a0e3845e27967630a',
+  },
+};
+const PYODIDE = {
+  versao: '0.27.7',
+  origem: 'release 0.27.7 do projeto pyodide/pyodide (CPython 3.12.7, ABI 2024_0, Emscripten 3.1.58)',
+  arquivos: {
+    'pyodide.asm.js': '6b4c90de5b7172873f04f21884d0e9d2274e305fe32116558fe3e4fbe3618d51',
+    'pyodide.asm.wasm': 'a50dd1843f805a0b7c45b61037ee0d7b26dfe85efe0e18ef95a34ad24e401f5f',
+    'pyodide.js': 'b4cb23a53aba19c221659b9fb40a2f18281d685691dc06647fb0afd0681baf98',
+    'pyodide-lock.json': '9c45b916001a750f4102fc287494f3eab215909c7535c626a20db80fd6333e2c',
+    'python_stdlib.zip': '16611534726e5d8ac2bd8f926410b2dcb8d6f49aa24913463533b457a2115c16',
+    'sympy-1.13.3-py3-none-any.whl': 'f36c07ec53e3992f8d02ea833e4e277c51138791f07b508677dd37ef5c2965dd',
+    'mpmath-1.3.0-py3-none-any.whl': '5c8b3c27ea61c54b90c56a5adf9ddb07d7c3591b80e9f83d4f03009bba6f5ac5',
   },
 };
 
@@ -104,6 +117,7 @@ function separarCopyright(texto, familia) {
 
 function inferirFamilia(texto, declarada) {
   const baixo = texto.toLowerCase();
+  if (baixo.includes('mozilla public license') && /version\s+2\.0/.test(baixo)) return 'MPL-2.0';
   if (baixo.includes('gnu affero general public license')) return 'AGPL-3.0';
   if (baixo.includes('gnu general public license')) {
     if (/version\s+3\b/.test(baixo)) return 'GPL-3.0';
@@ -519,6 +533,9 @@ async function definirItensNaoNpm(registro, textos, tex) {
   const mitTikzEditor = await lerLicencaDoRepo('vendor/tikz-editor/TIKZ-EDITOR-LICENSE.txt');
   const apacheDraco = await lerLicencaDoRepo('public/decoders/draco/LICENSE');
   const apacheBasis = await lerLicencaDoRepo('public/decoders/basis/LICENSE');
+  const mplPyodide = await lerLicencaDoRepo('public/sympy-verificacao/LICENSE-PYODIDE.txt');
+  const bsdSympy = await lerLicencaDoRepo('public/sympy-verificacao/LICENSE-SYMPY.txt');
+  const bsdMpmath = await lerLicencaDoRepo('public/sympy-verificacao/LICENSE-MPMATH.txt');
   const mitThree = await lerLicencaDoRepo('public/decoders/LICENSE-THREE');
   const agplRemocao = await lerLicencaDoRepo('public/figure-studio/figura/remocao-fundo/LICENSE.md');
   const gust = await lerLicencaDoRepo('assets-originais/fonts/GUST-FONT-LICENSE.txt');
@@ -534,6 +551,9 @@ async function definirItensNaoNpm(registro, textos, tex) {
   const refMitTikzEditor = registrar('vendor/tikz-editor/TIKZ-EDITOR-LICENSE.txt', 'MIT', mitTikzEditor);
   const refApacheDraco = registrar('public/decoders/draco/LICENSE', 'Apache-2.0', apacheDraco);
   const refApacheBasis = registrar('public/decoders/basis/LICENSE', 'Apache-2.0', apacheBasis);
+  const refMplPyodide = registrar('public/sympy-verificacao/LICENSE-PYODIDE.txt', 'MPL-2.0', mplPyodide);
+  const refBsdSympy = registrar('public/sympy-verificacao/LICENSE-SYMPY.txt', 'BSD-3-Clause', bsdSympy);
+  const refBsdMpmath = registrar('public/sympy-verificacao/LICENSE-MPMATH.txt', 'BSD-3-Clause', bsdMpmath);
   const refMitThree = registrar('public/decoders/LICENSE-THREE', 'MIT', mitThree);
   const refAgpl = registrar('public/figure-studio/figura/remocao-fundo/LICENSE.md', 'AGPL-3.0', agplRemocao);
   const refGust = registrar('assets-originais/fonts/GUST-FONT-LICENSE.txt', 'GUST-Font-License', gust);
@@ -613,6 +633,37 @@ async function definirItensNaoNpm(registro, textos, tex) {
           `\`public/decoders/draco/VERSAO.md\` registra Draco ${DRACO_GLTF.versao} (${DRACO_GLTF.origem}) e \`public/decoders/basis/VERSAO.md\` registra Basis Universal ${BASIS_UNIVERSAL.versao} (${BASIS_UNIVERSAL.origem}), com o SHA-256 de cada binário. Os arquivos são cópia exata das pastas \`node_modules/three/examples/jsm/libs/draco/gltf/\` e \`.../basis/\` de \`three@0.186.1\`.`,
         ],
         ['Observação', 'Os decodificadores são carregados sob demanda por `src/lib/blocos/objeto3d/carregador.ts`.'],
+      ],
+    },
+    {
+      titulo: 'public/sympy-verificacao (Pyodide 0.27.7, SymPy 1.13.3, mpmath 1.3.0)',
+      url: 'https://github.com/pyodide/pyodide/releases/tag/0.27.7',
+      linhas: [
+        ['Pyodide', `MPL-2.0; **${PYODIDE.versao}**; ${linkTexto(refMplPyodide.id)}`],
+        [
+          'SymPy',
+          `BSD-3-Clause; **1.13.3**; © 2006-2023 SymPy Development Team e outros titulares (ver texto); ${linkTexto(refBsdSympy.id)}`,
+        ],
+        [
+          'mpmath',
+          `BSD-3-Clause; **1.3.0**; © 2005-2021 Fredrik Johansson e colaboradores do mpmath; ${linkTexto(refBsdMpmath.id)}`,
+        ],
+        [
+          'CPython/PSF',
+          'Python 3.12.7 embutido (PSF License); `python_stdlib.zip` não contém `LICENSE`/`COPYING`/`NOTICE`; texto em https://github.com/python/cpython/blob/v3.12.7/LICENSE.',
+        ],
+        [
+          'Emscripten',
+          'MIT; binários gerados com Emscripten 3.1.58; texto em https://github.com/emscripten-core/emscripten/blob/3.1.58/LICENSE.',
+        ],
+        [
+          'Versões e hashes',
+          '`public/sympy-verificacao/VERSAO.md` registra as versões, a origem e o SHA-256 dos nove arquivos de execução; Pyodide 0.27.7 (CPython 3.12.7, ABI 2024_0, Emscripten 3.1.58), SymPy 1.13.3 e mpmath 1.3.0.',
+        ],
+        [
+          'Observação',
+          'Arquivos servidos localmente pelo worker em `/sympy-verificacao/`, sem CDN. `worker.js` e `motor.py` são código do projeto. Os arquivos são carregados por `importScripts` e `loadPyodide` com `indexURL` local.',
+        ],
       ],
     },
     {
@@ -858,7 +909,7 @@ async function main(argv) {
     }
     if (atual !== conteudo) {
       console.error('THIRD-PARTY-NOTICES.md está desatualizado em relação ao lockfile/node_modules.');
-      console.error('Rode: node scripts/gerar-avisos-terceiros.mjs');
+      console.error('Rode: node scripts/build/gerar-avisos-terceiros.mjs');
       process.exitCode = 1;
       return;
     }

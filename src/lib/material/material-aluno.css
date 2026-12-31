@@ -979,7 +979,7 @@
 .material-slide-pager {
   position: sticky;
   inset-block-start: 0;
-  z-index: 5;
+  z-index: var(--layer-material-pager);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1299,7 +1299,7 @@
 
 .material-find {
   position: absolute;
-  z-index: 20;
+  z-index: var(--layer-material-find);
   inset-block-start: 100%;
   inset-inline-start: 0;
   width: min(52rem, 100%);

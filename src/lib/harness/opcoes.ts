@@ -16,13 +16,14 @@ export interface Opcoes {
   blocosDesligados: string[];
   /** Material do aluno (d.material): desligado por padrão; sem isso o professor recebe só slides. */
   materialAluno: boolean;
+  conferirContas: boolean;
   material: string;
   instrucoes: string;
 }
 
 export const OPCOES_PADRAO: Opcoes = {
   slides: '', duracao: '', publico: '', estilo: '', idioma: '', interacoes: '', atividadesDesligadas: [], blocosDesligados: [],
-  materialAluno: false, material: '', instrucoes: '',
+  materialAluno: false, conferirContas: false, material: '', instrucoes: '',
 };
 
 type Escolha = readonly [valor: string, pt: string, en: string];

@@ -137,13 +137,13 @@
     const height = editor.slideHeightPx;
     if (width < MIN_PDF_PAGE_PX || height < MIN_PDF_PAGE_PX || width > MAX_PDF_PAGE_PX || height > MAX_PDF_PAGE_PX) {
       editor.notificar(t('export.pdfDimensionsUnsupported'));
-      return;
+      return false;
     }
     if (!visibleSlides.length) {
       editor.notificar(t('export.pdfNoSlides'));
-      return;
+      return false;
     }
-    if (exporting) return;
+    if (exporting) return false;
 
     exporting = true;
     await tick();
@@ -157,7 +157,7 @@
       if (await servidorPdfDisponivel()) {
         try {
           await baixarPdf(exportRoot, regraPagina, editor.title);
-          return;
+          return true;
         } catch (erroServidor) {
           if (!(erroServidor instanceof PdfServidorIndisponivelError)) throw erroServidor;
         }
@@ -180,10 +180,12 @@
         progresso = null;
         await imprimirPdfNativo(regraPagina, editor.title);
       }
+      return true;
     } catch (error) {
       console.warn('[nuwell:pdf] Falha ao baixar o arquivo:', error);
       editor.announcement = t('export.pdfFailed');
       editor.actionRevision++;
+      return false;
     } finally {
       limparSnapshotsCanvas();
       progresso = null;
