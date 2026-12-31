@@ -1,21 +1,33 @@
-"""OpenRouter e DeepSeek (API no formato da OpenAI), com a mesma interface do cliente do Ollama.
+"""OpenRouter, DeepSeek e o servidor Strata local (API no formato da OpenAI).
 
 O resto do harness continua falando "Ollama": aqui se traduz o pedido e a resposta.
-A chave nunca aparece em mensagem de erro nem em evento.
+A chave nunca aparece em mensagem de erro nem em evento. O Strata é local e usa a chave
+padrão `strata-local`, salvo quando o servidor foi iniciado com outra.
 """
 import http.client
 import json
 import os
+import re
 import socket
 from urllib.parse import urlsplit
 
-from .ollama import ErroOllama, _derrubar
+from .ollama import ErroOllama, ErroSemPensamento, _derrubar
 
 PROVEDORES = {
     'openrouter': {'nome': 'OpenRouter', 'url': 'https://openrouter.ai/api/v1', 'variavel': 'NUWELL_OPENROUTER_URL'},
     'deepseek': {'nome': 'DeepSeek', 'url': 'https://api.deepseek.com', 'variavel': 'NUWELL_DEEPSEEK_URL'},
+    'strata': {'nome': 'Strata', 'url': 'http://127.0.0.1:8080/v1', 'variavel': 'NUWELL_STRATA_URL'},
 }
 MAX_RESPOSTA = 16 * 1024 * 1024
+CHAVE_STRATA = 'strata-local'
+# Provedores que falam pelo servidor local do Strata: o formato do pedido é o do OpenRouter (json_schema),
+# o pensamento vem em `reasoning_content` e o esforço é `reasoning_effort`.
+_LOCAIS = frozenset({'strata'})
+# Respostas de servidores OpenAI-compatible quando o modelo não aceita o modo de pensamento.
+_SEM_PENSAMENTO = re.compile(
+    r'(?:does\s+not|doesn\'t|do\s+not)\s+support\s+(?:thinking|reasoning)'
+    r'|(?:thinking|reasoning)(?:\s+effort)?\s+(?:is\s+)?(?:not\s+supported|unsupported)'
+    r'|unsupported\s+(?:thinking|reasoning)', re.I)
 
 
 def _preco_por_milhao(valor):
@@ -33,14 +45,19 @@ class ClienteExterno:
         self.provedor = provedor
         self.nome = PROVEDORES[provedor]['nome']
         self.url = (os.environ.get(PROVEDORES[provedor]['variavel']) or PROVEDORES[provedor]['url']).rstrip('/')
-        self._chave = chave or ''
+        chave = chave or ''
+        if provedor in _LOCAIS:
+            chave = chave or os.environ.get('NUWELL_STRATA_KEY') or CHAVE_STRATA
+        self._chave = chave
         self.espera, self.espera_curta = espera, espera_curta
         self._lista = None
+        self._sem_pensamento = set()
 
-    def _pedir(self, caminho, corpo=None, cancelamento=None):
+    def _pedir(self, caminho, corpo=None, cancelamento=None, raiz=False):
         if not self._chave:
             raise ErroOllama('Falta a sua chave de API do %s. Informe-a nas opções do assistente.' % self.nome)
         partes = urlsplit(self.url)
+        base = re.sub(r'/v1/?$', '', partes.path) if raiz else partes.path
         classe = http.client.HTTPSConnection if partes.scheme == 'https' else http.client.HTTPConnection
         conexao = classe(partes.hostname, partes.port, timeout=self.espera if corpo else self.espera_curta)
         sock = None
@@ -49,7 +66,7 @@ class ClienteExterno:
             sock = conexao.sock
             if cancelamento:
                 cancelamento.vigiar(sock)
-            conexao.request('POST' if corpo else 'GET', partes.path + caminho,
+            conexao.request('POST' if corpo else 'GET', base + caminho,
                             json.dumps(corpo).encode() if corpo else None,
                             {'Authorization': 'Bearer ' + self._chave, 'Content-Type': 'application/json'})
             resposta = conexao.getresponse()
@@ -64,6 +81,8 @@ class ClienteExterno:
                 cancelamento.conferir()
             if isinstance(erro, socket.timeout):
                 raise ErroOllama('O %s demorou demais para responder.' % self.nome)
+            if self.provedor in _LOCAIS:
+                raise ErroOllama('Não foi possível falar com o %s em %s. Verifique se o servidor está rodando.' % (self.nome, self.url))
             raise ErroOllama('Não foi possível falar com o %s. Verifique a internet e tente de novo.' % self.nome)
         finally:
             if cancelamento and sock is not None:
@@ -81,7 +100,16 @@ class ClienteExterno:
             texto = str(json.loads(dados)['error']['message'])
         except (ValueError, KeyError, TypeError):
             texto = ''
-        return ErroOllama('O %s devolveu o erro %d. %s' % (self.nome, status, texto.replace(self._chave, '***')[:200]))
+        texto = texto.replace(self._chave, '***')
+        if _SEM_PENSAMENTO.search(texto):
+            return ErroSemPensamento('O %s não aceitou o modo de pensamento: %s' % (self.nome, texto[:200]))
+        return ErroOllama('O %s devolveu o erro %d. %s' % (self.nome, status, texto[:200]))
+
+    def liberar_gpu(self):
+        """Pede ao Strata que descarregue o modelo do modelo desta conexão, sem parar o servidor."""
+        if self.provedor != 'strata':
+            return None
+        return self._pedir('/unload?wait=1', {'controle': 'unload'}, raiz=True)
 
     def _formato_inesperado(self):
         return ErroOllama('O %s respondeu em um formato inesperado.' % self.nome)
@@ -104,7 +132,8 @@ class ClienteExterno:
                         preco = m.get('pricing') or {}
                         entrada = _preco_por_milhao(preco.get('prompt'))
                         saida_p = _preco_por_milhao(preco.get('completion'))
-                        item = {'nome': str(m['id']), 'tamanho': 0, 'ferramentas': True, 'pensa': False,
+                        item = {'nome': str(m['id']), 'tamanho': 0, 'ferramentas': True,
+                                'pensa': self.provedor in _LOCAIS and str(m['id']) not in self._sem_pensamento,
                                 've': 'image' in ((m.get('architecture') or {}).get('input_modalities') or [])}
                         if entrada is not None and saida_p is not None:
                             item['preco_entrada'] = entrada
@@ -117,12 +146,33 @@ class ClienteExterno:
 
     def capacidades(self, modelo, chave=None):
         ve = any(m['nome'] == modelo and m.get('ve') for m in self.modelos())
-        return ['completion', 'tools'] + (['vision'] if ve else [])
+        pensa = self.provedor in _LOCAIS and modelo not in self._sem_pensamento
+        return ['completion', 'tools'] + (['thinking'] if pensa else []) + (['vision'] if ve else [])
+
+    def _marcar_sem_pensamento(self, modelo):
+        if not modelo:
+            return
+        self._sem_pensamento.add(modelo)
+        for item in self._lista or []:
+            if item.get('nome') == modelo:
+                item['pensa'] = False
 
     def chat(self, corpo, cancelamento):
-        """Um pedaço só, no formato do Ollama."""
+        """Um pedaço só, no formato do Ollama.
+
+        Se o modelo recusar o modo de pensamento, a mesma chamada é repetida sem ele.
+        """
         cancelamento.conferir()
-        resposta = self._pedir('/chat/completions', self._traduzir(corpo), cancelamento)
+        modelo = str(corpo.get('model') or '')
+        pedido = self._traduzir(corpo)
+        try:
+            resposta = self._pedir('/chat/completions', pedido, cancelamento)
+        except ErroSemPensamento:
+            if (self.provedor not in _LOCAIS or modelo in self._sem_pensamento
+                    or pedido.get('reasoning_effort') in (None, 'none')):
+                raise
+            self._marcar_sem_pensamento(modelo)
+            resposta = self._pedir('/chat/completions', self._traduzir(corpo), cancelamento)
         try:
             escolha = resposta['choices'][0]
             mensagem = escolha['message']
@@ -130,13 +180,17 @@ class ClienteExterno:
                                       'arguments': c['function'].get('arguments') or '{}'}}
                         for c in mensagem.get('tool_calls') or []]
             texto = mensagem.get('content') or ''
+            pensamento = mensagem.get('reasoning_content') or ''
             cortado = escolha.get('finish_reason') == 'length'
             uso = resposta.get('usage')
         except (AttributeError, KeyError, IndexError, TypeError):
             raise self._formato_inesperado()
         if 'format' in corpo:  # alguns modelos cercam o JSON com ```
             texto = texto.strip().removeprefix('```json').removeprefix('```').removesuffix('```').strip()
-        yield {'message': {'content': texto, 'tool_calls': chamadas}, 'done': True,
+        saida = {'content': texto, 'tool_calls': chamadas}
+        if pensamento:
+            saida['thinking'] = pensamento
+        yield {'message': saida, 'done': True,
                'done_reason': 'length' if cortado else 'stop', **({'uso': uso} if uso else {})}
 
     def _traduzir(self, corpo):
@@ -167,9 +221,18 @@ class ClienteExterno:
             saida['tools'] = corpo['tools']
         if corpo.get('esforco') and self.provedor == 'openrouter':
             saida['reasoning'] = {'effort': corpo['esforco']}
+        if self.provedor in _LOCAIS:
+            if str(corpo.get('model') or '') in self._sem_pensamento:
+                saida['reasoning_effort'] = 'none'
+            else:
+                esforco = corpo.get('esforco')
+                if esforco:
+                    saida['reasoning_effort'] = esforco
+                elif corpo.get('think') is not None:  # o Qwen4 aceita "none", "low", "high" e "xhigh"
+                    saida['reasoning_effort'] = 'high' if corpo['think'] else 'none'
         formato = corpo.get('format')
         if formato:
-            if self.provedor == 'openrouter':
+            if self.provedor == 'openrouter' or self.provedor in _LOCAIS:
                 saida['response_format'] = {'type': 'json_schema',
                                             'json_schema': {'name': 'resposta', 'schema': formato}}
             else:  # o DeepSeek garante JSON, não o esquema: ele vai escrito no prompt

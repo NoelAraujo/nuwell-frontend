@@ -1,7 +1,7 @@
 import unittest
 
 from harness.agente import executar
-from harness.globais import interpretar, no_catalogo
+from harness.globais import decidir, interpretar, no_catalogo
 from harness.ollama import Cancelamento
 from harness.servidor import ProjetoProtegido
 from testes.frases import base
@@ -29,6 +29,14 @@ class TesteGlobais(unittest.TestCase):
                       'Numere a lista.'):
             self.assertIsNone(interpretar(frase), frase)
         self.assertEqual(2, no_catalogo('No slide 26, mude o número de colunas do slide para 2.')[1])
+
+    def test_termometro_como_base_do_layout_nao_liga_o_termometro(self):
+        for frase in ('Mude o layout baseado no termômetro.', 'Mude o layout com base no termômetro.',
+                      'Use o termômetro para mudar o layout.'):
+            self.assertIsNone(interpretar(frase), frase)
+            self.assertIsNone(decidir(frase, {'texto'}), frase)
+        self.assertTrue(interpretar('Ative o termômetro.')[0]['cfg']['entropia'])
+        self.assertFalse(interpretar('Desative o termômetro.')[0]['cfg']['entropia'])
 
     def test_cada_ordem_com_o_seu_verbo(self):
         cfg = interpretar('Ligue o relógio e desligue o contador de slides.')[0]['cfg']

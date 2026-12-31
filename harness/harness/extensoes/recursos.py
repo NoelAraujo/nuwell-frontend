@@ -132,6 +132,18 @@ def filhos(variantes):
     return campos
 
 
+def _extras(variantes):
+    """Campos livres aceitos por additionalProperties: true ou por um esquema de objeto."""
+    saida = []
+    for regra, raiz in variantes:
+        extra = regra.get('additionalProperties')
+        if isinstance(extra, dict):
+            saida += _variantes(extra, raiz)
+        elif extra is True:
+            saida.append(({}, raiz))
+    return saida
+
+
 _SIM = {'type': 'boolean'}
 _PORCENTO = {'type': 'number', 'minimum': 0, 'maximum': 100}
 
@@ -236,8 +248,12 @@ def _descer(variantes, partes):
             continue
         campos = filhos(variantes)
         if parte not in campos and '*' not in campos:
-            _erro('Não existe o campo "%s". Campos: %s.' % (parte, ', '.join(campos) or 'nenhum'))
-        variantes = campos.get(parte) or campos['*']
+            livres = _extras(variantes)
+            if not livres:
+                _erro('Não existe o campo "%s". Campos: %s.' % (parte, ', '.join(campos) or 'nenhum'))
+            variantes = livres
+        else:
+            variantes = campos.get(parte) or campos['*']
     return variantes
 
 
@@ -334,8 +350,11 @@ def _gravar(atual, partes, valor, variantes, caminho=(), padroes={}):
               % ('.'.join(caminho), '.'.join(caminho), parte))
     campos = filhos(variantes)
     if parte not in campos and '*' not in campos:
-        _erro('Não existe o campo "%s". Campos: %s.' % (parte, ', '.join(campos) or 'nenhum'))
-    sub = campos.get(parte) or campos['*']
+        sub = _extras(variantes)
+        if not sub:
+            _erro('Não existe o campo "%s". Campos: %s.' % (parte, ', '.join(campos) or 'nenhum'))
+    else:
+        sub = campos.get(parte) or campos['*']
     objeto = dict(atual) if isinstance(atual, dict) else {}
     if resto:
         objeto[parte] = _gravar(objeto.get(parte), resto, valor, sub, caminho + (parte,), padroes)
@@ -412,6 +431,13 @@ def _definir_no_slide(projeto, slide, partes, valor):
     chave = 'g' if na_grade else 'd'
     slide[chave] = _gravar(slide[chave], partes, valor, raiz_de('slide'), padroes=_PADROES)
     fundo = slide['d'].get('fundo')
+    if partes[0] == 'fundo' and isinstance(fundo, dict):
+        dinamico = fundo.get('dinamico')
+        if isinstance(dinamico, dict) and 'cores' in dinamico:
+            if partes[1:] == ['dinamico', 'paleta'] and valor != 'custom':
+                dinamico.pop('cores')
+            elif 'cores' in partes or 'paleta' not in dinamico:
+                dinamico['paleta'] = 'custom'
     if partes[0] == 'fundo' and len(partes) > 1 and partes[1] in ('cor', 'imagem') and valor is not None:
         fundo['tipo'] = partes[1]
 

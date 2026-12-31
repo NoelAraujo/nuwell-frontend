@@ -13,6 +13,10 @@ class ErroOllama(Exception):
     """Falha com mensagem pronta para mostrar ao professor."""
 
 
+class ErroSemPensamento(ErroOllama):
+    """O provedor recusou o pedido porque o modelo não usa o modo de pensamento."""
+
+
 class Cancelado(Exception):
     """A execução foi cancelada pelo usuário."""
 
@@ -69,6 +73,7 @@ class Cliente:
         self.espera = espera              # geração: inclui o tempo de carregar o modelo
         self.espera_curta = espera_curta  # consultas
         self._capacidades = {}
+        self._sem_pensamento = set()       # modelos que recusaram o modo de pensamento
 
     def _conexao(self, espera):
         partes = urlsplit(self.url)
@@ -119,7 +124,7 @@ class Cliente:
         if 'does not support tools' in minusculo:
             return ErroOllama(sem_ferramentas(modelo))
         if 'does not support thinking' in minusculo:
-            return ErroOllama('O modelo "%s" não tem o modo de pensamento. Desligue a opção de pensar.' % modelo)
+            return ErroSemPensamento('O modelo "%s" não usa o modo de pensamento.' % modelo)
         if 'memory' in minusculo:
             return ErroOllama('Não há memória suficiente para este modelo. Escolha um modelo menor ou reduza '
                               'o contexto. Detalhe do Ollama: %s' % texto[:300])
@@ -134,11 +139,14 @@ class Cliente:
     def capacidades(self, modelo, chave=None):
         """Lista de capacidades de /api/show (por exemplo "tools" e "thinking")."""
         if chave and chave in self._capacidades:
-            return self._capacidades[chave]
-        lista = list(self._json('/api/show', {'model': modelo}, modelo).get('capabilities') or [])
-        if chave:
-            self._capacidades[chave] = lista
-        return lista
+            lista = self._capacidades[chave]
+        else:
+            lista = list(self._json('/api/show', {'model': modelo}, modelo).get('capabilities') or [])
+            if chave:
+                self._capacidades[chave] = lista
+        if modelo in self._sem_pensamento:
+            return [c for c in lista if c != 'thinking']
+        return list(lista)
 
     def modelos(self):
         saida = []
@@ -154,8 +162,43 @@ class Cliente:
                           'ferramentas': 'tools' in capacidades, 'pensa': 'thinking' in capacidades})
         return saida
 
+    def descarregar(self):
+        """Tira da memória os modelos que o Ollama deixou carregados (libera a GPU)."""
+        modelos = self._json('/api/ps').get('models') or []
+        nomes = []
+        for item in modelos:
+            nome = item.get('name') or item.get('model')
+            if not nome:
+                continue
+            try:
+                self._json('/api/generate', {'model': nome, 'keep_alive': 0}, nome)
+                nomes.append(nome)
+            except ErroOllama:
+                continue
+        return nomes
+
     def chat(self, corpo, cancelamento):
-        """Gera os pedaços de /api/chat em streaming. Levanta Cancelado se o cancelamento for acionado."""
+        """Gera os pedaços de /api/chat em streaming. Levanta Cancelado se o cancelamento for acionado.
+
+        Se o modelo recusar o modo de pensamento, a mesma chamada é repetida sem ele: o provedor
+        deixa de anunciar "thinking" para esse modelo e a execução continua.
+        """
+        modelo = corpo.get('model')
+        if modelo in self._sem_pensamento:
+            corpo = {**corpo, 'think': False}
+        emitidos = False
+        try:
+            for pedaco in self._chat(corpo, cancelamento):
+                emitidos = True
+                yield pedaco
+        except ErroSemPensamento:
+            if corpo.get('think') and modelo not in self._sem_pensamento and not emitidos:
+                self._sem_pensamento.add(modelo)
+                yield from self._chat({**corpo, 'think': False}, cancelamento)
+            else:
+                raise
+
+    def _chat(self, corpo, cancelamento):
         modelo = corpo.get('model')
         cancelamento.conferir()
         conexao, base = self._conexao(self.espera)

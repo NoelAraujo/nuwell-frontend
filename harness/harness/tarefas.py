@@ -58,6 +58,17 @@ def idioma_pedido(frase):
     return None
 
 
+_ATIVIDADE = r'(?:quiz(?:zes)?|enquetes?|votacao|votacoes|perguntas?|atividades?|exercicios?)\b'
+_NEGADA = re.compile(
+    r'\b(?:sem|nem|nao (?:quero|inclua|crie|gere|adicione))\s+'
+    r'(?:(?:um|uma|nenhum|nenhuma|criar|incluir|adicionar)\s+)?' + _ATIVIDADE +
+    r'(?:(?:\s*,\s*|\s+(?:e|ou|nem)\s+)' + _ATIVIDADE + r')*')
+
+
+def pede_atividade(frase):
+    return bool(re.search(r'\b' + _ATIVIDADE, _NEGADA.sub(' ', _simples(frase))))
+
+
 def reconhecer(frase):
     """(tarefa, detalhe) ou (None, None) quando é outro tipo de pedido."""
     f = _simples(frase).strip()
@@ -74,8 +85,8 @@ def reconhecer(frase):
         return 'conversa', None
     interroga = re.match(r'(quant[oa]s?|quais|onde|tem|list[ae]|mostr[ae]|(eu )?quero (saber|ver))\b', f)
     if re.search(_CRIAR, f) and not interroga:
-        if re.search(r'\b(quiz|enquete|votacao|pergunta|atividade|exercicio)\b', f):
-            if re.search(r'\b(marqu|marc|toqu|toc)|\bsequencia\b|\bordem\b', f):
+        if pede_atividade(f):
+            if re.search(r'\b(grafos?|vertices?|bfs|dfs|busca em largura|busca em profundidade|ordem da busca)\b', f):
                 return 'atividade', 'sequencia-grafo'
             if re.search(r'\b(votacao|enquete|opiniao)\b', f):
                 return 'atividade', 'votacao'
@@ -329,8 +340,10 @@ def slide_novo(projeto, cliente, cancelamento, modelo, frase):
                'Escreva o conteúdo de um slide em português correto: um título curto, uma explicação de até '
                'duas frases e três tópicos. Cada tópico é uma frase completa, com verbo e ponto final, que ensina '
                'algo; não use rótulos como "Definição" ou "Vantagens".', frase)
-    titulo, texto = str(r.get('titulo', '')).strip(), str(r.get('explicacao', '')).strip()
-    topicos = [str(t).strip() for t in r.get('topicos') or [] if len(str(t).split()) >= 5]
+    if not all(isinstance(r.get(k), str) for k in ('titulo', 'explicacao')) or not isinstance(r.get('topicos'), list):
+        raise ValueError('Faltou título, explicação ou lista de tópicos.')
+    titulo, texto = r['titulo'].strip(), r['explicacao'].strip()
+    topicos = [t.strip() for t in r['topicos'] if isinstance(t, str) and len(t.split()) >= 5]
     if not titulo or not texto or len(topicos) < 2:
         raise ValueError('O modelo não conseguiu escrever o slide. Tente de novo ou use outro modelo.')
     return [('novo_slide', {'categoria': titulo[:40]}),

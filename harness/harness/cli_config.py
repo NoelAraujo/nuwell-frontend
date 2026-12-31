@@ -49,7 +49,7 @@ def configurar_por_pedido(pedido, args, cliente, estado_repl, trocar_provedor_fn
     trocou_algo = False
 
     # 1. Trocar provedor: "mude para deepseek", "troque para modelo de openrouter..."
-    m_prov = re.search(r'\b(mud[ae]|troqu?e|alter[ae]|us[ae]|volt[ae]|conect[ae])\b.*\b(openrouter|ollama|local)\b', baixo)
+    m_prov = re.search(r'\b(mud[ae]|troqu?e|alter[ae]|us[ae]|volt[ae]|conect[ae])\b.*\b(openrouter|ollama|local|strata)\b', baixo)
     if not m_prov and 'modelo' not in baixo:
         m_prov = re.search(r'\b(mud[ae]|troqu?e|alter[ae]|us[ae]|volt[ae]|conect[ae])\b.*\b(deepseek)\b', baixo)
     if m_prov:

@@ -93,6 +93,19 @@ def _json(cliente, cancelamento, modelo, formato, sistema, usuario, temperatura=
     return achado if isinstance(achado, dict) else {}
 
 
+def alvo_numerado(frase):
+    """Só uma referência explícita de edição. Ignora números dentro do texto ditado."""
+    limpa = _simples(re.sub(r'["“][^"”]*["”]', ' ', frase))
+    if not re.search(r'\b(?:mud|alter|troqu|substitu|renome|adicion|inclu|insir|remov|apag|exclu|'
+                     r'mov|coloqu|apliqu|use|defin|ativ|desativ|dupli|copi|ajust|aument|diminu|deix|pint|'
+                     r'corrij|revis|simplifi|reescrev|edite)', limpa):
+        return None
+    if re.search(r'\b(?:slides|todos|cada slide|slide \d+ (?:e|a|ate) \d+)\b', limpa):
+        return None
+    numeros = set(re.findall(r'\bslide\s+(\d+)\b', limpa))
+    return int(numeros.pop()) if len(numeros) == 1 else None
+
+
 def depende_do_anterior(frase):
     """"Agora em azul", "e no centro", "mais curto ainda": sozinho não diz o que mudar."""
     f = _simples(frase).strip()

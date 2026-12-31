@@ -10,15 +10,18 @@ import sys
 import threading
 import time
 import webbrowser
+from urllib.parse import urlencode
+from uuid import uuid4
 from pathlib import Path
 
 from .agente import MAX_VOLTAS, executar, executar_em_todos
-from . import consultas, pdfaula, plano as mod_plano, recursos, verificador
+from . import consultas, granite, pdfaula, plano as mod_plano, recursos, rede, verificador
 from .cli_config import configurar_por_pedido as _configurar_por_pedido, responder_sobre_arquivo
 from .cli_tela import CORES, Spinner, Tela, cor, formatar_markdown_linha, limpo
 from .conexao import Conexao
 from .blocos import Projeto
 from .memoria import MemoriaSessao
+from .projeto_url import ErroProjeto, ProjetoPorURL
 from .ollama import Cancelamento, Cliente, ErroOllama, sem_ferramentas
 from .tarefas import _simples
 
@@ -206,7 +209,7 @@ def exportar_markdown(projeto, destino_md):
     destino_md.write_text('\n'.join(partes), encoding='utf-8')
 
 
-def rodar(projeto, pedido, args, cliente, historico=(), todos=False, arquivo_saida=None, memoria=None):
+def rodar(projeto, pedido, args, cliente, historico=(), todos=False, arquivo_saida=None, memoria=None, projeto_vinculado=None, terminal_local=True):
     """Roda em outra thread para o Ctrl+C só precisar sinalizar o cancelamento."""
     cancelamento = Cancelamento()
     fim = {}
@@ -216,7 +219,7 @@ def rodar(projeto, pedido, args, cliente, historico=(), todos=False, arquivo_sai
         projeto, pedido, args.modelo, tela, cancelamento, cliente, pensar=not args.sem_pensar,
         temperatura=args.temperatura, contexto=args.contexto, max_voltas=args.max_voltas,
         historico=historico, arquivo_saida=arquivo_saida, memoria=memoria,
-        material=getattr(args, 'material', False))))
+        material=getattr(args, 'material', False), terminal_local=terminal_local, projeto_vinculado=projeto_vinculado)))
     trabalho.start()
     while trabalho.is_alive():
         try:
@@ -227,7 +230,7 @@ def rodar(projeto, pedido, args, cliente, historico=(), todos=False, arquivo_sai
 
 
 def rodar_plano(projeto, pedido, args, cliente, arquivo_saida=None, memoria=None, retomar=False):
-    """Planeja e executa a aula em fatias (1 slide por vez com verificação e rollback)."""
+    """Planeja a aula e delega um slide por fase com validação antes de publicar."""
     cancelamento = Cancelamento()
     tela = Tela(args.ver_pensamento)
     fim = {'estado': 'erro'}
@@ -275,16 +278,19 @@ def faixas(valor):
     return saida
 
 
-def gravar(projeto, destino, guardar=False):
+def gravar(projeto, destino, guardar=False, vinculo=None):
     caminho = destino.resolve()
-    caminho.parent.mkdir(parents=True, exist_ok=True)
-    if guardar and caminho.exists():
-        anterior = caminho.with_name(caminho.stem + '.anterior' + caminho.suffix)
-        os.replace(caminho, anterior)
-        print('\nO arquivo que já existia foi guardado em %s' % anterior)
-    temporario = caminho.with_name('.' + caminho.name + '.tmp')
-    temporario.write_text(projeto.ndjson(), encoding='utf-8')
-    os.replace(temporario, caminho)
+    if vinculo is not None and caminho == vinculo.caminho:
+        vinculo.salvar(projeto.ndjson())
+    else:
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        if guardar and caminho.exists():
+            anterior = caminho.with_name(caminho.stem + '.anterior' + caminho.suffix)
+            os.replace(caminho, anterior)
+            print('\nO arquivo que já existia foi guardado em %s' % anterior)
+        temporario = caminho.with_name('.' + caminho.name + '.tmp')
+        temporario.write_text(projeto.ndjson(), encoding='utf-8')
+        os.replace(temporario, caminho)
     resumo = projeto.resumo()
     print('\nAula "%s", salva em %s' % (limpo(resumo['titulo']), caminho))
     for numero, slide in enumerate(resumo['slides'], 1):
@@ -292,13 +298,49 @@ def gravar(projeto, destino, guardar=False):
     print(cor('33', 'Revise o conteúdo antes de usar em aula: o modelo pode errar, inclusive a resposta de um quiz.'))
 
 
+def _pasta_projetos():
+    raiz = os.environ.get('NUWELL_PROJECT_ROOT') or Path(__file__).resolve().parents[2]
+    return Path(raiz).resolve() / 'projetos'
+
+
+def _novo_destino_editor(nome):
+    slug = re.sub(r'[^a-z0-9]+', '-', _simples(nome).lower()).strip('-')[:48].rstrip('-')
+    return _pasta_projetos() / ('%s-%s' % (slug or 'aula', uuid4().hex[:10])) / 'deck.ndjson'
+
+
+def _abrir_url(url):
+    try:
+        ok = webbrowser.open(url)
+    except (OSError, webbrowser.Error):
+        ok = False
+    print(cor('32' if ok else '33', 'Abrindo %s no navegador.' % url if ok else 'Abra %s no navegador.' % url))
+    return ok
+
+
+def abrir_no_editor(projeto, destino):
+    if not projeto.resumo()['slides']:
+        print(cor('33', 'A apresentação ainda não tem slides para abrir.'))
+        return False
+    caminho = destino.resolve()
+    if (caminho.parent.parent != _pasta_projetos() or caminho.name != 'deck.ndjson'
+            or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,59}', caminho.parent.name)):
+        caminho = _novo_destino_editor(projeto.resumo()['titulo'])
+    if not caminho.is_file():
+        gravar(projeto, caminho)
+    base = rede.url_do_editor()
+    return _abrir_url('%s/editor?%s' % (base, urlencode({'projeto': caminho.parent.name})))
+
+
+
 def mostrar_ajuda():
     print(cor('1', 'Comandos disponíveis:'))
     ajudas = [
+        ('/projeto <url>', 'Vincula o projeto do editor à sessão para editar e salvar com revisão.'),
         ('/ajuda', 'Mostra esta lista de comandos.'),
+        ('/rede [reiniciar frontend|backend]', 'Mostra os serviços locais ou reinicia o serviço indicado.'),
         ('/status', 'Mostra arquivo, provedor, modelo, slides e anexos.'),
         ('/modelo [nº|nome|buscar X]', 'Mostra/filtra os modelos ou troca o modelo ativo.'),
-        ('/provedor [nome]', 'Mostra ou troca o provedor (local, openrouter, deepseek).'),
+        ('/provedor [nome]', 'Mostra ou troca o provedor (local, openrouter, deepseek, strata).'),
         ('/slide <N|todos>', 'Define o slide alvo ou ativa modo "todos os slides".'),
         ('/slides', 'Lista os slides atuais da apresentação.'),
         ('/verificar', 'Roda a verificação simbólica (erros e avisos) sem usar o modelo.'),
@@ -320,7 +362,7 @@ def mostrar_ajuda():
         ('/limpar', 'Limpa o histórico salvo da conversa (mantém os slides).'),
         ('/salvar [arquivo]', 'Grava a apresentação agora (opcionalmente em outro caminho).'),
         ('/exportar <md|ndjson>', 'Exporta a aula para Markdown ou NDJSON.'),
-        ('/abrir [url]', 'Abre o editor do Nuwell no navegador.'),
+        ('/abrir [url]', 'Abre a aula atual no editor, ou a URL informada.'),
         ('/pdf <arquivo>', 'Converte um PDF em slides nesta apresentação.'),
         ('/sair', 'Encerra o REPL (também funciona Ctrl+D).'),
     ]
@@ -412,7 +454,7 @@ def selecionar_modelo_cli(arg, args, cliente, estado_repl):
         except ErroOllama as erro:
             print(cor('31', str(erro)))
             return False
-        if capacidades and 'tools' not in capacidades:
+        if capacidades and 'tools' not in capacidades and not granite.disponivel(cliente, escolhido):
             print(cor('33', sem_ferramentas(escolhido)))
             return False
     args.modelo = escolhido
@@ -420,7 +462,7 @@ def selecionar_modelo_cli(arg, args, cliente, estado_repl):
     return True
 
 
-def trocar_provedor_cli(nome, cliente, estado_repl):
+def trocar_provedor_cli(nome, cliente, estado_repl, args=None):
     alvo = nome.lower()
     if alvo == 'ollama':
         alvo = 'local'
@@ -428,7 +470,8 @@ def trocar_provedor_cli(nome, cliente, estado_repl):
         print(cor('33', 'Provedor fixo via OLLAMA_URL (%s).' % estado_repl['provedor']))
         return False
     desc = cliente.descrever()
-    if alvo != 'local' and not desc['chaves'].get(alvo):
+    local = alvo in ('local', 'strata')
+    if not local and not desc['chaves'].get(alvo):
         print(cor('33', 'Falta a chave de API do %s.' % alvo))
         print('Para conectar: abra o editor do Nuwell → Assistente de IA → Opções → Onde o modelo roda → %s e cole sua chave.' % alvo.capitalize())
         print('Depois rode aqui: /provedor %s' % alvo)
@@ -438,15 +481,23 @@ def trocar_provedor_cli(nome, cliente, estado_repl):
         estado_repl['provedor'] = cliente.provedor
         estado_repl['ultimos_modelos'] = []
         print(cor('32', 'Provedor alterado para %s (%d modelo(s)).' % (cliente.provedor, len(modelos))))
+        if args is not None and alvo == 'strata':
+            nomes = [m['nome'] for m in modelos]
+            if nomes and args.modelo not in nomes:
+                args.modelo = nomes[0]
+                print(cor('32', 'Modelo: %s.' % args.modelo))
         return True
     except ErroOllama as erro:
         print(cor('31', str(erro)))
         if alvo == 'local':
             print('Verifique se o Ollama está ligado (ollama serve).')
+        elif alvo == 'strata':
+            print('Verifique se o servidor do Strata está ligado (strata launch).')
         return False
 
 
 def _sincronizar_memoria(memoria, args, cliente, destino, pilha_desfazer, estado_repl):
+    vinculo = estado_repl.get('projeto_vinculado')
     memoria.atualizar_ambiente(
         provedor=estado_repl['provedor'],
         modelo=args.modelo,
@@ -458,7 +509,7 @@ def _sincronizar_memoria(memoria, args, cliente, destino, pilha_desfazer, estado
         modo_todos=estado_repl['todos'],
         anexo_nome=estado_repl['anexo_nome'],
         passos_desfazer=len(pilha_desfazer),
-        url_editor=os.environ.get('NUWELL_URL') or 'http://127.0.0.1:5190',
+        url_editor=vinculo.url if vinculo else os.environ.get('NUWELL_URL') or 'http://127.0.0.1:5190',
         url_ollama=getattr(cliente, 'url', ''),
         raiz_projetos=str(Path(__file__).resolve().parents[2]),
         arquivo_sessao=str(arquivo_sessao(destino)),
@@ -481,7 +532,8 @@ def _tratar_consulta_cli(pedido, projeto, args, cliente, pilha_desfazer, estado_
 def configurar_por_pedido(pedido, args, cliente, estado_repl):
     return _configurar_por_pedido(
         pedido, args, cliente, estado_repl,
-        trocar_provedor_cli, listar_modelos_formatado, selecionar_modelo_cli,
+        lambda nome, cl, er: trocar_provedor_cli(nome, cl, er, args),
+        listar_modelos_formatado, selecionar_modelo_cli,
     )
 
 
@@ -491,6 +543,24 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
     cmd = partes[0].lower()
     arg = partes[1].strip() if len(partes) > 1 else ''
 
+    vinculo = estado_repl.get('projeto_vinculado')
+    if linha.startswith(('http://', 'https://')) and re.search(r'[?&]projeto=', linha):
+        cmd, arg = '/projeto', linha
+    if cmd == '/projeto':
+        if not arg:
+            print(json.dumps(vinculo.arquivos(), indent=2, ensure_ascii=False) if vinculo else 'Use /projeto <URL do editor local>.')
+            return True, projeto, destino, False
+        novo = ProjetoPorURL(arg)
+        projeto = Projeto(novo.texto)
+        destino = novo.caminho
+        historico[:] = carregar_sessao(destino)
+        pilha_desfazer.clear()
+        memoria = carregar_memoria(destino)
+        memoria.definir_arquivo(destino, salvo=True)
+        estado_repl.update(projeto_vinculado=novo, memoria=memoria, rascunho=None, todos=False,
+                           anexo='', anexo_nome='')
+        print('Projeto vinculado: %s' % destino)
+        return True, projeto, destino, False
     if cmd == '/sair':
         return True, projeto, destino, True
     if cmd == '/ajuda':
@@ -563,7 +633,7 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
         pilha_desfazer.append(projeto.ndjson())
         projeto = Projeto(item['ndjson'])
         if projeto.resumo()['slides']:
-            gravar(projeto, destino, guardar=destino.exists())
+            gravar(projeto, destino, guardar=destino.exists(), vinculo=vinculo)
             memoria.definir_arquivo(destino, salvo=True)
         print(cor('32', 'Apresentação restaurada para o checkpoint "%s" (%d slide(s)).' % (
             item['nome'], len(projeto.resumo()['slides']))))
@@ -578,7 +648,7 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
         estado, _ = rodar(
             rascunho, arg, args, cliente,
             historico=historico, todos=estado_repl['todos'],
-            arquivo_saida=str(destino.resolve()), memoria=memoria,
+            arquivo_saida=str(destino.resolve()), memoria=memoria, projeto_vinculado=vinculo, terminal_local=False,
         )
         if rascunho.ndjson() == projeto.ndjson():
             print(cor('2', 'Simulação concluída (%s): nenhuma alteração na apresentação.' % estado))
@@ -599,7 +669,7 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
         projeto = Projeto(rasc['ndjson'])
         estado_repl['rascunho'] = None
         if projeto.resumo()['slides']:
-            gravar(projeto, destino, guardar=destino.exists())
+            gravar(projeto, destino, guardar=destino.exists(), vinculo=vinculo)
             memoria = estado_repl.get('memoria')
             if memoria is not None:
                 memoria.definir_arquivo(destino, salvo=True)
@@ -631,7 +701,7 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
             pilha_desfazer.append(snapshot_antes)
             resumir_mudancas(resumo_antes, resumo_depois)
             if resumo_depois['slides']:
-                gravar(projeto, destino, guardar=destino.exists())
+                gravar(projeto, destino, guardar=destino.exists(), vinculo=vinculo)
                 if memoria is not None:
                     memoria.definir_arquivo(destino, salvo=True)
         if memoria is not None:
@@ -739,11 +809,12 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
         if not pilha_desfazer:
             print(cor('33', 'Nada para desfazer.'))
             return True, projeto, destino, False
-        projeto = Projeto(pilha_desfazer.pop())
+        projeto = Projeto(pilha_desfazer[-1])
         if projeto.resumo()['slides']:
-            gravar(projeto, destino)
+            gravar(projeto, destino, vinculo=vinculo)
         else:
             print(cor('32', 'Última alteração desfeita.'))
+        pilha_desfazer.pop()
         return True, projeto, destino, False
     if cmd == '/recarregar':
         caminho = destino.resolve()
@@ -751,20 +822,43 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
             print(cor('33', 'O arquivo %s ainda não existe em disco.' % caminho))
             return True, projeto, destino, False
         try:
-            projeto = Projeto(caminho.read_text(encoding='utf-8'))
+            texto = vinculo.recarregar() if vinculo and caminho == vinculo.caminho else caminho.read_text(encoding='utf-8')
+            projeto = Projeto(texto)
+            if vinculo:
+                pilha_desfazer.clear()
+                estado_repl['rascunho'] = None
             print(cor('32', 'Apresentação recarregada de %s (%d slide(s)).' % (caminho, len(projeto.resumo()['slides']))))
         except (OSError, ValueError) as erro:
             print(cor('31', 'Não foi possível recarregar %s: %s' % (caminho, erro)))
         return True, projeto, destino, False
+    if cmd == '/rede':
+        try:
+            if arg in ('', 'status'):
+                print(json.dumps(rede.estado(), indent=2, ensure_ascii=False))
+            elif arg in ('reiniciar frontend', 'reiniciar backend'):
+                print(rede.reiniciar(arg.split()[1], endereco_editor=vinculo.origem if vinculo else None))
+            else:
+                print('Uso: /rede [status|reiniciar frontend|reiniciar backend]')
+        except (OSError, ValueError) as erro:
+            print(cor('31', str(erro)))
+        return True, projeto, destino, False
     if cmd == '/abrir':
-        url = arg or os.environ.get('NUWELL_URL') or 'http://127.0.0.1:5190'
-        ok = webbrowser.open(url)
-        print(cor('32' if ok else '33', 'Abrindo %s no navegador.' % url if ok else 'Abra %s no navegador.' % url))
+        try:
+            if arg:
+                _abrir_url(arg)
+            elif vinculo and destino.resolve() == vinculo.caminho:
+                _abrir_url(vinculo.url)
+            else:
+                abrir_no_editor(projeto, destino)
+        except (OSError, ValueError) as erro:
+            print(cor('31', 'Não foi possível abrir a aula no editor: %s' % erro))
         return True, projeto, destino, False
     if cmd == '/salvar':
         alvo = Path(arg) if arg else destino
+        gravar(projeto, alvo, vinculo=vinculo)
         destino = alvo
-        gravar(projeto, destino)
+        if vinculo and destino.resolve() != vinculo.caminho:
+            estado_repl['projeto_vinculado'] = None
         memoria = estado_repl.get('memoria')
         if memoria is not None:
             memoria.definir_arquivo(destino, salvo=True)
@@ -779,7 +873,7 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
             print(cor('32', 'Exportado para %s.' % alvo))
         elif fmt == 'ndjson':
             alvo = Path(alvo_str.strip()) if alvo_str.strip() else destino
-            gravar(projeto, alvo)
+            gravar(projeto, alvo, vinculo=vinculo)
         elif fmt in ('pdf', 'html'):
             print(cor('33', 'Para exportar em %s com layout fiel, abra %s no editor do Nuwell e use Arquivo → Exportar.' % (fmt.upper(), destino)))
         else:
@@ -787,9 +881,9 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
         return True, projeto, destino, False
     if cmd == '/provedor':
         if not arg:
-            print('Provedor atual: %s (opções: local, openrouter, deepseek)' % cor('1', estado_repl['provedor']))
+            print('Provedor atual: %s (opções: local, openrouter, deepseek, strata)' % cor('1', estado_repl['provedor']))
             return True, projeto, destino, False
-        trocar_provedor_cli(arg, cliente, estado_repl)
+        trocar_provedor_cli(arg, cliente, estado_repl, args)
         return True, projeto, destino, False
     if cmd == '/modelo':
         if arg and arg.lower() in ('barato', 'baratos', 'gratis', 'grátis', 'free', 'listar'):
@@ -819,7 +913,7 @@ def tratar_comando_slash(linha, projeto, destino, args, cliente, historico, pilh
             Cancelamento(), cliente, modo_pdf=args.modo_pdf, paginas=args.paginas,
         )
         if estado == 'concluido' and projeto.resumo()['slides']:
-            gravar(projeto, destino, guardar=destino != args.arquivo)
+            gravar(projeto, destino, guardar=destino != args.arquivo, vinculo=vinculo)
         return True, projeto, destino, False
     if cmd.startswith('/'):
         print(cor('33', 'Comando desconhecido: %s. Digite /ajuda para ver os comandos.' % cmd))
@@ -831,8 +925,10 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog='python3 -m harness', description='Monta aulas do Nuwell com um modelo de IA.')
     p.add_argument('pedido', nargs='?', help='O que criar. Sem ele, abre uma conversa no terminal.')
     p.add_argument('--modelo', default='qwen3:8b')
+    p.add_argument('--projeto', help='URL de um projeto no editor local para editar no local.')
     p.add_argument('--arquivo', type=Path, help='Continua a partir de um deck.ndjson existente e grava nele.')
     p.add_argument('-o', '--saida', type=Path, help='Onde gravar a aula nova (padrão: aula.ndjson).')
+    p.add_argument('--abrir', action='store_true', help='Abre a aula no editor local após salvar, ou abre um --arquivo existente.')
     p.add_argument('--substituir', action='store_true', help='Permite gravar por cima de um arquivo de saída existente.')
     p.add_argument('--sem-pensar', action='store_true', help='Mais rápido, porém erra mais.')
     p.add_argument('--ver-pensamento', action='store_true')
@@ -843,10 +939,35 @@ def main(argv=None):
     p.add_argument('--listar-modelos', action='store_true')
     p.add_argument('--pdf', type=Path, help='Converte este PDF de slides em aula.')
     p.add_argument('--modo-pdf', choices=pdfaula.MODOS, default='fiel', help='fiel: como o professor montou; melhorado: reorganiza; aula: reescreve em cartões; guiada: uma ideia por tela, com deduções passo a passo.')
-    p.add_argument('--provedor', choices=('local', 'openrouter', 'deepseek', 'claude', 'agy', 'codex'),
+    p.add_argument('--provedor', choices=('local', 'openrouter', 'deepseek', 'strata', 'claude', 'agy', 'codex'),
                    help='Com --pdf, usa este provedor só nesta execução.')
     p.add_argument('--paginas', type=faixas, help='Com --pdf, converte só estas páginas. Ex.: 3,8-10')
     args = p.parse_args(argv)
+    if args.pedido and args.pedido.startswith(('http://', 'https://')) and re.search(r'[?&]projeto=', args.pedido):
+        if args.projeto:
+            p.error('Informe somente uma URL de projeto.')
+        args.projeto, args.pedido = args.pedido, None
+    if args.projeto and (args.arquivo or args.saida):
+        p.error('Use --projeto para edição no editor ou --arquivo/--saida para edição em arquivo.')
+    vinculo = None
+    if args.projeto:
+        try:
+            vinculo = ProjetoPorURL(args.projeto)
+            if args.abrir and not (args.pedido or args.pdf):
+                return 0 if _abrir_url(vinculo.url) else 1
+            args.arquivo = vinculo.caminho
+        except (OSError, ValueError) as erro:
+            print(erro, file=sys.stderr)
+            return 1
+    if args.abrir and not (args.pedido or args.pdf or args.arquivo):
+        p.error('--abrir precisa de um pedido, --pdf ou --arquivo.')
+    if args.abrir and args.arquivo and not (args.pedido or args.pdf):
+        try:
+            projeto = Projeto(args.arquivo.read_text(encoding='utf-8'))
+            return 0 if abrir_no_editor(projeto, args.arquivo) else 1
+        except (OSError, ValueError) as erro:
+            print('Não foi possível abrir %s: %s' % (args.arquivo, erro), file=sys.stderr)
+            return 1
     # O PDF usa sempre o provedor configurado no site; nos demais comandos respeita OLLAMA_URL se definido.
     if args.pdf:
         cliente = Conexao(cliente=Cliente())
@@ -862,17 +983,23 @@ def main(argv=None):
             return 0
         if not args.pdf:  # o PDF só usa o modelo em página escaneada
             cliente.versao()
+            if provedor == 'strata' and args.modelo == 'qwen3:8b':
+                nomes = [m['nome'] for m in cliente.modelos()]
+                if nomes:
+                    args.modelo = nomes[0]
     except ErroOllama as erro:
         print(erro, file=sys.stderr)
         return 1
 
-    destino = args.saida or args.arquivo or Path('aula.ndjson')
+    destino = args.saida or args.arquivo
+    if destino is None:
+        destino = _novo_destino_editor(args.pedido or args.pdf.stem) if args.abrir else Path('aula.ndjson')
     # Conferir antes de gerar: não perder minutos de trabalho por causa de um arquivo que já existe.
     if destino.exists() and destino != args.arquivo and not args.substituir:
         print('O arquivo %s já existe. Use outro em --saida, --arquivo para continuar nele ou --substituir.' % destino, file=sys.stderr)
         return 1
     try:
-        projeto = Projeto(args.arquivo.read_text(encoding='utf-8')) if args.arquivo else Projeto()
+        projeto = Projeto(vinculo.texto if vinculo else args.arquivo.read_text(encoding='utf-8')) if args.arquivo else Projeto()
     except (OSError, ValueError) as erro:
         print('Não foi possível abrir %s: %s' % (args.arquivo, erro), file=sys.stderr)
         return 1
@@ -887,13 +1014,26 @@ def main(argv=None):
                                   'Convertendo o PDF no modo %s; o modelo %s só lê página escaneada ou com fórmulas.' % (args.modo_pdf, args.modelo)),
                                   Cancelamento(), cliente, modo_pdf=args.modo_pdf, paginas=args.paginas)
         if projeto.resumo()['slides']:
-            gravar(projeto, destino, guardar=destino != args.arquivo)
+            try:
+                gravar(projeto, destino, guardar=destino != args.arquivo, vinculo=vinculo)
+            except ErroProjeto as erro:
+                print(erro, file=sys.stderr)
+                return 1
+        if estado == 'concluido' and args.abrir:
+            return 0 if (_abrir_url(vinculo.url) if vinculo else abrir_no_editor(projeto, destino)) else 1
         return 0 if estado == 'concluido' else 1
     if args.pedido:
         antes = projeto.ndjson()
-        estado, _ = rodar(projeto, args.pedido, args, cliente, arquivo_saida=str(destino.resolve()))
+        estado, _ = rodar(projeto, args.pedido, args, cliente, arquivo_saida=str(destino.resolve()),
+                          projeto_vinculado=vinculo)
         if projeto.resumo()['slides'] and (projeto.ndjson() != antes or not destino.exists()):
-            gravar(projeto, destino)
+            try:
+                gravar(projeto, destino, vinculo=vinculo)
+            except ErroProjeto as erro:
+                print(erro, file=sys.stderr)
+                return 1
+        if estado == 'concluido' and args.abrir:
+            return 0 if (_abrir_url(vinculo.url) if vinculo else abrir_no_editor(projeto, destino)) else 1
         return {'concluido': 0, 'cancelado': 130}.get(estado, 1)
 
     leitor = criar_leitor()
@@ -911,7 +1051,7 @@ def main(argv=None):
             pass
     estado_repl = {
         'provedor': provedor, 'todos': False, 'anexo': '', 'anexo_nome': '',
-        'ultimos_modelos': [], 'memoria': memoria, 'rascunho': None,
+        'ultimos_modelos': [], 'memoria': memoria, 'rascunho': None, 'projeto_vinculado': vinculo,
     }
     _sincronizar_memoria(memoria, args, cliente, destino, pilha_desfazer, estado_repl)
     print(cor('1', 'Nuwell CLI') + ' · provedor: %s · modelo: %s · saída: %s' % (provedor, args.modelo, destino.resolve()))
@@ -933,9 +1073,15 @@ def main(argv=None):
         if pedido.lower() == 'sair':
             return 0
         _sincronizar_memoria(memoria, args, cliente, destino, pilha_desfazer, estado_repl)
-        tratado, projeto, destino, sair = tratar_comando_slash(
-            pedido, projeto, destino, args, cliente, historico, pilha_desfazer, estado_repl,
-        )
+        try:
+            tratado, projeto, destino, sair = tratar_comando_slash(
+                pedido, projeto, destino, args, cliente, historico, pilha_desfazer, estado_repl,
+            )
+        except ErroProjeto as erro:
+            print(cor('31', str(erro)))
+            continue
+        vinculo = estado_repl['projeto_vinculado']
+        memoria = estado_repl['memoria']
         _sincronizar_memoria(memoria, args, cliente, destino, pilha_desfazer, estado_repl)
         if sair:
             return 0
@@ -970,7 +1116,7 @@ def main(argv=None):
         estado, resposta = rodar(
             projeto, envio, args, cliente,
             historico=historico, todos=estado_repl['todos'],
-            arquivo_saida=str(destino.resolve()), memoria=memoria,
+            arquivo_saida=str(destino.resolve()), memoria=memoria, projeto_vinculado=vinculo,
         )
         resumo_depois = projeto.resumo()
         mudou = projeto.ndjson() != snapshot_antes
@@ -981,7 +1127,11 @@ def main(argv=None):
             historico.append({'pergunta': pedido, 'resposta': resposta})
             del historico[:-MAX_HISTORICO_CONVERSA]
         if mudou and resumo_depois['slides']:
-            gravar(projeto, destino, guardar=destino.exists())
+            try:
+                gravar(projeto, destino, guardar=destino.exists(), vinculo=vinculo)
+            except ErroProjeto as erro:
+                print(cor('31', str(erro)))
+                continue
             memoria.definir_arquivo(destino, salvo=True)
         salvar_sessao(destino, historico, memoria)
 

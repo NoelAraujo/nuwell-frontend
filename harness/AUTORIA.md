@@ -1,5 +1,29 @@
 # Autoria de aulas com agentes
 
+## Quebrar um slide existente
+
+`dividir_slide` parte uma lista (por padrão, um item por slide) ou um texto (um parágrafo ou frase por slide) em slides novos, sem reescrever o conteúdo. Copia o título, as configurações e o layout do slide; `quantidade` agrupa as unidades em N slides. A divisão automática exige exatamente um bloco de lista ou texto e nenhum outro bloco além do título. Para outros casos, `duplicar_slide` copia o slide inteiro ao lado para a edição manual.
+
+Para mudar uma propriedade de aparência em vários blocos (por exemplo, a cor do texto de todos os blocos `texto` dos slides 2 a 5), use `estilizar_blocos` com `tipo`, `aparencia` e `slides`. O valor `"destaque"` em `corTexto` vira `var(--harmonia-text-0)`, que acompanha a cor de destaque e a legibilidade do fundo.
+
+## Trechos, LaTeX e gráficos
+
+`formatar_trecho` colore ou realça apenas um trecho de texto em qualquer campo de texto, sem reescrever o resto. `formatar_trecho_em_slides` faz o mesmo em todas as ocorrências do termo nos slides escolhidos; pedidos objetivos como deixar "X" em destaque em cada slide são resolvidos por ele sem o modelo. Nos campos comuns grava a marcação `\textcolor{cor}{...}`/`\colorbox{cor}{...}`; em títulos (que usam texto rico) grava a cor nos runs, preservando a formatação. O trecho precisa ser único no campo; `campo` (ex.: `texto`, `titulo`, `itens.0`, `legenda`) resolve casos ambíguos. Blocos `codigo`, `artigo` e campos técnicos não aceitam essa marcação; títulos com LaTeX pedem cor pela aparência, para a fórmula não ser perdida.
+
+`anotar_equacao` adiciona anotações estruturadas (alvo no LaTeX + comentário) e preenche alvos, posições e ids. `criar_deducao` continua sendo o caminho para slides de dedução. `grafico_da_equacao` liga/desliga o gráfico de uma equação; `procurar_opcoes` consulta o catálogo do editor e devolve rótulos, caminhos e valores editáveis de qualquer bloco (inclusive os caminhos do gráfico da equação); `definir_campo` grava o caminho escolhido. Para descobrir todos os campos de um bloco, inclusive os não estruturados, `ver_campos` e `definir_campo` continuam valendo para todos os tipos.
+
+## Termômetro, carga e provedores
+
+Pedidos sobre layout, colunas, carga visual ou termômetro recebem, no contexto de edição, as notas por slide do termômetro (nível, carga e sugestão do editor) para escolher entre colunas, grade, densidade ou divisão. O termômetro continua sendo uma medida de carga, não uma correção de conteúdo.
+
+Ao trocar de provedor no editor, o harness descarrega o modelo que ocupava a GPU no provedor anterior: pede `/unload` ao Strata e descarrega os modelos carregados do Ollama. Assim, alternar entre o Qwen4 no Strata e um modelo local do Ollama libera a VRAM. Trocar só o modelo dentro do Ollama ainda depende do `keep_alive` do próprio Ollama.
+
+O padrão de execução é de 60 voltas e 600 mil tokens; o servidor aceita `max_voltas` de 1 a 100.
+
+## Modelos pequenos
+
+O prompt de edição leva as duas últimas trocas da conversa, para que um pedido curto como "esta em branco" não chegue sem o pedido anterior. `adicionar_bloco` tem os tipos como enum no esquema, move um `slide` que o modelo tenha colocado dentro de `dados` para o argumento `slide` e `novo_slide` recusa ids de slide/bloco no campo `categoria`; um slide atual vazio também libera ferramentas de adição mesmo quando o pedido não fala em criar. Isso reduz os erros de esquema do granite 3B, mas não o transforma num modelo confiável para tarefas longas; para montar ou continuar uma aula, use o Qwen4 no Strata.
+
 ## Sugestões no terminal
 
 Na pasta `harness/`, execute `python3 -m pip install -r requirements-cli.txt` e abra
@@ -101,3 +125,40 @@ Use o avaliador existente do harness com as tarefas sintéticas `experimento` e 
 `criar_deducao` monta um slide com a dedução inteira em um bloco alinhado, resultado em caixa, conferência e figura opcional. `criar_pergunta` monta um quiz cujo gabarito comentado aparece no clique seguinte. Prefira os dois a blocos avulsos: cada equação solta encolhe sozinha para caber na própria linha, e as letras ficam desiguais.
 
 `aplicar` avisa quando um slide passa de duas equações soltas ou de cinco blocos. `capturar` devolve a menor letra de cada bloco, em px de um slide de 1200 px de largura, e lista em `letraPequena` os que ficaram abaixo de 18. Texto dentro de figuras e cenas não entra nessa medida.
+
+## Slides explicativos com Granite no Ollama
+
+Na pasta `harness/`, execute `python3 -m harness --modelo granite4.1:3b --abrir "Crie 3 slides sobre fotossíntese"`.
+
+Para pedidos diretos de 1 a 12 slides sobre um assunto, `granite.py` pede um slide por vez em JSON.
+O harness monta os blocos e tenta novamente uma vez se faltar conteúdo ou o título se repetir.
+A sequência só entra na apresentação ao final. Revise os fatos e a disposição dos blocos.
+Pedidos com recursos específicos, como figuras e quizzes, seguem o fluxo geral e podem exigir suporte a ferramentas.
+
+## Séries factuais no Granite
+
+Exemplo de pedido único para substituir a apresentação aberta
+
+> Substitua os slides atuais e crie 12 slides, um por constelação do Zodíaco. Mostre apenas o período de nascimento e o Cavaleiro de Ouro associado, sem quiz.
+
+Sem a instrução inicial de substituição, o harness acrescenta a série. O harness consulta as páginas públicas de signos da Wikipédia e de personagens do CavZodiaco.
+Só os endereços fixos são consultados. O texto da apresentação fica local.
+O Granite planeja a sequência e extrai os dados de cada slide das fontes.
+Em caso de divergência, o harness reduz o contexto e repete a ficha até duas vezes.
+A série só é gravada quando as doze fichas passam pela validação. Esse fluxo exige internet.
+
+## Edição no assistente
+
+O número do bloco segue a ordem no slide, começando em 1. Números dentro de aspas fazem parte do texto.
+Pedidos curtos com uma operação explícita são resolvidos pelo harness sem depender de uma chamada ao modelo.
+
+- Adicione uma caixa no slide 1 com o texto “A luz se propaga no vácuo”.
+- Mova o bloco 3 do slide 1 para a posição 2.
+- Mude o texto do bloco 2 do slide 1 para “A luz é uma onda eletromagnética”.
+- Aplique a transição fade no slide 1.
+- Aplique a animação de zoom no slide 2.
+- Duplique o slide 2.
+
+No assistente do editor, “Exporte a apresentação em PDF” e “Exporte a apresentação em HTML”
+usam os exportadores do navegador. O HTML gerado pelo assistente omite notas do apresentador.
+Use o menu Arquivo para personalizar a exportação. O terminal orienta a abrir o editor.

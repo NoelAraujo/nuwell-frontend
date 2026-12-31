@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import agente, tarefas, pdfaula, verificador
+from . import agente, tarefas, pdfaula, plano, verificador
 from .conexao import Conexao
 from .memoria import MemoriaSessao
 from .ollama import Cancelamento, Cliente, ErroOllama
@@ -216,6 +216,7 @@ class Aplicacao:
             execucao.emitir(tipo, **campos)
 
         pdf = opcoes.pop('pdf', None)
+        delegacao = None if pdf is not None or todos or opcoes.get('conversa') else plano.pedido_delegado(opcoes['pedido'])
 
         def rodar():
             if not self.fila.aguardar(execucao):
@@ -226,6 +227,9 @@ class Aplicacao:
                 if pdf is not None:
                     rodar_agente = functools.partial(pdfaula.executar, dados=pdf)
                 else:
+                    if delegacao is not None:
+                        rodar_agente = plano.delegar
+                        opcoes['pedido'] = delegacao
                     sessao.memoria.atualizar_ambiente(
                         provedor=self.cliente.provedor,
                         modelo=opcoes.get('modelo'),

@@ -36,6 +36,40 @@ class Terminal(unittest.TestCase):
             falso.shutdown()
             falso.server_close()
 
+    def test_abrir_apos_gerar_publica_projeto_e_abre_url(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = Path(pasta)
+            ambiente = {'NUWELL_PROJECT_ROOT': pasta, 'NUWELL_URL': 'http://127.0.0.1:5191/'}
+
+            def gerar(projeto, *_args, **_opcoes):
+                projeto.executar('novo_slide', {'categoria': 'Definições'})
+                projeto.executar('adicionar_texto', {'texto': 'Uma definição.'})
+                return 'concluido', ''
+
+            with mock.patch.dict(os.environ, ambiente), mock.patch.object(cli, 'criar_cliente') as criar, \
+                    mock.patch.object(cli, 'rodar', side_effect=gerar), \
+                    mock.patch.object(cli.webbrowser, 'open', return_value=True) as navegador, redirect_stdout(io.StringIO()):
+                criar.return_value = (mock.Mock(), 'local')
+                self.assertEqual(cli.main(['--abrir', 'Sistemas lineares']), 0)
+            deck, = (raiz / 'projetos').glob('*/deck.ndjson')
+            self.assertIn('Uma definição.', deck.read_text(encoding='utf-8'))
+            navegador.assert_called_once_with('http://127.0.0.1:5191/editor?projeto=' + deck.parent.name)
+
+    def test_abrir_arquivo_existente_dispensa_modelo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            deck = Path(pasta) / 'projetos' / 'sistemas-lineares' / 'deck.ndjson'
+            projeto = Projeto()
+            projeto.executar('novo_slide', {'categoria': 'Definições'})
+            with redirect_stdout(io.StringIO()):
+                cli.gravar(projeto, deck)
+            with mock.patch.dict(os.environ, {'NUWELL_PROJECT_ROOT': pasta, 'NUWELL_URL': 'http://127.0.0.1:5190'}), \
+                    mock.patch.object(cli, 'criar_cliente') as criar, \
+                    mock.patch.object(cli.webbrowser, 'open', return_value=True) as navegador, redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.main(['--arquivo', str(deck), '--abrir']), 0)
+            criar.assert_not_called()
+            navegador.assert_called_once_with('http://127.0.0.1:5190/editor?projeto=sistemas-lineares')
+            self.assertEqual(list(deck.parent.parent.iterdir()), [deck.parent])
+
     def test_ollama_desligado(self):
         r = self.rodar('http://127.0.0.1:1', 'x')
         self.assertEqual(r.returncode, 1)

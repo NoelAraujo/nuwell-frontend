@@ -32,9 +32,10 @@ def _porta_valida(porta):
 class Conexao:
     """Faz de cliente para o harness e troca de destino sem reiniciar."""
 
-    def __init__(self, arquivo=None, cliente=None):
+    def __init__(self, arquivo=None, cliente=None, gerenciar_gpu=True):
         self.arquivo = Path(arquivo) if arquivo else arquivo_padrao()
         self.fixo = cliente  # o dos testes, ou o indicado por OLLAMA_URL
+        self.gerenciar_gpu = gerenciar_gpu
         self._trava = threading.Lock()  # duas abas trocando ao mesmo tempo disputariam o arquivo
         try:
             lido = json.loads(self.arquivo.read_text())
@@ -61,7 +62,7 @@ class Conexao:
 
     def descrever(self):
         return {'provedor': self.provedor, 'porta': self.porta or PORTA_PADRAO,
-                'chaves': {k: bool(self.chaves.get(k)) for k in PROVEDORES}}
+                'chaves': {k: bool(self.chaves.get(k)) for k in PROVEDORES if k != 'strata'}}
 
     def trocar(self, provedor, porta=None, chave=None):
         """Testa antes de trocar; se falhar, a conexão anterior continua valendo. Devolve os modelos."""
@@ -75,14 +76,31 @@ class Conexao:
         with self._trava:
             chave = (chave or '').strip() or self.chaves.get(provedor)
             porta = porta or self.porta
+            antigo, antigo_provedor = self.cliente, self.provedor
             novo = self._criar(provedor, porta, chave)
             novo.versao()
             modelos = novo.modelos()
             self.cliente, self.provedor, self.porta = novo, provedor, porta
-            if provedor != 'local':
+            if provedor != 'local' and chave:
                 self.chaves[provedor] = chave
             self._gravar()
+            self._liberar_anterior(antigo, antigo_provedor, provedor)
         return modelos
+
+    def _liberar_anterior(self, cliente, antigo, novo):
+        """Ao trocar de provedor, descarrega o modelo que ficava na GPU no anterior.
+
+        O Strata continua rodando com o servidor; só solta o motor. O Ollama solta os modelos que
+        tiver carregados. Falhas aqui não desfazem a troca já validada."""
+        if not self.gerenciar_gpu or antigo == novo:
+            return
+        try:
+            if antigo == 'strata' and hasattr(cliente, 'liberar_gpu'):
+                cliente.liberar_gpu()
+            elif antigo == 'local' and hasattr(cliente, 'descarregar'):
+                cliente.descarregar()
+        except ErroOllama:
+            pass
 
     def usar(self, provedor):
         """Só nesta execução, com a chave já guardada; a escolha salva não muda."""

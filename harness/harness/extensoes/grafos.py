@@ -17,8 +17,8 @@ from .. import estilos
 PROJETO = Path(__file__).resolve().parents[3]
 
 TIPOS = ('grafos', 'atividade', 'formas')
-PALAVRAS = (r'graf|v[ée]rtice|\bnós?\b|arest|liga[çc]|caminho|percurso|algoritmo|dijkstra|\bbfs\b|\bdfs\b|\bprim\b|'
-            r'kruskal|propaga|tikz|quiz|vota[çc]|enquete|atividade|gabarito|alternativa|op[çc][õo]es|resposta|diagrama|'
+PALAVRAS = (r'\bgrafos?\b|v[ée]rtice|\bnós?\b|arest|liga[çc]|caminho|percurso|algoritmo|dijkstra|\bbfs\b|\bdfs\b|\bprim\b|'
+            r'kruskal|propaga|tikz|quiz|vota[çc]|enquete|atividade|gabarito|alternativa|resposta|diagrama|'
             r'desenh|\bformas?\b|fluxograma|esquema|circuito|\b3d\b|cubo|esfera|cilindro|pir[âa]mide|prisma|venn|setas?\b')
 # Pedidos sobre partes internas: o ajuste fino do bloco inteiro (colorir etc.) erraria o alvo.
 DIRETO = re.compile(r'v[ée]rtice|\bnó\b|arest|liga[çc][ãaõo]|gabarito|alternativa|tikz|diagrama|desenh|\bformas?\b|'

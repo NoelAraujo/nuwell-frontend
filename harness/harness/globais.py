@@ -97,6 +97,9 @@ def interpretar(frase):
         return None
     cfg, ditos, raiz = {}, [], {}
     acao = bool(re.search('%s|%s' % (_LIGAR, _DESLIGAR), f))
+    termometro_como_base = bool(re.search(
+        r'(?:\b(?:com base|basead\w*|de acordo|conforme|segundo|pelo|pela|a partir d[eo]|levando em conta)\b.{0,80}\btermometro\b'
+        r'|\btermometro\b.{0,80}\b(?:para|pra)\s+(?:mudar|escolher|definir|reorganizar|arrumar|ajustar|decidir|guiar)\b)', f))
 
     # Trocar o modo do relógio ("duração" ou "horário de término") é uma opção do catálogo.
     if (re.search(r'\b(relogio|cronometro|timer|tempo da apresentacao)\b', f) and not re.search(r'\b(modo|base) d', f)) or \
@@ -159,7 +162,7 @@ def interpretar(frase):
     for padrao, chave, nome in ((r'(contador|numero) d[eo]s? slides?|numeracao dos slides', 'mostrarContador', 'contador de slides'),
                                 (r'\brotulos?\b', 'mostrarRotulos', 'rótulos dos slides'),
                                 (r'\btermometro\b', 'entropia', 'termômetro')):
-        if acao and re.search(padrao, f):
+        if acao and re.search(padrao, f) and not (chave == 'entropia' and termometro_como_base):
             desligar = _desliga(f, padrao)
             cfg[chave] = not desligar
             ditos.append('%s %s' % (nome, 'desligado' if desligar else 'ligado'))

@@ -295,7 +295,7 @@ FERRAMENTAS = [
     _f('ver_aula', 'Mostra os slides e blocos. Com bloco, mostra os dados dele.', {'bloco': _S, 'slide': _SLIDE}),
     _f('descrever_bloco', 'Campos e exemplo de um tipo de bloco, ou de "slide", "aula", "aparencia". '
        'Chame antes de usar um tipo sem atalho.', {'tipo': _S}, ['tipo']),
-    _f('novo_slide', 'Cria um slide; os próximos blocos entram nele.', {'categoria': _S}, ['categoria']),
+    _f('novo_slide', 'Cria um slide vazio; os próximos blocos entram nele.', {'categoria': _S}, ['categoria']),
     _f('adicionar_texto', 'Parágrafo.', {'texto': _S}, ['texto']),
     _f('adicionar_lista', 'Tópicos, sem "1." nem "-" nos itens.', {'titulo': _S, 'itens': _L, 'ordenada': {'type': 'boolean'}}, ['itens']),
     _f('adicionar_codigo', 'Trecho de código.', {'linguagem': _S, 'codigo': _S, 'titulo': _S}, ['linguagem', 'codigo']),
@@ -315,17 +315,27 @@ FERRAMENTAS = [
         'origem': _S, 'destino': _S, 'pergunta': _S, 'algoritmo': {'type': 'string', 'enum': ['BFS', 'DFS']},
         'layout': {'type': 'string', 'enum': ['auto', 'niveis', 'circulo', 'forca', 'grade']}},
        ['vertices', 'arestas', 'pergunta']),
-    _f('adicionar_bloco', 'Qualquer tipo de bloco. Tipos: %s.' % ', '.join(TIPOS),
-       {'tipo': _S, 'dados': _O, 'aparencia': _O, 'slide': _SLIDE}, ['tipo', 'dados']),
+    _f('adicionar_bloco', 'Cria um bloco de um dos tipos aceitos no slide atual (ou no slide indicado).',
+       {'tipo': {'type': 'string', 'enum': list(TIPOS)}, 'dados': _O, 'aparencia': _O, 'slide': _SLIDE},
+       ['tipo', 'dados']),
     _f('alterar_bloco', 'Muda só os campos informados de um bloco; null apaga.',
        {'bloco': _S, 'dados': _O, 'aparencia': _O, 'slide': _SLIDE}, ['bloco']),
     _f('remover_bloco', 'Apaga um bloco.', {'bloco': _S, 'slide': _SLIDE}, ['bloco']),
     _f('remover_slide', 'Apaga um slide inteiro.', {'slide': _S}, ['slide']),
     _f('mover', 'Muda a ordem: posição (começa em 1) de um bloco no slide ou, sem bloco, do slide.',
        {'posicao': _I, 'bloco': _S, 'slide': _SLIDE}, ['posicao']),
+    _f('dividir_slide', 'Divide (quebra) um slide (título + uma lista ou texto) em vários slides, sem reescrever o conteúdo: '
+       'sem quantidade, um item/parágrafo/frase por slide; quantidade agrupa em N slides. Copia título e visual.',
+       {'slide': _SLIDE, 'quantidade': {'type': 'integer', 'minimum': 2}}, []),
+    _f('duplicar_slide', 'Duplica um slide inteiro (blocos, visual e configurações) logo depois dele; a cópia fica atual.',
+       {'slide': _SLIDE}, []),
+    _f('estilizar_blocos', 'Aplica a mesma aparência aos blocos inteiros do tipo, sem mudar o conteúdo; slides aceita "2-5", '
+       '"2,4" ou "todas". "corTexto":"destaque" usa a cor de destaque.',
+       {'tipo': _S, 'aparencia': _O, 'slides': {'type': 'string', 'description': 'ex.: "2-5", "2,4" ou "todas"'}},
+       ['tipo', 'aparencia', 'slides']),
     _f('configurar_slide', 'Categoria, rodapé, notas, transição, animação, fundo, colunas e grade.',
        {'slide': _SLIDE, 'config': _O}, ['config']),
-    _f('colorir', 'Muda a cor do texto ou do fundo de um bloco, sem mexer no conteúdo.',
+    _f('colorir', 'Muda a cor do texto ou do fundo de um bloco inteiro, sem mexer no conteúdo.',
        {'bloco': _S, 'cor_do_texto': {'type': 'string', 'description': 'nome (vermelho, azul escuro) ou #rrggbb'},
         'cor_do_fundo': _S}, ['bloco']),
     _f('estilo_da_caixa', 'Muda o estilo de uma caixa que já existe.',
@@ -353,12 +363,12 @@ PROMPT = """Você monta aulas em slides chamando ferramentas, uma de cada vez.
 - Escreva em português do Brasil, com frases completas.
 - Para cada slide: novo_slide e depois os blocos (poucos, de 1 a 3 por slide).
 - Uma montagem com vários equipamentos exige aproximação e uma pergunta por etapa dentro do 3D. Use cena3d_montar ou cena3d_circuito. Reserve a tela à cena e, se útil, ao esquema. Coloque previsão e cálculo em slides separados. Use $...$ para fórmulas em nota e destaque.
-- Se pedirem vários slides, cada assunto vai num slide: chame novo_slide de novo antes do próximo assunto.
-- Use o atalho adicionar_... quando houver. Para os outros tipos (titulo, figura, citacao etc.), chame descrever_bloco antes.
+- Se pedirem vários slides, cada assunto vai num slide. Para dividir ou quebrar um slide existente, use dividir_slide (uma chamada, sem reescrever o conteúdo); para conteúdo novo, chame novo_slide a cada assunto. Para mudar só um trecho, use formatar_trecho; para o bloco inteiro, use estilizar_blocos.
+- Use os atalhos adicionar_...; para outros tipos, chame descrever_bloco antes.
 - Nunca invente arquivos, imagens ou endereços da internet.
 - Se uma ferramenta responder com erro, corrija os argumentos e chame de novo.
-- Se o pedido é trocar, mudar ou corrigir algo que já existe, use somente alterar_bloco com o id do bloco. Não adicione nada.
-- Quando terminar, responda em uma frase, sem chamar ferramentas."""
+- Para trocar ou corrigir algo existente, use só alterar_bloco com o id do bloco; não adicione nada.
+- Quando terminar, responda em uma frase."""
 
 
 class Projeto:
@@ -655,6 +665,37 @@ class Projeto:
     def _numero(self, slide):
         return self.slides.index(slide) + 1
 
+    def _slides_da_estilizacao(self, valor):
+        if isinstance(valor, list):
+            tokens = valor
+        elif isinstance(valor, (int, float)) and not isinstance(valor, bool):
+            tokens = [int(valor)]
+        else:
+            texto = _simples(str(valor if valor is not None else '')).strip()
+            if re.fullmatch(r'(?:tod[ao]s?|toda a aula|aula|all|\*)(?:\s+(?:os|as)\s+slides?)?', texto):
+                return list(self.slides)
+            tokens = [parte for parte in re.split(r'[,;]', texto) if parte.strip()]
+        escolhidos, vistos = [], set()
+        for token in tokens:
+            token = re.sub(r'^slides?\s+', '', str(token).strip(), flags=re.I)
+            if not token:
+                continue
+            faixa = re.fullmatch(r'(\d+)\s*[-–—]\s*(\d+)', token)
+            if faixa:
+                inicio, fim = sorted((int(faixa.group(1)), int(faixa.group(2))))
+                if inicio < 1 or fim > len(self.slides):
+                    _erro('Os slides %s-%s não existem; a aula tem %d slides.' % (inicio, fim, len(self.slides)))
+                trecho = self.slides[inicio - 1:fim]
+            else:
+                trecho = [self._slide(token)]
+            for slide in trecho:
+                if slide['i'] not in vistos:
+                    vistos.add(slide['i'])
+                    escolhidos.append(slide)
+        if not escolhidos:
+            _erro('Informe slides, como "2-5", "2,4" ou "todas".')
+        return escolhidos
+
     # --- consultas ---
 
     def _cmd_ver_aula(self, args):
@@ -738,7 +779,11 @@ class Projeto:
         return slide
 
     def _cmd_novo_slide(self, args):
-        slide = self._criar_slide(args['categoria'])
+        categoria = str(args.get('categoria') or '')
+        if re.fullmatch(r'[sb]\d+', categoria.strip()):
+            _erro('categoria é um rótulo, não um id de slide ou bloco. Use um nome curto (ex.: constelacoes); para '
+                  'acrescentar um bloco a um slide existente, passe slide=... para adicionar_bloco.')
+        slide = self._criar_slide(categoria)
         return 'Slide %d (%s) criado. Adicione os blocos.' % (self._numero(slide), slide['i'])
 
     def _cmd_remover_slide(self, args):
@@ -765,6 +810,149 @@ class Projeto:
             troca = dict(zip(antigos, (b['i'] for b in lista)))
             slide['g']['areas'] = [[troca.get(n, n) for n in linha] for linha in slide['g']['areas']]
         return 'Ordem alterada.'
+
+    def _cmd_dividir_slide(self, args):
+        """Parte a lista/texto de um slide em vários, sem o modelo reescrever o conteúdo."""
+        sobrando = set(args) - {'slide', 'quantidade'}
+        if sobrando:
+            _erro('Argumento desconhecido em dividir_slide: %s.' % ', '.join(sorted(sobrando)))
+        slide = self._slide(args.get('slide'))
+        conteudo = [b for b in slide['blocos'] if b['T'] in ('lista', 'texto')]
+        if len(conteudo) != 1:
+            if not conteudo:
+                _erro('O slide %s não tem lista nem texto para dividir.' % slide['i'])
+            _erro('O slide %s tem mais de um bloco de conteúdo (%s); dividir_slide exige um só. '
+                  'Separe os blocos ou use duplicar_slide.' % (slide['i'], ', '.join(b['i'] for b in conteudo)))
+        alvo = conteudo[0]
+        outros = [b for b in slide['blocos'] if b['i'] != alvo['i'] and b['T'] != 'titulo']
+        if outros:
+            _erro('A divisão automática exige só o título e o bloco de conteúdo. Outros blocos: %s.'
+                  % ', '.join('%s (%s)' % (b['i'], b['T']) for b in outros))
+        titulos = [b for b in slide['blocos'] if b['T'] == 'titulo']
+        if len(titulos) > 1:
+            _erro('Há mais de um bloco de título no slide; deixe um e tente de novo.')
+        titulo = titulos[0] if titulos else None
+        dados_originais = copy.deepcopy(alvo['d'])
+        estrutura = None
+        if alvo['T'] == 'lista':
+            itens = dados_originais.get('itens')
+            if not isinstance(itens, list) or not itens or not all(isinstance(i, str) for i in itens):
+                _erro('A lista está incompleta; revise o conteúdo manualmente.')
+            if any(not i.strip() for i in itens):
+                _erro('A lista contém item vazio e não pode ser dividida automaticamente.')
+            if any(re.search(r'^[ \t]+\S', i, re.M) for i in itens):
+                _erro('A lista parece ter subitens por indentação; mantenha os grupos juntos e divida manualmente.')
+            estrutura = dados_originais.get('estrutura')
+            if estrutura is not None:
+                if not isinstance(estrutura, list) or len(estrutura) != len(itens):
+                    _erro('A estrutura hierárquica da lista não corresponde aos itens; revise manualmente.')
+                if any(isinstance(i, dict) and i.get('filhos') for i in estrutura):
+                    _erro('A lista tem subitens; divida manualmente para não separar um item dos filhos.')
+                if not estrutura:
+                    estrutura = None
+                    dados_originais.pop('estrutura', None)
+            unidades = itens
+            tipo_corte = 'itens'
+            juncao = ''
+        else:
+            texto = dados_originais.get('texto')
+            if not isinstance(texto, str):
+                _erro('O texto está incompleto; revise o conteúdo manualmente.')
+            if re.search(r'(?:\r\n|\n){3,}|\r\n\n|\n\r\n|\r?\n[ \t]+\r?\n', texto):
+                _erro('Há sequências ambíguas de linhas vazias; ajuste os parágrafos manualmente.')
+            paragrafos = re.split(r'\r\n\r\n|\n\n', texto)
+            if any(not p.strip() for p in paragrafos):
+                _erro('Há parágrafo vazio ou delimitador ambíguo no texto; revise manualmente.')
+            if len(paragrafos) > 1:
+                unidades = [p.strip() for p in paragrafos]
+                tipo_corte = 'paragrafos'
+                juncao = '\n\n'
+            else:
+                unidades = _segmentar_frases(texto)
+                if not unidades:
+                    _erro('Não reconheci duas frases completas; separe o texto em parágrafos ou divida manualmente.')
+                tipo_corte = 'frases'
+                juncao = ' '
+        total = len(unidades)
+        if total < 2:
+            _erro('O bloco tem um só %s; não há o que dividir.' % {'itens': 'item', 'paragrafos': 'parágrafo',
+                                                                     'frases': 'frase'}[tipo_corte])
+        quantidade = args.get('quantidade')
+        if quantidade is not None:
+            quantidade = converter(quantidade, {'type': 'integer'})
+            if not isinstance(quantidade, int) or isinstance(quantidade, bool):
+                _erro('quantidade precisa ser um número inteiro.')
+            if quantidade < 2 or quantidade > total:
+                _erro('quantidade precisa ficar entre 2 e %d (unidades disponíveis).' % total)
+            grupos = _grupos_equilibrados(total, quantidade)
+        else:
+            grupos = _grupos_equilibrados(total, total)
+
+        def segmento(ini, fim):
+            dados = copy.deepcopy(dados_originais)
+            if alvo['T'] == 'lista':
+                dados['itens'] = copy.deepcopy(unidades[ini:fim])
+                if estrutura:
+                    dados['estrutura'] = copy.deepcopy(estrutura[ini:fim])
+                else:
+                    dados.pop('estrutura', None)
+                if dados.get('ordenada') and ini > 0:
+                    dados['inicio'] = (dados.get('inicio') or 1) + ini
+            else:
+                dados['texto'] = juncao.join(unidades[ini:fim])
+            return dados
+
+        atual_antes = self.atual
+        posicao = self.slides.index(slide)
+        alvo_id = alvo['i']
+        alvo['d'] = segmento(*grupos[0])
+        novos = []
+        for ini, fim in grupos[1:]:
+            novo, mapa = self._clonar_slide(slide)
+            for bloco in novo['blocos']:
+                if bloco['i'] == mapa[alvo_id]:
+                    bloco['d'] = segmento(ini, fim)
+                    break
+            novos.append(novo)
+        if novos:
+            restantes = self.slides[:-len(novos)]
+            self.slides = restantes[:posicao + 1] + novos + restantes[posicao + 1:]
+        self.atual = atual_antes if atual_antes in {s['i'] for s in self.slides} else slide['i']
+        finais = [slide] + novos
+        return 'Slide %s, bloco %s (%s), dividido em %d slides: %s.%s' % (
+            slide['i'], alvo['i'], alvo['T'], len(finais),
+            ', '.join('%s (%d)' % (s['i'], self._numero(s)) for s in finais),
+            ' Título copiado.' if titulo else '')
+
+    def _clonar_slide(self, origem):
+        """Copia um slide inteiro; devolve a cópia e o mapa de IDs antigos para novos."""
+        novo = self._criar_slide(origem['d'].get('categoria') or 'aula')
+        novo['d'] = copy.deepcopy(origem['d'])
+        novo['g'] = copy.deepcopy(origem['g'])
+        novo['blocos'] = copy.deepcopy(origem['blocos'])
+        mapa = {}
+        for bloco in novo['blocos']:
+            antigo = bloco['i']
+            bloco['i'] = self._novo_id()
+            mapa[antigo] = bloco['i']
+        for bloco in novo['blocos']:
+            dados = bloco.get('d')
+            if isinstance(dados, dict) and isinstance(dados.get('referencias'), list):
+                dados['referencias'] = [mapa.get(r, r) for r in dados['referencias']]
+        novo['g'] = _trocar_ids(novo['g'], mapa)
+        return novo, mapa
+
+    def _cmd_duplicar_slide(self, args):
+        sobrando = set(args) - {'slide'}
+        if sobrando:
+            _erro('Argumento desconhecido em duplicar_slide: %s.' % ', '.join(sorted(sobrando)))
+        origem = self._slide(args.get('slide'))
+        novo, _ = self._clonar_slide(origem)
+        self.slides.remove(novo)
+        self.slides.insert(self.slides.index(origem) + 1, novo)
+        self.atual = novo['i']
+        return 'Slide %d (%s) duplicado como slide %d (%s).' % (
+            self._numero(origem), origem['i'], self._numero(novo), novo['i'])
 
     def _cmd_configurar_slide(self, args):
         config = _talvez_json(args.pop('config', {}))
@@ -909,6 +1097,30 @@ class Projeto:
             cores['corTexto'] = '#ffffff'  # para continuar legível
         self._aparencia(bloco, cores)
         return 'Cores do bloco %s alteradas.' % bloco['i']
+
+    def _cmd_estilizar_blocos(self, args):
+        sobrando = set(args) - {'tipo', 'aparencia', 'slides'}
+        if sobrando:
+            _erro('Argumento desconhecido em estilizar_blocos: %s.' % ', '.join(sorted(sobrando)))
+        tipo = _simples(str(args.get('tipo') or ''))
+        tipo = APELIDOS.get(tipo, 'atividade' if tipo in MODALIDADES or tipo == 'quiz' else tipo)
+        if tipo not in TIPOS:
+            _erro('Tipo "%s" não existe. Tipos: %s.' % (args.get('tipo'), ', '.join(TIPOS)))
+        aparencia = _talvez_json(args.get('aparencia'))
+        if not isinstance(aparencia, dict) or not aparencia:
+            _erro('Informe em aparencia o que mudar, como {"corTexto": "destaque"}.')
+        slides = self._slides_da_estilizacao(args.get('slides'))
+        aparencia = _trocar_destaque(aparencia)
+        alterados = 0
+        for slide in slides:
+            for bloco in slide['blocos']:
+                if bloco['T'] != tipo:
+                    continue
+                self._aparencia(bloco, copy.deepcopy(aparencia))
+                alterados += 1
+        if not alterados:
+            _erro('Nenhum bloco do tipo %s nos slides informados.' % tipo)
+        return 'Aparência aplicada a %d bloco(s) do tipo %s.' % (alterados, tipo)
 
     def _cmd_estilo_da_caixa(self, args):
         slide, bloco = self._bloco(args['bloco'], args.get('slide'))
@@ -1134,6 +1346,10 @@ class Projeto:
 
     def _cmd_adicionar_bloco(self, args):
         tipo, ref, aparencia = args.pop('tipo'), args.pop('slide', None), args.pop('aparencia', None)
+        # Modelos pequenos às vezes põem o alvo dentro dos dados; o campo não existe em bloco algum.
+        bruto = args.get('dados')
+        if ref is None and isinstance(bruto, dict) and 'slide' in bruto:
+            ref = bruto.pop('slide')
         dados = _juntar_dados(args)
         if tipo in ('cena3d', 'cena'):
             dados = extensoes.cena3d.orientar(dados)
@@ -1436,6 +1652,47 @@ def _limpar_lista(d, dados, antes):
     nuwell.validar_lista(d, {})
 
 
+def _grupos_equilibrados(total, quantidade):
+    """Faixas contíguas [início, fim) o mais iguais possível; as primeiras recebem o resto."""
+    base, extra = divmod(total, quantidade)
+    faixas, inicio = [], 0
+    for indice in range(quantidade):
+        fim = inicio + base + (1 if indice < extra else 0)
+        faixas.append((inicio, fim))
+        inicio = fim
+    return faixas
+
+
+_ABREVIACOES = ('ex', 'p', 'pp', 'fig', 'eq', 'etc', 'sr', 'sra', 'dr', 'dra', 'prof', 'obs', 'aprox', 'vol', 'cap',
+                'ed', 'n', 'no')
+
+
+def _segmentar_frases(texto):
+    """Corte conservador: só depois de pontuação final, com maiúscula/número adiante.
+    Reúne abreviações e marcadores de lista para não gerar fragmentos sem sentido."""
+    partes = re.split(r'(?<=[.!?…])\s+(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ0-9"“\'(\[])', texto.strip())
+    partes = [parte.strip() for parte in partes if parte.strip()]
+    juntas = []
+    for parte in partes:
+        anterior = juntas[-1] if juntas else ''
+        if anterior and (re.search(r'(?:^|\s)(?:%s)\.$' % '|'.join(_ABREVIACOES), anterior, re.I)
+                         or re.fullmatch(r'(?:\d{1,2}|[A-Za-z])\.', anterior)):
+            juntas[-1] += ' ' + parte
+        else:
+            juntas.append(parte)
+    return juntas if len(juntas) > 1 else []
+
+
+def _trocar_ids(valor, mapa):
+    if isinstance(valor, str):
+        return mapa.get(valor, valor)
+    if isinstance(valor, list):
+        return [_trocar_ids(item, mapa) for item in valor]
+    if isinstance(valor, dict):
+        return {chave: _trocar_ids(item, mapa) for chave, item in valor.items()}
+    return valor
+
+
 def _simples(texto):
     """Sem acentos, pontuação nas pontas nem maiúsculas, para comparar respostas."""
     return precisao._simples(str(texto)).strip(' .;:!?"\'')
@@ -1476,6 +1733,21 @@ def _cor(valor):
     if nome in _CORES:
         return _CORES[nome]
     _erro('Cor "%s" desconhecida. Use #rrggbb ou: %s.' % (valor, ', '.join(_CORES)))
+
+
+_APELIDOS_DO_DESTAQUE = {'destaque', 'cor de destaque', 'cor do destaque', 'destaque da apresentacao',
+                         'cor principal', 'cor da apresentacao', 'acento', 'accent'}
+
+
+def _trocar_destaque(valor):
+    """Troca o apelido 'destaque' pelo token de texto que acompanha o tema e o fundo."""
+    if isinstance(valor, str):
+        return 'var(--harmonia-text-0)' if _simples(valor) in _APELIDOS_DO_DESTAQUE else valor
+    if isinstance(valor, list):
+        return [_trocar_destaque(item) for item in valor]
+    if isinstance(valor, dict):
+        return {chave: _trocar_destaque(item) for chave, item in valor.items()}
+    return valor
 
 
 def _escura(cor):

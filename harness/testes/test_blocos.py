@@ -4,7 +4,7 @@ import unittest
 from harness.agente import _escolher_ferramentas
 
 from harness import blocos
-from harness.blocos import EXEMPLOS, TIPOS, Projeto, nuwell
+from harness.blocos import EXEMPLOS, FERRAMENTAS, TIPOS, Projeto, nuwell
 
 
 def novo():
@@ -26,6 +26,27 @@ def grade(p, n=0):
 
 
 class Tipos(unittest.TestCase):
+    def test_adicionar_bloco_aceita_slide_dentro_dos_dados(self):
+        p = Projeto()
+        p.executar('novo_slide', {'categoria': 'A'})
+        p.executar('novo_slide', {'categoria': 'B'})
+        p.executar('adicionar_bloco', {'tipo': 'texto', 'dados': {'texto': 'Corrigido.', 'slide': 1}})
+        self.assertEqual([b['d']['texto'] for b in p.slides[0]['blocos']], ['Corrigido.'])
+        self.assertEqual(p.slides[1]['blocos'], [])
+
+    def test_novo_slide_recusa_id_como_categoria(self):
+        p = Projeto()
+        with self.assertRaisesRegex(ValueError, 'rótulo'):
+            p.executar('novo_slide', {'categoria': 's0000007'})
+        self.assertEqual(p.slides, [])
+
+    def test_tipo_de_adicionar_bloco_usa_enum(self):
+        ferramenta = next(f for f in FERRAMENTAS if f['function']['name'] == 'adicionar_bloco')
+        tipo = ferramenta['function']['parameters']['properties']['tipo']
+        self.assertIn('texto', tipo['enum'])
+        self.assertIn('equacao', tipo['enum'])
+        self.assertNotIn('b17', tipo['enum'])
+
     def test_todo_tipo_tem_exemplo_aceito(self):
         self.assertEqual(set(TIPOS), set(EXEMPLOS))
         self.assertEqual(len(TIPOS), 25)
@@ -298,6 +319,139 @@ class Configuracoes(unittest.TestCase):
         self.assertIs(bloco(p)['pinned'], True)
         p.executar('alterar_bloco', {'bloco': 'b1', 'aparencia': {'corTexto': '', 'pos': None}})
         self.assertNotIn('corTexto', bloco(p)['aparencia'])
+
+
+class Divisao(unittest.TestCase):
+    def montar(self, itens=None, texto=None):
+        p = Projeto()
+        p.executar('novo_slide', {'categoria': 'Definições'})
+        p.executar('adicionar_bloco', {'tipo': 'titulo', 'dados': {'titulo': 'Sistemas de equações lineares'}})
+        if itens is not None:
+            p.executar('adicionar_lista', {'titulo': 'Definições', 'itens': itens, 'ordenada': True})
+        else:
+            p.executar('adicionar_texto', {'texto': texto})
+        return p
+
+    def test_dividir_lista_um_item_por_slide(self):
+        p = self.montar(list('ABC'))
+        p.executar('configurar_slide', {'config': {'colunas': 2}})
+        atual = p.atual
+        p.executar('dividir_slide', {})
+        self.assertEqual([s['i'] for s in p.slides], ['s0000001', 's0000002', 's0000003'])
+        self.assertTrue(all(s['g']['colunas'] == [1, 1] for s in p.slides))
+        self.assertTrue(all([n for linha in s['g']['areas'] for n in linha] == [b['i'] for b in s['blocos']]
+                            for s in p.slides))
+        self.assertEqual([len(b['d']['itens']) for s in p.slides for b in s['blocos'] if b['T'] == 'lista'], [1, 1, 1])
+        self.assertEqual([b['d']['titulo'] for s in p.slides for b in s['blocos'] if b['T'] == 'titulo'],
+                         ['Sistemas de equações lineares'] * 3)
+        self.assertEqual(p.atual, atual)
+        self.assertEqual(p.slides[0]['blocos'][0]['i'], 'b1')
+        ids = [b['i'] for s in p.slides for b in s['blocos']]
+        self.assertEqual(len(ids), len(set(ids)))
+        nuwell.validar_offline(p.ndjson())
+
+    def test_dividir_lista_em_quantidade_escolhida(self):
+        p = self.montar(list('ABCDE'))
+        p.executar('dividir_slide', {'quantidade': 2})
+        self.assertEqual([len(b['d']['itens']) for s in p.slides for b in s['blocos'] if b['T'] == 'lista'], [3, 2])
+
+    def test_dividir_texto_em_paragrafos_e_frases(self):
+        p = self.montar(texto='Um.\n\nDois.\n\nTrês.')
+        p.executar('dividir_slide', {'quantidade': 2})
+        self.assertEqual([b['d']['texto'] for s in p.slides for b in s['blocos'] if b['T'] == 'texto'],
+                         ['Um.\n\nDois.', 'Três.'])
+        p = self.montar(texto='Primeira frase. Segunda frase. Terceira frase.')
+        p.executar('dividir_slide', {})
+        self.assertEqual([b['d']['texto'] for s in p.slides for b in s['blocos'] if b['T'] == 'texto'],
+                         ['Primeira frase.', 'Segunda frase.', 'Terceira frase.'])
+        p = self.montar(texto='Ex. Suponha que sim. Outra frase.')
+        p.executar('dividir_slide', {})
+        self.assertEqual([b['d']['texto'] for s in p.slides for b in s['blocos'] if b['T'] == 'texto'],
+                         ['Ex. Suponha que sim.', 'Outra frase.'])
+
+    def test_dividir_recusa_casos_ambiguos(self):
+        p = self.montar(list('AB'))
+        p.executar('adicionar_caixa', {'texto': 'Outro bloco.'})
+        with self.assertRaisesRegex(ValueError, 'Outros blocos'):
+            p.executar('dividir_slide', {})
+        p = self.montar(list('AB'))
+        p.executar('adicionar_lista', {'itens': ['C']})
+        with self.assertRaisesRegex(ValueError, 'mais de um bloco de conteúdo'):
+            p.executar('dividir_slide', {})
+        p = self.montar(list('A'))
+        with self.assertRaisesRegex(ValueError, 'não há o que dividir'):
+            p.executar('dividir_slide', {})
+
+    def test_duplicar_slide_remarca_referencias(self):
+        p = Projeto()
+        p.executar('novo_slide', {'categoria': 'Grafos'})
+        p.executar('adicionar_grafo_com_atividade', {'vertices': ['A', 'B'], 'arestas': ['A-B'], 'pergunta': 'q'})
+        p.executar('duplicar_slide', {'slide': '1'})
+        self.assertEqual(len(p.slides), 2)
+        self.assertEqual(p.atual, p.slides[1]['i'])
+        original, copia = p.slides
+        self.assertNotEqual([b['i'] for b in original['blocos']], [b['i'] for b in copia['blocos']])
+        refs = [b['d']['referencias'] for b in copia['blocos'] if b['T'] == 'atividade'][0]
+        grafo = [b['i'] for b in copia['blocos'] if b['T'] == 'grafos'][0]
+        self.assertEqual(refs, [grafo])
+        self.assertEqual({n for linha in copia['g']['areas'] for n in linha if n != '.'},
+                         {b['i'] for b in copia['blocos']})
+        nuwell.validar_offline(p.ndjson())
+
+    def test_dividir_disponivel_quando_o_pedido_so_muda_design(self):
+        p = self.montar(list('AB'))
+        nomes = {f['function']['name'] for f in
+                 _escolher_ferramentas(p.ferramentas(), 'Mude a cor da caixa e divida o slide em vários.')}
+        self.assertIn('dividir_slide', nomes)
+        self.assertIn('duplicar_slide', nomes)
+
+    def test_dividir_nao_trava_o_slide_atual(self):
+        from harness.agente import _so_o_slide_atual
+        self.assertFalse(_so_o_slide_atual(
+            'O professor está no slide 1 de 2.\n\nPedido do professor: Divida este slide em vários.'))
+
+
+class Estilo(unittest.TestCase):
+    def montar(self, quantos=3):
+        p = Projeto()
+        for n in range(quantos):
+            p.executar('novo_slide', {'categoria': 'S%d' % (n + 1)})
+            p.executar('adicionar_bloco', {'tipo': 'titulo', 'dados': {'titulo': 'T%d' % (n + 1)}})
+            p.executar('adicionar_texto', {'texto': 'Texto %d.' % (n + 1)})
+        return p
+
+    def test_estilizar_texto_so_no_intervalo(self):
+        p = self.montar()
+        p.executar('estilizar_blocos', {'tipo': 'texto', 'aparencia': {'corTexto': 'destaque'}, 'slides': '2-3'})
+        for n, slide in enumerate(p.slides, 1):
+            texto = next(b for b in slide['blocos'] if b['T'] == 'texto')
+            titulo = next(b for b in slide['blocos'] if b['T'] == 'titulo')
+            self.assertEqual(texto['d']['texto'], 'Texto %d.' % n)
+            self.assertEqual(texto.get('aparencia', {}).get('corTexto'),
+                             'var(--harmonia-text-0)' if n >= 2 else None)
+            self.assertNotIn('aparencia', titulo)
+        nuwell.validar_offline(p.ndjson())
+
+    def test_estilizar_todas_e_recusar_sem_bloco(self):
+        p = self.montar()
+        p.executar('estilizar_blocos', {'tipo': 'texto', 'aparencia': {'corTexto': 'destaque'}, 'slides': 'todas'})
+        self.assertTrue(all(b['aparencia']['corTexto'] == 'var(--harmonia-text-0)'
+                            for s in p.slides for b in s['blocos'] if b['T'] == 'texto'))
+        with self.assertRaisesRegex(ValueError, 'Nenhum bloco'):
+            p.executar('estilizar_blocos', {'tipo': 'lista', 'aparencia': {'corTexto': 'destaque'},
+                                            'slides': 'todas'})
+
+    def test_estilizar_disponivel_no_pedido_de_design(self):
+        p = self.montar()
+        nomes = {f['function']['name'] for f in
+                 _escolher_ferramentas(p.ferramentas(), 'Mude a cor do texto para destaque em cada um.')}
+        self.assertIn('estilizar_blocos', nomes)
+        self.assertIn('dividir_slide', nomes)
+
+    def test_em_cada_um_nao_trava_o_slide_atual(self):
+        from harness.agente import _so_o_slide_atual
+        self.assertFalse(_so_o_slide_atual(
+            'O professor está no slide 2 de 3.\n\nPedido do professor: Mude a cor do texto para destaque em cada um.'))
 
 
 class Tamanho(unittest.TestCase):

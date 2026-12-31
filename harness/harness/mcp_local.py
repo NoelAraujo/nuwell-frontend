@@ -19,7 +19,9 @@ COMANDOS = {'novo_slide', 'adicionar_titulo', 'adicionar_texto', 'adicionar_bloc
             'adicionar_lista', 'alterar_bloco', 'configurar_slide',
             'cena3d_catalogo', 'cena3d_circuito', 'cena3d_circuitikz', 'cena3d_montar',
             'cena3d_etapa', 'criar_experimento', 'criar_deducao', 'criar_pergunta', 'descrever_bloco',
-            'remover_bloco', 'remover_slide', 'mover', 'configurar_aula', 'colorir', 'aparencia_bloco'}
+            'remover_bloco', 'remover_slide', 'mover', 'configurar_aula', 'colorir', 'aparencia_bloco',
+            'ver_campos', 'definir_campo', 'dividir_slide', 'duplicar_slide', 'estilizar_blocos',
+            'formatar_trecho', 'formatar_trecho_em_slides', 'anotar_equacao', 'procurar_opcoes', 'grafico_da_equacao'}
 
 
 def salvar():

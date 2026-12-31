@@ -1,17 +1,14 @@
-"""Planejamento explícito e execução em fatias com verificação e rollback por slide.
-
-Inspirado na decomposição de longo horizonte e no ciclo propor → verificar → confirmar/descartar
-do Autolith: em vez de gerar uma aula longa em uma única chamada (onde o contexto degrada),
-planeja o roteiro em JSON e executa um slide por vez com verificação simbólica atômica.
-"""
+"""Planeja a aula e delega um slide por fase, com validação antes da publicação."""
 import copy
 import json
 import re
+from contextlib import nullcontext
 
 from . import agente, verificador
 from .ollama import Cancelado, ErroOllama
 
 MAX_SLIDES_PLANO = 12
+_DELEGAR = re.compile(r'^\s*(?:use|usar)\s+subagentes?\b(?:\s+para\b)?\s*[:,-]?\s*', re.I)
 _BLOCOS_VALIDOS = (
     'titulo', 'texto', 'lista', 'caixa', 'citacao', 'indicador', 'equacao',
     'codigo', 'tabela', 'timeline', 'grafos', 'atividade', 'figura', 'movimento', 'cena3d',
@@ -123,29 +120,74 @@ def planejar(cliente, cancelamento, modelo, pedido, projeto=None, temperatura=0.
     return normalizar_plano(_extrair_json(texto), pedido, max_slides=max_slides)
 
 
-def _snapshot(projeto):
-    alvo = getattr(projeto, 'projeto', projeto)
-    if all(hasattr(alvo, a) for a in ('cabecalho', 'slides', 'atual')):
-        return copy.deepcopy((alvo.cabecalho, alvo.slides, alvo.atual))
+def pedido_delegado(pedido):
+    """Reconhece a opção explícita no pedido, inclusive quando vem do editor."""
+    frase = pedido.split('Pedido do professor:', 1)[-1]
+    prefixo = _DELEGAR.match(frase)
+    return frase[prefixo.end():].strip() if prefixo else None
+
+
+def _projeto_e_trava(projeto):
+    protegido = getattr(projeto, 'projeto', None)
+    return (protegido, projeto.trava) if protegido is not None else (projeto, nullcontext())
+
+
+def _executar_fase(projeto, plano, indice, etapa, modelo, emitir, cancelamento, cliente,
+                   pensar, temperatura, contexto, max_voltas, memoria, arquivo_saida, material):
+    """Delega um slide com contexto próprio e publica somente o resultado validado."""
+    original, trava = _projeto_e_trava(projeto)
+    with trava:
+        candidato = copy.deepcopy(original)
+        foto = original.ndjson()
+        anteriores = copy.deepcopy(original.slides)
+        cabecalho = copy.deepcopy(original.cabecalho)
+    prompt = _prompt_fatia(plano, indice, etapa, candidato, memoria=memoria)
+    fim = {}
+
+    def repassar(tipo, **campos):
+        if tipo == 'fim':
+            fim.update(campos)
+        elif tipo in ('etapa', 'ferramenta', 'resultado', 'verificacao'):
+            emitir(tipo, **campos)
+
+    estado = agente.executar(
+        candidato, prompt, modelo, repassar, cancelamento, cliente,
+        pensar=pensar, temperatura=temperatura, contexto=contexto,
+        max_voltas=max_voltas, arquivo_saida=arquivo_saida, material=material, fase=True,
+    )
+    cancelamento.conferir()
+    if estado != 'concluido':
+        return fim.get('mensagem') or 'O subagente não concluiu a fase.'
+    if candidato.cabecalho != cabecalho or candidato.slides[:len(anteriores)] != anteriores:
+        return 'O subagente alterou conteúdo fora da fase.'
+    if len(candidato.slides) != len(anteriores) + 1:
+        return 'A fase precisa produzir exatamente um slide.'
+    diagnostico = verificador.verificar(candidato, escopo_slides={len(candidato.slides)})
+    if not diagnostico['ok']:
+        return diagnostico['erros'][0]['mensagem']
+
+    with trava:
+        cancelamento.conferir()
+        if original.ndjson() != foto:
+            return 'A apresentação mudou enquanto a fase estava em execução.'
+        if plano.get('titulo') and original.resumo()['titulo'] in ('', 'Aula nova'):
+            candidato.executar('configurar_aula', {'config': {'titulo': plano['titulo']}})
+        original.cabecalho = candidato.cabecalho
+        original.slides.append(candidato.slides[-1])
+        original.atual = candidato.slides[-1]['i']
+        original.arquivos.update(candidato.arquivos)
+    emitir('aula', resumo=projeto.resumo())
     return None
-
-
-def _restaurar(projeto, snap):
-    if snap is None:
-        return False
-    alvo = getattr(projeto, 'projeto', projeto)
-    alvo.cabecalho, alvo.slides, alvo.atual = snap
-    return True
 
 
 def _prompt_fatia(plano, indice, etapa, projeto, memoria=None):
     """Monta um pedido curto e focado só na fatia atual, evitando poluição de contexto."""
     slides = projeto.resumo().get('slides') or []
-    ja_feitos = ', '.join('%d. %s' % (i, s.get('categoria') or 'slide') for i, s in enumerate(slides[-8:], max(1, len(slides) - 7)))
+    ja_feitos = agente.descrever_aula({'titulo': plano['titulo'], 'slides': slides[-4:]}, 600)
     blocos = ', '.join(etapa.get('blocos') or ['titulo', 'texto'])
     linhas = [
-        'Aula: "%s" (etapa %d de %d do plano).' % (plano['titulo'], indice, len(plano['slides'])),
         'Crie APENAS um novo slide para esta etapa (não altere nem recrie os slides anteriores).',
+        'Você é o subagente da aula "%s" (etapa %d de %d do plano).' % (plano['titulo'], indice, len(plano['slides'])),
         'Categoria do slide: %s' % etapa['categoria'],
         'Título do slide: %s' % etapa['titulo'],
         'Objetivo pedagógico: %s' % etapa['objetivo'],
@@ -154,8 +196,10 @@ def _prompt_fatia(plano, indice, etapa, projeto, memoria=None):
     ]
     if memoria is not None and memoria.regras:
         linhas.append('Regras do professor: ' + '; '.join(r['texto'] for r in memoria.regras[-6:]) + '.')
-    if ja_feitos:
-        linhas.append('Slides já prontos na aula (não repetir): %s.' % ja_feitos)
+    if slides:
+        linhas.append('Resumo dos slides já aprovados:\n' + ja_feitos)
+    if plano.get('objetivo'):
+        linhas.append('Objetivo geral e material do professor:\n' + plano['objetivo'])
     return '\n'.join(linhas)
 
 
@@ -184,8 +228,8 @@ def plano_da_memoria(memoria):
 
 def executar_plano(projeto, plano, modelo, emitir, cancelamento, cliente, pensar=False,
                    temperatura=0.5, contexto=8192, max_voltas=12, memoria=None, arquivo_saida=None,
-                   somente_pendentes=False):
-    """Executa um plano slide por slide com verificação simbólica e rollback atômico por fatia.
+                   somente_pendentes=False, material=False):
+    """Delega cada fase a uma execução isolada e aceita somente slides verificados.
 
     Com `somente_pendentes=True`, pula etapas já marcadas como 'concluido' e reexecuta só
     as etapas pendentes, falhas ou canceladas.
@@ -196,13 +240,8 @@ def executar_plano(projeto, plano, modelo, emitir, cancelamento, cliente, pensar
     emitir('inicio', modelo=modelo, pedido=plano.get('objetivo') or plano.get('titulo') or '')
     emitir('plano', titulo=plano.get('titulo', ''), total=len(etapas), slides=etapas)
 
-    # Define título da aula se ainda estiver no padrão
-    if plano.get('titulo') and projeto.resumo().get('titulo') in ('', 'Aula nova'):
-        try:
-            projeto.executar('configurar_aula', {'config': {'titulo': plano['titulo']}})
-            emitir('aula', resumo=projeto.resumo())
-        except Exception:
-            pass
+    if not isinstance(cliente, agente._Contador):
+        cliente = agente._Contador(cliente, emitir)
 
     ja_concluidos = sum(1 for e in etapas if somente_pendentes and e.get('estado') == 'concluido')
     concluidos, falhas, falhas_seguidas = ja_concluidos, 0, 0
@@ -222,39 +261,16 @@ def executar_plano(projeto, plano, modelo, emitir, cancelamento, cliente, pensar
         if memoria is not None:
             memoria.atualizar_etapa_plano(indice, 'executando')
 
-        snap = _snapshot(projeto)
-        foto_antes = projeto.ndjson()
-        slides_antes = len(projeto.resumo().get('slides') or [])
-        fim_fatia = {}
-
-        def repassar(tipo, **campos):
-            if tipo == 'fim':
-                fim_fatia.update(campos)
-            elif tipo != 'inicio':
-                emitir(tipo, **campos)
-
-        prompt = _prompt_fatia(plano, indice, etapa, projeto, memoria=memoria)
-        estado_fatia = agente.executar(
-            projeto, prompt, modelo, repassar, cancelamento, cliente,
-            pensar=pensar, temperatura=temperatura, contexto=contexto,
-            max_voltas=max_voltas, memoria=memoria, arquivo_saida=arquivo_saida,
-        )
-
-        mudou = projeto.ndjson() != foto_antes
-        slides_depois = len(projeto.resumo().get('slides') or [])
-        novos = set(range(slides_antes + 1, slides_depois + 1))
-        diag = verificador.verificar(projeto, escopo_slides=novos) if novos else {'ok': False, 'erros': [{'mensagem': 'Nenhum slide novo foi criado.'}], 'avisos': [], 'resumo': 'Nenhum slide criado.'}
-
-        if estado_fatia == 'cancelado':
-            if mudou and (not novos or not diag['ok']):
-                _restaurar(projeto, snap)
-                emitir('aula', resumo=projeto.resumo())
+        try:
+            motivo = _executar_fase(projeto, plano, indice, etapa, modelo, emitir, cancelamento, cliente,
+                                    pensar, temperatura, contexto, max_voltas, memoria, arquivo_saida, material)
+        except Cancelado:
             if memoria is not None:
                 memoria.atualizar_etapa_plano(indice, 'cancelado')
+            emitir('etapa_plano', indice=indice, total=len(etapas), titulo=etapa['titulo'], situacao='cancelado')
             estado_final = 'cancelado'
             break
-
-        if mudou and novos and diag['ok']:
+        if motivo is None:
             concluidos += 1
             falhas_seguidas = 0
             if memoria is not None:
@@ -262,17 +278,16 @@ def executar_plano(projeto, plano, modelo, emitir, cancelamento, cliente, pensar
             emitir('etapa_plano', indice=indice, total=len(etapas), titulo=etapa['titulo'], situacao='concluido')
             continue
 
-        # Rollback atômico da fatia quebrada ou sem conteúdo válido
-        motivo = fim_fatia.get('mensagem') or (diag['erros'][0]['mensagem'] if diag['erros'] else 'Fatia não produziu um slide válido.')
-        if mudou and _restaurar(projeto, snap):
-            emitir('aula', resumo=projeto.resumo())
-            motivo = 'Fatia revertida: ' + motivo
+        motivo = 'Fatia descartada: ' + motivo
         falhas += 1
         falhas_seguidas += 1
         if memoria is not None:
             memoria.atualizar_etapa_plano(indice, 'falhou', motivo)
             memoria.registrar_falha('plano:%d' % indice, motivo)
         emitir('etapa_plano', indice=indice, total=len(etapas), titulo=etapa['titulo'], situacao='falhou', erro=motivo)
+        if cliente.esgotado:
+            estado_final = 'limite'
+            break
         if falhas_seguidas >= 3 and concluidos == ja_concluidos:
             estado_final = 'erro'
             break
@@ -285,6 +300,32 @@ def executar_plano(projeto, plano, modelo, emitir, cancelamento, cliente, pensar
     if estado_final == 'concluido' and concluidos == ja_concluidos and falhas > 0:
         estado_final = 'erro'
     mensagem = 'Plano concluído: %d de %d slide(s) criado(s)%s.' % (
-        concluidos, len(etapas), (', %d com falha (revertidos)' % falhas) if falhas else '')
+        concluidos, len(etapas), (', %d com falha (descartados)' % falhas) if falhas else '')
+    if estado_final == 'limite':
+        mensagem += ' O orçamento de tokens foi atingido.'
     emitir('fim', estado=estado_final, mensagem=mensagem)
     return estado_final
+
+
+def delegar(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar=False, temperatura=0.5,
+            contexto=8192, max_voltas=12, memoria=None, arquivo_saida=None, material=False,
+            conversa=False, historico=(), termometro=()):
+    """Coordena o plano e seus subagentes sob o mesmo orçamento e cancelamento."""
+    if not pedido:
+        emitir('fim', estado='erro', mensagem='Escreva o que os subagentes devem criar.')
+        return 'erro'
+    cliente = agente._Contador(cliente, emitir)
+    emitir('etapa', nome='preparando')
+    try:
+        roteiro = planejar(cliente, cancelamento, modelo, pedido, projeto=projeto)
+        cancelamento.conferir()
+    except Cancelado:
+        emitir('fim', estado='cancelado', mensagem='A delegação foi cancelada.')
+        return 'cancelado'
+    except (ValueError, ErroOllama, agente._Limite) as erro:
+        estado = 'limite' if isinstance(erro, agente._Limite) else 'erro'
+        emitir('fim', estado=estado, mensagem=str(erro))
+        return estado
+    return executar_plano(projeto, roteiro, modelo, emitir, cancelamento, cliente, pensar=pensar,
+                          temperatura=temperatura, contexto=contexto, max_voltas=min(max_voltas, 12),
+                          memoria=memoria, arquivo_saida=arquivo_saida, material=material)

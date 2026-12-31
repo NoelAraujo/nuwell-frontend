@@ -5,14 +5,15 @@ import unicodedata
 from pathlib import Path
 
 COMANDOS_SLASH = (
-    '/ajuda', '/status', '/modelo', '/provedor', '/slide', '/slides',
+    '/ajuda', '/status', '/rede', '/projeto', '/modelo', '/provedor', '/slide', '/slides',
     '/verificar', '/memoria', '/regra', '/plano',
     '/checkpoint', '/voltar', '/testar', '/aplicar', '/descartar',
     '/diff', '/web', '/ler', '/arquivos', '/anexar', '/desfazer',
     '/recarregar', '/limpar', '/salvar', '/exportar', '/abrir', '/pdf', '/sair',
 )
 ARGUMENTOS = {
-    '/provedor': ('local', 'openrouter', 'deepseek'),
+    '/rede': ('status', 'reiniciar frontend', 'reiniciar backend'),
+    '/provedor': ('local', 'openrouter', 'deepseek', 'strata'),
     '/exportar': ('md', 'ndjson', 'pdf', 'html'),
     '/slide': ('todos',),
     '/modelo': ('buscar ', 'baratos', 'gratis'),

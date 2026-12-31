@@ -5,6 +5,7 @@ import threading
 import unittest
 import urllib.request
 from pathlib import Path
+from unittest.mock import patch
 
 from harness import agente, memoria, plano, servidor, verificador
 from harness.blocos import Projeto
@@ -237,6 +238,66 @@ class TestAutorreparoECompactacao(unittest.TestCase):
         self.assertTrue(verificador.verificar(p)['ok'])
         self.assertEqual(len(mem.episodios), 1)
 
+    def test_ferramentas_fora_do_catalogo_da_rodada_nao_executam(self):
+        p = Projeto()
+        p._criar_slide('Introdução')
+        slide = p.slides[-1]['i']
+        antes = p.ndjson()
+        cliente = ClienteRoteiro([{'tool_calls': [
+            {'function': {'name': 'remover_slide', 'arguments': {'slide': slide}}},
+            {'function': {'name': 'mudar_tema', 'arguments': {}}},
+        ]}])
+        eventos = []
+        agente.executar(p, 'Escreva uma introdução.', 'simulado:1b',
+                        lambda tipo, **dados: eventos.append((tipo, dados)), Cancelamento(), cliente)
+        self.assertEqual(p.ndjson(), antes)
+        falhas = [d['texto'] for t, d in eventos if t == 'resultado' and not d['ok']]
+        self.assertEqual(len(falhas), 2)
+        self.assertIn('pedido explícito', falhas[0])
+        self.assertIn('Ferramenta indisponível', falhas[1])
+
+    def test_remover_slide_explicito_continua_disponivel(self):
+        p = Projeto()
+        p._criar_slide('Introdução')
+        p._criar_slide('Rascunho')
+        slide = p.slides[-1]['i']
+        cliente = ClienteRoteiro([{'tool_calls': [
+            {'function': {'name': 'remover_slide', 'arguments': {'slide': slide}}},
+        ]}])
+        agente.executar(p, 'Apague o slide 2.', 'simulado:1b', lambda *_, **__: None,
+                        Cancelamento(), cliente, verificar_ao_final=False)
+        self.assertEqual(len(p.slides), 1)
+
+    def test_orcamento_impede_nova_chamada_ao_modelo(self):
+        class ClienteComUso(ClienteRoteiro):
+            def chat(self, corpo, cancelamento):
+                for resposta in super().chat(corpo, cancelamento):
+                    yield {**resposta, 'uso': {'prompt_tokens': 19_990, 'completion_tokens': 10}}
+
+        cliente = ClienteComUso([{'tool_calls': [
+            {'function': {'name': 'novo_slide', 'arguments': {'categoria': 'Introdução'}}},
+        ]}])
+        with patch.object(agente, 'MAX_TOKENS_POR_EXECUCAO', 20_000):
+            estado = agente.executar(Projeto(), 'Crie um slide.', 'simulado:1b', lambda *_, **__: None,
+                                     Cancelamento(), cliente)
+        self.assertEqual(estado, 'limite')
+        self.assertEqual(len(cliente.chamadas), 1)
+
+    def test_compactar_reduz_ultima_rodada_sem_separar_chamada_e_resultado(self):
+        inicio = [{'role': 'user', 'content': 'Crie um slide.'}]
+        ultima = [
+            {'role': 'assistant', 'content': '', 'tool_calls': [
+                {'function': {'name': 'ver_aula', 'arguments': {}}},
+            ]},
+            {'role': 'tool', 'tool_name': 'ver_aula', 'content': 'R' * 6000},
+        ]
+        for limite in (650, 250):
+            mensagens = agente.compactar(inicio, [ultima], limite, {'titulo': 'Aula'})
+            self.assertLessEqual(agente._tamanho(mensagens), limite)
+            self.assertEqual(mensagens[0], inicio[0])
+            self.assertEqual(sum(bool(m.get('tool_calls')) for m in mensagens),
+                             sum(m['role'] == 'tool' for m in mensagens))
+
     def test_compactar_preserva_memoria_e_falhas(self):
         mem = memoria.MemoriaSessao()
         mem.registrar_decisao('estilo', 'minimalista')
@@ -257,6 +318,65 @@ class TestAutorreparoECompactacao(unittest.TestCase):
 
 
 class TestPlanoEmFatias(unittest.TestCase):
+    def test_editor_delega_fases_em_contextos_isolados(self):
+        roteiro = {'titulo': 'Óptica', 'slides': [
+            {'titulo': 'Reflexão', 'categoria': 'Reflexão', 'objetivo': 'Definir reflexão'},
+            {'titulo': 'Refração', 'categoria': 'Refração', 'objetivo': 'Definir refração'},
+        ]}
+
+        def slide(categoria, texto):
+            return {'tool_calls': [
+                {'function': {'name': 'novo_slide', 'arguments': {'categoria': categoria}}},
+                {'function': {'name': 'adicionar_bloco', 'arguments': {
+                    'tipo': 'texto', 'dados': {'texto': texto},
+                }}},
+            ]}
+
+        cliente = ClienteRoteiro([
+            {'content': json.dumps(roteiro)}, slide('Reflexão', 'A luz retorna ao meio original.'),
+            {'content': 'Reflexão pronta.'}, slide('Refração', 'A luz muda de velocidade.'),
+            {'content': 'Refração pronta.'},
+        ])
+        pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(pasta.cleanup)
+        conexao = servidor.Conexao(arquivo=Path(pasta.name) / 'conexao.json', cliente=cliente)
+        app = servidor.Aplicacao(Projeto, conexao, pasta.name, servidor.PASTA / 'web')
+        execucao = app.iniciar(servidor._opcoes({
+            'pedido': 'O professor está no slide 1 de 1.\n\nPedido do professor: Use subagentes para criar 2 slides sobre óptica.',
+            'modelo': 'simulado:1b',
+        }))
+        self.assertTrue(execucao.terminou.wait(10))
+        self.assertEqual(execucao.estado, 'concluido', execucao.eventos[-1])
+        self.assertEqual(len(app.sessao().projeto.resumo()['slides']), 2)
+        self.assertEqual([e['situacao'] for e in execucao.eventos if e['tipo'] == 'etapa_plano'],
+                         ['executando', 'concluido', 'executando', 'concluido'])
+        segunda_fase = cliente.chamadas[3]['messages']
+        self.assertEqual([m['role'] for m in segunda_fase], ['system', 'user'])
+        self.assertIn('Resumo dos slides já aprovados', segunda_fase[1]['content'])
+        self.assertNotIn('Reflexão pronta.', segunda_fase[1]['content'])
+
+    def test_fase_nao_publica_edicao_em_slide_anterior(self):
+        projeto = Projeto()
+        projeto._criar_slide('Original')
+        projeto._adicionar('texto', {'texto': 'Preservado.'})
+        antes = projeto.ndjson()
+        roteiro = {'titulo': 'Aula', 'objetivo': 'Crie um slide', 'slides': [
+            {'titulo': 'Novo', 'categoria': 'Novo', 'objetivo': 'Novo assunto', 'criterio': 'Texto claro'},
+        ]}
+
+        def editar(candidato, *_args, **_opcoes):
+            candidato.slides[0]['d']['categoria'] = 'Editado pelo subagente'
+            candidato._criar_slide('Novo')
+            candidato._adicionar('texto', {'texto': 'Slide novo.'})
+            self.assertEqual(projeto.ndjson(), antes)
+            return 'concluido'
+
+        with patch.object(agente, 'executar', side_effect=editar):
+            estado = plano.executar_plano(projeto, roteiro, 'simulado:1b', lambda *_, **__: None,
+                                          Cancelamento(), ClienteRoteiro([]))
+        self.assertEqual(estado, 'erro')
+        self.assertEqual(projeto.ndjson(), antes)
+
     def test_executa_fatia_valida_e_reverte_fatia_quebrada(self):
         p = Projeto()
         mem = memoria.MemoriaSessao()
@@ -298,7 +418,7 @@ class TestPlanoEmFatias(unittest.TestCase):
         self.assertTrue(verificador.verificar(p)['ok'])
         self.assertEqual(mem.plano['etapas'][0]['estado'], 'concluido')
         self.assertEqual(mem.plano['etapas'][1]['estado'], 'falhou')
-        self.assertIn('Fatia revertida', mem.plano['etapas'][1]['erro'])
+        self.assertIn('Fatia descartada', mem.plano['etapas'][1]['erro'])
 
         # Consulta o que falta no plano e retoma apenas a etapa 2 que falhou!
         falta = mem.responder('o que falta do plano?')
@@ -364,6 +484,54 @@ class TestServidorMemoriaEVerificacao(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+
+
+
+class TestContextoDoTermometro(unittest.TestCase):
+    def test_resumo_marca_slides_carregados_e_vazios(self):
+        texto = agente._termometro_no_contexto([
+            {'slide': 1, 'nivel': 'red-flag', 'score': 83, 'motivo': 'Sugestão: dividir em 2 slides.'},
+            {'slide': 2, 'nivel': 'ok', 'score': 40, 'motivo': ''},
+            {'slide': 3, 'nivel': 'simples', 'score': 12, 'motivo': 'Sugestão: adicionar foco visual.'},
+        ])
+        self.assertIn('Slide 1: muito carregado (carga 83). Sugestão: dividir em 2 slides.', texto)
+        self.assertIn('Slide 3: vazio demais (carga 12). Sugestão: adicionar foco visual.', texto)
+        self.assertNotIn('Slide 2', texto)
+
+    def test_pedido_de_layout_recebe_o_termometro(self):
+        p = Projeto()
+        p._criar_slide('Introdução')
+        p._adicionar('texto', {'texto': 'Um texto longo para o slide.'})
+        cliente = ClienteRoteiro([{'role': 'assistant', 'content': 'Pronto.'}])
+        cliente.formato_fixo = True
+        agente.executar(p, 'Mude o layout dos slides com base no termômetro.', 'simulado:1b',
+                        lambda *_, **__: None, Cancelamento(), cliente, verificar_ao_final=False,
+                        termometro=[{'slide': 1, 'nivel': 'red-flag', 'score': 83,
+                                     'motivo': 'Sugestão: dividir em 2 slides.'}],
+                        historico=[{'pergunta': 'Continue os slides até Peixes.',
+                                    'resposta': 'A execução terminou.'}])
+        conteudo = cliente.chamadas[0]['messages'][1]['content']
+        self.assertIn('Conversa recente', conteudo)
+        self.assertIn('Continue os slides até Peixes.', conteudo)
+        self.assertIn('Termômetro da apresentação', conteudo)
+        self.assertIn('Slide 1: muito carregado (carga 83)', conteudo)
+
+    def test_slide_vazio_permite_adicionar_blocos(self):
+        p = Projeto()
+        p._criar_slide('Vazio')
+        cliente = ClienteRoteiro([{'role': 'assistant', 'content': 'Pronto.'}])
+        cliente.formato_fixo = True
+        agente.executar(p, 'esta em branco', 'simulado:1b', lambda *_, **__: None, Cancelamento(), cliente,
+                        verificar_ao_final=False)
+        com_ferramentas = [c['tools'] for c in cliente.chamadas if c.get('tools')]
+        self.assertTrue(com_ferramentas)
+        nomes = {f['function']['name'] for f in com_ferramentas[0]}
+        self.assertIn('adicionar_bloco', nomes)
+
+    def test_limite_padrao_para_agentes_pequenos(self):
+        self.assertGreaterEqual(agente.MAX_VOLTAS, 40)
+        self.assertGreaterEqual(agente.MAX_TOKENS_POR_EXECUCAO, 600_000)
 
 
 if __name__ == '__main__':
