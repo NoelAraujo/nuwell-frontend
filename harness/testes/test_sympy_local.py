@@ -1,7 +1,8 @@
 """A ponte local do SymPy calcula exato, sem rede e com gramática restrita."""
 import ast
-import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from harness import sympy_local
@@ -61,7 +62,7 @@ class SympyLocal(unittest.TestCase):
         self.assertEqual('[2, 3]', resultado['resultado'])
         self.assertEqual('x^{2} - 5 x + 6 = 0', resultado['entrada_latex'])
         self.assertEqual('x^{2} - 5 x + 6 = 0', resultado['formula_latex'])
-        self.assertEqual([], resultado['passos'])
+        self.assertIn(r'\Delta', ' '.join(resultado['passos']))
 
         identidade = self.calcular('resolver', expressao='x = x')
         self.assertFalse(identidade['ok'])
@@ -155,12 +156,30 @@ class SympyLocal(unittest.TestCase):
                 self.assertEqual([], resultado['passos'])
 
     def test_timeout_do_worker_vira_resultado_seguro(self):
-        with mock.patch.object(sympy_local.subprocess, 'run',
-                               side_effect=subprocess.TimeoutExpired('worker', 20)):
-            resultado = self.calcular('simplificar', expressao='1+1')
+        sympy_local.encerrar()
+        with tempfile.TemporaryDirectory() as pasta:
+            travado = Path(pasta) / 'travado.py'
+            travado.write_text('import time\ntime.sleep(60)\n', encoding='utf-8')
+            with mock.patch.object(sympy_local, '_WORKER', travado), \
+                    mock.patch.object(sympy_local, 'LIMITE_SEGUNDOS', 1):
+                resultado = self.calcular('simplificar', expressao='1+1')
         self.assertFalse(resultado['ok'])
         self.assertIn('excedeu', resultado['erro'])
         self.assertEqual([], resultado['passos'])
+        self.assertIsNone(sympy_local._processo)
+        depois = self.calcular('simplificar', expressao='1+1')
+        self.assertEqual('2', depois['resultado'])
+
+    def test_reaproveita_o_worker_e_sobe_outro_se_morrer(self):
+        self.calcular('simplificar', expressao='1+1')
+        primeiro = sympy_local._processo.pid
+        self.calcular('simplificar', expressao='2+2')
+        self.assertEqual(primeiro, sympy_local._processo.pid)
+        sympy_local._processo.kill()
+        sympy_local._processo.wait()
+        depois = self.calcular('simplificar', expressao='3+3')
+        self.assertEqual('6', depois['resultado'])
+        self.assertNotEqual(primeiro, sympy_local._processo.pid)
 
     def test_matriz_acima_do_limite_e_rejeitada(self):
         matriz = [[1 if linha == coluna else 0 for coluna in range(5)]

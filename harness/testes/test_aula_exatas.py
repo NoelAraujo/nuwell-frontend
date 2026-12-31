@@ -145,6 +145,14 @@ class TestAulaExatas(unittest.TestCase):
         agente.executar(projeto, PEDIDO, 'granite4.1:3b', lambda *a, **kw: None, Cancelamento(), cliente)
         self.assertNotIn('atividade', [bloco['T'] for bloco in projeto.slides[3]['blocos']])
 
+    def test_segundo_grau_entra_no_caminho_com_bhaskara(self):
+        pedido = ('Crie 3 slides para o ensino médio sobre como resolver equações do segundo grau, com um '
+                  'exemplo resolvido passo a passo e um problema extra com a resposta.')
+        self.assertEqual(aula_exatas.reconhecer(pedido, pedido)['operacao'], 'resolver')
+        resultado = sympy_local.calcular('resolver', expressao='x**2 - 5*x + 6 = 0')
+        self.assertIn(r'\Delta', ' '.join(resultado['passos']))
+        self.assertIn('x_1 = 3', resultado['passos'][-1])
+
     def test_respeita_nao_crie_atividades(self):
         projeto = projeto_com_capa()
         pedido = PEDIDO + ' Não crie atividades com a turma.'

@@ -33,7 +33,7 @@ _MATRIZ = {'autovalores', 'autovetores', 'determinante'}
 _ATIVIDADE_PROIBIDA = re.compile(r'\b(?:nao crie atividades|sem atividades|sem quiz|sem perguntas|sem exercicios)\b')
 _EXCLUIR = re.compile(
     r'\b(?:grafic\w*|figur\w*|imag\w*|tabel\w*|tikz|mapa|desenh\w*|diagram\w*|pdf|video|animac\w*|'
-    r'geometr\w*|triangul\w*|unidad\w*|metros?|cm|km|segundos?)\b')
+    r'geometr\w*|triangul\w*|unidad\w*|metros?|cm|km|segundos)\b')
 _FORMULA = re.compile(
     r'[=^_\\$∫]|\b(?:[a-zA-Z]|sin|cos|tan|exp|log|sqrt|sen|tg)\s*\('
     r'|\b\d+\s*[a-zA-Z]\s*[+\-*/]|\b[a-zA-Z]\s*\*|\*\s*[a-zA-Z]')

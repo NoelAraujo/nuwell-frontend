@@ -11,9 +11,10 @@ outra coisa: ela é a conferência posterior, no navegador, e segue desligada po
 - \`harness/harness/sympy_worker.py\` é um processo separado que lê um JSON, calcula e
   devolve outro JSON. Ele carrega as rodas locais de \`public/sympy-verificacao\`
   (SymPy 1.13.3 e mpmath 1.3.0), sem rede, sem instalação e sem \`parse_latex\`.
-- \`harness/harness/sympy_local.py\` chama o worker com \`sys.executable\` e tempo limite
-  de 20 s. Erro, tempo esgotado, saída inválida ou worker ausente viram
-  \`{ok: false, erro: ...}\`.
+- \`harness/harness/sympy_local.py\` mantém um worker vivo (um pedido por linha) e
+  limita cada pedido a 20 s. Se o limite estourar ou o processo morrer, ele é
+  encerrado e outro sobe no pedido seguinte. Erro, tempo esgotado, saída inválida ou
+  worker ausente viram \`{ok: false, erro: ...}\`.
 - A entrada passa por um parser AST restrito: números racionais exatos, símbolos
   reais, soma/subtração/multiplicação/divisão/potência, funções trigonométricas,
   \`exp\`, \`log\`, \`sqrt\`, \`Abs\` e \`factorial\`, além de matrizes de até 4x4. Nomes
@@ -90,7 +91,7 @@ calculados pelo SymPy.
 - \`harness/harness/sympy_worker.py\` e \`harness/harness/sympy_local.py\`: ponte local.
 - \`harness/harness/aula_exatas.py\`: plano, prompts, validação e montagem dos slides.
 - \`harness/harness/agente.py\`: entrada do caminho no bloco do Granite.
-- \`harness/testes/test_sympy_local.py\`: 13 testes da ponte, com o worker real.
+- \`harness/testes/test_sympy_local.py\`: 14 testes da ponte, com o worker real.
 - \`harness/testes/test_aula_exatas.py\`: 8 testes do caminho, com um modelo simulado e
   o worker real.
 - \`scripts/browser/granite-sympy-avaliacao.mjs\`: avaliação real, pelo site, com

@@ -496,6 +496,38 @@ def _serie(resposta, expr, normalizada, variavel, ponto, ordem):
               sp.sstr(resultado), sp.latex(resultado), passos)
 
 
+def _passos_bhaskara(equacao, simbolo):
+    """Passos da fórmula de Bhaskara para equação do segundo grau com coeficientes racionais."""
+    if not isinstance(equacao, sp.Eq):
+        return []
+    try:
+        polinomio = sp.Poly(sp.expand(equacao.lhs - equacao.rhs), simbolo)
+    except sp.PolynomialError:
+        return []
+    if polinomio.degree() != 2 or not all(c.is_rational for c in polinomio.all_coeffs()):
+        return []
+    a, b, c = polinomio.all_coeffs()
+    delta = b**2 - 4*a*c
+
+    def par(v):
+        return r'\left(' + sp.latex(v) + r'\right)' if v < 0 else sp.latex(v)
+
+    x = sp.latex(simbolo)
+    passos = [
+        sp.latex(polinomio.as_expr()) + ' = 0',
+        r'a = %s,\ b = %s,\ c = %s' % (sp.latex(a), sp.latex(b), sp.latex(c)),
+        r'\Delta = b^{2} - 4ac = %s^{2} - 4 \cdot %s \cdot %s = %s' % (par(b), par(a), par(c), sp.latex(delta)),
+    ]
+    if delta < 0:
+        passos.append(r'\Delta < 0 \text{: não há raízes reais}')
+        return passos
+    passos.append(r'%s = \frac{-b \pm \sqrt{\Delta}}{2a} = \frac{%s \pm \sqrt{%s}}{%s}'
+                  % (x, sp.latex(-b), sp.latex(delta), sp.latex(2*a)))
+    raizes = [sp.radsimp((-b + s*sp.sqrt(delta)) / (2*a)) for s in (1, -1)]
+    passos.append(r'%s_1 = %s,\quad %s_2 = %s' % (x, sp.latex(raizes[0]), x, sp.latex(raizes[1])))
+    return passos
+
+
 def _resolver(resposta, texto, variavel):
     partes = _dividir_equacao(texto)
     if partes:
@@ -531,9 +563,12 @@ def _resolver(resposta, texto, variavel):
         raise ErroEntrada('Não foi possível resolver a equação.')
     solucoes = sorted(solucoes, key=sp.default_sort_key)
     formula = sp.latex(equacao_visivel)
+    passos, latex = _passos_bhaskara(equacao, simbolo), sp.latex(solucoes)
+    if passos and not solucoes:
+        latex = r'\text{sem raízes reais}'
     _concluir(resposta, normalizada, entrada_latex, formula,
               '[' + ', '.join(sp.sstr(s) for s in solucoes) + ']',
-              sp.latex(solucoes), [])
+              latex, passos)
 
 
 def _conferir(resposta, texto, direita):
@@ -711,9 +746,8 @@ def executar(pedido):
     return resposta
 
 
-def main():
+def _responder(bruto):
     try:
-        bruto = sys.stdin.read()
         pedido = json.loads(bruto) if bruto.strip() else None
         resposta = executar(pedido)
     except Exception:
@@ -721,6 +755,20 @@ def main():
         resposta['erro'] = 'Pedido inválido.'
     sys.stdout.write(json.dumps(resposta, ensure_ascii=False))
     sys.stdout.write('\n')
+    sys.stdout.flush()
+
+
+def main():
+    sys.stdin.reconfigure(encoding='utf-8')
+    sys.stdout.reconfigure(encoding='utf-8')
+    if '--persistente' not in sys.argv[1:]:
+        _responder(sys.stdin.read())
+        return
+    # Um pedido por linha até o harness fechar a entrada.
+    for linha in sys.stdin:
+        _responder(linha)
+        if sp is not None:
+            sp.core.cache.clear_cache()
 
 
 if sp is not None:
