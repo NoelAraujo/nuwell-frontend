@@ -3,7 +3,7 @@ import json
 import re
 import time
 
-from . import aula_exatas, consultas, edicao_direta, extensoes, globais, granite, material as material_aluno, precisao, projeto_url, recursos, rede, series_factuais, tarefas, verificador
+from . import aula_exatas, aula_longa, consultas, edicao_direta, extensoes, globais, granite, material as material_aluno, precisao, projeto_url, recursos, rede, series_factuais, tarefas, verificador
 from .ollama import Cancelado, ErroOllama, sem_ferramentas
 
 MAX_VOLTAS = 60
@@ -674,6 +674,15 @@ def _ciclo(projeto, pedido, modelo, emitir, cancelamento, cliente, pensar, tempe
             return 'erro', str(erro)
     capacidades = cliente.capacidades(modelo)
     cancelamento.conferir()
+    plano_longa = aula_longa.reconhecer(frase_inicial, pedido) if aula_longa.disponivel(modelo) else None
+    if plano_longa and not (fase or conversa or ferramentas_rede or rastro.get('material')):
+        try:
+            texto = aula_longa.criar(projeto, cliente, cancelamento, modelo, plano_longa, emitir)
+        except ValueError as erro:
+            rastro['erros'].append(str(erro))
+            return 'erro', str(erro)
+        _feito(projeto, emitir, 'novo_slide', texto)
+        return 'concluido', texto
     if not (fase or conversa or ferramentas_rede or rastro.get('material')) and granite.disponivel(cliente, modelo):
         total = granite.quantidade(frase_inicial)
         serie = series_factuais.reconhecer(frase_inicial)
