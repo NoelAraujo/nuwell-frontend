@@ -20,7 +20,7 @@ LIMITE_ORDEM = 20
 LIMITE_VARIAVEL = 24
 OPERACOES = {
     'simplificar', 'expandir', 'fatorar', 'resolver', 'derivar', 'integrar',
-    'limite', 'serie', 'autovalores', 'autovetores', 'determinante', 'conferir',
+    'limite', 'serie', 'autovalores', 'autovetores', 'determinante', 'conferir', 'avaliar',
 }
 FUNCOES = {
     'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'asin', 'acos', 'atan',
@@ -652,6 +652,29 @@ def _autovetores(resposta, matriz, normalizada, entrada_latex):
               resultado, sp.latex(todos), [])
 
 
+def _avaliar_formula(resposta, texto, valores):
+    """latex = fórmula com os números no lugar; formula_latex = fórmula em símbolos."""
+    if not isinstance(valores, dict) or not valores or len(valores) > 8:
+        raise ErroEntrada('Informe os valores das grandezas.')
+    expr, normalizada = _ler_expressao(texto)
+    numeros = {}
+    for nome, valor in valores.items():
+        if not _nome_permitido(nome) or isinstance(valor, bool) or not isinstance(valor, (int, float)):
+            raise ErroEntrada('Valor inválido.')
+        numeros[sp.Symbol(nome, real=True)] = sp.Rational(str(valor))
+    faltam = expr.free_symbols - set(numeros)
+    if faltam:
+        raise ErroEntrada('Sem valor para: ' + ', '.join(sorted(str(s) for s in faltam)))
+    resultado = sp.N(expr.subs(numeros), 12)
+    if not (resultado.is_real and resultado.is_finite):
+        raise ErroEntrada('O resultado não é um número real finito.')
+    gregas = {'lam': r'\lambda', 'mu': r'\mu', 'rho': r'\rho', 'omega': r'\omega'}
+    nomes = {s: gregas.get(s.name, s.name) for s in expr.free_symbols}
+    trocados = {s: r'%s' % str(valores[s.name]).replace('.', '{,}') for s in expr.free_symbols}
+    _concluir(resposta, normalizada, sp.latex(expr, symbol_names=nomes), sp.latex(expr, symbol_names=nomes),
+              str(float(resultado)), sp.latex(expr, symbol_names=trocados, mul_symbol='dot'), [])
+
+
 def _preencher(pedido, resposta):
     operacao = resposta['operacao']
     if operacao in MATRIZES:
@@ -666,6 +689,9 @@ def _preencher(pedido, resposta):
             _autovalores(resposta, matriz, normalizada, entrada_latex)
         else:
             _autovetores(resposta, matriz, normalizada, entrada_latex)
+        return
+    if operacao == 'avaliar':
+        _avaliar_formula(resposta, pedido.get('expressao'), pedido.get('matriz'))
         return
     if operacao == 'conferir':
         _conferir(resposta, pedido.get('expressao'), pedido.get('direita'))
